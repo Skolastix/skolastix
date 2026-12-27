@@ -52,7 +52,7 @@ def _half_board_days(data) -> list:
     return days
 
 
-def _build_course_placement_problem(db: Session, school_id: Optional[int] = None) -> PlanningTimetable:
+def _build_course_placement_problem(db: Session, school_id: Optional[int] = None, course_ids=None) -> PlanningTimetable:
     """
     Domaine COURSE_PLACEMENT (voir plan salles §2) : ne résout que timeslot/week_type. La salle
     n'est pas une PlanningVariable ; elle devient une ressource contrainte via
@@ -64,7 +64,7 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
     cette fonction ne fait plus qu'une conversion champ à champ, strictement mécanique, des DTOs
     neutres vers les types Timefold — aucune règle métier nouvelle ici.
     """
-    data = gather_course_placement_data(db, school_id)
+    data = gather_course_placement_data(db, school_id, course_ids)
 
     # Demi-pension (BR-006) : fenêtres à plat [début, fin, masque des jours, ...], comme
     # `impl From<ScheduleInput> for Schedule` côté Rust (domain.rs) — mêmes données, même règle.
@@ -209,7 +209,7 @@ def _get_solver_factory():
     return _SOLVER_FACTORY_CACHE
 
 
-def _write_back_course_placement(db, school_id, solution):
+def _write_back_course_placement(db, school_id, solution, course_ids=None):
     """Implémentation Timefold de `SolverEngine.write_back` (engine_protocol.py) — ne fait que
     traduire `solution.courses` (liste de `PlanningCourse`) vers la forme commune `{course_id:
     (timeslot_id réel ou None, week_type)}`, puis délègue à `write_back_course_placement_
@@ -219,7 +219,7 @@ def _write_back_course_placement(db, school_id, solution):
     ne résout plus que timeslot/week_type (voir plan salles §2), l'attribution des salles précises
     est du ressort du domaine CLASSROOM_ASSIGNMENT (classroom_assignment_adapter.py)."""
     assignments = {pc.id: (pc.timeslot.id if pc.timeslot else None, pc.week_type) for pc in solution.courses}
-    write_back_course_placement_assignments(db, school_id, assignments)
+    write_back_course_placement_assignments(db, school_id, assignments, course_ids)
 
 
 def _run_solve(problem, policy: TerminationPolicy, on_progress, on_started):

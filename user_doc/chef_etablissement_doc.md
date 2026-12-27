@@ -907,6 +907,21 @@ demi-pension est paramétrée (§4.5), l'assistant indique aussi, pour chaque é
 les classes seront évaluées (« par classe » ou « par élèves ») et pourquoi, avec un lien vers le
 réglage ; il ne le modifie jamais.
 
+**Placer seulement quelques cours.** Dans **Emploi du temps > Cours > Liste**, cochez les cours
+voulus, puis ouvrez le menu **Actions** (roue dentée de la liste) et choisissez **Placer
+automatiquement la sélection**. Le même assistant s'ouvre, avec le rappel « Porte sur les N lignes
+sélectionnées ». Seuls les cours cochés peuvent bouger, y compris ceux déjà placés ; tous les
+autres restent exactement où ils sont, et les cours non placés qui ne sont pas cochés restent non
+placés. Un cours épinglé reste à sa place même s'il est coché, et cocher le cours enfant d'un cours
+composé revient à cocher le cours composé. Quelques usages :
+- placer des cours ajoutés en cours d'année sans déranger le reste de l'emploi du temps ;
+- poser d'abord une ossature (alignements, options), la vérifier, l'épingler, puis placer le reste ;
+- replacer les cours d'une classe après les avoir retirés de la grille.
+
+Inutile en revanche de placer « les cours les plus difficiles d'abord », par vagues successives :
+le moteur arbitre lui-même entre tous les cours lors d'un placement complet, et une vague déjà
+figée ne peut plus être remise en cause par les suivantes.
+
 **Comprendre le score affiché (`Score : ?H / ?M / ?S`)**, visible dans les réglages de la grille
 du Visualiseur, rubrique « Provisoire » (§9.1). Ses trois niveaux se lisent **dans l'ordre** : M ne compte qu'à H égal, et S
 qu'à H et M égaux.

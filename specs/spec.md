@@ -1544,11 +1544,24 @@ Deux domaines de résolution distincts en résultent, désignés `COURSE_PLACEME
 |---|---|---|---|---|---|---|
 | 1 | Heatmap (aide au placement, voir plus bas) | Aucune résolution — évaluation de score répétée sur le domaine `COURSE_PLACEMENT` | Cours sans parent (même domaine que `COURSE_PLACEMENT`) | N/A | Non (exempté) | Non |
 | 2 | Bouton « Placement automatique » (remplace l'ancien « Générer ») | `COURSE_PLACEMENT` : créneau + semaine | Cours sans parent | 1ère solution faisable OU 5 min — le premier atteint | Oui | Oui |
+| 2bis | Action « Placer automatiquement la sélection » (liste des cours, menu « Actions ») | `COURSE_PLACEMENT`, même assistant que la ligne 2 | Les cours sans parent de la sélection ; tous les autres sont gelés (voir ci-dessous) | Comme la ligne 2 | Oui | Oui |
 | 3 | Bouton « Attribuer les salles » | `CLASSROOM_ASSIGNMENT` : la salle précise, sur les besoins de groupe | Tous les cours (parent ou enfant, quiconque porte une exigence de groupe à quantité > 0) | Durée max (5 min) + sans-amélioration (10 s) | Oui | Oui |
 | 4a | Wizard « Optimiser l'emploi du temps », étape 1/1 ou 1/2 | `COURSE_PLACEMENT` | Cours sans parent | Durée max paramétrable par l'utilisateur (≤ 12h, défaut 1h) OU sans-amélioration paramétrable (défaut 15 min) | Oui | Oui |
 | 4b | Wizard « Optimiser l'emploi du temps », étape 2/2 (si la case « remettre les salles à l'état groupe » est cochée) | `CLASSROOM_ASSIGNMENT` | Tous les cours | Durée max + sans-amélioration paramétrables (repli sur les valeurs de la ligne 3 si non renseignées) | Oui | Oui |
 
 Un seul solve actif par base à la fois, quel que soit son type (pas de résolution `COURSE_PLACEMENT` et `CLASSROOM_ASSIGNMENT` en parallèle sur la même base) — la Heatmap est la seule exemption : elle continue de tourner indépendamment de tout solve en cours. Entre les étapes 4a et 4b du wizard d'optimisation, la remise à l'état groupe des salles déjà attribuées (si la case est cochée) est une simple opération de données, pas une résolution — un arrêt demandé par l'utilisateur à cet instant précis est pris en compte explicitement avant de lancer l'étape 4b, pour ne jamais laisser des salles remises à l'état groupe sans être réattribuées.
+
+**Placer une sélection de cours (ligne 2bis).** Depuis la liste des cours, l'utilisateur coche des cours puis choisit « Placer automatiquement la sélection » dans le menu « Actions ». Le même assistant que « Placement automatique » s'ouvre, avec le bandeau « Porte sur les N lignes sélectionnées » et un texte propre à ce cas. Règles :
+- **seuls les cours sélectionnés peuvent bouger**, y compris ceux déjà placés : le calcul peut les déplacer pour faire de la place aux autres cours de la sélection (le critère de stabilité limite les déplacements inutiles) ;
+- **un cours épinglé reste à sa place**, même sélectionné ; l'action n'est proposée que si la sélection contient au moins un cours non épinglé, et une sélection sans cours à déplacer est refusée avec un message ;
+- **un cours enfant d'un cours composé compte pour son parent** : c'est le parent qui est placé, ses enfants le suivent ;
+- **tous les autres cours sont gelés** : un cours placé garde son créneau et sa semaine, et le calcul en tient compte (ressources occupées, contraintes) ; un cours non placé hors sélection reste non placé et n'est pas compté comme « à placer », sans quoi aucune solution ne serait jamais jugée faisable ;
+- une contrainte entre cours (`CourseToCourseConstraint`) ne s'applique qu'entre les cours présents dans le calcul : la sélection et les cours placés hors sélection ;
+- même règle d'arrêt que la ligne 2 : première solution faisable, ou plafond de durée.
+
+Usages visés : placer quelques cours ajoutés en cours d'année sans toucher au reste ; placer d'abord une ossature (alignements, options), la vérifier, l'épingler, puis lancer le reste ; replacer les cours d'une classe après les avoir retirés de la grille. Placer « les plus difficiles d'abord » en plusieurs vagues n'est en revanche **pas** une méthode recommandée avec ce moteur : une vague gelée contraint les suivantes sans pouvoir être remise en cause, là où une résolution unique arbitre entre tous les cours (voir `roadmap.md`, tri des cours par difficulté dans le moteur).
+
+Le même périmètre existe par établissement (`school_id`, US2, multi-établissement) : un cours d'un autre établissement est gelé de la même façon.
 
 **Où tourne le calcul : dans le navigateur par défaut.** Par défaut (`timetable_solver.execution_mode: client`), les résolutions 2 à 4b et la heatmap s'exécutent **dans le navigateur** de l'utilisateur, avec le moteur SolverForge compilé en WebAssembly : le serveur fournit le problème, puis enregistre le résultat. Conséquences pour l'utilisateur :
 - la progression s'affiche et le calcul peut être arrêté comme en mode serveur ; la meilleure solution trouvée est enregistrée ;

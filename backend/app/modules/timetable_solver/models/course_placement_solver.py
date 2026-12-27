@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import List, Optional
 
 from backend.app.modules.timetable_solver.models.config import solver_config
 from backend.app.core.database import DEFAULT_DB_NAME
@@ -35,25 +35,34 @@ def __getattr__(name):
 def build_course_placement_phases(params: dict) -> list:
     """Phases du calcul COURSE_PLACEMENT, rebâties par l'exécuteur à partir de la demande
     enregistrée en base (job_kinds.py) : timeslot/week_type seuls, arrêt à la 1re solution
-    faisable ou au plafond course_placement_ceiling_seconds."""
+    faisable ou au plafond course_placement_ceiling_seconds. `course_ids` dans la demande :
+    placement d'une sélection, le reste gelé (PlacementScope, course_placement_common.py)."""
     engine = resolve_engine(_ENGINES, SOLVER_ENGINE)
     policy = TerminationPolicy(
         best_score_feasible=True,
         spent_limit_seconds=solver_config.course_placement_ceiling_seconds,
     )
-    return [{
+    phase = {
         "kind": "COURSE_PLACEMENT",
         "engine": engine,
         "policy": policy,
-    }]
+    }
+    if params.get("course_ids") is not None:
+        phase["scope"] = {"course_ids": params["course_ids"]}
+    return [phase]
 
 
-def start_course_placement_async(school_id: Optional[int] = None, slug: Optional[str] = None, db=None):
+def start_course_placement_async(school_id: Optional[int] = None, slug: Optional[str] = None, db=None,
+                                 course_ids: Optional[List[int]] = None):
     """POST /course-placement (endpoint 2, plan salles §4) — remplace « Générer » : demande le
     calcul à l'exécuteur (executor.py::request_solve), qui le lancera dès qu'une place est libre.
-    Ne fait rien si un calcul est déjà demandé ou en cours sur cette base."""
+    Ne fait rien si un calcul est déjà demandé ou en cours sur cette base. `course_ids` : seuls ces
+    cours peuvent bouger, les autres sont gelés (placement d'une sélection)."""
     from backend.app.modules.timetable_solver.models.executor import request_solve
-    request_solve(slug or DEFAULT_DB_NAME, "COURSE_PLACEMENT", {"school_id": school_id}, db=db)
+    params = {"school_id": school_id}
+    if course_ids is not None:
+        params["course_ids"] = [int(course_id) for course_id in course_ids]
+    request_solve(slug or DEFAULT_DB_NAME, "COURSE_PLACEMENT", params, db=db)
 
 
 def explain_timetable_score(db, school_id: Optional[int] = None) -> dict:

@@ -80,14 +80,14 @@ export function useClientSolve(refs: ProgressRefs) {
   // école précise ; hors périmètre de ce chantier, gap préexistant documenté séparément).
   async function fetchAndSolve(
     kind: SolverProblemKind,
-    options: { optimizeTarget?: 'TEACHER' | 'DIVISION'; maxComputeSeconds?: number; maxNoProgressSeconds?: number } = {},
+    options: { optimizeTarget?: 'TEACHER' | 'DIVISION'; maxComputeSeconds?: number; maxNoProgressSeconds?: number; courseIds?: number[] } = {},
   ): Promise<{ problem: { schedule: Record<string, unknown>; id_by_index: number[] }; result: string; cancelled: boolean }> {
     refs.solverKind.value = kind;
     refs.solverProgress.value = null;
     refs.solverElapsedSeconds.value = 0;
     refs.solverTimeLimitSeconds.value = null;
 
-    const problem = await api.fetchSolverProblem(kind, null, options.optimizeTarget, options.maxComputeSeconds, options.maxNoProgressSeconds);
+    const problem = await api.fetchSolverProblem(kind, null, options.optimizeTarget, options.maxComputeSeconds, options.maxNoProgressSeconds, options.courseIds);
     const schedule = problem.schedule as Record<string, unknown> & { spent_limit_seconds?: number };
     refs.solverTimeLimitSeconds.value = typeof schedule.spent_limit_seconds === 'number' ? schedule.spent_limit_seconds : null;
 
@@ -106,15 +106,20 @@ export function useClientSolve(refs: ProgressRefs) {
   }
 
   // `optimizeTarget` : ignoré pour COURSE_PLACEMENT, propagé tel quel pour CLASSROOM_ASSIGNMENT
-  // (choix réel de l'utilisateur dans le wizard, voir solver.ts::rpcOverride).
-  async function runSolve(kind: SolverKind, optimizeTarget?: 'TEACHER' | 'DIVISION'): Promise<{ cancelled: boolean }> {
+  // (choix réel de l'utilisateur dans le wizard, voir solver.ts::rpcOverride). `courseIds` :
+  // COURSE_PLACEMENT seul, placement d'une sélection (le reste gelé), envoyé à l'aller et au retour.
+  async function runSolve(kind: SolverKind, optimizeTarget?: 'TEACHER' | 'DIVISION', courseIds?: number[]): Promise<{ cancelled: boolean }> {
     refs.loading.value = true;
     void wakeLock.acquire();
     try {
-      const { problem, result, cancelled } = await fetchAndSolve(kind, { optimizeTarget });
+      const { problem, result, cancelled } = await fetchAndSolve(kind, { optimizeTarget, courseIds });
       // Toujours persisté, même annulé — "meilleur résultat conservé" (voir worker.js) : jamais
       // de travail silencieusement jeté.
-      await api.postSolverResult(kind, { schedule: JSON.parse(result), id_by_index: problem.id_by_index });
+      await api.postSolverResult(kind, {
+        schedule: JSON.parse(result),
+        id_by_index: problem.id_by_index,
+        ...(courseIds ? { course_ids: courseIds } : {}),
+      });
       return { cancelled };
     } finally {
       resetProgressRefs();

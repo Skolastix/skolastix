@@ -426,6 +426,7 @@ def _run_job_phases(db, db_session, school_id, slug, kind, phases, state=None):
                 engine=phase["engine"],
                 policy=phase["policy"],
                 school_id=school_id,
+                scope=phase.get("scope"),
                 pipeline_step=step_index,
                 pipeline_total_steps=total_steps,
                 state=state,
@@ -455,7 +456,7 @@ def _run_job_phases(db, db_session, school_id, slug, kind, phases, state=None):
 
 
 def _run_solve_phase(db, slug, phase_kind, engine: SolverEngine, policy: TerminationPolicy,
-                      school_id, pipeline_step, pipeline_total_steps, state=None):
+                      school_id, pipeline_step, pipeline_total_steps, state=None, scope=None):
     """
     Une phase = construire le problème (`engine.build_problem`), lancer `engine.run_solve` avec le
     `TerminationPolicy` de CETTE phase, écrire le résultat en base (`engine.write_back` ne commit
@@ -467,9 +468,14 @@ def _run_solve_phase(db, slug, phase_kind, engine: SolverEngine, policy: Termina
     engine_protocol.py). `set_solving()` est appelé directement (jamais `set_not_solving()` entre
     deux phases, voir SolverState.set_solving) pour que le passage 1/2 -> 2/2 n'affiche jamais de
     "pas de solve en cours" côté IHM.
+
+    `scope` : paramètres de périmètre propres au domaine, passés tels quels (en mots-clés) à
+    `build_problem` et `write_back` — ex. `{"course_ids": [...]}` pour placer une sélection de
+    cours (course_placement_solver.py). Absent : appel inchangé, ce fichier ne connaît aucun domaine.
     """
     state = state or SolverState
-    problem = engine.build_problem(db, school_id)
+    scope = scope or {}
+    problem = engine.build_problem(db, school_id, **scope)
 
     def _on_started(handle):
         state.set_solving(slug, handle, kind=phase_kind, pipeline_step=pipeline_step, pipeline_total_steps=pipeline_total_steps)
@@ -478,5 +484,5 @@ def _run_solve_phase(db, slug, phase_kind, engine: SolverEngine, policy: Termina
         state.set_progress(slug, *scores)
 
     solution = engine.run_solve(problem, policy, _on_progress, _on_started)
-    engine.write_back(db, school_id, solution)
+    engine.write_back(db, school_id, solution, **scope)
     return solution

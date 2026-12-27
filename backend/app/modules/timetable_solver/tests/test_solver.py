@@ -2105,15 +2105,14 @@ def test_calculate_heatmap_java_propagates_errors_instead_of_swallowing_them(db_
     assert "traceback" in result
 
 
-def test_solver_force_pins_unplaced_foreign_school_course(db_session: Session):
+def test_solver_leaves_out_unplaced_foreign_school_course(db_session: Session):
     """
-    Le forçage multi-établissement pince désormais TOUS les cours d'une autre école,
-    y compris non placés (exclusion structurelle de CH/LS, pour éviter de gaspiller du temps de
-    recherche sur des cours jamais réécrits en base) — voir _build_course_placement_problem. Un
-    cours non placé étant potentiellement encore en Q (rien ne l'interdit pour un cours étranger :
-    la règle Course.validate_pinned_requires_timeslot ne s'applique qu'à SA PROPRE école, pas au
-    forçage du solveur), week_type doit recevoir une valeur légale (A ou B, membre de son propre
-    range) plutôt que None pour rester épinglable sans planter.
+    Périmètre multi-établissement (PlacementScope, course_placement_common.py) : un cours d'une
+    autre école NON placé est laissé hors du problème. Il était auparavant épinglé « à vide »
+    (avec une semaine A ou B forcée quand il était encore en Q) — mais la contrainte dure des
+    cours non placés, qui ne regarde pas l'épinglage, le comptait alors : aucune solution
+    faisable, calcul jusqu'au plafond. Un cours étranger placé reste, lui, présent et épinglé
+    (voir test_placement_scope.py pour le même périmètre appliqué à une sélection de cours).
     """
     from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import _build_course_placement_problem
 
@@ -2128,11 +2127,8 @@ def test_solver_force_pins_unplaced_foreign_school_course(db_session: Session):
     assert foreign_course.timeslot_id is None  # non placé, comme toute Q (règle existante)
 
     problem = _build_course_placement_problem(db_session, school.id)  # ne doit pas lever d'exception
-    pc_foreign = next(c for c in problem.courses if c.id == foreign_course.id)
 
-    assert pc_foreign.is_pinned is True
-    assert pc_foreign.week_type in ("A", "B")  # jamais None malgré Q en base
-    assert pc_foreign.week_type_range == ["A", "B"]
+    assert foreign_course.id not in {c.id for c in problem.courses}
 
 
 def test_get_solver_factory_is_cached_across_calls(db_session: Session):

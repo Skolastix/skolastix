@@ -82,7 +82,7 @@ async function rpcOverride(rpc: string, kwargs: Record<string, any>): Promise<an
   const mutatedResources = isOptimizePipeline ? OPTIMIZE_PIPELINE_MUTATED_RESOURCES : entry!.mutatedResources;
   const solvePromise = isOptimizePipeline
     ? clientSolve.runOptimizePipeline(kwargs.max_compute_seconds, kwargs.max_no_progress_seconds, kwargs.replace_rooms_with_groups)
-    : clientSolve.runSolve(entry!.kind, kwargs.optimize_target);
+    : clientSolve.runSolve(entry!.kind, kwargs.optimize_target, Array.isArray(kwargs.course_ids) ? kwargs.course_ids : undefined);
 
   solvePromise
     // Calcul dans le navigateur : l'onglet prévient lui-même s'il n'est pas au premier plan (le

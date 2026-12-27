@@ -40,6 +40,13 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
       maximal de changements de site par jour et par semaine (enseignants, classes), site d'un
       cours déduit de ses salles (un seul site par groupe de salles), site sur la grille et dans la
       Fiche T — fait le 2026-12-25, dans les deux moteurs (`spec.md`, BR-007)
+    - Placer une sélection de cours (le reste gelé), depuis le menu « Actions » de la liste des
+      cours — fait le 2026-12-27, dans les deux moteurs et dans le navigateur (`spec.md`,
+      « Placer une sélection de cours » ; `architecture.md` § 26.D, `PlacementScope`)
+    - *Proposé, à valider* : placer d'abord les cours les plus contraints lors de la construction
+      de la solution initiale (tri par difficulté, « First Fit Decreasing »), à mesurer sur des
+      jeux d'essai avant toute adoption. C'est l'équivalent, dans le moteur, du conseil d'EDT de
+      placer d'abord les cours difficiles, sans rien demander à l'utilisateur.
 
 - Paramétrage : 
     - du calendrier de l'année (jours travaillés, horaires, etc) de chaque établissement

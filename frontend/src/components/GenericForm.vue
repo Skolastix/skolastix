@@ -204,12 +204,17 @@ const activeActionTitle = ref<string>('');
 // entièrement passé au mécanisme générique.
 const componentsMap: Record<string, any> = {};
 
-// Actions "métier" (wizard, api, bulk_api...) rendues comme boutons individuels — les actions de
+// Actions "métier" unitaires (wizard, api) rendues comme boutons individuels — les actions de
 // type "report" sont exclues d'ici : elles vivent toutes derrière le bouton unique "Imprimer" (voir
-// ReportPrintMenu et reportActions ci-dessous, architecture.md §22.D).
+// ReportPrintMenu et reportActions ci-dessous, architecture.md §22.D). Les actions groupées
+// (`bulk_api`, `bulk_wizard`) portent sur une sélection : elles vivent dans le menu « Actions » de
+// la liste (§ 15.AK), jamais ici. Avant ce filtre, elles n'étaient masquées que parce que leur
+// `condition` lit `records`, absent ici (erreur d'évaluation = action cachée) ; une action groupée
+// sans condition serait apparue dans la fiche, sans effet au clic.
+const FORM_EXCLUDED_ACTION_TYPES = new Set(['report', 'bulk_api', 'bulk_wizard']);
 const formActions = computed(() =>
   modelActions.value
-    .filter((action: any) => action.type !== 'report')
+    .filter((action: any) => !FORM_EXCLUDED_ACTION_TYPES.has(action.type))
     .filter((action: any) => evaluateActionCondition(action, localModel.value)),
 );
 

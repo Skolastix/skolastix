@@ -8,7 +8,7 @@ mapping champ à champ strictement mécanique, sans aucune règle métier ; un f
 les deux adaptateurs appellent `gather_course_placement_data` sans jamais dupliquer cette collecte.
 """
 from dataclasses import dataclass, field
-from typing import List, Optional
+from typing import Iterable, List, Optional
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -171,6 +171,72 @@ def detached_students_overlap(entries_a: List[DetachedStudentData], entries_b: L
     return False
 
 
+def top_level_course_resolver(db: Session):
+    """Fonction qui ramène un id de cours à celui de son cours de PREMIER NIVEAU (le seul que le
+    solveur place) : un cours enfant d'un cours composé suit toujours son parent."""
+    parent_of = dict(db.execute(select(Course.id, Course.parent_id)).all())
+
+    def top_level(course_id: int) -> int:
+        seen = set()
+        while parent_of.get(course_id) is not None and course_id not in seen:
+            seen.add(course_id)
+            course_id = parent_of[course_id]
+        return course_id
+
+    return top_level
+
+
+@dataclass(frozen=True)
+class PlacementScope:
+    """
+    Périmètre d'un placement automatique : les cours que le calcul a le droit de déplacer.
+    Tous les autres sont gelés — épinglés dans le problème, jamais réécrits par `write_back` — et,
+    s'ils ne sont pas placés, laissés hors du problème (voir `gather_course_placement_data`).
+
+    - `school_id` : seuls les cours de cet établissement (US2, multi-établissement).
+    - `course_ids` : seuls ces cours de PREMIER NIVEAU (placement d'une sélection, spec.md, US
+      « Placer une sélection de cours ») ; `None` = pas de restriction. Construit par `build`, qui
+      ramène un cours enfant à son parent.
+
+    Un cours épinglé (`is_pinned`) reste épinglé même s'il est dans le périmètre : le périmètre ne
+    fait que retirer des libertés, jamais en ajouter.
+    """
+    school_id: Optional[int] = None
+    course_ids: Optional[frozenset] = None
+
+    @classmethod
+    def build(cls, db: Session, school_id: Optional[int] = None, course_ids: Optional[Iterable[int]] = None) -> "PlacementScope":
+        if course_ids is None:
+            return cls(school_id=school_id)
+        top_level = top_level_course_resolver(db)
+        return cls(school_id=school_id, course_ids=frozenset(top_level(int(course_id)) for course_id in course_ids))
+
+    def is_movable(self, course) -> bool:
+        if self.school_id is not None and course.school_id != self.school_id:
+            return False
+        if self.course_ids is not None and course.id not in self.course_ids:
+            return False
+        return True
+
+
+def movable_selected_course_ids(db: Session, course_ids: Iterable[int]) -> List[int]:
+    """
+    Cours de la sélection que le calcul pourra déplacer : ramenés à leur cours de premier niveau
+    (un cours enfant suit son parent), sans les cours épinglés. Refuse une sélection où il n'y a
+    rien à déplacer — le calcul tournerait pour rien. Appelée à l'entrée des deux chemins du
+    placement d'une sélection : l'assistant (calcul sur le serveur) et `GET .../problem` (calcul
+    dans le navigateur).
+    """
+    from backend.app.core.i18n import _
+    scope = PlacementScope.build(db, course_ids=course_ids)
+    movable = db.execute(
+        select(Course.id).filter(Course.id.in_(scope.course_ids or []), Course.parent_id.is_(None), Course.is_pinned.is_(False))
+    ).scalars().all()
+    if not movable:
+        raise ValueError(_("Aucun cours à déplacer dans la sélection : les cours sélectionnés sont tous épinglés."))
+    return sorted(movable)
+
+
 def gather_detached_students(db: Session) -> dict:
     """
     Élèves détachés de chaque cours de PREMIER NIVEAU (le seul que le solveur place) : ceux du cours
@@ -181,14 +247,7 @@ def gather_detached_students(db: Session) -> dict:
         StudentCourseAdjustment, StudentCourseAdjustmentMode,
     )
 
-    parent_of = dict(db.execute(select(Course.id, Course.parent_id)).all())
-
-    def top_level(course_id: int) -> int:
-        seen = set()
-        while parent_of.get(course_id) is not None and course_id not in seen:
-            seen.add(course_id)
-            course_id = parent_of[course_id]
-        return course_id
+    top_level = top_level_course_resolver(db)
 
     by_course: dict = {}
     lines = db.execute(select(StudentCourseAdjustment).filter(StudentCourseAdjustment.mode == StudentCourseAdjustmentMode.DETACHED)).scalars().all()
@@ -264,8 +323,13 @@ class CoursePlacementProblemData:
     site_unknown_course_ids: List[int] = field(default_factory=list)
 
 
-def gather_course_placement_data(db: Session, school_id: Optional[int] = None) -> CoursePlacementProblemData:
+def gather_course_placement_data(
+    db: Session, school_id: Optional[int] = None, course_ids: Optional[Iterable[int]] = None,
+) -> CoursePlacementProblemData:
     """
+    `school_id`/`course_ids` : périmètre du calcul (voir `PlacementScope`) — sans eux, tous les
+    cours non épinglés sont déplaçables.
+
     Domaine COURSE_PLACEMENT (voir plan salles §2) : ne couvre que timeslot/week_type. La salle
     n'est pas une variable de décision ici ; elle devient une ressource contrainte via
     `CourseData.leaf_classroom_ids` (salle-feuille précise) et `GroupDemandData` (besoin de
@@ -284,6 +348,15 @@ def gather_course_placement_data(db: Session, school_id: Optional[int] = None) -
     # utilisés pour l'affichage et le détail des ressources. Le placement global sur
     # la grille horaire est géré exclusivement au niveau du cours parent.
     db_courses = db.execute(select(Course).filter(Course.parent_id == None)).scalars().unique().all()
+    # Périmètre (PlacementScope) : un cours gelé ET non placé n'occupe aucune ressource, il est
+    # laissé hors du problème. L'y garder épinglé « à vide » le ferait compter par la contrainte
+    # dure des cours non placés (penalize_unassigned_course, qui ne regarde pas l'épinglage) :
+    # aucune solution ne serait jamais faisable, et le calcul tournerait jusqu'à son plafond au
+    # lieu de s'arrêter à la première solution faisable. Vaut pour les deux périmètres : cours
+    # d'un autre établissement, cours hors de la sélection.
+    scope = PlacementScope.build(db, school_id, course_ids)
+    db_courses = [c for c in db_courses if scope.is_movable(c) or c.timeslot_id is not None]
+    kept_course_ids = {c.id for c in db_courses}
     db_links = db.execute(select(ClassPartLink)).scalars().unique().all()
     db_preferences = db.execute(select(ResourcePreference)).scalars().unique().all()
     db_constraints = db.execute(select(ResourceConstraint)).scalars().unique().all()
@@ -442,35 +515,32 @@ def gather_course_placement_data(db: Session, school_id: Optional[int] = None) -
     for constraint in constraints_list:
         constraint.grid_day_count = grid_day_count
 
-    course_constraints_list = [
-        CourseToCourseConstraintData(
+    # Une contrainte entre cours ne garde que les cours présents dans le problème (voir le
+    # périmètre plus haut) ; réduite à moins de deux cours, elle ne relie plus rien.
+    course_constraints_list = []
+    for cc in db_course_constraints:
+        constrained_ids = [c.id for c in cc.courses if c.id in kept_course_ids]
+        if len(constrained_ids) < 2:
+            continue
+        course_constraints_list.append(CourseToCourseConstraintData(
             id=cc.id,
             type=cc.type,
             scope=cc.scope or "SLOT",
             custom_half_days=cc.custom_half_days,
-            course_ids=[c.id for c in cc.courses],
+            course_ids=constrained_ids,
             is_optional=cc.is_optional,
             label=cc.label
-        ) for cc in db_course_constraints
-    ]
+        ))
 
     from backend.app.modules.timetable_base.models.classroom_closure import leaf_classroom_ids_under
 
     courses_list = []
     group_demands_list = []
     for c in db_courses:
-        # Gestion multi-établissement (US2) :
-        # Si school_id est spécifié et que ce cours appartient à une AUTRE école, il est forcé à
-        # is_pinned = True pour ne pas être déplacé par le solveur — inconditionnellement, placé
-        # ou non. Exempter les cours étrangers non placés semblait cohérent avec la règle modèle
-        # (Course.validate_pinned_requires_timeslot) mais réintroduit le coût de recherche
-        # inutile (CH/LS explorant des cours jamais réécrits en base, voir plus bas) pour la
-        # portion — potentiellement significative — d'une autre école qui n'est pas encore
-        # placée. Epingler un cours non placé reste parfaitement légal côté Timefold (timeslot
-        # autorise déjà l'absence de valeur).
-        is_pinned = c.is_pinned
-        if school_id is not None and c.school_id != school_id:
-            is_pinned = True
+        # Périmètre (PlacementScope : autre établissement, hors sélection) : un cours hors
+        # périmètre est épinglé pour ne pas être déplacé — il est forcément placé, les autres ont
+        # été laissés hors du problème plus haut. write_back ne le réécrit pas non plus.
+        is_pinned = c.is_pinned or not scope.is_movable(c)
 
         # Salle (voir plan salles §2.1) : leaf_classroom_ids est un simple fait, pas une variable
         # de décision — pas de risque "pinned to null" ici (contrairement à l'ancien classroom),
@@ -625,7 +695,7 @@ def gather_course_placement_data(db: Session, school_id: Optional[int] = None) -
 
 
 def write_back_course_placement_assignments(
-    db: Session, school_id: Optional[int], assignments: dict,
+    db: Session, school_id: Optional[int], assignments: dict, course_ids: Optional[Iterable[int]] = None,
 ) -> None:
     """Écrit le résultat d'un solve COURSE_PLACEMENT (timeslot + week_type) en base — mutualisée
     entre `timefold_engine/course_placement_adapter.py` et `solverforge_engine/course_placement_
@@ -643,16 +713,17 @@ def write_back_course_placement_assignments(
     dupliquée en tant que contrainte Timefold/SolverForge, sinon l'IA contournera la sécurité lors
     de la sauvegarde. Ne fait PAS le commit — à la charge de l'appelant.
     """
+    scope = PlacementScope.build(db, school_id, course_ids)
     for course_id, (timeslot_id, week_type) in assignments.items():
         db_course = db.get(Course, course_id)
         if not db_course:
             continue
-        # Filet de sécurité (US2, multi-établissement) : un cours d'une autre école que
-        # celle demandée est déjà épinglé (donc jamais réellement déplacé, voir
+        # Filet de sécurité (PlacementScope) : un cours hors périmètre — autre établissement, hors
+        # de la sélection — est déjà épinglé (donc jamais réellement déplacé, voir
         # gather_course_placement_data) — mais on n'écrit quand même jamais son résultat en
-        # retour, pour ne dépendre d'aucune garantie interne au solveur pour protéger les
-        # données d'une école qu'on n'est pas censé modifier.
-        if school_id is not None and db_course.school_id != school_id:
+        # retour, pour ne dépendre d'aucune garantie interne au solveur pour protéger des
+        # données qu'on n'est pas censé modifier.
+        if not scope.is_movable(db_course):
             continue
         db_course._via_crud_mixin_update = True
         db_course.timeslot_id = timeslot_id

@@ -2683,8 +2683,8 @@ fiche (§ AH), les actions sont regroupées dans **un seul menu « Actions »** 
 confirmation, des réglages ou un suivi de calcul ne peut pas être un simple `bulk_api` : il lui
 faut un assistant. Plutôt que de dupliquer un assistant existant pour chaque liste, l'action
 désigne l'assistant d'une autre ressource, avec la même forme qu'une feuille `action` du menu
-(`ui.json`). Exemple, pour le placement automatique d'une sélection de cours (premier usage
-prévu) :
+(`ui.json`). Premier usage, le placement automatique d'une sélection de cours
+(`CourseSolverActions`, `timetable_solver/wizards/course_placement.py`) :
 
 ```python
 __actions__ = [{
@@ -2696,6 +2696,16 @@ __actions__ = [{
     "condition": "records.some(r => !r.is_pinned)",
 }]
 ```
+
+**Déclarer l'action depuis un autre module.** Une `ModelExtension` qui déclare `__actions__` passe
+devant la liste du modèle (core/modules/extension.py) : elle la reprend donc
+(`__actions__ = [*Course.__actions__, {...}]`). Module désactivé, `active_attribute` revient à la
+liste d'origine.
+
+**La fiche n'affiche pas les actions groupées.** `GenericForm.vue::formActions` écarte `bulk_api`
+et `bulk_wizard`, comme `report`. Avant, elles n'y étaient masquées que parce que leur `condition`
+lit `records`, absent d'une fiche (erreur d'évaluation = action cachée) : une action groupée sans
+condition y serait apparue, sans effet au clic.
 
 - **Lancement** : la liste appelle `getAppHost().triggerAction({ resourceKey, actionId, context })`,
   le même chemin qu'une feuille `action` du menu (`App.vue::onTriggerAction`, instance invisible de
@@ -5568,15 +5578,20 @@ pipeline « Optimiser » enchaîne les deux.
 ### B. Contrat `SolverEngine` et chargement à la demande
 
 `engine_protocol.SolverEngine` décrit ce que l'orchestrateur appelle, quel que soit le moteur :
-- `build_problem(db, school_id)` : construit le problème propre au moteur ;
+- `build_problem(db, school_id, **scope)` : construit le problème propre au moteur ;
 - `run_solve(problem, policy, on_progress, on_started)` : résout ; `on_started(handle)` remonte un
   objet annulable (`terminate_early()`), `on_progress(*scores)` chaque amélioration ;
-- `write_back(db, school_id, solution)` : écrit le résultat en base ;
+- `write_back(db, school_id, solution, **scope)` : écrit le résultat en base ;
 - `explain` et `compute_heatmap`, optionnels : score détaillé et heatmap, utilisés par
   COURSE_PLACEMENT seulement.
 
 `TerminationPolicy` (budget total, arrêt dès la première solution faisable, arrêt sans
 amélioration) est neutre : chaque moteur la traduit dans son propre mécanisme.
+
+`**scope`, facultatif, porte un périmètre propre au domaine : aujourd'hui `course_ids` pour
+COURSE_PLACEMENT (placement d'une sélection, § D). Une phase le déclare sous la clé `scope`
+(`build_course_placement_phases`), et l'orchestrateur le passe tel quel aux deux appels sans le
+connaître. Sans lui, les appels restent ceux d'origine.
 
 Chaque point d'entrée tient un registre `{"timefold": …, "solverforge": …}` de références
 **paresseuses** (`lazy_engine("module:ATTR")`) : un moteur n'est importé que s'il est choisi.
@@ -5605,9 +5620,32 @@ La lecture de la base (`gather_course_placement_data`, `gather_classroom_assignm
 produit des DTOs neutres que chaque adaptateur traduit dans sa propre forme : zéro requête
 SQLAlchemy dupliquée. L'écriture des résultats en base est elle aussi mutualisée
 (`write_back_course_placement_assignments`, …) : un adaptateur ne fait que traduire sa solution
-vers la forme commune `{course_id: (timeslot_id, week_type)}`. Les cours d'un autre établissement
-sont épinglés d'office et jamais réécrits (§12.E). Côté SolverForge, le verrouillage passe par
-`#[planning_pin]`.
+vers la forme commune `{course_id: (timeslot_id, week_type)}`. Côté SolverForge, le verrouillage
+passe par `#[planning_pin]`.
+
+**Périmètre du placement (`PlacementScope`, `course_placement_common.py`).** Un seul objet dit
+quels cours un calcul COURSE_PLACEMENT a le droit de déplacer : ceux de l'établissement
+`school_id` (§12.E) et, pour le placement d'une sélection (spec.md, « Placer une sélection de
+cours »), ceux de `course_ids`, ramenés à leur cours de premier niveau. La collecte et l'écriture
+l'utilisent toutes les deux (`is_movable`) :
+- un cours hors périmètre **placé** entre dans le problème épinglé : il occupe ses ressources ;
+- un cours hors périmètre **non placé** est laissé hors du problème, et les contraintes entre cours
+  ne gardent que les cours présents (une contrainte réduite à moins de deux cours disparaît).
+  Épinglé « à vide », il serait compté par la contrainte dure des cours non placés
+  (`penalize_unassigned_course`, qui ne regarde pas l'épinglage) : aucune solution ne serait jamais
+  faisable, et un calcul réglé sur « première solution faisable » tournerait jusqu'à son plafond.
+  Ce défaut existait déjà, en sommeil, pour les cours non placés d'un autre établissement : la
+  même règle le corrige. Le choix de filtrer côté Python plutôt que de modifier la contrainte Rust
+  vaut pour les deux moteurs et pour le calcul dans le navigateur, sans recompiler le WebAssembly ;
+- `write_back` ne réécrit jamais un cours hors périmètre (filet de sécurité, indépendant de toute
+  garantie interne au moteur).
+
+`movable_selected_course_ids` refuse une sélection sans cours déplaçable (tous épinglés). Elle est
+appelée par les deux chemins : la méthode de l'assistant (calcul sur le serveur, `course_ids` dans
+la demande enregistrée, puis la phase) et `GET /api/solver/COURSE_PLACEMENT/problem?course_ids=…`
+(calcul dans le navigateur, même forme compacte que le filtre `?ids=` de l'API générique). Le
+navigateur renvoie `course_ids` avec le résultat (`POST …/result`), comme `id_by_index`, pour le
+filet de sécurité de l'écriture.
 
 **Masques de périodes : un bit par tranche de calendrier, pas par période**
 (`timetable_solver/models/period_masks.py`, depuis le 2026-12-18). Les moteurs testent la
