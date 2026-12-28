@@ -428,6 +428,10 @@ class SystemSettingsForm(TransientModel):
     def _load(cls, db) -> "SystemSettingsForm":
         from backend.app.core.system_mode import sudo
 
+        # Mode système délibéré et étroit : la page de réglages n'est qu'une vue de la table
+        # system_settings. Le droit de lecture vérifié est celui de system_settings_form ; on lit
+        # ici les seules paires clé-valeur, et les secrets sortent masqués (_api_masked_values).
+        # Chaque écriture repasse par SystemSetting.update, avec les droits de system_settings.
         with sudo(db) as sdb:
             stored = dict(sdb.execute(select(SystemSetting.key, SystemSetting.value)).all())
         values = {}
