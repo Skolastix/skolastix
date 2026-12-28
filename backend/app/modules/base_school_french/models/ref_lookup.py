@@ -2,7 +2,7 @@
 Résolution d'un référentiel simple (`code`, `name`) par son code, avec création de la ligne si le
 code est inconnu — partagé entre les wizards d'import (STS-web, élèves/responsables) pour les
 nomenclatures que le flux désigne par un code sans que Skolastix en connaisse la liste
-exhaustive (grade, fonction, académie, motif de sortie, lien de parenté, profession...).
+exhaustive (grade, fonction, motif de sortie, lien de parenté, profession...).
 
 Perdre l'information parce qu'un code n'est pas seedé serait pire que d'ajouter une ligne au
 référentiel — l'utilisateur peut toujours en corriger le libellé après coup. Réservé aux

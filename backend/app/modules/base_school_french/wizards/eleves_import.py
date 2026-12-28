@@ -365,9 +365,10 @@ def _find_or_create_city_by_name_zip(db: Session, name, zip_code, country_id=Non
     if not name:
         return None
     zip_code = (zip_code or None) and zip_code[:20]
-    city = db.query(RefCity).filter(RefCity.name == name[:100], RefCity.zip_code == zip_code).first()
+    city = RefCity.find_by_name_zip(db, name[:100], zip_code)
     if city:
         return city.id
+    # Sans pays transmis : la France par défaut (RefCityFrench.create).
     vals = {"name": name[:100], "zip_code": zip_code}
     if country_id:
         vals["country_id"] = country_id

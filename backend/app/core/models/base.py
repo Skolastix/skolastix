@@ -1408,10 +1408,18 @@ class related_field(property):
         return next((c for c in candidates if isinstance(c, type) and c in mapped.values()), None)
 
     def target_column(self, owner):
-        """Colonne SQL recopiée par ce champ (voir target_model), ou None si elle n'en est pas une."""
+        """Colonne SQL recopiée par ce champ (voir target_model), ou None si elle n'en est pas une.
+        Un champ lié qui recopie lui-même un champ lié (`School.academie_id` → `RefCity.academie_id`
+        → `RefDepartement.academie_id`) remonte la chaîne jusqu'à la colonne."""
         model = self.target_model(owner)
         table = getattr(model, "__table__", None)
-        return table.columns.get(self.target_field) if table is not None else None
+        if table is None:
+            return None
+        column = table.columns.get(self.target_field)
+        target = getattr(model, self.target_field, None)
+        if column is None and isinstance(target, related_field) and target is not self:
+            return target.target_column(model)
+        return column
 
 class TransientModel:
     """

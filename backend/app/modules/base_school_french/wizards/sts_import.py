@@ -52,7 +52,6 @@ from backend.app.modules.base_school.models.gender import GENDER_FROM_STS
 from backend.app.modules.base_school.models.division import Division
 from backend.app.modules.base_school.models.group import ClassPart, Group, Partition, _partition_code
 from backend.app.modules.base_school.models.mef import Mef, MefDivision, MefService
-from backend.app.modules.base_school_french.models.ref_academie import RefAcademie
 from backend.app.modules.base_school.models.ref_city import RefCity
 from backend.app.modules.base_school_french.models.ref_function import RefFunction
 from backend.app.modules.base_school_french.models.ref_election_method import RefElectionMethod
@@ -462,9 +461,9 @@ def _apply_school(db: Session, flux, school: School) -> int:
     """
     Données communes de l'établissement (PARAMETRES/UAJ et ANNEE_SCOLAIRE).
 
-    Deux référentiels sont alimentés à la demande plutôt que seedés : l'académie
-    (RefAcademie, appariée sur son code) et la commune (RefCity, appariée sur le couple
-    nom + code postal, qui est la clé d'unicité du modèle).
+    La commune (RefCity) est alimentée à la demande, appariée sur le couple nom + code postal (nom
+    comparé sans accents ni casse, RefCity.find_by_name_zip). L'académie n'est pas écrite : elle se
+    déduit de la commune (département, puis académie — School.academie_id, champ lié).
 
     Seules les valeurs réellement présentes dans le fichier sont écrites : une balise absente
     laisse le champ de la base intact, elle ne l'efface pas.
@@ -485,14 +484,14 @@ def _apply_school(db: Session, flux, school: School) -> int:
         "phone": (infos.get("phone") or None) and infos["phone"][:20],
         "student_start_date": _parse_date(infos.get("date_debut")),
         "student_end_date": _parse_date(infos.get("date_fin")),
-        "academie_id": _find_or_create_ref(db, RefAcademie, infos.get("academie_code"), infos.get("academie_name")),
     }
 
     commune = (infos.get("commune") or "").strip()
     if commune:
         code_postal = (infos.get("zip_code") or None) and infos["zip_code"][:20]
-        ville = db.query(RefCity).filter(RefCity.name == commune[:100], RefCity.zip_code == code_postal).first()
+        ville = RefCity.find_by_name_zip(db, commune[:100], code_postal)
         if not ville:
+            # Sans pays : la France par défaut (RefCityFrench.create), d'où son département.
             ville = RefCity.create(db, {"name": commune[:100], "zip_code": code_postal})
         vals["city_id"] = ville.id
 

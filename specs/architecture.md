@@ -4641,7 +4641,9 @@ une vraie relation SQLAlchemy est lue dans le mapper ; une propriété Python (l
 ex. `Teacher.constraint_record`, qui cherche la `ResourceConstraint` par type et identifiant de
 ressource) est lue dans l'annotation de son type de retour — `-> Optional["ResourceConstraint"]`,
 une chaîne résolue parmi les modèles mappés. Sans annotation, la cible reste inconnue : on n'exécute
-jamais la propriété pour la deviner. `target_column(owner)` en déduit la colonne recopiée ;
+jamais la propriété pour la deviner. `target_column(owner)` en déduit la colonne recopiée, en
+remontant une chaîne de champs liés (`School.academie_id` → `RefCity.academie_id` →
+`RefDepartement.academie_id`) ;
 `make_pydantic_model` publie son type (booléen, nombre…) au lieu d'un type inconnu, que l'interface
 traitait en texte libre (un booléen s'affichait « false » dans une zone de texte, constaté sur
 l'onglet « Contraintes mobiles » de la fiche Enseignant) et que l'API acceptait sans contrôle. Le
@@ -7073,6 +7075,9 @@ l'ordre des dépendances, dans une seule transaction :
 2. ajouts automatiques (`schema.py`) : tables, colonnes, clés étrangères, index manquants — une
    colonne `unique` reçoit un index unique séparé (SQLite refuse `ADD COLUMN … UNIQUE`) ;
    `rebuild_sqlite_table()` est fourni aux scripts qui doivent recréer une table SQLite ;
+   `drop_column()` supprime une colonne, clé étrangère comprise : SQLite refuse alors `DROP COLUMN`,
+   et la table est recréée d'après sa propre définition, sans la colonne ni sa clause `FOREIGN KEY`
+   (`schools.academie_id`, base_school_french 1.4.0) ;
 3. données `data/*.json` puis `hooks.post_install(db)` des modules nouveaux ; données suivies
    (`"update": true`) puis scripts `post_*.py` des autres ;
 4. droits (`security.py`), puis versions dans `ir_modules`.
@@ -7094,9 +7099,15 @@ est inscrit en 1.0.0 sans installation, puis ses migrations suivantes s'applique
 fait donc monter la version de `timetable_base`.
 
 **Données initiales** (`data.py`). `{"model", "key", "update", "records"}` ; références
-`{"ref": "<table>", "key": "<valeur>"}` résolues par la clé déclarée pour cette table ; fichiers dans
-l'ordre alphabétique. Écriture directe dans la table, comme les anciennes insertions SQL : une donnée
-livrée n'a pas d'auteur, et certaines nomenclatures refusent la création par l'API.
+`{"ref": "<table>", "key": "<valeur>"}` résolues par la clé déclarée pour cette table. Une clé peut
+être composée (`"key": ["name", "zip_code"]`, les villes livrées par `base_school_french`), désignée
+alors par une liste de valeurs. Une référence vers la nomenclature d'un autre module, dont aucun
+fichier du module ne déclare la clé, nomme sa colonne : `{"ref": "ref_countries", "key": "FR",
+"field": "code"}`. Fichiers dans l'ordre alphabétique, sauf qu'un fichier passe après ceux du module
+dont il désigne les lignes (`ref_cities.json` après `ref_departments.json`). Écriture directe dans la
+table, comme les anciennes insertions SQL : une donnée livrée n'a pas d'auteur, certaines
+nomenclatures refusent la création par l'API — et les champs calculés par une règle `@constrains`
+ne le sont pas : le fichier les porte (`department_id` des villes livrées).
 
 **Droits** (`security.py`, `core/security.json`). Les droits par défaut (tout pour Admin, lecture pour
 Consultation, sur chaque objet de chaque module) sont calculés en mémoire, puis complétés par le
@@ -7196,6 +7207,10 @@ besoin en France :
 - **les valeurs** des nomenclatures nationales (`data/*.json`) : civilités, régimes, responsables
   légaux, dispositifs d'accompagnement, niveaux, diplômes, corps, grades, modalités, fonctions,
   supports, modes d'élection — mêmes lignes, même ordre que l'ancien `init_db.py`.
+  S'y ajoutent en 1.3.0 la liste des académies (`ref_academies.json`, codes BCN, `"update": true`),
+  jusque-là créées une à une par l'import STS-web, et en 1.4.0 les départements avec leur académie
+  (`ref_departments.json`) et les villes que leur code postal place dans un autre département
+  (`ref_cities.json`) — voir spec.md, cas particulier `RefDepartement`.
 
 **Codes nationaux obligatoires.** `School.uai`, `Subject.code_nomenclature` et `Mef.code_national`
 deviennent facultatifs en base — le module doit pouvoir être retiré — et restent obligatoires :

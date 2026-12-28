@@ -1340,7 +1340,7 @@ sont rangées en quatre sous-rubriques :
 | **Enseignement** | Disciplines, Niveaux, Modalités de cours, Modalités d'élection, Diplômes | Ce qui décrit l'enseignement : regroupement des matières (§4.3), niveaux scolaires (avec le plafond de vœux de spécialité, §6.4), type d'enseignement, statut d'une matière dans un MEF ou d'un choix de spécialité (obligatoire, optionnelle…) |
 | **Personnels** | Civilités, Corps, Grades, Fonctions, Inspecteurs, Modalités de service, Modalités d'affectation | Dossier administratif des enseignants et des personnels |
 | **Postes et moyens** | Supports, Types de support, Pondérations, ARA, ARE, Missions Pacte, Missions particulières | Postes, pondérations et heures de la préparation de rentrée |
-| **Territoire** | Pays, Académies, Villes, Autres établissements | Coordonnées (établissement, personnes) |
+| **Territoire** | Pays, Académies, Départements, Villes, Autres établissements | Coordonnées (établissement, personnes) |
 
 Une sous-rubrique n'apparaît que si un module installé y range au moins un écran : sans les modules
 propres à l'Éducation nationale, il ne reste par exemple que Disciplines, Niveaux et Modalités de
@@ -1354,6 +1354,12 @@ Points d'attention :
 - Plusieurs référentiels (Modalités d'élection, Modalités de cours, Pondérations) portent un indicateur
   « Conforme STS-web » en lecture seule sur les valeurs préexistantes — seules des lignes ajoutées
   localement peuvent être non conformes (et ne remonteront alors pas vers l'académie).
+- Les **Académies** et les **Départements** sont livrés tout remplis (les 34 académies, les 101
+  départements et les collectivités d'outre-mer, chacun avec son académie) et mis à jour avec
+  l'application. L'**académie de l'établissement** ne se saisit pas : elle se déduit de sa
+  **commune** (fiche Établissement, rubrique Adresse). Le département d'une ville de France se
+  calcule d'après son code INSEE, à défaut son code postal ; une nouvelle ville est en France par
+  défaut.
 - Le calendrier de l'année n'est plus dans les Référentiels mais dans **Paramètres ›
   Calendrier** : Vacances scolaires, Calendrier des semaines, Périodes et Alternances. Le
   **Calendrier des semaines** n'est normalement pas à saisir ligne par ligne : il se génère
