@@ -95,7 +95,7 @@ class HalfBoardService(Base):
         "help": N_("Nombre maximal d'élèves accueillis par ce service. Vide : pas de limite."),
     })
 
-    __default_order__ = start_minutes_after_midnight
+    __default_order__ = "start_minutes_after_midnight"
 
     @exposed
     @property

@@ -121,10 +121,11 @@ multi-base appellera cette même fonction avec le slug de base résolu par requ�
 logique de construction d'URL.
 
 **Portabilité du code** (au-delà du simple choix d'URL) :
-- `CRUDMixin.read()` (`base.py`) applique désormais un tri explicite par défaut (`order_by(cls.id)`,
-  surchargeable par modèle via `__default_order__`) : sans lui, l'ordre de retour "semblait" suivre
+- `CRUDMixin.read()` (`base.py`) applique toujours un tri explicite (l'ordre du modèle,
+  `__default_order__`, à défaut l'id — voir § 15.AQ) : sans lui, l'ordre de retour "semblait" suivre
   l'ordre d'insertion sur SQLite, un hasard d'implémentation non garanti par le SGBD — et
-  effectivement non respecté par PostgreSQL.
+  effectivement non respecté par PostgreSQL. Le texte s'y trie avec une collation explicite
+  (`und-x-icu`), déclarée aussi sous SQLite, pour un même ordre sur les deux moteurs.
 - Les colonnes `String(n)` sont ignorées en longueur par SQLite mais réellement appliquées par
   PostgreSQL (`StringDataRightTruncation`) — piège rencontré et corrigé dans plusieurs jeux de
   données de test (`backend/tests/`) qui dépassaient silencieusement la longueur déclarée.
@@ -3291,6 +3292,50 @@ archivées : `archive/proposition_barre_du_haut.md`.
   celle de l'écran ou de l'ancêtre le plus proche. Pas `help` : c'est une clé d'affichage traduite
   (bulles d'aide des champs, `DISPLAY_KEYS` du § 28.L), relevée et traduite comme un texte.
   `backend/tests/test_menu_help_links.py` vérifie que chaque cible existe dans `user_doc/`.
+
+ ### AQ. Ordre de tri des enregistrements (`__default_order__`, paramètre `order`)
+
+Trois niveaux, comme dans Odoo (`_order` du modèle, `default_order` de la vue, `order` d'un
+`search`) :
+
+| Niveau | Où | Rôle |
+|---|---|---|
+| Modèle | `__default_order__ = "name"` sur la classe | ordre naturel, pour toute lecture |
+| Vue | `listConfig.defaultOrder` (`ui.json`), `widgetParams.defaultOrder` d'une liste intégrée | surcharge, vue par vue (§ 15 « Liste intégrée ») |
+| Requête | `GET /api/generic/{ressource}?order=name desc` | ordre demandé pour cet appel, à la place de celui du modèle |
+
+**Syntaxe** (`CRUDMixin.parse_order`) : celle d'Odoo, `"champ [asc|desc], …"`. Chaque clé est une
+colonne du modèle (extensions de module comprises) ; un champ dérivé ou un chemin
+`relation.champ` ne se trie pas en SQL. Une clé inconnue ou un sens autre que `asc`/`desc` lève
+`ValueError`, donc 400 à travers l'API. `backend/tests/test_default_order.py` relit le
+`__default_order__` de chaque modèle : une faute de frappe y casserait toutes ses lectures.
+
+**Clauses** (`CRUDMixin.order_clauses`, appliquées par `read()`) :
+- l'ordre demandé, sinon `__default_order__`, sinon l'id ;
+- le texte (`String`, donc aussi `Text` et `Enum`) se trie **sans accents ni casse** : collation
+  `UNACCENTED_COLLATION` (`und-x-icu`). PostgreSQL la fournit dès qu'il est compilé avec ICU (cas
+  des paquets Debian/Ubuntu et des images officielles) ; elle est explicite parce qu'une base créée
+  en locale C trierait sinon octet par octet. Sous SQLite, une collation du même nom est déclarée à
+  chaque connexion (écouteur `connect` sur `Engine`, clé : texte décomposé sans marques
+  combinantes, `casefold`, puis le texte exact pour départager). « Égypte » se range ainsi entre
+  « Dominique » et « Émirats arabes unis », pas après « Zimbabwe » ;
+- les vides en dernier, dans les deux sens (`NULLS LAST`), comme `compareValues` des listes ;
+- l'id départage toujours en dernier : sans lui, deux lignes égales pourraient changer de place
+  d'un appel à l'autre, et un chargement par paquets (`fetchAllGenericItems`, `skip`/`limit`)
+  sauter ou répéter une ligne.
+
+`browse()` garde l'ordre des ids désignés (§ 18.I), et une ressource virtuelle (`TransientModel`)
+calcule ses lignes elle-même : `?order=` y répond 400.
+
+**Côté interface** : les listes chargent toutes leurs lignes (`fetchAllGenericItems`) et
+affichent celles-ci dans l'ordre reçu, donc dans l'ordre du modèle, accents compris, sans rien
+recevoir de plus ; un `defaultOrder` de vue ou un clic sur une colonne les retrie dans le
+navigateur (`localeCompare`). Aucun écran n'envoie donc `?order=` aujourd'hui : il sert aux
+lectures partielles (API, `fetchGenericList(…, { order })`, qui le transmet comme tout paramètre).
+
+Modèles ordonnés : `RefCountry` (`"name"` : un pays créé avant la liste ISO, par un import SIECLE,
+garde un petit id mais pas la tête de liste), `HalfBoardService`
+(`"start_minutes_after_midnight"`).
 
 ## 16. Architecture Multi-Base et Routage HTTP
 

@@ -1,13 +1,41 @@
 import logging
+import sqlite3
 import threading
+import unicodedata
 from typing import Optional
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, declared_attr, mapped_column
-from sqlalchemy import DateTime, ForeignKey, String, select, func
+from sqlalchemy import DateTime, ForeignKey, String, event, select, func
+from sqlalchemy.engine import Engine
 from sqlalchemy.ext.hybrid import hybrid_property
 from datetime import date, datetime, timezone
 from backend.app.core.i18n import _, N_
 
 logger = logging.getLogger(__name__)
+
+
+# Collation du tri du texte (CRUDMixin.order_clauses) : accents et casse ignorés, comme un
+# dictionnaire. Sous PostgreSQL, la collation ICU racine (« und-x-icu »), présente dès que le
+# serveur est compilé avec ICU (paquets Debian/Ubuntu, images Docker officielles) — explicite,
+# parce qu'une base créée en locale C trierait sinon octet par octet. Sous SQLite, une collation du
+# même nom est déclarée à chaque connexion (ci-dessous), pour que la même requête marche partout.
+UNACCENTED_COLLATION = "und-x-icu"
+
+
+def _unaccented_key(text: str) -> tuple[str, str]:
+    """Clé de tri sans accents ni casse ; le texte exact départage (« eswatini » / « Eswatini »)."""
+    unaccented = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+    return unaccented.casefold(), text
+
+
+def _unaccented_compare(a: str, b: str) -> int:
+    key_a, key_b = _unaccented_key(a), _unaccented_key(b)
+    return (key_a > key_b) - (key_a < key_b)
+
+
+@event.listens_for(Engine, "connect")
+def _register_sqlite_collation(dbapi_connection, _connection_record):
+    if isinstance(dbapi_connection, sqlite3.Connection):
+        dbapi_connection.create_collation(UNACCENTED_COLLATION, _unaccented_compare)
 
 
 class UnsupportedOperationError(Exception):
@@ -654,25 +682,74 @@ class CRUDMixin:
         return query
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
+    def parse_order(cls, order: Optional[str]) -> list[tuple[str, bool]]:
+        """
+        Clés d'un ordre de tri écrit comme le `_order` d'Odoo (`"name, start_date desc"`) :
+        liste de couples (colonne, décroissant). Chaque clé doit être une colonne du modèle (les
+        champs dérivés et les chemins `relation.champ` ne se trient pas en SQL) ; un sens autre que
+        `asc`/`desc` ou une clé inconnue lève ValueError (400 à travers l'API).
+        """
+        if not order or not order.strip():
+            return []
+        from sqlalchemy import inspect as sa_inspect
+        columns = set(sa_inspect(cls).column_attrs.keys())
+        keys: list[tuple[str, bool]] = []
+        for part in order.split(","):
+            words = part.split()
+            if not words:
+                raise ValueError(_("Ordre de tri invalide : « {order} ».", order=order))
+            key, direction = words[0], (words[1].lower() if len(words) > 1 else "asc")
+            if len(words) > 2 or direction not in ("asc", "desc"):
+                raise ValueError(_("Ordre de tri invalide : « {order} ».", order=order))
+            if key not in columns:
+                raise ValueError(_("Tri impossible sur « {key} » : ce n'est pas une colonne de {tablename}.", key=key, tablename=cls.__tablename__))
+            keys.append((key, direction == "desc"))
+        return keys
+
+    @classmethod
+    def order_clauses(cls, order: Optional[str] = None) -> list:
+        """
+        Clauses ORDER BY de `order`, ou à défaut de `__default_order__`, l'ordre naturel du modèle
+        (le `_order` d'Odoo, ex. `__default_order__ = "name"`), ou à défaut de l'id.
+
+        - Le texte se trie sans tenir compte des accents ni de la casse (collation
+          `UNACCENTED_COLLATION`) : « Égypte » avant « Espagne », pas après « Zimbabwe ».
+        - Les valeurs vides vont en dernier, dans les deux sens, comme dans les listes de
+          l'interface (`utils/fieldExpressions.ts::compareValues`).
+        - L'id départage toujours en dernier : sans lui, deux lignes de même nom pourraient
+          changer de place d'une page à l'autre, et un chargement par paquets (`skip`/`limit`)
+          sauter ou répéter une ligne.
+        """
+        keys = cls.parse_order(order) or cls.parse_order(getattr(cls, "__default_order__", None))
+        if not any(key == "id" for key, _desc in keys) and "id" in cls.__table__.columns:
+            keys.append(("id", False))
+        clauses = []
+        for key, desc in keys:
+            column = getattr(cls, key)
+            if isinstance(column.type, String):
+                column = column.collate(UNACCENTED_COLLATION)
+            clauses.append((column.desc() if desc else column.asc()).nulls_last())
+        return clauses
+
+    @classmethod
+    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None, order: Optional[str] = None):
         """
         Lit des enregistrements à partir de la base de données.
         Retourne une liste d'instances Python du modèle.
+
+        `order` : ordre demandé (`"name desc, id"`), à la place de l'ordre du modèle — voir
+        order_clauses().
         """
         query = select(cls)
         if domain:
             query = cls._apply_domain(query, domain)
         query = cls._apply_access_read_filter(db, query)
-        # Tri par défaut explicite : sans lui, l'ordre de retour n'est garanti par aucun SGBD (il
+        # Tri toujours explicite : sans lui, l'ordre de retour n'est garanti par aucun SGBD (il
         # « semble » suivre l'ordre d'insertion sur SQLite, mais c'est un hasard d'implémentation,
-        # pas une garantie — non déterministe sur PostgreSQL). Surchargeable par modèle via
-        # `__default_order__` (ex: un tri par nom plutôt que par id) ; silencieusement absent pour
-        # un modèle sans colonne `id` (aucun cas dans ce projet à ce jour).
-        order_by = getattr(cls, "__default_order__", None)
-        if order_by is None and hasattr(cls, "id"):
-            order_by = cls.id
-        if order_by is not None:
-            query = query.order_by(order_by)
+        # pas une garantie — non déterministe sur PostgreSQL).
+        order_by = cls.order_clauses(order)
+        if order_by:
+            query = query.order_by(*order_by)
         if offset is not None:
             query = query.offset(offset)
         if limit is not None:

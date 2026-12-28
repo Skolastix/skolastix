@@ -356,6 +356,7 @@ def make_list_endpoint(model):
         school_id: Optional[int] = None,
         skip: int = Query(0, ge=0),
         limit: int = Query(100, ge=1),
+        order: Optional[str] = Query(None, description="Ordre de tri à la façon d'Odoo (« name, start_date desc »), à la place de l'ordre du modèle."),
         db: Session = Depends(get_db)
     ):
         # Un champ est "filtrable" s'il correspond à un attribut de classe réel (colonne, related_field,
@@ -383,7 +384,7 @@ def make_list_endpoint(model):
                 raise HTTPException(status_code=400, detail=_("Le paramètre 'ids' doit être une liste d'entiers séparés par des virgules."))
 
         for key, value in request.query_params.items():
-            if key in ["skip", "limit", "school_id", "ids"] or not is_filterable(key):
+            if key in ["skip", "limit", "order", "school_id", "ids"] or not is_filterable(key):
                 continue
             # Cast du type Python de l'attribut (ex: "true" -> bool, "3" -> int) quand SQLAlchemy
             # sait en exposer un — vraie colonne SQL, mais aussi hybrid_property avec .expression
@@ -396,8 +397,17 @@ def make_list_endpoint(model):
             except Exception:
                 domain[key] = value
 
+        # `order` : ordre demandé par l'appelant (celui d'une vue, une colonne choisie…), à la place
+        # de `__default_order__` — voir CRUDMixin.order_clauses. Une ressource virtuelle
+        # (TransientModel) calcule ses lignes elle-même : elle n'a pas de tri SQL à proposer.
+        read_kwargs = {}
+        if order is not None:
+            if not hasattr(model, "order_clauses"):
+                raise ValueError(_("La ressource « {resource} » ne se trie pas côté serveur.", resource=getattr(model, "__tablename__", model.__name__)))
+            model.order_clauses(order)  # valide l'ordre avant tout comptage : 400 sur une clé inconnue
+            read_kwargs["order"] = order
         total = model.count(db, domain)
-        items = model.read(db, domain=domain, limit=limit, offset=skip)
+        items = model.read(db, domain=domain, limit=limit, offset=skip, **read_kwargs)
         from backend.app.core.system_mode import prefetch_for_serialization
         prefetch_for_serialization(db, items)
         return {

@@ -23,6 +23,9 @@ class RefCountry(Base):
     absent du fichier (libellé SIECLE sans équivalent) reste possible, sans code.
     """
     __tablename__ = "ref_countries"
+    # Par nom, accents ignorés (voir CRUDMixin.order_clauses) : un pays créé avant la liste ISO
+    # (import SIECLE, saisie) garde un petit id, mais pas la tête de liste.
+    __default_order__ = "name"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     # Code ISO 3166-1 alpha-2 (FR, BE…), facultatif : SIECLE ne donne que le libellé du pays
