@@ -8,6 +8,7 @@ from backend.app.core.init_db import init_prod_data
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 COLLEGE_DIR = DATA_DIR / "college_0750001A"
+LYCEE_DIR = DATA_DIR / "lycee_0750002B"
 SCHOOL_YEAR_START = date(2026, 9, 2)
 
 # Discipline des matières qu'aucun enseignant ne porte dans le flux STS (l'assistant d'import la
@@ -50,7 +51,8 @@ def seed_demo_data():
       (data/college_0750001A/) : 20 classes, 60 enseignants, 500 élèves, 507 séances placées. Il
       passe par les assistants d'import de l'application elle-même (sts_imports.py), puis par la
       lecture du fichier montant `emp_sts` pour les groupes et les cours (emp_sts_courses.py).
-    - **Le lycée** (`0750002B`) est généré au même format (lycee_0750002B.py) : 13 classes de la
+    - **Le lycée** (`0750002B`) a les mêmes fichiers (data/lycee_0750002B/, construits par son
+      generer_lycee.py à partir de ceux du collège) : 13 classes de la
       voie générale, 29 enseignants, 455 élèves, langues et spécialités en barrettes, 318 cours
       **non placés** — un vrai problème pour le placement automatique.
     - Par-dessus, ce que les fichiers ne portent pas et que la démonstration doit montrer :
@@ -65,8 +67,7 @@ def seed_demo_data():
     print("[SEED DEMO] Ajout du jeu d'essai de démonstration...")
     from backend.app.modules.timetable_base.models.timeslot import Timeslot
     from backend.app.demo.emp_sts_courses import import_emp_sts
-    from backend.app.demo.lycee_0750002B import generate as generate_lycee
-    from backend.app.demo.sts_imports import import_siecle, import_sts, upload, upload_bytes
+    from backend.app.demo.sts_imports import import_siecle, import_sts, upload
 
     # Mode système : script hors requête, la session n'est liée à aucun utilisateur.
     db = SessionLocal()
@@ -141,17 +142,13 @@ def seed_demo_data():
         print(f"  {import_emp_sts(db, COLLEGE_DIR / 'emp_sts_0750001A_2026.xml', clg_id, SCHOOL_YEAR_START)}")
         db.commit()
 
-        # 3. Lycée : fichiers générés au même format, cours non placés -----------------------------
-        print("[SEED DEMO] Lycée : génération puis import des fichiers...")
-        lycee = generate_lycee()
-        sts_name, eleves_name, resp_name, courses_name = lycee
-        print("  " + import_sts(db, upload_bytes(sts_name, lycee[sts_name]), LYCEE_SUBJECT_DISCIPLINES)[:160])
-        print("  " + import_siecle(db, upload_bytes(eleves_name, lycee[eleves_name]), upload_bytes(resp_name, lycee[resp_name]))[:160])
-        import tempfile
-        with tempfile.TemporaryDirectory() as tmp:
-            courses_path = Path(tmp) / courses_name
-            courses_path.write_bytes(lycee[courses_name])
-            print(f"  {import_emp_sts(db, courses_path, lyc_id, SCHOOL_YEAR_START)}")
+        # 3. Lycée : mêmes fichiers, cours non placés --------------------------------------------
+        print("[SEED DEMO] Lycée : import STS-web, SIECLE, cours non placés...")
+        print("  " + import_sts(db, upload(LYCEE_DIR / "sts_emp_0750002B_2026.xml"), LYCEE_SUBJECT_DISCIPLINES)[:160])
+        print("  " + import_siecle(
+            db, upload(LYCEE_DIR / "ElevesAvecAdresses_0750002B_2026.xml"), upload(LYCEE_DIR / "ResponsablesAvecAdresses_0750002B_2026.xml"),
+        )[:160])
+        print(f"  {import_emp_sts(db, LYCEE_DIR / 'emp_sts_0750002B_2026.xml', lyc_id, SCHOOL_YEAR_START)}")
         db.commit()
 
         # 4. Ce que les flux ne portent pas ------------------------------------------------------

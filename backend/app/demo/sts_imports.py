@@ -31,10 +31,6 @@ def upload(path: Path) -> dict:
     return {"filename": path.name, "mime_type": "text/xml", "data_base64": base64.b64encode(path.read_bytes()).decode("ascii")}
 
 
-def upload_bytes(filename: str, content: bytes) -> dict:
-    return {"filename": filename, "mime_type": "text/xml", "data_base64": base64.b64encode(content).decode("ascii")}
-
-
 def _plain(html: str) -> str:
     return unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html)).strip())
 

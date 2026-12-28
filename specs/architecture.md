@@ -9438,11 +9438,12 @@ placées dont 36 groupes (barrettes de langues, groupes de section).
 - Résultat : emploi du temps faisable (0 au niveau dur hors les deux cours d'élèves détachés,
   laissés à placer).
 
-### B. Le lycée : généré au même format
+### B. Le lycée : mêmes fichiers, construits
 
-`lycee_0750002B.py` produit en mémoire, à graine fixe, les mêmes quatre fichiers pour le Lycée
-Claude Bernard (`0750002B`), en clonant les éléments des fichiers du collège ; ils suivent le même
-chemin d'import. 13 classes de la voie générale (5 secondes, 4 premières, 4 terminales, 35 élèves),
+`data/lycee_0750002B/` (voir son `README.md`) contient les mêmes quatre fichiers pour le Lycée
+Claude Bernard (`0750002B`), lus et importés comme ceux du collège. Ils sont construits par
+`generer_lycee.py`, rangé dans le même dossier : il clone les éléments des fichiers du collège, à
+graine fixe, et réécrit les mêmes fichiers à chaque lancement (`python3 generer_lycee.py`). 13 classes de la voie générale (5 secondes, 4 premières, 4 terminales, 35 élèves),
 455 élèves venus en majorité de 3e du collège, 29 enseignants aux services de 12 à 20 h,
 horaires officiels de la réforme du lycée :
 - tronc commun en classe entière, anglais (langue A) compris ; EMC une heure par quinzaine ;
@@ -9452,8 +9453,8 @@ horaires officiels de la réforme du lycée :
   complémentaires dans une barrette d'options de terminale ;
 - un groupe de barrette réunit les élèves de classes voisines, 36 au plus (nom de 8 caractères :
   `1S1MATH1`) ;
-- **318 cours non placés** : le fichier de cours, au format `emp_sts`, n'a ni `JOUR` ni
-  `HEURE_DEBUT` — extension propre à la démonstration. Le lycée est un vrai problème pour le
+- **318 cours non placés** : son `emp_sts_0750002B_2026.xml` n'a ni `JOUR` ni `HEURE_DEBUT` —
+  extension propre à la démonstration. Le lycée est un vrai problème pour le
   placement automatique.
 
 ### C. Ce que les fichiers ne portent pas

@@ -1,13 +1,14 @@
-"""
-Jeu de démonstration : génération du lycée (Lycée Claude Bernard, RNE `0750002B`, 2026-2027) au
-format des fichiers du collège (`data/college_0750001A/`, jeu « exemple2 ») — `sts_emp`,
-`ElevesAvecAdresses`, `ResponsablesAvecAdresses` et un fichier de cours au format `emp_sts`, ce
-dernier **sans créneau** : l'emploi du temps du lycée est laissé à construire (placement
-automatique). Voir architecture.md § 34.
+#!/usr/bin/env python3
+"""Génère les fichiers du lycée de démonstration (Lycée Claude Bernard, RNE `0750002B`, 2026-2027)
+au format des fichiers du collège (`../college_0750001A/`, jeu « exemple2 ») — `sts_emp`,
+`ElevesAvecAdresses`, `ResponsablesAvecAdresses` et `emp_sts`, ce dernier **sans créneau** :
+l'emploi du temps du lycée est laissé à construire (placement automatique). Voir le README.md de
+ce dossier et architecture.md § 34.
 
 Les éléments XML sont clonés des fichiers du collège puis modifiés : les fichiers produits ont
-exactement la forme que les assistants d'import savent lire. Tirage à graine fixe : le même lycée à
-chaque création de la base.
+exactement la forme que les assistants d'import savent lire. Tirage à graine fixe : le script
+réécrit à l'identique les fichiers de ce dossier, que la création de la base de démonstration lit
+tels quels.
 
 Organisation, d'après la réforme du lycée (horaires officiels, et non ceux, incomplets, du
 référentiel DONNEES_REF.xml) :
@@ -19,7 +20,9 @@ référentiel DONNEES_REF.xml) :
   complémentaires dans une barrette d'options ;
 - un groupe de barrette réunit les élèves de classes voisines, 36 élèves au plus.
 
-    python -m backend.app.demo.lycee_0750002B <dossier>   # écrit les quatre fichiers, pour les lire
+    python3 generer_lycee.py   # réécrit les quatre fichiers de ce dossier
+
+Aucune dépendance : bibliothèque standard seulement.
 """
 from __future__ import annotations
 
@@ -31,7 +34,8 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 
-COLLEGE_DIR = Path(__file__).resolve().parent / "data" / "college_0750001A"
+HERE = Path(__file__).resolve().parent
+COLLEGE_DIR = HERE.parent / "college_0750001A"
 UAI = "0750002B"
 NAME = "LYCEE CLAUDE BERNARD"
 YEAR = "2026"
@@ -63,7 +67,7 @@ SUBJECTS = {
     "480300": ("MATCO", "MATHEMATIQUES COMPLEMENTAIRES", "Mathématiques complémentaires"),
     "480400": ("MATEX", "MATHEMATIQUES EXPERTES", "Mathématiques expertes"),
 }
-# Nom court d'un groupe de barrette (code de groupe : 8 caractères au plus, sts_naming.py).
+# Nom court d'un groupe de barrette : le code, sans son point, tient en 8 caractères (sts_naming.py).
 GROUP_TAG = {
     "061300": "MATH", "043900": "HGGS", "030208": "LLCE", "062300": "PHCH", "050700": "SES",
     "010500": "HLP", "062900": "SVT", "074700": "NSI", "030602": "ESP", "030102": "ALL",
@@ -494,12 +498,12 @@ def generate() -> dict[str, bytes]:
         f"sts_emp_{UAI}_{YEAR}.xml": gen.sts_emp(),
         f"ElevesAvecAdresses_{UAI}_{YEAR}.xml": gen.eleves_xml(),
         f"ResponsablesAvecAdresses_{UAI}_{YEAR}.xml": gen.responsables_xml(),
-        f"cours_non_places_{UAI}_{YEAR}.xml": gen.courses_xml(),
+        f"emp_sts_{UAI}_{YEAR}.xml": gen.courses_xml(),
     }
 
 
 if __name__ == "__main__":
-    out = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
+    out = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE
     out.mkdir(parents=True, exist_ok=True)
     for name, content in generate().items():
         (out / name).write_bytes(content)
