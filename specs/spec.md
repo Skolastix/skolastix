@@ -2956,6 +2956,34 @@ comme par son bouton ; il n'y a pas de « Rétablir ». Les changements
 faits dans la fiche T (durée, semaine, ressources) se défont dans la fiche T elle-même, et une
 suppression n'a pas d'« Annuler » : sa confirmation en tient lieu.
 
+### 12. Emploi du temps dans la fiche d'une ressource
+
+Les fiches **Enseignant, Personnel non enseignant, Classe, Groupe, Salle et Élève** ont un onglet
+**« Emploi du temps »** (module `timetable_base`) : la grille du visualiseur, réduite à la ressource
+de la fiche (décidé le 2026-12-28).
+
+- **Sans barre de filtres** : ni sélecteurs de ressource, d'établissement, de semaine ou de
+  période, ni réglages, ni score. La grille montre **les deux semaines** (un cours de semaine A ou B
+  occupe sa moitié de case, comme dans le visualiseur) et **toute l'année**. Elle ne reprend pas les
+  réglages mémorisés du visualiseur : ce qu'elle affiche ne dépend que de la fiche.
+- **Contenu** : les cours placés de la ressource, comme le filtre du visualiseur sur cette
+  ressource. Pour un **groupe**, les cours qui portent ce groupe. Pour un **élève**, son emploi du
+  temps effectif (morceaux de cours, bandeau avec sa classe et ses groupes, voir « Filtre par
+  élève »).
+- **Mêmes gestes que dans le visualiseur** : glisser-déposer, durée à la souris, fiche T,
+  « Annuler » et <kbd>Ctrl</kbd>+<kbd>Z</kbd>, fenêtre « Ce créneau est occupé », création en
+  dessinant (la ressource de la fiche est proposée : classe ou enseignant). Les réglages des gestes
+  (création en dessinant, durée à la souris, cours composés compacts ou détaillés, volet) sont ceux
+  du visualiseur.
+- **Volet « Cours à placer »** : seulement les cours non placés de la ressource (aucun pour un
+  élève, dont l'emploi du temps ne compte que des cours placés).
+- La grille de la fiche **ne touche pas aux filtres du visualiseur** : ouvrir la fiche d'un
+  enseignant ne change pas ce que le visualiseur affiche.
+- Fiche en création (pas encore enregistrée) : l'onglet invite à enregistrer d'abord.
+
+La fiche Élève a déjà un onglet « Emploi du temps aménagé » (dans « Accompagnement ») : c'est la
+liste de ses aménagements, pas une grille.
+
 ---
 
 ## Échanges avec STS-web

@@ -43,6 +43,7 @@
       :showPlacementAssistantToggle="!!fetchHeatmap"
       :hideResourceSelectors="false"
       :hideSchoolSelector="false"
+      :hideFilterBar="hideFilterBar"
       :activeResources="activeResources"
       :resourceOptions="resourceOptions"
       :resourceNeighbors="resourceNeighbors"
@@ -73,7 +74,7 @@
       
       <template #sidebar>
         <Sidebar
-          :courses="courses"
+          :courses="panelCourses"
           :teachers="teachers"
           :divisions="divisions"
           :classrooms="classrooms"
@@ -226,6 +227,12 @@ const props = defineProps<{
   canPlace?: boolean;
   // Ordre des ressources affichées (clés « type:id », timetable.ts::resourceOrder).
   resourceOrder?: string[];
+  // Grille d'une fiche (TimetableView.vue, spec.md « Grille temporelle » § 12) : un groupe (pas de
+  // filtre « Groupes » dans le visualiseur), pas de barre de filtres, et un volet réduit aux cours
+  // non placés de la ressource affichée.
+  selectedGroupIds?: number[];
+  hideFilterBar?: boolean;
+  limitPanelToSelection?: boolean;
 }>();
 
 // Cours composés compact/détaillé et volet des cours à placer : réglages mémorisés du store (le
@@ -564,7 +571,11 @@ onMounted(() => document.addEventListener('keydown', onDocumentKeydown));
 onUnmounted(() => document.removeEventListener('keydown', onDocumentKeydown));
 
 // --- Volet des cours à placer (réglage « Afficher le volet « Cours à placer » », spec.md § 2).
-const unassignedCount = computed(() => props.courses.filter(c => c.timeslot_id === null && !c.parent_id).length);
+// Cours du volet : tous, ou (grille d'une fiche) ceux de la ressource affichée.
+const panelCourses = computed(() => props.limitPanelToSelection
+  ? props.courses.filter(c => c.timeslot_id === null && !c.parent_id && matchesSelection(c))
+  : props.courses);
+const unassignedCount = computed(() => panelCourses.value.filter(c => c.timeslot_id === null && !c.parent_id).length);
 const sidebarTemporarilyOpen = ref(false);
 // Replié par sa croix : reste en languette jusqu'à ce qu'on la touche (ou qu'il n'y ait plus rien à placer).
 const sidebarClosed = ref(false);
@@ -711,6 +722,20 @@ function courseStartMinutes(course: Course): number | undefined {
   return ts ? ts.minutes_from_midnight : undefined;
 }
 
+// Aucune ressource choisie : la grille montre tous les cours.
+const noSelection = computed(() => props.selectedTeacherIds.length === 0 && props.selectedDivisionIds.length === 0
+  && props.selectedClassroomIds.length === 0 && props.selectedNonTeachingStaffIds.length === 0
+  && !(props.selectedStudentIds || []).length && !(props.selectedGroupIds || []).length);
+// Cours entier d'une des ressources choisies (un élève n'a que des morceaux, voir displayedItems).
+function matchesSelection(course: Course): boolean {
+  const some = (ids: number[] | undefined, selected: number[] | undefined) => !!ids && !!selected && selected.length > 0 && ids.some(id => selected.includes(id));
+  return some(course.teacher_ids, props.selectedTeacherIds)
+    || some(course.division_ids, props.selectedDivisionIds)
+    || some(dataStore.courseClassroomIdsMap[course.id], props.selectedClassroomIds)
+    || some(course.non_teaching_staff_ids, props.selectedNonTeachingStaffIds)
+    || some(course.group_ids, props.selectedGroupIds);
+}
+
 const parentIdsSet = computed(() => {
   return new Set(props.courses.map(c => c.parent_id).filter(id => id != null));
 });
@@ -733,15 +758,7 @@ const displayedCourses = computed(() => {
       if (courseWeek !== 'W' && courseWeek !== selectedWeek) return false;
     }
 
-    const noSelection = props.selectedTeacherIds.length === 0 && props.selectedDivisionIds.length === 0 && props.selectedClassroomIds.length === 0 && props.selectedNonTeachingStaffIds.length === 0 && !(props.selectedStudentIds || []).length;
-
-    const isTeacherMatch = props.selectedTeacherIds.length > 0 && course.teacher_ids && course.teacher_ids.some(id => props.selectedTeacherIds.includes(id));
-    const isDivisionMatch = props.selectedDivisionIds.length > 0 && course.division_ids && course.division_ids.some(id => props.selectedDivisionIds.includes(id));
-    const courseClassroomIds = dataStore.courseClassroomIdsMap[course.id] || [];
-    const isClassroomMatch = props.selectedClassroomIds.length > 0 && courseClassroomIds.some(id => props.selectedClassroomIds.includes(id));
-    const isNonTeachingMatch = props.selectedNonTeachingStaffIds.length > 0 && course.non_teaching_staff_ids && course.non_teaching_staff_ids.some(id => props.selectedNonTeachingStaffIds.includes(id));
-
-    return noSelection || isTeacherMatch || isDivisionMatch || isClassroomMatch || isNonTeachingMatch;
+    return noSelection.value || matchesSelection(course);
   });
 });
 
@@ -770,6 +787,7 @@ function belongsTo(c: Course, res: { type: string; id: number }): boolean {
   if (res.type === 'division') return !!c.division_ids && c.division_ids.includes(res.id);
   if (res.type === 'classroom') return (dataStore.courseClassroomIdsMap[c.id] || []).includes(res.id);
   if (res.type === 'non_teaching_staff') return !!c.non_teaching_staff_ids && c.non_teaching_staff_ids.includes(res.id);
+  if (res.type === 'group') return !!c.group_ids && c.group_ids.includes(res.id);
   return false;
 }
 const itemKey = (c: Course) => c.student_piece?.key ?? String(c.id);

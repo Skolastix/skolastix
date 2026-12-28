@@ -1828,7 +1828,35 @@ affiché. Un panneau qui veut servir aux deux usages lit `panel.context` en prio
 (ou un message générique) au lieu du panneau. Un nœud sans `component` est ignoré. Testé dans
 `GenericForm.panel.test.ts`. Un onglet qui ne contient que des panneaux est rendu sans marge
 (`.form-notebook--panel-page`) : le panneau occupe tout l'espace entre la barre d'onglets et les
-boutons du formulaire, d'un bord à l'autre, et c'est lui qui défile, pas le formulaire.
+boutons du formulaire, d'un bord à l'autre, et c'est lui qui défile, pas le formulaire. Un ou deux
+blocs pleine largeur au-dessus des onglets (bandeau de la fiche Élève) gardent leur hauteur : la
+place libre va à la rangée des onglets (`grid-template-rows: auto … minmax(0, 1fr)`, choisi par
+`:has(> .form-notebook--panel-page:nth-child(n))`).
+
+**Grille du visualiseur dans une fiche (`TimetableGrid`, onglet « Emploi du temps »).** Même
+mécanisme, avec le panneau du visualiseur (spec.md, Grille temporelle § 12) :
+
+```json
+{"id": "teachers_timetable_grid", "type": "panel", "component": "TimetableGrid",
+ "placeholderText": "Enregistrez d'abord l'enseignant pour voir son emploi du temps."}
+```
+
+Fiches Enseignant, Personnel, Classe, Groupe, Salle et Élève. La difficulté est l'état du
+visualiseur : ses filtres (`selectedTeacherIds`…, `resourceOrder`, semaine, période) sont des refs
+au niveau du module (`timetable.ts`), partagées. `TimetableView.vue` lit donc `panel.context` et,
+s'il est là, passe à `TimetableGrid` **une sélection locale** (la seule ressource de la fiche,
+`useFormResourceSelection`), une semaine `W`, une seule grille (`layoutMode: 'merged'`), le
+ciblage automatique coupé, et **ignore** les événements de filtre : rien n'écrit dans l'état
+partagé. Les données (cours, créneaux) et les gestes (`onMoveCourse`, `undoLast`, fenêtres de
+conflit et de création…) restent ceux du module, seule source de vérité ; la sélection de cours
+(`gridStore.selectedCourseIds`) aussi, d'où la fiche T, couche globale, au-dessus de la fiche.
+`TimetableGrid` reçoit `hideFilterBar` (relayé à `GridContainer`, qui ne rend pas
+`GridFilterBar`) et `limitPanelToSelection` (le volet ne garde que les cours non placés qui
+correspondent à la sélection, même test que l'affichage, `matchesSelection`). Le groupe
+(`selectedGroupIds`, cours dont `group_ids` contient le groupe) n'existe que dans la fiche : le
+visualiseur n'a pas de filtre « Groupes ». L'emploi du temps effectif d'un élève est calculé par
+`useStudentTimetables(ids)` (`studentTimetables.ts`), que le visualiseur appelle sur son filtre
+« Élèves » partagé et la fiche sur son élève ; ses `watch` vivent avec la fiche.
 
 **Mise en évidence des réglages actifs (`highlightActive`).** Un groupe ou un onglet qui déclare
 `"highlightActive": true` distingue ses champs « actifs » — dont la valeur n'est pas neutre — des

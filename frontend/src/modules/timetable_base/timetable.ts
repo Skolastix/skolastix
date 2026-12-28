@@ -16,6 +16,7 @@ import { $gettext, $ngettext } from '../../i18n';
 import { dayNameInSentence, timeInputValueToMinutes } from '../../utils/date';
 import { formatTime } from '../../utils/format';
 import { fetchResourceAccess } from '../../services/access';
+import { useStudentTimetables } from './studentTimetables';
 
 const host = (): AppHost => getAppHost();
 
@@ -191,12 +192,17 @@ export function bringResourceTo(hiddenKey: string, visibleKey: string) {
   resourceOrder.value = order;
 }
 
-export function toggleCourseSelection(id: number, event?: MouseEvent) {
+// Sélection faite dans la grille d'une fiche (TimetableView.vue) : le ciblage automatique, qui réécrit
+// les filtres du visualiseur, ne s'y applique pas, ni à sa désélection (même par la fiche T).
+let selectionFromForm = false;
+
+export function toggleCourseSelection(id: number, event?: MouseEvent, fromForm = false) {
   const isMulti = !!(event && (event.ctrlKey || event.metaKey));
+  selectionFromForm = fromForm;
   gridStore.toggleCourseSelection(id, isMulti);
 
   // Ciblage automatique : le clic met à jour les filtres sur les ressources du dernier cours cliqué.
-  if (gridStore.autoTarget) {
+  if (gridStore.autoTarget && !fromForm) {
     const targetId = gridStore.selectedCourseIds[gridStore.selectedCourseIds.length - 1];
     applyAutoTarget(targetId !== undefined ? dataStore.courseMap[targetId] : undefined);
   }
@@ -207,7 +213,8 @@ export function toggleCourseSelection(id: number, event?: MouseEvent) {
 export function clearCourseSelection() {
   if (gridStore.selectedCourseIds.length === 0) return;
   gridStore.clearCourseSelection();
-  if (gridStore.autoTarget) applyAutoTarget(undefined);
+  if (gridStore.autoTarget && !selectionFromForm) applyAutoTarget(undefined);
+  selectionFromForm = false;
 }
 
 // Chargement initial des données de la grille EDT — auparavant un seul round-trip bespoke
@@ -319,42 +326,11 @@ async function loadStudents() {
   }
 }
 
-// Emploi du temps effectif de chaque élève choisi, recalculé par le serveur à chaque changement
-// d'un cours (déplacement, durée, semaine…) : même calcul et même mise en forme que l'impression.
-export const studentTimetables = ref<Record<number, api.StudentTimetable>>({});
-let studentFetchToken = 0;
-async function refreshStudentTimetables() {
-  const ids = [...selectedStudentIds.value];
-  const token = ++studentFetchToken;
-  if (ids.length === 0) { studentTimetables.value = {}; return; }
-  try {
-    const results = await Promise.all(ids.map(id => api.fetchStudentTimetable(id)));
-    if (token !== studentFetchToken) return;
-    studentTimetables.value = Object.fromEntries(results.map(r => [r.student.id, r]));
-  } catch (err: any) {
-    if (token === studentFetchToken) host().notify('error', err.message || $gettext('Impossible de charger l\'emploi du temps de l\'élève.'));
-  }
-}
-// Signature des cours : ce qui change l'emploi du temps d'un élève.
-const coursesSignature = computed(() => courses.value
-  .map(c => `${c.id}:${c.timeslot_id}:${c.duration_minutes}:${c.week_type}`).join('|'));
-watch([selectedStudentIds, coursesSignature], () => { refreshStudentTimetables(); });
-
+// Emploi du temps effectif de chaque élève choisi (studentTimetables.ts, partagé avec la fiche Élève).
+const studentView = useStudentTimetables(selectedStudentIds, courses, (message) => host().notify('error', message));
+export const studentTimetables = studentView.studentTimetables;
 /** Morceaux des élèves choisis, prêts pour la grille : copie du cours, heure et durée du morceau. */
-export const studentCourses = computed<Course[]>(() => {
-  const byId = new Map(courses.value.map(c => [c.id, c]));
-  return selectedStudentIds.value.flatMap(studentId => (studentTimetables.value[studentId]?.fragments || []).flatMap(f => {
-    const course = byId.get(f.course_id);
-    if (!course) return [];
-    return [{
-      ...course,
-      timeslot_id: f.timeslot_id,
-      duration_minutes: f.duration_minutes,
-      week_type: f.week_type,
-      student_piece: { student_id: studentId, key: `${studentId}-${f.course_id}-${f.timeslot_id}-${f.week_type}`, partial: f.partial },
-    }];
-  }));
-});
+export const studentCourses = studentView.studentCourses;
 
 // « Mon emploi du temps » (spec.md, « Tablette et téléphone ») : un compte rattaché à un enseignant
 // ouvre le visualiseur sur cet enseignant, sur tout appareil ; sinon, la première classe.
@@ -713,14 +689,17 @@ export interface PendingCreation {
 
 export const pendingCreation = ref<PendingCreation | null>(null);
 
-export function startCourseCreation(payload: { timeslotId: number; durationMinutes: number; resource?: { type: string; id: number } }) {
+// `useFilters: false` et `weekType` : grille d'une fiche (TimetableView.vue), qui ne lit pas les
+// filtres ni la semaine du visualiseur ; seule la ressource de la fiche est proposée.
+export function startCourseCreation(payload: { timeslotId: number; durationMinutes: number; resource?: { type: string; id: number }; useFilters?: boolean; weekType?: 'W' | 'A' | 'B' }) {
   const res = payload.resource;
-  const division_ids = res?.type === 'division' ? [res.id] : (selectedDivisionIds.value.length === 1 ? [...selectedDivisionIds.value] : []);
-  const teacher_ids = res?.type === 'teacher' ? [res.id] : (selectedTeacherIds.value.length === 1 ? [...selectedTeacherIds.value] : []);
+  const useFilters = payload.useFilters !== false;
+  const division_ids = res?.type === 'division' ? [res.id] : (useFilters && selectedDivisionIds.value.length === 1 ? [...selectedDivisionIds.value] : []);
+  const teacher_ids = res?.type === 'teacher' ? [res.id] : (useFilters && selectedTeacherIds.value.length === 1 ? [...selectedTeacherIds.value] : []);
   pendingCreation.value = {
     timeslotId: payload.timeslotId,
     durationMinutes: payload.durationMinutes,
-    defaults: { subject_id: null, division_ids, teacher_ids, week_type: weekType.value },
+    defaults: { subject_id: null, division_ids, teacher_ids, week_type: payload.weekType ?? weekType.value },
   };
 }
 

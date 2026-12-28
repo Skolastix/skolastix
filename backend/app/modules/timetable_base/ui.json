@@ -172,6 +172,19 @@
                               }
                             }
                           ]
+                        },
+                        {
+                          "id": "page_emploi_du_temps",
+                          "type": "page",
+                          "string": "Emploi du temps",
+                          "children": [
+                            {
+                              "id": "classrooms_timetable_grid",
+                              "type": "panel",
+                              "component": "TimetableGrid",
+                              "placeholderText": "Enregistrez d'abord la salle pour voir son emploi du temps."
+                            }
+                          ]
                         }
                       ]
                     }
@@ -1953,6 +1966,106 @@
           {
             "key": "unaccompanied_courses",
             "overrideLabel": null
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "panel": "base_school.teachers_form",
+    "into": "notebook",
+    "after": "page_contraintes_fixes",
+    "insert": [
+      {
+        "id": "page_emploi_du_temps",
+        "type": "page",
+        "string": "Emploi du temps",
+        "children": [
+          {
+            "id": "teachers_timetable_grid",
+            "type": "panel",
+            "component": "TimetableGrid",
+            "placeholderText": "Enregistrez d'abord l'enseignant pour voir son emploi du temps."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "panel": "base_school.non_teaching_staffs_form",
+    "into": "notebook",
+    "after": "page_cours",
+    "insert": [
+      {
+        "id": "page_emploi_du_temps",
+        "type": "page",
+        "string": "Emploi du temps",
+        "children": [
+          {
+            "id": "non_teaching_staffs_timetable_grid",
+            "type": "panel",
+            "component": "TimetableGrid",
+            "placeholderText": "Enregistrez d'abord le membre du personnel pour voir son emploi du temps."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "panel": "base_school.divisions_form",
+    "into": "notebook",
+    "after": "page_cours",
+    "insert": [
+      {
+        "id": "page_emploi_du_temps",
+        "type": "page",
+        "string": "Emploi du temps",
+        "children": [
+          {
+            "id": "divisions_timetable_grid",
+            "type": "panel",
+            "component": "TimetableGrid",
+            "placeholderText": "Enregistrez d'abord la classe pour voir son emploi du temps."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "panel": "base_school.groups_form",
+    "into": "notebook",
+    "after": "page_cours",
+    "insert": [
+      {
+        "id": "page_emploi_du_temps",
+        "type": "page",
+        "string": "Emploi du temps",
+        "children": [
+          {
+            "id": "groups_timetable_grid",
+            "type": "panel",
+            "component": "TimetableGrid",
+            "placeholderText": "Enregistrez d'abord le groupe pour voir son emploi du temps."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "panel": "base_school.students_form",
+    "into": "notebook",
+    "after": "page_accompagnement",
+    "insert": [
+      {
+        "id": "page_emploi_du_temps",
+        "type": "page",
+        "string": "Emploi du temps",
+        "children": [
+          {
+            "id": "students_timetable_grid",
+            "type": "panel",
+            "component": "TimetableGrid",
+            "placeholderText": "Enregistrez d'abord l'élève pour voir son emploi du temps."
           }
         ]
       }

@@ -2461,6 +2461,14 @@ function handleDelete() {
   min-height: 0;
   grid-template-rows: minmax(0, 1fr);
 }
+/* Un bandeau au-dessus des onglets (fiche Élève : prénom, nom, classe) garde sa hauteur : la place
+   libre va à la rangée des onglets, pas à la première. Un ou deux blocs pleine largeur avant. */
+.form-body > .fields-layout-container:has(> .form-notebook--panel-page:nth-child(2)) {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.form-body > .fields-layout-container:has(> .form-notebook--panel-page:nth-child(3)) {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
 .form-notebook--panel-page {
   align-self: stretch;
   min-height: 0;

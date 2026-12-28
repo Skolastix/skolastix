@@ -1,7 +1,8 @@
 <template>
   <div class="grid-container-layout" :class="{ 'cursor-brush': preferenceMode === 'edit' }">
-    <!-- Top Filter Bar -->
+    <!-- Top Filter Bar (absente dans la grille d'une fiche, TimetableView.vue) -->
     <GridFilterBar
+      v-if="!hideFilterBar"
       :mode="preferenceMode === 'edit' ? 'preference' : 'timetable'"
       :schools="schools"
       :teachers="teachers"
@@ -260,6 +261,8 @@ const props = withDefaults(defineProps<{
   hideSchoolSelector?: boolean;
   hideWeekSelector?: boolean;
   hidePeriodSelector?: boolean;
+  // Pas de barre du tout (filtres, semaines, réglages) : grille d'une fiche, dont la ressource est fixe.
+  hideFilterBar?: boolean;
   showAutoTargetToggle?: boolean;
   showPlacementAssistantToggle?: boolean;
   activeResources?: any[];
@@ -303,6 +306,7 @@ const props = withDefaults(defineProps<{
   hideSchoolSelector: false,
   hideWeekSelector: false,
   hidePeriodSelector: false,
+  hideFilterBar: false,
   showAutoTargetToggle: true,
   showPlacementAssistantToggle: true,
   pendingCounts: () => ({}),
