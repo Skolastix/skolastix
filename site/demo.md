@@ -7,7 +7,7 @@ description: Essayer Skolastix en ligne ou l'installer sur son poste avec le jeu
 
 ## La démonstration en ligne
 
-Une instance de démonstration, remplie avec un collège fictif complet, est en préparation. Son
+Une instance de démonstration, remplie avec une cité scolaire fictive complète, est en préparation. Son
 ouverture sera annoncée dans les [actualités](./news/) et sur
 [le forum](https://skolastix.discourse.group/).
 
@@ -23,6 +23,10 @@ cd skolastix
 backend/.venv/bin/python -m backend.app.demo.init_demo
 ./start_services.sh start
 ```
+
+Le jeu de démonstration est une cité scolaire fictive : un collège de 20 classes et 500 élèves, à
+l'emploi du temps déjà placé, et un lycée de 13 classes et 455 élèves, spécialités en barrettes,
+dont l'emploi du temps reste à construire. Sa création prend environ deux minutes.
 
 Ouvrez ensuite <http://localhost:3000> et connectez-vous avec le compte de démonstration :
 identifiant `demo@skolastix.app`, mot de passe `Demo1234!`.

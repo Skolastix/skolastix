@@ -1229,7 +1229,7 @@ après. Sans cours sélectionné ni glissé, la grille reste blanche.
 
 Au **survol d'un créneau coloré** — et pendant un glisser, sur la case visée — une **infobulle**
 donne le verdict en clair, une ligne par règle enfreinte et, pour un conflit de ressource, le cours
-qui occupe déjà la place, même s'il n'est pas affiché (« Prof Teacher_9 a déjà Maths avec 6B ») ;
+qui occupe déjà la place, même s'il n'est pas affiché (« Christophe BOYER a déjà Mathématiques avec 6E2 ») ;
 le score brut est rappelé en bas. Pratique pour trouver à la main une bonne place à un cours non
 placé ou à déplacer.
 

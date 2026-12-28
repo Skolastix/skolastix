@@ -9273,3 +9273,83 @@ Tests : `test_save_confirmations_api.py` (409, puis enregistrement avec les choi
   à la durée maximale d'un cours (8 h) ; un champ peut déclarer `info={"max": …}` en minutes (heures
   hebdomadaires notifiées : 40 h).
 
+
+## 34. Jeu de démonstration : la cité scolaire Claude Bernard
+
+`python -m backend.app.demo.init_demo` (`backend/app/demo/`) crée une base réaliste, d'une taille
+d'établissement réel, **par les chemins de l'application elle-même** autant que possible : les
+assistants d'import STS-web et SIECLE, l'ORM pour les cours. Refondu le 2026-12-28 ; l'ancien jeu,
+écrit à la main en SQL brut, comptait 3 classes de collège et 36 élèves.
+
+### A. Le collège : les fichiers d'exemple « exemple2 »
+
+`data/college_0750001A/` (voir son `README.md`) : Collège Claude Bernard, RNE `0750001A`,
+2026-2027 — 20 classes dont une section sportive et une section musique par niveau, 60
+enseignants, 24 matières aux codes nationaux, 500 élèves et 1 000 responsables, 507 séances
+placées dont 36 groupes (barrettes de langues, groupes de section).
+- `sts_imports.py` appelle `WizardStsImport` puis `WizardElevesImport` comme le formulaire, et
+  tranche les deux points de l'étape « Correspondances » : niveau des MEF de section (quatre
+  premiers chiffres du code), discipline des matières qu'aucun enseignant ne porte.
+- `emp_sts_courses.py` lit le fichier montant `emp_sts` (que l'application exporte mais n'importe
+  pas) : une séance = un `Course` placé ; un groupe de barrette (`6LV1.ALL1`) prend dans chaque
+  classe une partie de la partition de sa barrette (`LV1`), les parties d'une partition étant
+  disjointes — les langues d'une barrette se tiennent au même moment ; un groupe d'une seule classe
+  (`6E2.HANDB`) a sa propre partition ; les élèves rejoignent la partie de leur langue (options
+  SIECLE) ou de leur MEF de section ; les enseignants sont aussi rattachés aux services.
+- Écarts avec exemple2 : `emp_sts` **régénéré** (copie adaptée de `generer_emp_sts.py`) pour
+  qu'une matière n'ait lieu qu'une fois par jour pour une classe — le placement d'origine violait
+  37 fois la règle par défaut ; **codes de groupe sans le point** (`6LV1ALL1`), l'application
+  limitant un nom de groupe STS à 8 caractères (`sts_naming.py`).
+- Résultat : emploi du temps faisable (0 au niveau dur hors les deux cours d'élèves détachés,
+  laissés à placer).
+
+### B. Le lycée : généré au même format
+
+`lycee_0750002B.py` produit en mémoire, à graine fixe, les mêmes quatre fichiers pour le Lycée
+Claude Bernard (`0750002B`), en clonant les éléments des fichiers du collège ; ils suivent le même
+chemin d'import. 13 classes de la voie générale (5 secondes, 4 premières, 4 terminales, 35 élèves),
+455 élèves venus en majorité de 3e du collège, 29 enseignants aux services de 12 à 20 h,
+horaires officiels de la réforme du lycée :
+- tronc commun en classe entière, anglais (langue A) compris ; EMC une heure par quinzaine ;
+- langue B (espagnol, allemand, italien) en barrette par niveau ;
+- spécialités en barrettes, une par élève et par barrette, chacune offerte dans une seule
+  barrette : trois de 4 h en première, deux de 6 h en terminale ; maths expertes ou
+  complémentaires dans une barrette d'options de terminale ;
+- un groupe de barrette réunit les élèves de classes voisines, 36 au plus (nom de 8 caractères :
+  `1S1MATH1`) ;
+- **318 cours non placés** : le fichier de cours, au format `emp_sts`, n'a ni `JOUR` ni
+  `HEURE_DEBUT` — extension propre à la démonstration. Le lycée est un vrai problème pour le
+  placement automatique.
+
+### C. Ce que les fichiers ne portent pas
+
+Ajouté par `init_demo.py` par-dessus les imports : réglages (année, récréations, demi-pension dans
+la pause méridienne), semestres, alternances et vacances, calendrier des semaines, couleurs et
+spécialités des matières, matières enseignées et préférée de chaque enseignant, budgets TRMD (heures
+des cours par discipline), personnels non enseignants, un vœu « Indisponible » par établissement
+(sur un créneau où l'enseignant n'a pas cours), deux élèves de 6e sans classe, salles et groupe
+« Salles science » du lycée (besoins en labo des cours de sciences), deux sites à 10 minutes,
+élèves détachés (ULIS en 6E1 avec AESH, UPE2A en 6E2), sept contraintes entre matières aux vrais
+codes, compte `demo@skolastix.app`.
+
+Abandonnés faute d'équivalent dans les fichiers : le cours composé « Pôle Sciences »,
+l'alignement des maths de 6e, les seuils de l'assistant des groupes de spécialité (les groupes du
+lycée existent déjà).
+
+### D. Ce que la démonstration a révélé
+
+- **Un défaut de l'import SIECLE** : deux villes homonymes sans code postal (les arrondissements de
+  Paris, créés depuis le seul code INSEE de l'établissement d'origine) tombaient sous la règle
+  d'unicité nom + code postal et faisaient échouer l'import. La règle tient désormais compte du code
+  INSEE (`base_school_french/models/ref_city.py`).
+- **Un défaut de l'assistant des groupes de spécialité** : son volume par défaut était inversé
+  (6 h en première, 4 h en terminale au lieu de 4 h et 6 h).
+- **Trois lenteurs du solveur sur un lycée réel**, mesurées sur le placement des 318 cours du
+  lycée (SolverForge, 2026-12-28) : la demi-pension évaluée « par élèves » (des centaines de
+  profils d'élèves en barrettes ; sans elle, construction en 14 s au lieu de plus de 2 min), les
+  règles de matière, qui forment leurs paires sur tous les cours des deux matières avant de
+  vérifier qu'ils partagent une classe, et les liens entre parties de classe. Voir `roadmap.md`.
+- **Un trou du modèle de conflits** : un cours de classe entière et un cours de groupe de la même
+  classe ne sont vus en conflit qu'à travers les liens entre parties de partitions différentes ;
+  une classe qui n'a qu'une partition (les seules langues de 6e) peut se voir placer un cours en
+  même temps que sa barrette sans que le solveur le signale.

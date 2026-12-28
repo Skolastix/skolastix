@@ -50,8 +50,8 @@ sans jargon, les règles strictes, les objectifs et le score.
 Après le calcul, l'emploi du temps se retouche par **glisser-déposer**, instantanément, comme dans
 une application de bureau. Une **carte de chaleur** montre, pour le cours sélectionné ou en cours
 de déplacement, les créneaux libres, ceux où il dégraderait l'emploi du temps et ceux où il est
-impossible. Au survol d'un créneau, une infobulle dit pourquoi, en clair : « Prof Teacher_9 a déjà
-Maths avec 6B ».
+impossible. Au survol d'un créneau, une infobulle dit pourquoi, en clair : « Christophe BOYER a
+déjà Mathématiques avec 6E2 ».
 
 Cliquer sur un cours ouvre sa **fiche**, accrochée à côté de lui : on y change l'enseignant, la
 classe ou la salle sans quitter la grille, on y verrouille le cours pour que les calculs suivants

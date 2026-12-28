@@ -7,7 +7,7 @@ import { loginAsDemo, DEMO_DB } from './helpers';
 
 const CODE = 'E2E_IMPORT';
 // Établissement de la base de démonstration (backend/app/demo/init_demo.py) : obligatoire pour un enseignant.
-const SCHOOL = 'Collège Jean Jaurès';
+const SCHOOL = 'Collège Claude Bernard';
 const HEADERS = { 'X-Skolastix-Database': DEMO_DB };
 
 async function teachersWithCode(page: Page): Promise<any[]> {
