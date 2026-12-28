@@ -153,6 +153,11 @@ def clean_for_output(node: Any, in_fields: bool = False) -> Any:
 # Localisation des éléments
 # --------------------------------------------------------------------------------------------
 
+
+def _only_removed_columns(items: Any) -> bool:
+    """Insertion de colonnes qui ne fait que retirer des colonnes (`{clé: {"hidden": true}}`)."""
+    return isinstance(items, dict) and bool(items) and all(isinstance(v, dict) and v.get("hidden") is True for v in items.values())
+
 def _get(root: Any, parts: tuple) -> Any:
     node = root
     for part in parts:
@@ -347,6 +352,10 @@ class UiAssembler:
             return node, ("menu" if not parts else "raw")
         if name == "columns":
             config = node.get("listConfig")
+            if _only_removed_columns(op.get("insert")) and (not isinstance(config, dict) or config.get("columns") is None):
+                # Retirer une colonne (`hidden: true`) ne fait pas des colonnes une liste blanche
+                # (GenericList.vue, ColumnConfig.hidden) : la liste garde toutes les autres.
+                return node.setdefault("listConfig", {}).setdefault("columns", {}), "columns"
             if not isinstance(config, dict) or not isinstance(config.get("columns"), dict):
                 raise ModuleError(f"Module « {module} » : la liste visée ne décrit pas ses colonnes ; y ajouter une colonne masquerait toutes les autres.")
             return config["columns"], "columns"

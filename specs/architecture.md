@@ -1269,6 +1269,15 @@ Pour afficher deux listes liées côte à côte dans un même onglet (ex: les cl
 - `filterFromMasterField` : le champ de l'élément sélectionné dans la liste maître à utiliser comme filtre (accepte un scalaire ou un tableau de valeurs, ex: `service_ids`)
 - `filterByField` : le champ de la ressource détail à comparer à ces valeurs (ex: `id`)
 
+**Liste annexe : un détail sans filtre** (2026-12-28). Un panneau `role: "detail"` qui ne déclare
+ni `filterFromMasterField` ni `filterByField` montre **toute** sa ressource, quelle que soit la
+sélection de la liste principale (`App.vue::isUnfilteredDetail`) : ni message « Sélectionnez un
+élément », ni rechargement à chaque clic (seulement quand la liste principale change, ex. après une
+suppression en cascade), ajout possible sans sélection. Premier usage : **Paramètres › Sites**, la
+liste des sites au-dessus de celle des temps de trajet (`timetable_base/ui.json`). Un couple de sites
+y est rangé dans l'ordre des identifiants (`SiteTravelTime._order_sites`) : filtrer par le site
+sélectionné sur `from_site_id` en aurait caché la moitié, et la table est courte.
+
 **Fonctionnement** (`App.vue`) : dès qu'une seule ligne est sélectionnée côté maître, `loadDetailListItems()` récupère la ressource détail dans son intégralité (`limit: 1000`, comme le reste de l'application) puis filtre **côté client** par appartenance (`Set.has`) — pas de filtre `IN` côté API générique. Ce choix évite de dépendre d'un seul filtre scalaire quand le champ maître est un tableau à plusieurs valeurs (ex: une classe liée à plusieurs MEF).
 
 **Édition en ligne** : contrairement au panneau maître (`GenericList` standard), le panneau détail n'a par défaut aucun gestionnaire d'événement câblé. Pour le rendre éditable, il faut à la fois `"editableInline": true` dans son `listConfig` et un handler `@update-item` explicite côté `App.vue` (`onUpdateDetailGenericInline`, calqué sur `onUpdateGenericInline` mais opérant sur `detailListItems` plutôt que `genericItems`).
@@ -1505,6 +1514,18 @@ def delete(self, db):
 }
 ```
 `GenericList.vue` transmet ce `listConfig` tel quel à `GenericListModal`, qui le fusionne uniquement avec l'état `readOnly` (calculé côté parent, toujours prioritaire) avant de le repasser à sa propre instance interne de `GenericList`. Le masquage complet des colonnes non listées (y compris du sélecteur) ne demande **aucun code nouveau** : c'est le comportement déjà existant de `internalColumns` (watcher sur `props.columns`/`props.listConfig`) — quand `listConfig.columns` est fourni, il sert d'allowlist stricte (seules les clés qu'il contient deviennent des colonnes), exactement comme pour n'importe quel panneau `GenericList` classique aujourd'hui. Aucune interface TypeScript ni aucun composant n'a eu besoin d'un traitement spécial pour la popin — `ColumnConfig.listConfig: ListConfig` est une simple référence récursive vers un type qui existait déjà.
+
+**Colonnes retirées (`listConfig.columns[clé].hidden: true`, 2026-12-28).** Une entrée `hidden`
+retire la colonne du panneau, sélecteur de colonnes compris, et **ne compte pas** pour la liste
+blanche : `{course_ids: {hidden: true}}` garde toutes les autres colonnes, alors qu'avant cette
+config — la seule clé de la liste blanche, `hidden` n'étant pas lue — affichait justement la
+colonne à cacher (écrans Modalités de cours et Académies). Mêlée à des colonnes décrites, la config
+reste une liste blanche, sans la colonne retirée. Côté modules (`core/modules/ui.py`), un `insert`
+dans `collection: "columns"` qui ne fait que retirer des colonnes est accepté sur une liste qui ne
+décrit pas les siennes (il crée `listConfig.columns`) : ex. `timetable_preparation` retire
+« Budgets TRMD » de la liste des disciplines, qui ne lui appartient pas. Ajouter une colonne visible
+y reste refusé, puisque cela masquerait toutes les autres. Rappel : une relation `foos` s'expose
+sous la clé `foo_ids` (`generic.py`), c'est cette clé qu'on nomme dans `columns` ou `fields`.
 
 **Extraction en widget partagé (`OwnedRelationField.vue`) — IMPLÉMENTÉ, corrige un trou réel** : ce mécanisme n'existait qu'à l'intérieur du template de `GenericList.vue` — un champ `_ids` possédé apparaissant dans un **formulaire** (`GenericForm.vue`/`FormLayoutGrid`) n'était couvert par rien : n'ayant pas de `widget` déclaré explicitement, il tombait dans la branche `type === 'multiselect'` générique (un champ `_ids` possédé porte le même `ui_type` qu'un vrai m2m dans le schéma — seuls `resource`+`parentField` les distinguent) et affichait un picker de sélection global. Vérifié en pratique (pas seulement en théorie) : **9 panneaux `GenericForm` actifs aujourd'hui** exposent au moins un champ touché (`divisions_form`/`partition_ids`, `subjects_form`, `courses_form`/`children_ids`, `mefs_form`, `schools_form` — 5 champs à lui seul, `disciplines_form`, `missions_form`, `election_methods_form`). Pour au moins un cas (`Partition.division_id`), le modèle interdit explicitement de réassigner la FK parent après création (`Partition.update()`) — donc le picker ne se contentait pas d'être trompeur, toute tentative d'ajout/retrait y échouait avec une erreur 400 garantie.
 
@@ -2674,18 +2695,27 @@ avec trois rendus et des couleurs en dur qui ne suivaient pas le thème sombre.
 - **`composables/useDragResize.ts`** : le geste seul. Suivi de la souris image par image
   (`requestAnimationFrame`), curseur `col-resize` et sélection de texte suspendue pendant le
   glissement, nettoyage garanti (fin du glissement ou démontage). L'appelant reçoit le
-  déplacement horizontal (`onMove(deltaX)`) et décide de ce qu'il change. `useResizableWidth`
+  déplacement le long de son axe (`onMove(delta)` ; `axis: 'y'` pour un geste vertical, curseur
+  `row-resize`) et décide de ce qu'il change. `useResizableWidth`
   couvre le cas d'une seule largeur bornée, avec le sens selon le côté de la poignée (`edge`) et
   des bornes évaluées au début de chaque glissement.
 - **`components/ResizeHandle.vue`** : la poignée. Zone de saisie de 8 px posée à cheval sur une
   bordure (`edge` : `left`, `right`, ou `center` quand le parent est lui-même un séparateur de
   1 px), sans place dans la mise en page ; au repos, seule la bordure du panneau se voit ; ligne
   d'accent de 3 px (`--color-accent`) au survol après 150 ms et pendant le glissement.
+  `orientation: 'horizontal'` la couche sur une bordure horizontale (panneaux empilés).
 - **Utilisateurs** : `SplitPanel.vue` (séparateur de 1 px entre panneaux, qui remplace la
   gouttière de 10 px ; chaque panneau garde 150 px), `GridContainer.vue` (liste des cours à placer,
   de 200 px à la largeur qui laisse 300 px à la grille, 800 px au plus), `BaseGrid.vue` (colonnes
   des jours, 100 px au moins, en partant de la largeur réelle de l'en-tête), et le panneau de
   l'assistant (module `llm_base`).
+- **Panneaux empilés (`layout: "HORIZONTAL"`, 2026-12-28).** `layout` d'un écran (`ui.json`) valait
+  toujours `VERTICAL` (panneaux côte à côte, bordures verticales) ; `HORIZONTAL` les empile
+  (`SplitPanel.vue`, classe `is-horizontal`). Chaque panneau prend sa `height` (pourcentage) — sinon
+  une part égale —, le dernier prend toujours le reste, et la poignée glisse verticalement (120 px
+  au moins par panneau). Un panneau peut porter un `title`, affiché en tête de sa carte et traduit
+  comme tout `title` : il nomme chaque liste quand l'écran en superpose plusieurs. Sur téléphone, les
+  panneaux restent affichés un à la fois, comme côte à côte.
 
 ### AG. Barre d'outils compacte (`useCompactToolbar.ts`)
 

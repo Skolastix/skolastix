@@ -300,6 +300,19 @@ class TestUiAssembly:
         assert panels[0]["width"] == panels[1]["width"] == "50%"
         assert "__module__" not in json.dumps(tree)
 
+    def test_removed_column_on_a_list_without_columns(self):
+        # Retirer une colonne (`hidden: true`) ne fait pas des colonnes une liste blanche : un module
+        # peut le faire sur une liste qui ne décrit pas les siennes (GenericList.vue garde les autres).
+        base = [{"path": "$", "insert": [{"id": "root", "title": "Racine", "panels": [
+            {"id": "subjects_list", "component": "GenericList", "resourceKey": "subjects"}]}]}]
+        tree = clean_for_output(assemble([("base", base), ("mod", [
+            {"panel": "base.subjects_list", "collection": "columns", "insert": {"budget_ids": {"hidden": True}}}])]))
+        assert tree[0]["panels"][0]["listConfig"] == {"columns": {"budget_ids": {"hidden": True}}}
+        # Ajouter une colonne visible à cette même liste masquerait toutes les autres : refusé.
+        with pytest.raises(ModuleError, match="ne décrit pas ses colonnes"):
+            assemble([("base", base), ("mod", [
+                {"panel": "base.subjects_list", "collection": "columns", "insert": {"budget_ids": {}}}])])
+
     @pytest.mark.parametrize("operation, message", [
         ({"menu": "base.nowhere", "attributes": {"title": "x"}}, "introuvable"),
         ({"menu": "nowhere", "attributes": {"title": "x"}}, "qualifié"),

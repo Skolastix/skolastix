@@ -19,7 +19,7 @@
                 "id": "mefs_list",
                 "component": "GenericList",
                 "resourceKey": "mefs",
-                "width": "60%",
+                "width": "45%",
                 "listConfig": {
                   "editableInline": false,
                   "groupBy": [
@@ -33,7 +33,78 @@
                 "id": "mefs_form",
                 "component": "GenericForm",
                 "resourceKey": "mefs",
-                "width": "40%"
+                "width": "55%",
+                "formConfig": {
+                  "editableForm": true,
+                  "fields": [
+                    {
+                      "id": "group_identification",
+                      "type": "group",
+                      "string": "Identification",
+                      "col": 1,
+                      "children": [
+                        {
+                          "key": "name",
+                          "readOnly": false
+                        },
+                        {
+                          "key": "school_id",
+                          "readOnly": false
+                        },
+                        {
+                          "key": "ref_grade_id",
+                          "readOnly": false
+                        }
+                      ]
+                    },
+                    {
+                      "id": "group_effectifs",
+                      "type": "group",
+                      "string": "Effectifs",
+                      "col": 2,
+                      "children": [
+                        {
+                          "key": "forecast_student_count",
+                          "readOnly": false
+                        },
+                        {
+                          "key": "max_students_per_class",
+                          "readOnly": false
+                        }
+                      ]
+                    },
+                    {
+                      "id": "notebook",
+                      "type": "notebook",
+                      "children": [
+                        {
+                          "id": "page_services",
+                          "type": "page",
+                          "string": "Services MEF",
+                          "children": [
+                            {
+                              "key": "mef_service_ids",
+                              "readOnly": false,
+                              "overrideLabel": null
+                            }
+                          ]
+                        },
+                        {
+                          "id": "page_classes",
+                          "type": "page",
+                          "string": "Classes liées",
+                          "children": [
+                            {
+                              "key": "division_link_ids",
+                              "readOnly": false,
+                              "overrideLabel": null
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
               }
             ]
           },
@@ -305,13 +376,119 @@
                 "id": "schools_list",
                 "component": "GenericList",
                 "resourceKey": "schools",
-                "width": "60%"
+                "width": "40%",
+                "listConfig": {
+                  "editableInline": false,
+                  "columns": {
+                    "name": {
+                      "visibleByDefault": true
+                    },
+                    "student_start_date": {
+                      "visibleByDefault": true
+                    },
+                    "student_end_date": {
+                      "visibleByDefault": true
+                    },
+                    "long_name": {
+                      "visibleByDefault": false
+                    },
+                    "sigle": {
+                      "visibleByDefault": false
+                    },
+                    "city_id": {
+                      "visibleByDefault": false
+                    },
+                    "zip_code": {
+                      "visibleByDefault": false
+                    },
+                    "phone": {
+                      "visibleByDefault": false
+                    }
+                  }
+                }
               },
               {
                 "id": "schools_form",
                 "component": "GenericForm",
                 "resourceKey": "schools",
-                "width": "40%"
+                "width": "60%",
+                "formConfig": {
+                  "editableForm": true,
+                  "fields": [
+                    {
+                      "id": "group_identite",
+                      "type": "group",
+                      "string": "Identité",
+                      "col": 2,
+                      "children": [
+                        {
+                          "key": "name",
+                          "readOnly": false
+                        },
+                        {
+                          "key": "long_name",
+                          "readOnly": false
+                        },
+                        {
+                          "key": "sigle",
+                          "readOnly": false
+                        }
+                      ]
+                    },
+                    {
+                      "id": "group_annee",
+                      "type": "group",
+                      "string": "Année scolaire",
+                      "col": 2,
+                      "children": [
+                        {
+                          "key": "student_start_date",
+                          "readOnly": false
+                        },
+                        {
+                          "key": "student_end_date",
+                          "readOnly": false
+                        }
+                      ]
+                    },
+                    {
+                      "id": "group_adresse",
+                      "type": "group",
+                      "string": "Adresse",
+                      "col": 2,
+                      "children": [
+                        {
+                          "key": "address",
+                          "readOnly": false
+                        },
+                        {
+                          "key": "city_id",
+                          "readOnly": false
+                        },
+                        {
+                          "key": "zip_code",
+                          "readOnly": false
+                        },
+                        {
+                          "key": "po_box",
+                          "readOnly": false
+                        }
+                      ]
+                    },
+                    {
+                      "id": "group_contact",
+                      "type": "group",
+                      "string": "Contact",
+                      "col": 2,
+                      "children": [
+                        {
+                          "key": "phone",
+                          "readOnly": false
+                        }
+                      ]
+                    }
+                  ]
+                }
               }
             ]
           },
@@ -513,12 +690,113 @@
                         "id": "ref_external_schools_list",
                         "component": "GenericList",
                         "resourceKey": "ref_external_schools",
-                        "width": "100%",
+                        "width": "40%",
                         "listConfig": {
-                          "editableInline": true
+                          "editableInline": false,
+                          "columns": {
+                            "name": {
+                              "visibleByDefault": true
+                            },
+                            "long_name": {
+                              "visibleByDefault": false
+                            },
+                            "sigle": {
+                              "visibleByDefault": false
+                            },
+                            "city_id": {
+                              "visibleByDefault": false
+                            },
+                            "email": {
+                              "visibleByDefault": false
+                            },
+                            "phone": {
+                              "visibleByDefault": false
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "id": "ref_external_schools_form",
+                        "component": "GenericForm",
+                        "resourceKey": "ref_external_schools",
+                        "width": "60%",
+                        "formConfig": {
+                          "editableForm": true,
+                          "fields": [
+                            {
+                              "id": "group_identite",
+                              "type": "group",
+                              "string": "Identité",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "name",
+                                  "readOnly": false,
+                                  "overrideLabel": "Nom"
+                                },
+                                {
+                                  "key": "long_name",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "sigle",
+                                  "readOnly": false
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_adresse",
+                              "type": "group",
+                              "string": "Adresse",
+                              "col": 1,
+                              "children": [
+                                {
+                                  "key": "address_line1",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "address_line2",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "address_line3",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "address_line4",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "po_box",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "city_id",
+                                  "readOnly": false
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_contact",
+                              "type": "group",
+                              "string": "Contact",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "email",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "phone",
+                                  "readOnly": false
+                                }
+                              ]
+                            }
+                          ]
                         }
                       }
-                    ]
+                    ],
+                    "layout": "VERTICAL"
                   }
                 ]
               }

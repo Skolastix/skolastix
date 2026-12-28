@@ -5,9 +5,9 @@
        doit être positionné (position: relative) et porter lui-même sa bordure. -->
   <div
     class="resize-handle"
-    :class="[`edge-${edge}`, { dragging }]"
+    :class="[`edge-${edge}`, `is-${orientation}`, { dragging }]"
     role="separator"
-    aria-orientation="vertical"
+    :aria-orientation="orientation"
     @mousedown.stop.prevent="emit('start', $event)"
   ><div class="resize-handle-line"></div></div>
 </template>
@@ -18,7 +18,10 @@ withDefaults(defineProps<{
    *  lui-même le séparateur (1 px entre deux panneaux, voir SplitPanel.vue). */
   edge?: 'left' | 'right' | 'center';
   dragging?: boolean;
-}>(), { edge: 'right', dragging: false });
+  /** Orientation de la bordure : `vertical` (défaut, on tire à gauche ou à droite) ou
+   *  `horizontal` (panneaux empilés, on tire vers le haut ou le bas ; `edge: center` seulement). */
+  orientation?: 'vertical' | 'horizontal';
+}>(), { edge: 'right', dragging: false, orientation: 'vertical' });
 
 const emit = defineEmits<{ (e: 'start', event: MouseEvent): void }>();
 </script>
@@ -56,4 +59,19 @@ const emit = defineEmits<{ (e: 'start', event: MouseEvent): void }>();
   opacity: 1;
   transition-delay: 0s;
 }
+
+/* Bordure horizontale (panneaux empilés) : même poignée, tournée d'un quart de tour. */
+.resize-handle.is-horizontal {
+  top: auto;
+  bottom: auto;
+  left: 0;
+  right: 0;
+  width: auto;
+  height: 8px;
+  cursor: row-resize;
+  flex-direction: column;
+  justify-content: center;
+}
+.resize-handle.is-horizontal.edge-center { top: 50%; left: 0; transform: translateY(-50%); }
+.resize-handle.is-horizontal .resize-handle-line { width: 100%; height: 3px; }
 </style>

@@ -519,6 +519,10 @@ interface FormField {
 
 interface ColumnConfig {
   visibleByDefault?: boolean;
+  // Retire la colonne de ce panneau, sélecteur compris. Une entrée qui ne porte que `hidden` ne
+  // fait pas de `listConfig.columns` une liste blanche : `{course_ids: {hidden: true}}` garde
+  // toutes les autres colonnes (architecture.md § 15.J, « Colonnes retirées »).
+  hidden?: boolean;
   overrideLabel?: string;
   readOnly?: boolean;
   required?: boolean;
@@ -1117,13 +1121,14 @@ function defaultColumnWidth(key: string): number | undefined {
 const internalColumns = ref<ColumnDef[]>([]);
 
 watch([() => props.columns, () => props.listConfig, () => props.fields], () => {
-  if (props.listConfig?.columns) {
-    // Capturé dans une const locale : narrowing TS non préservé à travers la closure forEach
-    // ci-dessous pour un accès `props.listConfig.columns` répété (le composant pourrait en théorie
-    // recevoir de nouvelles props entre-temps).
-    const columnsConfig = props.listConfig.columns;
+  const columnsConfig = props.listConfig?.columns || {};
+  // Colonnes retirées par le panneau (`hidden: true`) : jamais affichées ni proposées.
+  const removedKeys = new Set(Object.keys(columnsConfig).filter(key => columnsConfig[key]?.hidden === true));
+  // Liste blanche seulement si une entrée au moins décrit une colonne à garder : une config faite
+  // uniquement de colonnes retirées laisse toutes les autres en place.
+  const configKeys = Object.keys(columnsConfig).filter(key => !removedKeys.has(key));
+  if (configKeys.length > 0) {
     // Si la config spécifie des colonnes précises, on filtre et on réordonne selon la config
-    const configKeys = Object.keys(columnsConfig);
     const mapped: ColumnDef[] = [];
 
     configKeys.forEach(key => {
@@ -1148,8 +1153,8 @@ watch([() => props.columns, () => props.listConfig, () => props.fields], () => {
 
     internalColumns.value = mapped;
   } else {
-    // Comportement par défaut (conserver toutes les colonnes d'origine)
-    internalColumns.value = props.columns.map(c => {
+    // Comportement par défaut (conserver toutes les colonnes d'origine, sauf celles retirées)
+    internalColumns.value = props.columns.filter(c => !removedKeys.has(c.key)).map(c => {
       return {
         ...c,
         width: c.width || defaultColumnWidth(c.key) || undefined,

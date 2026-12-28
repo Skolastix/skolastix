@@ -997,8 +997,11 @@ après chaque calcul ; une contrainte du solveur sur la matière à remplacer.
 
 #### Écrans
 
-- **Emploi du temps › Aménagements**, après les entrées du placement : toutes les lignes (élève, cours,
-  mode, dispositif, dates effectives, état *en cours / à venir / passé*). L'entrée rejoindra la
+- **Ressources › Aménagements**, juste après **Projets d'accompagnement** (2026-12-28 ; l'entrée
+  était sous Emploi du temps, loin des projets qui la justifient) : toutes les lignes (élève, cours,
+  mode, dispositif, dates effectives, état *en cours / à venir / passé*). La fiche range ses champs en
+  deux groupes, « Aménagement » (élève, cours, mode, dispositif) et « Période » (dates ; les dates
+  effectives n'apparaissent que si la ligne suit celles de son projet). L'entrée rejoindra la
   rubrique de gestion quotidienne quand elle existera, avec les dispenses et les absences.
 - **Fiche de l'élève**, onglet « Emploi du temps aménagé » : ses lignes (dispositif en colonne),
   modifiables ; le cours se choisit comme tout enregistrement lié (« Rechercher plus… » ouvre la
@@ -1483,7 +1486,7 @@ deux niveaux (hard, soft).
 > - **transparence** : quand une donnée de site déclenche la règle, les assistants « Placement automatique » et « Optimiser l'emploi du temps » affichent le nombre de cours de site inconnu, qui échappent à la règle (« 14 cours n'ont pas de site connu : ils ne sont pas soumis aux temps de trajet »), avec un lien vers la liste de ces cours.
 >
 > **Saisie** :
-> - **Paramètres > Sites**, sur le modèle de **Paramètres > Demi-pension**, deux onglets : « Sites » (code, nom, couleur) et « Temps de trajet », une liste à saisie directe, colonnes « Site A », « Site B », « Durée (min) », « Changement des enseignants », « Changement des classes » (« À tout moment » / « Aux pauses ») ;
+> - **Paramètres > Sites**, un seul écran à deux listes superposées (2026-12-28, auparavant deux onglets) : « Sites » (code, nom, couleur) au-dessus, « Temps de trajet entre deux sites » en dessous — tous les trajets, quel que soit le site sélectionné —, une liste à saisie directe, colonnes « Site A », « Site B », « Durée (min) », « Changement des enseignants », « Changement des classes » (« À tout moment » / « Aux pauses ») ;
 > - fiche de la salle : le champ « Site / Bâtiment » existe déjà ; sur un groupe, il s'applique à toutes ses salles (§10) ;
 > - contraintes enseignant et classe : un groupe « Sites » (maximum de changements par jour, par semaine) ;
 >
@@ -1496,7 +1499,7 @@ deux niveaux (hard, soft).
 > - un seul site par groupe de salles (§10) : rattachement d'une salle d'un autre site refusé, changement du site d'une salle membre refusé, site d'un groupe reporté sur toutes ses salles ;
 > - renommage du mode d'évaluation des classes : libellé « Mode d'évaluation des classes », clé `CLASS_EVALUATION_MODE`, dans le code, les tests et les guides de la demi-pension ;
 > - migration de timetable_base : colonnes ajoutées, colonne et lignes `Site` supprimées, clé renommée en gardant sa valeur ;
-> - écrans : **Paramètres > Sites** (onglets « Sites » et « Temps de trajet ») ; groupe « Sites » (maximums par jour et par semaine) dans les fiches de contraintes enseignant et classe ;
+> - écrans : **Paramètres > Sites** (listes « Sites » et « Temps de trajet », superposées) ; groupe « Sites » (maximums par jour et par semaine) dans les fiches de contraintes enseignant et classe ;
 > - jeu de démonstration : deux sites, des salles et des groupes sur chacun, quelques trajets, sans empêcher le placement automatique de trouver une solution ;
 > - tests : règle des groupes, rangement des sites, migration ; guide du chef d'établissement (paramétrage des sites).
 >
@@ -2012,6 +2015,8 @@ Un professeur est défini globalement au niveau de la cité scolaire (permettant
 Ensemble de tables de référence en texte libre alimentant la fiche Enseignant, toutes construites sur le même gabarit minimal : `id`, `name` (Chaîne, requis, unique). Aucune ne peut être supprimée tant qu'au moins un enregistrement y fait encore référence (suppression protégée générique, voir `architecture.md` §15.H) :
 
 `RefAra`, `RefAre`, `RefParticularMission`, `RefPacteMission`, `RefExternalSchool`, `RefTitle`, `RefCountry`, `RefDegree`, `RefAdministrativeGroup`, `RefLevel`, `RefAffectationMode`, `RefInspector`, `RefServiceMode`, `RefFunction`, `RefSupport`, `RefSupportType`.
+
+**Cas particulier `RefCountry`** : `code` en plus (Chaîne optionnelle, unique, code ISO 3166-1 en deux lettres, ex. `FR`). La nomenclature est **livrée** par `base_school`, module le plus haut qui porte un attribut pays (adresses des enseignants et des responsables, pays d'une ville) : `base_school/data/ref_countries.json`, les 249 pays ISO 3166-1 avec leur nom français (base CLDR), qui suit le fichier à chaque version du module (`"update": true`). SIECLE ne transmet que le libellé du pays (`LL_PAYS`, en capitales sans accents) : l'import le rapproche du pays livré par son nom normalisé (`RefCountry.find_by_name` : sans accents, casse ni ponctuation, « FRANCE » retrouve « France ») et ne crée un pays, sans code, que s'il n'en reconnaît aucun. À la mise à niveau 1.8.0, les pays déjà présents reçoivent leur code par ce même rapprochement avant le chargement du fichier (migration `v1_8_0/pre_ref_countries_codes.py`) : ils gardent leur ligne, donc les fiches qui les désignent, et prennent le nom livré.
 
 **Cas particulier `RefCity`** : `name` (Chaîne, requis), `country_id` (Clé étrangère optionnelle vers **RefCountry**, `RESTRICT`), `zip_code` (Chaîne optionnelle, un seul code postal par ville). **Contrainte d'intégrité** : le couple (`name`, `zip_code`) doit être unique dans la base.
 

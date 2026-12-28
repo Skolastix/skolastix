@@ -117,6 +117,7 @@
         <SplitPanel 
           v-if="activeLeafNode && activeLeafNode.panels && activeLeafNode.panels.length > 0" 
           :panels="activeLeafNode.panels"
+          :layout="activeLeafNode.layout"
         >
           <template #default="{ panel, index }">
             <slot name="panel" :panel="panel" :index="index"></slot>

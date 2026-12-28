@@ -417,7 +417,8 @@ corrigés ; le tableau de bord les signale.
 ### 4.6 Sites
 
 Un établissement réparti sur plusieurs bâtiments ou sites (annexe, gymnase municipal, lycée
-professionnel associé) les déclare dans **Paramètres › Sites**, deux onglets :
+professionnel associé) les déclare dans **Paramètres › Sites**, un écran à deux listes superposées
+(la sélection d'un site ne filtre pas la seconde, qui montre tous les trajets) :
 
 - **Sites** : code, nom et couleur facultative de chaque site ;
 - **Temps de trajet** : une ligne par couple de sites, valable dans les deux sens — Site A, Site B,
@@ -1032,7 +1033,7 @@ détachés (le regroupement ULIS, par exemple).
   premier jour de l'année scolaire) ; un élève retiré voit son détachement s'arrêter la veille ;
 - dans la fiche de l'élève, rubrique **« Emploi du temps aménagé »** : toutes ses lignes, avec leurs
   dates et leur dispositif ; c'est là qu'on saisit un cours *non suivi* ;
-- dans **Emploi du temps › Aménagements** : toutes les lignes de tous les élèves, avec leur état
+- dans **Ressources › Aménagements**, juste sous les projets d'accompagnement : toutes les lignes de tous les élèves, avec leur état
   (en cours, à venir, passé).
 
 **Le dispositif et les dates.** Une ligne peut être rattachée à un projet d'accompagnement de

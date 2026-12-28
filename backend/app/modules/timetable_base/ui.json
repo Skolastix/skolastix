@@ -720,7 +720,80 @@
                 "id": "student_course_adjustments_form",
                 "component": "GenericForm",
                 "resourceKey": "student_course_adjustments",
-                "width": "40%"
+                "width": "40%",
+                "formConfig": {
+                  "editableForm": true,
+                  "fields": [
+                    {
+                      "id": "group_amenagement",
+                      "type": "group",
+                      "string": "Aménagement",
+                      "col": 1,
+                      "children": [
+                        {
+                          "key": "student_id",
+                          "readOnly": false
+                        },
+                        {
+                          "key": "course_id",
+                          "readOnly": false
+                        },
+                        {
+                          "key": "mode",
+                          "readOnly": false
+                        },
+                        {
+                          "key": "accompaniment_project_id",
+                          "readOnly": false
+                        }
+                      ]
+                    },
+                    {
+                      "id": "group_periode",
+                      "type": "group",
+                      "string": "Période",
+                      "col": 2,
+                      "children": [
+                        {
+                          "key": "begin_date",
+                          "readOnly": false
+                        },
+                        {
+                          "key": "end_date",
+                          "readOnly": false
+                        },
+                        {
+                          "key": "effective_begin_date",
+                          "readOnly": true,
+                          "invisibleExpr": "!!model.begin_date || !model.accompaniment_project_id"
+                        },
+                        {
+                          "key": "effective_end_date",
+                          "readOnly": true,
+                          "invisibleExpr": "!!model.end_date || !model.accompaniment_project_id"
+                        },
+                        {
+                          "key": "state",
+                          "readOnly": true,
+                          "invisibleExpr": "!model.id"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "group_commentaire",
+                      "type": "group",
+                      "string": "Commentaire",
+                      "col": 1,
+                      "children": [
+                        {
+                          "key": "comment",
+                          "readOnly": false,
+                          "overrideLabel": null
+                        }
+                      ]
+                    }
+                  ]
+                }
               }
             ]
           }
@@ -733,6 +806,13 @@
     "move": {
       "into": "base_school.ressources_root",
       "after": "non_teaching_staffs_setting"
+    }
+  },
+  {
+    "menu": "timetable_base.student_course_adjustments_setting",
+    "move": {
+      "into": "base_school.ressources_root",
+      "after": "accompaniment_projects_setting"
     }
   },
   {
@@ -1611,48 +1691,57 @@
         "guide": "school-head-guide#46-sites",
         "icon": "building",
         "title": "Sites",
-        "children": [
+        "layout": "HORIZONTAL",
+        "panels": [
           {
-            "id": "sites_tab",
-            "title": "Sites",
-            "panels": [
-              {
-                "id": "sites_list",
-                "component": "GenericList",
-                "resourceKey": "sites",
-                "width": "100%",
-                "listConfig": {
-                  "editableInline": true,
-                  "columns": {
-                    "code": {"visibleByDefault": true},
-                    "name": {"visibleByDefault": true},
-                    "color": {"visibleByDefault": true}
-                  }
+            "id": "sites_list",
+            "component": "GenericList",
+            "resourceKey": "sites",
+            "width": "100%",
+            "listConfig": {
+              "editableInline": true,
+              "columns": {
+                "code": {
+                  "visibleByDefault": true
+                },
+                "name": {
+                  "visibleByDefault": true
+                },
+                "color": {
+                  "visibleByDefault": true
                 }
               }
-            ]
+            },
+            "title": "Sites",
+            "height": "40%"
           },
           {
-            "id": "site_travel_times_tab",
-            "title": "Temps de trajet",
-            "panels": [
-              {
-                "id": "site_travel_times_list",
-                "component": "GenericList",
-                "resourceKey": "site_travel_times",
-                "width": "100%",
-                "listConfig": {
-                  "editableInline": true,
-                  "columns": {
-                    "from_site_id": {"visibleByDefault": true},
-                    "to_site_id": {"visibleByDefault": true},
-                    "duration_minutes": {"visibleByDefault": true},
-                    "teacher_change_moment": {"visibleByDefault": true},
-                    "division_change_moment": {"visibleByDefault": true}
-                  }
+            "id": "site_travel_times_list",
+            "component": "GenericList",
+            "resourceKey": "site_travel_times",
+            "width": "100%",
+            "listConfig": {
+              "editableInline": true,
+              "columns": {
+                "from_site_id": {
+                  "visibleByDefault": true
+                },
+                "to_site_id": {
+                  "visibleByDefault": true
+                },
+                "duration_minutes": {
+                  "visibleByDefault": true
+                },
+                "teacher_change_moment": {
+                  "visibleByDefault": true
+                },
+                "division_change_moment": {
+                  "visibleByDefault": true
                 }
               }
-            ]
+            },
+            "title": "Temps de trajet entre deux sites",
+            "role": "detail"
           }
         ]
       }
@@ -2066,6 +2155,34 @@
             "type": "panel",
             "component": "TimetableGrid",
             "placeholderText": "Enregistrez d'abord l'élève pour voir son emploi du temps."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "panel": "base_school.schools_form",
+    "insert": [
+      {
+        "id": "group_poids_pedagogique",
+        "type": "group",
+        "string": "Poids pédagogique maximal",
+        "col": 3,
+        "children": [
+          {
+            "key": "max_pedagogic_weight_per_day",
+            "readOnly": false,
+            "overrideLabel": "Par jour"
+          },
+          {
+            "key": "max_pedagogic_weight_per_morning",
+            "readOnly": false,
+            "overrideLabel": "Par matinée"
+          },
+          {
+            "key": "max_pedagogic_weight_per_afternoon",
+            "readOnly": false,
+            "overrideLabel": "Par après-midi"
           }
         ]
       }

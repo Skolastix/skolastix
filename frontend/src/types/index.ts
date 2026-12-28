@@ -113,6 +113,11 @@ export interface Panel {
   component: string;
   resourceKey?: string;
   width: string;
+  // Hauteur d'un panneau d'écran empilé (`layout: "HORIZONTAL"`, voir SplitPanel.vue), en
+  // pourcentage ; sans elle, les panneaux empilés se partagent la hauteur.
+  height?: string;
+  // Titre affiché en tête du panneau (SplitPanel.vue), traduit comme tout `title` de ui.json.
+  title?: string;
   // "detail" : liste filtrée par la sélection du panneau maître (voir App.vue, GenericList
   // role="detail") — seule valeur observée à ce jour, gardé en string pour rester permissif comme
   // le reste de cette interface pilotée par ui.json.

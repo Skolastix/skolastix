@@ -11,7 +11,7 @@
             <div class="spinner"></div>
             <span>{{ $gettext('Chargement en cours...') }}</span>
           </div>
-          <div v-else-if="selectedParentIds.length !== 1" class="pref-placeholder">
+          <div v-else-if="!isUnfilteredDetail(panel) && selectedParentIds.length !== 1" class="pref-placeholder">
             <BaseIcon name="arrow-left" class="placeholder-icon" />
             <div class="placeholder-title">{{ $gettext('Sélectionnez un élément') }}</div>
             <div class="placeholder-subtitle">
@@ -1584,6 +1584,13 @@ function getDetailPanel() {
   return activeLeaf.value?.panels?.find((p: any) => p.component === 'GenericList' && p.role === 'detail');
 }
 
+// Panneau détail sans champ de filtre (ni `filterFromMasterField` ni `filterByField`) : liste
+// annexe qui montre TOUTE sa ressource, quelle que soit la sélection de la liste principale — ex.
+// les temps de trajet sous la liste des sites (architecture.md § 15.E, « Liste annexe »).
+function isUnfilteredDetail(panel: any): boolean {
+  return !!panel && !panel.listConfig?.filterFromMasterField && !panel.listConfig?.filterByField;
+}
+
 const detailColumnsConfig = computed(() => {
   const detailPanel = getDetailPanel();
   if (!detailPanel) return [];
@@ -1594,6 +1601,20 @@ async function loadDetailListItems() {
   const detailPanel = getDetailPanel();
   if (!detailPanel) {
     detailListItems.value = [];
+    return;
+  }
+  if (isUnfilteredDetail(detailPanel)) {
+    // Spinner au premier chargement seulement : recharger après une modification de la liste
+    // principale (suppression en cascade…) ne fait pas clignoter la liste annexe.
+    detailListLoading.value = detailListItems.value.length === 0;
+    try {
+      detailListItems.value = (await api.fetchAllGenericItems(detailPanel.resourceKey)).items;
+    } catch (err: any) {
+      showNotification('error', err.message || $gettext('Erreur lors du chargement de la liste détaillée'));
+      detailListItems.value = [];
+    } finally {
+      detailListLoading.value = false;
+    }
     return;
   }
   if (selectedParentIds.value.length !== 1) {
@@ -1631,7 +1652,12 @@ async function loadDetailListItems() {
   }
 }
 
-watch([selectedParentIds, genericItems, activeLeaf], loadDetailListItems);
+watch(activeLeaf, () => { detailListItems.value = []; });
+watch([genericItems, activeLeaf], loadDetailListItems);
+// La sélection ne filtre pas une liste annexe : inutile de la recharger.
+watch(selectedParentIds, () => {
+  if (!isUnfilteredDetail(getDetailPanel())) loadDetailListItems();
+});
 
 watch(activeLeaf, () => {
   const detailPanel = getDetailPanel();
@@ -1648,7 +1674,7 @@ watch(activeLeaf, () => {
 // première édition inline (voir onUpdateDetailGenericInline).
 async function onAddDetailGeneric() {
   const detailPanel = getDetailPanel();
-  if (!detailPanel || selectedParentIds.value.length !== 1) return;
+  if (!detailPanel || (!isUnfilteredDetail(detailPanel) && selectedParentIds.value.length !== 1)) return;
 
   const masterPanel = activeLeaf.value?.panels?.find((p: any) => p.component === 'GenericList' && p.role !== 'detail');
   const masterItem = genericItems.value.find(x => x.id === selectedParentIds.value[0]);

@@ -22,5 +22,13 @@
   {"menu": "base_school.ref_resources_root", "insert": [{"id": "ref_support_types_setting", "icon": "box", "title": "Types de support", "sequence": 20, "panels": [{"id": "ref_support_types_list", "component": "GenericList", "resourceKey": "ref_support_types", "width": "100%", "listConfig": {"editableInline": true}}]}]},
   {"panel": "base_school.subjects_list", "path": "$.listConfig.columns", "insert": {"code_nomenclature": {"visibleByDefault": false}}},
   {"panel": "base_school.subjects_form", "after_field": "code", "insert": [{"key": "code_nomenclature", "readOnly": false}]},
-  {"panel": "base_school.students_form", "into": "page_etat_civil", "after": "group_etat_civil", "insert": [{"id": "group_identifiants", "type": "group", "string": "Identifiants", "col": 2, "children": [{"key": "national_id"}, {"key": "ine_bea"}, {"key": "elenoet"}, {"key": "siecle_id"}]}]}
+  {"panel": "base_school.students_form", "into": "page_etat_civil", "after": "group_etat_civil", "insert": [{"id": "group_identifiants", "type": "group", "string": "Identifiants", "col": 2, "children": [{"key": "national_id"}, {"key": "ine_bea"}, {"key": "elenoet"}, {"key": "siecle_id"}]}]},
+  {"panel": "base_school.mefs_form", "after_field": "name", "insert": [{"key": "code_national", "readOnly": false}]},
+  {"panel": "base_school.schools_form", "before_field": "name", "insert": [{"key": "uai", "readOnly": false}]},
+  {"panel": "base_school.schools_form", "after_field": "sigle", "insert": [{"key": "academie_id", "readOnly": false}]},
+  {"panel": "base_school.schools_form", "after_field": "po_box", "insert": [{"key": "cedex", "readOnly": false}]},
+  {"panel": "base_school.schools_form", "after": "group_contact", "insert": [{"id": "group_nomenclature", "type": "group", "string": "Nomenclature", "col": 2, "children": [{"key": "code_nature", "readOnly": false}, {"key": "code_categorie", "readOnly": false}, {"key": "statut", "readOnly": false}, {"key": "etablissement_sensible", "readOnly": false}]}]},
+  {"panel": "base_school.ref_external_schools_form", "after_field": "name", "insert": [{"key": "rne_code", "readOnly": false}]},
+  {"panel": "base_school.schools_list", "collection": "columns", "before": "name", "insert": {"uai": {"visibleByDefault": true}}},
+  {"panel": "base_school.ref_external_schools_list", "collection": "columns", "after": "name", "insert": {"rne_code": {"visibleByDefault": false}}}
 ]

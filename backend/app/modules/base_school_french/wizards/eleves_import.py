@@ -353,7 +353,8 @@ def _find_or_create_country(db: Session, name):
     name = (name or "").strip()
     if not name:
         return None
-    country = db.query(RefCountry).filter(RefCountry.name == name[:100]).first()
+    # Nom normalisé : SIECLE écrit « FRANCE », la nomenclature livrée « France » (RefCountry.find_by_name).
+    country = RefCountry.find_by_name(db, name[:100])
     if country:
         return country.id
     return RefCountry.create(db, {"name": name[:100]}).id
