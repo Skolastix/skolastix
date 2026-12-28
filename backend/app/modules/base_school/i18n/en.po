@@ -26,6 +26,1002 @@ msgstr "School"
 msgid "L'établissement et ce dont toute application scolaire a besoin, emploi du temps ou non : matières et disciplines, enseignants, personnels, élèves et responsables, classes, parties de classe et groupes, formations (MEF), services (qui enseigne quoi à qui), périodes, vacances et nomenclatures générales."
 msgstr "The school and everything any school application needs, timetable or not: subjects and disciplines, teachers, staff, students and guardians, classes, class parts and groups, programmes (MEF), teaching assignments (who teaches what to whom), periods, holidays and general reference lists."
 
+#: backend/app/modules/base_school/data/ref_countries.json:6
+msgid "Afghanistan"
+msgstr "Afghanistan"
+
+#: backend/app/modules/base_school/data/ref_countries.json:7
+msgid "Afrique du Sud"
+msgstr "South Africa"
+
+#: backend/app/modules/base_school/data/ref_countries.json:8
+msgid "Albanie"
+msgstr "Albania"
+
+#: backend/app/modules/base_school/data/ref_countries.json:9
+msgid "Algérie"
+msgstr "Algeria"
+
+#: backend/app/modules/base_school/data/ref_countries.json:10
+msgid "Allemagne"
+msgstr "Germany"
+
+#: backend/app/modules/base_school/data/ref_countries.json:11
+msgid "Andorre"
+msgstr "Andorra"
+
+#: backend/app/modules/base_school/data/ref_countries.json:12
+msgid "Angola"
+msgstr "Angola"
+
+#: backend/app/modules/base_school/data/ref_countries.json:13
+msgid "Anguilla"
+msgstr "Anguilla"
+
+#: backend/app/modules/base_school/data/ref_countries.json:14
+msgid "Antarctique"
+msgstr "Antarctica"
+
+#: backend/app/modules/base_school/data/ref_countries.json:15
+msgid "Antigua-et-Barbuda"
+msgstr "Antigua & Barbuda"
+
+#: backend/app/modules/base_school/data/ref_countries.json:16
+msgid "Arabie saoudite"
+msgstr "Saudi Arabia"
+
+#: backend/app/modules/base_school/data/ref_countries.json:17
+msgid "Argentine"
+msgstr "Argentina"
+
+#: backend/app/modules/base_school/data/ref_countries.json:18
+msgid "Arménie"
+msgstr "Armenia"
+
+#: backend/app/modules/base_school/data/ref_countries.json:19
+msgid "Aruba"
+msgstr "Aruba"
+
+#: backend/app/modules/base_school/data/ref_countries.json:20
+msgid "Australie"
+msgstr "Australia"
+
+#: backend/app/modules/base_school/data/ref_countries.json:21
+msgid "Autriche"
+msgstr "Austria"
+
+#: backend/app/modules/base_school/data/ref_countries.json:22
+msgid "Azerbaïdjan"
+msgstr "Azerbaijan"
+
+#: backend/app/modules/base_school/data/ref_countries.json:23
+msgid "Bahamas"
+msgstr "Bahamas"
+
+#: backend/app/modules/base_school/data/ref_countries.json:24
+msgid "Bahreïn"
+msgstr "Bahrain"
+
+#: backend/app/modules/base_school/data/ref_countries.json:25
+msgid "Bangladesh"
+msgstr "Bangladesh"
+
+#: backend/app/modules/base_school/data/ref_countries.json:26
+msgid "Barbade"
+msgstr "Barbados"
+
+#: backend/app/modules/base_school/data/ref_countries.json:27
+msgid "Belgique"
+msgstr "Belgium"
+
+#: backend/app/modules/base_school/data/ref_countries.json:28
+msgid "Belize"
+msgstr "Belize"
+
+#: backend/app/modules/base_school/data/ref_countries.json:29
+msgid "Bénin"
+msgstr "Benin"
+
+#: backend/app/modules/base_school/data/ref_countries.json:30
+msgid "Bermudes"
+msgstr "Bermuda"
+
+#: backend/app/modules/base_school/data/ref_countries.json:31
+msgid "Bhoutan"
+msgstr "Bhutan"
+
+#: backend/app/modules/base_school/data/ref_countries.json:32
+msgid "Biélorussie"
+msgstr "Belarus"
+
+#: backend/app/modules/base_school/data/ref_countries.json:33
+msgid "Bolivie"
+msgstr "Bolivia"
+
+#: backend/app/modules/base_school/data/ref_countries.json:34
+msgid "Bosnie-Herzégovine"
+msgstr "Bosnia & Herzegovina"
+
+#: backend/app/modules/base_school/data/ref_countries.json:35
+msgid "Botswana"
+msgstr "Botswana"
+
+#: backend/app/modules/base_school/data/ref_countries.json:36
+msgid "Brésil"
+msgstr "Brazil"
+
+#: backend/app/modules/base_school/data/ref_countries.json:37
+msgid "Brunei"
+msgstr "Brunei"
+
+#: backend/app/modules/base_school/data/ref_countries.json:38
+msgid "Bulgarie"
+msgstr "Bulgaria"
+
+#: backend/app/modules/base_school/data/ref_countries.json:39
+msgid "Burkina Faso"
+msgstr "Burkina Faso"
+
+#: backend/app/modules/base_school/data/ref_countries.json:40
+msgid "Burundi"
+msgstr "Burundi"
+
+#: backend/app/modules/base_school/data/ref_countries.json:41
+msgid "Cambodge"
+msgstr "Cambodia"
+
+#: backend/app/modules/base_school/data/ref_countries.json:42
+msgid "Cameroun"
+msgstr "Cameroon"
+
+#: backend/app/modules/base_school/data/ref_countries.json:43
+msgid "Canada"
+msgstr "Canada"
+
+#: backend/app/modules/base_school/data/ref_countries.json:44
+msgid "Cap-Vert"
+msgstr "Cape Verde"
+
+#: backend/app/modules/base_school/data/ref_countries.json:45
+msgid "Chili"
+msgstr "Chile"
+
+#: backend/app/modules/base_school/data/ref_countries.json:46
+msgid "Chine"
+msgstr "China"
+
+#: backend/app/modules/base_school/data/ref_countries.json:47
+msgid "Chypre"
+msgstr "Cyprus"
+
+#: backend/app/modules/base_school/data/ref_countries.json:48
+msgid "Colombie"
+msgstr "Colombia"
+
+#: backend/app/modules/base_school/data/ref_countries.json:49
+msgid "Comores"
+msgstr "Comoros"
+
+#: backend/app/modules/base_school/data/ref_countries.json:50
+msgid "Congo-Brazzaville"
+msgstr "Congo - Brazzaville"
+
+#: backend/app/modules/base_school/data/ref_countries.json:51
+msgid "Congo-Kinshasa"
+msgstr "Congo - Kinshasa"
+
+#: backend/app/modules/base_school/data/ref_countries.json:52
+msgid "Corée du Nord"
+msgstr "North Korea"
+
+#: backend/app/modules/base_school/data/ref_countries.json:53
+msgid "Corée du Sud"
+msgstr "South Korea"
+
+#: backend/app/modules/base_school/data/ref_countries.json:54
+msgid "Costa Rica"
+msgstr "Costa Rica"
+
+#: backend/app/modules/base_school/data/ref_countries.json:55
+msgid "Côte d’Ivoire"
+msgstr "Côte d’Ivoire"
+
+#: backend/app/modules/base_school/data/ref_countries.json:56
+msgid "Croatie"
+msgstr "Croatia"
+
+#: backend/app/modules/base_school/data/ref_countries.json:57
+msgid "Cuba"
+msgstr "Cuba"
+
+#: backend/app/modules/base_school/data/ref_countries.json:58
+msgid "Curaçao"
+msgstr "Curaçao"
+
+#: backend/app/modules/base_school/data/ref_countries.json:59
+msgid "Danemark"
+msgstr "Denmark"
+
+#: backend/app/modules/base_school/data/ref_countries.json:60
+msgid "Djibouti"
+msgstr "Djibouti"
+
+#: backend/app/modules/base_school/data/ref_countries.json:61
+msgid "Dominique"
+msgstr "Dominica"
+
+#: backend/app/modules/base_school/data/ref_countries.json:62
+msgid "Égypte"
+msgstr "Egypt"
+
+#: backend/app/modules/base_school/data/ref_countries.json:63
+msgid "Émirats arabes unis"
+msgstr "United Arab Emirates"
+
+#: backend/app/modules/base_school/data/ref_countries.json:64
+msgid "Équateur"
+msgstr "Ecuador"
+
+#: backend/app/modules/base_school/data/ref_countries.json:65
+msgid "Érythrée"
+msgstr "Eritrea"
+
+#: backend/app/modules/base_school/data/ref_countries.json:66
+msgid "Espagne"
+msgstr "Spain"
+
+#: backend/app/modules/base_school/data/ref_countries.json:67
+msgid "Estonie"
+msgstr "Estonia"
+
+#: backend/app/modules/base_school/data/ref_countries.json:68
+msgid "Eswatini"
+msgstr "Eswatini"
+
+#: backend/app/modules/base_school/data/ref_countries.json:69
+msgid "État de la Cité du Vatican"
+msgstr "Vatican City"
+
+#: backend/app/modules/base_school/data/ref_countries.json:70
+msgid "États-Unis"
+msgstr "United States"
+
+#: backend/app/modules/base_school/data/ref_countries.json:71
+msgid "Éthiopie"
+msgstr "Ethiopia"
+
+#: backend/app/modules/base_school/data/ref_countries.json:72
+msgid "Fidji"
+msgstr "Fiji"
+
+#: backend/app/modules/base_school/data/ref_countries.json:73
+msgid "Finlande"
+msgstr "Finland"
+
+#: backend/app/modules/base_school/data/ref_countries.json:74
+msgid "France"
+msgstr "France"
+
+#: backend/app/modules/base_school/data/ref_countries.json:75
+msgid "Gabon"
+msgstr "Gabon"
+
+#: backend/app/modules/base_school/data/ref_countries.json:76
+msgid "Gambie"
+msgstr "Gambia"
+
+#: backend/app/modules/base_school/data/ref_countries.json:77
+msgid "Géorgie"
+msgstr "Georgia"
+
+#: backend/app/modules/base_school/data/ref_countries.json:78
+msgid "Géorgie du Sud-et-les Îles Sandwich du Sud"
+msgstr "South Georgia & South Sandwich Islands"
+
+#: backend/app/modules/base_school/data/ref_countries.json:79
+msgid "Ghana"
+msgstr "Ghana"
+
+#: backend/app/modules/base_school/data/ref_countries.json:80
+msgid "Gibraltar"
+msgstr "Gibraltar"
+
+#: backend/app/modules/base_school/data/ref_countries.json:81
+msgid "Grèce"
+msgstr "Greece"
+
+#: backend/app/modules/base_school/data/ref_countries.json:82
+msgid "Grenade"
+msgstr "Grenada"
+
+#: backend/app/modules/base_school/data/ref_countries.json:83
+msgid "Groenland"
+msgstr "Greenland"
+
+#: backend/app/modules/base_school/data/ref_countries.json:84
+msgid "Guadeloupe"
+msgstr "Guadeloupe"
+
+#: backend/app/modules/base_school/data/ref_countries.json:85
+msgid "Guam"
+msgstr "Guam"
+
+#: backend/app/modules/base_school/data/ref_countries.json:86
+msgid "Guatemala"
+msgstr "Guatemala"
+
+#: backend/app/modules/base_school/data/ref_countries.json:87
+msgid "Guernesey"
+msgstr "Guernsey"
+
+#: backend/app/modules/base_school/data/ref_countries.json:88
+msgid "Guinée"
+msgstr "Guinea"
+
+#: backend/app/modules/base_school/data/ref_countries.json:89
+msgid "Guinée équatoriale"
+msgstr "Equatorial Guinea"
+
+#: backend/app/modules/base_school/data/ref_countries.json:90
+msgid "Guinée-Bissau"
+msgstr "Guinea-Bissau"
+
+#: backend/app/modules/base_school/data/ref_countries.json:91
+msgid "Guyana"
+msgstr "Guyana"
+
+#: backend/app/modules/base_school/data/ref_countries.json:92
+msgid "Guyane française"
+msgstr "French Guiana"
+
+#: backend/app/modules/base_school/data/ref_countries.json:93
+msgid "Haïti"
+msgstr "Haiti"
+
+#: backend/app/modules/base_school/data/ref_countries.json:94
+msgid "Honduras"
+msgstr "Honduras"
+
+#: backend/app/modules/base_school/data/ref_countries.json:95
+msgid "Hongrie"
+msgstr "Hungary"
+
+#: backend/app/modules/base_school/data/ref_countries.json:96
+msgid "Île Bouvet"
+msgstr "Bouvet Island"
+
+#: backend/app/modules/base_school/data/ref_countries.json:97
+msgid "Île Christmas"
+msgstr "Christmas Island"
+
+#: backend/app/modules/base_school/data/ref_countries.json:98
+msgid "Île de Man"
+msgstr "Isle of Man"
+
+#: backend/app/modules/base_school/data/ref_countries.json:99
+msgid "Île Norfolk"
+msgstr "Norfolk Island"
+
+#: backend/app/modules/base_school/data/ref_countries.json:100
+msgid "Îles Åland"
+msgstr "Åland Islands"
+
+#: backend/app/modules/base_school/data/ref_countries.json:101
+msgid "Îles Caïmans"
+msgstr "Cayman Islands"
+
+#: backend/app/modules/base_school/data/ref_countries.json:102
+msgid "Îles Cocos"
+msgstr "Cocos (Keeling) Islands"
+
+#: backend/app/modules/base_school/data/ref_countries.json:103
+msgid "Îles Cook"
+msgstr "Cook Islands"
+
+#: backend/app/modules/base_school/data/ref_countries.json:104
+msgid "Îles Féroé"
+msgstr "Faroe Islands"
+
+#: backend/app/modules/base_school/data/ref_countries.json:105
+msgid "Îles Heard-et-MacDonald"
+msgstr "Heard Island & McDonald Islands"
+
+#: backend/app/modules/base_school/data/ref_countries.json:106
+msgid "Îles Malouines"
+msgstr "Falkland Islands"
+
+#: backend/app/modules/base_school/data/ref_countries.json:107
+msgid "Îles Mariannes du Nord"
+msgstr "Northern Mariana Islands"
+
+#: backend/app/modules/base_school/data/ref_countries.json:108
+msgid "Îles Marshall"
+msgstr "Marshall Islands"
+
+#: backend/app/modules/base_school/data/ref_countries.json:109
+msgid "Îles mineures éloignées des États-Unis"
+msgstr "U.S. Outlying Islands"
+
+#: backend/app/modules/base_school/data/ref_countries.json:110
+msgid "Îles Pitcairn"
+msgstr "Pitcairn Islands"
+
+#: backend/app/modules/base_school/data/ref_countries.json:111
+msgid "Îles Salomon"
+msgstr "Solomon Islands"
+
+#: backend/app/modules/base_school/data/ref_countries.json:112
+msgid "Îles Turques-et-Caïques"
+msgstr "Turks & Caicos Islands"
+
+#: backend/app/modules/base_school/data/ref_countries.json:113
+msgid "Îles Vierges britanniques"
+msgstr "British Virgin Islands"
+
+#: backend/app/modules/base_school/data/ref_countries.json:114
+msgid "Îles Vierges des États-Unis"
+msgstr "U.S. Virgin Islands"
+
+#: backend/app/modules/base_school/data/ref_countries.json:115
+msgid "Inde"
+msgstr "India"
+
+#: backend/app/modules/base_school/data/ref_countries.json:116
+msgid "Indonésie"
+msgstr "Indonesia"
+
+#: backend/app/modules/base_school/data/ref_countries.json:117
+msgid "Irak"
+msgstr "Iraq"
+
+#: backend/app/modules/base_school/data/ref_countries.json:118
+msgid "Iran"
+msgstr "Iran"
+
+#: backend/app/modules/base_school/data/ref_countries.json:119
+msgid "Irlande"
+msgstr "Ireland"
+
+#: backend/app/modules/base_school/data/ref_countries.json:120
+msgid "Islande"
+msgstr "Iceland"
+
+#: backend/app/modules/base_school/data/ref_countries.json:121
+msgid "Israël"
+msgstr "Israel"
+
+#: backend/app/modules/base_school/data/ref_countries.json:122
+msgid "Italie"
+msgstr "Italy"
+
+#: backend/app/modules/base_school/data/ref_countries.json:123
+msgid "Jamaïque"
+msgstr "Jamaica"
+
+#: backend/app/modules/base_school/data/ref_countries.json:124
+msgid "Japon"
+msgstr "Japan"
+
+#: backend/app/modules/base_school/data/ref_countries.json:125
+msgid "Jersey"
+msgstr "Jersey"
+
+#: backend/app/modules/base_school/data/ref_countries.json:126
+msgid "Jordanie"
+msgstr "Jordan"
+
+#: backend/app/modules/base_school/data/ref_countries.json:127
+msgid "Kazakhstan"
+msgstr "Kazakhstan"
+
+#: backend/app/modules/base_school/data/ref_countries.json:128
+msgid "Kenya"
+msgstr "Kenya"
+
+#: backend/app/modules/base_school/data/ref_countries.json:129
+msgid "Kirghizstan"
+msgstr "Kyrgyzstan"
+
+#: backend/app/modules/base_school/data/ref_countries.json:130
+msgid "Kiribati"
+msgstr "Kiribati"
+
+#: backend/app/modules/base_school/data/ref_countries.json:131
+msgid "Koweït"
+msgstr "Kuwait"
+
+#: backend/app/modules/base_school/data/ref_countries.json:132
+msgid "La Réunion"
+msgstr "Réunion"
+
+#: backend/app/modules/base_school/data/ref_countries.json:133
+msgid "Laos"
+msgstr "Laos"
+
+#: backend/app/modules/base_school/data/ref_countries.json:134
+msgid "Lesotho"
+msgstr "Lesotho"
+
+#: backend/app/modules/base_school/data/ref_countries.json:135
+msgid "Lettonie"
+msgstr "Latvia"
+
+#: backend/app/modules/base_school/data/ref_countries.json:136
+msgid "Liban"
+msgstr "Lebanon"
+
+#: backend/app/modules/base_school/data/ref_countries.json:137
+msgid "Liberia"
+msgstr "Liberia"
+
+#: backend/app/modules/base_school/data/ref_countries.json:138
+msgid "Libye"
+msgstr "Libya"
+
+#: backend/app/modules/base_school/data/ref_countries.json:139
+msgid "Liechtenstein"
+msgstr "Liechtenstein"
+
+#: backend/app/modules/base_school/data/ref_countries.json:140
+msgid "Lituanie"
+msgstr "Lithuania"
+
+#: backend/app/modules/base_school/data/ref_countries.json:141
+msgid "Luxembourg"
+msgstr "Luxembourg"
+
+#: backend/app/modules/base_school/data/ref_countries.json:142
+msgid "Macédoine du Nord"
+msgstr "North Macedonia"
+
+#: backend/app/modules/base_school/data/ref_countries.json:143
+msgid "Madagascar"
+msgstr "Madagascar"
+
+#: backend/app/modules/base_school/data/ref_countries.json:144
+msgid "Malaisie"
+msgstr "Malaysia"
+
+#: backend/app/modules/base_school/data/ref_countries.json:145
+msgid "Malawi"
+msgstr "Malawi"
+
+#: backend/app/modules/base_school/data/ref_countries.json:146
+msgid "Maldives"
+msgstr "Maldives"
+
+#: backend/app/modules/base_school/data/ref_countries.json:147
+msgid "Mali"
+msgstr "Mali"
+
+#: backend/app/modules/base_school/data/ref_countries.json:148
+msgid "Malte"
+msgstr "Malta"
+
+#: backend/app/modules/base_school/data/ref_countries.json:149
+msgid "Maroc"
+msgstr "Morocco"
+
+#: backend/app/modules/base_school/data/ref_countries.json:150
+msgid "Martinique"
+msgstr "Martinique"
+
+#: backend/app/modules/base_school/data/ref_countries.json:151
+msgid "Maurice"
+msgstr "Mauritius"
+
+#: backend/app/modules/base_school/data/ref_countries.json:152
+msgid "Mauritanie"
+msgstr "Mauritania"
+
+#: backend/app/modules/base_school/data/ref_countries.json:153
+msgid "Mayotte"
+msgstr "Mayotte"
+
+#: backend/app/modules/base_school/data/ref_countries.json:154
+msgid "Mexique"
+msgstr "Mexico"
+
+#: backend/app/modules/base_school/data/ref_countries.json:155
+msgid "Micronésie"
+msgstr "Micronesia"
+
+#: backend/app/modules/base_school/data/ref_countries.json:156
+msgid "Moldavie"
+msgstr "Moldova"
+
+#: backend/app/modules/base_school/data/ref_countries.json:157
+msgid "Monaco"
+msgstr "Monaco"
+
+#: backend/app/modules/base_school/data/ref_countries.json:158
+msgid "Mongolie"
+msgstr "Mongolia"
+
+#: backend/app/modules/base_school/data/ref_countries.json:159
+msgid "Monténégro"
+msgstr "Montenegro"
+
+#: backend/app/modules/base_school/data/ref_countries.json:160
+msgid "Montserrat"
+msgstr "Montserrat"
+
+#: backend/app/modules/base_school/data/ref_countries.json:161
+msgid "Mozambique"
+msgstr "Mozambique"
+
+#: backend/app/modules/base_school/data/ref_countries.json:162
+msgid "Myanmar (Birmanie)"
+msgstr "Myanmar (Burma)"
+
+#: backend/app/modules/base_school/data/ref_countries.json:163
+msgid "Namibie"
+msgstr "Namibia"
+
+#: backend/app/modules/base_school/data/ref_countries.json:164
+msgid "Nauru"
+msgstr "Nauru"
+
+#: backend/app/modules/base_school/data/ref_countries.json:165
+msgid "Népal"
+msgstr "Nepal"
+
+#: backend/app/modules/base_school/data/ref_countries.json:166
+msgid "Nicaragua"
+msgstr "Nicaragua"
+
+#: backend/app/modules/base_school/data/ref_countries.json:167
+msgid "Niger"
+msgstr "Niger"
+
+#: backend/app/modules/base_school/data/ref_countries.json:168
+msgid "Nigeria"
+msgstr "Nigeria"
+
+#: backend/app/modules/base_school/data/ref_countries.json:169
+msgid "Niue"
+msgstr "Niue"
+
+#: backend/app/modules/base_school/data/ref_countries.json:170
+msgid "Norvège"
+msgstr "Norway"
+
+#: backend/app/modules/base_school/data/ref_countries.json:171
+msgid "Nouvelle-Calédonie"
+msgstr "New Caledonia"
+
+#: backend/app/modules/base_school/data/ref_countries.json:172
+msgid "Nouvelle-Zélande"
+msgstr "New Zealand"
+
+#: backend/app/modules/base_school/data/ref_countries.json:173
+msgid "Oman"
+msgstr "Oman"
+
+#: backend/app/modules/base_school/data/ref_countries.json:174
+msgid "Ouganda"
+msgstr "Uganda"
+
+#: backend/app/modules/base_school/data/ref_countries.json:175
+msgid "Ouzbékistan"
+msgstr "Uzbekistan"
+
+#: backend/app/modules/base_school/data/ref_countries.json:176
+msgid "Pakistan"
+msgstr "Pakistan"
+
+#: backend/app/modules/base_school/data/ref_countries.json:177
+msgid "Palaos"
+msgstr "Palau"
+
+#: backend/app/modules/base_school/data/ref_countries.json:178
+msgid "Panama"
+msgstr "Panama"
+
+#: backend/app/modules/base_school/data/ref_countries.json:179
+msgid "Papouasie-Nouvelle-Guinée"
+msgstr "Papua New Guinea"
+
+#: backend/app/modules/base_school/data/ref_countries.json:180
+msgid "Paraguay"
+msgstr "Paraguay"
+
+#: backend/app/modules/base_school/data/ref_countries.json:181
+msgid "Pays-Bas"
+msgstr "Netherlands"
+
+#: backend/app/modules/base_school/data/ref_countries.json:182
+msgid "Pays-Bas caribéens"
+msgstr "Caribbean Netherlands"
+
+#: backend/app/modules/base_school/data/ref_countries.json:183
+msgid "Pérou"
+msgstr "Peru"
+
+#: backend/app/modules/base_school/data/ref_countries.json:184
+msgid "Philippines"
+msgstr "Philippines"
+
+#: backend/app/modules/base_school/data/ref_countries.json:185
+msgid "Pologne"
+msgstr "Poland"
+
+#: backend/app/modules/base_school/data/ref_countries.json:186
+msgid "Polynésie française"
+msgstr "French Polynesia"
+
+#: backend/app/modules/base_school/data/ref_countries.json:187
+msgid "Porto Rico"
+msgstr "Puerto Rico"
+
+#: backend/app/modules/base_school/data/ref_countries.json:188
+msgid "Portugal"
+msgstr "Portugal"
+
+#: backend/app/modules/base_school/data/ref_countries.json:189
+msgid "Qatar"
+msgstr "Qatar"
+
+#: backend/app/modules/base_school/data/ref_countries.json:190
+msgid "R.A.S. chinoise de Hong Kong"
+msgstr "Hong Kong SAR China"
+
+#: backend/app/modules/base_school/data/ref_countries.json:191
+msgid "R.A.S. chinoise de Macao"
+msgstr "Macao SAR China"
+
+#: backend/app/modules/base_school/data/ref_countries.json:192
+msgid "République centrafricaine"
+msgstr "Central African Republic"
+
+#: backend/app/modules/base_school/data/ref_countries.json:193
+msgid "République dominicaine"
+msgstr "Dominican Republic"
+
+#: backend/app/modules/base_school/data/ref_countries.json:194
+msgid "Roumanie"
+msgstr "Romania"
+
+#: backend/app/modules/base_school/data/ref_countries.json:195
+msgid "Royaume-Uni"
+msgstr "United Kingdom"
+
+#: backend/app/modules/base_school/data/ref_countries.json:196
+msgid "Russie"
+msgstr "Russia"
+
+#: backend/app/modules/base_school/data/ref_countries.json:197
+msgid "Rwanda"
+msgstr "Rwanda"
+
+#: backend/app/modules/base_school/data/ref_countries.json:198
+msgid "Sahara occidental"
+msgstr "Western Sahara"
+
+#: backend/app/modules/base_school/data/ref_countries.json:199
+msgid "Saint-Barthélemy"
+msgstr "St. Barthélemy"
+
+#: backend/app/modules/base_school/data/ref_countries.json:200
+msgid "Saint-Christophe-et-Niévès"
+msgstr "St. Kitts & Nevis"
+
+#: backend/app/modules/base_school/data/ref_countries.json:201
+msgid "Saint-Marin"
+msgstr "San Marino"
+
+#: backend/app/modules/base_school/data/ref_countries.json:202
+msgid "Saint-Martin"
+msgstr "St. Martin"
+
+#: backend/app/modules/base_school/data/ref_countries.json:203
+msgid "Saint-Martin (partie néerlandaise)"
+msgstr "Sint Maarten"
+
+#: backend/app/modules/base_school/data/ref_countries.json:204
+msgid "Saint-Pierre-et-Miquelon"
+msgstr "St. Pierre & Miquelon"
+
+#: backend/app/modules/base_school/data/ref_countries.json:205
+msgid "Saint-Vincent-et-les Grenadines"
+msgstr "St. Vincent & Grenadines"
+
+#: backend/app/modules/base_school/data/ref_countries.json:206
+msgid "Sainte-Hélène"
+msgstr "St. Helena, Ascension & Tristan da Cunha"
+
+#: backend/app/modules/base_school/data/ref_countries.json:207
+msgid "Sainte-Lucie"
+msgstr "St. Lucia"
+
+#: backend/app/modules/base_school/data/ref_countries.json:208
+msgid "Salvador"
+msgstr "El Salvador"
+
+#: backend/app/modules/base_school/data/ref_countries.json:209
+msgid "Samoa"
+msgstr "Samoa"
+
+#: backend/app/modules/base_school/data/ref_countries.json:210
+msgid "Samoa américaines"
+msgstr "American Samoa"
+
+#: backend/app/modules/base_school/data/ref_countries.json:211
+msgid "Sao Tomé-et-Principe"
+msgstr "São Tomé & Príncipe"
+
+#: backend/app/modules/base_school/data/ref_countries.json:212
+msgid "Sénégal"
+msgstr "Senegal"
+
+#: backend/app/modules/base_school/data/ref_countries.json:213
+msgid "Serbie"
+msgstr "Serbia"
+
+#: backend/app/modules/base_school/data/ref_countries.json:214
+msgid "Seychelles"
+msgstr "Seychelles"
+
+#: backend/app/modules/base_school/data/ref_countries.json:215
+msgid "Sierra Leone"
+msgstr "Sierra Leone"
+
+#: backend/app/modules/base_school/data/ref_countries.json:216
+msgid "Singapour"
+msgstr "Singapore"
+
+#: backend/app/modules/base_school/data/ref_countries.json:217
+msgid "Slovaquie"
+msgstr "Slovakia"
+
+#: backend/app/modules/base_school/data/ref_countries.json:218
+msgid "Slovénie"
+msgstr "Slovenia"
+
+#: backend/app/modules/base_school/data/ref_countries.json:219
+msgid "Somalie"
+msgstr "Somalia"
+
+#: backend/app/modules/base_school/data/ref_countries.json:220
+msgid "Soudan"
+msgstr "Sudan"
+
+#: backend/app/modules/base_school/data/ref_countries.json:221
+msgid "Soudan du Sud"
+msgstr "South Sudan"
+
+#: backend/app/modules/base_school/data/ref_countries.json:222
+msgid "Sri Lanka"
+msgstr "Sri Lanka"
+
+#: backend/app/modules/base_school/data/ref_countries.json:223
+msgid "Suède"
+msgstr "Sweden"
+
+#: backend/app/modules/base_school/data/ref_countries.json:224
+msgid "Suisse"
+msgstr "Switzerland"
+
+#: backend/app/modules/base_school/data/ref_countries.json:225
+msgid "Suriname"
+msgstr "Suriname"
+
+#: backend/app/modules/base_school/data/ref_countries.json:226
+msgid "Svalbard et Jan Mayen"
+msgstr "Svalbard & Jan Mayen"
+
+#: backend/app/modules/base_school/data/ref_countries.json:227
+msgid "Syrie"
+msgstr "Syria"
+
+#: backend/app/modules/base_school/data/ref_countries.json:228
+msgid "Tadjikistan"
+msgstr "Tajikistan"
+
+#: backend/app/modules/base_school/data/ref_countries.json:229
+msgid "Taïwan"
+msgstr "Taiwan"
+
+#: backend/app/modules/base_school/data/ref_countries.json:230
+msgid "Tanzanie"
+msgstr "Tanzania"
+
+#: backend/app/modules/base_school/data/ref_countries.json:231
+msgid "Tchad"
+msgstr "Chad"
+
+#: backend/app/modules/base_school/data/ref_countries.json:232
+msgid "Tchéquie"
+msgstr "Czechia"
+
+#: backend/app/modules/base_school/data/ref_countries.json:233
+msgid "Terres australes françaises"
+msgstr "French Southern and Antarctic Lands"
+
+#: backend/app/modules/base_school/data/ref_countries.json:234
+msgid "Territoire britannique de l’océan Indien"
+msgstr "British Indian Ocean Territory"
+
+#: backend/app/modules/base_school/data/ref_countries.json:235
+msgid "Territoires palestiniens"
+msgstr "Palestinian Territories"
+
+#: backend/app/modules/base_school/data/ref_countries.json:236
+msgid "Thaïlande"
+msgstr "Thailand"
+
+#: backend/app/modules/base_school/data/ref_countries.json:237
+msgid "Timor oriental"
+msgstr "Timor-Leste"
+
+#: backend/app/modules/base_school/data/ref_countries.json:238
+msgid "Togo"
+msgstr "Togo"
+
+#: backend/app/modules/base_school/data/ref_countries.json:239
+msgid "Tokelau"
+msgstr "Tokelau"
+
+#: backend/app/modules/base_school/data/ref_countries.json:240
+msgid "Tonga"
+msgstr "Tonga"
+
+#: backend/app/modules/base_school/data/ref_countries.json:241
+msgid "Trinité-et-Tobago"
+msgstr "Trinidad & Tobago"
+
+#: backend/app/modules/base_school/data/ref_countries.json:242
+msgid "Tunisie"
+msgstr "Tunisia"
+
+#: backend/app/modules/base_school/data/ref_countries.json:243
+msgid "Turkménistan"
+msgstr "Turkmenistan"
+
+#: backend/app/modules/base_school/data/ref_countries.json:244
+msgid "Turquie"
+msgstr "Türkiye"
+
+#: backend/app/modules/base_school/data/ref_countries.json:245
+msgid "Tuvalu"
+msgstr "Tuvalu"
+
+#: backend/app/modules/base_school/data/ref_countries.json:246
+msgid "Ukraine"
+msgstr "Ukraine"
+
+#: backend/app/modules/base_school/data/ref_countries.json:247
+msgid "Uruguay"
+msgstr "Uruguay"
+
+#: backend/app/modules/base_school/data/ref_countries.json:248
+msgid "Vanuatu"
+msgstr "Vanuatu"
+
+#: backend/app/modules/base_school/data/ref_countries.json:249
+msgid "Venezuela"
+msgstr "Venezuela"
+
+#: backend/app/modules/base_school/data/ref_countries.json:250
+msgid "Viêt Nam"
+msgstr "Vietnam"
+
+#: backend/app/modules/base_school/data/ref_countries.json:251
+msgid "Wallis-et-Futuna"
+msgstr "Wallis & Futuna"
+
+#: backend/app/modules/base_school/data/ref_countries.json:252
+msgid "Yémen"
+msgstr "Yemen"
+
+#: backend/app/modules/base_school/data/ref_countries.json:253
+msgid "Zambie"
+msgstr "Zambia"
+
+#: backend/app/modules/base_school/data/ref_countries.json:254
+msgid "Zimbabwe"
+msgstr "Zimbabwe"
+
 #: backend/app/modules/base_school/models/dated_periods.py:28
 msgid "Décaler avec le projet"
 msgstr "Shift with the project"
@@ -77,7 +1073,7 @@ msgstr "e.g. Mathematics"
 
 #: backend/app/modules/base_school/models/discipline.py:17
 #: backend/app/modules/base_school/models/family.py:18
-#: backend/app/modules/base_school/ui.json:1055
+#: backend/app/modules/base_school/ui.json:1339
 msgid "Matières"
 msgstr "Subjects"
 
@@ -119,44 +1115,44 @@ msgid "Professeur principal"
 msgstr "Head teacher"
 
 #: backend/app/modules/base_school/models/division.py:31
-#: backend/app/modules/base_school/ui.json:807
+#: backend/app/modules/base_school/ui.json:1091
 msgid "Effectifs par MEF"
 msgstr "Headcounts by MEF"
 
-#: backend/app/modules/base_school/models/division.py:38
-#: backend/app/modules/base_school/models/mef.py:57
-#: backend/app/modules/base_school/models/mef.py:160
+#: backend/app/modules/base_school/models/division.py:34
+#: backend/app/modules/base_school/models/mef.py:53
+#: backend/app/modules/base_school/models/mef.py:156
 #: backend/app/modules/base_school/models/service.py:68
 #: backend/app/modules/base_school/models/student.py:28
 #: backend/app/modules/base_school/ui.json:15
 msgid "MEF"
 msgstr "MEF"
 
-#: backend/app/modules/base_school/models/division.py:39
-#: backend/app/modules/base_school/models/mef.py:162
+#: backend/app/modules/base_school/models/division.py:35
+#: backend/app/modules/base_school/models/mef.py:158
 msgid "Effectif prévu"
 msgstr "Planned headcount"
 
-#: backend/app/modules/base_school/models/division.py:40
+#: backend/app/modules/base_school/models/division.py:36
 msgid "Effectif calculé"
 msgstr "Calculated headcount"
 
-#: backend/app/modules/base_school/models/division.py:45
-#: backend/app/modules/base_school/ui.json:844
+#: backend/app/modules/base_school/models/division.py:41
+#: backend/app/modules/base_school/ui.json:1128
 msgid "Partitions"
 msgstr "Partitions"
 
-#: backend/app/modules/base_school/models/division.py:46
+#: backend/app/modules/base_school/models/division.py:42
 #: backend/app/modules/base_school/models/group.py:102
-#: backend/app/modules/base_school/ui.json:44
+#: backend/app/modules/base_school/ui.json:115
 msgid "Élèves"
 msgstr "Students"
 
-#: backend/app/modules/base_school/models/division.py:49
+#: backend/app/modules/base_school/models/division.py:45
 msgid "MEF liés"
 msgstr "Linked MEFs"
 
-#: backend/app/modules/base_school/models/division.py:59
+#: backend/app/modules/base_school/models/division.py:55
 msgid "Services (tous MEF)"
 msgstr "Teaching assignments (all MEFs)"
 
@@ -230,7 +1226,7 @@ msgstr "Special type"
 #: backend/app/modules/base_school/models/group.py:284
 #: backend/app/modules/base_school/models/student.py:91
 #: backend/app/modules/base_school/models/student.py:98
-#: backend/app/modules/base_school/ui.json:233
+#: backend/app/modules/base_school/ui.json:304
 msgid "Parties de classe"
 msgstr "Class parts"
 
@@ -255,7 +1251,7 @@ msgid "Impossible d'ajouter ou de retirer manuellement une partie d'une partitio
 msgstr "A part cannot be added to or removed manually from a special partition (special_type): its structure is managed by the system."
 
 #: backend/app/modules/base_school/models/group.py:82
-#: backend/app/modules/base_school/models/mef.py:161
+#: backend/app/modules/base_school/models/mef.py:157
 #: backend/app/modules/base_school/models/service.py:67
 #: backend/app/modules/base_school/models/student.py:27
 msgid "Division"
@@ -270,11 +1266,11 @@ msgid "ex: Espagnol"
 msgstr "e.g. Spanish"
 
 #: backend/app/modules/base_school/models/group.py:84
-#: backend/app/modules/base_school/models/mef.py:35
-#: backend/app/modules/base_school/models/mef.py:58
+#: backend/app/modules/base_school/models/mef.py:31
+#: backend/app/modules/base_school/models/mef.py:54
 #: backend/app/modules/base_school/models/service.py:48
-#: backend/app/modules/base_school/models/student.py:122
-#: backend/app/modules/base_school/models/student.py:239
+#: backend/app/modules/base_school/models/student.py:118
+#: backend/app/modules/base_school/models/student.py:228
 msgid "Matière"
 msgstr "Subject"
 
@@ -288,34 +1284,34 @@ msgstr "Students (history)"
 
 #: backend/app/modules/base_school/models/group.py:112
 #: backend/app/modules/base_school/models/parent.py:72
-#: backend/app/modules/base_school/models/student.py:238
-#: backend/app/modules/base_school/models/student.py:284
-#: backend/app/modules/base_school/models/student.py:455
-#: backend/app/modules/base_school/models/student.py:504
+#: backend/app/modules/base_school/models/student.py:227
+#: backend/app/modules/base_school/models/student.py:273
+#: backend/app/modules/base_school/models/student.py:440
+#: backend/app/modules/base_school/models/student.py:489
 msgid "Élève"
 msgstr "Student"
 
 #: backend/app/modules/base_school/models/group.py:113
 #: backend/app/modules/base_school/models/holidays.py:22
 #: backend/app/modules/base_school/models/period.py:17
-#: backend/app/modules/base_school/models/student.py:106
-#: backend/app/modules/base_school/models/student.py:138
-#: backend/app/modules/base_school/models/student.py:286
-#: backend/app/modules/base_school/models/student.py:313
-#: backend/app/modules/base_school/models/student.py:405
-#: backend/app/modules/base_school/models/student.py:505
+#: backend/app/modules/base_school/models/student.py:102
+#: backend/app/modules/base_school/models/student.py:130
+#: backend/app/modules/base_school/models/student.py:275
+#: backend/app/modules/base_school/models/student.py:298
+#: backend/app/modules/base_school/models/student.py:390
+#: backend/app/modules/base_school/models/student.py:490
 msgid "Date de début"
 msgstr "Start date"
 
 #: backend/app/modules/base_school/models/group.py:114
 #: backend/app/modules/base_school/models/holidays.py:23
 #: backend/app/modules/base_school/models/period.py:18
-#: backend/app/modules/base_school/models/student.py:107
-#: backend/app/modules/base_school/models/student.py:139
-#: backend/app/modules/base_school/models/student.py:287
-#: backend/app/modules/base_school/models/student.py:314
-#: backend/app/modules/base_school/models/student.py:406
-#: backend/app/modules/base_school/models/student.py:506
+#: backend/app/modules/base_school/models/student.py:103
+#: backend/app/modules/base_school/models/student.py:131
+#: backend/app/modules/base_school/models/student.py:276
+#: backend/app/modules/base_school/models/student.py:299
+#: backend/app/modules/base_school/models/student.py:391
+#: backend/app/modules/base_school/models/student.py:491
 msgid "Date de fin"
 msgstr "End date"
 
@@ -395,10 +1391,10 @@ msgid "ex: 6EME"
 msgstr "e.g. 6EME"
 
 #: backend/app/modules/base_school/models/mef.py:18
-#: backend/app/modules/base_school/models/mef.py:68
+#: backend/app/modules/base_school/models/mef.py:64
 #: backend/app/modules/base_school/models/ref_grade.py:18
 #: backend/app/modules/base_school/models/service.py:71
-#: backend/app/modules/base_school/ui.json:1620
+#: backend/app/modules/base_school/ui.json:1902
 msgid "Niveau"
 msgstr "Level"
 
@@ -412,39 +1408,44 @@ msgstr "Maximum capacity per class"
 
 #: backend/app/modules/base_school/models/mef.py:28
 #: backend/app/modules/base_school/models/subject.py:27
-#: backend/app/modules/base_school/ui.json:1604
+#: backend/app/modules/base_school/ui.json:83
 msgid "Services MEF"
 msgstr "MEF teaching assignments"
 
-#: backend/app/modules/base_school/models/mef.py:36
-#: backend/app/modules/base_school/models/mef.py:59
+#: backend/app/modules/base_school/models/mef.py:32
+#: backend/app/modules/base_school/models/mef.py:55
 #: backend/app/modules/base_school/models/service.py:49
 #: backend/app/modules/base_school/models/subject.py:21
 #: backend/app/modules/base_school/models/teacher.py:153
 msgid "Discipline"
 msgstr "Discipline"
 
-#: backend/app/modules/base_school/models/mef.py:37
+#: backend/app/modules/base_school/models/mef.py:33
 #: backend/app/modules/base_school/models/service.py:51
-#: backend/app/modules/base_school/ui.json:994
+#: backend/app/modules/base_school/ui.json:1278
 msgid "Effectif"
 msgstr "Headcount"
 
-#: backend/app/modules/base_school/models/mef.py:42
+#: backend/app/modules/base_school/models/mef.py:38
+#: backend/app/modules/base_school/ui.json:95
 msgid "Classes liées"
 msgstr "Linked classes"
 
-#: backend/app/modules/base_school/models/mef.py:61
+#: backend/app/modules/base_school/models/mef.py:57
 msgid "Effectif attendu par division"
 msgstr "Expected headcount per class"
 
-#: backend/app/modules/base_school/models/mef.py:71
+#: backend/app/modules/base_school/models/mef.py:67
 msgid "Services générés"
 msgstr "Generated teaching assignments"
 
-#: backend/app/modules/base_school/models/mef.py:95
+#: backend/app/modules/base_school/models/mef.py:91
 msgid "Un MefService existe déjà pour ce couple MEF/matière."
 msgstr "A MefService already exists for this MEF/subject pair."
+
+#: backend/app/modules/base_school/models/mef.py:190
+msgid "Ce MEF est déjà rattaché à cette classe."
+msgstr "This MEF is already linked to this class."
 
 #: backend/app/modules/base_school/models/non_teaching_staff.py:23
 msgid "ex: Jean"
@@ -551,9 +1552,9 @@ msgstr "Town"
 
 #: backend/app/modules/base_school/models/parent.py:52
 #: backend/app/modules/base_school/models/ref_city.py:13
-#: backend/app/modules/base_school/models/ref_country.py:12
+#: backend/app/modules/base_school/models/ref_country.py:31
 #: backend/app/modules/base_school/models/teacher.py:62
-#: backend/app/modules/base_school/ui.json:492
+#: backend/app/modules/base_school/ui.json:675
 msgid "Pays"
 msgstr "Country"
 
@@ -563,15 +1564,15 @@ msgstr "Linked students"
 
 #: backend/app/modules/base_school/models/parent.py:73
 #: backend/app/modules/base_school/models/ref_relative_link.py:16
-#: backend/app/modules/base_school/models/student.py:160
-#: backend/app/modules/base_school/models/student.py:458
+#: backend/app/modules/base_school/models/student.py:148
+#: backend/app/modules/base_school/models/student.py:443
 msgid "Lien de parenté"
 msgstr "Relationship"
 
 #: backend/app/modules/base_school/models/parent.py:74
 #: backend/app/modules/base_school/models/ref_legal_guardian.py:15
-#: backend/app/modules/base_school/models/student.py:161
-#: backend/app/modules/base_school/models/student.py:460
+#: backend/app/modules/base_school/models/student.py:149
+#: backend/app/modules/base_school/models/student.py:445
 msgid "Responsabilité légale"
 msgstr "Legal responsibility"
 
@@ -604,24 +1605,25 @@ msgid "ex: Trimestre"
 msgstr "e.g. Term"
 
 #: backend/app/modules/base_school/models/period_type.py:16
-#: backend/app/modules/base_school/ui.json:343
+#: backend/app/modules/base_school/ui.json:520
 msgid "Périodes"
 msgstr "Periods"
 
 #: backend/app/modules/base_school/models/ref_accompaniment_project_type.py:15
+#: backend/app/modules/base_school/models/ref_country.py:30
 #: backend/app/modules/base_school/models/ref_exit_reason.py:15
 #: backend/app/modules/base_school/models/ref_job.py:15
 #: backend/app/modules/base_school/models/ref_legal_guardian.py:14
 #: backend/app/modules/base_school/models/ref_regime.py:15
 #: backend/app/modules/base_school/models/ref_relative_link.py:15
 #: backend/app/modules/base_school/models/ref_title.py:19
-#: backend/app/modules/base_school/ui.json:860
+#: backend/app/modules/base_school/ui.json:1144
 msgid "Code"
 msgstr "Code"
 
 #: backend/app/modules/base_school/models/ref_accompaniment_project_type.py:16
-#: backend/app/modules/base_school/models/student.py:137
-#: backend/app/modules/base_school/models/student.py:285
+#: backend/app/modules/base_school/models/student.py:129
+#: backend/app/modules/base_school/models/student.py:274
 msgid "Dispositif"
 msgstr "Scheme"
 
@@ -633,6 +1635,14 @@ msgstr "Carries an adjusted timetable"
 #, python-brace-format
 msgid "Une ville « {name} » avec le code postal « {zip_code} » existe déjà."
 msgstr "A town “{name}” with postcode “{zip_code}” already exists."
+
+#: backend/app/modules/base_school/models/ref_country.py:30
+msgid "ex: FR"
+msgstr "e.g. FR"
+
+#: backend/app/modules/base_school/models/ref_country.py:30
+msgid "Code ISO 3166-1 du pays, en deux lettres."
+msgstr "Two-letter ISO 3166-1 country code."
 
 #: backend/app/modules/base_school/models/ref_exit_reason.py:16
 #: backend/app/modules/base_school/models/student.py:58
@@ -660,7 +1670,7 @@ msgstr "PO box"
 #: backend/app/modules/base_school/models/ref_external_school.py:28
 #: backend/app/modules/base_school/models/school.py:30
 #: backend/app/modules/base_school/models/teacher.py:50
-#: backend/app/modules/base_school/ui.json:1148
+#: backend/app/modules/base_school/ui.json:1432
 msgid "Téléphone"
 msgstr "Phone"
 
@@ -707,6 +1717,7 @@ msgid "ex: CLG"
 msgstr "e.g. CLG"
 
 #: backend/app/modules/base_school/models/school.py:26
+#: backend/app/modules/base_school/ui.json:457
 msgid "Adresse"
 msgstr "Address"
 
@@ -719,7 +1730,7 @@ msgid "Lien MEF/Division"
 msgstr "MEF/class link"
 
 #: backend/app/modules/base_school/models/service.py:75
-#: backend/app/modules/base_school/ui.json:1032
+#: backend/app/modules/base_school/ui.json:1316
 msgid "Enseignants"
 msgstr "Teachers"
 
@@ -747,52 +1758,60 @@ msgstr "Numeric"
 msgid "Alphabétique"
 msgstr "Alphabetical"
 
-#: backend/app/modules/base_school/models/settings.py:22
-msgid "[Nommage parties de classe] : intégrer le code classe"
-msgstr "[Class part naming]: include the class code"
-
 #: backend/app/modules/base_school/models/settings.py:23
-msgid "[Nommage parties de classe] : intégrer le code matière"
-msgstr "[Class part naming]: include the subject code"
+#: backend/app/modules/base_school/ui.json:441
+msgid "Année scolaire"
+msgstr "School year"
 
 #: backend/app/modules/base_school/models/settings.py:24
-msgid "[Nommage parties de classe] : séparateur"
-msgstr "[Class part naming]: separator"
+msgid "Nommage des parties de classe"
+msgstr "Class part naming"
 
 #: backend/app/modules/base_school/models/settings.py:25
-msgid "[Nommage parties de classe] : type numérotation"
-msgstr "[Class part naming]: numbering type"
-
-#: backend/app/modules/base_school/models/settings.py:26
-msgid "[Nommage groupe] : intégrer la première lettre du code classe"
-msgstr "[Group naming]: include the first letter of the class code"
-
-#: backend/app/modules/base_school/models/settings.py:27
-msgid "[Nommage groupe] : intégrer le code matière"
-msgstr "[Group naming]: include the subject code"
+msgid "Nommage des groupes"
+msgstr "Group naming"
 
 #: backend/app/modules/base_school/models/settings.py:28
-msgid "[Nommage groupe] : séparateur"
-msgstr "[Group naming]: separator"
+msgid "Avec le code classe"
+msgstr "With the class code"
 
 #: backend/app/modules/base_school/models/settings.py:29
-msgid "[Nommage groupe] : type numérotation"
-msgstr "[Group naming]: numbering type"
+#: backend/app/modules/base_school/models/settings.py:33
+msgid "Avec le code matière"
+msgstr "With the subject code"
 
 #: backend/app/modules/base_school/models/settings.py:30
-msgid "Année scolaire (millésime de septembre)"
-msgstr "School year (September vintage)"
+#: backend/app/modules/base_school/models/settings.py:34
+msgid "Séparateur"
+msgstr "Separator"
 
-#: backend/app/modules/base_school/models/settings.py:59
+#: backend/app/modules/base_school/models/settings.py:31
+#: backend/app/modules/base_school/models/settings.py:35
+msgid "Numérotation"
+msgstr "Numbering"
+
+#: backend/app/modules/base_school/models/settings.py:32
+msgid "Avec la première lettre du code classe"
+msgstr "With the first letter of the class code"
+
+#: backend/app/modules/base_school/models/settings.py:36
+msgid "Millésime de septembre"
+msgstr "September year"
+
+#: backend/app/modules/base_school/models/settings.py:38
+msgid "Année civile de la rentrée : 2026 pour l'année 2026-2027."
+msgstr "Calendar year of the start of the school year: 2026 for 2026-2027."
+
+#: backend/app/modules/base_school/models/settings.py:67
 msgid "Le paramètre système SCHOOL_YEAR est manquant ou invalide."
 msgstr "The SCHOOL_YEAR system setting is missing or invalid."
 
-#: backend/app/modules/base_school/models/settings.py:65
+#: backend/app/modules/base_school/models/settings.py:73
 #, python-brace-format
 msgid "Il est impossible de supprimer le paramètre système '{key}'."
 msgstr "The system setting '{key}' cannot be deleted."
 
-#: backend/app/modules/base_school/models/settings.py:77
+#: backend/app/modules/base_school/models/settings.py:85
 msgid "L'année scolaire doit être un millésime à 4 chiffres (ex: 2026 pour l'année scolaire 2026-2027)."
 msgstr "The school year must be a 4-digit year (e.g. 2026 for the 2026-2027 school year)."
 
@@ -866,178 +1885,176 @@ msgstr "Class last year"
 msgid "Établissement l'an dernier"
 msgstr "School last year"
 
-#: backend/app/modules/base_school/models/student.py:105
-#: backend/app/modules/base_school/models/student.py:503
+#: backend/app/modules/base_school/models/student.py:101
+#: backend/app/modules/base_school/models/student.py:488
 msgid "Partie de classe"
 msgstr "Class part"
 
-#: backend/app/modules/base_school/models/student.py:115
-#: backend/app/modules/base_school/ui.json:221
+#: backend/app/modules/base_school/models/student.py:111
+#: backend/app/modules/base_school/ui.json:292
 msgid "Vœux de spécialité et options"
 msgstr "Specialist subject preferences and options"
 
-#: backend/app/modules/base_school/models/student.py:130
-#: backend/app/modules/base_school/ui.json:270
+#: backend/app/modules/base_school/models/student.py:117
+#: backend/app/modules/base_school/models/student.py:229
+msgid "Rang"
+msgstr "Rank"
+
+#: backend/app/modules/base_school/models/student.py:126
+#: backend/app/modules/base_school/ui.json:341
 msgid "Projets d'accompagnement"
 msgstr "Support projects"
 
-#: backend/app/modules/base_school/models/student.py:140
-#: backend/app/modules/base_school/models/student.py:288
+#: backend/app/modules/base_school/models/student.py:132
+#: backend/app/modules/base_school/models/student.py:277
 msgid "Notes"
 msgstr "Notes"
 
-#: backend/app/modules/base_school/models/student.py:152
-#: backend/app/modules/base_school/ui.json:247
+#: backend/app/modules/base_school/models/student.py:144
+#: backend/app/modules/base_school/ui.json:318
 msgid "Responsables"
 msgstr "Guardians"
 
-#: backend/app/modules/base_school/models/student.py:159
-#: backend/app/modules/base_school/models/student.py:456
+#: backend/app/modules/base_school/models/student.py:147
+#: backend/app/modules/base_school/models/student.py:441
 msgid "Responsable"
 msgstr "Guardian"
 
-#: backend/app/modules/base_school/models/student.py:162
-#: backend/app/modules/base_school/models/student.py:463
-msgid "Niveau de responsabilité"
-msgstr "Level of responsibility"
-
-#: backend/app/modules/base_school/models/student.py:163
-#: backend/app/modules/base_school/models/student.py:464
-msgid "Paie les frais scolaires"
-msgstr "Pays school fees"
-
-#: backend/app/modules/base_school/models/student.py:164
-#: backend/app/modules/base_school/models/student.py:465
-msgid "Responsable financier"
-msgstr "Financial guardian"
-
-#: backend/app/modules/base_school/models/student.py:165
-#: backend/app/modules/base_school/models/student.py:466
-msgid "Perçoit les aides financières"
-msgstr "Receives financial aid"
-
-#: backend/app/modules/base_school/models/student.py:166
-#: backend/app/modules/base_school/models/student.py:467
+#: backend/app/modules/base_school/models/student.py:150
+#: backend/app/modules/base_school/models/student.py:452
+#: backend/app/modules/base_school/ui.json:481
 msgid "Contact"
 msgstr "Contact"
 
-#: backend/app/modules/base_school/models/student.py:183
+#: backend/app/modules/base_school/models/student.py:152
+#: backend/app/modules/base_school/models/student.py:448
+msgid "Niveau de responsabilité"
+msgstr "Level of responsibility"
+
+#: backend/app/modules/base_school/models/student.py:153
+#: backend/app/modules/base_school/models/student.py:449
+msgid "Paie les frais scolaires"
+msgstr "Pays school fees"
+
+#: backend/app/modules/base_school/models/student.py:154
+#: backend/app/modules/base_school/models/student.py:450
+msgid "Responsable financier"
+msgstr "Financial guardian"
+
+#: backend/app/modules/base_school/models/student.py:155
+#: backend/app/modules/base_school/models/student.py:451
+msgid "Perçoit les aides financières"
+msgstr "Receives financial aid"
+
+#: backend/app/modules/base_school/models/student.py:172
 #, python-brace-format
 msgid "Le MEF de l'élève {first_name} {last_name} doit être l'un des MEF liés à sa division."
 msgstr "The MEF of student {first_name} {last_name} must be one of the MEFs linked to their class."
 
-#: backend/app/modules/base_school/models/student.py:212
+#: backend/app/modules/base_school/models/student.py:201
 msgid "La date de sortie doit être postérieure ou égale à la date d'entrée."
 msgstr "The leaving date must be on or after the entry date."
 
-#: backend/app/modules/base_school/models/student.py:240
-msgid "Rang"
-msgstr "Rank"
-
-#: backend/app/modules/base_school/models/student.py:253
+#: backend/app/modules/base_school/models/student.py:242
 msgid "Le niveau de cet élève n'est pas configuré pour les enseignements de spécialité (RefGrade.specialty_choice_limit non défini)."
 msgstr "This student's level is not configured for specialist subjects (RefGrade.specialty_choice_limit is not set)."
 
-#: backend/app/modules/base_school/models/student.py:260
+#: backend/app/modules/base_school/models/student.py:249
 #, python-brace-format
 msgid "L'élève a déjà {limit} vœu(x) de spécialité, le plafond pour son niveau."
 msgstr "The student already has {limit} specialist subject preference(s), the limit for their level."
 
-#: backend/app/modules/base_school/models/student.py:270
+#: backend/app/modules/base_school/models/student.py:259
 msgid "Cet élève a déjà un vœu pour cette spécialité."
 msgstr "This student already has a preference for this specialist subject."
 
-#: backend/app/modules/base_school/models/student.py:293
+#: backend/app/modules/base_school/models/student.py:282
 msgid "Heures d'accompagnement notifiées"
 msgstr "Notified support hours"
 
-#: backend/app/modules/base_school/models/student.py:293
+#: backend/app/modules/base_school/models/student.py:282
 msgid "Durée hebdomadaire d'aide humaine de la notification MDPH."
 msgstr "Weekly human support time in the MDPH notification."
 
-#: backend/app/modules/base_school/models/student.py:304
+#: backend/app/modules/base_school/models/student.py:293
 msgid "Accompagnants"
 msgstr "Support staff"
 
-#: backend/app/modules/base_school/models/student.py:305
+#: backend/app/modules/base_school/models/student.py:294
 msgid "Dates vides : celles du projet. Plusieurs accompagnants peuvent être actifs en même temps."
 msgstr "Empty dates: the project's. Several support staff can be active at the same time."
 
-#: backend/app/modules/base_school/models/student.py:312
-#: backend/app/modules/base_school/models/student.py:404
+#: backend/app/modules/base_school/models/student.py:297
+#: backend/app/modules/base_school/models/student.py:389
 msgid "Accompagnant"
 msgstr "Support staff member"
 
-#: backend/app/modules/base_school/models/student.py:326
+#: backend/app/modules/base_school/models/student.py:311
 #, python-brace-format
 msgid "Accompagnant {name}"
 msgstr "Support staff {name}"
 
-#: backend/app/modules/base_school/models/student.py:348
+#: backend/app/modules/base_school/models/student.py:333
 msgid "Changement de dates du projet"
 msgstr "Project date change"
 
-#: backend/app/modules/base_school/models/student.py:349
+#: backend/app/modules/base_school/models/student.py:334
 msgid "Ces lignes ont leurs propres dates. Choisissez ce qu'elles deviennent avec les nouvelles dates du projet."
 msgstr "These lines have their own dates. Choose what becomes of them with the project's new dates."
 
-#: backend/app/modules/base_school/models/student.py:365
+#: backend/app/modules/base_school/models/student.py:350
 #, python-brace-format
 msgid "Des lignes de ce projet ont leurs propres dates hors de la nouvelle période : {value}."
 msgstr "Lines of this project have their own dates outside the new period: {value}."
 
-#: backend/app/modules/base_school/models/student.py:375
+#: backend/app/modules/base_school/models/student.py:360
 #, python-brace-format
 msgid "Ces lignes sortent encore des dates du projet : {value}."
 msgstr "These lines are still outside the project's dates: {value}."
 
-#: backend/app/modules/base_school/models/student.py:391
-#: backend/app/modules/base_school/models/student.py:432
-#: backend/app/modules/base_school/models/student.py:514
+#: backend/app/modules/base_school/models/student.py:376
+#: backend/app/modules/base_school/models/student.py:417
+#: backend/app/modules/base_school/models/student.py:499
 msgid "La date de fin doit être postérieure ou égale à la date de début."
 msgstr "The end date must be on or after the start date."
 
-#: backend/app/modules/base_school/models/student.py:403
+#: backend/app/modules/base_school/models/student.py:388
 msgid "Projet d'accompagnement"
 msgstr "Support project"
 
-#: backend/app/modules/base_school/models/student.py:405
-#: backend/app/modules/base_school/models/student.py:406
+#: backend/app/modules/base_school/models/student.py:390
+#: backend/app/modules/base_school/models/student.py:391
 msgid "Vide : celle du projet."
 msgstr "Empty: the project's."
 
-#: backend/app/modules/base_school/models/student.py:437
+#: backend/app/modules/base_school/models/student.py:422
 #, python-brace-format
 msgid "L'accompagnement commence avant le projet ({value})."
 msgstr "The support starts before the project ({value})."
 
-#: backend/app/modules/base_school/models/student.py:439
+#: backend/app/modules/base_school/models/student.py:424
 #, python-brace-format
 msgid "L'accompagnement finit après le projet ({value})."
 msgstr "The support ends after the project ({value})."
 
-#: backend/app/modules/base_school/models/student.py:482
+#: backend/app/modules/base_school/models/student.py:467
 msgid "Ce responsable est déjà rattaché à cet élève."
 msgstr "This guardian is already linked to this student."
 
-#: backend/app/modules/base_school/models/mef.py:189
-msgid "Ce MEF est déjà rattaché à cette classe."
-msgstr "This MEF is already linked to this class."
-
-#: backend/app/modules/base_school/models/student.py:529
+#: backend/app/modules/base_school/models/student.py:514
 msgid "Cet élève a déjà un rattachement à cette partie de classe commençant à la même date."
 msgstr "This student already has an assignment to this class part starting on the same date."
 
-#: backend/app/modules/base_school/models/student.py:548
+#: backend/app/modules/base_school/models/student.py:533
 msgid "Cet élève a déjà un rattachement ouvert (sans date de fin) à cette partie de classe — clôturez-le (renseignez sa date de fin) avant d'en ouvrir un nouveau."
 msgstr "This student already has an open assignment (no end date) to this class part — close it (enter its end date) before opening a new one."
 
-#: backend/app/modules/base_school/models/student.py:572
+#: backend/app/modules/base_school/models/student.py:557
 #, python-brace-format
 msgid "L'élève {first_name} {last_name} ne peut pas appartenir à la partie de classe {name} car elle depend d'une autre division."
 msgstr "Student {first_name} {last_name} cannot belong to class part {name} because it depends on another class."
 
-#: backend/app/modules/base_school/models/student.py:584
+#: backend/app/modules/base_school/models/student.py:569
 #, python-brace-format
 msgid "L'élève {first_name} {last_name} ne peut pas appartenir à deux parties de la même partition."
 msgstr "Student {first_name} {last_name} cannot belong to two parts of the same partition."
@@ -1087,7 +2104,7 @@ msgid "Établissement Principal"
 msgstr "Main school"
 
 #: backend/app/modules/base_school/models/teacher.py:46
-#: backend/app/modules/base_school/ui.json:1120
+#: backend/app/modules/base_school/ui.json:1404
 msgid "Photo"
 msgstr "Photo"
 
@@ -1123,232 +2140,228 @@ msgstr "A teacher with the same name, first name and date of birth already exist
 msgid "Impossible de supprimer la dernière discipline d'un enseignant : un enseignant doit toujours être rattaché à au moins une discipline."
 msgstr "The last discipline of a teacher cannot be deleted: a teacher must always be linked to at least one discipline."
 
-#: backend/app/modules/base_school/ui.json:56
+#: backend/app/modules/base_school/ui.json:43
+msgid "Identification"
+msgstr "Identification"
+
+#: backend/app/modules/base_school/ui.json:63
+msgid "Effectifs"
+msgstr "Headcount"
+
+#: backend/app/modules/base_school/ui.json:127
 msgid "Sans classe"
 msgstr "Without a class"
 
-#: backend/app/modules/base_school/ui.json:116
+#: backend/app/modules/base_school/ui.json:187
 msgid "État civil"
 msgstr "Civil status"
 
-#: backend/app/modules/base_school/ui.json:141
+#: backend/app/modules/base_school/ui.json:212
 msgid "Compte et documents"
 msgstr "Account and documents"
 
-#: backend/app/modules/base_school/ui.json:157
+#: backend/app/modules/base_school/ui.json:228
 msgid "Scolarité"
 msgstr "Schooling"
 
-#: backend/app/modules/base_school/ui.json:162
+#: backend/app/modules/base_school/ui.json:233
 msgid "Suivi"
 msgstr "Follow-up"
 
-#: backend/app/modules/base_school/ui.json:176
+#: backend/app/modules/base_school/ui.json:247
 msgid "Demi-pension"
 msgstr "Half board"
 
-#: backend/app/modules/base_school/ui.json:190
+#: backend/app/modules/base_school/ui.json:261
 msgid "Entrée et sortie"
 msgstr "Entry and exit"
 
-#: backend/app/modules/base_school/ui.json:207
+#: backend/app/modules/base_school/ui.json:278
 msgid "Année précédente"
 msgstr "Previous year"
 
-#: backend/app/modules/base_school/ui.json:265
+#: backend/app/modules/base_school/ui.json:336
 msgid "Accompagnement"
 msgstr "Support"
 
-#: backend/app/modules/base_school/ui.json:301
+#: backend/app/modules/base_school/ui.json:372
 msgid "Établissements"
 msgstr "Schools"
 
-#: backend/app/modules/base_school/ui.json:321
+#: backend/app/modules/base_school/ui.json:498
 msgid "Calendrier"
 msgstr "Calendar"
 
-#: backend/app/modules/base_school/ui.json:326
+#: backend/app/modules/base_school/ui.json:503
 msgid "Vacances scolaires"
 msgstr "School holidays"
 
-#: backend/app/modules/base_school/ui.json:368
-msgid "Config globale"
-msgstr "Global settings"
-
-#: backend/app/modules/base_school/ui.json:385
+#: backend/app/modules/base_school/ui.json:568
 msgid "Référentiels"
 msgstr "Reference lists"
 
-#: backend/app/modules/base_school/ui.json:390
+#: backend/app/modules/base_school/ui.json:573
 msgid "Enseignement"
 msgstr "Teaching"
 
-#: backend/app/modules/base_school/ui.json:397
+#: backend/app/modules/base_school/ui.json:580
 msgid "Disciplines"
 msgstr "Disciplines"
 
-#: backend/app/modules/base_school/ui.json:418
+#: backend/app/modules/base_school/ui.json:601
 msgid "Niveaux"
 msgstr "Levels"
 
-#: backend/app/modules/base_school/ui.json:437
+#: backend/app/modules/base_school/ui.json:620
 msgid "Personnels"
 msgstr "Staff"
 
-#: backend/app/modules/base_school/ui.json:443
+#: backend/app/modules/base_school/ui.json:626
 msgid "Civilités"
 msgstr "Titles"
 
-#: backend/app/modules/base_school/ui.json:462
+#: backend/app/modules/base_school/ui.json:645
 msgid "Postes et moyens"
 msgstr "Posts and resources"
 
-#: backend/app/modules/base_school/ui.json:469
+#: backend/app/modules/base_school/ui.json:652
 msgid "Territoire"
 msgstr "Territory"
 
-#: backend/app/modules/base_school/ui.json:475
+#: backend/app/modules/base_school/ui.json:658
 msgid "Villes"
 msgstr "Towns"
 
-#: backend/app/modules/base_school/ui.json:509
+#: backend/app/modules/base_school/ui.json:692
 msgid "Autres établissements"
 msgstr "Other schools"
 
-#: backend/app/modules/base_school/ui.json:531
+#: backend/app/modules/base_school/ui.json:815
 msgid "Comptes & droits"
 msgstr "Accounts & permissions"
 
-#: backend/app/modules/base_school/ui.json:554
+#: backend/app/modules/base_school/ui.json:838
 msgid "Groupes de droits"
 msgstr "Permission groups"
 
-#: backend/app/modules/base_school/ui.json:573
+#: backend/app/modules/base_school/ui.json:857
 msgid "Traces de connexions"
 msgstr "Connection logs"
 
-#: backend/app/modules/base_school/ui.json:606
+#: backend/app/modules/base_school/ui.json:890
 msgid "Tableau de bord"
 msgstr "Dashboard"
 
-#: backend/app/modules/base_school/ui.json:620
+#: backend/app/modules/base_school/ui.json:904
 #, python-brace-format
 msgid "%{count} classes"
 msgstr "%{count} classes"
 
-#: backend/app/modules/base_school/ui.json:629
+#: backend/app/modules/base_school/ui.json:913
 msgid "Classes sans élève"
 msgstr "Classes without students"
 
-#: backend/app/modules/base_school/ui.json:646
+#: backend/app/modules/base_school/ui.json:930
 msgid "Élèves sans classe"
 msgstr "Students without a class"
 
-#: backend/app/modules/base_school/ui.json:672
+#: backend/app/modules/base_school/ui.json:956
 msgid "Ressources"
 msgstr "Resources"
 
-#: backend/app/modules/base_school/ui.json:678
+#: backend/app/modules/base_school/ui.json:962
 msgid "Classes"
 msgstr "Classes"
 
-#: backend/app/modules/base_school/ui.json:737
+#: backend/app/modules/base_school/ui.json:1021
 msgid "Général"
 msgstr "General"
 
-#: backend/app/modules/base_school/ui.json:742
-msgid "Identification"
-msgstr "Identification"
-
-#: backend/app/modules/base_school/ui.json:766
+#: backend/app/modules/base_school/ui.json:1050
 msgid "Encadrement"
 msgstr "Supervision"
 
-#: backend/app/modules/base_school/ui.json:780
-msgid "Effectifs"
-msgstr "Headcount"
-
-#: backend/app/modules/base_school/ui.json:794
+#: backend/app/modules/base_school/ui.json:1078
 msgid "Total prévu (MEF)"
 msgstr "Forecast total (MEF)"
 
-#: backend/app/modules/base_school/ui.json:799
+#: backend/app/modules/base_school/ui.json:1083
 msgid "Total calculé (MEF)"
 msgstr "Computed total (MEF)"
 
-#: backend/app/modules/base_school/ui.json:821
+#: backend/app/modules/base_school/ui.json:1105
 msgid "MEF et services"
 msgstr "MEF and services"
 
-#: backend/app/modules/base_school/ui.json:1075
+#: backend/app/modules/base_school/ui.json:1359
 msgid "État civil & Coordonnées"
 msgstr "Civil status & contact details"
 
-#: backend/app/modules/base_school/ui.json:1080
+#: backend/app/modules/base_school/ui.json:1364
 msgid "État Civil"
 msgstr "Civil status"
 
-#: backend/app/modules/base_school/ui.json:1136
+#: backend/app/modules/base_school/ui.json:1420
 msgid "Coordonnées"
 msgstr "Contact details"
 
-#: backend/app/modules/base_school/ui.json:1159
+#: backend/app/modules/base_school/ui.json:1443
 msgid "Diffusion autorisée"
 msgstr "Sharing permissions"
 
-#: backend/app/modules/base_school/ui.json:1186
+#: backend/app/modules/base_school/ui.json:1470
 msgid "Adresse postale"
 msgstr "Postal address"
 
-#: backend/app/modules/base_school/ui.json:1231
+#: backend/app/modules/base_school/ui.json:1515
 msgid "Enseignements"
 msgstr "Teaching"
 
-#: backend/app/modules/base_school/ui.json:1236
+#: backend/app/modules/base_school/ui.json:1520
 msgid "Contrat & Rattachement"
 msgstr "Contract & assignment"
 
-#: backend/app/modules/base_school/ui.json:1241
+#: backend/app/modules/base_school/ui.json:1525
 msgid "Établissement principal"
 msgstr "Main school"
 
-#: backend/app/modules/base_school/ui.json:1262
+#: backend/app/modules/base_school/ui.json:1546
 msgid "Données administratives"
 msgstr "Administrative data"
 
-#: backend/app/modules/base_school/ui.json:1281
+#: backend/app/modules/base_school/ui.json:1565
 msgid "Données propres à l'enseignement"
 msgstr "Teaching-related data"
 
-#: backend/app/modules/base_school/ui.json:1290
+#: backend/app/modules/base_school/ui.json:1574
 msgid "Volumes horaires annexes"
 msgstr "Additional hours"
 
-#: backend/app/modules/base_school/ui.json:1300
+#: backend/app/modules/base_school/ui.json:1584
 msgid "Volumes par discipline"
 msgstr "Hours by discipline"
 
-#: backend/app/modules/base_school/ui.json:1327
+#: backend/app/modules/base_school/ui.json:1609
 msgid "Pers. non enseignant"
 msgstr "Non-teaching staff"
 
-#: backend/app/modules/base_school/ui.json:1404
+#: backend/app/modules/base_school/ui.json:1686
 msgid "Fonction"
 msgstr "Position"
 
-#: backend/app/modules/base_school/ui.json:1574
+#: backend/app/modules/base_school/ui.json:1856
 msgid "Classement"
 msgstr "Classification"
 
-#: backend/app/modules/base_school/ui.json:1590
+#: backend/app/modules/base_school/ui.json:1872
 msgid "Caractéristiques"
 msgstr "Characteristics"
 
-#: backend/app/modules/base_school/ui.json:1625
+#: backend/app/modules/base_school/ui.json:1907
 msgid "Effectif attendu"
 msgstr "Expected headcount"
 
-#: backend/app/modules/base_school/ui.json:1629
+#: backend/app/modules/base_school/ui.json:1911
 msgid "Durée hebdomadaire"
 msgstr "Weekly duration"
 

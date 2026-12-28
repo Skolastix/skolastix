@@ -73,6 +73,18 @@ def test_fields_follow_sections_then_declarations():
     assert info["SCHOOL_YEAR"]["required_field"] is True
 
 
+def test_section_labels_are_translated_like_field_labels():
+    # `formGroup` est une clé d'affichage (core/i18n::DISPLAY_KEYS) : la rubrique suit la langue de
+    # l'utilisateur, comme le libellé et l'aide (catalogues réels des modules).
+    from backend.app.core.i18n import translate_tree, use_language
+
+    with use_language("en"):
+        translated = translate_tree(SystemSettingsForm._field_info["SCHOOL_YEAR"])
+    assert translated["formGroup"] == "School year"
+    assert translated["label"] == "September year"
+    assert SystemSettingsForm._field_info["SCHOOL_YEAR"]["formGroup"] == "Année scolaire"
+
+
 def test_read_gives_typed_values_and_declared_defaults(db_session):
     response = client.get("/api/generic/system_settings_form/1")
     assert response.status_code == 200

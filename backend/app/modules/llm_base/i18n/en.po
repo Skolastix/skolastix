@@ -21,28 +21,44 @@ msgstr "Assistant"
 msgid "Assistant conversationnel branché sur un modèle de langage (Albert, de la DINUM, par défaut) : il répond aux questions sur les données de l'établissement et sur le logiciel, avec les droits de l'utilisateur, et renvoie vers les écrans pour les modifications. Réglé base par base dans les paramètres système."
 msgstr "Conversational assistant connected to a language model (Albert, from DINUM, by default): it answers questions about the school's data and about the software, with the user's permissions, and points to the screens for changes. Set up database by database in the system settings."
 
-#: backend/app/modules/llm_base/models/settings.py:13
-msgid "[Assistant] : adresse du fournisseur (jusqu'à /v1)"
-msgstr "[Assistant]: provider address (up to /v1)"
+#: backend/app/modules/llm_base/models/settings.py:20
+msgid "Assistant IA"
+msgstr "AI assistant"
 
-#: backend/app/modules/llm_base/models/settings.py:15
-msgid "[Assistant] : clé d'accès"
-msgstr "[Assistant]: access key"
+#: backend/app/modules/llm_base/models/settings.py:21
+msgid "Adresse du fournisseur"
+msgstr "Provider address"
 
-#: backend/app/modules/llm_base/models/settings.py:16
-msgid "[Assistant] : modèle"
-msgstr "[Assistant]: model"
+#: backend/app/modules/llm_base/models/settings.py:23
+msgid "Adresse de l'API du fournisseur, jusqu'à /v1."
+msgstr "Address of the provider's API, up to /v1."
 
-#: backend/app/modules/llm_base/models/settings.py:18
-msgid "[Assistant] : jetons par compte et par jour (0 = sans plafond)"
-msgstr "[Assistant]: tokens per account per day (0 = no limit)"
+#: backend/app/modules/llm_base/models/settings.py:24
+msgid "Clé d'accès"
+msgstr "Access key"
 
-#: backend/app/modules/llm_base/models/settings.py:41
+#: backend/app/modules/llm_base/models/settings.py:25
+msgid "Modèle"
+msgstr "Model"
+
+#: backend/app/modules/llm_base/models/settings.py:28
+msgid "Jetons par compte et par jour"
+msgstr "Tokens per account per day"
+
+#: backend/app/modules/llm_base/models/settings.py:30
+msgid "jetons / jour"
+msgstr "tokens / day"
+
+#: backend/app/modules/llm_base/models/settings.py:31
+msgid "Plafond de jetons (question et réponse) par compte et par jour. 0 : sans plafond."
+msgstr "Token limit (question and answer) per account per day. 0: no limit."
+
+#: backend/app/modules/llm_base/models/settings.py:46
 #, python-brace-format
 msgid "L'adresse du fournisseur doit être une URL complète (ex : {example})."
 msgstr "The provider address must be a full URL (e.g. {example})."
 
-#: backend/app/modules/llm_base/models/settings.py:44
+#: backend/app/modules/llm_base/models/settings.py:49
 msgid "Le quota de l'assistant est un nombre entier de jetons (0 : sans plafond)."
 msgstr "The assistant quota is a whole number of tokens (0: no limit)."
 

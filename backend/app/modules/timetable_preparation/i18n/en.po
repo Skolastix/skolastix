@@ -300,15 +300,20 @@ msgstr "All the selected teaching assignments must share the same distribution p
 msgid "Mutualiser les groupes à effectif réduit même sans alignement formel"
 msgstr "Pool reduced-size groups even without a formal alignment"
 
+#: backend/app/modules/timetable_preparation/models/settings.py:10
+#: backend/app/modules/timetable_preparation/ui.json:2
+msgid "Pré-rentrée"
+msgstr "Start of year"
+
 #: backend/app/modules/timetable_preparation/models/specialty_group_config.py:20
-#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:285
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:286
 msgid "Spécialité"
 msgstr "Specialist subject"
 
 #: backend/app/modules/timetable_preparation/models/specialty_group_config.py:21
 #: backend/app/modules/timetable_preparation/models/teacher_grade_preference.py:24
-#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:241
-#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:258
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:242
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:259
 #: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:344
 #: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:363
 msgid "Niveau"
@@ -385,8 +390,8 @@ msgstr "Notes"
 
 #: backend/app/modules/timetable_preparation/models/student_grouping_constraint.py:47
 #: backend/app/modules/timetable_preparation/ui.json:38
-#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:275
-#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:286
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:276
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:287
 msgid "Élèves"
 msgstr "Students"
 
@@ -603,10 +608,6 @@ msgid "HSA au-delà de la dotation"
 msgstr "Overtime (HSA) above allocation"
 
 #: backend/app/modules/timetable_preparation/ui.json:2
-msgid "Pré-rentrée"
-msgstr "Start of year"
-
-#: backend/app/modules/timetable_preparation/ui.json:2
 msgid "1. Structure"
 msgstr "1. Structure"
 
@@ -774,7 +775,7 @@ msgid "Affecter les professeurs"
 msgstr "Assign teachers"
 
 #: backend/app/modules/timetable_preparation/ui.json:30
-#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:250
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:251
 msgid "Générer les groupes de spécialité"
 msgstr "Generate specialist subject groups"
 
@@ -859,7 +860,7 @@ msgstr "Post hours unused"
 msgid "HSA nécessaires"
 msgstr "Required overtime (HSA)"
 
-#: backend/app/modules/timetable_preparation/ui.json:41
+#: backend/app/modules/timetable_preparation/ui.json:42
 msgid "Critères de répartition"
 msgstr "Distribution criteria"
 
@@ -879,34 +880,34 @@ msgstr "Result"
 msgid "Ce niveau n'est pas configuré pour les enseignements de spécialité (le champ 'Plafond de vœux de spécialité' du niveau n'est pas défini)."
 msgstr "This level is not configured for specialist subjects (the level's “Specialist subject preferences limit” field is not set)."
 
-#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:244
-#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:274
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:245
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:275
 msgid "Parcours"
 msgstr "Pathways"
 
-#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:245
-#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:281
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:246
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:282
 msgid "Groupes à générer"
 msgstr "Groups to generate"
 
-#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:255
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:256
 msgid "1. Sélection du niveau"
 msgstr "1. Level selection"
 
-#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:266
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:267
 #: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:372
 msgid "2. Aperçu"
 msgstr "2. Preview"
 
-#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:270
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:271
 msgid "Parcours (combinaisons de spécialités)"
 msgstr "Pathways (specialist subject combinations)"
 
-#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:287
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:288
 msgid "Groupes nécessaires"
 msgstr "Groups required"
 
-#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:299
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:300
 #: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:394
 #: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:117
 msgid "3. Résultat"

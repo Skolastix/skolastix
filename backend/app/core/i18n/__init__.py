@@ -41,6 +41,8 @@ DISPLAY_KEYS = frozenset({
     # Résumé d'un groupe repliable et unité d'un champ nombre (GenericForm). Pas `unit` : les tuiles
     # du tableau de bord l'emploient comme code (« minutes »), pas comme texte.
     "summary", "unitLabel",
+    # Rubrique d'un champ dans une fiche générée (SingleRecordForm, page de réglages).
+    "formGroup",
 })
 
 
