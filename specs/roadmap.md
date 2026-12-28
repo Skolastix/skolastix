@@ -57,8 +57,9 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
       corrigé le 2026-12-28 (semaine sans choix pour un cours hebdomadaire, acceptation tardive,
       recuit simulé pour la passe souple du gel). SolverForge finit désormais devant Timefold sur
       les quatre jeux de mesure (`architecture.md` § 26.M)
-    - Évaluer `CheapestInsertion` pour la construction de SolverForge (meilleur créneau au lieu
-      du premier) (`architecture.md` § 26.K)
+    - Construction de SolverForge en `CheapestInsertion` (meilleur créneau au lieu du premier) —
+      adopté le 2026-12-28 : même construction que Timefold, 30 à 70 fois plus vite, première
+      solution faisable avec trois fois moins de trous (`architecture.md` § 26.K)
 
 - Paramétrage : 
     - du calendrier de l'année (jours travaillés, horaires, etc) de chaque établissement

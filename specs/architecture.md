@@ -6183,8 +6183,8 @@ Rust de `solverforge-solver` 0.32, classes compilées de `timefold-solver-core` 
 
 | | Ordre des cours | Créneau retenu pour chaque cours |
 |---|---|---|
-| SolverForge, `FirstFit` (notre réglage, `domain.rs::course_placement_solver_config`) | ordre de la liste | **le premier** dont le score est strictement meilleur que « non placé » (`decision.rs::is_first_fit_improvement`), sans regarder les suivants |
-| SolverForge, `CheapestInsertion` | ordre de la liste | **le meilleur** (`BestFitForager`) |
+| SolverForge, `FirstFit` (notre réglage jusqu'au 2026-12-28) | ordre de la liste | **le premier** dont le score est strictement meilleur que « non placé » (`decision.rs::is_first_fit_improvement`), sans regarder les suivants |
+| SolverForge, `CheapestInsertion` (notre réglage depuis le 2026-12-28, `domain.rs::course_placement_solver_config`) | ordre de la liste | **le meilleur** (`BestFitForager`) |
 | Timefold, réglage par défaut (aucune phase déclarée : `ALLOCATE_ENTITY_FROM_QUEUE`) | ordre de la liste (aucun ordre de difficulté déclaré) | **le meilleur** : `DefaultConstructionHeuristicForager` en `NEVER`, score maximal sur tous les créneaux |
 
 Même nom, sens différent : le « first » de `FirstFit` porte, chez SolverForge, sur le créneau ;
@@ -6192,6 +6192,22 @@ toutes les variantes de Timefold (`FIRST_FIT`, `FIRST_FIT_DECREASING`…) ne dif
 l'ordre de parcours et gardent le meilleur créneau. SolverForge offre aussi `FirstFitDecreasing`
 (clé `construction_entity_order_key` sur la variable, ordre décroissant, recalculée en cours de
 construction).
+
+**`CheapestInsertion` adopté** (2026-12-28, après la correction de la recherche locale, § M) :
+mesuré sur les quatre jeux, tous les cours retirés, il reproduit **au point près** la construction
+de Timefold — même méthode — 30 à 70 fois plus vite. Construction (« dur / objectifs », durée) :
+
+| Jeu | `FirstFit` | `CheapestInsertion` | Timefold |
+|---|---|---|---|
+| petit 1 | 0 / -2486, 0,5 s | 0 / -797, 1,0 s | 0 / -797, 32 s |
+| petit 2 | -1 / -1883, 0,4 s | -1 / -498, 1,0 s | -1 / -498, 34 s |
+| moyen 1 | -3 / -3649, 1,1 s | 0 / -1234, 2,6 s | 0 / -1234, 76 s |
+| moyen 2 | -2 / -3460, 1,1 s | -2 / -987, 2,6 s | -2 / -987, 81 s |
+
+La première solution faisable, celle que rend le « Placement automatique », a donc environ trois
+fois moins de trous ; sur moyen 1, elle est faisable dès la fin de la construction. Au bout de 180 s
+de recherche locale, l'écart se resserre et n'est pas concluant sur une mesure par jeu (+182 contre
++60, +118 contre +177, +117 contre -3, -1 / -186 contre 0 / -364).
 
 **Le tri** (`course_placement_common.py::order_courses_for_construction`, appliqué en fin de
 `gather_course_placement_data`, interrupteur `ORDER_COURSES_BY_DIFFICULTY`) : les cours du
@@ -6356,7 +6372,8 @@ quinzaine pas encore placé ; « premier coup qui améliore » balaie tout le vo
 sur un palier, d'où quatre fois moins de pas sur 252 cours.
 
 **Résultat** (même campagne qu'au § L : tous les cours retirés, 180 s, une mesure par jeu ; score
-« dur / objectifs » ; Timefold inchangé depuis le § L) :
+« dur / objectifs » ; Timefold inchangé depuis le § L ; construction encore en `FirstFit`, passée
+ensuite en `CheapestInsertion`, voir § K) :
 
 | Jeu | SolverForge avant | SolverForge corrigé | Timefold |
 |---|---|---|---|

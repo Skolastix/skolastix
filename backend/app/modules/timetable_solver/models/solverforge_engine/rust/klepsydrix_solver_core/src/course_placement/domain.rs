@@ -586,10 +586,11 @@ variable_name = "week_type_choice_idx"
 ///
 /// Correctif : reproduire fidèlement les DEUX étapes séparées, chacune explicitement CIBLÉE sur
 /// sa variable (`ConstructionHeuristicConfig.target`, exactement ce que fait
-/// `stages.rs::scalar_first_fit_config` en interne — `construction_heuristic_type: FirstFit` est
-/// déjà la valeur par défaut, `ConstructionHeuristicType::default()`), dans le MÊME ordre
-/// (`timeslot_idx` avant `week_type_choice_idx`), puis une phase de recherche locale explicite
-/// portant la limite `unimproved_seconds_spent_limit` — même motif que CLASSROOM_ASSIGNMENT.
+/// `stages.rs::scalar_first_fit_config` en interne), dans le MÊME ordre (`timeslot_idx` avant
+/// `week_type_choice_idx`), puis une phase de recherche locale explicite
+/// (`COURSE_PLACEMENT_LOCAL_SEARCH_TOML`). Depuis le 2026-12-28, les deux étapes sont en
+/// `CheapestInsertion` (et non plus `FirstFit`, la valeur par défaut) et la recherche locale est
+/// toujours explicite, avec ou sans arrêt « sans amélioration » (architecture.md § 26.K et § 26.M).
 /// `entity_class: None` (plutôt que `Some("Course")`) : suffisant et plus sûr, `variable_name`
 /// seul désambiguïse déjà (aucune autre entité du modèle ne déclare `timeslot_idx`/
 /// `week_type_choice_idx`), sans dépendre du format exact que la macro `#[planning_entity]` donne
@@ -606,7 +607,13 @@ pub fn course_placement_solver_config(solution: &Schedule, mut config: SolverCon
             .then(|| format!("0hard/{}medium/{}soft", i64::MIN, i64::MIN)),
         ..Default::default()
     });
+    // `CheapestInsertion` (meilleur créneau de chaque cours), pas `FirstFit` (premier créneau
+    // meilleur que « non placé », sans regarder les trous) : même méthode que la construction de
+    // Timefold, dont elle reproduit le score au point près sur les jeux de mesure, 30 à 70 fois
+    // plus vite ; la première solution faisable du « Placement automatique » a trois fois moins de
+    // trous, pour 1 à 3 s de construction au lieu de 0,5 à 1 s (architecture.md § 26.K, 2026-12-28).
     let staged_scalar = |variable_name: &str| solverforge::config::ConstructionHeuristicConfig {
+        construction_heuristic_type: solverforge::config::ConstructionHeuristicType::CheapestInsertion,
         target: solverforge::config::VariableTargetConfig {
             entity_class: None,
             variable_name: Some(variable_name.to_string()),
