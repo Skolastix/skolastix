@@ -58,7 +58,7 @@
             @row-click="onRowClickGeneric"
             @selection-change="onSelectionChangeGeneric"
             @initial-selection-applied="urlSelectedIds = []"
-            @initial-list-state-applied="urlListState = undefined"
+            @initial-list-state-applied="onInitialListStateApplied"
             @list-state-change="onListStateChange"
           />
         </section>
@@ -322,7 +322,7 @@ const urlPathIds = ref<string[]>(parseLocationPath());
 const urlSelectedIds = ref<Array<string | number>>(initialUrlListState.ids);
 // Reste de l'état d'URL (domaine de filtre, regroupement, tri, pagination) restauré au premier
 // chargement d'une generic list view — voir GenericList.vue::initialListState. Vidé (undefined)
-// après application (même principe que urlSelectedIds/initial-selection-applied) pour qu'un
+// quand on quitte l'écran où il a été appliqué (voir onInitialListStateApplied), pour qu'un
 // changement de ressource suivant dans le même panneau reparte sur un état par défaut plutôt que de
 // réappliquer à tort un état périmé.
 const urlListState = ref<Omit<UrlListState, 'ids'> | undefined>({
@@ -531,13 +531,16 @@ const genericListQuery = useQuery({
 watch(() => genericListQuery.data.value, (val) => {
   genericItems.value = val?.items || [];
 }, { flush: 'sync' });
-// isLoading (pas isFetching) : vrai seulement tant qu'aucune donnée n'est encore en cache pour
-// cette clé — un rafraîchissement en arrière-plan (données déjà affichées, requête déjà en cache)
-// ne doit pas faire disparaître la liste sous un spinner, seulement le tout premier chargement
-// d'une ressource jamais visitée.
-watch(() => genericListQuery.isLoading.value, (val) => {
+// Spinner tant qu'aucune donnée n'est en cache pour cette clé (`isPending`, pas `isFetching`) : un
+// rafraîchissement en arrière-plan (données déjà affichées) ne doit pas faire disparaître la liste,
+// seulement le tout premier chargement d'une ressource jamais visitée.
+// Pas `isLoading` (= isPending ET isFetching) : la requête n'est activée qu'avec l'onglet admin et
+// ne démarre qu'au tick suivant. Entre les deux, isLoading valait faux, si bien que GenericList était
+// montée une première fois, vide, puis démontée sous le spinner et remontée à l'arrivée des données :
+// deux montages (actions et filtres de la liste chargés deux fois) pour un seul affichage.
+watch(() => activeTab.value === 'admin' && genericListQuery.isPending.value, (val) => {
   genericLoading.value = val;
-});
+}, { immediate: true });
 
 const schoolsList = ref<any[]>([]);
 const periodTypesList = ref<any[]>([]);
@@ -901,7 +904,31 @@ watch([currentPathIds, selectedParentIds, liveListState], ([pathIds, ids, listSt
 // initiale et ne doit jamais être réécrit ici (voir @initial-list-state-applied côté template).
 function onListStateChange(state: Omit<UrlListState, 'ids'>) {
   liveListState.value = state;
+  // Restauration déjà appliquée sur cet écran : l'état à restaurer suit la saisie, pour qu'une liste
+  // remontée (voir onInitialListStateApplied) reprenne l'état courant, pas celui de l'URL d'origine.
+  if (urlListStateScreen !== null && urlListState.value) urlListState.value = state;
 }
+
+// Écran (feuille + ressource) sur lequel urlListState a été appliqué ; null tant qu'il ne l'a pas
+// été. L'état n'est PAS vidé dès son application : toute liste remontée sur le même écran (sous le
+// spinner de genericLoading, par exemple) doit le retrouver. Vidé à l'application, il était consommé
+// par une première instance aussitôt démontée, et un lien profond `?domain=…` (ex. « Voir les
+// cours » d'un assistant) n'était pas appliqué — voir aussi genericLoading, qui évite désormais ce
+// double montage au premier chargement. Il est vidé quand on change d'écran : une autre ressource
+// du même panneau repart bien sur un état par défaut.
+let urlListStateScreen: string | null = null;
+function currentScreenKey(): string {
+  return `${activeLeaf.value?.id ?? ''}|${activeAdminModel.value ?? ''}`;
+}
+function onInitialListStateApplied() {
+  urlListStateScreen = currentScreenKey();
+}
+watch([() => activeLeaf.value?.id, () => activeAdminModel.value], () => {
+  if (urlListStateScreen !== null && currentScreenKey() !== urlListStateScreen) {
+    urlListState.value = undefined;
+    urlListStateScreen = null;
+  }
+});
 
 async function onAddGeneric() {
   // Une fiche modifiée est affichée : la quitter pour une création se confirme (§ 15.AI).
@@ -2166,6 +2193,7 @@ function restoreFromLocation() {
   const restored = readInitialUrlListState();
   urlSelectedIds.value = restored.ids;
   urlListState.value = { domain: restored.domain, groupBy: restored.groupBy, sort: restored.sort, perPage: restored.perPage, page: restored.page };
+  urlListStateScreen = null;
   awaitingSelectionRestore = urlSelectedIds.value.length > 0;
 }
 </script>

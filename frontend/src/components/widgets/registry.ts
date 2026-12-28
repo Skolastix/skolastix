@@ -26,6 +26,7 @@ import RelationBrowserField from './RelationBrowserField.vue';
 import ListPreviewField from './ListPreviewField.vue';
 import TimeslotPickerField from './TimeslotPickerField.vue';
 import ClockTimeField from './ClockTimeField.vue';
+import RadioGroupField from './RadioGroupField.vue';
 import { getModuleWidget } from '../../modules/registry';
 
 export type WidgetContext = 'list' | 'form';
@@ -33,6 +34,9 @@ export type WidgetContext = 'list' | 'form';
 interface WidgetRegistryEntry {
   component: any;
   contexts?: WidgetContext[];
+  // Widget sur plusieurs lignes dont la première porte le sens (ex. : une liste de boutons radio) :
+  // en formulaire, son libellé s'aligne sur cette première ligne au lieu d'être centré verticalement.
+  labelAlignTop?: boolean;
 }
 
 const REGISTRY: Record<string, WidgetRegistryEntry> = {
@@ -55,6 +59,9 @@ const REGISTRY: Record<string, WidgetRegistryEntry> = {
   // éditées inline dans un list_preview), 'form' pour les champs de récréation du wizard lui-même.
   timeslot_picker: { component: TimeslotPickerField, contexts: ['list', 'form'] },
   clock_time: { component: ClockTimeField, contexts: ['list', 'form'] },
+  // Champ à options (select) affiché en boutons radio, toutes les options visibles — voir
+  // RadioGroupField.vue. 'form' uniquement : une cellule de liste garde la liste déroulante.
+  radio: { component: RadioGroupField, contexts: ['form'], labelAlignTop: true },
 };
 
 export function getWidgetForContext(name: string | undefined, context: WidgetContext): any {
@@ -64,4 +71,9 @@ export function getWidgetForContext(name: string | undefined, context: WidgetCon
   if (!entry) return getModuleWidget(name, context);
   const contexts = entry.contexts || ['form'];
   return contexts.includes(context) ? entry.component : null;
+}
+
+/** Le libellé d'un champ affiché par ce widget s'aligne-t-il en haut ? (voir labelAlignTop) */
+export function widgetAlignsLabelTop(name: string | undefined): boolean {
+  return !!(name && REGISTRY[name]?.labelAlignTop);
 }

@@ -362,38 +362,21 @@ def site_engine_view(problem) -> tuple[list, list]:
     return resources, segments
 
 
-def sites_summary_html(db: Session) -> str:
-    """
-    Paragraphe des assistants « Placement automatique » et « Optimiser l'emploi du temps » (spec.md
-    BR-007, « Application », transparence) : quand une donnée de site déclenche les règles, le mode
-    d'évaluation des classes retenu par établissement et le nombre de cours de site inconnu, qui
-    échappent aux règles de trajet. Rien sans donnée déclenchante.
-    """
-    from backend.app.core.html_text import esc
-    from backend.app.core.i18n import _, ngettext
-    from backend.app.modules.base_school.models.school import School
-    from backend.app.modules.timetable_base.models.course import Course
-    from backend.app.modules.timetable_solver.models.half_board_collection import resolve_half_board_mode_with_reason
+def site_rules_triggered(db: Session) -> bool:
+    """Une donnée de site déclenche-t-elle les règles de trajet ? (voir `_triggered`) Lu par
+    l'encart des assistants de calcul (solver_context.py)."""
+    return _triggered(db)
 
-    if not _triggered(db):
-        return ""
+
+def courses_without_site_ids(db: Session) -> list[int]:
+    """Cours (de premier niveau) dont au moins une partie n'a pas de site connu : ils échappent aux
+    règles de trajet (spec.md BR-007, « Application », transparence). Leurs ids, pour un lien qui
+    ouvre la liste des cours filtrée sur eux : le site d'un cours est calculé ici, en Python (salles,
+    groupes de salles, cours composés), aucun filtre de la liste ne sait l'exprimer."""
+    from backend.app.modules.timetable_base.models.course import Course
     resolver = _SiteResolver(db)
-    unknown = 0
-    for top in db.execute(select(Course).where(Course.parent_id.is_(None))).scalars().all():
-        if any(resolver.site_of(leaf) is None for leaf, _ in _leaf_courses(top)):
-            unknown += 1
-    labels = {EVALUATION_MODE_DIVISION: _("par classe"), EVALUATION_MODE_STUDENTS: _("par élèves")}
-    items = []
-    for school in db.query(School).order_by(School.name).all():
-        mode, reason = resolve_half_board_mode_with_reason(db, school)
-        items.append(f"<li>{esc(school.name)} : {esc(labels[mode])} ({esc(reason)})</li>")
-    html = f"<p>{esc(_('Sites distants : classes évaluées'))}</p><ul>{''.join(items)}</ul>"
-    if unknown:
-        message = ngettext(
-            "{count} cours n'a pas de site connu : il n'est pas soumis aux temps de trajet.",
-            "{count} cours n'ont pas de site connu : ils ne sont pas soumis aux temps de trajet.",
-            unknown, count=unknown,
-        )
-        link = '<a href="/timetable_root/courses_setting/courses_list_tab">' + esc(_("Voir les cours")) + "</a>"
-        html += f"<p>{esc(message)} {link}</p>"
-    return html
+    return [
+        top.id
+        for top in db.execute(select(Course).where(Course.parent_id.is_(None)).order_by(Course.id)).scalars().all()
+        if any(resolver.site_of(leaf) is None for leaf, _ in _leaf_courses(top))
+    ]

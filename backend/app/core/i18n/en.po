@@ -768,12 +768,12 @@ msgstr "The data sent is invalid."
 msgid "Une résolution automatique est en cours : aucune écriture n'est autorisée tant qu'elle n'est pas terminée."
 msgstr "An automatic solve is in progress: no writes are allowed until it has finished."
 
-#: backend/app/core/i18n/__init__.py:314
+#: backend/app/core/i18n/__init__.py:317
 #, python-brace-format
 msgid "{h}h"
 msgstr "{h}h"
 
-#: backend/app/core/i18n/__init__.py:315
+#: backend/app/core/i18n/__init__.py:318
 #, python-brace-format
 msgid "{h}h{m}"
 msgstr "{h}h{m}"

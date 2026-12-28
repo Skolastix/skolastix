@@ -222,49 +222,37 @@ def resolve_half_board_mode_with_reason(db: Session, school) -> tuple[str, str]:
         return mode, _("réglage forcé")
     students = school_students_query(db, school.id)
     if mode == EVALUATION_MODE_STUDENTS:
-        return mode, _("toutes les classes sont peuplées")
+        return mode, _("tous les élèves ont une classe")
     without = students.filter(Student.division_id.is_(None)).count()
     if without:
         return mode, ngettext("{count} élève n'a pas encore de classe", "{count} élèves n'ont pas encore de classe", without, count=without)
     return mode, _("aucun élève n'est encore saisi")
 
 
-def half_board_mode_summary_html(db: Session) -> str:
+def half_board_rules_triggered(db: Session) -> bool:
+    """La demi-pension compte-t-elle dans le calcul ? (au moins un service, spec.md BR-006)"""
+    return db.query(HalfBoardService).count() > 0
+
+
+def students_without_regime_warning(db: Session, school, mode: str) -> Optional[str]:
     """
-    Paragraphe des assistants « Placement automatique » et « Optimiser l'emploi du temps » (spec.md
-    BR-006, « Choix du mode ») : le mode qui va s'appliquer à chaque établissement et sa raison,
-    l'équilibrage des services, et un lien vers les paramètres système. Rien sans service de
-    demi-pension. Les assistants ne modifient jamais ces réglages.
+    Avertissement non bloquant (BR-006) pour un établissement évalué « par élèves » : un élève sans
+    régime n'est pas compté dans la capacité ni dans l'équilibrage, et une base dont les régimes
+    n'ont pas été importés les rendrait muets. Seulement si ces élèves comptés servent (capacité ou
+    équilibrage). Texte non échappé, ou None.
     """
-    from backend.app.core.html_text import esc
-    from backend.app.core.i18n import _
-    from backend.app.modules.base_school.models.school import School
-    if db.query(HalfBoardService).count() == 0:
-        return ""
     from backend.app.core.i18n import ngettext
     from backend.app.modules.base_school.models.student import Student
-    labels = {EVALUATION_MODE_DIVISION: _("par classe"), EVALUATION_MODE_STUDENTS: _("par élèves")}
-    balance = half_board_balance_enabled(db)
-    # Les élèves comptés servent à la capacité et à l'équilibrage des services.
-    counted = balance or db.query(HalfBoardService).filter(HalfBoardService.capacity.isnot(None)).count() > 0
-    items = []
-    for school in db.query(School).order_by(School.name).all():
-        mode, reason = resolve_half_board_mode_with_reason(db, school)
-        line = f"{esc(school.name)} : {esc(labels[mode])} ({esc(reason)})"
-        # Avertissement non bloquant (BR-006) : un élève sans régime n'est pas compté dans la capacité
-        # ni dans l'équilibrage ; une base dont les régimes n'ont pas été importés les rendrait muets.
-        if counted and mode == EVALUATION_MODE_STUDENTS:
-            without_regime = school_students_query(db, school.id).filter(Student.regime_id.is_(None)).count()
-            if without_regime:
-                line += " — " + esc(ngettext(
-                    "{count} élève sans régime renseigné n'est pas compté pour la demi-pension",
-                    "{count} élèves sans régime renseigné ne sont pas comptés pour la demi-pension",
-                    without_regime, count=without_regime,
-                ))
-        items.append(f"<li>{line}</li>")
-    balance_line = _("Équilibrage des services : activé.") if balance else _("Équilibrage des services : désactivé.")
-    link = '<a href="/settings_root/system_settings_setting">' + esc(_("Régler ces paramètres")) + "</a>"
-    return (
-        f"<p>{esc(_('Demi-pension évaluée :'))}</p><ul>{''.join(items)}</ul>"
-        f"<p>{esc(balance_line)} {link}</p>"
+    if mode != EVALUATION_MODE_STUDENTS:
+        return None
+    counted = half_board_balance_enabled(db) or db.query(HalfBoardService).filter(HalfBoardService.capacity.isnot(None)).count() > 0
+    if not counted:
+        return None
+    without_regime = school_students_query(db, school.id).filter(Student.regime_id.is_(None)).count()
+    if not without_regime:
+        return None
+    return ngettext(
+        "{count} élève sans régime renseigné n'est pas compté pour la demi-pension",
+        "{count} élèves sans régime renseigné ne sont pas comptés pour la demi-pension",
+        without_regime, count=without_regime,
     )

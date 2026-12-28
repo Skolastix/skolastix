@@ -18,6 +18,10 @@ Contexte du projet, à lire avant d'intervenir :
     « Placer » du volet, fenêtre de conflit au dépôt, filtre par élève, contenu de chaque grille,
     création en dessinant, semaine A/B et durée à la souris, retrait par glisser vers le volet ; maquettes dans
     [visualiseur_evolutions/](specs/visualiseur_evolutions/) ;
+  - [proposition_assistants_calcul.md](specs/proposition_assistants_calcul.md) — proposition (livrée
+    le 2026-12-28, sauf variantes) de replier les paramètres avancés des assistants de placement, d'attribution des salles
+    et d'optimisation (groupe repliable générique dans `GenericForm`), plus fenêtre étroite et
+    encart d'information condensé ; maquettes dans [assistants_calcul/](specs/assistants_calcul/) ;
   - [archive/](specs/archive/) — documents de chantiers terminés ou de réflexion, dont
     [plan_migration_multi_solver.md](specs/archive/plan_migration_multi_solver.md) (migration vers
     SolverForge, distribution Windows, déploiement…),

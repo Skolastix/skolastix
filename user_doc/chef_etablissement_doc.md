@@ -903,9 +903,11 @@ non placés ? »), sans paramètre à régler. Il détermine le créneau (jour/h
 chaque cours non encore placé, mais **ne touche jamais aux salles** (voir §8.2). Le calcul
 s'arrête dès qu'une première solution réalisable est trouvée (généralement en quelques secondes),
 avec un plafond de sécurité de 5 minutes si aucune solution réalisable n'est trouvée. Quand la
-demi-pension est paramétrée (§4.5), l'assistant indique aussi, pour chaque établissement, comment
-les classes seront évaluées (« par classe » ou « par élèves ») et pourquoi, avec un lien vers le
-réglage ; il ne le modifie jamais.
+demi-pension ou des sites distants sont paramétrés (§4.5), un encart **« Pris en compte par le
+calcul »** indique comment les classes seront évaluées (« par classe » ou « par élèves ») et
+pourquoi, établissement par établissement, l'état de l'équilibrage des services avec un lien vers le
+réglage, et, en orange, ce qui mérite votre attention (élèves sans régime, cours sans site connu).
+L'assistant ne modifie jamais ces réglages.
 
 **Placer seulement quelques cours.** Dans **Emploi du temps > Cours > Liste**, cochez les cours
 voulus, puis ouvrez le menu **Actions** (roue dentée de la liste) et choisissez **Placer
@@ -916,18 +918,22 @@ placés. Un cours épinglé reste à sa place même s'il est coché, et cocher l
 composé revient à cocher le cours composé.
 
 L'assistant propose deux réglages pour une sélection :
-- **Arrêt si aucune amélioration pendant (secondes)**, 30 par défaut : si la sélection ne peut pas
-  être entièrement placée, le calcul s'arrête au bout de ce délai sans progrès, au lieu d'aller
-  jusqu'au plafond de 5 minutes ;
-- **Déplacer d'autres cours si c'est nécessaire pour placer la sélection** : sans cette case, un
-  cours coché qui ne trouve pas de place parmi les cours déjà posés reste non placé, même si un
-  placement complet l'aurait placé en décalant d'autres cours. Avec la case, le calcul peut décaler
-  des cours non cochés, mais seulement quand c'est indispensable pour placer un cours de plus —
-  jamais pour améliorer un emploi du temps. Les cours épinglés ne bougent jamais, et aucun cours non
-  coché n'est retiré de la grille.
+- **Les autres cours**, en deux boutons radio :
+  - **restent à leur place** (par défaut) : un cours coché qui ne trouve pas de place parmi les cours
+    déjà posés reste non placé, même si un placement complet l'aurait placé en décalant d'autres
+    cours ;
+  - **peuvent être déplacés si c'est nécessaire** : le calcul peut décaler des cours non cochés,
+    mais seulement quand c'est indispensable pour placer un cours de plus — jamais pour améliorer
+    un emploi du temps. Aucun cours non coché n'est retiré de la grille.
+
+  Dans les deux cas, les cours épinglés ne bougent jamais.
+- **Arrêt si aucune amélioration pendant**, 30 secondes par défaut, rangé sous **Paramètres
+  avancés** (la ligne repliée rappelle sa valeur ; cliquez dessus pour la modifier) : si la sélection
+  ne peut pas être entièrement placée, le calcul s'arrête au bout de ce délai sans progrès, au lieu
+  d'aller jusqu'au plafond de 5 minutes.
 
 À la fin du calcul, un message indique les cours cochés qui n'ont pas pu être placés et, si vous
-avez coché la case, le nombre de cours non cochés qui ont été déplacés.
+avez autorisé à déplacer les autres cours, le nombre de cours non cochés qui ont été déplacés.
 
 Quelques usages :
 - placer des cours ajoutés en cours d'année sans déranger le reste de l'emploi du temps ;
@@ -960,8 +966,8 @@ qu'à H et M égaux.
 
 ### 8.2 Attribuer les salles
 
-Un seul réglage : **priorité de continuité des salles**, soit « Minimiser les déplacements des
-professeurs » (par défaut), soit « Minimiser les déplacements des divisions ». Cette action
+Un seul réglage, en deux boutons radio : **priorité de continuité des salles**, soit « Minimiser
+les déplacements des professeurs » (par défaut), soit « Minimiser les déplacements des divisions ». Cette action
 recherche une salle concrète et libre pour chaque cours déjà placé dont l'exigence de salle
 pointe encore vers un simple *groupe* de salles (ex. « une salle informatique », sans préciser
 laquelle) — elle ne modifie jamais le créneau horaire d'un cours, seulement sa salle. À lancer
@@ -972,14 +978,24 @@ après le Placement automatique (§8.1).
 À la différence du Placement automatique (qui s'arrête dès la première solution réalisable),
 cette action relance une recherche **avec un budget de temps complet**, pour continuer à améliorer
 le score M (mieux respecter les vœux, réduire les trous) sur un emploi du temps déjà
-globalement placé. Paramètres réglables :
+globalement placé. Réglages :
 
-- **Durée de calcul maximale** (défaut 1 h, plafond 12 h).
-- **Arrêt si aucune amélioration** pendant une durée donnée (défaut 15 min).
-- **Remettre les salles déjà attribuées à l'état groupe avant de les réattribuer** (décoché par
-  défaut) — utile si des changements de créneau pendant l'optimisation ont rendu une salle déjà
-  assignée sous-optimale ; dans ce cas, une seconde passe d'attribution des salles s'enchaîne
-  automatiquement.
+- **Réattribuer aussi les salles déjà attribuées** (décoché par défaut) : les salles déjà
+  attribuées redeviennent des groupes de salles, puis une seconde passe d'attribution des salles
+  s'enchaîne automatiquement. Utile si des changements de créneau pendant l'optimisation ont rendu
+  une salle déjà attribuée mal placée.
+- Sous **Paramètres avancés**, replié à l'ouverture : la ligne repliée résume les deux durées
+  (« jusqu'à 60 min, arrêt après 15 min sans amélioration ») ; cliquez dessus pour les modifier,
+  en minutes.
+  - **Durée de calcul maximale** (défaut 60 min, plafond 12 h, soit 720 min).
+  - **Arrêt si aucune amélioration pendant** (défaut 15 min).
+
+  Une valeur refusée (au-delà du plafond, par exemple) rouvre la ligne et montre le champ en
+  cause. Le bouton « Arrêter le calcul » enregistre à tout moment la meilleure solution trouvée :
+  la durée maximale n'est qu'un plafond.
+
+Le même encart « Pris en compte par le calcul » que pour le placement (§8.1) rappelle ce que le
+calcul appliquera.
 
 Usage typique : relancer périodiquement cette action pour affiner un emploi du temps déjà
 fonctionnel, plutôt que comme étape de mise en place initiale (rôle du Placement automatique).

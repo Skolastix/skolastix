@@ -227,29 +227,92 @@ class TestResumeDansLesAssistants:
     """B4 : les assistants affichent le mode retenu et sa raison, sans jamais modifier le réglage."""
 
     def test_sans_service_rien_n_est_affiche(self, db):
-        from backend.app.modules.timetable_solver.models.half_board_collection import half_board_mode_summary_html
+        from backend.app.modules.timetable_solver.models.solver_context import solver_context_html
         ctx = _scaffold(db, with_students=False)
         for service in db.query(HalfBoardService).all():
             service.delete(db)
-        assert half_board_mode_summary_html(db) == ""
+        assert solver_context_html(db) == ""
         assert db.query(SystemSetting).filter(SystemSetting.key == "CLASS_EVALUATION_MODE").first() is None
 
     def test_mode_et_raison(self, db):
-        from backend.app.modules.timetable_solver.models.half_board_collection import half_board_mode_summary_html
+        from backend.app.modules.timetable_solver.models.solver_context import solver_context_html
         ctx = _scaffold(db)
-        assert "par élèves (toutes les classes sont peuplées)" in half_board_mode_summary_html(db)
+        html = solver_context_html(db)
+        assert "Pris en compte par le calcul" in html and 'class="form-callout"' in html
+        assert "<b>par élèves</b> pour" in html and "(tous les élèves ont une classe)" in html
         for i in range(2):
             Student.create(db, {"first_name": f"N{i}", "last_name": "Nouveau", "mef_id": ctx["mef"].id})
-        html = half_board_mode_summary_html(db)
-        assert "par classe (2 élèves n&#x27;ont pas encore de classe)" in html  # apostrophe échappée
+        html = solver_context_html(db)
+        assert "<b>par classe</b> pour" in html
+        assert "(2 élèves n&#x27;ont pas encore de classe)" in html  # apostrophe échappée
         assert "system_settings_setting" in html and "Équilibrage des services : désactivé." in html
 
     def test_les_assistants_affichent_le_resume(self, db):
         from backend.app.modules.timetable_solver.wizards.course_placement import WizardCoursePlacement
         from backend.app.modules.timetable_solver.wizards.optimize_timetable import WizardOptimizeTimetable
         _scaffold(db)
-        assert "Demi-pension évaluée" in WizardCoursePlacement.read(db)[0].info_html
-        assert "Demi-pension évaluée" in WizardOptimizeTimetable.read(db)[0].half_board_html
+        assert "Demi-pension : classes évaluées" in WizardCoursePlacement.read(db)[0].info_html
+        assert "Demi-pension : classes évaluées" in WizardOptimizeTimetable.read(db)[0].half_board_html
+
+
+class TestEncartDesAssistants:
+    """Encart « Pris en compte par le calcul » (solver_context.py) : demi-pension et sites distants
+    évaluent les classes avec le même mode, une seule ligne les dit ensemble."""
+
+    def _sites(self, db):
+        from backend.app.modules.timetable_base.models.site import Site, SiteTravelTime
+        main = Site.create(db, {"code": "PRINC", "name": "Principal"})
+        annex = Site.create(db, {"code": "ANNEXE", "name": "Annexe"})
+        SiteTravelTime.create(db, {"from_site_id": main.id, "to_site_id": annex.id, "duration_minutes": 10})
+        db.commit()
+
+    def test_rien_sans_demi_pension_ni_site(self, db):
+        from backend.app.modules.timetable_solver.models.solver_context import solver_context_html
+        _scaffold(db, with_students=False)
+        for service in db.query(HalfBoardService).all():
+            service.delete(db)
+        assert solver_context_html(db) == ""
+
+    def test_demi_pension_et_sites_une_seule_ligne_de_mode(self, db):
+        from backend.app.modules.timetable_solver.models.solver_context import solver_context_html
+        _scaffold(db)
+        self._sites(db)
+        html = solver_context_html(db)
+        assert "Demi-pension et trajets entre sites : classes évaluées" in html
+        assert html.count("Collège Test") == 1  # la liste des établissements n'est plus répétée
+        assert "Équilibrage des services" in html
+        # Aucun des trois cours n'a de site : avertissement, en ligne d'alerte, avec son lien.
+        assert '<p class="is-warning" data-icon="alert-triangle">3 cours n&#x27;ont pas de site connu' in html
+        # Une icône par ligne, nommée seulement : le dessin vient de l'interface (icons.ts).
+        assert '<p data-icon="utensils">Demi-pension et trajets' in html and '<p data-icon="scale">' in html
+        assert "<svg" not in html
+        # Le lien ouvre la liste des cours filtrée sur ces trois cours (domaine dans l'URL).
+        import json, re
+        from urllib.parse import unquote
+        href = re.search(r'href="(/timetable_root/courses_setting/courses_list_tab\?domain=[^"]+)"', html).group(1)
+        domain = json.loads(unquote(href.split("domain=", 1)[1]))
+        ctx_ids = sorted(c.id for c in db.query(Course).filter(Course.parent_id.is_(None)).all())
+        assert domain == [["id", "in", ctx_ids]]
+
+    def test_sites_seuls(self, db):
+        from backend.app.modules.timetable_solver.models.solver_context import solver_context_html
+        _scaffold(db)
+        for service in db.query(HalfBoardService).all():
+            service.delete(db)
+        self._sites(db)
+        html = solver_context_html(db)
+        assert '<p data-icon="map-pin">Trajets entre sites : classes évaluées' in html
+        assert "Équilibrage des services" not in html
+
+    def test_etablissements_de_meme_mode_regroupes(self, db):
+        from backend.app.modules.timetable_solver.models.solver_context import solver_context_html
+        _scaffold(db, with_students=False)
+        School.create(db, {"uai": "7654321B", "name": "Lycée Test"})
+        db.commit()
+        html = solver_context_html(db)
+        # Sans élève : même mode et même raison pour les deux établissements, une seule mention.
+        assert "Collège Test, Lycée Test (" in html
+        assert html.count(" pour ") == 1
 
 
 def test_le_calcul_serveur_refuse_de_demarrer_avec_un_service_non_conforme(db, monkeypatch):
@@ -269,11 +332,12 @@ def test_le_calcul_serveur_refuse_de_demarrer_avec_un_service_non_conforme(db, m
 
 def test_avertissement_des_eleves_sans_regime(db):
     """Scénario 16 : en mode « par élèves », avec une capacité, les élèves sans régime sont signalés."""
-    from backend.app.modules.timetable_solver.models.half_board_collection import half_board_mode_summary_html
+    from backend.app.modules.timetable_solver.models.solver_context import solver_context_html
     ctx = _scaffold(db)
-    assert "sans régime" not in half_board_mode_summary_html(db)
+    assert "sans régime" not in solver_context_html(db)
     Student.create(db, {"first_name": "Z", "last_name": "SansRegime", "division_id": ctx["division"].id, "mef_id": ctx["mef"].id})
-    assert "1 élève sans régime renseigné" in half_board_mode_summary_html(db)
+    html = solver_context_html(db)
+    assert '<p class="is-warning" data-icon="alert-triangle">' in html and "1 élève sans régime renseigné" in html
 
 
 class TestRepartitionAuRefectoire:

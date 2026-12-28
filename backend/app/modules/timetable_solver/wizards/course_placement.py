@@ -12,8 +12,9 @@ des cours (action `bulk_wizard` « Placer automatiquement la sélection », déc
 transmet à `rpc_start_course_placement` (`course_ids`). Seuls ces cours peuvent alors bouger ; tous
 les autres sont gelés (PlacementScope, course_placement_common.py ; spec.md, « Placer une sélection
 de cours »). L'introduction affichée dépend du point d'entrée (`invisibleExpr` sur `active_ids`).
-Sur une sélection seulement, deux réglages : l'arrêt « sans amélioration » (comme l'assistant
-d'optimisation) et le gel souple (déplacer d'autres cours s'il le faut pour placer la sélection).
+Sur une sélection seulement, deux réglages : le gel souple (déplacer d'autres cours s'il le faut pour
+placer la sélection), en deux boutons radio, et l'arrêt « sans amélioration » (comme l'assistant
+d'optimisation), replié sous « Paramètres avancés ».
 """
 from typing import List, Optional
 
@@ -30,6 +31,15 @@ from backend.app.modules.timetable_solver.models.config import solver_config
 # plafond du placement (course_placement_ceiling_seconds, 5 min par défaut).
 SELECTION_DEFAULT_MAX_NO_PROGRESS_SECONDS = 30
 
+# Gel souple (`soft_freeze`), en boutons radio : « Les autres cours… restent à leur place / peuvent
+# être déplacés si c'est nécessaire ». Chaque option dit ce qu'elle fait, y compris celle par défaut.
+SOFT_FREEZE_OPTIONS = [
+    {"value": False, "label": N_("restent à leur place"),
+     "help": N_("Un cours qui ne trouve pas de place reste non placé.")},
+    {"value": True, "label": N_("peuvent être déplacés si c'est nécessaire"),
+     "help": N_("Seulement pour placer un cours de plus.")},
+]
+
 
 class WizardCoursePlacement(TransientModel):
     __tablename__ = "wizard_course_placements"
@@ -42,23 +52,22 @@ class WizardCoursePlacement(TransientModel):
         "intro_selection_html": {"type": "html", "label": " ", "readOnly": True},
         "intro_unplaced_html": {"type": "html", "label": " ", "readOnly": True},
         "max_no_progress_seconds": {
-            "label": N_("Arrêt si aucune amélioration pendant (secondes)"), "type": "number",
+            "label": N_("Arrêt si aucune amélioration pendant"), "type": "number", "unitLabel": N_("s"),
             "min": 1, "max": solver_config.course_placement_ceiling_seconds,
         },
-        "soft_freeze": {
-            "label": N_("Déplacer d'autres cours si c'est nécessaire pour placer la sélection"), "type": "boolean",
-            "help": N_("Les cours non sélectionnés ne bougent que si cela permet de placer un cours de plus, jamais pour améliorer un emploi du temps. Les cours épinglés ne bougent jamais."),
-        },
+        "soft_freeze": {"label": N_("Les autres cours"), "type": "boolean", "widget": "radio", "options": SOFT_FREEZE_OPTIONS},
         "info_html": {"type": "html", "label": " ", "readOnly": True},
     }
     __actions__ = [{
         "id": "start_course_placement",
         "label": N_("Placement automatique"),
         "type": "wizard",
+        # Assistant court, à une colonne de réglages : fenêtre étroite (GenericForm, dialogWidth).
+        "dialogWidth": "640px",
         "steps": [
             {
+                # Pas de titre d'étape : il répétait le titre de la fenêtre (nom de l'action).
                 "id": "confirm",
-                "title": N_("Placement automatique"),
                 "submitLabel": "Lancer le placement",
                 "isLast": True,
                 "startsBackgroundJob": True,
@@ -71,20 +80,27 @@ class WizardCoursePlacement(TransientModel):
                     "soft_freeze": "soft_freeze",
                 },
                 "fields": [
-                    # label None : bloc de texte sur toute la largeur, sans colonne d'étiquette — sinon,
-                    # dès que l'étape porte des champs étiquetés (les deux réglages de la sélection),
-                    # les textes glissaient dans la colonne de droite.
+                    # label None : bloc de texte sur toute la largeur, sans colonne d'étiquette.
                     {"key": "intro_all_html", "type": "html", "label": None, "invisibleExpr": "!!model.active_ids"},
                     {"key": "intro_selection_html", "type": "html", "label": None, "invisibleExpr": "!model.active_ids || model.origin === 'unplaced_panel'"},
                     # Ouvert depuis le volet des cours à placer de la grille (`origin`, branchement
                     # placeCourses de timetable_solver/solver.ts) : les cours du volet, sans sélection.
                     {"key": "intro_unplaced_html", "type": "html", "label": None, "invisibleExpr": "!model.active_ids || model.origin !== 'unplaced_panel'"},
-                    {"key": "max_no_progress_seconds", "label": N_("Arrêt si aucune amélioration pendant (secondes)"), "type": "number",
-                     "min": 1, "max": solver_config.course_placement_ceiling_seconds, "invisibleExpr": "!model.active_ids"},
-                    {"key": "soft_freeze", "label": N_("Déplacer d'autres cours si c'est nécessaire pour placer la sélection"), "type": "boolean",
-                     "help": N_("Les cours non sélectionnés ne bougent que si cela permet de placer un cours de plus, jamais pour améliorer un emploi du temps. Les cours épinglés ne bougent jamais."),
-                     "invisibleExpr": "!model.active_ids"},
+                    # La décision de l'assistant (sur une sélection), en deux boutons radio : les deux
+                    # comportements écrits, celui par défaut coché — l'introduction n'a plus à
+                    # expliquer une case (specs/proposition_assistants_calcul.md § 8, variante B).
+                    {"key": "soft_freeze", "label": N_("Les autres cours"), "type": "boolean", "widget": "radio",
+                     "options": SOFT_FREEZE_OPTIONS, "invisibleExpr": "!model.active_ids"},
                     {"key": "info_html", "type": "html", "label": None},
+                    # Réglage du moteur, replié (proposition_assistants_calcul.md) ; hors sélection,
+                    # son seul champ est invisible et le pli n'est pas affiché du tout.
+                    {"type": "group", "string": N_("Paramètres avancés"), "foldable": True, "col": 1,
+                     "summary": N_("arrêt après {max_no_progress_seconds} sans amélioration"),
+                     "children": [
+                         {"key": "max_no_progress_seconds", "label": N_("Arrêt si aucune amélioration pendant"), "type": "number",
+                          "unitLabel": N_("s"), "min": 1, "max": solver_config.course_placement_ceiling_seconds,
+                          "invisibleExpr": "!model.active_ids"},
+                     ]},
                 ],
             },
         ],
@@ -102,25 +118,18 @@ class WizardCoursePlacement(TransientModel):
 
     @classmethod
     def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
-        from backend.app.modules.timetable_solver.models.half_board_collection import half_board_mode_summary_html
-        from backend.app.modules.timetable_solver.models.sites_collection import sites_summary_html
+        from backend.app.modules.timetable_solver.models.solver_context import solver_context_html
         intro_all = "<p>" + _("Voulez-vous placer automatiquement l'ensemble des cours non placés ?") + "</p>"
-        intro_selection = (
-            "<p>" + _("Voulez-vous placer automatiquement les cours sélectionnés ?") + "</p>"
-            "<p>" + _(
-                "Seuls ces cours peuvent être déplacés, y compris ceux déjà placés. Les cours épinglés "
-                "restent à leur place, et tous les autres cours de l'emploi du temps sont gelés, sauf si "
-                "vous autorisez ci-dessous à les déplacer quand c'est nécessaire."
-            ) + "</p>"
-        )
-        intro_unplaced = (
-            "<p>" + _("Voulez-vous placer automatiquement ces cours ?") + "</p>"
-            "<p>" + _(
-                "Les cours déjà placés restent où ils sont, sauf si vous autorisez ci-dessous à les "
-                "déplacer quand c'est nécessaire. Les cours épinglés ne bougent jamais."
-            ) + "</p>"
-        )
-        info = half_board_mode_summary_html(db) + sites_summary_html(db)
+        # Pas de question « Voulez-vous… ? » (le bouton « Lancer le placement » la pose) ni de renvoi
+        # à la case : les boutons radio du gel souple disent eux-mêmes ce qui arrive aux autres cours.
+        intro_selection = "<p>" + _(
+            "Les cours sélectionnés peuvent changer de place, même s'ils sont déjà placés. Les cours "
+            "épinglés ne bougent jamais."
+        ) + "</p>"
+        intro_unplaced = "<p>" + _(
+            "Les cours du volet sont placés automatiquement. Les cours épinglés ne bougent jamais."
+        ) + "</p>"
+        info = solver_context_html(db)
         return [cls(id=1, intro_all_html=intro_all, intro_selection_html=intro_selection,
                     intro_unplaced_html=intro_unplaced, info_html=info)]
 

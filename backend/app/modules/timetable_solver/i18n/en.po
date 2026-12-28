@@ -59,8 +59,7 @@ msgstr "{kind}: the calculation was interrupted."
 
 #: backend/app/modules/timetable_solver/models/executor.py:53
 #: backend/app/modules/timetable_solver/ui.json:2
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:56
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:61
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:63
 msgid "Placement automatique"
 msgstr "Automatic placement"
 
@@ -81,8 +80,8 @@ msgid "réglage forcé"
 msgstr "forced setting"
 
 #: backend/app/modules/timetable_solver/models/half_board_collection.py:225
-msgid "toutes les classes sont peuplées"
-msgstr "all classes have their students"
+msgid "tous les élèves ont une classe"
+msgstr "every student has a class"
 
 #: backend/app/modules/timetable_solver/models/half_board_collection.py:228
 #, python-brace-format
@@ -95,38 +94,12 @@ msgstr[1] "{count} students have no class yet"
 msgid "aucun élève n'est encore saisi"
 msgstr "no student entered yet"
 
-#: backend/app/modules/timetable_solver/models/half_board_collection.py:246
-#: backend/app/modules/timetable_solver/models/sites_collection.py:385
-msgid "par classe"
-msgstr "by class"
-
-#: backend/app/modules/timetable_solver/models/half_board_collection.py:246
-#: backend/app/modules/timetable_solver/models/sites_collection.py:385
-msgid "par élèves"
-msgstr "by students"
-
-#: backend/app/modules/timetable_solver/models/half_board_collection.py:260
+#: backend/app/modules/timetable_solver/models/half_board_collection.py:255
 #, python-brace-format
 msgid "{count} élève sans régime renseigné n'est pas compté pour la demi-pension"
 msgid_plural "{count} élèves sans régime renseigné ne sont pas comptés pour la demi-pension"
 msgstr[0] "{count} student without a boarding status is not counted for half board"
 msgstr[1] "{count} students without a boarding status are not counted for half board"
-
-#: backend/app/modules/timetable_solver/models/half_board_collection.py:265
-msgid "Équilibrage des services : activé."
-msgstr "Service balancing: on."
-
-#: backend/app/modules/timetable_solver/models/half_board_collection.py:265
-msgid "Équilibrage des services : désactivé."
-msgstr "Service balancing: off."
-
-#: backend/app/modules/timetable_solver/models/half_board_collection.py:266
-msgid "Régler ces paramètres"
-msgstr "Adjust these settings"
-
-#: backend/app/modules/timetable_solver/models/half_board_collection.py:268
-msgid "Demi-pension évaluée :"
-msgstr "Half board evaluated:"
 
 #: backend/app/modules/timetable_solver/models/half_board_distribution.py:105
 msgid "Jour"
@@ -164,20 +137,57 @@ msgstr "No seat"
 msgid "Toutes"
 msgstr "All"
 
-#: backend/app/modules/timetable_solver/models/sites_collection.py:390
-msgid "Sites distants : classes évaluées"
-msgstr "Remote sites: classes evaluated"
+#: backend/app/modules/timetable_solver/models/solver_context.py:45
+msgid "par classe"
+msgstr "by class"
 
-#: backend/app/modules/timetable_solver/models/sites_collection.py:393
+#: backend/app/modules/timetable_solver/models/solver_context.py:45
+msgid "par élèves"
+msgstr "by students"
+
+#: backend/app/modules/timetable_solver/models/solver_context.py:58
+msgid "Demi-pension et trajets entre sites : classes évaluées"
+msgstr "Half board and travel between sites: classes evaluated"
+
+#: backend/app/modules/timetable_solver/models/solver_context.py:60
+msgid "Demi-pension : classes évaluées"
+msgstr "Half board: classes evaluated"
+
+#: backend/app/modules/timetable_solver/models/solver_context.py:62
+msgid "Trajets entre sites : classes évaluées"
+msgstr "Travel between sites: classes evaluated"
+
+#: backend/app/modules/timetable_solver/models/solver_context.py:66
+#, python-brace-format
+msgid "{mode} pour {schools} ({reason})"
+msgstr "{mode} for {schools} ({reason})"
+
+#: backend/app/modules/timetable_solver/models/solver_context.py:73
+msgid "Équilibrage des services : activé."
+msgstr "Service balancing: on."
+
+#: backend/app/modules/timetable_solver/models/solver_context.py:73
+msgid "Équilibrage des services : désactivé."
+msgstr "Service balancing: off."
+
+#: backend/app/modules/timetable_solver/models/solver_context.py:74
+msgid "Régler ces paramètres"
+msgstr "Adjust these settings"
+
+#: backend/app/modules/timetable_solver/models/solver_context.py:82
 #, python-brace-format
 msgid "{count} cours n'a pas de site connu : il n'est pas soumis aux temps de trajet."
 msgid_plural "{count} cours n'ont pas de site connu : ils ne sont pas soumis aux temps de trajet."
 msgstr[0] "{count} lesson has no known site: it is not subject to travel times."
 msgstr[1] "{count} lessons have no known site: they are not subject to travel times."
 
-#: backend/app/modules/timetable_solver/models/sites_collection.py:397
+#: backend/app/modules/timetable_solver/models/solver_context.py:90
 msgid "Voir les cours"
 msgstr "See the lessons"
+
+#: backend/app/modules/timetable_solver/models/solver_context.py:93
+msgid "Pris en compte par le calcul"
+msgstr "Taken into account by the calculation"
 
 #: backend/app/modules/timetable_solver/models/timetable_quality.py:92
 #, python-brace-format
@@ -319,7 +329,7 @@ msgid "Attribuer les salles"
 msgstr "Assign rooms"
 
 #: backend/app/modules/timetable_solver/ui.json:4
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:40
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:44
 msgid "Optimiser l'emploi du temps"
 msgstr "Optimise the timetable"
 
@@ -364,91 +374,129 @@ msgid "Répartition au réfectoire"
 msgstr "Canteen distribution"
 
 #: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:19
-#: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:34
-#: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:45
+#: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:47
 msgid "Priorité de continuité des salles"
 msgstr "Room continuity priority"
 
 #: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:22
-#: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:48
+#: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:52
 msgid "Minimiser les déplacements des professeurs"
 msgstr "Minimise teacher movements"
 
 #: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:23
-#: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:49
+#: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:53
 msgid "Minimiser les déplacements des divisions"
 msgstr "Minimise class movements"
 
-#: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:70
+#: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:74
 msgid "Priorité de continuité invalide."
 msgstr "Invalid continuity priority."
 
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:45
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:82
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:31
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:57
-msgid "Arrêt si aucune amélioration pendant (secondes)"
-msgstr "Stop if no improvement for (seconds)"
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:37
+msgid "restent à leur place"
+msgstr "stay where they are"
 
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:49
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:84
-msgid "Déplacer d'autres cours si c'est nécessaire pour placer la sélection"
-msgstr "Move other courses if needed to place the selection"
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:38
+msgid "Un cours qui ne trouve pas de place reste non placé."
+msgstr "A course that finds no slot stays unplaced."
 
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:50
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:85
-msgid "Les cours non sélectionnés ne bougent que si cela permet de placer un cours de plus, jamais pour améliorer un emploi du temps. Les cours épinglés ne bougent jamais."
-msgstr "Unselected courses only move if this places one more course, never to improve a timetable. Pinned courses never move."
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:39
+msgid "peuvent être déplacés si c'est nécessaire"
+msgstr "can be moved if necessary"
 
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:107
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:40
+msgid "Seulement pour placer un cours de plus."
+msgstr "Only to place one more course."
+
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:55
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:100
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:34
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:76
+msgid "Arrêt si aucune amélioration pendant"
+msgstr "Stop if no improvement for"
+
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:55
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:101
+msgid "s"
+msgstr "s"
+
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:58
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:92
+msgid "Les autres cours"
+msgstr "Other courses"
+
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:97
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:70
+msgid "Paramètres avancés"
+msgstr "Advanced settings"
+
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:98
+#, python-brace-format
+msgid "arrêt après {max_no_progress_seconds} sans amélioration"
+msgstr "stop after {max_no_progress_seconds} without improvement"
+
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:122
 msgid "Voulez-vous placer automatiquement l'ensemble des cours non placés ?"
 msgstr "Do you want to automatically place all the unplaced courses?"
 
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:109
-msgid "Voulez-vous placer automatiquement les cours sélectionnés ?"
-msgstr "Do you want to automatically place the selected courses?"
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:126
+msgid "Les cours sélectionnés peuvent changer de place, même s'ils sont déjà placés. Les cours épinglés ne bougent jamais."
+msgstr "The selected courses can move, even if they are already placed. Pinned courses never move."
 
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:111
-msgid "Seuls ces cours peuvent être déplacés, y compris ceux déjà placés. Les cours épinglés restent à leur place, et tous les autres cours de l'emploi du temps sont gelés, sauf si vous autorisez ci-dessous à les déplacer quand c'est nécessaire."
-msgstr "Only these courses can be moved, including those already placed. Pinned courses stay where they are, and all the other courses of the timetable are frozen, unless you allow below to move them when needed."
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:130
+msgid "Les cours du volet sont placés automatiquement. Les cours épinglés ne bougent jamais."
+msgstr "The courses in the panel are placed automatically. Pinned courses never move."
 
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:117
-msgid "Voulez-vous placer automatiquement ces cours ?"
-msgstr "Do you want to automatically place these courses?"
-
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:119
-msgid "Les cours déjà placés restent où ils sont, sauf si vous autorisez ci-dessous à les déplacer quand c'est nécessaire. Les cours épinglés ne bougent jamais."
-msgstr "Courses already placed stay where they are, unless you allow below moving them when needed. Pinned courses never move."
-
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:150
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:159
 #, python-brace-format
 msgid "L'arrêt sans amélioration doit être compris entre 1 et {ceiling} secondes."
 msgstr "The no-improvement stop must be between 1 and {ceiling} seconds."
 
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:165
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:174
 msgid "Placer automatiquement la sélection"
 msgstr "Automatically place the selection"
 
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:27
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:56
-msgid "Durée de calcul maximale (secondes)"
-msgstr "Maximum calculation time (seconds)"
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:30
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:73
+msgid "Durée de calcul maximale"
+msgstr "Maximum calculation time"
 
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:30
 #: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:34
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:58
-msgid "Remettre les salles déjà attribuées à l'état groupe avant de les réattribuer"
-msgstr "Reset rooms already assigned to group status before reassigning them"
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:74
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:77
+msgid "min"
+msgstr "min"
 
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:45
-msgid "Paramètres de l'optimisation"
-msgstr "Optimisation settings"
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:38
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:64
+msgid "Réattribuer aussi les salles déjà attribuées"
+msgstr "Also reassign rooms already assigned"
 
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:89
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:39
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:66
+msgid "Les salles déjà attribuées redeviennent des groupes de salles, puis une seconde passe choisit une salle pour chaque cours."
+msgstr "Rooms already assigned go back to room groups, then a second pass picks a room for each course."
+
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:71
+#, python-brace-format
+msgid "jusqu'à {max_compute_seconds}, arrêt après {max_no_progress_seconds} sans amélioration"
+msgstr "up to {max_compute_seconds}, stop after {max_no_progress_seconds} without improvement"
+
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:75
+msgid "Le bouton « Arrêter le calcul » enregistre à tout moment la meilleure solution trouvée."
+msgstr "The “Stop calculation” button saves the best solution found so far at any time."
+
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:101
+msgid "Le calcul repart de l'emploi du temps actuel et cherche à mieux respecter les vœux et à réduire les trous."
+msgstr "The calculation starts from the current timetable and tries to better respect preferences and reduce gaps."
+
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:113
 #, python-brace-format
 msgid "La durée de calcul maximale doit être comprise entre 1 et {optimize_max_compute_ceiling_seconds} secondes."
 msgstr "The maximum calculation time must be between 1 and {optimize_max_compute_ceiling_seconds} seconds."
 
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:93
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:117
 msgid "L'arrêt sans amélioration doit être compris entre 1 seconde et la durée de calcul maximale."
 msgstr "The no-improvement stop must be between 1 second and the maximum calculation time."
 

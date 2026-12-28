@@ -1289,6 +1289,63 @@ Contrepartie assumée : l'astérisque de champ requis, l'infobulle d'aide (`info
 
 **Exception : le titre de groupe tient lieu de libellé.** Un groupe titré dont le **seul** élément est un champ sans libellé (`overrideLabel: null`, cas typique d'une liste pleine largeur sous un titre qui la nomme) affiche l'aide du champ à côté de son titre (`groupTitle`, `GenericForm.vue`, rangée `.group-title-row`) : sans quoi le titre ou l'aide devait être sacrifié. L'aide reste hors du `<h3>`, pour ne pas entrer dans le nom accessible du groupe, et garde l'id de l'aide d'un champ libellé (`<champ>-help`) : l'`aria-describedby` du champ la retrouve. Un groupe à plusieurs éléments garde un titre simple. Usage : fiche Élève, onglets Scolarité et Accompagnement. Testé dans `GenericForm.groupTitle.test.ts`.
 
+**Groupe repliable, unité d'un nombre, case en ligne, encart** (`GenericForm.vue`, 28 décembre
+2026 ; [proposition_assistants_calcul.md](proposition_assistants_calcul.md)). Quatre options
+génériques, nées pour les paramètres avancés des assistants de calcul, utilisables par tout
+formulaire et toute étape d'assistant. Testées dans `GenericForm.foldableGroup.test.ts`.
+
+- **Groupe repliable** : `{"type": "group", "string": "Paramètres avancés", "foldable": true,
+  "summary": "jusqu'à {max_compute_seconds}…", "children": [...]}`. La ligne est un `<button>`
+  (`aria-expanded`, `aria-controls`) qui porte le titre du groupe, un chevron et, replié, le
+  résumé : chaque `{clé}` y devient la valeur courante du champ telle qu'il l'affiche (unité,
+  libellé d'option, Oui/Non). Replié à chaque ouverture, sauf `"folded": false`. Rien n'est
+  mémorisé. Le groupe n'est pas rendu du tout si aucun de ses champs n'est visible
+  (`invisibleExpr`). Son corps est **toujours rendu, seulement masqué** : un champ non rendu
+  échapperait à `fieldErrors`, et un champ masqué invalide bloquerait l'envoi **sans message**
+  (le navigateur ne peut pas lui donner le focus). Deux mécanismes rouvrent donc le pli :
+  `validateRequiredFields`, qui suit le chemin des conteneurs (`foldId`, comme les onglets
+  `notebookId`) jusqu'au champ obligatoire vide, et l'événement `invalid`, capté sur le `<form>`
+  (`onFormInvalid`, il ne remonte pas), qui rouvre le pli puis réaffiche le message du navigateur.
+  L'état vit dans `foldOpen` (par `foldId`), hors du rendu, pour cette raison.
+- **Unité d'un champ nombre** : `"unitLabel": "min"` affiche l'unité dans le cadre du champ, à
+  droite (reliée par `aria-describedby`), au lieu de l'écrire dans le libellé. `"unitFactor": 60`
+  : la valeur est stockée dans une unité plus fine (des secondes) et saisie dans l'unité affichée
+  (des minutes). Saisie, `min` et `max` sont convertis ; les bornes sont arrondies vers l'intérieur,
+  sans quoi le pas, qui part de `min`, rendrait les valeurs entières invalides. Le modèle et le
+  serveur ne voient que l'unité stockée. Pourquoi pas `unit` : les tuiles du tableau de bord
+  l'emploient déjà comme **code** (`"unit": "minutes"`), et `unitLabel` est une clé traduite
+  (`DISPLAY_KEYS`, comme `summary`).
+- **Case en ligne** : `"labelInline": true` sur un booléen met la case **avant** son libellé, sur
+  toute la largeur, et son aide **en clair** dessous plutôt que derrière « ? ». Pour une case qui est
+  une décision à lire, pas un réglage parmi d'autres. Même contrat d'accessibilité (label for/id,
+  aide `-help` reliée). Sans effet en édition groupée (la case garde son rendu ordinaire, qui porte
+  l'état « divergent »).
+- **Encart** : dans un champ `type: "html"` produit par le serveur, les classes partagées
+  `form-callout` (cadre), `form-callout-title` (titre en petites capitales) et `is-warning` (ligne
+  d'avertissement, en orange) donnent un encart sans qu'aucun style ne soit écrit dans le HTML.
+  Premier usage : `solver_context.py`.
+- **Icône d'une ligne** : `<p data-icon="utensils">` dans un champ `type: "html"` ; l'interface pose
+  en tête de l'élément l'icône du jeu commun (`icons.ts`, alias compris), décorative
+  (`aria-hidden`), à la couleur de la ligne (`utils/htmlIcons.ts::decorateHtmlIcons`, appelée sur
+  tout champ html, résultat mis en cache). Le serveur n'écrit que le nom, jamais un dessin : une
+  icône a un seul tracé dans toute l'application. Un nom inconnu laisse la ligne sans icône. Testé
+  dans `utils/htmlIcons.test.ts`.
+
+- **Boutons radio** : `"widget": "radio"` sur un champ à options (`select`, ou booléen avec des
+  options `false` / `true`) affiche toutes les options en boutons radio natifs
+  (`widgets/RadioGroupField.vue`, groupe `role="radiogroup"` nommé par le libellé du champ), avec
+  une aide facultative par option (`help`). Pour 2 à 4 options ; au-delà, la liste déroulante.
+  Formulaire seulement (une cellule de liste garde la liste). Le libellé du champ s'aligne sur la
+  première option (`labelAlignTop` de l'entrée du registre, lu par `widgetAlignsLabelTop`), pour se
+  lire avec elle : « Les autres cours ○ restent à leur place ». Usages : « Attribuer les salles »,
+  et le gel souple du placement d'une sélection, un booléen (`soft_freeze`, options `false` / `true`). Testé dans `widgets/RadioGroupField.test.ts`. Les boutons radio écrits à la main de
+  `GridSettingsPanel.vue` et `SaveConfirmationDialog.vue` restent tels quels (décidé le 28 décembre).
+
+Côté assistant (`__actions__`), deux réglages de présentation vont avec : `"dialogWidth": "640px"`
+sur l'action donne une fenêtre étroite aux assistants à une colonne de réglages (par défaut
+`1600px`, pour les assistants à tableaux), et une étape **sans `title`** n'affiche plus d'en-tête
+vide : la fenêtre porte déjà le nom de l'action.
+
 **`info={"hidden": True}` — champ calculé exclu des colonnes/champs auto-générés** : pour une propriété `@exposed` qui n'existe que pour nourrir le `readOnlyExpr` d'un AUTRE champ de la même ligne (ex: `CourseClassroomRequirement.classroom_is_group`, qui expose "la salle référencée par `classroom_id` est-elle un groupe ?" pour que `quantity.readOnlyExpr` — `"!model.classroom_is_group"` — puisse le lire sans aller-retour serveur supplémentaire), sans jamais devoir apparaître comme sa propre colonne ou son propre champ de formulaire. Respecté par les trois boucles qui énumèrent `schema.properties` pour construire une liste de colonnes/champs auto-générée (`App.vue` ×2 — colonnes de liste et champs de formulaire —, `GenericListModal.vue` pour les popins de collection possédée), au même titre que l'exclusion historique de `id`/`display_name`. `GenericForm.vue`/`GenericPivot.vue` n'ont pas leur propre énumération de `schema.properties` (ils consomment des `fields`/`pivotConfig` déjà construits ou explicitement déclarés par l'appelant) : rien à y ajouter, la donnée sous-jacente reste simplement disponible dans `model` pour toute expression qui la référence, jamais promue en colonne/champ à part entière.
 
 **Ajout de ligne depuis le panneau détail** : comme pour l'édition, le panneau détail n'a par défaut aucun handler `@add` câblé (le bouton "Ajouter" du `GenericList` reste un no-op tant que rien n'écoute l'événement) — il faut à la fois `"disableAdd": false` dans son `listConfig` et un handler `@add` explicite (`onAddDetailGeneric`, calqué sur `onAddGeneric` mais opérant sur `detailListItems`). La ligne créée est un brouillon local (`id` préfixé `new_`) non persisté tant qu'aucune cellule n'a été éditée — la création réelle (`createGenericItem`) n'a lieu qu'à la première édition inline, exactement comme pour le panneau maître. Pour pré-remplir automatiquement une FK structurante à partir de l'élément maître sélectionné, voir la section I (`default_get`) — pas de config `ui.json` dédiée à ce panneau, le mécanisme est générique et s'applique à tout point d'entrée de création. `onAddDetailGeneric` reste câblé même si aucun panneau détail actuel ne l'active (voir ci-dessous) : c'est une capacité générique prête pour un futur panneau, pas du code mort.
@@ -2017,6 +2074,22 @@ Filtrer une **liste d'options** est un problème différent, qu'`@onchange`/`pro
 - `App.vue` : lit l'URL une fois au montage (`urlPathIds`/`urlSelectedIds`), les passe en props ; `onLeafChange(leaf, pathIds)` alimente `currentPathIds` ; **un seul point de synchronisation**, `watch([currentPathIds, selectedParentIds], ...)`, décide `pushState` (le chemin a changé, vraie navigation) vs `replaceState` (seule la sélection a changé) — le bouton Précédent du navigateur navigue ainsi entre feuilles visitées, jamais entre chaque clic de ligne individuel. Un écouteur `popstate` ré-assigne `urlPathIds`/`urlSelectedIds`, rejoué automatiquement par les `watch` déjà en place côté `NotebooksTree`/`GenericList`.
 
 **Piège d'ordonnancement résolu (`awaitingSelectionRestore`)** : la restauration de sélection est asynchrone (`GenericList` l'applique après chargement de `items`), alors que `onLeafChange` remet toujours `selectedParentIds` à `[]` de façon synchrone en premier — sans garde, le tout premier déclenchement du watcher de synchronisation écrirait une URL sans `id` et effacerait ceux collés par l'utilisateur avant même qu'ils aient eu la chance d'être appliqués. Un flag armé à chaque restauration déclenchée (montage, ou après un `popstate`) absorbe exactement un déclenchement transitoire ; si la restauration échoue (ids invalides), l'URL se nettoie au déclenchement suivant plutôt que de rester bloquée dans un état incohérent.
+
+**Piège d'ordonnancement résolu (état de liste restauré puis perdu, 28 décembre 2026)** : au
+premier chargement d'une ressource, `GenericList` est montée une première fois **avant** que sa
+requête ne démarre, puis démontée sous le spinner (`genericLoading`, qui suit `isLoading`) et
+remontée à l'arrivée des données. `App.vue` vidait `urlListState` (domaine, regroupement, tri,
+pagination) dès `@initial-list-state-applied`, donc dès la première instance : la seconde repartait
+sans, et un lien profond `?domain=…` n'était appliqué que si le hasard du minutage évitait ce
+remontage (constaté avec le lien « Voir les cours » de l'encart des assistants de calcul). Deux
+corrections :
+- **plus de double montage** : le spinner suit `isPending` (aucune donnée en cache pour la clé) dès
+  que l'onglet admin est actif, et non plus `isLoading`, qui ne devient vrai qu'une fois la requête
+  partie, au tick suivant son activation. La liste n'est montée qu'une fois, avec ses données ;
+- **garde-fou pour toute autre remontée** : l'état est gardé tant qu'on reste sur l'écran (feuille +
+  ressource) où il a été appliqué (`onInitialListStateApplied`, `urlListStateScreen`), suit ensuite
+  la saisie (`onListStateChange`), pour qu'une liste remontée reprenne l'état courant, et n'est
+  vidé qu'au changement d'écran.
 
 **Validation d'unicité des IDs (`backend/app/core/api/ui_endpoints.py::validate_menu_ids`)** : la résolution d'un chemin d'URL suppose qu'à un niveau donné de l'arbre, deux nœuds frères ne partagent jamais le même `id`. Vérifié à chaque appel de `GET /api/ui/menus` (parcours récursif niveau par niveau) — une violation lève une erreur HTTP claire plutôt que de laisser un `ui.json` cassé produire une résolution d'URL ambiguë en silence. Testé (`backend/tests/test_ui_json.py`) à la fois sur des arbres synthétiques et sur le `ui.json` réel du projet.
 

@@ -18,7 +18,10 @@
            quelque chose à enregistrer ou à abandonner (saisie en cours, ou création). Barre
            compacte (useCompactToolbar, § 15.AG) : si la place manque, « Actions » perd son libellé
            puis le titre se tronque. -->
+      <!-- Sans titre ni actions (étape d'assistant sans titre, dont la fenêtre porte déjà le nom),
+           pas d'en-tête vide. -->
       <div
+        v-if="headerTitle || actionsInHeader || !inline"
         class="form-header"
         :class="{ 'form-header--actions': actionsInHeader, 'is-compact': headerCompact }"
         ref="headerRef"
@@ -77,7 +80,7 @@
         <button v-else-if="!inline" type="button" class="btn-close" :title="$gettext('Fermer')" :aria-label="$gettext('Fermer')" @click="handleCancel"><BaseIcon name="x" /></button>
       </div>
 
-      <form :id="formId" ref="formRef" @submit.prevent="handleSubmit" class="form-body">
+      <form :id="formId" ref="formRef" @submit.prevent="handleSubmit" @invalid.capture="onFormInvalid" class="form-body">
         <div v-if="isMultiEdit" class="multi-edit-banner">
           <BaseIcon name="edit" class="multi-edit-banner-icon" />
           <div class="multi-edit-banner-content">
@@ -146,7 +149,9 @@
     </div>
   </div>
 
-  <BaseModal v-model="showWizard" :title="activeActionTitle" maxWidth="1600px">
+  <!-- Largeur : `dialogWidth` de l'action (assistant court, à une colonne de réglages), sinon la
+       grande fenêtre des assistants à tableaux. -->
+  <BaseModal v-model="showWizard" :title="activeActionTitle" :maxWidth="activeAction?.dialogWidth || '1600px'">
     <component
       v-if="showWizard && activeAction"
       :is="activeAction.component ? componentsMap[activeAction.component] : GenericWizard"
@@ -184,7 +189,8 @@ import BinaryFileField from './widgets/BinaryFileField.vue';
 import ReportPrintMenu from './widgets/ReportPrintMenu.vue';
 import DropdownMenuButton, { type DropdownMenuItem } from './DropdownMenuButton.vue';
 import ModulePanel from './ModulePanel.vue';
-import { getWidgetForContext } from './widgets/registry';
+import { getWidgetForContext, widgetAlignsLabelTop } from './widgets/registry';
+import { decorateHtmlIcons } from '../utils/htmlIcons';
 import { useNotificationStore } from '../stores/notifications';
 import * as api from '../services/api';
 import { runReportAction } from '../services/reportPrint';
@@ -370,6 +376,15 @@ interface FormField {
   min?: number;
   max?: number;
   step?: string;
+  // Champ `number` (`unitLabel`) : unité affichée dans le champ, à droite de la valeur (« min », « s »…), au
+  // lieu d'être écrite dans le libellé. `unitFactor` : la valeur est stockée dans une unité plus
+  // fine que celle affichée — ex. des secondes saisies en minutes, unitFactor 60. Saisie, min et max
+  // sont convertis ; le modèle et le serveur ne voient que l'unité stockée.
+  unitLabel?: string;
+  unitFactor?: number;
+  // Booléen : la case AVANT son libellé, sur toute la largeur, et l'aide en clair dessous plutôt
+  // que derrière « ? ». Pour une case qui est une décision à lire, pas un réglage parmi d'autres.
+  labelInline?: boolean;
   fullWidth?: boolean;
   options?: Array<{ value: any; label: string }>;
   help?: string;
@@ -400,6 +415,17 @@ interface LayoutElement {
   // isActiveValue) et estompe les autres ; un onglet affiche en plus leur nombre. Hérité par les
   // groupes imbriqués.
   highlightActive?: boolean;
+  // Groupe repliable (architecture.md, « Groupe repliable ») : une ligne-bouton portant le titre
+  // du groupe (`string`) remplace le titre, et ses champs n'apparaissent qu'une fois déplié.
+  // Replié à chaque ouverture du formulaire, sauf `folded: false`. `summary` : phrase affichée sur
+  // la ligne repliée, où `{clé}` est remplacé par la valeur courante du champ, telle qu'il
+  // l'affiche (unité comprise). `foldId` : identifiant généré, clé de foldOpen.
+  foldable?: boolean;
+  folded?: boolean;
+  summary?: string;
+  foldId?: string;
+  // Booléen, voir FormField.labelInline (déclarable aussi sur la référence de champ du layout).
+  labelInline?: boolean;
   key?: string;
   string?: string;
   col?: number;
@@ -616,6 +642,12 @@ const notebookActiveIndex = reactive<Record<string, number>>({});
 // stables pour la durée d'un calcul, seul repère dont notebookActiveIndex a besoin.
 let notebookIdCounter = 0;
 
+// Groupes repliables (LayoutElement.foldable) : ouvert ou non, par foldId. Ici et non dans le rendu
+// du groupe, pour la même raison que notebookActiveIndex : validateRequiredFields et l'événement
+// `invalid` doivent pouvoir rouvrir un groupe qui cache un champ en défaut.
+const foldOpen = reactive<Record<string, boolean>>({});
+let foldIdCounter = 0;
+
 /**
  * Libellé effectif d'un champ : la surcharge du layout si elle est déclarée, sinon celui du modèle.
  *
@@ -692,6 +724,7 @@ function parseLayoutElement(elem: any): LayoutElement | null {
         widgetParams: elem.widgetParams || original.widgetParams,
         originalField: original,
         help: elem.help || original.help,
+        labelInline: elem.labelInline ?? original.labelInline,
         dynamicOptionsFilter: elem.dynamicOptionsFilter
       };
     }
@@ -717,6 +750,7 @@ function parseLayoutElement(elem: any): LayoutElement | null {
         widgetParams: elem.widgetParams || original.widgetParams,
         originalField: original,
         help: elem.help || original.help,
+        labelInline: elem.labelInline ?? original.labelInline,
         dynamicOptionsFilter: elem.dynamicOptionsFilter
       };
     }
@@ -736,6 +770,12 @@ function parseLayoutElement(elem: any): LayoutElement | null {
       col: elem.col || 2,
       span: elem.span,
       highlightActive: elem.highlightActive === true,
+      ...(elem.foldable === true ? {
+        foldable: true,
+        folded: elem.folded !== false,
+        summary: typeof elem.summary === 'string' ? elem.summary : undefined,
+        foldId: `fold-${foldIdCounter++}`,
+      } : {}),
       children
     };
   }
@@ -805,6 +845,7 @@ function parseLayoutElement(elem: any): LayoutElement | null {
 
 const layoutTree = computed<LayoutElement[]>(() => {
   notebookIdCounter = 0;
+  foldIdCounter = 0;
   if (props.formConfig?.fields && props.formConfig.fields.length > 0) {
     const parsed: LayoutElement[] = [];
     props.formConfig.fields.forEach((item: any) => {
@@ -969,6 +1010,9 @@ const FormLayoutGrid: any = defineComponent({
             let gridCol = '1 / -1';
             if (elem.span) {
               gridCol = `span ${elem.span * 2}`;
+            }
+            if (elem.foldable && elem.foldId) {
+              return renderFoldableGroup(elem, gridProps, gridCol, groupGridTemplate);
             }
             return [
               h('div', {
@@ -1236,6 +1280,7 @@ const FormLayoutGrid: any = defineComponent({
                 }
               });
             } else if (field.type === 'number') {
+              const unitFactor = field.unitFactor || 1;
               inputElement = h('input', {
                 type: 'number',
                 class: [
@@ -1243,17 +1288,19 @@ const FormLayoutGrid: any = defineComponent({
                   isDivergent(key) && !isModified(key) ? 'form-input-divergent' : '',
                   isModified(key) ? 'form-input-modified' : ''
                 ],
-                style: inputStyle,
-                value: gridProps.localModel[key] !== undefined && gridProps.localModel[key] !== null ? gridProps.localModel[key] : '',
+                style: field.unitLabel ? undefined : inputStyle,
+                value: gridProps.localModel[key] !== undefined && gridProps.localModel[key] !== null ? displayedNumber(field, gridProps.localModel[key]) : '',
                 required: required && !gridProps.isMultiEdit,
                 disabled: disabled,
-                min: field.min,
-                max: field.max,
+                // Bornes converties dans l'unité affichée, arrondies vers l'intérieur : le pas
+                // (1 par défaut) part de `min`, une borne fractionnaire rendrait 60 invalide.
+                min: field.min !== undefined && unitFactor !== 1 ? Math.ceil(field.min / unitFactor) : field.min,
+                max: field.max !== undefined && unitFactor !== 1 ? Math.floor(field.max / unitFactor) : field.max,
                 step: field.step || '1',
                 placeholder: isDivergent(key) && !isModified(key) ? $gettext('Valeurs différentes') : '',
                 onInput: (e: Event) => {
                   const val = (e.target as HTMLInputElement).value;
-                  gridProps.localModel[key] = val !== '' ? Number(val) : null;
+                  gridProps.localModel[key] = val !== '' ? Math.round(Number(val) * unitFactor * 1000) / 1000 : null;
                 }
               });
             } else if (field.type === 'date') {
@@ -1373,10 +1420,11 @@ const FormLayoutGrid: any = defineComponent({
               // backend/app/core/html_text.py::esc, et tests/test_wizard_html_escaping.py qui le
               // vérifie de bout en bout). Ne jamais alimenter un champ de ce type depuis une
               // saisie utilisateur côté client, où cette garantie n'existe pas.
+              // `data-icon` : icône du jeu commun posée en tête de l'élément (utils/htmlIcons.ts).
               inputElement = h('div', {
                 class: 'form-html-content',
                 style: inputStyle,
-                innerHTML: gridProps.localModel[key] || ''
+                innerHTML: decorateHtmlIcons(gridProps.localModel[key] || '')
               });
             } else if (field.type === 'json') {
               // Champ objet calculé côté serveur (ex: Course.underventilated_resource_ids) :
@@ -1421,6 +1469,18 @@ const FormLayoutGrid: any = defineComponent({
               } else if (typeof tag === 'object') {
                 inputElement = cloneVNode(inputElement, a11yProps);
               }
+              // Unité dans le champ (FormField.unitLabel) : posée après l'id et les attributs ARIA, qui
+              // doivent rester sur l'<input> lui-même. Annoncée avec le champ (aria-describedby).
+              if (field.type === 'number' && field.unitLabel && tag === 'input') {
+                const unitId = `${fieldId}-unit`;
+                inputElement = cloneVNode(inputElement, {
+                  'aria-describedby': [unitId, describedBy].filter(Boolean).join(' '),
+                });
+                inputElement = h('span', { class: 'form-input-unit-wrap', style: inputStyle }, [
+                  inputElement,
+                  h('span', { id: unitId, class: 'form-input-unit' }, field.unitLabel),
+                ]);
+              }
               if (fieldError) {
                 inputElement = h('div', { class: 'form-field-error-wrap', style: inputStyle }, [
                   inputElement,
@@ -1433,6 +1493,30 @@ const FormLayoutGrid: any = defineComponent({
               return [ inputElement ];
             }
 
+            // Case en ligne (labelInline) : la case, puis son libellé et son aide en clair, sur
+            // toute la largeur. Même contrat d'accessibilité qu'un booléen ordinaire : label for/id,
+            // aide reliée par aria-describedby (id `-help`), erreur dessous.
+            if (field.type === 'boolean' && (elem.labelInline ?? field.labelInline) && !gridProps.isMultiEdit) {
+              return [
+                h('div', { class: 'form-check-inline', style: { gridColumn: '1 / -1' } }, [
+                  h(BaseCheckbox, {
+                    ...a11yProps,
+                    modelValue: !!gridProps.localModel[key],
+                    disabled,
+                    'onUpdate:modelValue': (val: boolean) => { gridProps.localModel[key] = val; },
+                  }),
+                  h('div', { class: 'form-check-text' }, [
+                    h('label', { class: 'form-check-label', for: fieldId, id: labelId }, [
+                      label,
+                      required ? h('span', { class: 'required-indicator', 'aria-hidden': 'true' }, ' *') : null,
+                    ]),
+                    elem.help ? h('div', { id: helpId, class: 'form-check-help', innerHTML: renderMarkdown(elem.help) }) : null,
+                    fieldError ? h('p', { id: errorId, class: 'form-field-error' }, [h(BaseIcon, { name: 'alert-triangle' }), fieldError]) : null,
+                  ]),
+                ]),
+              ];
+            }
+
             // Cellule du libellé : le <label> ne contient que le texte (et l'astérisque, masqué aux
             // lecteurs d'écran qui annoncent déjà « obligatoire » grâce à aria-required) ; l'aide et
             // le badge « Modifié » sont à côté, hors du nom accessible du champ.
@@ -1443,7 +1527,9 @@ const FormLayoutGrid: any = defineComponent({
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'flex-start',
-                gap: '2px'
+                gap: '2px',
+                // Widget sur plusieurs lignes (registre, labelAlignTop) : le libellé suit la première.
+                ...(widgetAlignsLabelTop(elem.widget) ? { alignSelf: 'start', paddingTop: '4px' } : {}),
               }
             }, [
               h('span', {
@@ -1655,7 +1741,8 @@ function evaluateRequired(elem: LayoutElement, model: Record<string, any>): bool
   return false;
 }
 
-interface NotebookTabRef { notebookId: string; pageIndex: number; }
+// Conteneur à ouvrir pour montrer un champ : un onglet de notebook, ou un groupe repliable.
+type NotebookTabRef = { notebookId: string; pageIndex: number } | { foldId: string };
 
 // Parcourt TOUTES les pages de TOUS les notebooks (pas seulement l'onglet actif) puisqu'un champ
 // requis peut être caché sur un onglet non consulté par l'utilisateur — accumule le chemin des
@@ -1671,7 +1758,8 @@ function findFirstInvalidRequiredField(
         return { key: elem.key, label: elem.label || elem.key, path };
       }
     } else if (elem.type === 'group' && elem.children) {
-      const found = findFirstInvalidRequiredField(elem.children, model, path);
+      const groupPath = elem.foldId ? [...path, { foldId: elem.foldId }] : path;
+      const found = findFirstInvalidRequiredField(elem.children, model, groupPath);
       if (found) return found;
     } else if (elem.type === 'notebook' && elem.children) {
       for (let pageIndex = 0; pageIndex < elem.children.length; pageIndex++) {
@@ -1693,7 +1781,8 @@ function validateRequiredFields(): boolean {
   const invalid = findFirstInvalidRequiredField(layoutTree.value, localModel.value);
   if (!invalid) return true;
   for (const ref of invalid.path) {
-    notebookActiveIndex[ref.notebookId] = ref.pageIndex;
+    if ('foldId' in ref) foldOpen[ref.foldId] = true;
+    else notebookActiveIndex[ref.notebookId] = ref.pageIndex;
   }
   const message = $gettext('Le champ « %{label} » est obligatoire.', { label: invalid.label });
   // Erreur affichée sous le champ (aria-invalid + aria-describedby) et focus envoyé dessus
@@ -1728,6 +1817,125 @@ function groupTitle(elem: LayoutElement) {
     heading,
     h(BaseTooltip, { htmlContent: renderMarkdown(only.help), id: `${fieldDomId(only.key)}-help`, label: elem.string || undefined }),
   ]);
+}
+
+/** Évalue `invisibleExpr` d'un élément ; une expression en erreur laisse l'élément visible. */
+function isElementInvisible(elem: LayoutElement, model: Record<string, any>): boolean {
+  if (!elem.invisibleExpr) return false;
+  try {
+    return !!new Function('model', `return ${elem.invisibleExpr}`)(model);
+  } catch {
+    return false;
+  }
+}
+
+/** Au moins un champ visible sous ces éléments ? (un pli sans champ visible n'est pas rendu) */
+function hasVisibleField(elements: LayoutElement[], model: Record<string, any>): boolean {
+  return elements.some((e) => {
+    if (e.type === 'field') return !isElementInvisible(e, model);
+    return !!e.children && hasVisibleField(e.children, model);
+  });
+}
+
+/** Champ `field` de ces éléments, groupes traversés (pour le résumé d'un pli). */
+function findLayoutField(elements: LayoutElement[], key: string): LayoutElement | undefined {
+  for (const e of elements) {
+    if (e.type === 'field' && e.key === key) return e;
+    const found = e.children ? findLayoutField(e.children, key) : undefined;
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/** Valeur d'un nombre telle que son champ l'affiche : convertie par `unitFactor`, arrondie au centième. */
+function displayedNumber(field: FormField | undefined, value: any): any {
+  if (value === null || value === undefined || value === '') return value;
+  const factor = field?.unitFactor || 1;
+  return factor === 1 ? value : Math.round((Number(value) / factor) * 100) / 100;
+}
+
+/** Valeur d'un champ en texte, comme le formulaire l'affiche (unité, libellé d'option, Oui/Non). */
+function formatFieldValue(elem: LayoutElement | undefined, value: any): string {
+  const field = elem?.originalField;
+  if (value === null || value === undefined || value === '') return '—';
+  if (field?.type === 'boolean') return value ? $gettext('Oui') : $gettext('Non');
+  const option = field?.options?.find((o) => o.value === value);
+  if (option) return option.label;
+  if (field?.type === 'number') {
+    const shown = displayedNumber(field, value);
+    return field.unitLabel ? `${shown} ${field.unitLabel}` : String(shown);
+  }
+  return String(value);
+}
+
+/**
+ * Phrase d'un pli replié : chaque `{clé}` devient la valeur courante du champ, telle qu'il
+ * l'affiche. Une clé inconnue reste telle quelle, pour se voir au lieu de disparaître.
+ */
+function foldSummary(elem: LayoutElement, model: Record<string, any>): string {
+  return (elem.summary || '').replace(/\{(\w+)\}/g, (whole, key: string) => {
+    const field = findLayoutField(elem.children || [], key);
+    return field ? formatFieldValue(field, model[key]) : whole;
+  });
+}
+
+/**
+ * Groupe repliable : une ligne-bouton (titre, chevron, résumé quand il est replié), puis le corps.
+ * Le corps est toujours rendu, seulement masqué : un champ non rendu échapperait à fieldErrors et à
+ * la validation, et un champ invalide masqué doit pouvoir rouvrir son pli (onFormInvalid).
+ */
+function renderFoldableGroup(elem: LayoutElement, gridProps: any, gridCol: string, gridTemplate: string) {
+  if (!hasVisibleField(elem.children || [], gridProps.localModel)) return [];
+  const foldId = elem.foldId!;
+  const open = foldOpen[foldId] ?? !elem.folded;
+  const bodyId = `${formId}-${foldId}`;
+  const summary = !open && elem.summary ? foldSummary(elem, gridProps.localModel) : '';
+  return [
+    h('div', { class: ['form-fold', { 'is-open': open }], style: { gridColumn: gridCol } }, [
+      h('button', {
+        type: 'button',
+        class: 'form-fold-toggle',
+        'aria-expanded': open ? 'true' : 'false',
+        'aria-controls': bodyId,
+        onClick: () => { foldOpen[foldId] = !open; },
+      }, [
+        h(BaseIcon, { name: 'chevron-right', class: 'form-fold-chevron' }),
+        h('span', { class: 'form-fold-title' }, elem.string),
+        summary ? h('span', { class: 'form-fold-summary' }, `— ${summary}`) : null,
+      ]),
+      h('div', {
+        id: bodyId,
+        class: 'form-fold-body',
+        'data-fold-id': foldId,
+        style: { display: open ? 'grid' : 'none', gridTemplateColumns: gridTemplate },
+      }, [
+        h(FormLayoutGrid, {
+          elements: elem.children || [],
+          localModel: gridProps.localModel,
+          isEditableForm: gridProps.isEditableForm,
+          inline: gridProps.inline,
+          isNested: true,
+          isMultiEdit: gridProps.isMultiEdit,
+          initialModelValue: gridProps.initialModelValue,
+          highlightActive: gridProps.highlightActive || !!elem.highlightActive,
+        }),
+      ]),
+    ]),
+  ];
+}
+
+/**
+ * Validation native : un champ invalide caché dans un pli fermé fait échouer l'envoi sans aucun
+ * message (le navigateur ne peut pas lui donner le focus). L'événement `invalid`, capté sur le
+ * formulaire (il ne remonte pas), rouvre le pli ; le message du navigateur est réaffiché une fois
+ * le champ visible.
+ */
+function onFormInvalid(event: Event) {
+  const body = (event.target as HTMLElement | null)?.closest?.('[data-fold-id]') as HTMLElement | null;
+  const foldId = body?.dataset.foldId;
+  if (!foldId || foldOpen[foldId] === true) return;
+  foldOpen[foldId] = true;
+  nextTick(() => (event.target as HTMLInputElement).reportValidity?.());
 }
 
 /** Le formulaire porte-t-il au moins un champ obligatoire ? (légende de l'astérisque) */
@@ -2303,6 +2511,147 @@ function handleDelete() {
 
 .form-html-content :deep(p:last-child) {
   margin-bottom: 0;
+}
+
+/* Encart dans un champ html produit par le serveur (architecture.md, « Encart ») : un cadre titré
+   de lignes courtes, dont les avertissements. Classes partagées, pour que le serveur n'écrive ni
+   style ni icône dans son HTML. */
+.form-html-content .form-callout {
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-subtle);
+  border-radius: var(--radius-container);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.form-html-content .form-callout-title {
+  margin: 0 0 2px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+.form-html-content .form-callout p {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+.form-html-content .form-callout .is-warning {
+  color: var(--color-warning);
+}
+/* Ligne marquée `data-icon` (utils/htmlIcons.ts) : l'icône en retrait, alignée sur la première ligne
+   du texte ; elle prend la couleur de la ligne (avertissement en orange). */
+.form-html-content [data-icon] {
+  position: relative;
+  padding-left: 22px;
+}
+.form-html-content .form-html-icon {
+  position: absolute;
+  left: 0;
+  top: 0.2em;
+  --icon-size: 14px;
+  width: 14px;
+  height: 14px;
+}
+.form-html-content [data-icon]:not(.is-warning) .form-html-icon {
+  color: var(--color-text-muted);
+}
+.form-html-content .form-callout a {
+  color: var(--color-accent);
+}
+
+/* Groupe repliable (LayoutElement.foldable) : un filet au-dessus, la ligne-bouton, le corps. */
+.form-fold {
+  border-top: 1px solid var(--color-border);
+  padding-top: 10px;
+  min-width: 0;
+}
+.form-fold-toggle {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  color: var(--color-text-secondary);
+}
+.form-fold-toggle:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-control);
+}
+.form-fold-chevron {
+  align-self: center;
+  color: var(--color-text-muted);
+  transition: transform .15s ease;
+}
+.form-fold.is-open .form-fold-chevron {
+  transform: rotate(90deg);
+}
+.form-fold-title {
+  font-weight: 600;
+}
+.form-fold-summary {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+.form-fold-body {
+  gap: 10px;
+  align-items: center;
+  padding: 10px 0 0 24px;
+}
+
+/* Champ nombre avec unité (FormField.unitLabel) : l'unité dans le cadre, à droite de la valeur. */
+.form-input-unit-wrap {
+  position: relative;
+  display: block;
+  max-width: 180px;
+}
+.form-input-unit-wrap > .form-input {
+  width: 100%;
+  padding-right: 44px;
+}
+.form-input-unit {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  pointer-events: none;
+}
+
+/* Case en ligne (FormField.labelInline) : case, libellé, aide en clair dessous. */
+.form-check-inline {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.form-check-inline .base-checkbox {
+  margin-top: 2px;
+}
+.form-check-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.form-check-label {
+  color: var(--color-text);
+  cursor: pointer;
+}
+.form-check-help {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+.form-check-help p {
+  margin: 0;
 }
 
 .readonly-swatch {
