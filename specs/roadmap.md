@@ -48,11 +48,18 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
     - Placer d'abord les cours les plus contraints lors de la construction de la solution
       initiale (tri par difficulté, équivalent d'un « First Fit Decreasing ») — mesuré et adopté
       le 2026-12-27 (`architecture.md` § 26.K, outil `backend/tools/bench_construction_order.py`)
-    - *À faire en priorité* : la construction de SolverForge ralentit très fort avec la taille du
-      problème (252 cours : pas terminée en 90 s ; 50 cours : quelques centièmes de seconde).
-      Trouver la ou les contraintes qui coûtent (recalcul complet à chaque essai de créneau ?) ;
-      ensuite seulement, évaluer `CheapestInsertion` (meilleur créneau au lieu du premier), plus
-      coûteux par nature (`architecture.md` § 26.K)
+    - Lenteur de la construction : 23 règles de matière formaient toutes les paires (ou triplets)
+      de cours avant de chercher une règle saisie — réécrites pour partir des règles, dans les deux
+      moteurs, le 2026-12-28. SolverForge construit 252 cours en 1 s (non fini en 300 s avant),
+      Timefold en 80 s (non fini en 180 s avant) (`architecture.md` § 26.L)
+    - *À faire en priorité* : la recherche locale de SolverForge n'améliore rien après la
+      construction (même score à 30 et à 180 s, alors que 30 cours sur 126 gagneraient à être
+      déplacés seuls) ; Timefold finit trois fois meilleur sur les objectifs. Le menu
+      « Optimisation » est donc sans effet avec SolverForge (vérifié le 2026-12-28 : aucun
+      changement en 30 s, Timefold gagne 257 points en 60 s), et un cours laissé non placé par
+      le « Placement automatique » n'est jamais rattrapé. Trouver pourquoi
+      (sélecteurs de coups, acceptation, phases exécutées), puis évaluer `CheapestInsertion`
+      (meilleur créneau au lieu du premier) (`architecture.md` § 26.K et § 26.L)
 
 - Paramétrage : 
     - du calendrier de l'année (jours travaillés, horaires, etc) de chaque établissement

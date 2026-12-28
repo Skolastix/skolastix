@@ -2371,6 +2371,29 @@ def course_to_course_forbid_consecutive_optional(constraint_factory: ConstraintF
 # 9. SUBJECT SPECIFIC CONSTRAINTS
 # ==========================================
 
+def _course_in_subject_rule(rc, course) -> bool:
+    """Le cours porte-t-il l'une des deux matières de la règle de matière `rc` (A = `resource_id`,
+    B = `target_subject_b_id`) ? Toute paire ou tout triplet que comptent les règles `subject_*`
+    est fait de tels cours : leurs filtres exigent toujours la matière A ou B de chaque cours."""
+    return course.subject_id == rc.resource_id or course.subject_id == rc.target_subject_b_id
+
+
+def _subject_rule_courses(constraint_factory: ConstraintFactory, rc_filter, course_filter):
+    """Point de départ des règles de matière (famille `subject_*`) : paires `(rc, c1)` où `rc` est
+    une règle de matière qui passe `rc_filter` et `c1` un cours de ses matières qui passe
+    `course_filter`. Ces règles formaient d'abord toutes les paires (ou tous les triplets) de cours
+    de même semaine ou de même matière, et ne cherchaient qu'ensuite une règle correspondante, même
+    sans aucune règle saisie (architecture.md §26.K). Partir des lignes de règle, rares, ne coûte
+    presque rien sans règle et se limite aux cours des matières visées sinon. Les filtres suivants
+    sont ceux d'origine : les correspondances comptées sont les mêmes."""
+    return (
+        constraint_factory.for_each(PlanningResourceConstraint)
+        .filter(lambda rc: rc.resource_type == "Subject" and rc_filter(rc))
+        .join(PlanningCourse,
+              Joiners.filtering(lambda rc, c: _course_in_subject_rule(rc, c) and course_filter(c)))
+    )
+
+
 def subject_default_incompatible_same_day(constraint_factory: ConstraintFactory) -> Constraint:
     return (
         constraint_factory.for_each(PlanningCourse)
@@ -2397,108 +2420,96 @@ def subject_default_incompatible_same_day(constraint_factory: ConstraintFactory)
 
 def subject_incompatible_same_half_day_mandatory(constraint_factory: ConstraintFactory) -> Constraint:
     return (
-        constraint_factory.for_each(PlanningCourse)
-        .filter(lambda c: c.timeslot is not None)
+        _subject_rule_courses(constraint_factory, lambda rc: rc.incompatible_same_half_day is True and not rc.is_optional, lambda c: c.timeslot is not None)
         .join(PlanningCourse,
-              Joiners.equal(lambda c: c.week_type))
-        .filter(lambda c1, c2: c1.id < c2.id and c2.timeslot is not None)
+              Joiners.equal(lambda rc, c1: c1.week_type, lambda c2: c2.week_type),
+              Joiners.filtering(lambda rc, c1, c2: _course_in_subject_rule(rc, c2)))
+        .filter(lambda rc, c1, c2: c1.id < c2.id and c2.timeslot is not None)
         
-        .filter(lambda c1, c2: _share_reference_period(c1, c2, "HALF_DAY"))
-        .join(PlanningResourceConstraint,
-              Joiners.equal(lambda c1, c2: "Subject", lambda rc: rc.resource_type))
-        .filter(lambda c1, c2, rc: _courses_match_rc_divisions(c1, c2, rc))
-        .filter(lambda c1, c2, rc: rc.incompatible_same_half_day is True and not rc.is_optional)
-        .filter(lambda c1, c2, rc: (c1.subject_id == rc.resource_id and c2.subject_id == rc.target_subject_b_id) or (c2.subject_id == rc.resource_id and c1.subject_id == rc.target_subject_b_id))
+        .filter(lambda rc, c1, c2: _share_reference_period(c1, c2, "HALF_DAY"))
+        .filter(lambda rc, c1, c2: _courses_match_rc_divisions(c1, c2, rc))
+        .filter(lambda rc, c1, c2: rc.incompatible_same_half_day is True and not rc.is_optional)
+        .filter(lambda rc, c1, c2: (c1.subject_id == rc.resource_id and c2.subject_id == rc.target_subject_b_id) or (c2.subject_id == rc.resource_id and c1.subject_id == rc.target_subject_b_id))
         .penalize(HardMediumSoftScore.of_hard(1000))
         .as_constraint("Subject Incompatible Same Half Day Mandatory")
     )
 
 def subject_incompatible_same_half_day_optional(constraint_factory: ConstraintFactory) -> Constraint:
     return (
-        constraint_factory.for_each(PlanningCourse)
-        .filter(lambda c: c.timeslot is not None)
+        _subject_rule_courses(constraint_factory, lambda rc: rc.incompatible_same_half_day is True and rc.is_optional, lambda c: c.timeslot is not None)
         .join(PlanningCourse,
-              Joiners.equal(lambda c: c.week_type))
-        .filter(lambda c1, c2: c1.id < c2.id and c2.timeslot is not None)
+              Joiners.equal(lambda rc, c1: c1.week_type, lambda c2: c2.week_type),
+              Joiners.filtering(lambda rc, c1, c2: _course_in_subject_rule(rc, c2)))
+        .filter(lambda rc, c1, c2: c1.id < c2.id and c2.timeslot is not None)
         
-        .filter(lambda c1, c2: _share_reference_period(c1, c2, "HALF_DAY"))
-        .join(PlanningResourceConstraint,
-              Joiners.equal(lambda c1, c2: "Subject", lambda rc: rc.resource_type))
-        .filter(lambda c1, c2, rc: _courses_match_rc_divisions(c1, c2, rc))
-        .filter(lambda c1, c2, rc: rc.incompatible_same_half_day is True and rc.is_optional)
-        .filter(lambda c1, c2, rc: (c1.subject_id == rc.resource_id and c2.subject_id == rc.target_subject_b_id) or (c2.subject_id == rc.resource_id and c1.subject_id == rc.target_subject_b_id))
+        .filter(lambda rc, c1, c2: _share_reference_period(c1, c2, "HALF_DAY"))
+        .filter(lambda rc, c1, c2: _courses_match_rc_divisions(c1, c2, rc))
+        .filter(lambda rc, c1, c2: rc.incompatible_same_half_day is True and rc.is_optional)
+        .filter(lambda rc, c1, c2: (c1.subject_id == rc.resource_id and c2.subject_id == rc.target_subject_b_id) or (c2.subject_id == rc.resource_id and c1.subject_id == rc.target_subject_b_id))
         .penalize(HardMediumSoftScore.ONE_MEDIUM)
         .as_constraint("Subject Incompatible Same Half Day Optional")
     )
 
 def subject_incompatible_same_day_mandatory(constraint_factory: ConstraintFactory) -> Constraint:
     return (
-        constraint_factory.for_each(PlanningCourse)
-        .filter(lambda c: c.timeslot is not None)
+        _subject_rule_courses(constraint_factory, lambda rc: rc.incompatible_same_day is True and not rc.is_optional, lambda c: c.timeslot is not None)
         .join(PlanningCourse,
-              Joiners.equal(lambda c: c.week_type))
-        .filter(lambda c1, c2: c1.id < c2.id and c2.timeslot is not None)
+              Joiners.equal(lambda rc, c1: c1.week_type, lambda c2: c2.week_type),
+              Joiners.filtering(lambda rc, c1, c2: _course_in_subject_rule(rc, c2)))
+        .filter(lambda rc, c1, c2: c1.id < c2.id and c2.timeslot is not None)
         
-        .filter(lambda c1, c2: _share_reference_period(c1, c2, "DAY"))
-        .join(PlanningResourceConstraint,
-              Joiners.equal(lambda c1, c2: "Subject", lambda rc: rc.resource_type))
-        .filter(lambda c1, c2, rc: _courses_match_rc_divisions(c1, c2, rc))
-        .filter(lambda c1, c2, rc: rc.incompatible_same_day is True and not rc.is_optional)
-        .filter(lambda c1, c2, rc: (c1.subject_id == rc.resource_id and c2.subject_id == rc.target_subject_b_id) or (c2.subject_id == rc.resource_id and c1.subject_id == rc.target_subject_b_id))
+        .filter(lambda rc, c1, c2: _share_reference_period(c1, c2, "DAY"))
+        .filter(lambda rc, c1, c2: _courses_match_rc_divisions(c1, c2, rc))
+        .filter(lambda rc, c1, c2: rc.incompatible_same_day is True and not rc.is_optional)
+        .filter(lambda rc, c1, c2: (c1.subject_id == rc.resource_id and c2.subject_id == rc.target_subject_b_id) or (c2.subject_id == rc.resource_id and c1.subject_id == rc.target_subject_b_id))
         .penalize(HardMediumSoftScore.of_hard(1000))
         .as_constraint("Subject Incompatible Same Day Mandatory")
     )
 
 def subject_incompatible_same_day_optional(constraint_factory: ConstraintFactory) -> Constraint:
     return (
-        constraint_factory.for_each(PlanningCourse)
-        .filter(lambda c: c.timeslot is not None)
+        _subject_rule_courses(constraint_factory, lambda rc: rc.incompatible_same_day is True and rc.is_optional, lambda c: c.timeslot is not None)
         .join(PlanningCourse,
-              Joiners.equal(lambda c: c.week_type))
-        .filter(lambda c1, c2: c1.id < c2.id and c2.timeslot is not None)
+              Joiners.equal(lambda rc, c1: c1.week_type, lambda c2: c2.week_type),
+              Joiners.filtering(lambda rc, c1, c2: _course_in_subject_rule(rc, c2)))
+        .filter(lambda rc, c1, c2: c1.id < c2.id and c2.timeslot is not None)
         
-        .filter(lambda c1, c2: _share_reference_period(c1, c2, "DAY"))
-        .join(PlanningResourceConstraint,
-              Joiners.equal(lambda c1, c2: "Subject", lambda rc: rc.resource_type))
-        .filter(lambda c1, c2, rc: _courses_match_rc_divisions(c1, c2, rc))
-        .filter(lambda c1, c2, rc: rc.incompatible_same_day is True and rc.is_optional)
-        .filter(lambda c1, c2, rc: (c1.subject_id == rc.resource_id and c2.subject_id == rc.target_subject_b_id) or (c2.subject_id == rc.resource_id and c1.subject_id == rc.target_subject_b_id))
+        .filter(lambda rc, c1, c2: _share_reference_period(c1, c2, "DAY"))
+        .filter(lambda rc, c1, c2: _courses_match_rc_divisions(c1, c2, rc))
+        .filter(lambda rc, c1, c2: rc.incompatible_same_day is True and rc.is_optional)
+        .filter(lambda rc, c1, c2: (c1.subject_id == rc.resource_id and c2.subject_id == rc.target_subject_b_id) or (c2.subject_id == rc.resource_id and c1.subject_id == rc.target_subject_b_id))
         .penalize(HardMediumSoftScore.ONE_MEDIUM)
         .as_constraint("Subject Incompatible Same Day Optional")
     )
 
 def subject_incompatible_two_consecutive_days_mandatory(constraint_factory: ConstraintFactory) -> Constraint:
     return (
-        constraint_factory.for_each(PlanningCourse)
-        .filter(lambda c: c.timeslot is not None)
+        _subject_rule_courses(constraint_factory, lambda rc: rc.incompatible_two_consecutive_days is True and not rc.is_optional, lambda c: c.timeslot is not None)
         .join(PlanningCourse,
-              Joiners.equal(lambda c: c.week_type))
-        .filter(lambda c1, c2: c1.id < c2.id and c2.timeslot is not None)
+              Joiners.equal(lambda rc, c1: c1.week_type, lambda c2: c2.week_type),
+              Joiners.filtering(lambda rc, c1, c2: _course_in_subject_rule(rc, c2)))
+        .filter(lambda rc, c1, c2: c1.id < c2.id and c2.timeslot is not None)
         
-        .filter(lambda c1, c2: abs(c1.timeslot.day_of_week - c2.timeslot.day_of_week) <= 1)
-        .join(PlanningResourceConstraint,
-              Joiners.equal(lambda c1, c2: "Subject", lambda rc: rc.resource_type))
-        .filter(lambda c1, c2, rc: _courses_match_rc_divisions(c1, c2, rc))
-        .filter(lambda c1, c2, rc: rc.incompatible_two_consecutive_days is True and not rc.is_optional)
-        .filter(lambda c1, c2, rc: (c1.subject_id == rc.resource_id and c2.subject_id == rc.target_subject_b_id) or (c2.subject_id == rc.resource_id and c1.subject_id == rc.target_subject_b_id))
+        .filter(lambda rc, c1, c2: abs(c1.timeslot.day_of_week - c2.timeslot.day_of_week) <= 1)
+        .filter(lambda rc, c1, c2: _courses_match_rc_divisions(c1, c2, rc))
+        .filter(lambda rc, c1, c2: rc.incompatible_two_consecutive_days is True and not rc.is_optional)
+        .filter(lambda rc, c1, c2: (c1.subject_id == rc.resource_id and c2.subject_id == rc.target_subject_b_id) or (c2.subject_id == rc.resource_id and c1.subject_id == rc.target_subject_b_id))
         .penalize(HardMediumSoftScore.of_hard(1000))
         .as_constraint("Subject Incompatible Two Consecutive Days Mandatory")
     )
 
 def subject_incompatible_two_consecutive_days_optional(constraint_factory: ConstraintFactory) -> Constraint:
     return (
-        constraint_factory.for_each(PlanningCourse)
-        .filter(lambda c: c.timeslot is not None)
+        _subject_rule_courses(constraint_factory, lambda rc: rc.incompatible_two_consecutive_days is True and rc.is_optional, lambda c: c.timeslot is not None)
         .join(PlanningCourse,
-              Joiners.equal(lambda c: c.week_type))
-        .filter(lambda c1, c2: c1.id < c2.id and c2.timeslot is not None)
+              Joiners.equal(lambda rc, c1: c1.week_type, lambda c2: c2.week_type),
+              Joiners.filtering(lambda rc, c1, c2: _course_in_subject_rule(rc, c2)))
+        .filter(lambda rc, c1, c2: c1.id < c2.id and c2.timeslot is not None)
         
-        .filter(lambda c1, c2: abs(c1.timeslot.day_of_week - c2.timeslot.day_of_week) <= 1)
-        .join(PlanningResourceConstraint,
-              Joiners.equal(lambda c1, c2: "Subject", lambda rc: rc.resource_type))
-        .filter(lambda c1, c2, rc: _courses_match_rc_divisions(c1, c2, rc))
-        .filter(lambda c1, c2, rc: rc.incompatible_two_consecutive_days is True and rc.is_optional)
-        .filter(lambda c1, c2, rc: (c1.subject_id == rc.resource_id and c2.subject_id == rc.target_subject_b_id) or (c2.subject_id == rc.resource_id and c1.subject_id == rc.target_subject_b_id))
+        .filter(lambda rc, c1, c2: abs(c1.timeslot.day_of_week - c2.timeslot.day_of_week) <= 1)
+        .filter(lambda rc, c1, c2: _courses_match_rc_divisions(c1, c2, rc))
+        .filter(lambda rc, c1, c2: rc.incompatible_two_consecutive_days is True and rc.is_optional)
+        .filter(lambda rc, c1, c2: (c1.subject_id == rc.resource_id and c2.subject_id == rc.target_subject_b_id) or (c2.subject_id == rc.resource_id and c1.subject_id == rc.target_subject_b_id))
         .penalize(HardMediumSoftScore.ONE_MEDIUM)
         .as_constraint("Subject Incompatible Two Consecutive Days Optional")
     )
@@ -2585,51 +2596,45 @@ def subject_min_free_half_days_between_mandatory(constraint_factory: ConstraintF
     de B de la même classe : violée dès que l'écart d'index de demi-journée est ≤ ce minimum (des
     index 0 et 3 laissent 2 demi-journées libres entre les deux)."""
     return (
-        constraint_factory.for_each(PlanningCourse)
-        .filter(lambda c: c.timeslot is not None)
+        _subject_rule_courses(constraint_factory, lambda rc: rc.min_free_half_days_between is not None and not rc.is_optional, lambda c: c.timeslot is not None)
         .join(PlanningCourse,
-              Joiners.equal(lambda c: c.week_type))
-        .filter(lambda c1, c2: c1.id < c2.id and c2.timeslot is not None)
-        .join(PlanningResourceConstraint,
-              Joiners.equal(lambda c1, c2: "Subject", lambda rc: rc.resource_type))
-        .filter(lambda c1, c2, rc: rc.min_free_half_days_between is not None and not rc.is_optional)
-        .filter(lambda c1, c2, rc: _courses_match_rc_divisions(c1, c2, rc))
-        .filter(lambda c1, c2, rc: (c1.subject_id == rc.resource_id and c2.subject_id == rc.target_subject_b_id) or (c2.subject_id == rc.resource_id and c1.subject_id == rc.target_subject_b_id))
-        .filter(lambda c1, c2, rc: abs(_half_day_index(c1.timeslot) - _half_day_index(c2.timeslot)) <= rc.min_free_half_days_between)
+              Joiners.equal(lambda rc, c1: c1.week_type, lambda c2: c2.week_type),
+              Joiners.filtering(lambda rc, c1, c2: _course_in_subject_rule(rc, c2)))
+        .filter(lambda rc, c1, c2: c1.id < c2.id and c2.timeslot is not None)
+        .filter(lambda rc, c1, c2: rc.min_free_half_days_between is not None and not rc.is_optional)
+        .filter(lambda rc, c1, c2: _courses_match_rc_divisions(c1, c2, rc))
+        .filter(lambda rc, c1, c2: (c1.subject_id == rc.resource_id and c2.subject_id == rc.target_subject_b_id) or (c2.subject_id == rc.resource_id and c1.subject_id == rc.target_subject_b_id))
+        .filter(lambda rc, c1, c2: abs(_half_day_index(c1.timeslot) - _half_day_index(c2.timeslot)) <= rc.min_free_half_days_between)
         .penalize(HardMediumSoftScore.of_hard(1000))
         .as_constraint("Subject Min Free Half Days Between Mandatory")
     )
 
 def subject_min_free_half_days_between_optional(constraint_factory: ConstraintFactory) -> Constraint:
     return (
-        constraint_factory.for_each(PlanningCourse)
-        .filter(lambda c: c.timeslot is not None)
+        _subject_rule_courses(constraint_factory, lambda rc: rc.min_free_half_days_between is not None and rc.is_optional, lambda c: c.timeslot is not None)
         .join(PlanningCourse,
-              Joiners.equal(lambda c: c.week_type))
-        .filter(lambda c1, c2: c1.id < c2.id and c2.timeslot is not None)
-        .join(PlanningResourceConstraint,
-              Joiners.equal(lambda c1, c2: "Subject", lambda rc: rc.resource_type))
-        .filter(lambda c1, c2, rc: rc.min_free_half_days_between is not None and rc.is_optional)
-        .filter(lambda c1, c2, rc: _courses_match_rc_divisions(c1, c2, rc))
-        .filter(lambda c1, c2, rc: (c1.subject_id == rc.resource_id and c2.subject_id == rc.target_subject_b_id) or (c2.subject_id == rc.resource_id and c1.subject_id == rc.target_subject_b_id))
-        .filter(lambda c1, c2, rc: abs(_half_day_index(c1.timeslot) - _half_day_index(c2.timeslot)) <= rc.min_free_half_days_between)
+              Joiners.equal(lambda rc, c1: c1.week_type, lambda c2: c2.week_type),
+              Joiners.filtering(lambda rc, c1, c2: _course_in_subject_rule(rc, c2)))
+        .filter(lambda rc, c1, c2: c1.id < c2.id and c2.timeslot is not None)
+        .filter(lambda rc, c1, c2: rc.min_free_half_days_between is not None and rc.is_optional)
+        .filter(lambda rc, c1, c2: _courses_match_rc_divisions(c1, c2, rc))
+        .filter(lambda rc, c1, c2: (c1.subject_id == rc.resource_id and c2.subject_id == rc.target_subject_b_id) or (c2.subject_id == rc.resource_id and c1.subject_id == rc.target_subject_b_id))
+        .filter(lambda rc, c1, c2: abs(_half_day_index(c1.timeslot) - _half_day_index(c2.timeslot)) <= rc.min_free_half_days_between)
         .penalize(HardMediumSoftScore.ONE_MEDIUM)
         .as_constraint("Subject Min Free Half Days Between Optional")
     )
 
 def subject_prevent_consecutive_mandatory(constraint_factory: ConstraintFactory) -> Constraint:
     return (
-        constraint_factory.for_each(PlanningCourse)
-        .filter(lambda c: c.timeslot is not None)
+        _subject_rule_courses(constraint_factory, lambda rc: (rc.prevent_consecutive_a_then_b is True or rc.prevent_consecutive_b_then_a is True) and not rc.is_optional, lambda c: c.timeslot is not None)
         .join(PlanningCourse,
-              Joiners.equal(lambda c: c.week_type))
-        .filter(lambda c1, c2: c1.id != c2.id and c2.timeslot is not None)
+              Joiners.equal(lambda rc, c1: c1.week_type, lambda c2: c2.week_type),
+              Joiners.filtering(lambda rc, c1, c2: _course_in_subject_rule(rc, c2)))
+        .filter(lambda rc, c1, c2: c1.id != c2.id and c2.timeslot is not None)
         
-        .filter(lambda c1, c2: _are_consecutive(c1, c2))
-        .join(PlanningResourceConstraint,
-              Joiners.equal(lambda c1, c2: "Subject", lambda rc: rc.resource_type))
-        .filter(lambda c1, c2, rc: _courses_match_rc_divisions(c1, c2, rc))
-        .filter(lambda c1, c2, rc: not rc.is_optional and (
+        .filter(lambda rc, c1, c2: _are_consecutive(c1, c2))
+        .filter(lambda rc, c1, c2: _courses_match_rc_divisions(c1, c2, rc))
+        .filter(lambda rc, c1, c2: not rc.is_optional and (
             (rc.prevent_consecutive_a_then_b is True and c1.subject_id == rc.resource_id and c2.subject_id == rc.target_subject_b_id) or
             (rc.prevent_consecutive_b_then_a is True and c1.subject_id == rc.target_subject_b_id and c2.subject_id == rc.resource_id)
         ))
@@ -2639,17 +2644,15 @@ def subject_prevent_consecutive_mandatory(constraint_factory: ConstraintFactory)
 
 def subject_prevent_consecutive_optional(constraint_factory: ConstraintFactory) -> Constraint:
     return (
-        constraint_factory.for_each(PlanningCourse)
-        .filter(lambda c: c.timeslot is not None)
+        _subject_rule_courses(constraint_factory, lambda rc: (rc.prevent_consecutive_a_then_b is True or rc.prevent_consecutive_b_then_a is True) and rc.is_optional, lambda c: c.timeslot is not None)
         .join(PlanningCourse,
-              Joiners.equal(lambda c: c.week_type))
-        .filter(lambda c1, c2: c1.id != c2.id and c2.timeslot is not None)
+              Joiners.equal(lambda rc, c1: c1.week_type, lambda c2: c2.week_type),
+              Joiners.filtering(lambda rc, c1, c2: _course_in_subject_rule(rc, c2)))
+        .filter(lambda rc, c1, c2: c1.id != c2.id and c2.timeslot is not None)
         
-        .filter(lambda c1, c2: _are_consecutive(c1, c2))
-        .join(PlanningResourceConstraint,
-              Joiners.equal(lambda c1, c2: "Subject", lambda rc: rc.resource_type))
-        .filter(lambda c1, c2, rc: _courses_match_rc_divisions(c1, c2, rc))
-        .filter(lambda c1, c2, rc: rc.is_optional and (
+        .filter(lambda rc, c1, c2: _are_consecutive(c1, c2))
+        .filter(lambda rc, c1, c2: _courses_match_rc_divisions(c1, c2, rc))
+        .filter(lambda rc, c1, c2: rc.is_optional and (
             (rc.prevent_consecutive_a_then_b is True and c1.subject_id == rc.resource_id and c2.subject_id == rc.target_subject_b_id) or
             (rc.prevent_consecutive_b_then_a is True and c1.subject_id == rc.target_subject_b_id and c2.subject_id == rc.resource_id)
         ))
@@ -2659,17 +2662,15 @@ def subject_prevent_consecutive_optional(constraint_factory: ConstraintFactory) 
 
 def subject_weekly_order_mandatory(constraint_factory: ConstraintFactory) -> Constraint:
     return (
-        constraint_factory.for_each(PlanningCourse)
-        .filter(lambda c: c.timeslot is not None)
+        _subject_rule_courses(constraint_factory, lambda rc: rc.weekly_order in ("B_BEFORE_A", "A_BEFORE_B") and not rc.is_optional, lambda c: c.timeslot is not None)
         .join(PlanningCourse,
-              Joiners.equal(lambda c: c.week_type))
-        .filter(lambda c1, c2: c1.id != c2.id and c2.timeslot is not None)
+              Joiners.equal(lambda rc, c1: c1.week_type, lambda c2: c2.week_type),
+              Joiners.filtering(lambda rc, c1, c2: _course_in_subject_rule(rc, c2)))
+        .filter(lambda rc, c1, c2: c1.id != c2.id and c2.timeslot is not None)
         
-        .filter(lambda c1, c2: not _is_not_chronologically_before(c1, c2))
-        .join(PlanningResourceConstraint,
-              Joiners.equal(lambda c1, c2: "Subject", lambda rc: rc.resource_type))
-        .filter(lambda c1, c2, rc: _courses_match_rc_divisions(c1, c2, rc))
-        .filter(lambda c1, c2, rc: not rc.is_optional and (
+        .filter(lambda rc, c1, c2: not _is_not_chronologically_before(c1, c2))
+        .filter(lambda rc, c1, c2: _courses_match_rc_divisions(c1, c2, rc))
+        .filter(lambda rc, c1, c2: not rc.is_optional and (
             (rc.weekly_order == "B_BEFORE_A" and c1.subject_id == rc.resource_id and c2.subject_id == rc.target_subject_b_id) or
             (rc.weekly_order == "A_BEFORE_B" and c1.subject_id == rc.target_subject_b_id and c2.subject_id == rc.resource_id)
         ))
@@ -2679,17 +2680,15 @@ def subject_weekly_order_mandatory(constraint_factory: ConstraintFactory) -> Con
 
 def subject_weekly_order_optional(constraint_factory: ConstraintFactory) -> Constraint:
     return (
-        constraint_factory.for_each(PlanningCourse)
-        .filter(lambda c: c.timeslot is not None)
+        _subject_rule_courses(constraint_factory, lambda rc: rc.weekly_order in ("B_BEFORE_A", "A_BEFORE_B") and rc.is_optional, lambda c: c.timeslot is not None)
         .join(PlanningCourse,
-              Joiners.equal(lambda c: c.week_type))
-        .filter(lambda c1, c2: c1.id != c2.id and c2.timeslot is not None)
+              Joiners.equal(lambda rc, c1: c1.week_type, lambda c2: c2.week_type),
+              Joiners.filtering(lambda rc, c1, c2: _course_in_subject_rule(rc, c2)))
+        .filter(lambda rc, c1, c2: c1.id != c2.id and c2.timeslot is not None)
         
-        .filter(lambda c1, c2: not _is_not_chronologically_before(c1, c2))
-        .join(PlanningResourceConstraint,
-              Joiners.equal(lambda c1, c2: "Subject", lambda rc: rc.resource_type))
-        .filter(lambda c1, c2, rc: _courses_match_rc_divisions(c1, c2, rc))
-        .filter(lambda c1, c2, rc: rc.is_optional and (
+        .filter(lambda rc, c1, c2: not _is_not_chronologically_before(c1, c2))
+        .filter(lambda rc, c1, c2: _courses_match_rc_divisions(c1, c2, rc))
+        .filter(lambda rc, c1, c2: rc.is_optional and (
             (rc.weekly_order == "B_BEFORE_A" and c1.subject_id == rc.resource_id and c2.subject_id == rc.target_subject_b_id) or
             (rc.weekly_order == "A_BEFORE_B" and c1.subject_id == rc.target_subject_b_id and c2.subject_id == rc.resource_id)
         ))
@@ -2699,135 +2698,115 @@ def subject_weekly_order_optional(constraint_factory: ConstraintFactory) -> Cons
 
 def subject_max_separation_successive_days_mandatory(constraint_factory: ConstraintFactory) -> Constraint:
     return (
-        constraint_factory.for_each(PlanningCourse)
-        .filter(lambda c: c.timeslot is not None)
+        _subject_rule_courses(constraint_factory, lambda rc: rc.resource_id == rc.target_subject_b_id and rc.max_separation == "SUCCESSIVE_DAYS" and not rc.is_optional, lambda c: c.timeslot is not None)
         .join(PlanningCourse,
-              Joiners.equal(lambda c: c.week_type),
-              Joiners.equal(lambda c: c.subject_id))
-        .filter(lambda c1, c2: c1.id < c2.id and c2.timeslot is not None)
-        .join(PlanningResourceConstraint,
-              Joiners.equal(lambda c1, c2: "Subject", lambda rc: rc.resource_type),
-              Joiners.equal(lambda c1, c2: c1.subject_id, lambda rc: (rc.resource_id)))
-        .filter(lambda c1, c2, rc: rc.resource_id == rc.target_subject_b_id)
-        .filter(lambda c1, c2, rc: _courses_match_rc_divisions(c1, c2, rc))
-        .filter(lambda c1, c2, rc: rc.max_separation == "SUCCESSIVE_DAYS" and not rc.is_optional)
-        .filter(lambda c1, c2, rc: abs(c1.timeslot.day_of_week - c2.timeslot.day_of_week) > 1)
+              Joiners.equal(lambda rc, c1: c1.week_type, lambda c2: c2.week_type),
+              Joiners.equal(lambda rc, c1: c1.subject_id, lambda c2: c2.subject_id),
+              Joiners.filtering(lambda rc, c1, c2: _course_in_subject_rule(rc, c2)))
+        .filter(lambda rc, c1, c2: c1.id < c2.id and c2.timeslot is not None)
+        .filter(lambda rc, c1, c2: rc.resource_id == rc.target_subject_b_id)
+        .filter(lambda rc, c1, c2: _courses_match_rc_divisions(c1, c2, rc))
+        .filter(lambda rc, c1, c2: rc.max_separation == "SUCCESSIVE_DAYS" and not rc.is_optional)
+        .filter(lambda rc, c1, c2: abs(c1.timeslot.day_of_week - c2.timeslot.day_of_week) > 1)
         .penalize(HardMediumSoftScore.of_hard(1000))
         .as_constraint("Subject Max Separation Successive Days Mandatory")
     )
 
 def subject_max_separation_successive_days_optional(constraint_factory: ConstraintFactory) -> Constraint:
     return (
-        constraint_factory.for_each(PlanningCourse)
-        .filter(lambda c: c.timeslot is not None)
+        _subject_rule_courses(constraint_factory, lambda rc: rc.resource_id == rc.target_subject_b_id and rc.max_separation == "SUCCESSIVE_DAYS" and rc.is_optional, lambda c: c.timeslot is not None)
         .join(PlanningCourse,
-              Joiners.equal(lambda c: c.week_type),
-              Joiners.equal(lambda c: c.subject_id))
-        .filter(lambda c1, c2: c1.id < c2.id and c2.timeslot is not None)
-        .join(PlanningResourceConstraint,
-              Joiners.equal(lambda c1, c2: "Subject", lambda rc: rc.resource_type),
-              Joiners.equal(lambda c1, c2: c1.subject_id, lambda rc: (rc.resource_id)))
-        .filter(lambda c1, c2, rc: rc.resource_id == rc.target_subject_b_id)
-        .filter(lambda c1, c2, rc: _courses_match_rc_divisions(c1, c2, rc))
-        .filter(lambda c1, c2, rc: rc.max_separation == "SUCCESSIVE_DAYS" and rc.is_optional)
-        .filter(lambda c1, c2, rc: abs(c1.timeslot.day_of_week - c2.timeslot.day_of_week) > 1)
+              Joiners.equal(lambda rc, c1: c1.week_type, lambda c2: c2.week_type),
+              Joiners.equal(lambda rc, c1: c1.subject_id, lambda c2: c2.subject_id),
+              Joiners.filtering(lambda rc, c1, c2: _course_in_subject_rule(rc, c2)))
+        .filter(lambda rc, c1, c2: c1.id < c2.id and c2.timeslot is not None)
+        .filter(lambda rc, c1, c2: rc.resource_id == rc.target_subject_b_id)
+        .filter(lambda rc, c1, c2: _courses_match_rc_divisions(c1, c2, rc))
+        .filter(lambda rc, c1, c2: rc.max_separation == "SUCCESSIVE_DAYS" and rc.is_optional)
+        .filter(lambda rc, c1, c2: abs(c1.timeslot.day_of_week - c2.timeslot.day_of_week) > 1)
         .penalize(HardMediumSoftScore.ONE_MEDIUM)
         .as_constraint("Subject Max Separation Successive Days Optional")
     )
 
 def subject_group_course_order_group_before_mandatory(constraint_factory: ConstraintFactory) -> Constraint:
     return (
-        constraint_factory.for_each(PlanningCourse)
-        .filter(lambda c: c.timeslot is not None and len(c.class_part_ids) > 0)
+        _subject_rule_courses(constraint_factory, lambda rc: rc.resource_id == rc.target_subject_b_id and rc.group_course_order == "GROUP_BEFORE" and not rc.is_optional, lambda c: c.timeslot is not None and len(c.class_part_ids) > 0)
         .join(PlanningCourse,
-              Joiners.equal(lambda c: c.week_type),
-              Joiners.equal(lambda c: c.subject_id))
-        .filter(lambda c1, c2: c2.is_full_class and not c1.is_full_class and c2.timeslot is not None)
-        .join(PlanningResourceConstraint,
-              Joiners.equal(lambda c1, c2: "Subject", lambda rc: rc.resource_type),
-              Joiners.equal(lambda c1, c2: c1.subject_id, lambda rc: (rc.resource_id)))
-        .filter(lambda c1, c2, rc: rc.resource_id == rc.target_subject_b_id)
-        .filter(lambda c1, c2, rc: _courses_match_rc_divisions(c1, c2, rc))
-        .filter(lambda c1, c2, rc: rc.group_course_order == "GROUP_BEFORE" and not rc.is_optional)
-        .filter(lambda c1, c2, rc: _is_not_chronologically_before(c1, c2))
+              Joiners.equal(lambda rc, c1: c1.week_type, lambda c2: c2.week_type),
+              Joiners.equal(lambda rc, c1: c1.subject_id, lambda c2: c2.subject_id),
+              Joiners.filtering(lambda rc, c1, c2: _course_in_subject_rule(rc, c2)))
+        .filter(lambda rc, c1, c2: c2.is_full_class and not c1.is_full_class and c2.timeslot is not None)
+        .filter(lambda rc, c1, c2: rc.resource_id == rc.target_subject_b_id)
+        .filter(lambda rc, c1, c2: _courses_match_rc_divisions(c1, c2, rc))
+        .filter(lambda rc, c1, c2: rc.group_course_order == "GROUP_BEFORE" and not rc.is_optional)
+        .filter(lambda rc, c1, c2: _is_not_chronologically_before(c1, c2))
         .penalize(HardMediumSoftScore.of_hard(1000))
         .as_constraint("Subject Group Course Order Group Before Mandatory")
     )
 
 def subject_group_course_order_group_before_optional(constraint_factory: ConstraintFactory) -> Constraint:
     return (
-        constraint_factory.for_each(PlanningCourse)
-        .filter(lambda c: c.timeslot is not None and len(c.class_part_ids) > 0)
+        _subject_rule_courses(constraint_factory, lambda rc: rc.resource_id == rc.target_subject_b_id and rc.group_course_order == "GROUP_BEFORE" and rc.is_optional, lambda c: c.timeslot is not None and len(c.class_part_ids) > 0)
         .join(PlanningCourse,
-              Joiners.equal(lambda c: c.week_type),
-              Joiners.equal(lambda c: c.subject_id))
-        .filter(lambda c1, c2: c2.is_full_class and not c1.is_full_class and c2.timeslot is not None)
-        .join(PlanningResourceConstraint,
-              Joiners.equal(lambda c1, c2: "Subject", lambda rc: rc.resource_type),
-              Joiners.equal(lambda c1, c2: c1.subject_id, lambda rc: (rc.resource_id)))
-        .filter(lambda c1, c2, rc: rc.resource_id == rc.target_subject_b_id)
-        .filter(lambda c1, c2, rc: _courses_match_rc_divisions(c1, c2, rc))
-        .filter(lambda c1, c2, rc: rc.group_course_order == "GROUP_BEFORE" and rc.is_optional)
-        .filter(lambda c1, c2, rc: _is_not_chronologically_before(c1, c2))
+              Joiners.equal(lambda rc, c1: c1.week_type, lambda c2: c2.week_type),
+              Joiners.equal(lambda rc, c1: c1.subject_id, lambda c2: c2.subject_id),
+              Joiners.filtering(lambda rc, c1, c2: _course_in_subject_rule(rc, c2)))
+        .filter(lambda rc, c1, c2: c2.is_full_class and not c1.is_full_class and c2.timeslot is not None)
+        .filter(lambda rc, c1, c2: rc.resource_id == rc.target_subject_b_id)
+        .filter(lambda rc, c1, c2: _courses_match_rc_divisions(c1, c2, rc))
+        .filter(lambda rc, c1, c2: rc.group_course_order == "GROUP_BEFORE" and rc.is_optional)
+        .filter(lambda rc, c1, c2: _is_not_chronologically_before(c1, c2))
         .penalize(HardMediumSoftScore.ONE_MEDIUM)
         .as_constraint("Subject Group Course Order Group Before Optional")
     )
 
 def subject_group_course_order_group_after_mandatory(constraint_factory: ConstraintFactory) -> Constraint:
     return (
-        constraint_factory.for_each(PlanningCourse)
-        .filter(lambda c: c.timeslot is not None and len(c.class_part_ids) > 0)
+        _subject_rule_courses(constraint_factory, lambda rc: rc.resource_id == rc.target_subject_b_id and rc.group_course_order == "GROUP_AFTER" and not rc.is_optional, lambda c: c.timeslot is not None and len(c.class_part_ids) > 0)
         .join(PlanningCourse,
-              Joiners.equal(lambda c: c.week_type),
-              Joiners.equal(lambda c: c.subject_id))
-        .filter(lambda c1, c2: c2.is_full_class and not c1.is_full_class and c2.timeslot is not None)
-        .join(PlanningResourceConstraint,
-              Joiners.equal(lambda c1, c2: "Subject", lambda rc: rc.resource_type),
-              Joiners.equal(lambda c1, c2: c1.subject_id, lambda rc: (rc.resource_id)))
-        .filter(lambda c1, c2, rc: rc.resource_id == rc.target_subject_b_id)
-        .filter(lambda c1, c2, rc: _courses_match_rc_divisions(c1, c2, rc))
-        .filter(lambda c1, c2, rc: rc.group_course_order == "GROUP_AFTER" and not rc.is_optional)
-        .filter(lambda c1, c2, rc: _is_not_chronologically_before(c2, c1))
+              Joiners.equal(lambda rc, c1: c1.week_type, lambda c2: c2.week_type),
+              Joiners.equal(lambda rc, c1: c1.subject_id, lambda c2: c2.subject_id),
+              Joiners.filtering(lambda rc, c1, c2: _course_in_subject_rule(rc, c2)))
+        .filter(lambda rc, c1, c2: c2.is_full_class and not c1.is_full_class and c2.timeslot is not None)
+        .filter(lambda rc, c1, c2: rc.resource_id == rc.target_subject_b_id)
+        .filter(lambda rc, c1, c2: _courses_match_rc_divisions(c1, c2, rc))
+        .filter(lambda rc, c1, c2: rc.group_course_order == "GROUP_AFTER" and not rc.is_optional)
+        .filter(lambda rc, c1, c2: _is_not_chronologically_before(c2, c1))
         .penalize(HardMediumSoftScore.of_hard(1000))
         .as_constraint("Subject Group Course Order Group After Mandatory")
     )
 
 def subject_group_course_order_group_after_optional(constraint_factory: ConstraintFactory) -> Constraint:
     return (
-        constraint_factory.for_each(PlanningCourse)
-        .filter(lambda c: c.timeslot is not None and len(c.class_part_ids) > 0)
+        _subject_rule_courses(constraint_factory, lambda rc: rc.resource_id == rc.target_subject_b_id and rc.group_course_order == "GROUP_AFTER" and rc.is_optional, lambda c: c.timeslot is not None and len(c.class_part_ids) > 0)
         .join(PlanningCourse,
-              Joiners.equal(lambda c: c.week_type),
-              Joiners.equal(lambda c: c.subject_id))
-        .filter(lambda c1, c2: c2.is_full_class and not c1.is_full_class and c2.timeslot is not None)
-        .join(PlanningResourceConstraint,
-              Joiners.equal(lambda c1, c2: "Subject", lambda rc: rc.resource_type),
-              Joiners.equal(lambda c1, c2: c1.subject_id, lambda rc: (rc.resource_id)))
-        .filter(lambda c1, c2, rc: rc.resource_id == rc.target_subject_b_id)
-        .filter(lambda c1, c2, rc: _courses_match_rc_divisions(c1, c2, rc))
-        .filter(lambda c1, c2, rc: rc.group_course_order == "GROUP_AFTER" and rc.is_optional)
-        .filter(lambda c1, c2, rc: _is_not_chronologically_before(c2, c1))
+              Joiners.equal(lambda rc, c1: c1.week_type, lambda c2: c2.week_type),
+              Joiners.equal(lambda rc, c1: c1.subject_id, lambda c2: c2.subject_id),
+              Joiners.filtering(lambda rc, c1, c2: _course_in_subject_rule(rc, c2)))
+        .filter(lambda rc, c1, c2: c2.is_full_class and not c1.is_full_class and c2.timeslot is not None)
+        .filter(lambda rc, c1, c2: rc.resource_id == rc.target_subject_b_id)
+        .filter(lambda rc, c1, c2: _courses_match_rc_divisions(c1, c2, rc))
+        .filter(lambda rc, c1, c2: rc.group_course_order == "GROUP_AFTER" and rc.is_optional)
+        .filter(lambda rc, c1, c2: _is_not_chronologically_before(c2, c1))
         .penalize(HardMediumSoftScore.ONE_MEDIUM)
         .as_constraint("Subject Group Course Order Group After Optional")
     )
 
 def subject_group_course_order_group_before_or_after_mandatory(constraint_factory: ConstraintFactory) -> Constraint:
     return (
-        constraint_factory.for_each(PlanningCourse)
-        .filter(lambda c: c.timeslot is not None and len(c.class_part_ids) > 0)
+        _subject_rule_courses(
+            constraint_factory,
+            lambda rc: rc.resource_id == rc.target_subject_b_id and rc.group_course_order == "GROUP_BEFORE_OR_AFTER" and not rc.is_optional,
+            lambda c: c.timeslot is not None and len(c.class_part_ids) > 0)
+        .filter(lambda rc, c1: c1.subject_id == rc.resource_id)
         .join(PlanningCourse,
-              Joiners.equal(lambda c: c.subject_id))
-        .filter(lambda c1, c2: c1.id < c2.id and c2.timeslot is not None and len(c2.class_part_ids) > 0)
+              Joiners.equal(lambda rc, c1: c1.subject_id, lambda c2: c2.subject_id))
+        .filter(lambda rc, c1, c2: c1.id < c2.id and c2.timeslot is not None and len(c2.class_part_ids) > 0)
         .join(PlanningCourse,
-              Joiners.equal(lambda c1, c2: c1.subject_id, lambda c3: c3.subject_id))
-        .filter(lambda c1, c2, c3: c3.timeslot is not None and c3.is_full_class and not c1.is_full_class and not c2.is_full_class)
-        .join(PlanningResourceConstraint,
-              Joiners.equal(lambda c1, c2, c3: "Subject", lambda rc: rc.resource_type),
-              Joiners.equal(lambda c1, c2, c3: c1.subject_id, lambda rc: rc.resource_id))
-        .filter(lambda c1, c2, c3, rc: rc.resource_id == rc.target_subject_b_id)
-        .filter(lambda c1, c2, c3, rc: _courses_match_rc_divisions(c1, c3, rc) and _courses_match_rc_divisions(c2, c3, rc))
-        .filter(lambda c1, c2, c3, rc: rc.group_course_order == "GROUP_BEFORE_OR_AFTER" and not rc.is_optional)
-        .filter(lambda c1, c2, c3, rc: 
+              Joiners.equal(lambda rc, c1, c2: c1.subject_id, lambda c3: c3.subject_id))
+        .filter(lambda rc, c1, c2, c3: c3.timeslot is not None and c3.is_full_class and not c1.is_full_class and not c2.is_full_class)
+        .filter(lambda rc, c1, c2, c3: _courses_match_rc_divisions(c1, c3, rc) and _courses_match_rc_divisions(c2, c3, rc))
+        .filter(lambda rc, c1, c2, c3:
             (not _is_not_chronologically_before(c1, c3) and not _is_not_chronologically_before(c3, c2)) or
             (not _is_not_chronologically_before(c2, c3) and not _is_not_chronologically_before(c3, c1))
         )
@@ -2837,21 +2816,19 @@ def subject_group_course_order_group_before_or_after_mandatory(constraint_factor
 
 def subject_group_course_order_group_before_or_after_optional(constraint_factory: ConstraintFactory) -> Constraint:
     return (
-        constraint_factory.for_each(PlanningCourse)
-        .filter(lambda c: c.timeslot is not None and len(c.class_part_ids) > 0)
+        _subject_rule_courses(
+            constraint_factory,
+            lambda rc: rc.resource_id == rc.target_subject_b_id and rc.group_course_order == "GROUP_BEFORE_OR_AFTER" and rc.is_optional,
+            lambda c: c.timeslot is not None and len(c.class_part_ids) > 0)
+        .filter(lambda rc, c1: c1.subject_id == rc.resource_id)
         .join(PlanningCourse,
-              Joiners.equal(lambda c: c.subject_id))
-        .filter(lambda c1, c2: c1.id < c2.id and c2.timeslot is not None and len(c2.class_part_ids) > 0)
+              Joiners.equal(lambda rc, c1: c1.subject_id, lambda c2: c2.subject_id))
+        .filter(lambda rc, c1, c2: c1.id < c2.id and c2.timeslot is not None and len(c2.class_part_ids) > 0)
         .join(PlanningCourse,
-              Joiners.equal(lambda c1, c2: c1.subject_id, lambda c3: c3.subject_id))
-        .filter(lambda c1, c2, c3: c3.timeslot is not None and c3.is_full_class and not c1.is_full_class and not c2.is_full_class)
-        .join(PlanningResourceConstraint,
-              Joiners.equal(lambda c1, c2, c3: "Subject", lambda rc: rc.resource_type),
-              Joiners.equal(lambda c1, c2, c3: c1.subject_id, lambda rc: rc.resource_id))
-        .filter(lambda c1, c2, c3, rc: rc.resource_id == rc.target_subject_b_id)
-        .filter(lambda c1, c2, c3, rc: _courses_match_rc_divisions(c1, c3, rc) and _courses_match_rc_divisions(c2, c3, rc))
-        .filter(lambda c1, c2, c3, rc: rc.group_course_order == "GROUP_BEFORE_OR_AFTER" and rc.is_optional)
-        .filter(lambda c1, c2, c3, rc: 
+              Joiners.equal(lambda rc, c1, c2: c1.subject_id, lambda c3: c3.subject_id))
+        .filter(lambda rc, c1, c2, c3: c3.timeslot is not None and c3.is_full_class and not c1.is_full_class and not c2.is_full_class)
+        .filter(lambda rc, c1, c2, c3: _courses_match_rc_divisions(c1, c3, rc) and _courses_match_rc_divisions(c2, c3, rc))
+        .filter(lambda rc, c1, c2, c3:
             (not _is_not_chronologically_before(c1, c3) and not _is_not_chronologically_before(c3, c2)) or
             (not _is_not_chronologically_before(c2, c3) and not _is_not_chronologically_before(c3, c1))
         )
@@ -2861,21 +2838,19 @@ def subject_group_course_order_group_before_or_after_optional(constraint_factory
 
 def subject_group_course_order_group_before_or_after_fortnight_mandatory(constraint_factory: ConstraintFactory) -> Constraint:
     return (
-        constraint_factory.for_each(PlanningCourse)
-        .filter(lambda c: c.timeslot is not None and len(c.class_part_ids) > 0)
+        _subject_rule_courses(
+            constraint_factory,
+            lambda rc: rc.resource_id == rc.target_subject_b_id and rc.group_course_order == "GROUP_BEFORE_OR_AFTER_FORTNIGHT" and not rc.is_optional,
+            lambda c: c.timeslot is not None and len(c.class_part_ids) > 0)
+        .filter(lambda rc, c1: c1.subject_id == rc.resource_id)
         .join(PlanningCourse,
-              Joiners.equal(lambda c: c.subject_id))
-        .filter(lambda c1, c2: c1.id < c2.id and c2.timeslot is not None and len(c2.class_part_ids) > 0)
+              Joiners.equal(lambda rc, c1: c1.subject_id, lambda c2: c2.subject_id))
+        .filter(lambda rc, c1, c2: c1.id < c2.id and c2.timeslot is not None and len(c2.class_part_ids) > 0)
         .join(PlanningCourse,
-              Joiners.equal(lambda c1, c2: c1.subject_id, lambda c3: c3.subject_id))
-        .filter(lambda c1, c2, c3: c3.timeslot is not None and c3.is_full_class and not c1.is_full_class and not c2.is_full_class)
-        .join(PlanningResourceConstraint,
-              Joiners.equal(lambda c1, c2, c3: "Subject", lambda rc: rc.resource_type),
-              Joiners.equal(lambda c1, c2, c3: c1.subject_id, lambda rc: rc.resource_id))
-        .filter(lambda c1, c2, c3, rc: rc.resource_id == rc.target_subject_b_id)
-        .filter(lambda c1, c2, c3, rc: _courses_match_rc_divisions(c1, c3, rc) and _courses_match_rc_divisions(c2, c3, rc))
-        .filter(lambda c1, c2, c3, rc: rc.group_course_order == "GROUP_BEFORE_OR_AFTER_FORTNIGHT" and not rc.is_optional)
-        .filter(lambda c1, c2, c3, rc: 
+              Joiners.equal(lambda rc, c1, c2: c1.subject_id, lambda c3: c3.subject_id))
+        .filter(lambda rc, c1, c2, c3: c3.timeslot is not None and c3.is_full_class and not c1.is_full_class and not c2.is_full_class)
+        .filter(lambda rc, c1, c2, c3: _courses_match_rc_divisions(c1, c3, rc) and _courses_match_rc_divisions(c2, c3, rc))
+        .filter(lambda rc, c1, c2, c3:
             (not _is_not_chronologically_before(c1, c3) and not _is_not_chronologically_before(c2, c3)) or
             (not _is_not_chronologically_before(c3, c1) and not _is_not_chronologically_before(c3, c2))
         )
@@ -2885,21 +2860,19 @@ def subject_group_course_order_group_before_or_after_fortnight_mandatory(constra
 
 def subject_group_course_order_group_before_or_after_fortnight_optional(constraint_factory: ConstraintFactory) -> Constraint:
     return (
-        constraint_factory.for_each(PlanningCourse)
-        .filter(lambda c: c.timeslot is not None and len(c.class_part_ids) > 0)
+        _subject_rule_courses(
+            constraint_factory,
+            lambda rc: rc.resource_id == rc.target_subject_b_id and rc.group_course_order == "GROUP_BEFORE_OR_AFTER_FORTNIGHT" and rc.is_optional,
+            lambda c: c.timeslot is not None and len(c.class_part_ids) > 0)
+        .filter(lambda rc, c1: c1.subject_id == rc.resource_id)
         .join(PlanningCourse,
-              Joiners.equal(lambda c: c.subject_id))
-        .filter(lambda c1, c2: c1.id < c2.id and c2.timeslot is not None and len(c2.class_part_ids) > 0)
+              Joiners.equal(lambda rc, c1: c1.subject_id, lambda c2: c2.subject_id))
+        .filter(lambda rc, c1, c2: c1.id < c2.id and c2.timeslot is not None and len(c2.class_part_ids) > 0)
         .join(PlanningCourse,
-              Joiners.equal(lambda c1, c2: c1.subject_id, lambda c3: c3.subject_id))
-        .filter(lambda c1, c2, c3: c3.timeslot is not None and c3.is_full_class and not c1.is_full_class and not c2.is_full_class)
-        .join(PlanningResourceConstraint,
-              Joiners.equal(lambda c1, c2, c3: "Subject", lambda rc: rc.resource_type),
-              Joiners.equal(lambda c1, c2, c3: c1.subject_id, lambda rc: rc.resource_id))
-        .filter(lambda c1, c2, c3, rc: rc.resource_id == rc.target_subject_b_id)
-        .filter(lambda c1, c2, c3, rc: _courses_match_rc_divisions(c1, c3, rc) and _courses_match_rc_divisions(c2, c3, rc))
-        .filter(lambda c1, c2, c3, rc: rc.group_course_order == "GROUP_BEFORE_OR_AFTER_FORTNIGHT" and rc.is_optional)
-        .filter(lambda c1, c2, c3, rc: 
+              Joiners.equal(lambda rc, c1, c2: c1.subject_id, lambda c3: c3.subject_id))
+        .filter(lambda rc, c1, c2, c3: c3.timeslot is not None and c3.is_full_class and not c1.is_full_class and not c2.is_full_class)
+        .filter(lambda rc, c1, c2, c3: _courses_match_rc_divisions(c1, c3, rc) and _courses_match_rc_divisions(c2, c3, rc))
+        .filter(lambda rc, c1, c2, c3:
             (not _is_not_chronologically_before(c1, c3) and not _is_not_chronologically_before(c2, c3)) or
             (not _is_not_chronologically_before(c3, c1) and not _is_not_chronologically_before(c3, c2))
         )

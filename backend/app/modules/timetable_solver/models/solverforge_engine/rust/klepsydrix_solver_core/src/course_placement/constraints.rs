@@ -191,7 +191,7 @@ fn course_overlaps_break_boundary(
 
 use solverforge::prelude::*;
 use solverforge::stream::collector::{collect_vec, count, sum, CollectedVec};
-use solverforge::stream::joiner::{equal_bi, equal_on, filtering_on};
+use solverforge::stream::joiner::{equal, equal_bi, equal_on, filtering_on};
 use solverforge::stream::relational::{operator::Pair, Leaf};
 
 use crate::course_placement::domain::{
@@ -199,61 +199,87 @@ use crate::course_placement::domain::{
     HalfBoardDay, HalfBoardProfile, HalfBoardWindow, ResourceConstraint, Schedule, SiteResource, SiteTravel, Teacher, Timeslot,
 };
 
-/// Miroir de `constraints.py::teacher_conflict` : auto-jointure de paire unique sur `Course`
-/// (`left.id < right.id`, voir `doc/quick_start/schedule.rs::two_shifts_a_day` du crate
-/// `solverforge`), PUIS résolution de `timeslot_idx` en `Timeslot` réel pour chaque côté (deux
-/// jointures `equal_on` contre `Schedule::timeslots()`, motif "Keyed cross join of an entity
-/// source with a fact source" de `tests/planning_id_constraint_analysis/roster.rs` du crate
-/// `solverforge` — la jointure clé doit se faire ici via `equal_on`/une fonction de clé sur toute
-/// la "row" accumulée, car au-delà du tout premier `.join()` une closure de prédicat brute à
-/// arité aplatie n'est plus supportée : seule la famille `equal`/`filtering` "_on", qui prend la
-/// row entière à gauche et l'entité neuve à droite, l'est). Un cours non placé (`timeslot_idx ==
-/// None`) ne matche aucun `Timeslot` à ces étapes et sort donc naturellement du flux — pas besoin
-/// de filtre explicite, comme côté Python où `_courses_overlap_in_time` renvoie `False` dès qu'un
-/// des deux `timeslot` est `None`.
+/// Cours PLACÉ tel que le voient les règles qui comparent les cours deux à deux (conflits de
+/// ressource, cours consécutifs) : son créneau déjà résolu en jour/début, et la seule liste de
+/// ressources que la règle compare (`resources`).
 ///
-/// Mêmes 6 filtres que la version Python ensuite, dans le même ordre : jour, semaine, période,
-/// hiérarchie, chevauchement horaire réel, puis partage de professeur. Toujours une jointure par
-/// closure brute pour l'auto-jointure initiale (pas encore de joiner indexé comme le `Joiners.
-/// equal` Python sur le jour) : cette première contrainte réelle valide la CORRECTION du portage,
-/// pas encore sa performance — à revoir une fois plusieurs contraintes portées (voir §2.2 point 3,
-/// test différentiel bout-en-bout).
+/// **Pourquoi une ligne projetée** (architecture.md §26.K, lenteur de la construction) : ces règles
+/// faisaient une auto-jointure `Course × Course` sur le seul prédicat `left.id < right.id`, SANS
+/// index, puis résolvaient les deux créneaux. Chaque essai de créneau créait ou supprimait alors
+/// autant de paires qu'il y a de cours, non placés compris. Timefold indexe ces règles sur le jour
+/// (`Joiners.equal(day_of_week)`) ; ici, le jour n'est pas sur le cours, et la clé d'une
+/// auto-jointure ne lit que le cours. La projection (`Bi::project`, puis `.join(equal(...))` sur la
+/// ligne, motif `constraint/tests/projected/joined.rs` du crate `solverforge-scoring`) résout le
+/// créneau UNE fois par cours, écarte d'emblée les cours non placés (aucun `Timeslot` ne leur
+/// correspond), puis apparie les lignes par jour dans un index. Le moteur produit chaque paire NON
+/// ORDONNÉE une seule fois : les filtres de ces règles sont symétriques, l'ordre est sans effet.
+pub struct PlacedCourse<R> {
+    pub id: usize,
+    pub parent_id: Option<usize>,
+    pub subject_id: Option<usize>,
+    pub day: i64,
+    pub start: i64,
+    pub duration: i64,
+    pub week_type: String,
+    pub period_mask: i64,
+    pub resources: R,
+}
+
+impl<R> PlacedCourse<R> {
+    fn new(course: &Course, timeslot: &Timeslot, resources: R) -> Self {
+        PlacedCourse {
+            id: course.id,
+            parent_id: course.parent_id,
+            subject_id: course.subject_id,
+            day: timeslot.day_of_week,
+            start: timeslot.minutes_from_midnight,
+            duration: course.duration_minutes,
+            week_type: course.week_type().to_string(),
+            period_mask: course.period_mask,
+            resources,
+        }
+    }
+}
+
+/// Flux des cours placés, projetés en `PlacedCourse` avec les ressources que renvoie
+/// `$resources` (une closure `|c: &Course| ...`). Une macro plutôt qu'une fonction : le type du
+/// flux projeté contient ceux des closures, impossible à nommer en type de retour.
+macro_rules! placed_courses {
+    ($resources:expr) => {
+        ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
+            .for_each(Schedule::courses())
+            .join((
+                Schedule::timeslots(),
+                equal_bi(|c: &Course| c.timeslot_idx, |ts: &Timeslot| Some(ts.index)),
+            ))
+            .project(|c: &Course, ts: &Timeslot| PlacedCourse::new(c, ts, ($resources)(c)))
+    };
+}
+
+/// Deux cours placés le même jour (clé de la jointure) qui se gênent : semaines et périodes qui se
+/// recouvrent, cours qui ne sont ni parent et enfant ni frères, horaires qui se chevauchent — les
+/// filtres communs aux règles de conflit, dans l'ordre du Python.
+fn placed_courses_collide<R>(left: &PlacedCourse<R>, right: &PlacedCourse<R>) -> bool {
+    weeks_overlap(&left.week_type, &right.week_type)
+        && periods_overlap(left.period_mask, right.period_mask)
+        && hierarchy_overlap(
+            left.id as i64, left.parent_id.map(|p| p as i64),
+            right.id as i64, right.parent_id.map(|p| p as i64),
+        )
+        && courses_overlap_in_time(Some(left.start), left.duration, Some(right.start), right.duration)
+}
+
+/// Miroir de `constraints.py::teacher_conflict` : paires de cours placés le même jour (index sur
+/// le jour, comme le `Joiners.equal(day_of_week)` Python — voir `PlacedCourse`), puis les mêmes
+/// filtres que le Python, dans le même ordre : semaine, période, hiérarchie, chevauchement horaire
+/// réel (`placed_courses_collide`), puis partage de professeur. Un cours non placé n'a pas de
+/// ligne projetée et n'entre donc dans aucune paire, comme côté Python où
+/// `_courses_overlap_in_time` renvoie `False` dès qu'un des deux `timeslot` est `None`.
 pub fn teacher_conflict() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
-    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
-        .for_each(Schedule::courses())
-        .join((
-            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-            |left: &Course, right: &Course| left.id < right.id,
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>| row.left.entity.timeslot_idx,
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>| {
-                    row.left.right.entity.timeslot_idx
-                },
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .filter(|left: &Course, right: &Course, left_ts: &Timeslot, right_ts: &Timeslot| {
-            left_ts.day_of_week == right_ts.day_of_week
-                && weeks_overlap(left.week_type(), right.week_type())
-                && periods_overlap(left.period_mask, right.period_mask)
-                && hierarchy_overlap(
-                    left.id as i64, left.parent_id.map(|p| p as i64),
-                    right.id as i64, right.parent_id.map(|p| p as i64),
-                )
-                && courses_overlap_in_time(
-                    Some(left_ts.minutes_from_midnight), left.duration_minutes,
-                    Some(right_ts.minutes_from_midnight), right.duration_minutes,
-                )
-                && check_teacher_overlap(&left.teacher_ids, &right.teacher_ids)
+    placed_courses!(|c: &Course| c.teacher_ids.clone())
+        .join(equal(|row: &PlacedCourse<Vec<usize>>| row.day))
+        .filter(|left: &PlacedCourse<Vec<usize>>, right: &PlacedCourse<Vec<usize>>| {
+            placed_courses_collide(left, right) && check_teacher_overlap(&left.resources, &right.resources)
         })
         .penalize(HardMediumSoftScore::of_hard(1000))
         .named("Teacher conflict")
@@ -265,41 +291,10 @@ pub fn teacher_conflict() -> impl IncrementalConstraint<Schedule, HardMediumSoft
 /// côté Python (les deux contraintes sont déjà, dans `constraints.py`, des quasi-copier-coller
 /// l'une de l'autre).
 pub fn non_teaching_staff_conflict() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
-    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
-        .for_each(Schedule::courses())
-        .join((
-            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-            |left: &Course, right: &Course| left.id < right.id,
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>| row.left.entity.timeslot_idx,
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>| {
-                    row.left.right.entity.timeslot_idx
-                },
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .filter(|left: &Course, right: &Course, left_ts: &Timeslot, right_ts: &Timeslot| {
-            left_ts.day_of_week == right_ts.day_of_week
-                && weeks_overlap(left.week_type(), right.week_type())
-                && periods_overlap(left.period_mask, right.period_mask)
-                && hierarchy_overlap(
-                    left.id as i64, left.parent_id.map(|p| p as i64),
-                    right.id as i64, right.parent_id.map(|p| p as i64),
-                )
-                && courses_overlap_in_time(
-                    Some(left_ts.minutes_from_midnight), left.duration_minutes,
-                    Some(right_ts.minutes_from_midnight), right.duration_minutes,
-                )
-                && check_non_teaching_staff_overlap(&left.non_teaching_staff_ids, &right.non_teaching_staff_ids)
+    placed_courses!(|c: &Course| c.non_teaching_staff_ids.clone())
+        .join(equal(|row: &PlacedCourse<Vec<usize>>| row.day))
+        .filter(|left: &PlacedCourse<Vec<usize>>, right: &PlacedCourse<Vec<usize>>| {
+            placed_courses_collide(left, right) && check_non_teaching_staff_overlap(&left.resources, &right.resources)
         })
         .penalize(HardMediumSoftScore::of_hard(1000))
         .named("Non-teaching staff conflict")
@@ -310,41 +305,10 @@ pub fn non_teaching_staff_conflict() -> impl IncrementalConstraint<Schedule, Har
 /// (`check_detached_student_overlap`). La règle de priorité reste hors du moteur : un cours où
 /// l'élève est détaché n'est jamais comparé aux cours de sa classe.
 pub fn detached_student_conflict() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
-    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
-        .for_each(Schedule::courses())
-        .join((
-            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-            |left: &Course, right: &Course| left.id < right.id,
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>| row.left.entity.timeslot_idx,
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>| {
-                    row.left.right.entity.timeslot_idx
-                },
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .filter(|left: &Course, right: &Course, left_ts: &Timeslot, right_ts: &Timeslot| {
-            left_ts.day_of_week == right_ts.day_of_week
-                && weeks_overlap(left.week_type(), right.week_type())
-                && periods_overlap(left.period_mask, right.period_mask)
-                && hierarchy_overlap(
-                    left.id as i64, left.parent_id.map(|p| p as i64),
-                    right.id as i64, right.parent_id.map(|p| p as i64),
-                )
-                && courses_overlap_in_time(
-                    Some(left_ts.minutes_from_midnight), left.duration_minutes,
-                    Some(right_ts.minutes_from_midnight), right.duration_minutes,
-                )
-                && check_detached_student_overlap(&left.detached_students, &right.detached_students)
+    placed_courses!(|c: &Course| c.detached_students.clone())
+        .join(equal(|row: &PlacedCourse<Vec<DetachedStudent>>| row.day))
+        .filter(|left: &PlacedCourse<Vec<DetachedStudent>>, right: &PlacedCourse<Vec<DetachedStudent>>| {
+            placed_courses_collide(left, right) && check_detached_student_overlap(&left.resources, &right.resources)
         })
         .penalize(HardMediumSoftScore::of_hard(1000))
         .named("Detached student conflict")
@@ -354,41 +318,10 @@ pub fn detached_student_conflict() -> impl IncrementalConstraint<Schedule, HardM
 /// `teacher_conflict`/`non_teaching_staff_conflict` ci-dessus, dernier filtre seul changé
 /// (`check_division_overlap`), nouveau champ `Course::division_ids`.
 pub fn division_conflict() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
-    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
-        .for_each(Schedule::courses())
-        .join((
-            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-            |left: &Course, right: &Course| left.id < right.id,
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>| row.left.entity.timeslot_idx,
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>| {
-                    row.left.right.entity.timeslot_idx
-                },
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .filter(|left: &Course, right: &Course, left_ts: &Timeslot, right_ts: &Timeslot| {
-            left_ts.day_of_week == right_ts.day_of_week
-                && weeks_overlap(left.week_type(), right.week_type())
-                && periods_overlap(left.period_mask, right.period_mask)
-                && hierarchy_overlap(
-                    left.id as i64, left.parent_id.map(|p| p as i64),
-                    right.id as i64, right.parent_id.map(|p| p as i64),
-                )
-                && courses_overlap_in_time(
-                    Some(left_ts.minutes_from_midnight), left.duration_minutes,
-                    Some(right_ts.minutes_from_midnight), right.duration_minutes,
-                )
-                && check_division_overlap(&left.division_ids, &right.division_ids)
+    placed_courses!(|c: &Course| c.division_ids.clone())
+        .join(equal(|row: &PlacedCourse<Vec<usize>>| row.day))
+        .filter(|left: &PlacedCourse<Vec<usize>>, right: &PlacedCourse<Vec<usize>>| {
+            placed_courses_collide(left, right) && check_division_overlap(&left.resources, &right.resources)
         })
         .penalize(HardMediumSoftScore::of_hard(1000))
         .named("Division conflict")
@@ -398,41 +331,10 @@ pub fn division_conflict() -> impl IncrementalConstraint<Schedule, HardMediumSof
 /// `teacher_conflict`/`non_teaching_staff_conflict`/`division_conflict`, dernier filtre seul
 /// changé (`check_leaf_classroom_overlap`), nouveau champ `Course::leaf_classroom_ids`.
 pub fn leaf_classroom_conflict() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
-    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
-        .for_each(Schedule::courses())
-        .join((
-            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-            |left: &Course, right: &Course| left.id < right.id,
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>| row.left.entity.timeslot_idx,
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>| {
-                    row.left.right.entity.timeslot_idx
-                },
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .filter(|left: &Course, right: &Course, left_ts: &Timeslot, right_ts: &Timeslot| {
-            left_ts.day_of_week == right_ts.day_of_week
-                && weeks_overlap(left.week_type(), right.week_type())
-                && periods_overlap(left.period_mask, right.period_mask)
-                && hierarchy_overlap(
-                    left.id as i64, left.parent_id.map(|p| p as i64),
-                    right.id as i64, right.parent_id.map(|p| p as i64),
-                )
-                && courses_overlap_in_time(
-                    Some(left_ts.minutes_from_midnight), left.duration_minutes,
-                    Some(right_ts.minutes_from_midnight), right.duration_minutes,
-                )
-                && check_leaf_classroom_overlap(&left.leaf_classroom_ids, &right.leaf_classroom_ids)
+    placed_courses!(|c: &Course| c.leaf_classroom_ids.clone())
+        .join(equal(|row: &PlacedCourse<Vec<usize>>| row.day))
+        .filter(|left: &PlacedCourse<Vec<usize>>, right: &PlacedCourse<Vec<usize>>| {
+            placed_courses_collide(left, right) && check_leaf_classroom_overlap(&left.resources, &right.resources)
         })
         .penalize(HardMediumSoftScore::of_hard(1000))
         .named("Leaf classroom conflict")
@@ -619,40 +521,17 @@ pub fn frozen_course_moved() -> impl IncrementalConstraint<Schedule, HardMediumS
         .named("Frozen course moved")
 }
 
-/// Miroir de `constraints.py::student_group_subject_variety` — auto-jointure de paire unique sur
-/// `Course` (comme `teacher_conflict`), filtrée ensuite sur `subject_id` ET `day_of_week` (les
-/// DEUX clés du `for_each_unique_pair(..., Joiners.equal(subject_id), Joiners.equal(day_of_week))`
-/// Python, ici en filtres plutôt qu'en joiners indexés — même choix délibéré que `teacher_conflict`,
-/// voir son docstring), puis "consécutif" (`abs(start1 - start2) == duration1`) et partage de
-/// division (`courses_share_division`, PAS `check_division_overlap` — champ `all_division_ids`).
+/// Miroir de `constraints.py::student_group_subject_variety` — paires de cours placés indexées sur
+/// (jour, matière), les DEUX clés du `for_each_unique_pair(..., Joiners.equal(subject_id),
+/// Joiners.equal(day_of_week))` Python (voir `PlacedCourse`), puis bout à bout (`back_to_back`) et
+/// partage de division (`courses_share_division`, PAS `check_division_overlap` — champ
+/// `all_division_ids`).
 pub fn student_group_subject_variety() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
-    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
-        .for_each(Schedule::courses())
-        .join((
-            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-            |left: &Course, right: &Course| left.id < right.id,
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>| row.left.entity.timeslot_idx,
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>| {
-                    row.left.right.entity.timeslot_idx
-                },
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .filter(|left: &Course, right: &Course, left_ts: &Timeslot, right_ts: &Timeslot| {
-            left.subject_id == right.subject_id
-                && left_ts.day_of_week == right_ts.day_of_week
-                && back_to_back(left_ts.minutes_from_midnight, left.duration_minutes, right_ts.minutes_from_midnight, right.duration_minutes)
-                && courses_share_division(&left.all_division_ids, &right.all_division_ids)
+    placed_courses!(|c: &Course| c.all_division_ids.clone())
+        .join(equal(|row: &PlacedCourse<Vec<usize>>| (row.day, row.subject_id)))
+        .filter(|left: &PlacedCourse<Vec<usize>>, right: &PlacedCourse<Vec<usize>>| {
+            back_to_back(left.start, left.duration, right.start, right.duration)
+                && courses_share_division(&left.resources, &right.resources)
         })
         .penalize(HardMediumSoftScore::ONE_MEDIUM)
         .named("Student group subject variety")
@@ -665,32 +544,11 @@ pub fn student_group_subject_variety() -> impl IncrementalConstraint<Schedule, H
 /// `doc/quick_start/schedule.rs`/`tests/model_sources.rs` qui utilisent déjà `.reward()`
 /// ailleurs dans ce crate).
 pub fn teacher_time_efficiency() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
-    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
-        .for_each(Schedule::courses())
-        .join((
-            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-            |left: &Course, right: &Course| left.id < right.id,
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>| row.left.entity.timeslot_idx,
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>| {
-                    row.left.right.entity.timeslot_idx
-                },
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .filter(|left: &Course, right: &Course, left_ts: &Timeslot, right_ts: &Timeslot| {
-            left_ts.day_of_week == right_ts.day_of_week
-                && back_to_back(left_ts.minutes_from_midnight, left.duration_minutes, right_ts.minutes_from_midnight, right.duration_minutes)
-                && courses_share_teacher(&left.teacher_ids, &right.teacher_ids)
+    placed_courses!(|c: &Course| c.teacher_ids.clone())
+        .join(equal(|row: &PlacedCourse<Vec<usize>>| row.day))
+        .filter(|left: &PlacedCourse<Vec<usize>>, right: &PlacedCourse<Vec<usize>>| {
+            back_to_back(left.start, left.duration, right.start, right.duration)
+                && courses_share_teacher(&left.resources, &right.resources)
         })
         .reward(HardMediumSoftScore::ONE_MEDIUM)
         .named("Teacher time efficiency")
@@ -700,32 +558,11 @@ pub fn teacher_time_efficiency() -> impl IncrementalConstraint<Schedule, HardMed
 /// `teacher_time_efficiency` ci-dessus, dernier filtre seul changé (`courses_share_division`,
 /// champ `all_division_ids`).
 pub fn division_time_efficiency() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
-    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
-        .for_each(Schedule::courses())
-        .join((
-            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-            |left: &Course, right: &Course| left.id < right.id,
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>| row.left.entity.timeslot_idx,
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>| {
-                    row.left.right.entity.timeslot_idx
-                },
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .filter(|left: &Course, right: &Course, left_ts: &Timeslot, right_ts: &Timeslot| {
-            left_ts.day_of_week == right_ts.day_of_week
-                && back_to_back(left_ts.minutes_from_midnight, left.duration_minutes, right_ts.minutes_from_midnight, right.duration_minutes)
-                && courses_share_division(&left.all_division_ids, &right.all_division_ids)
+    placed_courses!(|c: &Course| c.all_division_ids.clone())
+        .join(equal(|row: &PlacedCourse<Vec<usize>>| row.day))
+        .filter(|left: &PlacedCourse<Vec<usize>>, right: &PlacedCourse<Vec<usize>>| {
+            back_to_back(left.start, left.duration, right.start, right.duration)
+                && courses_share_division(&left.resources, &right.resources)
         })
         .reward(HardMediumSoftScore::ONE_MEDIUM)
         .named("Division time efficiency")
@@ -2920,311 +2757,196 @@ pub fn course_to_course_forbid_consecutive_optional() -> impl IncrementalConstra
         .named("Course-to-course forbid consecutive optional")
 }
 
+/// Le cours porte-t-il l'une des deux matières de la règle de matière `rc` (A = `resource_id`,
+/// B = `target_subject_b_id`) ? Toute paire ou tout triplet que comptent les règles `subject_*` est
+/// fait de tels cours : leur filtre final exige toujours `subject_id == A` ou `== B` de chaque cours.
+fn course_in_subject_rule(rc: &ResourceConstraint, course: &Course) -> bool {
+    course.subject_id == Some(rc.resource_id) || course.subject_id == rc.target_subject_b_id
+}
+
+/// Point de départ des règles de matière à deux cours (famille `subject_*`) : lignes `(rc, c1, c2,
+/// t1, t2)` où `rc` est une règle de matière (`ResourceConstraint` de type `"Subject"`, alimentée
+/// depuis `SubjectToSubjectConstraint` côté `gather_course_placement_data` — voir le commentaire de
+/// `ResourceConstraint` dans `domain.rs`) qui passe `$rc_filter`, `c1`/`c2` deux cours placés de ses
+/// matières A ou B (`c1` passe `$c1_filter`, la paire passe `$pair_filter`), `t1`/`t2` leurs créneaux.
+///
+/// **Partir des règles, pas des cours** (architecture.md §26.K) : ces règles formaient d'abord TOUTES
+/// les paires de cours de même semaine (ou de même matière), résolvaient leurs créneaux, et ne
+/// cherchaient qu'à la fin une règle de matière correspondante — même sans aucune règle saisie.
+/// Chaque créneau essayé pour un cours créait ou supprimait ainsi des dizaines de lignes par règle :
+/// la construction de 252 cours ne finissait pas en 300 s, contre 1 s sans ces règles. Les lignes
+/// de règle étant rares, partir d'elles (motif de `course_to_course_*`) ne coûte presque rien sans
+/// règle, et se limite aux cours des matières visées sinon. Les filtres finaux sont inchangés (dont
+/// l'anti-doublon `c1.id < c2.id` ou `!=`) : les paires comptées sont exactement les mêmes.
+macro_rules! subject_rule_pairs {
+    ($rc_filter:expr, $c1_filter:expr, $pair_filter:expr) => {
+        ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
+            .for_each(Schedule::resource_constraints())
+            .filter(|rc: &ResourceConstraint| rc.resource_type == "Subject" && ($rc_filter)(rc))
+            .join((
+                ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
+                |rc: &ResourceConstraint, c1: &Course| course_in_subject_rule(rc, c1) && ($c1_filter)(c1),
+            ))
+            .join((
+                ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
+                filtering_on(
+                    |row: &Pair<Leaf<'_, ResourceConstraint>, Leaf<'_, Course>>, c2: &Leaf<'_, Course>| {
+                        c2.entity.timeslot_idx.is_some()
+                            && course_in_subject_rule(row.left.entity, c2.entity)
+                            && ($pair_filter)(row.right.entity, c2.entity)
+                    },
+                ),
+            ))
+            .join((
+                Schedule::timeslots(),
+                equal_on(
+                    |row: &Pair<Pair<Leaf<'_, ResourceConstraint>, Leaf<'_, Course>>, Leaf<'_, Course>>| {
+                        row.left.right.entity.timeslot_idx
+                    },
+                    |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
+                ),
+            ))
+            .join((
+                Schedule::timeslots(),
+                equal_on(
+                    |row: &Pair<
+                        Pair<Pair<Leaf<'_, ResourceConstraint>, Leaf<'_, Course>>, Leaf<'_, Course>>,
+                        Leaf<'_, Timeslot>,
+                    >| row.left.right.entity.timeslot_idx,
+                    |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
+                ),
+            ))
+    };
+}
+
 /// Miroir de `constraints.py::subject_incompatible_same_half_day_mandatory` — PREMIÈRE contrainte
-/// de la famille `subject_*` (`ResourceConstraint.resource_type == "Subject"`, alimentée depuis
-/// `SubjectToSubjectConstraint` côté `gather_course_placement_data`, PAS un nouveau problem fact —
-/// voir le commentaire de `ResourceConstraint` dans `domain.rs`). Enchaînement à 5 entités (`c1`,
-/// `c2`, `t1`, `t2`, `rc`), même motif "penta" que `course_to_course_*`. Les deux `Timeslot` sont
-/// résolus via deux `equal_on` successifs (comme d'habitude) ; un cours non assigné (`c2.
-/// timeslot_idx == None`) sort structurellement du flux à ce moment-là (aucune ligne ne matche un
-/// `Timeslot` réel), donc PAS besoin de répéter le `c2.timeslot is not None` explicite de Python —
-/// seul `c1.id < c2.id` doit rester un filtre explicite (anti-doublon de paire, jamais garanti par
-/// une jointure). Le join vers `ResourceConstraint` est un simple `filtering_on` sur la constante
-/// `"Subject"` (comme `division_max_hours_per_day` vers `"Division"`), la correspondance de sujet
-/// réelle (`c1.subject_id == rc.resource_id` ou l'inverse) n'étant vérifiée que dans le `.filter()`
-/// final à 5 arguments — jamais besoin d'`equal_on` indexé ici, contrairement à `teacher_conflict`.
+/// de la famille `subject_*`, construite sur `subject_rule_pairs!` (voir ce motif) ; le filtre final
+/// à 5 arguments (`rc` en tête) garde les conditions du Python telles quelles. Un cours non placé
+/// sort du flux à la jointure de son créneau.
 pub fn subject_incompatible_same_half_day_mandatory() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
-    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
-        .for_each(Schedule::courses())
-        .filter(|c: &Course| c.timeslot_idx.is_some())
-        .join((
-            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-            |c1: &Course, c2: &Course| c1.week_type() == c2.week_type(),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>| row.left.entity.timeslot_idx,
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>| {
-                    row.left.right.entity.timeslot_idx
-                },
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::resource_constraints(),
-            filtering_on(
-                |_row: &Pair<
-                    Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>,
-                    Leaf<'_, Timeslot>,
-                >,
-                 rc: &Leaf<'_, ResourceConstraint>| rc.entity.resource_type == "Subject",
-            ),
-        ))
-        .filter(|c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot, rc: &ResourceConstraint| {
-            c1.id < c2.id
-                && share_reference_period(c1, c2, t1, t2, "HALF_DAY", None)
-                && courses_match_rc_divisions(c1, c2, rc)
-                && rc.incompatible_same_half_day
-                && !rc.is_optional
-                && ((c1.subject_id == Some(rc.resource_id) && c2.subject_id == rc.target_subject_b_id)
-                    || (c2.subject_id == Some(rc.resource_id) && c1.subject_id == rc.target_subject_b_id))
-        })
-        .penalize(HardMediumSoftScore::of_hard(1000))
-        .named("Subject Incompatible Same Half Day Mandatory")
+    subject_rule_pairs!(
+        |rc: &ResourceConstraint| rc.incompatible_same_half_day && !rc.is_optional,
+        |c: &Course| c.timeslot_idx.is_some(),
+        |c1: &Course, c2: &Course| c1.week_type() == c2.week_type()
+    )
+    .filter(|rc: &ResourceConstraint, c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot| {
+        c1.id < c2.id
+            && share_reference_period(c1, c2, t1, t2, "HALF_DAY", None)
+            && courses_match_rc_divisions(c1, c2, rc)
+            && rc.incompatible_same_half_day
+            && !rc.is_optional
+            && ((c1.subject_id == Some(rc.resource_id) && c2.subject_id == rc.target_subject_b_id)
+                || (c2.subject_id == Some(rc.resource_id) && c1.subject_id == rc.target_subject_b_id))
+    })
+    .penalize(HardMediumSoftScore::of_hard(1000))
+    .named("Subject Incompatible Same Half Day Mandatory")
 }
 
 /// Miroir de `constraints.py::subject_incompatible_same_half_day_optional` — identique à
 /// `subject_incompatible_same_half_day_mandatory` sauf `rc.is_optional` et `ONE_MEDIUM`.
 pub fn subject_incompatible_same_half_day_optional() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
-    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
-        .for_each(Schedule::courses())
-        .filter(|c: &Course| c.timeslot_idx.is_some())
-        .join((
-            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-            |c1: &Course, c2: &Course| c1.week_type() == c2.week_type(),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>| row.left.entity.timeslot_idx,
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>| {
-                    row.left.right.entity.timeslot_idx
-                },
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::resource_constraints(),
-            filtering_on(
-                |_row: &Pair<
-                    Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>,
-                    Leaf<'_, Timeslot>,
-                >,
-                 rc: &Leaf<'_, ResourceConstraint>| rc.entity.resource_type == "Subject",
-            ),
-        ))
-        .filter(|c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot, rc: &ResourceConstraint| {
-            c1.id < c2.id
-                && share_reference_period(c1, c2, t1, t2, "HALF_DAY", None)
-                && courses_match_rc_divisions(c1, c2, rc)
-                && rc.incompatible_same_half_day
-                && rc.is_optional
-                && ((c1.subject_id == Some(rc.resource_id) && c2.subject_id == rc.target_subject_b_id)
-                    || (c2.subject_id == Some(rc.resource_id) && c1.subject_id == rc.target_subject_b_id))
-        })
-        .penalize(HardMediumSoftScore::ONE_MEDIUM)
-        .named("Subject Incompatible Same Half Day Optional")
+    subject_rule_pairs!(
+        |rc: &ResourceConstraint| rc.incompatible_same_half_day && rc.is_optional,
+        |c: &Course| c.timeslot_idx.is_some(),
+        |c1: &Course, c2: &Course| c1.week_type() == c2.week_type()
+    )
+    .filter(|rc: &ResourceConstraint, c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot| {
+        c1.id < c2.id
+            && share_reference_period(c1, c2, t1, t2, "HALF_DAY", None)
+            && courses_match_rc_divisions(c1, c2, rc)
+            && rc.incompatible_same_half_day
+            && rc.is_optional
+            && ((c1.subject_id == Some(rc.resource_id) && c2.subject_id == rc.target_subject_b_id)
+                || (c2.subject_id == Some(rc.resource_id) && c1.subject_id == rc.target_subject_b_id))
+    })
+    .penalize(HardMediumSoftScore::ONE_MEDIUM)
+    .named("Subject Incompatible Same Half Day Optional")
 }
 
 /// Miroir de `constraints.py::subject_incompatible_same_day_mandatory` — même squelette que
 /// `subject_incompatible_same_half_day_mandatory`, scope `"DAY"` plutôt que `"HALF_DAY"` et
 /// `rc.incompatible_same_day` plutôt que `rc.incompatible_same_half_day`.
 pub fn subject_incompatible_same_day_mandatory() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
-    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
-        .for_each(Schedule::courses())
-        .filter(|c: &Course| c.timeslot_idx.is_some())
-        .join((
-            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-            |c1: &Course, c2: &Course| c1.week_type() == c2.week_type(),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>| row.left.entity.timeslot_idx,
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>| {
-                    row.left.right.entity.timeslot_idx
-                },
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::resource_constraints(),
-            filtering_on(
-                |_row: &Pair<
-                    Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>,
-                    Leaf<'_, Timeslot>,
-                >,
-                 rc: &Leaf<'_, ResourceConstraint>| rc.entity.resource_type == "Subject",
-            ),
-        ))
-        .filter(|c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot, rc: &ResourceConstraint| {
-            c1.id < c2.id
-                && share_reference_period(c1, c2, t1, t2, "DAY", None)
-                && courses_match_rc_divisions(c1, c2, rc)
-                && rc.incompatible_same_day
-                && !rc.is_optional
-                && ((c1.subject_id == Some(rc.resource_id) && c2.subject_id == rc.target_subject_b_id)
-                    || (c2.subject_id == Some(rc.resource_id) && c1.subject_id == rc.target_subject_b_id))
-        })
-        .penalize(HardMediumSoftScore::of_hard(1000))
-        .named("Subject Incompatible Same Day Mandatory")
+    subject_rule_pairs!(
+        |rc: &ResourceConstraint| rc.incompatible_same_day && !rc.is_optional,
+        |c: &Course| c.timeslot_idx.is_some(),
+        |c1: &Course, c2: &Course| c1.week_type() == c2.week_type()
+    )
+    .filter(|rc: &ResourceConstraint, c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot| {
+        c1.id < c2.id
+            && share_reference_period(c1, c2, t1, t2, "DAY", None)
+            && courses_match_rc_divisions(c1, c2, rc)
+            && rc.incompatible_same_day
+            && !rc.is_optional
+            && ((c1.subject_id == Some(rc.resource_id) && c2.subject_id == rc.target_subject_b_id)
+                || (c2.subject_id == Some(rc.resource_id) && c1.subject_id == rc.target_subject_b_id))
+    })
+    .penalize(HardMediumSoftScore::of_hard(1000))
+    .named("Subject Incompatible Same Day Mandatory")
 }
 
 /// Miroir de `constraints.py::subject_incompatible_same_day_optional` — identique à
 /// `subject_incompatible_same_day_mandatory` sauf `rc.is_optional` et `ONE_MEDIUM`.
 pub fn subject_incompatible_same_day_optional() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
-    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
-        .for_each(Schedule::courses())
-        .filter(|c: &Course| c.timeslot_idx.is_some())
-        .join((
-            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-            |c1: &Course, c2: &Course| c1.week_type() == c2.week_type(),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>| row.left.entity.timeslot_idx,
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>| {
-                    row.left.right.entity.timeslot_idx
-                },
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::resource_constraints(),
-            filtering_on(
-                |_row: &Pair<
-                    Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>,
-                    Leaf<'_, Timeslot>,
-                >,
-                 rc: &Leaf<'_, ResourceConstraint>| rc.entity.resource_type == "Subject",
-            ),
-        ))
-        .filter(|c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot, rc: &ResourceConstraint| {
-            c1.id < c2.id
-                && share_reference_period(c1, c2, t1, t2, "DAY", None)
-                && courses_match_rc_divisions(c1, c2, rc)
-                && rc.incompatible_same_day
-                && rc.is_optional
-                && ((c1.subject_id == Some(rc.resource_id) && c2.subject_id == rc.target_subject_b_id)
-                    || (c2.subject_id == Some(rc.resource_id) && c1.subject_id == rc.target_subject_b_id))
-        })
-        .penalize(HardMediumSoftScore::ONE_MEDIUM)
-        .named("Subject Incompatible Same Day Optional")
+    subject_rule_pairs!(
+        |rc: &ResourceConstraint| rc.incompatible_same_day && rc.is_optional,
+        |c: &Course| c.timeslot_idx.is_some(),
+        |c1: &Course, c2: &Course| c1.week_type() == c2.week_type()
+    )
+    .filter(|rc: &ResourceConstraint, c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot| {
+        c1.id < c2.id
+            && share_reference_period(c1, c2, t1, t2, "DAY", None)
+            && courses_match_rc_divisions(c1, c2, rc)
+            && rc.incompatible_same_day
+            && rc.is_optional
+            && ((c1.subject_id == Some(rc.resource_id) && c2.subject_id == rc.target_subject_b_id)
+                || (c2.subject_id == Some(rc.resource_id) && c1.subject_id == rc.target_subject_b_id))
+    })
+    .penalize(HardMediumSoftScore::ONE_MEDIUM)
+    .named("Subject Incompatible Same Day Optional")
 }
 
 /// Miroir de `constraints.py::subject_incompatible_two_consecutive_days_mandatory` — même
 /// squelette, mais pas de `share_reference_period` : condition directe `abs(day1 - day2) <= 1`
 /// sur les deux `Timeslot` résolus, et `rc.incompatible_two_consecutive_days`.
 pub fn subject_incompatible_two_consecutive_days_mandatory() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
-    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
-        .for_each(Schedule::courses())
-        .filter(|c: &Course| c.timeslot_idx.is_some())
-        .join((
-            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-            |c1: &Course, c2: &Course| c1.week_type() == c2.week_type(),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>| row.left.entity.timeslot_idx,
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>| {
-                    row.left.right.entity.timeslot_idx
-                },
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::resource_constraints(),
-            filtering_on(
-                |_row: &Pair<
-                    Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>,
-                    Leaf<'_, Timeslot>,
-                >,
-                 rc: &Leaf<'_, ResourceConstraint>| rc.entity.resource_type == "Subject",
-            ),
-        ))
-        .filter(|c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot, rc: &ResourceConstraint| {
-            c1.id < c2.id
-                && (t1.day_of_week - t2.day_of_week).abs() <= 1
-                && courses_match_rc_divisions(c1, c2, rc)
-                && rc.incompatible_two_consecutive_days
-                && !rc.is_optional
-                && ((c1.subject_id == Some(rc.resource_id) && c2.subject_id == rc.target_subject_b_id)
-                    || (c2.subject_id == Some(rc.resource_id) && c1.subject_id == rc.target_subject_b_id))
-        })
-        .penalize(HardMediumSoftScore::of_hard(1000))
-        .named("Subject Incompatible Two Consecutive Days Mandatory")
+    subject_rule_pairs!(
+        |rc: &ResourceConstraint| rc.incompatible_two_consecutive_days && !rc.is_optional,
+        |c: &Course| c.timeslot_idx.is_some(),
+        |c1: &Course, c2: &Course| c1.week_type() == c2.week_type()
+    )
+    .filter(|rc: &ResourceConstraint, c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot| {
+        c1.id < c2.id
+            && (t1.day_of_week - t2.day_of_week).abs() <= 1
+            && courses_match_rc_divisions(c1, c2, rc)
+            && rc.incompatible_two_consecutive_days
+            && !rc.is_optional
+            && ((c1.subject_id == Some(rc.resource_id) && c2.subject_id == rc.target_subject_b_id)
+                || (c2.subject_id == Some(rc.resource_id) && c1.subject_id == rc.target_subject_b_id))
+    })
+    .penalize(HardMediumSoftScore::of_hard(1000))
+    .named("Subject Incompatible Two Consecutive Days Mandatory")
 }
 
 /// Miroir de `constraints.py::subject_incompatible_two_consecutive_days_optional` — identique à
 /// `subject_incompatible_two_consecutive_days_mandatory` sauf `rc.is_optional` et `ONE_MEDIUM`.
 pub fn subject_incompatible_two_consecutive_days_optional() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
-    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
-        .for_each(Schedule::courses())
-        .filter(|c: &Course| c.timeslot_idx.is_some())
-        .join((
-            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-            |c1: &Course, c2: &Course| c1.week_type() == c2.week_type(),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>| row.left.entity.timeslot_idx,
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>| {
-                    row.left.right.entity.timeslot_idx
-                },
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::resource_constraints(),
-            filtering_on(
-                |_row: &Pair<
-                    Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>,
-                    Leaf<'_, Timeslot>,
-                >,
-                 rc: &Leaf<'_, ResourceConstraint>| rc.entity.resource_type == "Subject",
-            ),
-        ))
-        .filter(|c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot, rc: &ResourceConstraint| {
-            c1.id < c2.id
-                && (t1.day_of_week - t2.day_of_week).abs() <= 1
-                && courses_match_rc_divisions(c1, c2, rc)
-                && rc.incompatible_two_consecutive_days
-                && rc.is_optional
-                && ((c1.subject_id == Some(rc.resource_id) && c2.subject_id == rc.target_subject_b_id)
-                    || (c2.subject_id == Some(rc.resource_id) && c1.subject_id == rc.target_subject_b_id))
-        })
-        .penalize(HardMediumSoftScore::ONE_MEDIUM)
-        .named("Subject Incompatible Two Consecutive Days Optional")
+    subject_rule_pairs!(
+        |rc: &ResourceConstraint| rc.incompatible_two_consecutive_days && rc.is_optional,
+        |c: &Course| c.timeslot_idx.is_some(),
+        |c1: &Course, c2: &Course| c1.week_type() == c2.week_type()
+    )
+    .filter(|rc: &ResourceConstraint, c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot| {
+        c1.id < c2.id
+            && (t1.day_of_week - t2.day_of_week).abs() <= 1
+            && courses_match_rc_divisions(c1, c2, rc)
+            && rc.incompatible_two_consecutive_days
+            && rc.is_optional
+            && ((c1.subject_id == Some(rc.resource_id) && c2.subject_id == rc.target_subject_b_id)
+                || (c2.subject_id == Some(rc.resource_id) && c1.subject_id == rc.target_subject_b_id))
+    })
+    .penalize(HardMediumSoftScore::ONE_MEDIUM)
+    .named("Subject Incompatible Two Consecutive Days Optional")
 }
 
 /// Miroir de `constraints.py::subject_prevent_consecutive_mandatory` — même squelette, mais
@@ -3232,105 +2954,49 @@ pub fn subject_incompatible_two_consecutive_days_optional() -> impl IncrementalC
 /// considérer les deux ordres), `are_consecutive(c1,c2,t1,t2)` comme condition de créneau, et un
 /// `.filter()` final à deux branches directionnelles (`prevent_consecutive_a_then_b`/`_b_then_a`).
 pub fn subject_prevent_consecutive_mandatory() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
-    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
-        .for_each(Schedule::courses())
-        .filter(|c: &Course| c.timeslot_idx.is_some())
-        .join((
-            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-            |c1: &Course, c2: &Course| c1.week_type() == c2.week_type(),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>| row.left.entity.timeslot_idx,
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>| {
-                    row.left.right.entity.timeslot_idx
-                },
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::resource_constraints(),
-            filtering_on(
-                |_row: &Pair<
-                    Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>,
-                    Leaf<'_, Timeslot>,
-                >,
-                 rc: &Leaf<'_, ResourceConstraint>| rc.entity.resource_type == "Subject",
-            ),
-        ))
-        .filter(|c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot, rc: &ResourceConstraint| {
-            c1.id != c2.id
-                && are_consecutive(c1, c2, t1, t2)
-                && courses_match_rc_divisions(c1, c2, rc)
-                && !rc.is_optional
-                && ((rc.prevent_consecutive_a_then_b
-                    && c1.subject_id == Some(rc.resource_id)
-                    && c2.subject_id == rc.target_subject_b_id)
-                    || (rc.prevent_consecutive_b_then_a
-                        && c1.subject_id == rc.target_subject_b_id
-                        && c2.subject_id == Some(rc.resource_id)))
-        })
-        .penalize(HardMediumSoftScore::of_hard(1000))
-        .named("Subject Prevent Consecutive A then B or B then A Mandatory")
+    subject_rule_pairs!(
+        |rc: &ResourceConstraint| (rc.prevent_consecutive_a_then_b || rc.prevent_consecutive_b_then_a) && !rc.is_optional,
+        |c: &Course| c.timeslot_idx.is_some(),
+        |c1: &Course, c2: &Course| c1.week_type() == c2.week_type()
+    )
+    .filter(|rc: &ResourceConstraint, c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot| {
+        c1.id != c2.id
+            && are_consecutive(c1, c2, t1, t2)
+            && courses_match_rc_divisions(c1, c2, rc)
+            && !rc.is_optional
+            && ((rc.prevent_consecutive_a_then_b
+                && c1.subject_id == Some(rc.resource_id)
+                && c2.subject_id == rc.target_subject_b_id)
+                || (rc.prevent_consecutive_b_then_a
+                    && c1.subject_id == rc.target_subject_b_id
+                    && c2.subject_id == Some(rc.resource_id)))
+    })
+    .penalize(HardMediumSoftScore::of_hard(1000))
+    .named("Subject Prevent Consecutive A then B or B then A Mandatory")
 }
 
 /// Miroir de `constraints.py::subject_prevent_consecutive_optional` — identique à
 /// `subject_prevent_consecutive_mandatory` sauf `rc.is_optional` et `ONE_MEDIUM`.
 pub fn subject_prevent_consecutive_optional() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
-    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
-        .for_each(Schedule::courses())
-        .filter(|c: &Course| c.timeslot_idx.is_some())
-        .join((
-            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-            |c1: &Course, c2: &Course| c1.week_type() == c2.week_type(),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>| row.left.entity.timeslot_idx,
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>| {
-                    row.left.right.entity.timeslot_idx
-                },
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::resource_constraints(),
-            filtering_on(
-                |_row: &Pair<
-                    Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>,
-                    Leaf<'_, Timeslot>,
-                >,
-                 rc: &Leaf<'_, ResourceConstraint>| rc.entity.resource_type == "Subject",
-            ),
-        ))
-        .filter(|c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot, rc: &ResourceConstraint| {
-            c1.id != c2.id
-                && are_consecutive(c1, c2, t1, t2)
-                && courses_match_rc_divisions(c1, c2, rc)
-                && rc.is_optional
-                && ((rc.prevent_consecutive_a_then_b
-                    && c1.subject_id == Some(rc.resource_id)
-                    && c2.subject_id == rc.target_subject_b_id)
-                    || (rc.prevent_consecutive_b_then_a
-                        && c1.subject_id == rc.target_subject_b_id
-                        && c2.subject_id == Some(rc.resource_id)))
-        })
-        .penalize(HardMediumSoftScore::ONE_MEDIUM)
-        .named("Subject Prevent Consecutive A then B or B then A Optional")
+    subject_rule_pairs!(
+        |rc: &ResourceConstraint| (rc.prevent_consecutive_a_then_b || rc.prevent_consecutive_b_then_a) && rc.is_optional,
+        |c: &Course| c.timeslot_idx.is_some(),
+        |c1: &Course, c2: &Course| c1.week_type() == c2.week_type()
+    )
+    .filter(|rc: &ResourceConstraint, c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot| {
+        c1.id != c2.id
+            && are_consecutive(c1, c2, t1, t2)
+            && courses_match_rc_divisions(c1, c2, rc)
+            && rc.is_optional
+            && ((rc.prevent_consecutive_a_then_b
+                && c1.subject_id == Some(rc.resource_id)
+                && c2.subject_id == rc.target_subject_b_id)
+                || (rc.prevent_consecutive_b_then_a
+                    && c1.subject_id == rc.target_subject_b_id
+                    && c2.subject_id == Some(rc.resource_id)))
+    })
+    .penalize(HardMediumSoftScore::ONE_MEDIUM)
+    .named("Subject Prevent Consecutive A then B or B then A Optional")
 }
 
 /// Miroir de `constraints.py::subject_weekly_order_mandatory` — même squelette que
@@ -3339,105 +3005,49 @@ pub fn subject_prevent_consecutive_optional() -> impl IncrementalConstraint<Sche
 /// Python `not _is_not_chronologically_before`) et `rc.weekly_order` à la place des flags
 /// `prevent_consecutive_*`.
 pub fn subject_weekly_order_mandatory() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
-    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
-        .for_each(Schedule::courses())
-        .filter(|c: &Course| c.timeslot_idx.is_some())
-        .join((
-            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-            |c1: &Course, c2: &Course| c1.week_type() == c2.week_type(),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>| row.left.entity.timeslot_idx,
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>| {
-                    row.left.right.entity.timeslot_idx
-                },
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::resource_constraints(),
-            filtering_on(
-                |_row: &Pair<
-                    Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>,
-                    Leaf<'_, Timeslot>,
-                >,
-                 rc: &Leaf<'_, ResourceConstraint>| rc.entity.resource_type == "Subject",
-            ),
-        ))
-        .filter(|c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot, rc: &ResourceConstraint| {
-            c1.id != c2.id
-                && !is_not_chronologically_before(t1, t2)
-                && courses_match_rc_divisions(c1, c2, rc)
-                && !rc.is_optional
-                && ((rc.weekly_order == "B_BEFORE_A"
-                    && c1.subject_id == Some(rc.resource_id)
-                    && c2.subject_id == rc.target_subject_b_id)
-                    || (rc.weekly_order == "A_BEFORE_B"
-                        && c1.subject_id == rc.target_subject_b_id
-                        && c2.subject_id == Some(rc.resource_id)))
-        })
-        .penalize(HardMediumSoftScore::of_hard(1000))
-        .named("Subject Weekly Order Mandatory")
+    subject_rule_pairs!(
+        |rc: &ResourceConstraint| (rc.weekly_order == "B_BEFORE_A" || rc.weekly_order == "A_BEFORE_B") && !rc.is_optional,
+        |c: &Course| c.timeslot_idx.is_some(),
+        |c1: &Course, c2: &Course| c1.week_type() == c2.week_type()
+    )
+    .filter(|rc: &ResourceConstraint, c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot| {
+        c1.id != c2.id
+            && !is_not_chronologically_before(t1, t2)
+            && courses_match_rc_divisions(c1, c2, rc)
+            && !rc.is_optional
+            && ((rc.weekly_order == "B_BEFORE_A"
+                && c1.subject_id == Some(rc.resource_id)
+                && c2.subject_id == rc.target_subject_b_id)
+                || (rc.weekly_order == "A_BEFORE_B"
+                    && c1.subject_id == rc.target_subject_b_id
+                    && c2.subject_id == Some(rc.resource_id)))
+    })
+    .penalize(HardMediumSoftScore::of_hard(1000))
+    .named("Subject Weekly Order Mandatory")
 }
 
 /// Miroir de `constraints.py::subject_weekly_order_optional` — identique à
 /// `subject_weekly_order_mandatory` sauf `rc.is_optional` et `ONE_MEDIUM`.
 pub fn subject_weekly_order_optional() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
-    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
-        .for_each(Schedule::courses())
-        .filter(|c: &Course| c.timeslot_idx.is_some())
-        .join((
-            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-            |c1: &Course, c2: &Course| c1.week_type() == c2.week_type(),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>| row.left.entity.timeslot_idx,
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>| {
-                    row.left.right.entity.timeslot_idx
-                },
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::resource_constraints(),
-            filtering_on(
-                |_row: &Pair<
-                    Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>,
-                    Leaf<'_, Timeslot>,
-                >,
-                 rc: &Leaf<'_, ResourceConstraint>| rc.entity.resource_type == "Subject",
-            ),
-        ))
-        .filter(|c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot, rc: &ResourceConstraint| {
-            c1.id != c2.id
-                && !is_not_chronologically_before(t1, t2)
-                && courses_match_rc_divisions(c1, c2, rc)
-                && rc.is_optional
-                && ((rc.weekly_order == "B_BEFORE_A"
-                    && c1.subject_id == Some(rc.resource_id)
-                    && c2.subject_id == rc.target_subject_b_id)
-                    || (rc.weekly_order == "A_BEFORE_B"
-                        && c1.subject_id == rc.target_subject_b_id
-                        && c2.subject_id == Some(rc.resource_id)))
-        })
-        .penalize(HardMediumSoftScore::ONE_MEDIUM)
-        .named("Subject Weekly Order Optional")
+    subject_rule_pairs!(
+        |rc: &ResourceConstraint| (rc.weekly_order == "B_BEFORE_A" || rc.weekly_order == "A_BEFORE_B") && rc.is_optional,
+        |c: &Course| c.timeslot_idx.is_some(),
+        |c1: &Course, c2: &Course| c1.week_type() == c2.week_type()
+    )
+    .filter(|rc: &ResourceConstraint, c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot| {
+        c1.id != c2.id
+            && !is_not_chronologically_before(t1, t2)
+            && courses_match_rc_divisions(c1, c2, rc)
+            && rc.is_optional
+            && ((rc.weekly_order == "B_BEFORE_A"
+                && c1.subject_id == Some(rc.resource_id)
+                && c2.subject_id == rc.target_subject_b_id)
+                || (rc.weekly_order == "A_BEFORE_B"
+                    && c1.subject_id == rc.target_subject_b_id
+                    && c2.subject_id == Some(rc.resource_id)))
+    })
+    .penalize(HardMediumSoftScore::ONE_MEDIUM)
+    .named("Subject Weekly Order Optional")
 }
 
 /// Miroir de `constraints.py::subject_max_separation_successive_days_mandatory` — PREMIÈRE
@@ -3447,103 +3057,41 @@ pub fn subject_weekly_order_optional() -> impl IncrementalConstraint<Schedule, H
 /// `_onchange_consecutive`/`_apply_business_rules` de `SubjectToSubjectConstraint`,
 /// `backend/app/models/constraint.py`) plutôt qu'une correspondance croisée A/B.
 pub fn subject_max_separation_successive_days_mandatory() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
-    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
-        .for_each(Schedule::courses())
-        .filter(|c: &Course| c.timeslot_idx.is_some())
-        .join((
-            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-            |c1: &Course, c2: &Course| c1.week_type() == c2.week_type() && c1.subject_id == c2.subject_id,
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>| row.left.entity.timeslot_idx,
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>| {
-                    row.left.right.entity.timeslot_idx
-                },
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::resource_constraints(),
-            filtering_on(
-                |row: &Pair<
-                    Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>,
-                    Leaf<'_, Timeslot>,
-                >,
-                 rc: &Leaf<'_, ResourceConstraint>| {
-                    rc.entity.resource_type == "Subject"
-                        && row.left.left.left.entity.subject_id == Some(rc.entity.resource_id)
-                },
-            ),
-        ))
-        .filter(|c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot, rc: &ResourceConstraint| {
-            c1.id < c2.id
-                && Some(rc.resource_id) == rc.target_subject_b_id
-                && courses_match_rc_divisions(c1, c2, rc)
-                && rc.max_separation == "SUCCESSIVE_DAYS"
-                && !rc.is_optional
-                && (t1.day_of_week - t2.day_of_week).abs() > 1
-        })
-        .penalize(HardMediumSoftScore::of_hard(1000))
-        .named("Subject Max Separation Successive Days Mandatory")
+    subject_rule_pairs!(
+        |rc: &ResourceConstraint| Some(rc.resource_id) == rc.target_subject_b_id && rc.max_separation == "SUCCESSIVE_DAYS" && !rc.is_optional,
+        |c: &Course| c.timeslot_idx.is_some(),
+        |c1: &Course, c2: &Course| c1.week_type() == c2.week_type() && c1.subject_id == c2.subject_id
+    )
+    .filter(|rc: &ResourceConstraint, c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot| {
+        c1.id < c2.id
+            && Some(rc.resource_id) == rc.target_subject_b_id
+            && courses_match_rc_divisions(c1, c2, rc)
+            && rc.max_separation == "SUCCESSIVE_DAYS"
+            && !rc.is_optional
+            && (t1.day_of_week - t2.day_of_week).abs() > 1
+    })
+    .penalize(HardMediumSoftScore::of_hard(1000))
+    .named("Subject Max Separation Successive Days Mandatory")
 }
 
 /// Miroir de `constraints.py::subject_max_separation_successive_days_optional` — identique à
 /// `subject_max_separation_successive_days_mandatory` sauf `rc.is_optional` et `ONE_MEDIUM`.
 pub fn subject_max_separation_successive_days_optional() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
-    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
-        .for_each(Schedule::courses())
-        .filter(|c: &Course| c.timeslot_idx.is_some())
-        .join((
-            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-            |c1: &Course, c2: &Course| c1.week_type() == c2.week_type() && c1.subject_id == c2.subject_id,
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>| row.left.entity.timeslot_idx,
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>| {
-                    row.left.right.entity.timeslot_idx
-                },
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::resource_constraints(),
-            filtering_on(
-                |row: &Pair<
-                    Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>,
-                    Leaf<'_, Timeslot>,
-                >,
-                 rc: &Leaf<'_, ResourceConstraint>| {
-                    rc.entity.resource_type == "Subject"
-                        && row.left.left.left.entity.subject_id == Some(rc.entity.resource_id)
-                },
-            ),
-        ))
-        .filter(|c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot, rc: &ResourceConstraint| {
-            c1.id < c2.id
-                && Some(rc.resource_id) == rc.target_subject_b_id
-                && courses_match_rc_divisions(c1, c2, rc)
-                && rc.max_separation == "SUCCESSIVE_DAYS"
-                && rc.is_optional
-                && (t1.day_of_week - t2.day_of_week).abs() > 1
-        })
-        .penalize(HardMediumSoftScore::ONE_MEDIUM)
-        .named("Subject Max Separation Successive Days Optional")
+    subject_rule_pairs!(
+        |rc: &ResourceConstraint| Some(rc.resource_id) == rc.target_subject_b_id && rc.max_separation == "SUCCESSIVE_DAYS" && rc.is_optional,
+        |c: &Course| c.timeslot_idx.is_some(),
+        |c1: &Course, c2: &Course| c1.week_type() == c2.week_type() && c1.subject_id == c2.subject_id
+    )
+    .filter(|rc: &ResourceConstraint, c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot| {
+        c1.id < c2.id
+            && Some(rc.resource_id) == rc.target_subject_b_id
+            && courses_match_rc_divisions(c1, c2, rc)
+            && rc.max_separation == "SUCCESSIVE_DAYS"
+            && rc.is_optional
+            && (t1.day_of_week - t2.day_of_week).abs() > 1
+    })
+    .penalize(HardMediumSoftScore::ONE_MEDIUM)
+    .named("Subject Max Separation Successive Days Optional")
 }
 
 /// Miroir de `constraints.py::subject_group_course_order_group_before_mandatory` — même squelette
@@ -3554,105 +3102,43 @@ pub fn subject_max_separation_successive_days_optional() -> impl IncrementalCons
 /// (voir `domain.rs`). Violation = `is_not_chronologically_before(c1, c2)` (c1 doit précéder c2 ;
 /// le nom de la fonction porte directement le sens de la violation, pas son inverse).
 pub fn subject_group_course_order_group_before_mandatory() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
-    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
-        .for_each(Schedule::courses())
-        .filter(|c: &Course| c.timeslot_idx.is_some() && !c.class_part_ids.is_empty())
-        .join((
-            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-            |c1: &Course, c2: &Course| c1.week_type() == c2.week_type() && c1.subject_id == c2.subject_id,
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>| row.left.entity.timeslot_idx,
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>| {
-                    row.left.right.entity.timeslot_idx
-                },
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::resource_constraints(),
-            filtering_on(
-                |row: &Pair<
-                    Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>,
-                    Leaf<'_, Timeslot>,
-                >,
-                 rc: &Leaf<'_, ResourceConstraint>| {
-                    rc.entity.resource_type == "Subject"
-                        && row.left.left.left.entity.subject_id == Some(rc.entity.resource_id)
-                },
-            ),
-        ))
-        .filter(|c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot, rc: &ResourceConstraint| {
-            c2.is_full_class
-                && !c1.is_full_class
-                && Some(rc.resource_id) == rc.target_subject_b_id
-                && courses_match_rc_divisions(c1, c2, rc)
-                && rc.group_course_order == "GROUP_BEFORE"
-                && !rc.is_optional
-                && is_not_chronologically_before(t1, t2)
-        })
-        .penalize(HardMediumSoftScore::of_hard(1000))
-        .named("Subject Group Course Order Group Before Mandatory")
+    subject_rule_pairs!(
+        |rc: &ResourceConstraint| Some(rc.resource_id) == rc.target_subject_b_id && rc.group_course_order == "GROUP_BEFORE" && !rc.is_optional,
+        |c: &Course| c.timeslot_idx.is_some() && !c.class_part_ids.is_empty(),
+        |c1: &Course, c2: &Course| c1.week_type() == c2.week_type() && c1.subject_id == c2.subject_id
+    )
+    .filter(|rc: &ResourceConstraint, c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot| {
+        c2.is_full_class
+            && !c1.is_full_class
+            && Some(rc.resource_id) == rc.target_subject_b_id
+            && courses_match_rc_divisions(c1, c2, rc)
+            && rc.group_course_order == "GROUP_BEFORE"
+            && !rc.is_optional
+            && is_not_chronologically_before(t1, t2)
+    })
+    .penalize(HardMediumSoftScore::of_hard(1000))
+    .named("Subject Group Course Order Group Before Mandatory")
 }
 
 /// Miroir de `constraints.py::subject_group_course_order_group_before_optional` — identique à
 /// `subject_group_course_order_group_before_mandatory` sauf `rc.is_optional` et `ONE_MEDIUM`.
 pub fn subject_group_course_order_group_before_optional() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
-    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
-        .for_each(Schedule::courses())
-        .filter(|c: &Course| c.timeslot_idx.is_some() && !c.class_part_ids.is_empty())
-        .join((
-            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-            |c1: &Course, c2: &Course| c1.week_type() == c2.week_type() && c1.subject_id == c2.subject_id,
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>| row.left.entity.timeslot_idx,
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>| {
-                    row.left.right.entity.timeslot_idx
-                },
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::resource_constraints(),
-            filtering_on(
-                |row: &Pair<
-                    Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>,
-                    Leaf<'_, Timeslot>,
-                >,
-                 rc: &Leaf<'_, ResourceConstraint>| {
-                    rc.entity.resource_type == "Subject"
-                        && row.left.left.left.entity.subject_id == Some(rc.entity.resource_id)
-                },
-            ),
-        ))
-        .filter(|c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot, rc: &ResourceConstraint| {
-            c2.is_full_class
-                && !c1.is_full_class
-                && Some(rc.resource_id) == rc.target_subject_b_id
-                && courses_match_rc_divisions(c1, c2, rc)
-                && rc.group_course_order == "GROUP_BEFORE"
-                && rc.is_optional
-                && is_not_chronologically_before(t1, t2)
-        })
-        .penalize(HardMediumSoftScore::ONE_MEDIUM)
-        .named("Subject Group Course Order Group Before Optional")
+    subject_rule_pairs!(
+        |rc: &ResourceConstraint| Some(rc.resource_id) == rc.target_subject_b_id && rc.group_course_order == "GROUP_BEFORE" && rc.is_optional,
+        |c: &Course| c.timeslot_idx.is_some() && !c.class_part_ids.is_empty(),
+        |c1: &Course, c2: &Course| c1.week_type() == c2.week_type() && c1.subject_id == c2.subject_id
+    )
+    .filter(|rc: &ResourceConstraint, c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot| {
+        c2.is_full_class
+            && !c1.is_full_class
+            && Some(rc.resource_id) == rc.target_subject_b_id
+            && courses_match_rc_divisions(c1, c2, rc)
+            && rc.group_course_order == "GROUP_BEFORE"
+            && rc.is_optional
+            && is_not_chronologically_before(t1, t2)
+    })
+    .penalize(HardMediumSoftScore::ONE_MEDIUM)
+    .named("Subject Group Course Order Group Before Optional")
 }
 
 /// Miroir de `constraints.py::subject_group_course_order_group_after_mandatory` — identique à
@@ -3660,105 +3146,43 @@ pub fn subject_group_course_order_group_before_optional() -> impl IncrementalCon
 /// "GROUP_AFTER"` et le sens de la violation inversé (`is_not_chronologically_before(c2, c1)` :
 /// c'est `c2`, le groupe entier, qui doit précéder `c1`, la partie).
 pub fn subject_group_course_order_group_after_mandatory() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
-    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
-        .for_each(Schedule::courses())
-        .filter(|c: &Course| c.timeslot_idx.is_some() && !c.class_part_ids.is_empty())
-        .join((
-            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-            |c1: &Course, c2: &Course| c1.week_type() == c2.week_type() && c1.subject_id == c2.subject_id,
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>| row.left.entity.timeslot_idx,
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>| {
-                    row.left.right.entity.timeslot_idx
-                },
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::resource_constraints(),
-            filtering_on(
-                |row: &Pair<
-                    Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>,
-                    Leaf<'_, Timeslot>,
-                >,
-                 rc: &Leaf<'_, ResourceConstraint>| {
-                    rc.entity.resource_type == "Subject"
-                        && row.left.left.left.entity.subject_id == Some(rc.entity.resource_id)
-                },
-            ),
-        ))
-        .filter(|c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot, rc: &ResourceConstraint| {
-            c2.is_full_class
-                && !c1.is_full_class
-                && Some(rc.resource_id) == rc.target_subject_b_id
-                && courses_match_rc_divisions(c1, c2, rc)
-                && rc.group_course_order == "GROUP_AFTER"
-                && !rc.is_optional
-                && is_not_chronologically_before(t2, t1)
-        })
-        .penalize(HardMediumSoftScore::of_hard(1000))
-        .named("Subject Group Course Order Group After Mandatory")
+    subject_rule_pairs!(
+        |rc: &ResourceConstraint| Some(rc.resource_id) == rc.target_subject_b_id && rc.group_course_order == "GROUP_AFTER" && !rc.is_optional,
+        |c: &Course| c.timeslot_idx.is_some() && !c.class_part_ids.is_empty(),
+        |c1: &Course, c2: &Course| c1.week_type() == c2.week_type() && c1.subject_id == c2.subject_id
+    )
+    .filter(|rc: &ResourceConstraint, c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot| {
+        c2.is_full_class
+            && !c1.is_full_class
+            && Some(rc.resource_id) == rc.target_subject_b_id
+            && courses_match_rc_divisions(c1, c2, rc)
+            && rc.group_course_order == "GROUP_AFTER"
+            && !rc.is_optional
+            && is_not_chronologically_before(t2, t1)
+    })
+    .penalize(HardMediumSoftScore::of_hard(1000))
+    .named("Subject Group Course Order Group After Mandatory")
 }
 
 /// Miroir de `constraints.py::subject_group_course_order_group_after_optional` — identique à
 /// `subject_group_course_order_group_after_mandatory` sauf `rc.is_optional` et `ONE_MEDIUM`.
 pub fn subject_group_course_order_group_after_optional() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
-    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
-        .for_each(Schedule::courses())
-        .filter(|c: &Course| c.timeslot_idx.is_some() && !c.class_part_ids.is_empty())
-        .join((
-            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-            |c1: &Course, c2: &Course| c1.week_type() == c2.week_type() && c1.subject_id == c2.subject_id,
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>| row.left.entity.timeslot_idx,
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>| {
-                    row.left.right.entity.timeslot_idx
-                },
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::resource_constraints(),
-            filtering_on(
-                |row: &Pair<
-                    Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>,
-                    Leaf<'_, Timeslot>,
-                >,
-                 rc: &Leaf<'_, ResourceConstraint>| {
-                    rc.entity.resource_type == "Subject"
-                        && row.left.left.left.entity.subject_id == Some(rc.entity.resource_id)
-                },
-            ),
-        ))
-        .filter(|c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot, rc: &ResourceConstraint| {
-            c2.is_full_class
-                && !c1.is_full_class
-                && Some(rc.resource_id) == rc.target_subject_b_id
-                && courses_match_rc_divisions(c1, c2, rc)
-                && rc.group_course_order == "GROUP_AFTER"
-                && rc.is_optional
-                && is_not_chronologically_before(t2, t1)
-        })
-        .penalize(HardMediumSoftScore::ONE_MEDIUM)
-        .named("Subject Group Course Order Group After Optional")
+    subject_rule_pairs!(
+        |rc: &ResourceConstraint| Some(rc.resource_id) == rc.target_subject_b_id && rc.group_course_order == "GROUP_AFTER" && rc.is_optional,
+        |c: &Course| c.timeslot_idx.is_some() && !c.class_part_ids.is_empty(),
+        |c1: &Course, c2: &Course| c1.week_type() == c2.week_type() && c1.subject_id == c2.subject_id
+    )
+    .filter(|rc: &ResourceConstraint, c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot| {
+        c2.is_full_class
+            && !c1.is_full_class
+            && Some(rc.resource_id) == rc.target_subject_b_id
+            && courses_match_rc_divisions(c1, c2, rc)
+            && rc.group_course_order == "GROUP_AFTER"
+            && rc.is_optional
+            && is_not_chronologically_before(t2, t1)
+    })
+    .penalize(HardMediumSoftScore::ONE_MEDIUM)
+    .named("Subject Group Course Order Group After Optional")
 }
 
 /// Miroir de `constraints.py::subject_default_incompatible_same_day` — PAS un anti-join direct :
@@ -3820,49 +3244,21 @@ pub fn subject_default_incompatible_same_day_base() -> impl IncrementalConstrain
 /// Voir `subject_default_incompatible_same_day_base` ci-dessus pour la justification complète —
 /// annule ("récompense") la pénalité de base pour les paires qui ont un override correspondant.
 pub fn subject_default_incompatible_same_day_override_cancel() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
-    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
-        .for_each(Schedule::courses())
-        .filter(|c: &Course| c.timeslot_idx.is_some() && c.subject_id.is_some())
-        .join((
-            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-            |c1: &Course, c2: &Course| c1.week_type() == c2.week_type() && c1.subject_id == c2.subject_id,
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>| row.left.entity.timeslot_idx,
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>| {
-                    row.left.right.entity.timeslot_idx
-                },
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::resource_constraints(),
-            filtering_on(
-                |_row: &Pair<
-                    Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>,
-                    Leaf<'_, Timeslot>,
-                >,
-                 rc: &Leaf<'_, ResourceConstraint>| rc.entity.resource_type == "Subject",
-            ),
-        ))
-        .filter(|c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot, rc: &ResourceConstraint| {
-            c1.id < c2.id
-                && courses_share_division(&c1.all_division_ids, &c2.all_division_ids)
-                && share_reference_period(c1, c2, t1, t2, "DAY", None)
-                && courses_match_rc_divisions(c1, c2, rc)
-                && c1.subject_id == Some(rc.resource_id)
-                && c2.subject_id == rc.target_subject_b_id
-        })
-        .reward(HardMediumSoftScore::of_hard(1000))
-        .named("Subject Default Incompatible Same Day")
+    subject_rule_pairs!(
+        |rc: &ResourceConstraint| Some(rc.resource_id) == rc.target_subject_b_id,
+        |c: &Course| c.timeslot_idx.is_some() && c.subject_id.is_some(),
+        |c1: &Course, c2: &Course| c1.week_type() == c2.week_type() && c1.subject_id == c2.subject_id
+    )
+    .filter(|rc: &ResourceConstraint, c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot| {
+        c1.id < c2.id
+            && courses_share_division(&c1.all_division_ids, &c2.all_division_ids)
+            && share_reference_period(c1, c2, t1, t2, "DAY", None)
+            && courses_match_rc_divisions(c1, c2, rc)
+            && c1.subject_id == Some(rc.resource_id)
+            && c2.subject_id == rc.target_subject_b_id
+    })
+    .reward(HardMediumSoftScore::of_hard(1000))
+    .named("Subject Default Incompatible Same Day")
 }
 
 /// Une ligne de `rows` (groupe de `classroom_group_capacity` ci-dessous) — valeurs SCALAIRES
@@ -4051,209 +3447,142 @@ pub fn classroom_group_capacity() -> impl IncrementalConstraint<Schedule, HardMe
         .named("Classroom group capacity")
 }
 
-/// Miroir de `constraints.py::subject_group_course_order_group_before_or_after_mandatory` —
-/// 7 entités (`c1`/`c2`/`c3`/`rc`/`t1`/`t2`/`t3`), initialement cru impossible ("penta" plafonne à
-/// 5) jusqu'à la relecture du guide `docs/constraints.md` du dépôt `solverforge` (section
-/// "Arity") : **il n'y a PAS de plafond d'arité** — `Bi`/`Tri`/`Quad`/`Penta` ne sont que des
-/// "adaptateurs ergonomiques" à accesseurs écrits à la main ; au-delà, `Penta::join()` (PAS
-/// `BiConstraintStream::project()`, piste explorée et écartée au cycle précédent) continue la
-/// chaîne dans un `Chain` "arity-free" (`stream::chain_stream`) dont `.join()` imbrique autant de
-/// `JoinNode` que nécessaire. **Changement de forme des closures** passé ce point : `Chain::
-/// filter`/`penalize` ne prennent plus des arguments APLATIS (un par entité, comme `Bi`..`Penta`)
-/// mais la ROW ENTIÈRE déjà accumulée en UN seul paramètre (`Fn(&S, &O::View<'_>) -> _`,
-/// `FilterPredicate`/le type du poids l'exigent) — accès aux champs via `.left`/`.right.entity`,
-/// même logique que les clés `equal_on` déjà utilisées partout dans ce fichier pour les jointures
-/// au-delà de la première, juste étendue à TOUTE la ligne plutôt qu'à une seule clé. Stratégie
-/// adoptée ici : rester en closures APLATIES tant que l'arité le permet (`c1`→`c2`→`c3`→`rc` =
-/// Quad, où TOUT le filtrage qui ne dépend pas d'un `Timeslot` est fait — `rc.resource_id ==
-/// rc.target_subject_b_id`, `courses_match_rc_divisions` ×2, `group_course_order`, `is_optional`)
-/// avant d'entrer dans `t1`→`t2`→`t3` (Penta puis Chain), où le SEUL filtre restant
-/// (`is_not_chronologically_before` sur les 3 `Timeslot`, PAS besoin de `c1`/`c2`/`c3`/`rc` à ce
-/// stade) n'a besoin d'extraire que `t1`/`t2`/`t3` de la row — bien plus simple que de déplier les
-/// 7 entités d'un coup.
-pub fn subject_group_course_order_group_before_or_after_mandatory() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
-    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
-        .for_each(Schedule::courses())
-        .filter(|c: &Course| c.timeslot_idx.is_some() && !c.class_part_ids.is_empty())
-        .join((
-            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-            |c1: &Course, c2: &Course| c1.subject_id == c2.subject_id,
-        ))
-        .filter(|c1: &Course, c2: &Course| {
-            c1.id < c2.id && c2.timeslot_idx.is_some() && !c2.class_part_ids.is_empty()
-        })
-        .join((
-            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-            filtering_on(
-                |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>, c3: &Leaf<'_, Course>| {
-                    row.left.entity.subject_id == c3.entity.subject_id
+/// Règles d'ordre des cours de groupe à TROIS cours (`subject_group_course_order_group_before_or_
+/// after[_fortnight]_*`) : même principe que `subject_rule_pairs!` — partir des règles de matière
+/// `(A, A)` d'ordre `$order` et de caractère `$optional`, puis `c1`/`c2` deux cours de groupe placés de
+/// la matière (`c1.id < c2.id`), `c3` un cours en classe entière de la matière, enfin leurs trois
+/// créneaux. Ces règles formaient TOUS les triplets de cours d'une même matière avant de chercher la
+/// règle. `$timing` reçoit `(t1, t2, t3)` ; filtres identiques au Python.
+macro_rules! subject_group_triples {
+    ($order:expr, $optional:expr, $weight:expr, $name:expr, $timing:expr) => {
+        ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
+            .for_each(Schedule::resource_constraints())
+            .filter(|rc: &ResourceConstraint| {
+                rc.resource_type == "Subject"
+                    && Some(rc.resource_id) == rc.target_subject_b_id
+                    && rc.group_course_order == $order
+                    && rc.is_optional == $optional
+            })
+            .join((
+                ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
+                |rc: &ResourceConstraint, c1: &Course| {
+                    c1.subject_id == Some(rc.resource_id) && c1.timeslot_idx.is_some() && !c1.class_part_ids.is_empty()
                 },
-            ),
-        ))
-        .filter(|c1: &Course, c2: &Course, c3: &Course| {
-            c3.timeslot_idx.is_some() && c3.is_full_class && !c1.is_full_class && !c2.is_full_class
-        })
-        .join((
-            Schedule::resource_constraints(),
-            filtering_on(
-                |row: &Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Course>>,
-                 rc: &Leaf<'_, ResourceConstraint>| {
-                    rc.entity.resource_type == "Subject"
-                        && row.left.left.entity.subject_id == Some(rc.entity.resource_id)
-                },
-            ),
-        ))
-        .filter(|c1: &Course, c2: &Course, c3: &Course, rc: &ResourceConstraint| {
-            Some(rc.resource_id) == rc.target_subject_b_id
-                && courses_match_rc_divisions(c1, c3, rc)
-                && courses_match_rc_divisions(c2, c3, rc)
-                && rc.group_course_order == "GROUP_BEFORE_OR_AFTER"
-                && !rc.is_optional
-        })
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Course>>, Leaf<'_, ResourceConstraint>>| {
-                    row.left.left.left.entity.timeslot_idx
-                },
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<
-                    Pair<Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Course>>, Leaf<'_, ResourceConstraint>>,
-                    Leaf<'_, Timeslot>,
-                >| row.left.left.left.right.entity.timeslot_idx,
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<
+            ))
+            .join((
+                ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
+                filtering_on(
+                    |row: &Pair<Leaf<'_, ResourceConstraint>, Leaf<'_, Course>>, c2: &Leaf<'_, Course>| {
+                        let c1 = row.right.entity;
+                        c2.entity.subject_id == c1.subject_id
+                            && c1.id < c2.entity.id
+                            && c2.entity.timeslot_idx.is_some()
+                            && !c2.entity.class_part_ids.is_empty()
+                    },
+                ),
+            ))
+            .join((
+                ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
+                filtering_on(
+                    |row: &Pair<Pair<Leaf<'_, ResourceConstraint>, Leaf<'_, Course>>, Leaf<'_, Course>>,
+                     c3: &Leaf<'_, Course>| {
+                        row.left.right.entity.subject_id == c3.entity.subject_id
+                    },
+                ),
+            ))
+            .filter(|rc: &ResourceConstraint, c1: &Course, c2: &Course, c3: &Course| {
+                c3.timeslot_idx.is_some()
+                    && c3.is_full_class
+                    && !c1.is_full_class
+                    && !c2.is_full_class
+                    && courses_match_rc_divisions(c1, c3, rc)
+                    && courses_match_rc_divisions(c2, c3, rc)
+            })
+            .join((
+                Schedule::timeslots(),
+                equal_on(
+                    |row: &Pair<Pair<Pair<Leaf<'_, ResourceConstraint>, Leaf<'_, Course>>, Leaf<'_, Course>>, Leaf<'_, Course>>| {
+                        row.left.left.right.entity.timeslot_idx
+                    },
+                    |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
+                ),
+            ))
+            .join((
+                Schedule::timeslots(),
+                equal_on(
+                    |row: &Pair<
+                        Pair<Pair<Pair<Leaf<'_, ResourceConstraint>, Leaf<'_, Course>>, Leaf<'_, Course>>, Leaf<'_, Course>>,
+                        Leaf<'_, Timeslot>,
+                    >| row.left.left.right.entity.timeslot_idx,
+                    |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
+                ),
+            ))
+            .join((
+                Schedule::timeslots(),
+                equal_on(
+                    |row: &Pair<
+                        Pair<
+                            Pair<Pair<Pair<Leaf<'_, ResourceConstraint>, Leaf<'_, Course>>, Leaf<'_, Course>>, Leaf<'_, Course>>,
+                            Leaf<'_, Timeslot>,
+                        >,
+                        Leaf<'_, Timeslot>,
+                    >| row.left.left.right.entity.timeslot_idx,
+                    |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
+                ),
+            ))
+            .filter(|_schedule: &Schedule, row: &Pair<
+                Pair<
                     Pair<
-                        Pair<Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Course>>, Leaf<'_, ResourceConstraint>>,
+                        Pair<Pair<Pair<Leaf<'_, ResourceConstraint>, Leaf<'_, Course>>, Leaf<'_, Course>>, Leaf<'_, Course>>,
                         Leaf<'_, Timeslot>,
                     >,
                     Leaf<'_, Timeslot>,
-                >| row.left.left.left.right.entity.timeslot_idx,
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .filter(|_schedule: &Schedule, row: &Pair<
-            Pair<
-                Pair<
-                    Pair<Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Course>>, Leaf<'_, ResourceConstraint>>,
-                    Leaf<'_, Timeslot>,
                 >,
                 Leaf<'_, Timeslot>,
-            >,
-            Leaf<'_, Timeslot>,
-        >| {
-            let t1 = row.left.left.right.entity;
-            let t2 = row.left.right.entity;
-            let t3 = row.right.entity;
+            >| {
+                ($timing)(row.left.left.right.entity, row.left.right.entity, row.right.entity)
+            })
+            .penalize(|_schedule: &Schedule, _row: &_| $weight)
+            .named($name)
+    };
+}
+
+/// Miroir de `constraints.py::subject_group_course_order_group_before_or_after_mandatory` —
+/// 7 entités (`rc`/`c1`/`c2`/`c3`/`t1`/`t2`/`t3`, voir `subject_group_triples!`). Il n'y a PAS de
+/// plafond d'arité (guide `docs/constraints.md` du dépôt `solverforge`, section "Arity") :
+/// au-delà de `Penta`, `.join()` continue dans un `Chain` "arity-free" (`stream::chain_stream`).
+/// **Changement de forme des closures** passé ce point : `Chain::filter`/`penalize` reçoivent la
+/// ROW ENTIÈRE en un seul paramètre (`Fn(&S, &O::View<'_>) -> _`), lue via `.left`/`.right.entity`.
+/// D'où la stratégie : tout le filtrage qui ne dépend pas d'un `Timeslot` est fait en closures
+/// APLATIES tant que l'arité le permet (`rc`→`c1`→`c2`→`c3` = Quad), et le seul filtre restant
+/// (`is_not_chronologically_before` sur les 3 `Timeslot`) n'extrait que `t1`/`t2`/`t3` de la row.
+pub fn subject_group_course_order_group_before_or_after_mandatory() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    subject_group_triples!(
+        "GROUP_BEFORE_OR_AFTER",
+        false,
+        HardMediumSoftScore::of_hard(1000),
+        "Subject Group Course Order Group Before Or After Mandatory",
+        |t1: &Timeslot, t2: &Timeslot, t3: &Timeslot| {
             (!is_not_chronologically_before(t1, t3) && !is_not_chronologically_before(t3, t2))
                 || (!is_not_chronologically_before(t2, t3) && !is_not_chronologically_before(t3, t1))
-        })
-        .penalize(|_schedule: &Schedule, _row: &_| HardMediumSoftScore::of_hard(1000))
-        .named("Subject Group Course Order Group Before Or After Mandatory")
+        }
+    )
 }
 
 /// Miroir de `constraints.py::subject_group_course_order_group_before_or_after_optional` —
 /// identique à `subject_group_course_order_group_before_or_after_mandatory` sauf `rc.is_optional`
 /// et `ONE_MEDIUM`.
 pub fn subject_group_course_order_group_before_or_after_optional() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
-    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
-        .for_each(Schedule::courses())
-        .filter(|c: &Course| c.timeslot_idx.is_some() && !c.class_part_ids.is_empty())
-        .join((
-            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-            |c1: &Course, c2: &Course| c1.subject_id == c2.subject_id,
-        ))
-        .filter(|c1: &Course, c2: &Course| {
-            c1.id < c2.id && c2.timeslot_idx.is_some() && !c2.class_part_ids.is_empty()
-        })
-        .join((
-            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-            filtering_on(
-                |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>, c3: &Leaf<'_, Course>| {
-                    row.left.entity.subject_id == c3.entity.subject_id
-                },
-            ),
-        ))
-        .filter(|c1: &Course, c2: &Course, c3: &Course| {
-            c3.timeslot_idx.is_some() && c3.is_full_class && !c1.is_full_class && !c2.is_full_class
-        })
-        .join((
-            Schedule::resource_constraints(),
-            filtering_on(
-                |row: &Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Course>>,
-                 rc: &Leaf<'_, ResourceConstraint>| {
-                    rc.entity.resource_type == "Subject"
-                        && row.left.left.entity.subject_id == Some(rc.entity.resource_id)
-                },
-            ),
-        ))
-        .filter(|c1: &Course, c2: &Course, c3: &Course, rc: &ResourceConstraint| {
-            Some(rc.resource_id) == rc.target_subject_b_id
-                && courses_match_rc_divisions(c1, c3, rc)
-                && courses_match_rc_divisions(c2, c3, rc)
-                && rc.group_course_order == "GROUP_BEFORE_OR_AFTER"
-                && rc.is_optional
-        })
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Course>>, Leaf<'_, ResourceConstraint>>| {
-                    row.left.left.left.entity.timeslot_idx
-                },
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<
-                    Pair<Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Course>>, Leaf<'_, ResourceConstraint>>,
-                    Leaf<'_, Timeslot>,
-                >| row.left.left.left.right.entity.timeslot_idx,
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<
-                    Pair<
-                        Pair<Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Course>>, Leaf<'_, ResourceConstraint>>,
-                        Leaf<'_, Timeslot>,
-                    >,
-                    Leaf<'_, Timeslot>,
-                >| row.left.left.left.right.entity.timeslot_idx,
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .filter(|_schedule: &Schedule, row: &Pair<
-            Pair<
-                Pair<
-                    Pair<Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Course>>, Leaf<'_, ResourceConstraint>>,
-                    Leaf<'_, Timeslot>,
-                >,
-                Leaf<'_, Timeslot>,
-            >,
-            Leaf<'_, Timeslot>,
-        >| {
-            let t1 = row.left.left.right.entity;
-            let t2 = row.left.right.entity;
-            let t3 = row.right.entity;
+    subject_group_triples!(
+        "GROUP_BEFORE_OR_AFTER",
+        true,
+        HardMediumSoftScore::ONE_MEDIUM,
+        "Subject Group Course Order Group Before Or After Optional",
+        |t1: &Timeslot, t2: &Timeslot, t3: &Timeslot| {
             (!is_not_chronologically_before(t1, t3) && !is_not_chronologically_before(t3, t2))
                 || (!is_not_chronologically_before(t2, t3) && !is_not_chronologically_before(t3, t1))
-        })
-        .penalize(|_schedule: &Schedule, _row: &_| HardMediumSoftScore::ONE_MEDIUM)
-        .named("Subject Group Course Order Group Before Or After Optional")
+        }
+    )
 }
 
 /// Miroir de `constraints.py::subject_group_course_order_group_before_or_after_fortnight_
@@ -4262,188 +3591,32 @@ pub fn subject_group_course_order_group_before_or_after_optional() -> impl Incre
 /// "GROUP_BEFORE_OR_AFTER_FORTNIGHT"`, et les paires comparées dans la disjonction finale sont
 /// `(c1,c3)+(c2,c3)` / `(c3,c1)+(c3,c2)`, PAS `(c1,c3)+(c3,c2)` / `(c2,c3)+(c3,c1)`).
 pub fn subject_group_course_order_group_before_or_after_fortnight_mandatory() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
-    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
-        .for_each(Schedule::courses())
-        .filter(|c: &Course| c.timeslot_idx.is_some() && !c.class_part_ids.is_empty())
-        .join((
-            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-            |c1: &Course, c2: &Course| c1.subject_id == c2.subject_id,
-        ))
-        .filter(|c1: &Course, c2: &Course| {
-            c1.id < c2.id && c2.timeslot_idx.is_some() && !c2.class_part_ids.is_empty()
-        })
-        .join((
-            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-            filtering_on(
-                |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>, c3: &Leaf<'_, Course>| {
-                    row.left.entity.subject_id == c3.entity.subject_id
-                },
-            ),
-        ))
-        .filter(|c1: &Course, c2: &Course, c3: &Course| {
-            c3.timeslot_idx.is_some() && c3.is_full_class && !c1.is_full_class && !c2.is_full_class
-        })
-        .join((
-            Schedule::resource_constraints(),
-            filtering_on(
-                |row: &Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Course>>,
-                 rc: &Leaf<'_, ResourceConstraint>| {
-                    rc.entity.resource_type == "Subject"
-                        && row.left.left.entity.subject_id == Some(rc.entity.resource_id)
-                },
-            ),
-        ))
-        .filter(|c1: &Course, c2: &Course, c3: &Course, rc: &ResourceConstraint| {
-            Some(rc.resource_id) == rc.target_subject_b_id
-                && courses_match_rc_divisions(c1, c3, rc)
-                && courses_match_rc_divisions(c2, c3, rc)
-                && rc.group_course_order == "GROUP_BEFORE_OR_AFTER_FORTNIGHT"
-                && !rc.is_optional
-        })
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Course>>, Leaf<'_, ResourceConstraint>>| {
-                    row.left.left.left.entity.timeslot_idx
-                },
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<
-                    Pair<Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Course>>, Leaf<'_, ResourceConstraint>>,
-                    Leaf<'_, Timeslot>,
-                >| row.left.left.left.right.entity.timeslot_idx,
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<
-                    Pair<
-                        Pair<Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Course>>, Leaf<'_, ResourceConstraint>>,
-                        Leaf<'_, Timeslot>,
-                    >,
-                    Leaf<'_, Timeslot>,
-                >| row.left.left.left.right.entity.timeslot_idx,
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .filter(|_schedule: &Schedule, row: &Pair<
-            Pair<
-                Pair<
-                    Pair<Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Course>>, Leaf<'_, ResourceConstraint>>,
-                    Leaf<'_, Timeslot>,
-                >,
-                Leaf<'_, Timeslot>,
-            >,
-            Leaf<'_, Timeslot>,
-        >| {
-            let t1 = row.left.left.right.entity;
-            let t2 = row.left.right.entity;
-            let t3 = row.right.entity;
+    subject_group_triples!(
+        "GROUP_BEFORE_OR_AFTER_FORTNIGHT",
+        false,
+        HardMediumSoftScore::of_hard(1000),
+        "Subject Group Course Order Group Before Or After Fortnight Mandatory",
+        |t1: &Timeslot, t2: &Timeslot, t3: &Timeslot| {
             (!is_not_chronologically_before(t1, t3) && !is_not_chronologically_before(t2, t3))
                 || (!is_not_chronologically_before(t3, t1) && !is_not_chronologically_before(t3, t2))
-        })
-        .penalize(|_schedule: &Schedule, _row: &_| HardMediumSoftScore::of_hard(1000))
-        .named("Subject Group Course Order Group Before Or After Fortnight Mandatory")
+        }
+    )
 }
 
 /// Miroir de `constraints.py::subject_group_course_order_group_before_or_after_fortnight_
 /// optional` — identique à `subject_group_course_order_group_before_or_after_fortnight_mandatory`
 /// sauf `rc.is_optional` et `ONE_MEDIUM`.
 pub fn subject_group_course_order_group_before_or_after_fortnight_optional() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
-    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
-        .for_each(Schedule::courses())
-        .filter(|c: &Course| c.timeslot_idx.is_some() && !c.class_part_ids.is_empty())
-        .join((
-            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-            |c1: &Course, c2: &Course| c1.subject_id == c2.subject_id,
-        ))
-        .filter(|c1: &Course, c2: &Course| {
-            c1.id < c2.id && c2.timeslot_idx.is_some() && !c2.class_part_ids.is_empty()
-        })
-        .join((
-            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-            filtering_on(
-                |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>, c3: &Leaf<'_, Course>| {
-                    row.left.entity.subject_id == c3.entity.subject_id
-                },
-            ),
-        ))
-        .filter(|c1: &Course, c2: &Course, c3: &Course| {
-            c3.timeslot_idx.is_some() && c3.is_full_class && !c1.is_full_class && !c2.is_full_class
-        })
-        .join((
-            Schedule::resource_constraints(),
-            filtering_on(
-                |row: &Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Course>>,
-                 rc: &Leaf<'_, ResourceConstraint>| {
-                    rc.entity.resource_type == "Subject"
-                        && row.left.left.entity.subject_id == Some(rc.entity.resource_id)
-                },
-            ),
-        ))
-        .filter(|c1: &Course, c2: &Course, c3: &Course, rc: &ResourceConstraint| {
-            Some(rc.resource_id) == rc.target_subject_b_id
-                && courses_match_rc_divisions(c1, c3, rc)
-                && courses_match_rc_divisions(c2, c3, rc)
-                && rc.group_course_order == "GROUP_BEFORE_OR_AFTER_FORTNIGHT"
-                && rc.is_optional
-        })
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Course>>, Leaf<'_, ResourceConstraint>>| {
-                    row.left.left.left.entity.timeslot_idx
-                },
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<
-                    Pair<Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Course>>, Leaf<'_, ResourceConstraint>>,
-                    Leaf<'_, Timeslot>,
-                >| row.left.left.left.right.entity.timeslot_idx,
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<
-                    Pair<
-                        Pair<Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Course>>, Leaf<'_, ResourceConstraint>>,
-                        Leaf<'_, Timeslot>,
-                    >,
-                    Leaf<'_, Timeslot>,
-                >| row.left.left.left.right.entity.timeslot_idx,
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .filter(|_schedule: &Schedule, row: &Pair<
-            Pair<
-                Pair<
-                    Pair<Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Course>>, Leaf<'_, ResourceConstraint>>,
-                    Leaf<'_, Timeslot>,
-                >,
-                Leaf<'_, Timeslot>,
-            >,
-            Leaf<'_, Timeslot>,
-        >| {
-            let t1 = row.left.left.right.entity;
-            let t2 = row.left.right.entity;
-            let t3 = row.right.entity;
+    subject_group_triples!(
+        "GROUP_BEFORE_OR_AFTER_FORTNIGHT",
+        true,
+        HardMediumSoftScore::ONE_MEDIUM,
+        "Subject Group Course Order Group Before Or After Fortnight Optional",
+        |t1: &Timeslot, t2: &Timeslot, t3: &Timeslot| {
             (!is_not_chronologically_before(t1, t3) && !is_not_chronologically_before(t2, t3))
                 || (!is_not_chronologically_before(t3, t1) && !is_not_chronologically_before(t3, t2))
-        })
-        .penalize(|_schedule: &Schedule, _row: &_| HardMediumSoftScore::ONE_MEDIUM)
-        .named("Subject Group Course Order Group Before Or After Fortnight Optional")
+        }
+    )
 }
 // --- Règles saisissables longtemps ignorées par les deux moteurs (tests :
 // backend/tests/test_unenforced_constraints.py). Miroirs de `constraints.py` : une ligne
@@ -4601,102 +3774,46 @@ pub fn teacher_min_free_half_days_per_week() -> impl IncrementalConstraint<Sched
 /// `subject_incompatible_two_consecutive_days_*` : violée dès que l'écart d'index de demi-journée
 /// (`half_day_index`) entre un cours de A et un cours de B de la même classe est ≤ au minimum.
 pub fn subject_min_free_half_days_between_mandatory() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
-    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
-        .for_each(Schedule::courses())
-        .filter(|c: &Course| c.timeslot_idx.is_some())
-        .join((
-            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-            |c1: &Course, c2: &Course| c1.week_type() == c2.week_type(),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>| row.left.entity.timeslot_idx,
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>| {
-                    row.left.right.entity.timeslot_idx
-                },
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::resource_constraints(),
-            filtering_on(
-                |_row: &Pair<
-                    Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>,
-                    Leaf<'_, Timeslot>,
-                >,
-                 rc: &Leaf<'_, ResourceConstraint>| rc.entity.resource_type == "Subject",
-            ),
-        ))
-        .filter(|c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot, rc: &ResourceConstraint| {
-            c1.id < c2.id
-                && !rc.is_optional
-                && rc
-                    .min_free_half_days_between
-                    .is_some_and(|min_free| (half_day_index(t1) - half_day_index(t2)).abs() <= min_free)
-                && courses_match_rc_divisions(c1, c2, rc)
-                && ((c1.subject_id == Some(rc.resource_id) && c2.subject_id == rc.target_subject_b_id)
-                    || (c2.subject_id == Some(rc.resource_id) && c1.subject_id == rc.target_subject_b_id))
-        })
-        .penalize(HardMediumSoftScore::of_hard(1000))
-        .named("Subject Min Free Half Days Between Mandatory")
+    subject_rule_pairs!(
+        |rc: &ResourceConstraint| rc.min_free_half_days_between.is_some() && !rc.is_optional,
+        |c: &Course| c.timeslot_idx.is_some(),
+        |c1: &Course, c2: &Course| c1.week_type() == c2.week_type()
+    )
+    .filter(|rc: &ResourceConstraint, c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot| {
+        c1.id < c2.id
+            && !rc.is_optional
+            && rc
+                .min_free_half_days_between
+                .is_some_and(|min_free| (half_day_index(t1) - half_day_index(t2)).abs() <= min_free)
+            && courses_match_rc_divisions(c1, c2, rc)
+            && ((c1.subject_id == Some(rc.resource_id) && c2.subject_id == rc.target_subject_b_id)
+                || (c2.subject_id == Some(rc.resource_id) && c1.subject_id == rc.target_subject_b_id))
+    })
+    .penalize(HardMediumSoftScore::of_hard(1000))
+    .named("Subject Min Free Half Days Between Mandatory")
 }
 
 /// Miroir de `constraints.py::subject_min_free_half_days_between_optional` — squelette de
 /// `subject_incompatible_two_consecutive_days_*` : violée dès que l'écart d'index de demi-journée
 /// (`half_day_index`) entre un cours de A et un cours de B de la même classe est ≤ au minimum.
 pub fn subject_min_free_half_days_between_optional() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
-    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
-        .for_each(Schedule::courses())
-        .filter(|c: &Course| c.timeslot_idx.is_some())
-        .join((
-            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-            |c1: &Course, c2: &Course| c1.week_type() == c2.week_type(),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>| row.left.entity.timeslot_idx,
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::timeslots(),
-            equal_on(
-                |row: &Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>| {
-                    row.left.right.entity.timeslot_idx
-                },
-                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
-            ),
-        ))
-        .join((
-            Schedule::resource_constraints(),
-            filtering_on(
-                |_row: &Pair<
-                    Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>,
-                    Leaf<'_, Timeslot>,
-                >,
-                 rc: &Leaf<'_, ResourceConstraint>| rc.entity.resource_type == "Subject",
-            ),
-        ))
-        .filter(|c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot, rc: &ResourceConstraint| {
-            c1.id < c2.id
-                && rc.is_optional
-                && rc
-                    .min_free_half_days_between
-                    .is_some_and(|min_free| (half_day_index(t1) - half_day_index(t2)).abs() <= min_free)
-                && courses_match_rc_divisions(c1, c2, rc)
-                && ((c1.subject_id == Some(rc.resource_id) && c2.subject_id == rc.target_subject_b_id)
-                    || (c2.subject_id == Some(rc.resource_id) && c1.subject_id == rc.target_subject_b_id))
-        })
-        .penalize(HardMediumSoftScore::ONE_MEDIUM)
-        .named("Subject Min Free Half Days Between Optional")
+    subject_rule_pairs!(
+        |rc: &ResourceConstraint| rc.min_free_half_days_between.is_some() && rc.is_optional,
+        |c: &Course| c.timeslot_idx.is_some(),
+        |c1: &Course, c2: &Course| c1.week_type() == c2.week_type()
+    )
+    .filter(|rc: &ResourceConstraint, c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot| {
+        c1.id < c2.id
+            && rc.is_optional
+            && rc
+                .min_free_half_days_between
+                .is_some_and(|min_free| (half_day_index(t1) - half_day_index(t2)).abs() <= min_free)
+            && courses_match_rc_divisions(c1, c2, rc)
+            && ((c1.subject_id == Some(rc.resource_id) && c2.subject_id == rc.target_subject_b_id)
+                || (c2.subject_id == Some(rc.resource_id) && c1.subject_id == rc.target_subject_b_id))
+    })
+    .penalize(HardMediumSoftScore::ONE_MEDIUM)
+    .named("Subject Min Free Half Days Between Optional")
 }
 
 /// Miroir de `constraints.py::subject_max_hours_per_day_mandatory` (via `_subject_max_hours`) :

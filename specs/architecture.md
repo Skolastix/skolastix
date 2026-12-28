@@ -6223,12 +6223,91 @@ une première solution faisable — n'a pas pu trancher : un seul jeu en atteint
 46 s avec tri, 53 s sans). Le score des objectifs ne se compare pas d'une variante à l'autre : plus
 de cours placés, c'est aussi plus de pénalités de trous.
 
-**Constat ouvert, plus important que l'ordre : la construction de SolverForge ralentit très fort
-avec la taille du problème.** Sur le jeu moyen (252 cours), elle ne se termine ni en 30 ni en 90 s
-— le score ne bouge qu'au départ et à la limite de temps, la meilleure solution n'étant mise à jour
-qu'en fin de phase de construction — alors que le jeu de démonstration (50 cours) se construit en
-quelques centièmes de seconde. Hypothèse non vérifiée : une ou plusieurs contraintes recalculées en
-entier à chaque essai de créneau au lieu d'être incrémentales. Voir `roadmap.md`.
+### L. Lenteur de la construction : les règles de matière partaient des cours (2026-12-28)
+
+**Le symptôme** (constaté au lot 3, § K) : la construction de SolverForge ralentissait très fort
+avec la taille du problème — 15 à 76 s pour 126 cours, pas terminée en 300 s pour 252 cours —
+alors que le jeu de démonstration (50 cours) se construit en quelques centièmes de seconde.
+
+**La cause.** 23 règles de matière (`subject_*` : incompatibles la même demi-journée, le même jour
+ou deux jours de suite, pas consécutives, ordre dans la semaine, écart maximal, demi-journées
+libres entre deux matières, ordre des cours de groupe, annulation de la règle par défaut « pas deux
+fois le même jour ») formaient d'abord **toutes les paires de cours de même semaine** (ou de même
+matière) — **tous les triplets** de cours d'une matière pour les quatre règles d'ordre des cours de
+groupe « avant ou après » —, résolvaient leurs créneaux, et ne cherchaient qu'à la fin une règle de
+matière correspondante, **même quand aucune n'est saisie**. Chaque créneau essayé pour un cours
+créait ou supprimait ainsi des dizaines de lignes intermédiaires par règle. Les deux moteurs avaient
+ce défaut ; Timefold l'atténuait un peu en indexant la paire sur la semaine.
+
+**Comment on l'a trouvée.** Le profil `perf` (module compilé avec ses symboles) montrait presque
+tout le temps dans la machinerie de jointure de `solverforge-scoring` (stockage des lignes, index),
+mais l'attribution à une règle n'était pas fiable : le compilateur fusionne le code générique
+identique, et `perf` ne sait pas remonter les chaînes d'appel avec des noms Rust aussi longs.
+Une première piste — les règles de conflit deux à deux sans index sur le jour — n'a presque rien
+changé (voir plus bas). La preuve est venue d'une mesure directe : sans ces 23 règles, 126 cours se
+construisent en 0,3 s et 252 cours en 1 s.
+
+**Le correctif : partir des règles, pas des cours** — dans les deux moteurs, motif déjà employé par
+les règles entre cours (`course_to_course_*`) :
+- Rust : macros `subject_rule_pairs!` (19 règles à deux cours) et `subject_group_triples!` (4 règles
+  à trois cours), `constraints.rs` ; Timefold : `_subject_rule_courses`, `constraints.py`.
+- Le flux part des lignes `ResourceConstraint` de type `"Subject"` qui ont le drapeau de la règle
+  (et le bon caractère obligatoire ou facultatif), puis ne joint que les cours de leurs matières A ou
+  B (`course_in_subject_rule`), puis l'autre cours, puis les créneaux.
+- Les filtres finaux sont **inchangés** (anti-doublon `c1.id < c2.id` ou `!=` compris) : tout cours
+  qu'une de ces règles compte porte la matière A ou B, donc les correspondances sont exactement les
+  mêmes. Tests de parité des deux moteurs (`*_matches_rust_port`) au vert.
+- Sans règle de matière, ces règles ne coûtent plus rien ; avec des règles, le coût se limite aux
+  cours des matières visées. La règle par défaut « pas deux fois la même matière le même jour »
+  (`subject_default_incompatible_same_day`, sans ligne de règle) garde sa forme : elle s'applique
+  à toutes les matières.
+
+**Au passage, index sur le jour des règles deux à deux** (`PlacedCourse`, `placed_courses!`,
+`constraints.rs`) : les conflits de ressources (enseignant, personnel, élève détaché, classe, salle)
+et les trois règles « cours consécutifs » comparaient chaque cours à tous les autres, non placés
+compris, par une auto-jointure sans index. Ils projettent maintenant chaque cours placé en une
+ligne qui porte son jour, puis apparient les lignes par jour (`.join(equal(...))` sur le flux
+projeté), comme le `Joiners.equal(day_of_week)` de Timefold ; même score, gain propre faible.
+
+**Contrôles.** Score incrémental comparé au recalcul complet sur 480 créneaux (carte de chaleur, qui
+utilise le même `ScoreDirector` que la recherche locale) : aucun écart.
+
+**Mesures** (2026-12-28, jeux du § K, tous les cours retirés, 180 s par calcul ; « construction » :
+fin de la phase de construction, où chaque cours a été **essayé** — le moteur peut en laisser un
+sans créneau si tous ses créneaux créeraient un conflit ; score final « dur / objectifs », un cours
+non placé = -1 dur, un conflit = -1000, objectifs = surtout -1 par minute de trou hebdomadaire des
+classes et des enseignants, +1 par paire de cours bout à bout) :
+
+| Jeu | Timefold avant | Timefold après | SolverForge avant | SolverForge après |
+|---|---|---|---|---|
+| petit 1 (126 cours), construction | 82 s | 32 s | 15 à 29 s | **0,4 s** |
+| petit 2 (126 cours), construction | 69 s | 34 s | 18 à 76 s | **0,6 s** |
+| moyen 1 (252 cours), construction | non finie (231 cours placés) | 76 s | non finie | **1,0 s** |
+| moyen 2 (252 cours), construction | non finie (235 cours placés) | 81 s | non finie | **1,0 s** |
+| petit 1, score à 180 s | 0 / -738 | 0 / -714 | 0 / -2486 | 0 / -2486 |
+| petit 2, score à 180 s | -1 / -437 | -1 / -437 | -1 / -1883 | -1 / -1883 |
+| moyen 1, score à 180 s | -2020 / -1391 | **0 / -1144** | -10 / -3238 | -3 / -3649 |
+| moyen 2, score à 180 s | -1017 / -772 | -2 / -927 | -10 / -2868 | -2 / -3460 |
+
+Timefold évalue 2,5 fois plus de coups par seconde (environ 125 → 320 sur 126 cours, 105 → 260 sur
+252 cours).
+
+**Nouveau constat ouvert : la recherche locale de SolverForge n'améliore rien.** Sur ces jeux, le
+score final de SolverForge est exactement celui de sa construction : 0 / -2486 sur le petit 1, que
+le calcul dure 30 ou 180 s, avec ou sans arrêt « sans amélioration ». Pourtant, sur cette
+solution, 30 cours sur 126 gagneraient à être déplacés seuls (jusqu'à 243 points d'objectifs,
+d'après la carte de chaleur). Timefold, qui garde le meilleur créneau à la construction (§ K) et
+dont la recherche locale progresse, finit trois fois meilleur sur les objectifs. Le calcul
+incrémental étant juste (contrôle ci-dessus), la piste est la recherche locale de SolverForge
+elle-même : sélecteurs de coups, acceptation, ou phases réellement exécutées. Voir `roadmap.md`.
+
+Conséquence directe sur le menu **« Optimisation »** (`optimize_pipeline_solver.py`, recherche
+locale seule depuis l'emploi du temps en place) : sur le petit 1 placé (0 / -2486), SolverForge
+s'arrête au bout des 30 s « sans amélioration » sans avoir rien changé, quand Timefold descend à
+0 / -2229 en 60 s. Le « Placement automatique » (arrêt à la 1re solution faisable) en souffre
+aussi, de deux façons : la solution rendue a la qualité de la construction `FirstFit` (trois fois
+plus de trous que celle de Timefold), et un cours laissé non placé par la construction n'est jamais
+rattrapé — le calcul tourne alors jusqu'au plafond de 300 s pour rien (moyen 1 : 3 cours).
 
 ## 27. Déploiement et Exploitation
 
