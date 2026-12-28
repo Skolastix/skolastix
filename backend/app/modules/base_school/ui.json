@@ -207,6 +207,20 @@
                               ]
                             },
                             {
+                              "id": "group_photo",
+                              "type": "group",
+                              "string": "Photo",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "photo"
+                                },
+                                {
+                                  "key": "photo_diffusion_authorized"
+                                }
+                              ]
+                            },
+                            {
                               "id": "group_compte",
                               "type": "group",
                               "string": "Compte et documents",
@@ -1677,6 +1691,20 @@
                                 {
                                   "key": "gender",
                                   "readOnly": false
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_photo",
+                              "type": "group",
+                              "string": "Photo",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "photo"
+                                },
+                                {
+                                  "key": "photo_diffusion_authorized"
                                 }
                               ]
                             },

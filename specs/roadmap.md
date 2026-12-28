@@ -199,16 +199,16 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
   - infobulle : détail en clair des règles moyennes (trou de 2 h le mardi…), pas seulement des
     conflits de ressource.
 
-- Widgets relationnels : options d'Odoo qui nous manquent
+- Widgets relationnels : options d'Odoo qui manquent encore
   ([archive/proposition_widgets_relationnels.md](archive/proposition_widgets_relationnels.md) § 3.7 ;
   livré le 2026-12-28 : règle unique de choix du widget, one2many en liste intégrée, colonnes
-  unifiées, poignée — `architecture.md` § 31.E) :
-  - `domain` d'un champ relationnel, y compris selon les valeurs de la fiche (ex. la colonne
-    Dispositif d'« Emploi du temps aménagé » propose les projets de tous les élèves) ;
-  - `context` avec valeurs par défaut à la création (`default_…`) ;
-  - ensuite, au besoin : `default_order`, `decoration-*`, `many2many_checkboxes`, `create_text`,
-    ajout / suppression selon l'enregistrement, moyenne en pied de colonne, `many2one_avatar`,
-    `statusbar`, mode `kanban` d'un x2many.
+  unifiées, poignée, puis `domain`, `context`, `default_order`, `decoration-*`,
+  `many2many_checkboxes`, `create_text`, ajout / édition / suppression conditionnels, moyenne en
+  pied de colonne, `many2one_avatar`, radio sur un many2one — `architecture.md` § 31.E) :
+  - `statusbar` (many2one en barre d'étapes), si les étapes de la pré-rentrée deviennent un modèle ;
+  - mode `kanban` d'un x2many (les responsables en cartes) ;
+  - plusieurs boutons d'ajout (`<control>`), sans besoin identifié ;
+  - `default_order` d'un `many2many` (l'ordre affiché y est celui de la table d'association).
 
 ### 11. Gestion des gros volumes d'établissements
 - Migration vers PostgreSQL

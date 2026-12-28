@@ -34,14 +34,18 @@
 // cache la plupart. Mêmes options que la liste (`field.options`, {value, label}), plus une aide
 // facultative par option (`help`), affichée en clair sous son libellé.
 import { computed, useId } from 'vue';
+import { filterOptionsByDomain, resolveDomain } from '../../utils/fieldExpressions';
 
-interface RadioOption { value: any; label: string; help?: string }
+interface RadioOption { value: any; label: string; help?: string; rawData?: any }
 
 const props = defineProps<{
   modelValue?: any;
-  field?: { options?: RadioOption[] };
+  field?: { options?: RadioOption[]; domain?: any; relationParent?: any };
   widgetParams?: any;
   disabled?: boolean;
+  // Fiche qui porte le champ : un many2one en boutons radio y lit son `domain` (comme le widget
+  // many2one, utils/fieldExpressions.ts).
+  parentRecord?: any;
   // Contrat d'accessibilité commun aux widgets de formulaire (architecture.md § 31).
   inputId?: string;
   labelId?: string;
@@ -56,7 +60,15 @@ const emit = defineEmits<{
 
 // Un nom propre au groupe : deux formulaires ouverts ne partagent pas leurs boutons.
 const name = `radio-${useId()}`;
-const options = computed<RadioOption[]>(() => props.field?.options || []);
+// Choix fixes du champ, ou enregistrements d'un many2one (options déjà chargées par la fiche),
+// limités par son `domain` ; la valeur choisie reste proposée même hors domaine.
+const options = computed<RadioOption[]>(() => {
+  const all = props.field?.options || [];
+  const domain = resolveDomain(props.widgetParams?.domain ?? props.field?.domain, { model: props.parentRecord, parent: props.field?.relationParent });
+  if (!domain) return all;
+  const kept = new Set(filterOptionsByDomain(all, domain).map((o) => String(o.value)));
+  return all.filter((o) => kept.has(String(o.value)) || o.value === props.modelValue);
+});
 </script>
 
 <style scoped>

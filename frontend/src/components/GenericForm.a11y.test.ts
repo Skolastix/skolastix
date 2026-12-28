@@ -32,6 +32,18 @@ describe('GenericForm — accessibilité des champs', () => {
     w.unmount();
   });
 
+  it('relie aussi le libellé d\'un many2one (widget du registre, composant fonctionnel)', () => {
+    const w = monter(
+      [{ key: 'tutor_id', label: 'Tuteur', type: 'select', resource: 'teachers', widget: 'many2one_avatar', options: [{ value: 1, label: 'Prof A' }] }],
+      { id: 1, tutor_id: 1 },
+    );
+    const label = w.find('label.form-label');
+    const input = w.find('input.searchable-select-input');
+    expect(input.exists()).toBe(true);
+    expect(label.attributes('for')).toBe(input.attributes('id'));
+    w.unmount();
+  });
+
   it('affiche l\'erreur sous le champ, la relie et y envoie le focus', async () => {
     const w = monter([{ key: 'nom', label: 'Nom', type: 'text', required: true }], { id: 1, nom: '' });
     await w.find('form').trigger('submit');

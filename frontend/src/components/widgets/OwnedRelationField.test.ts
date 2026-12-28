@@ -51,6 +51,14 @@ describe('OwnedRelationField — étiquettes et fenêtre de liste', () => {
     expect(config.columns.age.visibleByDefault).toBe(false);
   });
 
+  it('passe aussi les options de sous-liste à la fenêtre (texte d\'ajout, droits conditionnels)', async () => {
+    const w = await monter({ widgetParams: { createText: 'Ajouter un élève', edit: false } });
+    await w.find('button.btn-edit-related').trigger('click');
+    expect(w.findComponent({ name: 'GenericListModal' }).props('listConfig')).toEqual({
+      addLabel: 'Ajouter un élève', editableInline: false, disableEditModal: true,
+    });
+  });
+
   it('garde le listConfig déclaré sans colonnes', async () => {
     const w = await monter({ widgetParams: { listConfig: { disableAdd: true } } });
     await w.find('button.btn-edit-related').trigger('click');
@@ -199,6 +207,47 @@ describe('OwnedRelationField — widget « one2many » (liste éditable dans la 
     await flushPromises();
     const emis = w.emitted('update:modelValue')!;
     expect(emis[emis.length - 1][0]).toEqual([{ id: 4, last_name: 'Martin-Durand' }]);
+  });
+
+  it("applique les options de sous-liste d'Odoo à la liste intégrée", async () => {
+    const w = await monterListe({
+      parentRecord: { id: 9, closed: true },
+      modelValue: [{ id: 1, last_name: 'Bernard' }, { id: 2, last_name: 'Martin' }],
+      widgetParams: {
+        createText: 'Ajouter un élève',
+        create: '!model.closed',
+        delete: false,
+        edit: 'model.closed',
+        decorations: { muted: 'parent.closed' },
+        defaultOrder: 'last_name desc',
+        columns: [{ key: 'last_name' }, { key: 'is_boarder', aggregator: 'avg' }],
+      },
+    });
+    const liste = w.findComponent({ name: 'ListPreviewField' });
+    const { listConfig, columns } = liste.props('widgetParams');
+    expect(listConfig).toMatchObject({
+      addLabel: 'Ajouter un élève', disableAdd: true, disableDelete: true,
+      decorations: { muted: 'parent.closed' }, decorationParent: { id: 9, closed: true }, showColumnTotals: true,
+    });
+    expect(listConfig.editableInline).toBe(true);
+    // L'ordre est appliqué au chargement du brouillon, pas à chaque ajout.
+    expect(listConfig.defaultOrder).toBeUndefined();
+    expect(liste.props('modelValue').map((r: any) => r.last_name)).toEqual(['Martin', 'Bernard']);
+    // Chaque colonne connaît la fiche (`parent` du domaine d'une cellule) ; sans agrégat, pas de total.
+    expect(columns.every((c: any) => c.relationParent?.id === 9)).toBe(true);
+    expect(columns.find((c: any) => c.key === 'last_name').hideTotal).toBe(true);
+  });
+
+  it('préremplit une ligne ajoutée avec le contexte (default_…) évalué sur la fiche', async () => {
+    const w = await monterListe({
+      parentRecord: { id: 9, last_name: 'Bernard' },
+      widgetParams: { context: { default_last_name: { expr: 'model.last_name' } } },
+    });
+    const liste = w.findComponent({ name: 'ListPreviewField' });
+    liste.vm.$emit('update:modelValue', [...liste.props('modelValue'), { id: 2, last_name: null, is_boarder: null }]);
+    await flushPromises();
+    const emis = w.emitted('update:modelValue')!;
+    expect((emis[emis.length - 1][0] as any[])[1].last_name).toBe('Bernard');
   });
 
   it('transmet la lecture seule à la liste intégrée', async () => {

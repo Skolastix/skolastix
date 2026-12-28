@@ -35,6 +35,12 @@ export interface RelationConfig {
   params?: RelationWidgetParams;
   /** Libellé du champ : titre de la fenêtre « Rechercher plus… ». */
   label?: string;
+  /** Valeurs d'une création (« Créer « xxx » », « Créer et modifier… ») : le `context` d'Odoo
+   *  (`default_<champ>`), déjà résolu pour la fiche (utils/fieldExpressions.ts::contextDefaults). */
+  defaults?: Record<string, any>;
+  /** Enregistrements permis par le `domain` du champ : « Rechercher plus… » n'en montre pas
+   *  d'autres. Absent : pas de domaine. */
+  allowedIds?: any[];
 }
 
 export interface RelationOption {
@@ -121,7 +127,7 @@ export function useRelationAutocomplete(relation: () => RelationConfig | undefin
     const field = quickCreateField.value;
     if (!resource || !field) return null;
     try {
-      const created = await createGenericItem(resource, { [field]: label.trim() });
+      const created = await createGenericItem(resource, { ...(relation()?.defaults || {}), [field]: label.trim() });
       const option = { value: created.id, label: created.display_name || label.trim(), rawData: created };
       knownLabels.value = { ...knownLabels.value, [String(option.value)]: option.label };
       notifyMutated(resource);
@@ -144,7 +150,10 @@ export function useRelationAutocomplete(relation: () => RelationConfig | undefin
     const resource = relation()?.resource;
     const appHost = host();
     if (!resource || !appHost) return null;
-    const defaults = prefillField.value && label.trim() ? { [prefillField.value]: label.trim() } : {};
+    const defaults = {
+      ...(relation()?.defaults || {}),
+      ...(prefillField.value && label.trim() ? { [prefillField.value]: label.trim() } : {}),
+    };
     const created = await appHost.openRecordForm(resource, { defaults });
     if (!created?.id) return null;
     const option = { value: created.id, label: created.display_name || created.name || String(created.id), rawData: created };

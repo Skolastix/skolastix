@@ -2728,3 +2728,11 @@ msgstr "Unknown staff member"
 
 #~ msgid "Jaune"
 #~ msgstr "Yellow"
+
+#: src/components/widgets/Many2ManyCheckboxes.vue
+msgid "Aucun choix possible."
+msgstr "No choice available."
+
+#: src/components/GenericList.vue
+msgid "Moyenne"
+msgstr "Average"

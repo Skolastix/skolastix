@@ -2365,3 +2365,15 @@ msgstr "Expected headcount"
 msgid "Durée hebdomadaire"
 msgstr "Weekly duration"
 
+
+#: backend/app/modules/base_school/models/student.py
+msgid "Ajouter un vœu"
+msgstr "Add a choice"
+
+#: backend/app/modules/base_school/models/student.py
+msgid "Ajouter un projet"
+msgstr "Add a project"
+
+#: backend/app/modules/base_school/models/student.py
+msgid "Ajouter un responsable"
+msgstr "Add a guardian"

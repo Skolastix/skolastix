@@ -4,7 +4,7 @@
        GenericList.vue). aria-selected restitue la sélection, que la couleur seule ne dit pas. -->
   <tr
     class="body-tr"
-    :class="{ 'selected-row': ctx.isRowSelected(item.id) }"
+    :class="[{ 'selected-row': ctx.isRowSelected(item.id) }, ctx.rowDecorations(item)]"
     :tabindex="ctx.rowTabIndex(item.id)"
     :aria-selected="ctx.isRowSelected(item.id) ? 'true' : 'false'"
     @click="ctx.onRowClick(item, $event)"
@@ -304,7 +304,7 @@ const ctx = inject(GENERIC_LIST_ROW_CONTEXT)!;
 const isDraft = computed(() => isDraftRecord(props.item));
 
 // Ce qu'une cellule ajoute au contrat commun d'un widget du registre, selon le widget résolu :
-// - many2one / many2many_tags : rendu compact (`inline`), caractère obligatoire, et la relation
+// - many2one (et many2one_avatar) / many2many_tags : rendu compact (`inline`), caractère obligatoire, et la relation
 //   (« Rechercher plus… », création, ouverture de la fiche liée — architecture.md § 31.E) titrée
 //   par le libellé de la colonne ;
 // - one2many_tags : la popin enregistre chaque changement aussitôt (`liveSync`, la ligne existe
@@ -312,7 +312,7 @@ const isDraft = computed(() => isDraftRecord(props.item));
 function cellWidgetProps(col: { key: string; label: string }): Record<string, any> {
   const field = ctx.getFieldDef(col.key);
   const name = ctx.getWidgetName(col.key);
-  if (name === 'many2one' || name === 'many2many_tags') {
+  if (name === 'many2one' || name === 'many2one_avatar' || name === 'many2many_tags') {
     return {
       inline: true,
       required: ctx.isColumnRequired(col.key),
@@ -332,6 +332,23 @@ const treeMeta = computed(() => (ctx.isTreeMode() ? ctx.treeMetaFor(props.item.i
 </script>
 
 <style scoped>
+/* Décorations de ligne (ListConfig.decorations, `decoration-*` d'Odoo) : couleur du texte, gras,
+   italique. Les champs d'une cellule en héritent ; la couleur ne porte jamais seule le sens
+   (la donnée qui la déclenche reste affichée dans sa colonne). */
+.body-tr.decoration-muted :deep(td),
+.body-tr.decoration-muted :deep(input),
+.body-tr.decoration-muted :deep(.disabled-text) { color: var(--color-text-muted); }
+.body-tr.decoration-danger :deep(td),
+.body-tr.decoration-danger :deep(.disabled-text) { color: var(--color-danger); }
+.body-tr.decoration-warning :deep(td),
+.body-tr.decoration-warning :deep(.disabled-text) { color: var(--color-warning); }
+.body-tr.decoration-success :deep(td),
+.body-tr.decoration-success :deep(.disabled-text) { color: var(--color-success); }
+.body-tr.decoration-info :deep(td),
+.body-tr.decoration-info :deep(.disabled-text) { color: var(--color-info); }
+.body-tr.decoration-bf :deep(td) { font-weight: 600; }
+.body-tr.decoration-it :deep(td) { font-style: italic; }
+
 /* Repris tel quel de GenericList.vue (voir ses commentaires "déplacée dans GenericListRow.vue") —
    ce composant rendait auparavant ces éléments directement dans GenericList.vue ; un style scoped
    Vue ne s'applique qu'aux éléments du template du composant qui le déclare, jamais à ceux rendus

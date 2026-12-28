@@ -68,6 +68,15 @@ class TestCatalogue:
     def test_private_binary_and_technical_columns_are_left_out(self, db):
         names = {f.name for f in model_fields(Teacher)}
         assert "photo" not in names and "id" not in names
+        # Même photo que l'enseignant sur l'élève et le personnel (widget many2one_avatar) : jamais
+        # exportée, jamais copiée avec la fiche.
+        from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
+        from backend.app.modules.base_school.models.student import Student
+        for model in (Student, NonTeachingStaff):
+            assert "photo" not in {f.name for f in model_fields(model)}
+            info = model.__table__.c.photo.info
+            assert info["type"] == "binary" and info["widget"] == "image" and info["copy"] is False
+            assert model.__table__.c.photo_diffusion_authorized.server_default is not None
         assert not any(f.name == "password_hash" for f in model_fields(__import__(
             "backend.app.core.models.user", fromlist=["UserIdentityProvider"]).UserIdentityProvider))
 

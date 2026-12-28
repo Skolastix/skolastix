@@ -43,6 +43,8 @@ DISPLAY_KEYS = frozenset({
     "summary", "unitLabel",
     # Rubrique d'un champ dans une fiche générée (SingleRecordForm, page de réglages).
     "formGroup",
+    # Texte du bouton d'ajout d'une liste intégrée (`create_text` d'Odoo, widgetParams.createText).
+    "createText",
 })
 
 

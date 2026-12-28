@@ -1,7 +1,8 @@
 # Widgets des champs relationnels : un seul mécanisme, comme Odoo — proposition
 
-*Statut : **terminée le 28 décembre 2026, archivée** (lots 1 à 5 livrés ; le lot 6, options
-d'Odoo du § 3.7, part dans `roadmap.md`, § 10). Conclusions durables : `architecture.md` § 31.E,
+*Statut : **terminée le 28 décembre 2026, archivée** (lots 1 à 5 livrés ; lot 6, options
+d'Odoo du § 3.7, livré le même jour sauf `statusbar`, mode `kanban` et `<control>`, restés dans
+`roadmap.md`, § 10). Conclusions durables : `architecture.md` § 31.E,
 « Choix du widget d'un champ relationnel ». Proposition du 28 décembre 2026. Elle porte sur les widgets des champs
 many2one, many2many et one2many des fiches (`GenericForm.vue`, `FormLayoutGrid`) et des cellules de
 liste (`GenericListRow.vue`). Les maquettes sont dans [widgets_relationnels/](widgets_relationnels/) :

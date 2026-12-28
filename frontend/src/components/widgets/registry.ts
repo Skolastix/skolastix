@@ -30,7 +30,9 @@ import RadioGroupField from './RadioGroupField.vue';
 import OwnedRelationField from './OwnedRelationField.vue';
 import SearchableSelect from '../SearchableSelect.vue';
 import SearchableMultiSelect from '../SearchableMultiSelect.vue';
+import Many2ManyCheckboxes from './Many2ManyCheckboxes.vue';
 import { getModuleWidget } from '../../modules/registry';
+import { contextDefaults, filterOptionsByDomain, resolveDomain } from '../../utils/fieldExpressions';
 import { h, type Component, type FunctionalComponent } from 'vue';
 
 export type WidgetContext = 'list' | 'form';
@@ -62,23 +64,45 @@ const RELATIONAL_DEFAULTS: Record<string, Record<WidgetContext, string>> = {
 // dynamicSource, placeholder, required, inline, ariaLabel, commit…) est passé tel quel par
 // l'appelant (FormLayoutGrid, GenericListRow). La relation (« Rechercher plus… », création,
 // ouverture de la fiche liée) vient du champ, sauf si l'appelant en donne une.
-function relationSelectWidget(multiple: boolean): FunctionalComponent {
+function relationSelectWidget(multiple: boolean, avatar = false): FunctionalComponent {
   const widget: FunctionalComponent = (_props, { attrs }) => {
     const {
-      field, widgetParams, parentRecord: _parentRecord, parentResource: _parentResource,
+      field, widgetParams, parentRecord, parentResource: _parentResource,
       modelValue, options, relation, nullable, ...rest
     } = attrs as Record<string, any>;
     const value = multiple
       ? (Array.isArray(modelValue) ? modelValue : (modelValue !== undefined && modelValue !== null ? [modelValue] : []))
       : (modelValue !== undefined ? modelValue : null);
+    // `domain` et `context` (comme Odoo, utils/fieldExpressions.ts) : évalués sur la fiche ou la
+    // ligne qui porte le champ (`model`) et, pour une ligne de liste intégrée, sur la fiche qui la
+    // contient (`parent`, posé sur la colonne par OwnedRelationField).
+    const params = widgetParams ?? field?.widgetParams;
+    const scope = { model: parentRecord, parent: field?.relationParent };
+    const domain = resolveDomain(params?.domain ?? field?.domain, scope);
+    const defaults = contextDefaults(params?.context ?? field?.context, scope);
+    const allOptions: any[] = options ?? field?.options ?? [];
+    // Hors domaine, la valeur déjà choisie reste parmi les options : son libellé reste affiché.
+    const current = new Set((multiple ? value : [value]).map(String));
+    const shownOptions = domain
+      ? allOptions.filter((o: any) => current.has(String(o.value)) || filterOptionsByDomain([o], domain).length > 0)
+      : allOptions;
+    const baseRelation = relation !== undefined
+      ? relation
+      : (field?.resource ? { resource: field.resource, params, label: field.label } : undefined);
+    const fullRelation = baseRelation && (domain || Object.keys(defaults).length)
+      ? {
+        ...baseRelation,
+        ...(Object.keys(defaults).length ? { defaults: { ...(baseRelation.defaults || {}), ...defaults } } : {}),
+        ...(domain ? { allowedIds: filterOptionsByDomain(allOptions, domain).map((o: any) => o.value) } : {}),
+      }
+      : baseRelation;
     return h((multiple ? SearchableMultiSelect : SearchableSelect) as Component, {
       ...rest,
       modelValue: value,
-      options: options ?? field?.options ?? [],
-      relation: relation !== undefined
-        ? relation
-        : (field?.resource ? { resource: field.resource, params: widgetParams, label: field.label } : undefined),
+      options: shownOptions,
+      relation: fullRelation,
       ...(multiple ? {} : { nullable: nullable ?? field?.nullable }),
+      ...(avatar ? { avatarField: params?.avatarField || 'photo' } : {}),
     });
   };
   widget.inheritAttrs = false;
@@ -125,6 +149,13 @@ const REGISTRY: Record<string, WidgetRegistryEntry> = {
   // Défauts des natures relationnelles (RELATIONAL_DEFAULTS).
   many2one: { component: relationSelectWidget(false), contexts: ['form', 'list'], types: ['many2one'] },
   many2many_tags: { component: relationSelectWidget(true), contexts: ['form', 'list'], types: ['many2many'] },
+  // Many2one avec la photo de l'enregistrement lié (ou ses initiales) devant son nom, dans le champ
+  // et dans la liste des choix (RecordAvatar.vue) ; `widgetParams.avatarField` nomme le champ image
+  // du modèle lié, `photo` par défaut (enseignants, élèves, personnels).
+  many2one_avatar: { component: relationSelectWidget(false, true), contexts: ['form', 'list'], types: ['many2one'] },
+  // Une case par choix, pour un petit ensemble (Many2ManyCheckboxes.vue). 'form' uniquement : en
+  // cellule de liste, les étiquettes restent plus compactes.
+  many2many_checkboxes: { component: Many2ManyCheckboxes, contexts: ['form'], types: ['many2many'], labelAlignTop: true },
   // Many2many en liste intégrée : colonnes, ajout par la recherche commune, retrait annulable,
   // poignée si une colonne porte `widget: "handle"` (voir Many2ManyOrderedList.vue). 'form'
   // uniquement : une mini-table ne tient pas dans une cellule (régression réelle rencontrée :

@@ -2803,3 +2803,7 @@ msgstr "5. Confirmation"
 msgid "6. Résultat"
 msgstr "6. Result"
 
+
+#: backend/app/modules/timetable_base/models/student.py
+msgid "Ajouter un aménagement"
+msgstr "Add an adjustment"

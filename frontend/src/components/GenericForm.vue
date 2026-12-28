@@ -1235,9 +1235,10 @@ const FormLayoutGrid: any = defineComponent({
               // options — exclu plutôt que laissé au seul rejet serveur tardif (@constrains, voir
               // classroom.py::_validate_and_sync_classroom_tree) ; un cycle indirect via un
               // descendant reste seulement rejeté côté serveur (plan salles §5, risque #7).
-              const isSelectWidget = resolvedWidget.name === 'many2one' || resolvedWidget.name === 'many2many_tags';
+              const isSingle = resolvedWidget.name === 'many2one' || resolvedWidget.name === 'many2one_avatar';
+              const isSelectWidget = isSingle || resolvedWidget.name === 'many2many_tags';
               const selectProps = isSelectWidget ? {
-                options: (resolvedWidget.name === 'many2one' && field.resource === props.resourceKey && gridProps.localModel.id != null)
+                options: (isSingle && field.resource === props.resourceKey && gridProps.localModel.id != null)
                   ? (field.options || []).filter((o: any) => String(o.value) !== String(gridProps.localModel.id))
                   : (field.options || []),
                 dynamicSource: dynamicSource,
@@ -1492,7 +1493,9 @@ const FormLayoutGrid: any = defineComponent({
                   'aria-describedby': describedBy,
                   ...(hideLabel ? { 'aria-label': fieldLabel(field) || key } : {}),
                 });
-              } else if (typeof tag === 'object') {
+              } else if (typeof tag === 'object' || typeof tag === 'function') {
+                // Composant (objet) ou composant fonctionnel (fonction : les enveloppes many2one,
+                // many2many_tags… de widgets/registry.ts, qui transmettent le contrat au champ).
                 inputElement = cloneVNode(inputElement, a11yProps);
               }
               // Unité dans le champ (FormField.unitLabel) : posée après l'id et les attributs ARIA, qui

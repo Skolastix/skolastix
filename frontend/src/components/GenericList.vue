@@ -274,7 +274,7 @@
                 <svg xmlns="http://www.w3.org/2000/svg" class="icon-add" fill="none" viewBox="0 0 24 24" stroke="currentColor" width="14" height="14" aria-hidden="true">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4" />
                 </svg>
-                <span>{{ $gettext('Ajouter une ligne...') }}</span>
+                <span>{{ listConfig?.addLabel || $gettext('Ajouter une ligne...') }}</span>
               </button>
             </td>
           </tr>
@@ -335,6 +335,7 @@
               class="footer-total-td"
               :class="{ 'column-frozen': frozenLeftStyle(index), 'column-frozen-last': isLastFrozenColumn(index) }"
               :style="frozenLeftStyle(index)"
+              :title="columnTotals[col.key] !== undefined && columnAggregator(col.key) === 'avg' ? $gettext('Moyenne') : undefined"
             >
               {{ formatColumnTotal(col.key) }}
             </td>
@@ -474,6 +475,7 @@ import { GENERIC_LIST_GROUP_CONTEXT } from './genericListGroupContext';
 import { resolveWidget } from './widgets/registry';
 import { formatDuration, formatNumber } from '../utils/format';
 import { evaluateDomain, isFieldFilterableInDomain, type DomainNode } from '../utils/domain';
+import { rowDecorationClasses, sortByOrder } from '../utils/fieldExpressions';
 import { buildDomainContext, type ResolveResourceFields } from '../utils/domainContext';
 import * as api from '../services/api';
 import { getAppHost } from '../modules/registry';
@@ -536,6 +538,10 @@ interface ColumnConfig {
   // Exclut cette colonne de la ligne de total en pied de tableau (voir ListConfig.showColumnTotals)
   // même si elle est numérique — sans effet si showColumnTotals n'est pas activé.
   hideTotal?: boolean;
+  // Agrégat du pied de tableau et des sous-totaux de groupe : `sum` (défaut) ou `avg`, la
+  // moyenne des valeurs renseignées (attributs `sum` / `avg` d'une colonne d'Odoo). Se déclare
+  // aussi sur la colonne d'un widget relationnel (`widgetParams.columns`).
+  aggregator?: 'sum' | 'avg';
   // Surcharge, propre à ce panneau, du sortable déclaré côté backend (FormField.sortable) — un clic
   // sur l'en-tête ne déclenche alors pas de tri (voir isColumnSortable/toggleSort). Sans cette clé,
   // c'est le sortable du champ (par défaut true) qui s'applique.
@@ -559,6 +565,17 @@ interface ListConfig {
   allowMultiSelect?: boolean;
   disableAdd?: boolean;
   disableDelete?: boolean;
+  // Texte du bouton d'ajout (« Ajouter un responsable »), à la place de « Ajouter une ligne… »
+  // (`create_text` d'une liste intégrée, widgetParams.createText).
+  addLabel?: string;
+  // Ordre des lignes tant que l'utilisateur n'a pas trié par une colonne (`default_order` d'Odoo) :
+  // `"begin_date desc, id"`, valeurs vides en dernier.
+  defaultOrder?: string;
+  // Décorations de ligne (`decoration-*` d'Odoo) : `{ muted: "model.state === 'past'" }` ; chaque
+  // expression vraie ajoute sa classe (muted, danger, warning, success, info, bf, it). `model` est
+  // la ligne, `parent` l'enregistrement `decorationParent` (fiche d'une liste intégrée).
+  decorations?: Record<string, string>;
+  decorationParent?: any;
   // Masque « Dupliquer » pour cet écran (architecture.md § 15.AM), même si le modèle est duplicable.
   disableDuplicate?: boolean;
   disableEditModal?: boolean;
@@ -1956,7 +1973,12 @@ const filteredItems = computed(() => {
     }
   }
 
-  // 2. Tri
+  // 2. Tri — sans tri choisi, l'ordre par défaut de la liste (listConfig.defaultOrder).
+  if (!sortBy.value && props.listConfig?.defaultOrder) {
+    result = sortByOrder(result, props.listConfig.defaultOrder, (item, key) => (
+      getFieldDef(key)?.type === 'select' ? getDisplayValue(item, key) : item[key]
+    ));
+  }
   if (sortBy.value) {
     const key = sortBy.value;
     const fieldDef = getFieldDef(key);
@@ -2114,17 +2136,20 @@ function buildGroupNode(level: number, bucket: GroupBucket, ancestorValues: any[
     directChildCount = bucket.rows.length;
     for (const col of visibleColumns.value) {
       if (!isSummableColumn(col.key)) continue;
-      subtotals[col.key] = bucket.rows.reduce((acc, r) => acc + (typeof r[col.key] === 'number' ? r[col.key] : 0), 0);
+      subtotals[col.key] = aggregateColumn(col.key, bucket.rows);
     }
   } else {
     const childBuckets = bucketRows(bucket.rows, levels[level + 1]);
     children = childBuckets.map(b => buildGroupNode(level + 1, b, thisPath, levels));
     directChildCount = children.length;
     // Bas en haut, un seul passage : somme des subtotals déjà calculés des enfants, jamais un
-    // nouveau parcours du sous-arbre complet à ce niveau.
+    // nouveau parcours du sous-arbre complet à ce niveau. Une moyenne, elle, ne se compose pas :
+    // elle est recalculée sur toutes les lignes du groupe.
     for (const col of visibleColumns.value) {
       if (!isSummableColumn(col.key)) continue;
-      subtotals[col.key] = children.reduce((acc, c) => acc + (c.subtotals[col.key] || 0), 0);
+      subtotals[col.key] = columnAggregator(col.key) === 'avg'
+        ? aggregateColumn(col.key, bucket.rows)
+        : children.reduce((acc, c) => acc + (c.subtotals[col.key] || 0), 0);
     }
   }
 
@@ -2344,11 +2369,27 @@ function rangeSelectableItems(): any[] {
 // le sous-arbre complet, voir groupTree) — même règle "colonne numérique", ensembles de lignes
 // différents.
 function isSummableColumn(key: string): boolean {
-  if (props.listConfig?.columns?.[key]?.hideTotal) return false;
+  if (props.listConfig?.columns?.[key]?.hideTotal || (getFieldDef(key) as any)?.hideTotal) return false;
   const declaredType = getFieldDef(key)?.type;
   if (declaredType === 'select' || declaredType === 'multiselect') return false;
   if (declaredType === 'number') return true;
   return filteredItems.value.some(item => typeof item[key] === 'number');
+}
+
+// Agrégat d'une colonne (ColumnConfig.aggregator, sur le panneau ou sur la colonne d'un widget
+// relationnel) : somme par défaut, ou moyenne des valeurs renseignées.
+function columnAggregator(key: string): 'sum' | 'avg' {
+  return (props.listConfig?.columns?.[key]?.aggregator ?? (getFieldDef(key) as any)?.aggregator) === 'avg' ? 'avg' : 'sum';
+}
+
+function aggregateColumn(key: string, rows: any[]): number {
+  const values = rows.map(r => r[key]).filter((v): v is number => typeof v === 'number');
+  const sum = values.reduce((acc, v) => acc + v, 0);
+  if (columnAggregator(key) !== 'avg') return sum;
+  if (!values.length) return 0;
+  // Moyenne arrondie : à la minute pour une durée, au centième sinon.
+  const avg = sum / values.length;
+  return getFieldDef(key)?.type === 'duration' ? Math.round(avg) : Math.round(avg * 100) / 100;
 }
 
 // Somme de chaque colonne numérique visible, sur les lignes actuellement affichées (displayedItems
@@ -2359,10 +2400,7 @@ const columnTotals = computed<Record<string, number>>(() => {
   if (!props.listConfig?.showColumnTotals) return totals;
   for (const col of visibleColumns.value) {
     if (!isSummableColumn(col.key)) continue;
-    totals[col.key] = displayedItems.value.reduce(
-      (acc, item) => acc + (typeof item[col.key] === 'number' ? item[col.key] : 0),
-      0
-    );
+    totals[col.key] = aggregateColumn(col.key, displayedItems.value);
   }
   return totals;
 });
@@ -2861,6 +2899,7 @@ provide(GENERIC_LIST_ROW_CONTEXT, {
   isMultiSelectAllowed: () => isMultiSelectAllowed.value,
   isRowSelected,
   disableDelete: () => !!props.listConfig?.disableDelete,
+  rowDecorations: (item: any) => rowDecorationClasses(props.listConfig?.decorations, { model: item, parent: props.listConfig?.decorationParent }),
   rowActions: rowActionsFor,
   onRowAction,
   isRowActionPending: (action: RowAction, item: any) => rowActionPending.value === `${action.id}:${item.id}`,

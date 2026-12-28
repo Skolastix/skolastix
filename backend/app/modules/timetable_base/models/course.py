@@ -381,7 +381,12 @@ class Course(Base):
     )
     materials: Mapped[list["Material"]] = relationship("Material", secondary=course_materials, back_populates="courses", info={"label": N_("Matériels")})
     divisions: Mapped[list["Division"]] = relationship("Division", secondary=course_divisions, back_populates="courses", info={"label": N_("Classes / Divisions")})
-    periods: Mapped[list["Period"]] = relationship("Period", secondary=course_periods, info={"label": N_("Périodes")})
+    # Une case par période, seulement celles du type de période du cours (`domain` d'Odoo,
+    # utils/fieldExpressions.ts ; le serveur le vérifie aussi, validate_periods_coherence plus bas).
+    periods: Mapped[list["Period"]] = relationship("Period", secondary=course_periods, info={
+        "label": N_("Périodes"), "widget": "many2many_checkboxes",
+        "widgetParams": {"domain": [["period_type_id", "=", {"expr": "model.period_type_id"}]]},
+    })
     class_parts: Mapped[list["ClassPart"]] = relationship("ClassPart", secondary=course_class_parts, info={"label": N_("Parties de classe")})
     groups: Mapped[list["Group"]] = relationship("Group", secondary=course_groups, back_populates="courses", info={"label": N_("Groupes")})
     # Lignes d'emploi du temps aménagé visant ce cours (élèves détachés, cours non suivi), voir

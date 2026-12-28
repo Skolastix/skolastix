@@ -121,6 +121,39 @@ describe('Many2ManyOrderedList — poignées et retrait', () => {
     expect(w.find('.add-container').exists()).toBe(false);
   });
 
+  it("options de sous-liste : domaine de l'ajout, contexte, création et retrait conditionnels, décorations", () => {
+    const field = {
+      resource: 'courses',
+      options: [
+        { value: 1, label: 'Cours 1', rawData: { id: 1, level: 'A', closed: true } },
+        { value: 2, label: 'Cours 2', rawData: { id: 2, level: 'B' } },
+        { value: 3, label: 'Cours 3', rawData: { id: 3, level: 'A' } },
+        { value: 4, label: 'Cours 4', rawData: { id: 4, level: 'B' } },
+      ],
+    };
+    const w = monter({
+      modelValue: [1],
+      field,
+      parentRecord: { level: 'A', locked: false },
+      widgetParams: {
+        domain: [['level', '=', { expr: 'model.level' }]],
+        context: { default_level: { expr: 'model.level' } },
+        delete: 'model.locked',
+        createText: 'Ajouter un cours',
+        decorations: { muted: 'model.closed' },
+      },
+    });
+    const add = w.findComponent({ name: 'SearchableSelect' });
+    expect(add.props('options').map((o: any) => o.value)).toEqual([3]);
+    expect(add.props('relation')).toMatchObject({ defaults: { level: 'A' }, allowedIds: [1, 3] });
+    expect(add.props('placeholder')).toBe('Ajouter un cours');
+    expect(w.findAll('.delete-btn')).toHaveLength(0);
+    expect(w.find('tbody tr').classes()).toContain('decoration-muted');
+    const locked = monter({ field, parentRecord: { locked: true }, widgetParams: { create: false, delete: 'model.locked' } });
+    expect(locked.find('.add-container').exists()).toBe(false);
+    expect(locked.findAll('.delete-btn')).toHaveLength(2);
+  });
+
   it('en lecture seule, la ligne « aucun élément » ne compte que les colonnes de données', () => {
     const w = monter({ modelValue: [], disabled: true, widgetParams: { columns: [{ key: 'label', label: 'X' }] } });
     expect(w.find('.empty-state').attributes('colspan')).toBe('1');

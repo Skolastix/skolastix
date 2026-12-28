@@ -114,7 +114,8 @@ import GenericListModal from '../GenericListModal.vue';
 import ListPreviewField from './ListPreviewField.vue';
 import * as api from '../../services/api';
 import { $gettext } from '../../i18n';
-import { relationColumns, listConfigFromColumns, handleColumn } from '../../utils/relationColumns';
+import { relationColumns, listConfigFromColumns, handleColumn, x2manyListConfig } from '../../utils/relationColumns';
+import { contextDefaults, sortByOrder } from '../../utils/fieldExpressions';
 import { useRowReorder } from '../../composables/useRowReorder';
 
 const props = withDefaults(defineProps<{
@@ -236,7 +237,13 @@ onUnmounted(() => window.removeEventListener('resource:mutated', onResourceMutat
 // Liste intégrée : leur ordre, leurs libellés, `optional` (voir embeddedColumns). Fenêtre de liste
 // (one2many_tags) : traduites en listConfig.columns pour la liste générique de la popin.
 const listColumns = computed<any[]>(() => relationColumns(props.widgetParams).filter((c: any) => c.widget !== 'handle'));
-const popinListConfig = computed(() => listConfigFromColumns(props.widgetParams));
+// Options de sous-liste d'Odoo (texte d'ajout, ordre, décorations, ajout / modification /
+// suppression conditionnels, agrégats) : utils/relationColumns.ts::x2manyListConfig.
+const x2manyConfig = computed(() => x2manyListConfig(props.widgetParams, props.parentRecord));
+const popinListConfig = computed(() => {
+  const base = listConfigFromColumns(props.widgetParams);
+  return Object.keys(x2manyConfig.value).length ? { ...(base || {}), ...x2manyConfig.value } : base;
+});
 
 // --- Poignée (colonne `widget: "handle"`, liste intégrée seulement) ---
 // La position de chaque ligne est son rang : les lignes sont rangées par ce champ, une ligne
@@ -244,7 +251,8 @@ const popinListConfig = computed(() => listConfigFromColumns(props.widgetParams)
 
 function orderByHandle(rows: any[]): any[] {
   const key = handle.value?.key;
-  if (!key) return rows;
+  // Sans poignée, l'ordre par défaut déclaré (`defaultOrder`) range les lignes à leur chargement.
+  if (!key) return sortByOrder(rows, props.widgetParams?.defaultOrder);
   const rank = (row: any) => (typeof row[key] === 'number' ? row[key] : Number.POSITIVE_INFINITY);
   return rows.map((row, index) => ({ row, index }))
     .sort((a, b) => rank(a.row) - rank(b.row) || a.index - b.index)
@@ -366,10 +374,15 @@ const embeddedColumns = computed<any[]>(() => {
     : childFields.value;
   // `optional` (comme l'attribut d'une colonne de liste chez Odoo) : `hide`, colonne proposée dans
   // le choix des colonnes mais masquée au départ ; `show`, affichée et retirable.
+  const hasAggregates = base.some((c: any) => c.aggregator);
   const columns = base.map(({ optional, ...c }: any) => ({
     width: (c.type === 'number' || c.type === 'duration') ? 100 : 160,
     visible: optional !== 'hide',
     ...c,
+    // Fiche qui contient la liste : le `parent` du domaine et du contexte d'une cellule
+    // (widgets/registry.ts, utils/fieldExpressions.ts).
+    relationParent: props.parentRecord,
+    ...(hasAggregates && !c.aggregator ? { hideTotal: true } : {}),
     // Avec une poignée, l'ordre affiché est l'ordre enregistré : pas de tri par colonne.
     ...(handle.value ? { sortable: false } : {}),
   }));
@@ -393,6 +406,11 @@ const embeddedWidgetParams = computed(() => ({
     ...(props.widgetParams?.listConfig || {}),
     // Édition dans les cellules par défaut, comme la popin (GenericListModal::effectiveListConfig).
     editableInline: props.widgetParams?.listConfig?.editableInline ?? true,
+    ...x2manyConfig.value,
+    // L'ordre affiché est celui du brouillon (rangé à son chargement par `defaultOrder`, voir
+    // orderByHandle) : une ligne ajoutée reste en bas, comme chez Odoo, au lieu de sauter à sa
+    // place de tri.
+    defaultOrder: undefined,
     // Une liste intégrée à une fiche n'a ni regroupement ni filtres (sous-liste d'Odoo).
     showGroupByWidget: false,
     showFilterWidget: false,
@@ -425,7 +443,12 @@ function onEmbeddedChange(rows: any[]) {
   const known = new Set(embeddedRows.value.map((r: any) => String(r.id)));
   const next = rows.map((row: any) => {
     if (known.has(String(row.id))) return row;
+    // Valeurs par défaut de la ligne : `context` du champ (`default_<champ>`, évalué sur la fiche),
+    // puis celles du modèle.
     const created: Record<string, any> = { ...row };
+    for (const [key, value] of Object.entries(contextDefaults(props.widgetParams?.context, { model: props.parentRecord }))) {
+      if (created[key] === null || created[key] === undefined) created[key] = value;
+    }
     for (const f of childFields.value) {
       if (f.default !== undefined && (created[f.key] === null || created[f.key] === undefined)) {
         created[f.key] = f.default;

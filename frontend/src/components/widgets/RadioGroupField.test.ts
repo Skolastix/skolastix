@@ -6,6 +6,7 @@ import { describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import GenericForm from '../GenericForm.vue';
+import RadioGroupField from './RadioGroupField.vue';
 
 const CHAMP: any = {
   key: 'cible',
@@ -50,5 +51,33 @@ describe('RadioGroupField', () => {
     const emitted = w.emitted('update:modelValue') as any[][] | undefined;
     expect(emitted?.[emitted.length - 1]?.[0]?.cible).toBe('DIVISION');
     w.unmount();
+  });
+});
+
+describe('RadioGroupField — sur un many2one', () => {
+  const types = [
+    { value: 1, label: 'Trimestre', rawData: { id: 1, active: true } },
+    { value: 2, label: 'Semestre', rawData: { id: 2, active: true } },
+    { value: 3, label: 'Ancien', rawData: { id: 3, active: false } },
+  ];
+
+  it("propose les enregistrements chargés de la relation dans une fiche, limités par le domaine", () => {
+    setActivePinia(createPinia());
+    const w = mount(GenericForm, {
+      props: {
+        title: 'Cours', inline: true, modelValue: { id: 1, period_type_id: 3 },
+        fields: [{ key: 'period_type_id', label: 'Type de période', type: 'select', resource: 'period_types', widget: 'radio', options: types, widgetParams: { domain: [['active', '=', true]] } }],
+      },
+      global: { stubs: { BaseModal: true, GenericWizard: true, ReportPrintMenu: true } },
+    });
+    // « Ancien » est hors domaine mais c'est la valeur : il reste proposé, coché.
+    expect(w.findAll('.radio-group-label').map(l => l.text())).toEqual(['Trimestre', 'Semestre', 'Ancien']);
+    expect((w.findAll('input[type=radio]')[2].element as HTMLInputElement).checked).toBe(true);
+    w.unmount();
+  });
+
+  it('retire les choix hors domaine qui ne sont pas la valeur', () => {
+    const w = mount(RadioGroupField, { props: { modelValue: 1, field: { options: types }, widgetParams: { domain: [['active', '=', true]] } } });
+    expect(w.findAll('.radio-group-label').map(l => l.text())).toEqual(['Trimestre', 'Semestre']);
   });
 });

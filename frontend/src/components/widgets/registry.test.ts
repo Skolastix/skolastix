@@ -3,6 +3,7 @@
  * règle — le widget déclaré s'il accepte la nature du champ, sinon le défaut de sa nature.
  */
 import { describe, it, expect, vi } from 'vitest';
+import { mount } from '@vue/test-utils';
 import { fieldKind, resolveWidget } from './registry';
 
 const many2one = { key: 'subject_id', type: 'select', resource: 'subjects' };
@@ -49,5 +50,53 @@ describe('resolveWidget', () => {
     expect(resolveWidget('many2many', many2many, 'list')?.name).toBe('many2many_tags');
     expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
+  });
+});
+
+describe('enveloppe many2one : domain, context, avatar', () => {
+  const projects = [
+    { value: 1, label: 'P1', rawData: { id: 1, student_id: 10 } },
+    { value: 2, label: 'P2', rawData: { id: 2, student_id: 11 } },
+    { value: 3, label: 'P3', rawData: { id: 3, student_id: 10 } },
+  ];
+  const field = { key: 'project_id', label: 'Dispositif', type: 'select', resource: 'projects', options: projects };
+
+  function monter(name: string, attrs: Record<string, any>) {
+    const component = resolveWidget(name, field, 'form')!.component;
+    return mount(component, { attrs, global: { stubs: { SearchableSelect: true } } });
+  }
+
+  it('limite les options au domaine (la valeur choisie reste) et le passe à « Rechercher plus… »', () => {
+    const w = monter('many2one', {
+      field: { ...field, domain: [['student_id', '=', { expr: 'parent.id' }]], relationParent: { id: 10, last_name: 'Martin' } },
+      modelValue: 2,
+      parentRecord: { id: 99 },
+    });
+    const select = w.findComponent({ name: 'SearchableSelect' });
+    // P2 n'est pas de l'élève, mais c'est la valeur : elle reste affichée.
+    expect(select.props('options').map((o: any) => o.value)).toEqual([1, 2, 3]);
+    expect(select.props('relation').allowedIds).toEqual([1, 3]);
+  });
+
+  it('retire du choix les options hors domaine qui ne sont pas la valeur', () => {
+    const w = monter('many2one', {
+      field,
+      widgetParams: { domain: [['student_id', '=', { expr: 'model.student_id' }]], context: { default_student_id: { expr: 'model.student_id' } } },
+      modelValue: null,
+      parentRecord: { student_id: 11 },
+    });
+    const select = w.findComponent({ name: 'SearchableSelect' });
+    expect(select.props('options').map((o: any) => o.value)).toEqual([2]);
+    expect(select.props('relation').defaults).toEqual({ student_id: 11 });
+  });
+
+  it('many2one_avatar montre la photo du champ `photo` (ou celui de widgetParams.avatarField)', () => {
+    expect(monter('many2one_avatar', { field, modelValue: 1 }).findComponent({ name: 'SearchableSelect' }).props('avatarField')).toBe('photo');
+    expect(monter('many2one_avatar', { field, widgetParams: { avatarField: 'picture' }, modelValue: 1 }).findComponent({ name: 'SearchableSelect' }).props('avatarField')).toBe('picture');
+  });
+
+  it('inscrit many2many_checkboxes pour les many2many, en fiche seulement', () => {
+    expect(resolveWidget('many2many_checkboxes', many2many, 'form')?.name).toBe('many2many_checkboxes');
+    expect(resolveWidget('many2many_checkboxes', many2many, 'list')?.name).toBe('many2many_tags');
   });
 });

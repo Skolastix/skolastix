@@ -27,6 +27,8 @@ export interface GenericListRowContext {
   isMultiSelectAllowed: () => boolean;
   isRowSelected: (id: number | string) => boolean;
   disableDelete: () => boolean;
+  // Classes de décoration d'une ligne (ListConfig.decorations, `decoration-*` d'Odoo).
+  rowDecorations: (item: any) => string[];
   // Actions par ligne (RowAction, GenericList.vue) visibles pour cette ligne, et leur exécution.
   rowActions: (item: any) => RowAction[];
   onRowAction: (action: RowAction, item: any) => void;

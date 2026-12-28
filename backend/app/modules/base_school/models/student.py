@@ -26,7 +26,8 @@ class Student(HasUserAccount, HasDocumentLanguage, Base):
     # lieu de les supprimer avec elle.
     division_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("divisions.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Division")})
     mef_id: Mapped[int] = mapped_column(Integer, ForeignKey("mefs.id", ondelete="CASCADE"), nullable=False, info={"label": N_("MEF")})
-    tutor_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Tuteur")})
+    # many2one_avatar : la photo du tuteur devant son nom (widgets/registry.ts).
+    tutor_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Tuteur"), "widget": "many2one_avatar"})
     user_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, unique=True, info={"copy": False, "label": N_("Compte utilisateur")})
 
 
@@ -34,6 +35,14 @@ class Student(HasUserAccount, HasDocumentLanguage, Base):
     birth_last_name: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, info={"label": N_("Nom de naissance")})
     birth_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": N_("Date de naissance")})
     birth_city_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_cities.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Ville de naissance")})
+    # Photo d'identité, comme celle de l'enseignant (teacher.py::photo) : valeur générique
+    # {filename, mime_type, data_base64}, aperçu et prise de vue par le widget « image » ; montrée
+    # en avatar par le widget many2one_avatar (ex. Parent.student_links). Pas copiée avec la fiche.
+    photo: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True, info={"copy": False, "label": N_("Photo"), "type": "binary", "widget": "image"})
+    photo_diffusion_authorized: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=sa_false(),
+        info={"copy": False, "label": N_("Autorisation de diffuser la photo")},
+    )
 
     doublement: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": N_("Redoublant")})
     regime_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_regimes.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Régime")})
@@ -113,6 +122,7 @@ class Student(HasUserAccount, HasDocumentLanguage, Base):
                 # Le rang (ordre de préférence, NUM_OPTION de SIECLE) est une donnée : la poignée
                 # range les vœux, leur position écrit le rang (archive/proposition_widgets_relationnels.md,
                 # § 3.6).
+                "createText": N_("Ajouter un vœu"),
                 "columns": [
                     {"key": "rank", "label": N_("Rang"), "widget": "handle"},
                     {"key": "subject_id", "label": N_("Matière")},
@@ -125,6 +135,9 @@ class Student(HasUserAccount, HasDocumentLanguage, Base):
         info={
             "label": N_("Projets d'accompagnement"),
             "widgetParams": {
+                # Le projet le plus récent en tête (`default_order` d'Odoo).
+                "defaultOrder": "start_date desc",
+                "createText": N_("Ajouter un projet"),
                 "columns": [
                     {"key": "project_type_id", "label": N_("Dispositif")},
                     {"key": "start_date", "label": N_("Date de début")},
@@ -143,8 +156,11 @@ class Student(HasUserAccount, HasDocumentLanguage, Base):
         info={"copy": True,
             "label": N_("Responsables"),
             "widgetParams": {
+                "createText": N_("Ajouter un responsable"),
                 "columns": [
-                    {"key": "parent_id", "label": N_("Responsable")},
+                    # Un responsable créé depuis la fiche de l'élève (« Créer et modifier… ») prend
+                    # son nom de famille (`context` d'Odoo, utils/fieldExpressions.ts).
+                    {"key": "parent_id", "label": N_("Responsable"), "context": {"default_last_name": {"expr": "parent.last_name"}}},
                     {"key": "relative_link_id", "label": N_("Lien de parenté"), "resource": "ref_relative_links"},
                     {"key": "legal_guardian_id", "label": N_("Responsabilité légale"), "resource": "ref_legal_guardians"},
                     {"key": "is_contact", "label": N_("Contact")},
@@ -294,7 +310,7 @@ class StudentAccompanimentProject(Base):
             "help": N_("Dates vides : celles du projet. Plusieurs accompagnants peuvent être actifs en même temps."),
             "widgetParams": {
                 "columns": [
-                    {"key": "non_teaching_staff_id", "label": N_("Accompagnant")},
+                    {"key": "non_teaching_staff_id", "label": N_("Accompagnant"), "widget": "many2one_avatar"},
                     {"key": "begin_date", "label": N_("Date de début")},
                     {"key": "end_date", "label": N_("Date de fin")},
                 ],

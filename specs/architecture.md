@@ -8907,6 +8907,9 @@ relationnel ; sans elle (liste de valeurs fixes), le widget garde son comporteme
 - **Entrées de pied**, options comme les autres pour le clavier : « Rechercher plus… »,
   « Créer « xxx » », « Créer et modifier… ».
 - **Options du widget** (`widgetParams`, sur le modèle d'Odoo) :
+| `many2one_avatar` | many2one | fiche, cellule | `SearchableSelect` avec la photo (ou les initiales, `RecordAvatar.vue`) devant le nom de la valeur et des options ; `widgetParams.avatarField`, `photo` par défaut |
+| `many2many_checkboxes` | many2many | fiche | une case par choix (`Many2ManyCheckboxes.vue`), pour un petit ensemble |
+| `radio` | many2one (ou liste fixe) | fiche | boutons radio sur les options chargées du champ, domaine compris |
 
   | Option | Effet | Odoo |
   |---|---|---|
@@ -8932,6 +8935,40 @@ relationnel ; sans elle (liste de valeurs fixes), le widget garde son comporteme
 - **Valeurs hors liste** : une valeur enregistrée absente des options (source filtrée, droit de
   lecture restreint, options pas encore chargées) reste affichée, en pointillés, avec l'infobulle
   « Valeur hors de la liste proposée ». Son libellé vient de `GET /{ressource}/{id}/display_name`
+**Options des widgets relationnels, comme Odoo** (2026-12-28, relevé : archive/
+proposition_widgets_relationnels.md § 3.7 ; mécanisme : `utils/fieldExpressions.ts`). Une
+expression est du JavaScript évalué avec `model` (l'enregistrement qui porte le champ : la fiche,
+ou la ligne d'une liste) et `parent` (la fiche qui contient une liste intégrée, posée par
+`OwnedRelationField` sur chaque colonne en `relationParent`) ; dans un domaine ou un contexte, une
+valeur calculée s'écrit `{ "expr": "parent.id" }` (absente, elle vaut `false`, comme chez Odoo).
+Ces options se déclarent dans `widgetParams` (vue ou `info` du modèle) ou sur une colonne de
+`widgetParams.columns` :
+
+- `domain` (many2one, many2many, radio, cases à cocher) : domaine Odoo (`utils/domain.ts`), évalué
+  sur l'enregistrement complet de chaque option (`rawData`). Il limite la liste des choix et
+  « Rechercher plus… » (`allowedIds`, passé en `ids` à `GenericListModal`) ; la valeur déjà choisie
+  reste proposée, même hors domaine. Contrôle d'interface seulement, comme chez Odoo : une règle
+  qui doit tenir est aussi vérifiée par le serveur (`@constrains`). Ex. la colonne Dispositif
+  d'« Emploi du temps aménagé » (`[["student_id", "=", {"expr": "parent.id"}]]`), les périodes d'un
+  cours (`[["period_type_id", "=", {"expr": "model.period_type_id"}]]`).
+- `context` : `{ "default_<champ>": valeur }`, valeurs d'une création — « Créer « xxx » » et
+  « Créer et modifier… » d'un many2one (`RelationConfig.defaults`), ligne ajoutée d'un `one2many`.
+  Ex. un responsable créé depuis la fiche d'un élève prend son nom (`parent.last_name`).
+- Liste intégrée (`one2many`, sa fenêtre `one2many_tags`, et `many2many` pour ce qui le concerne,
+  `utils/relationColumns.ts::x2manyListConfig`) : `createText` (texte du bouton d'ajout,
+  `listConfig.addLabel`, clé traduite) ; `defaultOrder` (`"start_date desc, id"`, ordre au
+  chargement : une ligne ajoutée reste en bas ; il prime sur l'ordre du modèle, § 15.AQ) ; `decorations` (`{ "muted": "model.state ===
+  'past'" }`, classes `decoration-muted|danger|warning|success|info|bf|it` sur la ligne) ;
+  `create`, `edit`, `delete` (booléen ou expression sur la fiche, qui retirent l'ajout, l'édition
+  ou la suppression) ; `aggregator: "sum" | "avg"` sur une colonne (pied de liste avec ces seules
+  colonnes ; moyenne des valeurs renseignées, arrondie). La liste générique porte les mêmes réglages
+  pour tout panneau (`ListConfig.addLabel`, `defaultOrder`, `decorations`, `ColumnConfig.aggregator`).
+
+Les enveloppes du registre étant des composants fonctionnels, `GenericForm` leur passe le contrat
+d'accessibilité (`inputId`, `labelId`…) comme à un composant (`typeof tag === 'function'`) : sans
+cela l'étiquette d'un many2one n'était plus reliée à son champ (régression du 28 décembre, corrigée
+et testée dans `GenericForm.a11y.test.ts`).
+
   (§ 18.M, lecture privilégiée du seul nom), demandé 400 ms après l'arrivée des options
   (`services/displayNames.ts`, repli « Élément n° 12 »).
 - **Many2one** : au focus, la valeur reste affichée et son texte est sélectionné ; un bouton

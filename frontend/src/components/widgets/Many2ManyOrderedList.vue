@@ -9,14 +9,14 @@
         <tr>
           <th v-if="isOrderable" class="order-col"><span class="visually-hidden">{{ $gettext('Ordre') }}</span></th>
           <th v-for="col in columns" :key="col.key">{{ col.label }}</th>
-          <th v-if="!disabled" class="actions-col"><span class="visually-hidden">{{ $gettext('Actions') }}</span></th>
+          <th v-if="canRemove" class="actions-col"><span class="visually-hidden">{{ $gettext('Actions') }}</span></th>
         </tr>
       </thead>
       <tbody>
         <tr
           v-for="(id, index) in localModel"
           :key="id + '-' + index"
-          :class="{ 'm2m-row-link': !!openScreenId, 'is-grabbed': grabbedIndex === index, 'is-drop-target': dropIndex === index && dragIndex !== index }"
+          :class="[rowDecorationClasses(widgetParams?.decorations, { model: getRowData(id), parent: parentRecord }), { 'm2m-row-link': !!openScreenId, 'is-grabbed': grabbedIndex === index, 'is-drop-target': dropIndex === index && dragIndex !== index }]"
           :title="openScreenId ? $gettext('Ouvrir dans son écran') : undefined"
           @click="openScreenId && openRecords([id])"
           @dragover.prevent="onDragOver(index)"
@@ -49,7 +49,7 @@
             >{{ getCellValue(id, col) }}</button>
             <template v-else>{{ getCellValue(id, col) }}</template>
           </td>
-          <td v-if="!disabled" class="actions-col">
+          <td v-if="canRemove" class="actions-col">
             <button
               type="button"
               class="delete-btn"
@@ -60,7 +60,7 @@
           </td>
         </tr>
         <tr v-if="localModel.length === 0">
-          <td :colspan="columns.length + (isOrderable ? 1 : 0) + (disabled ? 0 : 1)" class="empty-state">{{ $gettext('Aucun élément sélectionné.') }}</td>
+          <td :colspan="columns.length + (isOrderable ? 1 : 0) + (canRemove ? 1 : 0)" class="empty-state">{{ $gettext('Aucun élément sélectionné.') }}</td>
         </tr>
       </tbody>
     </table>
@@ -80,7 +80,7 @@
 
     <!-- Ajout : l'autocomplétion commune des relations (recherche sans accents, « Rechercher
          plus… » avec sélection multiple, création selon les options du widget). -->
-    <div class="add-container" v-if="!disabled">
+    <div class="add-container" v-if="canAdd">
       <SearchableSelect
         :key="addKey"
         :modelValue="null"
@@ -88,7 +88,7 @@
         :relation="addRelation"
         searchMoreMultiple
         :nullable="false"
-        :placeholder="$gettext('Ajouter un élément…')"
+        :placeholder="widgetParams?.createText || $gettext('Ajouter un élément…')"
         :ariaLabel="$gettext('Élément à ajouter')"
         @update:modelValue="(val) => addItems([val])"
         @select-many="addItems"
@@ -102,6 +102,7 @@ import BaseIcon from '../BaseIcon.vue';
 import { ref, computed, watch, inject } from 'vue';
 import { useRowReorder } from '../../composables/useRowReorder';
 import { relationColumns, handleColumn } from '../../utils/relationColumns';
+import { contextDefaults, evalFlag, filterOptionsByDomain, resolveDomain, rowDecorationClasses } from '../../utils/fieldExpressions';
 import { fetchAllGenericItems } from '../../services/api';
 import { loadScreens, screenById, screenUrl } from '../../services/screens';
 import { getAppHost } from '../../modules/registry';
@@ -203,8 +204,17 @@ function getRowData(id: any): any {
   return opt?.rawData || {};
 }
 
+// Options de sous-liste d'Odoo (utils/fieldExpressions.ts) : `domain` limite les choix proposés à
+// l'ajout, `context` préremplit une création, `create` / `delete` (booléen ou expression sur la
+// fiche, `model`) retirent l'ajout ou le retrait, `createText` remplace le texte du champ d'ajout,
+// `decorations` colore les lignes (`model` : l'enregistrement lié, `parent` : la fiche).
+const scope = computed(() => ({ model: props.parentRecord }));
+const domain = computed(() => resolveDomain(props.widgetParams?.domain ?? props.field?.domain, scope.value));
+const canAdd = computed(() => !props.disabled && evalFlag(props.widgetParams?.create, scope.value, true));
+const canRemove = computed(() => !props.disabled && evalFlag(props.widgetParams?.delete, scope.value, true));
+
 const availableOptions = computed(() => {
-  const options = props.field?.options || [];
+  const options: any[] = filterOptionsByDomain<any>(props.field?.options || [], domain.value);
   return options.filter((o: any) => !localModel.value.includes(o.value));
 });
 
@@ -301,7 +311,7 @@ const {
 
 // Retrait annulable (§ 3.3) : la notification propose « Annuler », qui remet la ligne à sa place.
 function removeItem(index: number) {
-  if (props.disabled) return;
+  if (!canRemove.value) return;
   const id = localModel.value[index];
   const label = rowLabel(id);
 
@@ -328,6 +338,8 @@ const addRelation = computed(() => ({
   resource: props.field?.resource,
   params: props.widgetParams,
   label: props.field?.label,
+  defaults: contextDefaults(props.widgetParams?.context ?? props.field?.context, scope.value),
+  ...(domain.value ? { allowedIds: filterOptionsByDomain(props.field?.options || [], domain.value).map((o: any) => o.value) } : {}),
 }));
 
 function addItems(values: any[]) {

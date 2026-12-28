@@ -144,6 +144,7 @@
       :title="$gettext('Rechercher : %{label}', { label: relation.label || ariaLabel || relation.resource })"
       selectMode="multiple"
       :initialSearch="searchMoreQuery"
+      :ids="relation.allowedIds"
       :excludeIds="currentValues"
       :listConfig="searchMoreListConfig"
       :allowCreate="relationApi.canCreate.value"

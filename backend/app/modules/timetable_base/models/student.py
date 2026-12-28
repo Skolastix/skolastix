@@ -19,7 +19,11 @@ def _adjustment_columns(with_project: bool) -> list:
         {"key": "mode", "label": N_("Mode"), "editable": True},
     ]
     if with_project:
-        columns.append({"key": "accompaniment_project_id", "label": N_("Dispositif"), "resource": "student_accompaniment_projects", "editable": True})
+        # Seulement les projets de l'élève de la fiche (`domain` d'Odoo, utils/fieldExpressions.ts).
+        columns.append({
+            "key": "accompaniment_project_id", "label": N_("Dispositif"), "resource": "student_accompaniment_projects", "editable": True,
+            "domain": [["student_id", "=", {"expr": "parent.id"}]],
+        })
     columns += [
         {"key": "begin_date", "label": N_("Date de début"), "editable": True},
         {"key": "end_date", "label": N_("Date de fin"), "editable": True},
@@ -27,6 +31,13 @@ def _adjustment_columns(with_project: bool) -> list:
         {"key": "comment", "label": N_("Commentaire"), "editable": True},
     ]
     return columns
+
+
+# Lignes passées en grisé (`decoration-muted` d'Odoo), texte du bouton d'ajout.
+_ADJUSTMENT_LIST_OPTIONS = {
+    "decorations": {"muted": "model.state === 'past'"},
+    "createText": N_("Ajouter un aménagement"),
+}
 
 
 class StudentTimetable(ModelExtension):
@@ -91,6 +102,7 @@ class StudentTimetable(ModelExtension):
             "help": N_("Détaché : l'élève suit ce cours, qui remplace ceux de sa classe sur la plage commune. Non suivi : il ne suit pas ce cours de sa classe."),
             "widgetParams": {
                 "columns": _adjustment_columns(with_project=True),
+                **_ADJUSTMENT_LIST_OPTIONS,
             },
         },
     )
@@ -263,6 +275,7 @@ class StudentAccompanimentProjectTimetable(ModelExtension):
             "label": N_("Emploi du temps aménagé"),
             "widgetParams": {
                 "columns": _adjustment_columns(with_project=False),
+                **_ADJUSTMENT_LIST_OPTIONS,
             },
         },
     )
