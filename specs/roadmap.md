@@ -52,14 +52,13 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
       de cours avant de chercher une règle saisie — réécrites pour partir des règles, dans les deux
       moteurs, le 2026-12-28. SolverForge construit 252 cours en 1 s (non fini en 300 s avant),
       Timefold en 80 s (non fini en 180 s avant) (`architecture.md` § 26.L)
-    - *À faire en priorité* : la recherche locale de SolverForge n'améliore rien après la
-      construction (même score à 30 et à 180 s, alors que 30 cours sur 126 gagneraient à être
-      déplacés seuls) ; Timefold finit trois fois meilleur sur les objectifs. Le menu
-      « Optimisation » est donc sans effet avec SolverForge (vérifié le 2026-12-28 : aucun
-      changement en 30 s, Timefold gagne 257 points en 60 s), et un cours laissé non placé par
-      le « Placement automatique » n'est jamais rattrapé. Trouver pourquoi
-      (sélecteurs de coups, acceptation, phases exécutées), puis évaluer `CheapestInsertion`
-      (meilleur créneau au lieu du premier) (`architecture.md` § 26.K et § 26.L)
+    - Recherche locale de SolverForge qui n'améliorait rien (menu « Optimisation » sans effet) :
+      coups de semaine sans effet acceptés en boucle et recherche par défaut du crate inadaptée —
+      corrigé le 2026-12-28 (semaine sans choix pour un cours hebdomadaire, acceptation tardive,
+      recuit simulé pour la passe souple du gel). SolverForge finit désormais devant Timefold sur
+      les quatre jeux de mesure (`architecture.md` § 26.M)
+    - Évaluer `CheapestInsertion` pour la construction de SolverForge (meilleur créneau au lieu
+      du premier) (`architecture.md` § 26.K)
 
 - Paramétrage : 
     - du calendrier de l'année (jours travaillés, horaires, etc) de chaque établissement

@@ -8424,6 +8424,48 @@ def test_solverforge_never_moves_a_pinned_course_under_conflict_pressure(db_sess
     assert movable.timeslot_id == ts2.id
 
 
+def test_solverforge_optimisation_improves_a_placed_timetable(db_session: Session):
+    """Régression (architecture.md § 26.M) : la recherche locale de SolverForge n'améliorait RIEN —
+    sa recherche par défaut passait ses pas à faire basculer la semaine des cours hebdomadaires
+    entre « W » et « non choisie », deux états de même score acceptés comme pas neutres. Ici,
+    conditions du menu « Optimisation » : tout est déjà placé (aucune construction à faire), trois
+    cours d'un même enseignant séparés par des trous évitables. L'optimisation doit les rapprocher
+    et rendre la semaine « W » intacte."""
+    from backend.app.modules.timetable_solver.models.engine_protocol import TerminationPolicy
+    from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT
+
+    school = db_session.query(School).first()
+    subject = db_session.query(Subject).first()
+    teacher = Teacher.create(db_session, {"code": "T_SFOPT", "first_name": "Prof", "last_name": "SfOpt", "school_id": school.id})
+    slots = [Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 480 + 30 * i}) for i in range(6)]
+    courses = [
+        Course.create(db_session, {
+            "subject_id": subject.id, "school_id": school.id, "duration_minutes": 30,
+            "teacher_ids": [teacher.id], "timeslot_id": slots[i].id,
+        })
+        for i in (0, 3, 5)
+    ]
+    db_session.commit()
+
+    problem = SOLVERFORGE_COURSE_PLACEMENT.build_problem(db_session, school.id)
+    policy = TerminationPolicy(spent_limit_seconds=20, best_score_feasible=False, unimproved_spent_limit_seconds=2)
+    solution = SOLVERFORGE_COURSE_PLACEMENT.run_solve(
+        problem, policy, on_progress=lambda h, m, s: None, on_started=lambda handle: None,
+    )
+    SOLVERFORGE_COURSE_PLACEMENT.write_back(db_session, school.id, solution)
+    db_session.commit()
+
+    minutes_by_slot = {slot.id: slot.minutes_from_midnight for slot in slots}
+    starts = []
+    for course in courses:
+        db_session.refresh(course)
+        starts.append(minutes_by_slot[course.timeslot_id])
+        assert course.week_type == "W"
+    starts.sort()
+    assert solution.hard_score == 0
+    assert starts[2] - starts[0] == 60  # trois cours de 30 min bout à bout : plus aucun trou.
+
+
 
 # --- Arrêt du process pendant une résolution (SolverState.stop_all, main.py::lifespan) ----------
 # `_states` est partagé par toute la suite et certains tests y laissent des slugs QUEUED (dequeue

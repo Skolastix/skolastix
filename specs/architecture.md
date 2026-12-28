@@ -6308,6 +6308,71 @@ s'arrête au bout des 30 s « sans amélioration » sans avoir rien changé, qua
 aussi, de deux façons : la solution rendue a la qualité de la construction `FirstFit` (trois fois
 plus de trous que celle de Timefold), et un cours laissé non placé par la construction n'est jamais
 rattrapé — le calcul tourne alors jusqu'au plafond de 300 s pour rien (moyen 1 : 3 cours).
+Corrigé le même jour, voir § M.
+
+### M. Recherche locale de SolverForge : réglage explicite (2026-12-28)
+
+**Diagnostic** (télémétrie `SolverTelemetry` du crate, lue par un petit programme d'essai qui
+résout un problème JSON au format navigateur) : sur 15 s d'optimisation de 126 cours placés,
+62 000 coups évalués, 30 000 pas… et **aucun** qui améliore la meilleure solution. Deux causes :
+- **Des coups de semaine sans effet.** La variable `week_type_choice_idx` admet `None`
+  (`allows_unassigned`, ajouté au portage pour qu'une construction arrêtée tôt ne fasse pas paniquer
+  le crate) : pour un cours hebdomadaire, « W » et « non choisi » (que `week_type()` lit comme
+  « W ») étaient deux valeurs légales de même score. La recherche locale acceptait ces bascules
+  comme des pas neutres — jusqu'à 25 000 pas sur 30 000. Timefold n'a pas ce défaut : sa variable
+  de semaine n'admet pas de valeur vide et sa plage ne contient que « W ».
+- **La recherche locale par défaut du crate**, choisie d'après la forme du modèle : recuit simulé,
+  toutes les familles de coups (dont les échanges de semaine). Même sans les coups de semaine, elle
+  progressait à peine (-2486 → -2366), là où l'acceptation tardive descend à quelques centaines.
+
+**Correctif** (`domain.rs`) :
+- Un cours à semaine unique n'expose plus de choix : plage `week_type_choices` vide et variable à
+  `None` (`impl From<CourseInput> for Course`, même règle dans `heatmap.rs::apply_overrides`). La
+  semaine rendue ne change pas : `week_type()` lit `None` comme la seule semaine possible, et
+  `parse_course_placement_solution` (chemin navigateur) applique la même règle.
+- Recherche locale toujours explicite (`COURSE_PLACEMENT_LOCAL_SEARCH_TOML`, auparavant seulement
+  avec un arrêt « sans amélioration ») : acceptation tardive (400), chaque pas retenant le meilleur
+  de **4** coups acceptés, coups « déplacer un cours », « échanger deux créneaux », « changer la
+  semaine » (cours de quinzaine).
+- **Passe souple du gel** (des cours portent `move_penalized`) : recuit simulé, mêmes coups. Placer
+  la sélection y exige souvent un pas qui dégrade d'abord le score (déplacer un cours gelé), que
+  l'acceptation tardive refuse sur un palier.
+
+**Choix du réglage** (programme d'essai ; « quinzaines » et « gel souple » : les cas de
+`test_placement_scope.py` ; optimisation : 126 cours placés à 0 / -2486, 30 s ; placement : 252
+cours, 180 s) :
+
+| Réglage | Quinzaines | Gel souple | Optimisation | Placement |
+|---|---|---|---|---|
+| Défaut du crate (recuit simulé, tous les coups) | — | réussi | -2486 | -3 / -3649 |
+| Acceptation tardive, premier coup accepté | échec | échec | -309 | 0 / +58 |
+| Acceptation tardive, premier coup qui améliore | réussi | échec | -68 | 0 / -374 |
+| Acceptation tardive, meilleur de 50 | réussi | échec | -128 | -1 / -439 |
+| **Acceptation tardive, meilleur de 4 (retenu)** | **réussi (5/5)** | échec | **-250** | **0 / +63** |
+| Recuit simulé, meilleur de 4 (retenu pour la passe souple) | réussi | **réussi (5/5)** | -2457 | — |
+
+« Premier coup accepté » se laisse piéger par les changements de semaine neutres d'un cours de
+quinzaine pas encore placé ; « premier coup qui améliore » balaie tout le voisinage à chaque pas
+sur un palier, d'où quatre fois moins de pas sur 252 cours.
+
+**Résultat** (même campagne qu'au § L : tous les cours retirés, 180 s, une mesure par jeu ; score
+« dur / objectifs » ; Timefold inchangé depuis le § L) :
+
+| Jeu | SolverForge avant | SolverForge corrigé | Timefold |
+|---|---|---|---|
+| petit 1 (126 cours) | 0 / -2486 | **0 / +120** (faisable dès 0,4 s) | 0 / -714 |
+| petit 2 (126 cours) | -1 / -1883 | **0 / +120** (faisable à 13 s) | -1 / -437 |
+| moyen 1 (252 cours) | -3 / -3649 | -2 / -126 | 0 / -1144 |
+| moyen 2 (252 cours) | -2 / -3460 | **0 / -182** (faisable à 44 s) | -2 / -927 |
+
+Les objectifs deviennent positifs quand les bonus des cours bout à bout dépassent les trous
+restants. La recherche a sa part de hasard : sur moyen 1, un essai précédent avec le même réglage
+avait tout placé (0 / +63). Optimisation de 126 cours placés (menu « Optimisation », 30 s) :
+-2486 → -250, quand Timefold atteint -2229 en 60 s.
+
+**Test de non-régression** : `test_solverforge_optimisation_improves_a_placed_timetable`
+(`test_solver.py`) — trois cours d'un enseignant séparés par des trous, déjà placés ;
+l'optimisation doit les remettre bout à bout et garder la semaine « W ».
 
 ## 27. Déploiement et Exploitation
 

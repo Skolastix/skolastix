@@ -525,6 +525,40 @@ pub struct Schedule {
     pub score: Option<HardMediumSoftScore>,
 }
 
+/// Recherche locale de COURSE_PLACEMENT (architecture.md § 26.M) : acceptation tardive (400), comme
+/// le réglage par défaut de Timefold, chaque pas retenant le meilleur de 4 coups acceptés, et trois
+/// sortes de coups — déplacer un cours, échanger les créneaux de deux cours, changer la semaine
+/// d'un cours de quinzaine. **Pas** la recherche locale par défaut de SolverForge (recuit simulé,
+/// échanges de semaine, toutes les familles) : mesurée le 2026-12-28, elle n'améliorait RIEN
+/// (0 / -2486 sur 126 cours placés) — elle passait ses pas en coups de semaine sans effet, acceptés
+/// comme neutres. « Meilleur de 4 » plutôt que le premier coup accepté : sinon des changements de
+/// semaine neutres (cours de quinzaine pas encore placé) occupent tous les pas et le coup qui place
+/// le cours n'est jamais retenu ; plutôt qu'un balayage complet du voisinage à chaque pas, 4 fois
+/// moins de pas sur un grand problème (mesures, § 26.M).
+/// En TOML (format `SolverConfig::from_toml_str` du crate) pour rester lisible ; la terminaison de
+/// la phase est ajoutée ensuite, selon `unimproved_spent_limit_seconds`.
+const COURSE_PLACEMENT_LOCAL_SEARCH_TOML: &str = r#"
+[[phases]]
+type = "local_search"
+[phases.acceptor]
+type = "late_acceptance"
+late_acceptance_size = 400
+[phases.forager]
+type = "accepted_count"
+limit = 4
+[phases.move_selector]
+type = "union_move_selector"
+[[phases.move_selector.selectors]]
+type = "change_move_selector"
+variable_name = "timeslot_idx"
+[[phases.move_selector.selectors]]
+type = "swap_move_selector"
+variable_name = "timeslot_idx"
+[[phases.move_selector.selectors]]
+type = "change_move_selector"
+variable_name = "week_type_choice_idx"
+"#;
+
 /// Traduit les 3 champs ci-dessus en `TerminationConfig` — attribut `config` de `#[planning_
 /// solution]`, résolu par le crate EXACTEMENT comme `constraints = "define_constraints"`
 /// (`tests/readme_examples/nurses/schedule.rs` : `fn(solution: &Schedule, config: SolverConfig) ->
@@ -572,28 +606,39 @@ pub fn course_placement_solver_config(solution: &Schedule, mut config: SolverCon
             .then(|| format!("0hard/{}medium/{}soft", i64::MIN, i64::MIN)),
         ..Default::default()
     });
-    if let Some(unimproved_seconds) = solution.unimproved_spent_limit_seconds {
-        let staged_scalar = |variable_name: &str| solverforge::config::ConstructionHeuristicConfig {
-            target: solverforge::config::VariableTargetConfig {
-                entity_class: None,
-                variable_name: Some(variable_name.to_string()),
-            },
-            ..Default::default()
-        };
-        config.phases = vec![
-            solverforge::config::PhaseConfig::ConstructionHeuristic(staged_scalar("timeslot_idx")),
-            solverforge::config::PhaseConfig::ConstructionHeuristic(staged_scalar(
-                "week_type_choice_idx",
-            )),
-            solverforge::config::PhaseConfig::LocalSearch(solverforge::config::LocalSearchConfig {
-                termination: Some(solverforge::config::TerminationConfig {
-                    unimproved_seconds_spent_limit: Some(unimproved_seconds),
-                    ..Default::default()
-                }),
+    let staged_scalar = |variable_name: &str| solverforge::config::ConstructionHeuristicConfig {
+        target: solverforge::config::VariableTargetConfig {
+            entity_class: None,
+            variable_name: Some(variable_name.to_string()),
+        },
+        ..Default::default()
+    };
+    // Toujours des phases explicites (avant le 2026-12-28 : seulement avec un arrêt « sans
+    // amélioration », le reste du temps le profil par défaut du crate, dont la recherche locale
+    // ne progressait pas — voir `COURSE_PLACEMENT_LOCAL_SEARCH_TOML`).
+    let mut local_search = SolverConfig::from_toml_str(COURSE_PLACEMENT_LOCAL_SEARCH_TOML)
+        .expect("COURSE_PLACEMENT_LOCAL_SEARCH_TOML est une constante valide")
+        .phases;
+    if let Some(solverforge::config::PhaseConfig::LocalSearch(phase)) = local_search.first_mut() {
+        if let Some(unimproved_seconds) = solution.unimproved_spent_limit_seconds {
+            phase.termination = Some(solverforge::config::TerminationConfig {
+                unimproved_seconds_spent_limit: Some(unimproved_seconds),
                 ..Default::default()
-            }),
-        ];
+            });
+        }
+        // Passe souple du gel (des cours portent `move_penalized`) : placer la sélection exige
+        // souvent d'abord un pas qui DÉGRADE le score (déplacer un cours gelé, pénalité medium),
+        // que l'acceptation tardive refuse sur un palier ; le recuit simulé (acceptation par
+        // défaut du crate) l'accepte. Mesuré : 5 réussites sur 5 contre 0 (test_placement_scope.py).
+        if solution.courses.iter().any(|course| course.move_penalized) {
+            phase.acceptor = None;
+        }
     }
+    config.phases = vec![
+        solverforge::config::PhaseConfig::ConstructionHeuristic(staged_scalar("timeslot_idx")),
+        solverforge::config::PhaseConfig::ConstructionHeuristic(staged_scalar("week_type_choice_idx")),
+    ];
+    config.phases.extend(local_search);
     config
 }
 
@@ -857,8 +902,20 @@ impl From<CourseInput> for Course {
         // Voir `Course::week_type_range`/`week_type_choices` plus haut — même calcul qu'`impl
         // From<PyCourse> for Course` (klepsydrix_solver_py), à dessein : c'est la MÊME règle,
         // juste appliquée à une entrée JSON plutôt qu'à un objet Python.
-        let week_type_choices: Vec<usize> = (0..c.week_type_range.len()).collect();
-        let week_type_choice_idx = c.week_type.as_ref().and_then(|wt| c.week_type_range.iter().position(|r| r == wt));
+        // Un cours à semaine unique (« W », ou « A »/« B » imposée) n'a AUCUN choix à faire : plage
+        // vide et variable laissée à `None`, que `week_type()` résout déjà en `week_type_range[0]`.
+        // Sans cela, la recherche locale lui proposait « W » ↔ « non choisi » (la variable admet
+        // `None`), deux états de même score qu'elle acceptait comme pas neutres, sans fin — elle
+        // n'améliorait plus rien (architecture.md § 26.M). Seuls les cours de quinzaine gardent un
+        // choix.
+        let has_week_choice = c.week_type_range.len() > 1;
+        let week_type_choices: Vec<usize> =
+            if has_week_choice { (0..c.week_type_range.len()).collect() } else { Vec::new() };
+        let week_type_choice_idx = if has_week_choice {
+            c.week_type.as_ref().and_then(|wt| c.week_type_range.iter().position(|r| r == wt))
+        } else {
+            None
+        };
         Course {
             id: c.id,
             parent_id: c.parent_id,

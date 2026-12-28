@@ -75,7 +75,11 @@ fn apply_overrides(schedule: &Schedule, overrides: &[CourseOverride]) -> Schedul
         if let Some(course) = patched.courses.iter_mut().find(|c| c.id == ov.course_id) {
             course.timeslot_idx = ov.timeslot_idx;
             if let Some(week_type) = &ov.week_type {
-                course.week_type_choice_idx = course.week_type_range.iter().position(|r| r == week_type);
+                // Même règle que `impl From<CourseInput> for Course` : un cours à semaine unique
+                // n'a pas de choix, sa variable reste `None`.
+                if course.week_type_choices.len() > 1 {
+                    course.week_type_choice_idx = course.week_type_range.iter().position(|r| r == week_type);
+                }
             }
         }
     }
