@@ -1186,27 +1186,17 @@ const FormLayoutGrid: any = defineComponent({
               // échouerait côté serveur, son modèle interdisant de réassigner sa FK parent).
               // Vérifié avant "multiselect" ci-dessous car un champ _ids possédé porte le même
               // ui_type que le multiselect dans le schéma — c'est resource+parentField qui les
-              // distingue, pas le type. Même widget partagé que GenericList.vue (tags + crayon).
+              // distingue, pas le type. Même composant que GenericListRow.vue (étiquettes + crayon
+              // en cellule) ; dans une fiche, son défaut est la liste intégrée, comme le one2many
+              // d'Odoo (proposition_widgets_relationnels.md, § 3.4). Les étiquettes se demandent
+              // par le widget nommé `one2many_tags` (widgets/registry.ts), traité plus haut.
               inputElement = h(OwnedRelationField, {
                 modelValue: gridProps.localModel[key],
                 field: field,
                 widgetParams: elem.widgetParams,
                 disabled: disabled,
                 parentRecord: gridProps.localModel,
-                style: inputStyle,
-                'onUpdate:modelValue': (val: any) => {
-                  gridProps.localModel[key] = val;
-                }
-              });
-            } else if (field.type === 'multiselect' && field.resource && elem.widgetParams?.display === 'list') {
-              // Affichage « liste » du many2many (widgetParams.display, architecture.md § 31.E) :
-              // le widget many2many_ordered_list, sans poignées faute de colonne d'ordre.
-              inputElement = h(getWidgetForContext('many2many_ordered_list', 'form'), {
-                modelValue: Array.isArray(gridProps.localModel[key]) ? gridProps.localModel[key] : [],
-                field: field,
-                widgetParams: elem.widgetParams,
-                disabled: disabled,
-                parentRecord: gridProps.localModel,
+                embedded: true,
                 style: inputStyle,
                 'onUpdate:modelValue': (val: any) => {
                   gridProps.localModel[key] = val;

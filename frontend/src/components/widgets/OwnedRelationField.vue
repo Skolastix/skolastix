@@ -1,7 +1,7 @@
 <template>
   <div class="owned-relation-field" :class="{ 'owned-relation-field--list': isListMode || isEmbeddedList }">
-    <!-- Affichage « list » (widgetParams.display, audit § 3.4) : la liste éditable directement
-         dans la fiche, sans fenêtre. C'est le widget list_preview (ListPreviewField, donc la liste
+    <!-- Widget « one2many » (prop `embedded`, voir widgets/registry.ts) : la liste éditable
+         directement dans la fiche, sans fenêtre. C'est le widget list_preview (ListPreviewField, donc la liste
          générique) qui l'affiche, en brouillon : mêmes lignes en mémoire que la popin, même
          écrivain unique (le formulaire parent, à sa soumission). -->
     <div v-if="isEmbeddedList" class="owned-relation-embedded">
@@ -110,11 +110,11 @@ import BaseIcon from '../BaseIcon.vue';
 //   chaque create/update/delete immédiatement (GenericListModal en mode direct/serveur), et ce
 //   widget se contente de rafraîchir l'affichage des tags après chaque mutation.
 //
-// Affichage (widgetParams.display, audit § 3.4, architecture.md § 31) : `tags` (défaut) =
-// étiquettes + crayon ouvrant la popin ; `list` = liste éditable directement dans la fiche (mode
-// formulaire seulement, voir isEmbeddedList). Sans `display`, `widgetParams.columns` garde son
-// effet historique : un tableau en lecture à la place des étiquettes, la popin restant le seul
-// chemin d'édition.
+// Affichage (architecture.md § 31.E) : par défaut, étiquettes + crayon ouvrant la popin ; avec la
+// prop `embedded` (widget nommé `one2many`, voir widgets/registry.ts), liste éditable directement
+// dans la fiche (mode formulaire seulement, voir isEmbeddedList). Sans `embedded`,
+// `widgetParams.columns` garde son effet historique : un tableau en lecture à la place des
+// étiquettes, la popin restant le seul chemin d'édition.
 import { ref, computed, watch, inject, onMounted, onUnmounted } from 'vue';
 import GenericListModal from '../GenericListModal.vue';
 import ListPreviewField from './ListPreviewField.vue';
@@ -129,6 +129,9 @@ const props = withDefaults(defineProps<{
   disabled?: boolean;
   parentRecord?: any;
   liveSync?: boolean;
+  // Liste éditable dans la fiche au lieu des étiquettes : posée par le widget nommé `one2many`
+  // (widgets/registry.ts), jamais par une option de widgetParams.
+  embedded?: boolean;
   // Surlignage générique d'un sous-ensemble de lignes (ex: exigences de salle encore insuffisamment
   // ventilées, voir CoursePopin.vue/Course.underventilated_resource_ids) — teste
   // row[highlightField] contre highlightValues, PAS l'id de la ligne elle-même par défaut (une
@@ -235,9 +238,8 @@ onUnmounted(() => window.removeEventListener('resource:mutated', onResourceMutat
 // afficher. Une colonne clé étrangère (`resource`) charge les libellés de sa ressource, comme le
 // widget many2many_ordered_list (voir Many2ManyOrderedList.vue::loadColumnResourceOptions).
 const listColumns = computed<any[]>(() => props.widgetParams?.columns || []);
-const display = computed<string | undefined>(() => props.widgetParams?.display);
 const isListMode = computed(() => (
-  !props.liveSync && !isEmbeddedList.value && display.value !== 'tags' && listColumns.value.length > 0
+  !props.liveSync && !isEmbeddedList.value && listColumns.value.length > 0
 ));
 const columnOptions = ref<Record<string, any[]>>({});
 
@@ -264,14 +266,14 @@ function cellValue(row: any, col: any): string {
   return label(value);
 }
 
-// --- Affichage « list » : liste éditable dans la fiche (widgetParams.display === 'list') ---
+// --- Widget « one2many » : liste éditable dans la fiche (prop `embedded`) ---
 // Mode formulaire seulement : en cellule de liste (liveSync), la ligne parente existe déjà et la
 // popin persiste en direct, une liste dans la cellule n'aurait pas de sens — on garde les tags.
 // La liste est celle du widget list_preview (ListPreviewField), alimentée par draftRows : chaque
 // ajout, modification ou suppression revient par onEmbeddedChange, exactement comme
 // `update:draftItems` de la popin (onDraftChange) — rien n'est persisté avant la soumission du
 // formulaire parent.
-const isEmbeddedList = computed(() => !props.liveSync && display.value === 'list');
+const isEmbeddedList = computed(() => !props.liveSync && props.embedded === true);
 
 const openApiSpec = inject<any>('openApiSpec', ref(null));
 const fkOptionsCache = inject<any>('fkOptionsCache', ref({}));
@@ -339,9 +341,11 @@ const embeddedColumns = computed<any[]>(() => {
       return schemaField ? { ...schemaField, ...col } : { type: 'text', ...col, readOnly: true };
     })
     : childFields.value;
-  return base.map((c: any) => ({
+  // `optional` (comme l'attribut d'une colonne de liste chez Odoo) : `hide`, colonne proposée dans
+  // le choix des colonnes mais masquée au départ ; `show`, affichée et retirable.
+  return base.map(({ optional, ...c }: any) => ({
     width: (c.type === 'number' || c.type === 'duration') ? 100 : 160,
-    visible: true,
+    visible: optional !== 'hide',
     ...c,
   }));
 });
@@ -352,6 +356,9 @@ const embeddedWidgetParams = computed(() => ({
     ...(props.widgetParams?.listConfig || {}),
     // Édition dans les cellules par défaut, comme la popin (GenericListModal::effectiveListConfig).
     editableInline: props.widgetParams?.listConfig?.editableInline ?? true,
+    // Une liste intégrée à une fiche n'a ni regroupement ni filtres (sous-liste d'Odoo).
+    showGroupByWidget: false,
+    showFilterWidget: false,
     // Jamais de cases à cocher : dans ListPreviewField, décocher une ligne la RETIRE de la valeur
     // (sélection « à garder » d'un wizard) — ici, cela supprimerait l'enregistrement enfant.
     allowMultiSelect: false,

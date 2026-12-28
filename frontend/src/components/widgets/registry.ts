@@ -27,9 +27,36 @@ import ListPreviewField from './ListPreviewField.vue';
 import TimeslotPickerField from './TimeslotPickerField.vue';
 import ClockTimeField from './ClockTimeField.vue';
 import RadioGroupField from './RadioGroupField.vue';
+import OwnedRelationField from './OwnedRelationField.vue';
 import { getModuleWidget } from '../../modules/registry';
+import { h, type Component, type FunctionalComponent } from 'vue';
 
 export type WidgetContext = 'list' | 'form';
+
+// Widgets « one2many » et « one2many_tags » (proposition_widgets_relationnels.md, § 3.1) : une
+// relation 1-N possédée, rendue par OwnedRelationField en liste générique éditable dans la fiche
+// (`one2many`, prop `embedded`) ou en étiquettes + crayon ouvrant la liste en fenêtre
+// (`one2many_tags`). Même composant, même brouillon, même format remonté au formulaire : seul le
+// rendu change. La liste est aussi le défaut d'une relation possédée dans une fiche
+// (GenericForm.vue) : déclarer `one2many` ne sert qu'à le rendre explicite. Réservés à une relation
+// possédée (le schéma porte `parentField`) : ailleurs, OwnedRelationField n'aurait pas de clé
+// parent à poser.
+//
+// Composants enveloppes, et non OwnedRelationField directement dans REGISTRY : ce fichier est
+// importé par GenericForm.vue, qu'OwnedRelationField importe lui-même (popin → formulaire) ; à
+// l'évaluation de REGISTRY, l'import circulaire n'est pas encore résolu. L'enveloppe ne lit
+// OwnedRelationField qu'au rendu.
+function ownedRelationWidget(name: string, embedded: boolean): FunctionalComponent {
+  const widget: FunctionalComponent = (_props, { attrs }) => {
+    const { parentResource: _parentResource, ...rest } = attrs as Record<string, any>;
+    if (!(rest.field as any)?.parentField) {
+      console.warn(`Widget « ${name} » sur « ${(rest.field as any)?.key ?? '?'} » : ce n'est pas une relation possédée (pas de parentField).`);
+    }
+    return h(OwnedRelationField as Component, { ...rest, embedded });
+  };
+  widget.inheritAttrs = false;
+  return widget;
+}
 
 interface WidgetRegistryEntry {
   component: any;
@@ -41,6 +68,14 @@ interface WidgetRegistryEntry {
 
 const REGISTRY: Record<string, WidgetRegistryEntry> = {
   many2many_ordered_list: { component: Many2ManyOrderedList, contexts: ['form'] },
+  // 'form' uniquement : en cellule de liste, une relation possédée garde ses étiquettes (branche
+  // parentField de GenericListRow.vue), une liste dans une cellule n'aurait pas de sens.
+  one2many: { component: ownedRelationWidget('one2many', true), contexts: ['form'] },
+  // Étiquettes + crayon ouvrant la liste en fenêtre : le rendu compact d'une relation possédée,
+  // pour les petites relations empilées (volumes horaires annexes d'un enseignant). Le défaut
+  // d'une relation possédée dans une fiche est la liste intégrée (GenericForm.vue) ; en cellule
+  // de liste, c'est déjà ce rendu (branche parentField de GenericListRow.vue).
+  one2many_tags: { component: ownedRelationWidget('one2many_tags', false), contexts: ['form'] },
   system_setting_value: { component: SystemSettingValueField, contexts: ['form', 'list'] },
   // 'list' volontairement absent : un champ binaire (avec ou sans widget="image") ne doit jamais
   // afficher son contenu dans une cellule de liste, seulement un badge de présence — voir

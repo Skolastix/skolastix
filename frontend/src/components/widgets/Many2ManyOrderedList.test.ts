@@ -25,9 +25,6 @@ vi.mock('../../services/screens', () => ({
 
 vi.mock('../../services/api', () => ({
   fetchAllGenericItems: vi.fn(async () => ({ items: [] })),
-  createGenericItem: vi.fn(),
-  updateGenericItem: vi.fn(),
-  deleteGenericItem: vi.fn(),
   apiFetch: vi.fn(async () => ({ ok: false, json: async () => ({}) })),
 }));
 

@@ -34,6 +34,7 @@
           @update:modelValue="internalGroupBy = $event"
         />
         <GenericListFilterPicker
+          v-if="listConfig?.showFilterWidget !== false"
           :predefined-filters="listConfig?.predefinedFilters || []"
           :custom-filters="customFilters"
           :active-predefined-names="activePredefinedNames"
@@ -595,6 +596,9 @@ interface ListConfig {
   // Affiche le widget de sélection des champs de regroupement (voir GenericListGroupByPicker.vue),
   // dans la barre du haut, à côté du widget "Filtrer" — true par défaut.
   showGroupByWidget?: boolean;
+  // Affiche le widget "Filtrer" (voir GenericListFilterPicker.vue) — true par défaut ; false pour
+  // une liste intégrée à une fiche (widget one2many, OwnedRelationField.vue).
+  showFilterWidget?: boolean;
   // Filtres prédéfinis proposés dans le widget "Filtrer" (voir GenericListFilterPicker.vue), en plus
   // des filtres personnalisés persistés (CustomFilter, backend/app/core/models/custom_filter.py) — propre
   // au PANEL (pas seulement à la resource : deux panels peuvent partager un resourceKey avec des

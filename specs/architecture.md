@@ -357,29 +357,15 @@ L'interface `GenericForm.vue` prend en charge l'attribut optionnel `widget` (et 
   - Il peut inclure des contrôles pour **ordonner** les éléments de l'association : les flèches ▲▼ ne s'affichent que si `widgetParams.orderColumn` nomme la colonne qui porte l'ordre (et jamais en lecture seule). Sans elle, réordonner ne changerait que l'affichage local et serait perdu à l'enregistrement — d'où leur absence par défaut. Les modifications d'ordre modifient l'ordre du tableau envoyé au backend.
   - Côté backend, grâce à la généricité du `CRUDMixin`, il suffit d'ajouter `"ordered_by": "sequence_order"` dans le dictionnaire `info` du modèle Python pour que ce nouvel ordre soit sauvegardé silencieusement dans la table d'association `secondary`. Les deux réglages vont ensemble : `ordered_by` (modèle) enregistre l'ordre, `orderColumn` (vue) l'expose (ex. `CourseToCourseConstraint.courses`).
 
-- **Mode association (`widgetParams.pickResource`)** : Extension du même widget pour les relations One-to-Many pointant vers un **objet de liaison possédé** (ex: `MefDivision`, qui porte ses propres attributs comme `forecast_student_count`), par opposition à une vraie relation `secondary=` où l'on rattache des lignes déjà existantes. Contrairement au mode standard, il n'existe ici aucune ligne "libre" à sélectionner : chaque ligne appartient dès sa création à l'enregistrement parent.
-  - Déclenché dès que `widgetParams.pickResource` est renseigné (ex: `"mefs"`) : le sélecteur "Ajouter" interroge alors ce `pickResource` (au lieu des options de la relation elle-même) et exclut les éléments déjà liés.
-  - `widgetParams.parentField` / `widgetParams.pickField` indiquent respectivement la clé étrangère vers le parent (ex: `division_id`) et vers l'élément choisi (ex: `mef_id`) à envoyer lors de la création.
-  - **Ajouter** déclenche un `POST` direct sur la ressource de la relation (ex: `/api/generic/mef_divisions`), créant immédiatement une nouvelle ligne — pas un simple ajout dans le tableau en attente de l'enregistrement du formulaire parent.
-  - **Retirer** déclenche un `DELETE` immédiat de la ligne (et non un simple détachement), car la ligne n'a pas d'existence en dehors de cette association.
-  - Une colonne peut être marquée `"editable": true` : elle se rend alors comme un champ `<input>` et déclenche un `PATCH` direct sur la ligne au changement (ex: la saisie de l'effectif prévu), indépendamment du bouton "Enregistrer" du formulaire parent.
-  - **Invalidation du cache FK après écriture directe** : puisque `Ajouter`/`Retirer`/l'édition de colonne écrivent directement sur `field.resource` (ex: `mef_services`) en dehors du cycle de soumission du formulaire parent, ce dernier n'invalide jamais ce cache (il n'invalide que sa propre ressource, ex: `mefs`). Le widget émet donc lui-même un `window.dispatchEvent(new CustomEvent('resource:mutated', { detail: { resource_name: field.resource } }))` après chaque écriture réussie ; le listener global dans `App.vue` (`onMounted`) invalide alors systématiquement `fkOptionsCache`/le cache TanStack Query de cette ressource. Sans ce signal, tout consommateur de `fkOptionsCache[resource]` (y compris le repli `field.options` du widget lui-même pour les lignes pas encore éditées dans la session en cours) affiche des données périmées jusqu'au prochain changement de menu actif — un bug réel rencontré et corrigé sur le widget "Services MEF".
-  - Exemple (`Division.mef_links`, dans `backend/app/modules/base_school/models/division.py`) :
-    ```python
-    info={
-        "widget": "many2many_ordered_list",
-        "widgetParams": {
-            "pickResource": "mefs",
-            "pickField": "mef_id",
-            "parentField": "division_id",
-            "columns": [
-                {"key": "mef_id", "label": "MEF"},
-                {"key": "forecast_student_count", "label": "Effectif prévu", "editable": True},
-                {"key": "computed_student_count", "label": "Effectif calculé"}
-            ]
-        }
-    }
-    ```
+- **Mode association (`widgetParams.pickResource`) — retiré le 2026-12-28.** Il servait aux
+  relations one2many vers un objet de liaison possédé (ex. `MefDivision`, qui porte
+  `forecast_student_count`) et écrivait chaque ligne au serveur aussitôt (POST, DELETE, PATCH par
+  cellule). Ces neuf tables de liaison (responsables, vœux de spécialité, MEF d'une classe…)
+  s'affichent désormais par le widget `one2many`, défaut d'une relation possédée dans une fiche
+  (§ 31.E) : l'objet de liaison est une ligne de la liste intégrée, l'élément choisi un many2one en
+  cellule, et tout s'enregistre avec la fiche. Les doublons qu'écartait la liste de choix sont
+  refusés par le serveur (`@constrains` d'unicité de chaque modèle de liaison, dont
+  `MefDivision._check_unique_mef_division`). Voir proposition_widgets_relationnels.md.
 
 ### G. Garde-fou de Réentrance sur Cascades ORM (drapeau ambiant sur `db`, pendant du contexte Odoo)
 
@@ -1545,7 +1531,7 @@ Un premier correctif (exclure ces champs du payload de soumission) a été écar
 **Architecture retenue : un seul écrivain, le formulaire, à sa soumission — comme le widget `one2many` d'Odoo.** La popin (`GenericListModal`) ne fait plus aucun appel API en mode "relation possédée" : ses créations/modifications/suppressions restent purement en mémoire, portées par `OwnedRelationField.vue`, qui les remonte au formulaire sous forme de **commandes** — un tableau où chaque élément est soit un id nu (garder/rattacher tel quel), soit un dict `{id?, **champs}` (`id` reconnu = mise à jour de cet enfant ; sans `id` = création). Rien n'est envoyé au serveur avant la soumission du formulaire ; "Annuler" redevient une vraie annulation ; une ligne peut être ajoutée avant même que le parent existe.
 
 - **`generic.py::make_pydantic_model`** : le type Pydantic d'un champ `_ids` devient `Optional[List[Union[int, Dict[str, Any]]]]` quand `rel.secondary is None` (relation possédée — même condition que `parentField`), au lieu de `Optional[List[int]]` strict. Un vrai many-to-many (`rel.secondary is not None`, ex: `Service.teachers`) reste une liste d'ids stricte : ses enregistrements existent indépendamment du parent, la sémantique "commande" n'a pas de sens pour lui.
-- **`CRUDMixin._apply_owned_collection_commands`** (`base.py`, nouvelle méthode statique, appelée depuis `create()` ET `update()`) : traite ces commandes — un `id` reconnu (résolu par une requête **globale**, pas restreinte au parent courant : un enfant déjà existant mais pas encore rattaché doit pouvoir l'être, voir `Course.rpc_save_composition` qui crée d'abord chaque enfant isolément puis les rattache tous par id) déclenche `child.update()` si des champs l'accompagnent ; l'absence d'`id` (ou un `id` non résolu) déclenche `target_cls.create()` avec la FK parent renseignée automatiquement ; tout enfant actuellement rattaché mais absent de la liste déclenche `item.delete()` — jamais de mise à `NULL` d'une FK, qui n'a de toute façon aucun sens pour un enfant qui n'existe pas indépendamment de son parent. **Routage systématique** : `create()`/`update()` envoient désormais TOUTE relation à `rel.secondary is None` vers ce mécanisme, quel que soit le contenu de la liste (dicts, ids nus, ou liste vide) — un premier essai qui routait seulement "si la liste contient au moins un dict" échouait silencieusement sur une liste vide (aucun dict à détecter → retombait sur l'ancien chemin, qui retentait de mettre la FK à `NULL`).
+- **`CRUDMixin._apply_owned_collection_commands`** (`base.py`, nouvelle méthode statique, appelée depuis `create()` ET `update()`) : écarte de chaque commande les champs calculés en lecture seule (`@exposed` sans setter, `_is_read_only_computed` — la liste intégrée du widget `one2many` renvoie la ligne entière, ex. `MefDivision.computed_student_count`, que le constructeur ne saurait poser ; ajouté le 2026-12-28, sans `clean_payload`, qui écarterait aussi les `<relation>_ids` imbriqués de `copy_data()`), puis traite ces commandes — un `id` reconnu (résolu par une requête **globale**, pas restreinte au parent courant : un enfant déjà existant mais pas encore rattaché doit pouvoir l'être, voir `Course.rpc_save_composition` qui crée d'abord chaque enfant isolément puis les rattache tous par id) déclenche `child.update()` si des champs l'accompagnent ; l'absence d'`id` (ou un `id` non résolu) déclenche `target_cls.create()` avec la FK parent renseignée automatiquement ; tout enfant actuellement rattaché mais absent de la liste déclenche `item.delete()` — jamais de mise à `NULL` d'une FK, qui n'a de toute façon aucun sens pour un enfant qui n'existe pas indépendamment de son parent. **Routage systématique** : `create()`/`update()` envoient désormais TOUTE relation à `rel.secondary is None` vers ce mécanisme, quel que soit le contenu de la liste (dicts, ids nus, ou liste vide) — un premier essai qui routait seulement "si la liste contient au moins un dict" échouait silencieusement sur une liste vide (aucun dict à détecter → retombait sur l'ancien chemin, qui retentait de mettre la FK à `NULL`).
 - **`OwnedRelationField.vue`** : porte l'état brouillon (`draftRows`), hydraté une fois depuis le serveur au premier besoin (le formulaire ne reçoit initialement qu'un tableau d'ids "à plat", sans les champs — nécessaires pour l'édition en popin), puis remonté via `update:modelValue`. Filtre `display_name` (propriété calculée en lecture seule côté serveur — la renvoyer ferait planter le `setattr` sans setter) et la FK parent (calculée côté serveur, jamais fournie par le client) avant émission. Un garde anti-boucle (`lastEmittedJson`) distingue un écho de sa propre émission d'une resynchronisation externe légitime (ex: "Annuler", qui restaure `localModel` depuis son instantané initial — recapturé automatiquement à la bonne forme grâce au cycle de synchronisation `props.modelValue` ↔ `localModel` déjà existant dans `GenericForm.vue`).
 - **Colonne de liste (`GenericList.vue`) — mode différent, `liveSync`** : une ligne de liste existe déjà indépendamment de ce widget (pas de "soumission" à différer) — comportement historique conservé via un prop `liveSync` sur `OwnedRelationField.vue` : la popin reste en mode direct/serveur (persistance immédiate de chaque action), et le widget se contente d'écouter `resource:mutated` pour rafraîchir l'affichage des tags après chaque mutation externe.
 
@@ -8806,7 +8792,6 @@ relationnel ; sans elle (liste de valeurs fixes), le widget garde son comporteme
   | `noOpen` | masque l'ouverture de la fiche liée | `no_open` |
   | `openTarget` | `new` (défaut) : fiche liée en fenêtre ; `current` : écran de la ressource | `target` des actions |
   | `openOnClick` | many2many : l'étiquette ouvre la fiche liée | — |
-  | `display` | many2many : `tags` (défaut) ou `list` (`Many2ManyOrderedList`) | `many2many_tags` / liste |
 
   Dans Odoo, `target` est un attribut des actions de fenêtre (`current`, `new`…), pas une option
   du many2one, qui navigue par défaut ; Skolastix ouvre la fiche en fenêtre par défaut pour ne pas
@@ -8857,8 +8842,8 @@ l'autocomplétion commune (`SearchableSelect` avec `searchMoreMultiple`, qui ém
 **poignées** de réordonnancement quand l'ordre est enregistré (`widgetParams.orderColumn`) —
 bouton « Déplacer « Salle 101 » » : Espace saisit, flèches déplacent, Espace pose, Échap annule,
 position annoncée dans une région vivante ; glisser-déposer à la souris depuis la poignée. Retrait
-annulable par la notification. Le mode association (`pickResource`) et ses colonnes éditables sont
-conservés.
+annulable par la notification. Le mode association (`pickResource`) et ses colonnes éditables ont
+été retirés le 2026-12-28 : les tables de liaison passent par le widget `one2many`.
 
 **Notification avec action** : `showNotification(type, message, { action: { label, handler } })`
 (`stores/notifications.ts`) affiche un bouton (« Annuler ») ; la notification reste alors 10 s.
@@ -8877,10 +8862,23 @@ au seul survol.
 
 **Autres widgets** (lot 7) :
 
-- **One2many possédé** (`OwnedRelationField`) : `widgetParams.display` — `tags` (étiquettes et
-  fenêtre de liste) ou `list` (liste éditable dans la fiche, `ListPreviewField`, mêmes lignes en
-  brouillon que la fenêtre : la fiche reste seule à écrire). Sans `display`, rien ne change. Les
-  lignes du tableau en lecture s'ouvrent aussi au clavier.
+- **One2many possédé** (`OwnedRelationField`), deux widgets nommés (`widgets/registry.ts`) :
+  - **`one2many`**, le **défaut dans une fiche** depuis le 2026-12-28 (comme Odoo) : liste
+    générique éditable dans la fiche (`ListPreviewField`, prop `embedded`), « Ajouter une ligne… »,
+    mêmes lignes en brouillon que la fenêtre : la fiche reste seule à écrire, à son
+    enregistrement. Ni « Regrouper par » ni « Filtrer » (`listConfig.showGroupByWidget` /
+    `showFilterWidget` à `false`). Colonnes : `widgetParams.columns` (ordre, libellés ; une colonne
+    absente du schéma de création reste en lecture), `"optional": "hide"` pour une colonne masquée
+    au départ mais proposée dans le choix des colonnes ; à défaut, `listConfig.columns` (celui de la
+    fenêtre) ou tous les champs de la ressource enfant ;
+  - **`one2many_tags`** : étiquettes et crayon ouvrant la liste en fenêtre, pour les petites
+    relations empilées (volumes horaires annexes d'un enseignant).
+
+  En cellule de liste, la relation garde ses étiquettes, quel que soit le widget. Les deux widgets
+  passent par une enveloppe qui ne lit `OwnedRelationField` qu'au rendu : le registre est importé
+  par `GenericForm.vue`, qu'`OwnedRelationField` importe lui-même (import circulaire). Il n'y a
+  plus d'option `widgetParams.display` (ni pour le one2many, ni pour le many2many) : un autre
+  rendu est un autre widget, nommé (proposition_widgets_relationnels.md).
 - **`RelationBrowserField`** : bouton résumé « 12 éléments » (ou `widgetParams.countLabel`, paire
   singulier/pluriel déjà traduite par le serveur), nommé « Gérer : … » / « Consulter : … » ; « — »
   quand la relation est vide en lecture seule. Colonne de liste de 120 px.

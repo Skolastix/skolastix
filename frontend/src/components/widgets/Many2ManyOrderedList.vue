@@ -39,49 +39,9 @@
             ><BaseIcon name="grip-vertical" /></button>
           </td>
           <td v-for="(col, colIndex) in columns" :key="col.key">
-            <SearchableSelect
-              v-if="col.editable && isAssociationMode && isFkColumn(col)"
-              class="cell-select"
-              :modelValue="getRowData(id)[col.key] ?? null"
-              :options="fkColumnOptions(col)"
-              :disabled="disabled"
-              :ariaLabel="`${col.label} — ${rowLabel(id)}`"
-              @update:modelValue="(val) => onFkCellEdit(id, col, val)"
-            />
-            <select
-              v-else-if="col.editable && isAssociationMode && columnKind(col) === 'select'"
-              class="form-input cell-input"
-              :aria-label="`${col.label} — ${rowLabel(id)}`"
-              :disabled="disabled"
-              :value="getRowData(id)[col.key] ?? ''"
-              @click.stop
-              @change="onCellEdit(id, col, $event)"
-            >
-              <option v-for="opt in columnSchema(col)?.options || []" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
-            </select>
-            <input
-              v-else-if="col.editable && isAssociationMode && columnKind(col) === 'boolean'"
-              type="checkbox"
-              :aria-label="`${col.label} — ${rowLabel(id)}`"
-              :disabled="disabled"
-              :checked="!!getRowData(id)[col.key]"
-              @click.stop
-              @change="onCellEdit(id, col, $event)"
-            />
-            <input
-              v-else-if="col.editable && isAssociationMode"
-              :type="columnKind(col)"
-              class="form-input cell-input"
-              :aria-label="`${col.label} — ${rowLabel(id)}`"
-              :disabled="disabled"
-              :value="draftValues[id + '-' + col.key] ?? (columnKind(col) === 'number' ? getCellValue(id, col) : (getRowData(id)[col.key] ?? ''))"
-              @click.stop
-              @input="onCellInput(id, col, $event)"
-              @change="onCellEdit(id, col, $event)"
-            />
             <!-- Première colonne d'une liste qui ouvre son écran : un vrai lien, atteignable au clavier. -->
             <button
-              v-else-if="openScreenId && colIndex === 0"
+              v-if="openScreenId && colIndex === 0"
               type="button"
               class="m2m-row-open"
               @click.stop="openRecords([id])"
@@ -123,7 +83,7 @@
       <SearchableSelect
         :key="addKey"
         :modelValue="null"
-        :options="isAssociationMode ? availablePickOptions : availableOptions"
+        :options="availableOptions"
         :relation="addRelation"
         searchMoreMultiple
         :nullable="false"
@@ -139,7 +99,7 @@
 <script setup lang="ts">
 import BaseIcon from '../BaseIcon.vue';
 import { ref, computed, watch, inject, nextTick } from 'vue';
-import { fetchAllGenericItems, createGenericItem, updateGenericItem, deleteGenericItem } from '../../services/api';
+import { fetchAllGenericItems } from '../../services/api';
 import { loadScreens, screenById, screenUrl } from '../../services/screens';
 import { getAppHost } from '../../modules/registry';
 import SearchableSelect from '../SearchableSelect.vue';
@@ -201,30 +161,9 @@ const columns = computed(() => {
   return props.widgetParams?.columns || [{ key: 'label', label: $gettext('Élément') }];
 });
 
-// --- Mode association : la relation pointe vers un objet de liaison "possédé" (ex: MefDivision)
-// qu'il faut créer/supprimer directement, plutôt que rattacher/détacher une ligne déjà existante.
-const isAssociationMode = computed(() => !!props.widgetParams?.pickResource);
-
-// Options du sélecteur "pick" (ex: la liste des Mef) — chargées séparément de field.options
-// (qui référence les lignes de la relation elle-même, ex: mef_divisions, pas les Mef).
-const pickOptions = ref<any[]>([]);
-
-// Données fraîchement créées/éditées, en attendant que le cache global (fkOptionsCache /
-// field.options, peuplé une seule fois au montage du formulaire) soit rechargé.
-const localRowData = ref<Record<number, any>>({});
-
-async function loadPickOptions() {
-  if (!isAssociationMode.value) return;
-  const resourceName = props.widgetParams.pickResource;
-  const schoolId = props.parentRecord?.school_id;
-  const res = await fetchAllGenericItems(resourceName, schoolId);
-  pickOptions.value = res.items;
-}
-
-// fkOptionsCache (injecté) n'est peuplé qu'à partir du schéma du formulaire ACTIF (ex: "mefs"),
-// jamais de celui de la ressource cible du widget (ex: "mef_services") — donc les colonnes qui
-// résolvent une autre ressource (ex: discipline_id -> disciplines) doivent charger leurs propres
-// options, sur le même principe que pickOptions.
+// fkOptionsCache (injecté) n'est peuplé qu'à partir du schéma du formulaire ACTIF, jamais de celui
+// de la ressource cible du widget — donc les colonnes qui résolvent une autre ressource (ex:
+// division_ids -> divisions) chargent leurs propres options.
 const columnOptionsCache = ref<Record<string, any[]>>({});
 
 async function loadColumnResourceOptions() {
@@ -239,11 +178,9 @@ async function loadColumnResourceOptions() {
   }));
 }
 
-watch(() => [props.widgetParams?.pickResource, props.parentRecord?.school_id], loadPickOptions, { immediate: true });
 watch(() => props.widgetParams?.columns, loadColumnResourceOptions, { immediate: true });
 
 function getRowData(id: any): any {
-  if (localRowData.value[id]) return localRowData.value[id];
   const options = props.field?.options || [];
   const opt = options.find((o: any) => o.value === id);
   return opt?.rawData || {};
@@ -252,15 +189,6 @@ function getRowData(id: any): any {
 const availableOptions = computed(() => {
   const options = props.field?.options || [];
   return options.filter((o: any) => !localModel.value.includes(o.value));
-});
-
-const availablePickOptions = computed(() => {
-  if (!isAssociationMode.value) return [];
-  const pickField = props.widgetParams.pickField || 'id';
-  const usedValues = new Set(localModel.value.map(id => getRowData(id)[pickField]));
-  return pickOptions.value
-    .filter((o: any) => !usedValues.has(o.id))
-    .map((o: any) => ({ value: o.id, label: o.display_name || o.name || `#${o.id}` }));
 });
 
 function getCellValue(id: any, col: any): string {
@@ -276,12 +204,6 @@ function getCellValue(id: any, col: any): string {
   // `emptyText` (colonne) : ce qu'une valeur vide veut dire, quand ce n'est pas « rien » (ex. une
   // contrainte sans classe désignée s'applique à toutes les classes : « Toutes »).
   if (val === undefined || val === null || (Array.isArray(val) && val.length === 0)) return col.emptyText || '';
-
-  // En mode association, le champ "pick" (ex: mef_id) se résout via les pickOptions déjà chargées.
-  if (isAssociationMode.value && col.key === props.widgetParams.pickField) {
-    const found = pickOptions.value.find((o: any) => o.id === val);
-    return found ? (found.display_name || found.name || String(val)) : String(val);
-  }
 
   let resourceName = col.resource;
   // Définition de la colonne dans le schéma publié du modèle cible (relation, liste de choix…).
@@ -450,32 +372,11 @@ function onDragEnd() {
   dropIndex.value = null;
 }
 
-// Le widget écrit directement sur props.field.resource (ex: "mef_services") en dehors du cycle
-// enregistrer/soumettre du formulaire parent. Ce resource n'est donc jamais invalidé par le submit
-// du formulaire (qui n'invalide que sa propre ressource, ex: "mefs") — sans ce signal, le cache
-// d'options FK (fkOptionsCache / TanStack Query) reste périmé pour quiconque le consulte ensuite.
-function notifyResourceMutated() {
-  window.dispatchEvent(new CustomEvent('resource:mutated', { detail: { resource_name: props.field.resource } }));
-}
-
 // Retrait annulable (§ 3.3) : la notification propose « Annuler », qui remet la ligne à sa place.
-// En mode association, la ligne de liaison est supprimée au serveur ; l'annulation la recrée avec
-// les mêmes valeurs (enregistrement choisi et colonnes éditables).
-async function removeItem(index: number) {
+function removeItem(index: number) {
   if (props.disabled) return;
   const id = localModel.value[index];
   const label = rowLabel(id);
-  const rowData = { ...getRowData(id) };
-
-  if (isAssociationMode.value) {
-    try {
-      await deleteGenericItem(props.field.resource, id);
-      notifyResourceMutated();
-    } catch (err: any) {
-      notificationStore.showNotification('error', err.message || $gettext('Échec de la suppression.'));
-      return;
-    }
-  }
 
   const newArr = [...localModel.value];
   newArr.splice(index, 1);
@@ -483,155 +384,33 @@ async function removeItem(index: number) {
   emit('update:modelValue', localModel.value);
 
   notificationStore.showNotification('info', $gettext('« %{name} » retiré.', { name: label }), {
-    action: { label: $gettext('Annuler'), handler: () => { void undoRemove(id, index, rowData); } },
+    action: { label: $gettext('Annuler'), handler: () => undoRemove(id, index) },
   });
 }
 
-async function undoRemove(id: any, index: number, rowData: Record<string, any>) {
-  let restoredId = id;
-  if (isAssociationMode.value) {
-    const payload: Record<string, any> = {
-      [props.widgetParams.parentField]: props.parentRecord?.id,
-      [props.widgetParams.pickField]: rowData[props.widgetParams.pickField],
-    };
-    for (const col of columns.value) {
-      if (col.editable && rowData[col.key] !== undefined) payload[col.key] = rowData[col.key];
-    }
-    try {
-      const created = await createGenericItem(props.field.resource, payload);
-      notifyResourceMutated();
-      localRowData.value = { ...localRowData.value, [created.id]: created };
-      restoredId = created.id;
-    } catch (err: any) {
-      notificationStore.showNotification('error', err.message || $gettext("Échec de l'enregistrement."));
-      return;
-    }
-  }
+function undoRemove(id: any, index: number) {
   const next = [...localModel.value];
-  next.splice(Math.min(index, next.length), 0, restoredId);
+  next.splice(Math.min(index, next.length), 0, id);
   localModel.value = next;
   emit('update:modelValue', localModel.value);
 }
 
-// Ressource proposée à l'ajout : la relation elle-même, ou en mode association la ressource
-// « choisie » (pickResource, ex. les MEF), avec les options du widget (création, masquage…).
+// Ressource proposée à l'ajout : la relation elle-même, avec les options du widget (création,
+// masquage…).
 const addRelation = computed(() => ({
-  resource: isAssociationMode.value ? props.widgetParams.pickResource : props.field?.resource,
+  resource: props.field?.resource,
   params: props.widgetParams,
   label: props.field?.label,
 }));
 
-async function addItems(values: any[]) {
+function addItems(values: any[]) {
   addKey.value++;
   const toAdd = values.filter((v) => v !== null && v !== undefined);
   if (props.disabled || !toAdd.length) return;
 
-  if (isAssociationMode.value) {
-    if (!props.parentRecord?.id) return;
-    const parentField = props.widgetParams.parentField;
-    const pickField = props.widgetParams.pickField;
-    const createdIds: any[] = [];
-    for (const value of toAdd) {
-      try {
-        const created = await createGenericItem(props.field.resource, {
-          [parentField]: props.parentRecord.id,
-          [pickField]: value,
-        });
-        localRowData.value = { ...localRowData.value, [created.id]: created };
-        createdIds.push(created.id);
-      } catch (err: any) {
-        notificationStore.showNotification('error', err.message || $gettext('Échec de l\'ajout.'));
-      }
-    }
-    if (createdIds.length) notifyResourceMutated();
-    localModel.value = [...localModel.value, ...createdIds];
-    emit('update:modelValue', localModel.value);
-    return;
-  }
-
   const existing = new Set(localModel.value.map(String));
   localModel.value = [...localModel.value, ...toAdd.filter((v) => !existing.has(String(v)))];
   emit('update:modelValue', localModel.value);
-}
-
-// Brouillon de saisie en cours, indexé par "id-colKey" : tant qu'une case est en cours d'édition,
-// le binding :value la lit ici plutôt que via getCellValue(), pour ne jamais se faire écraser par
-// un re-render externe (ex: l'appel /onchange débounce de GenericForm, déclenché par la saisie
-// d'un AUTRE champ du formulaire) survenant avant le blur — sans quoi Vue réinitialiserait le champ
-// à son ancienne valeur pendant que l'utilisateur tape encore, et le blur/@change enverrait alors
-// cette ancienne valeur au lieu de la saisie réelle.
-const draftValues = ref<Record<string, string>>({});
-
-function onCellInput(id: number, col: any, event: Event) {
-  draftValues.value = { ...draftValues.value, [id + '-' + col.key]: (event.target as HTMLInputElement).value };
-}
-
-// Définition publiée d'une colonne (schéma de création du modèle des lignes) : son type de saisie.
-function columnSchema(col: any): any {
-  if (!props.field?.resource) return null;
-  return openApiSpec.value?.components?.schemas?.[`${props.field.resource}_CreatePayload`]?.properties?.[col.key] ?? null;
-}
-
-// Type de la cellule modifiable d'une colonne qui n'est pas une relation : date, liste de choix
-// (énumération), case à cocher, texte ou nombre — d'après le schéma publié du modèle des lignes.
-// Toutes ces colonnes étaient jusqu'ici des champs numériques (les dates des projets
-// d'accompagnement ou des parties de classe d'un élève s'y affichaient vides).
-function columnKind(col: any): 'date' | 'select' | 'boolean' | 'text' | 'number' {
-  const prop = columnSchema(col);
-  if (!prop) return 'number';
-  const variants = [prop, ...(prop.anyOf || [])];
-  if (variants.some((v: any) => v.ui_type === 'date' || v.format === 'date')) return 'date';
-  if (Array.isArray(prop.options) && prop.options.length) return 'select';
-  if (variants.some((v: any) => v.ui_type === 'boolean' || v.type === 'boolean')) return 'boolean';
-  if (variants.some((v: any) => v.type === 'string')) return 'text';
-  return 'number';
-}
-
-function cellValue(col: any, target: HTMLInputElement): any {
-  switch (columnKind(col)) {
-    case 'boolean': return target.checked;
-    case 'date':
-    case 'text':
-    case 'select': return target.value === '' ? null : target.value;
-    default: return Number(target.value) || 0;
-  }
-}
-
-async function onCellEdit(id: number, col: any, event: Event) {
-  const value = cellValue(col, event.target as HTMLInputElement);
-  try {
-    const updated = await updateGenericItem(props.field.resource, id, { [col.key]: value });
-    notifyResourceMutated();
-    localRowData.value = { ...localRowData.value, [id]: updated };
-  } catch (err: any) {
-    notificationStore.showNotification('error', err.message || $gettext('Échec de l\'enregistrement.'));
-  }
-  // Dans les deux cas, la saisie en brouillon n'a plus lieu d'être affichée : succès -> getCellValue
-  // reflète déjà la nouvelle valeur ; échec -> on revient à la valeur serveur (rejeter la saisie).
-  const { [id + '-' + col.key]: _discard, ...rest } = draftValues.value;
-  draftValues.value = rest;
-}
-
-// Une colonne est un many2one éditable si elle référence une ressource (col.resource, ex:
-// discipline_id -> disciplines) ou si c'est le champ "pick" lui-même (ex: subject_id).
-function isFkColumn(col: any): boolean {
-  return !!col.resource || (isAssociationMode.value && col.key === props.widgetParams.pickField);
-}
-
-function fkColumnOptions(col: any): { value: any; label: string }[] {
-  const isPickField = isAssociationMode.value && col.key === props.widgetParams.pickField;
-  const items = isPickField ? pickOptions.value : (columnOptionsCache.value[col.resource] || []);
-  return items.map((o: any) => ({ value: o.id, label: o.display_name || o.name || `#${o.id}` }));
-}
-
-async function onFkCellEdit(id: number, col: any, value: any) {
-  try {
-    const updated = await updateGenericItem(props.field.resource, id, { [col.key]: value });
-    notifyResourceMutated();
-    localRowData.value = { ...localRowData.value, [id]: updated };
-  } catch (err: any) {
-    notificationStore.showNotification('error', err.message || $gettext('Échec de l\'enregistrement.'));
-  }
 }
 </script>
 
@@ -755,16 +534,6 @@ tr.is-drop-target td {
 .actions-col {
   width: 40px;
   text-align: right;
-}
-
-.cell-input {
-  width: 90px;
-  padding: 2px 6px;
-  font-size: var(--text-sm);
-}
-
-.cell-select {
-  min-width: 150px;
 }
 
 .delete-btn {

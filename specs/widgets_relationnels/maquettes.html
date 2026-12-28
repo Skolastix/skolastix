@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Maquettes — widgets relationnels : un seul mécanisme</title>
+<!--
+  Maquettes de la proposition specs/proposition_widgets_relationnels.md (2026-12-28), non décidée.
+  Les « avant » sont des captures de l'écran réel (reel-*.jpg, base de démonstration) ; les
+  « après » sont dessinés. Données des « après » fictives. Le texte des notes prime sur le dessin.
+  Gabarit commun repris de specs/assistants_calcul/. Capture : node specs/widgets_relationnels/capture.mjs
+-->
+<style>
+@font-face {
+  font-family: 'InterLocal';
+  src: url('../../site/node_modules/vitepress/dist/client/theme-default/fonts/inter-roman-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: block;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #E9EAEC; padding: 24px; font-family: 'InterLocal', 'Inter', system-ui, sans-serif; color: #18181B; }
+.cmp { background: #fff; border-radius: 12px; padding: 20px 22px 22px; margin-bottom: 32px; width: 1330px; }
+.fig-title { font: 600 17px/1.3 'InterLocal', 'Inter', system-ui, sans-serif; margin-bottom: 4px; }
+.fig-sub { font-size: 13px; line-height: 1.45; color: #52525B; margin-bottom: 16px; }
+.cols { display: grid; grid-template-columns: 620px 620px; gap: 46px; align-items: start; }
+.col-label { font: 600 12px/1 'InterLocal', 'Inter', system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+.col-label .dot { width: 8px; height: 8px; border-radius: 50%; }
+.col-label.b { color: #9F1239; } .col-label.b .dot { background: #E11D48; }
+.col-label.a { color: #0F766E; } .col-label.a .dot { background: #0F766E; }
+.wname { font: 600 11.5px ui-monospace, 'DejaVu Sans Mono', monospace; color: #3F3F46; background: #F4F4F5; padding: 2px 6px; border-radius: 4px; display: inline-block; margin: 12px 0 6px; }
+.wname:first-child { margin-top: 0; }
+.wname.new { background: #E3F1EF; color: #115E59; }
+.real { display: block; width: 620px; border: 1px solid #D4D4D8; border-radius: 8px; }
+.notes { margin-top: 14px; font-size: 12.5px; line-height: 1.5; color: #3F3F46; padding-left: 18px; }
+.notes li { margin-bottom: 3px; }
+.notes b { font-weight: 600; }
+code { font: 11.5px ui-monospace, 'DejaVu Sans Mono', monospace; background: #F4F4F5; padding: 0 3px; border-radius: 3px; }
+.ic { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; vertical-align: middle; }
+
+/* ---------- Fiche (charte actuelle) ---------- */
+.f { --accent: #0F766E; --sub: #E3F1EF; --onsub: #115E59; --border: #E4E4E7; --strong: #D4D4D8; --muted: #68686F; --text2: #3F3F46; --bgs: #FAFAFA;
+  border: 1px solid #D4D4D8; border-radius: 8px; padding: 14px 16px; font-size: 13.5px; background: #fff; }
+.row { display: grid; grid-template-columns: 170px 1fr; gap: 12px; align-items: start; padding: 5px 0; }
+.row > .lab { color: #18181B; padding-top: 7px; }
+.row.full { grid-template-columns: 1fr; }
+.inp { border: 1px solid var(--strong); border-radius: 6px; min-height: 34px; display: flex; align-items: center; gap: 6px; padding: 3px 8px; flex-wrap: wrap; }
+.inp .sp { flex: 1; }
+.inp .ic { color: var(--muted); }
+.tag { display: inline-flex; align-items: center; gap: 5px; border-radius: 99px; padding: 3px 9px; font-size: 12.5px; background: #F4F4F5; border: 1px solid #E4E4E7; }
+.tag.c1 { background: #7C3AED; color: #fff; border-color: #7C3AED; }
+.tag.t { background: var(--sub); color: var(--onsub); border-color: #A7D8D1; }
+.tags { display: flex; flex-wrap: wrap; gap: 5px; padding-top: 4px; }
+.pencil { color: var(--muted); margin-left: auto; padding-top: 6px; }
+.dash { color: var(--muted); padding-top: 7px; }
+
+/* Liste intégrée */
+.lst { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; font-size: 13px; }
+.lst table { width: 100%; border-collapse: collapse; }
+.lst th { text-align: left; font-weight: 600; color: var(--onsub); font-size: 12.5px; background: #F7FAF9; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.lst td { padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.lst tr:last-child td { border-bottom: 0; }
+.lst .add td { color: var(--accent); font-weight: 600; }
+.lst .add .ic { color: var(--accent); }
+.lst .num { text-align: right; width: 1%; white-space: nowrap; }
+.lst .act { width: 1%; color: var(--muted); }
+.lst .h { width: 1%; color: var(--muted); }
+.lst .opt { width: 1%; color: var(--muted); }
+.lst .edit td { background: #F3FAF9; }
+.cell { border: 1px solid var(--accent); border-radius: 5px; padding: 4px 7px; display: flex; align-items: center; gap: 6px; background: #fff; box-shadow: 0 0 0 2px #CCE7E3; }
+.cell .sp { flex: 1; }
+.cbx { width: 15px; height: 15px; border: 1.5px solid #A1A1AA; border-radius: 4px; display: inline-grid; place-items: center; }
+.cbx.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.cbx.on .ic { width: 11px; height: 11px; stroke-width: 3; color: #fff; }
+.menu { position: absolute; right: 8px; top: 36px; background: #fff; border: 1px solid var(--strong); border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.15); padding: 6px; font-size: 12.5px; width: 230px; z-index: 3; }
+.menu div { display: flex; gap: 8px; align-items: center; padding: 5px 6px; }
+.pos { position: relative; }
+.foot { font-size: 12px; color: var(--muted); padding: 6px 2px 0; }
+
+/* Schéma des mécanismes */
+.flow { display: flex; flex-direction: column; gap: 7px; font-size: 13px; }
+.step { border: 1px solid #E4E4E7; border-radius: 8px; padding: 8px 11px; background: #FAFAFA; display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: start; }
+.step .n { width: 20px; height: 20px; border-radius: 50%; background: #E11D48; color: #fff; font: 700 11px/20px 'InterLocal', 'Inter', system-ui, sans-serif; text-align: center; }
+.step.g .n { background: #0F766E; }
+.step b { font-weight: 600; }
+.step small { display: block; color: #68686F; font-size: 12px; margin-top: 2px; }
+.step.out { background: #fff; border-style: dashed; }
+.arrow { text-align: center; color: #A1A1AA; font-size: 12px; line-height: 1; }
+.cat { margin-top: 12px; border: 1px solid #E4E4E7; border-radius: 8px; overflow: hidden; font-size: 12.5px; }
+.cat table { width: 100%; border-collapse: collapse; }
+.cat th, .cat td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #E4E4E7; }
+.cat th { background: #F4F4F5; font-weight: 600; }
+.cat tr:last-child td { border-bottom: 0; }
+.strike { color: #9F1239; text-decoration: line-through; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-chev-d" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></symbol>
+  <symbol id="i-cols" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+  <symbol id="i-grip" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+</svg>
+
+<!-- ===================================================================================== -->
+<figure class="cmp" id="w1-mecanismes">
+  <div class="fig-title">1. Comment un champ relationnel choisit son widget</div>
+  <div class="fig-sub">Avant : sept mécanismes, essayés dans cet ordre par <code>FormLayoutGrid</code>, et pour partie à l'intérieur des widgets. Après : une règle, celle d'Odoo.</div>
+  <div class="cols">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Avant — le code actuel</div>
+      <div class="flow">
+        <div class="step"><span class="n">1</span><div><b><code>widget</code></b> dans le modèle <i>ou</i> dans <code>ui.json</code>, s'il est autorisé dans ce contexte (<code>contexts</code>)<small>sinon repli silencieux sur la suite</small></div></div>
+        <div class="step"><span class="n">2</span><div><b><code>resource</code> + <code>parentField</code></b> dans le schéma → <code>OwnedRelationField</code><small>widget sans nom, impossible à demander ou à écarter par son nom</small></div></div>
+        <div class="step"><span class="n">3</span><div><b><code>widgetParams.display</code></b> = <code>list</code> → un autre composant<small>many2many → <code>Many2ManyOrderedList</code> ; one2many → <code>ListPreviewField</code> (aucun écran ne s'en sert)</small></div></div>
+        <div class="step"><span class="n">4</span><div><b>le type du champ</b> : many2many → étiquettes, many2one → liste déroulante<small>chaîne de <code>if</code>, recopiée dans <code>GenericListRow</code> pour les cellules</small></div></div>
+        <div class="step out"><span class="n">5</span><div>dans <code>OwnedRelationField</code> : <b><code>columns</code> présent</b> → tableau en lecture au lieu des étiquettes</div></div>
+        <div class="step out"><span class="n">6</span><div>dans <code>many2many_ordered_list</code> : <b><code>pickResource</code> présent</b> → « mode association », en fait un one2many sur une table de liaison</div></div>
+        <div class="step out"><span class="n">7</span><div>en cellule de liste : <b><code>liveSync</code></b>, enregistrement immédiat de la popin</div></div>
+      </div>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Après — une règle</div>
+      <div class="flow">
+        <div class="step g"><span class="n">1</span><div><b><code>widget</code></b> déclaré (dans <code>ui.json</code>, sinon dans le modèle) et acceptant ce type<small>sinon : avertissement dans la console</small></div></div>
+        <div class="arrow">sinon</div>
+        <div class="step g"><span class="n">2</span><div><b>le widget par défaut du type</b>, lui aussi une entrée du registre<small>many2one → <code>many2one</code> · many2many → <code>many2many_tags</code> · one2many → <code>one2many</code> (ou <code>one2many_tags</code>, décision § 3.4)</small></div></div>
+        <div class="arrow">puis</div>
+        <div class="step g"><span class="n">3</span><div><b><code>widgetParams</code></b> = les options <i>de ce widget</i>, jamais un autre rendu<small>colonnes dans une seule syntaxe : <code>{"key": …, "optional": "hide"}</code></small></div></div>
+      </div>
+      <div class="cat"><table>
+        <tr><th>Widget</th><th>Types</th><th>Remplace</th></tr>
+        <tr><td><code>many2one</code></td><td>many2one</td><td>inchangé</td></tr>
+        <tr><td><code>many2many_tags</code></td><td>many2many</td><td>inchangé, enfin nommé</td></tr>
+        <tr><td><code>many2many</code></td><td>many2many</td><td><span class="strike">display list</span>, <code>many2many_ordered_list</code> sans liaison</td></tr>
+        <tr><td><code>one2many</code></td><td>one2many</td><td><span class="strike">display list</span>, mode association, tableau en lecture</td></tr>
+        <tr><td><code>one2many_tags</code></td><td>one2many</td><td><code>OwnedRelationField</code> par défaut</td></tr>
+        <tr><td><code>relation_browser</code></td><td>les deux x2many</td><td>inchangé</td></tr>
+      </table></div>
+    </div>
+  </div>
+</figure>
+
+<!-- ===================================================================================== -->
+<figure class="cmp" id="w2-responsables">
+  <div class="fig-title">2. L'onglet « Responsables » de la fiche élève</div>
+  <div class="fig-sub">Une table de liaison élève ↔ responsable, avec six colonnes en plus. Odoo n'y voit qu'un one2many vers le modèle de liaison, dont une colonne est un many2one.</div>
+  <div class="cols">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Avant — écran réel</div>
+      <span class="wname">many2many_ordered_list + pickResource</span>
+      <img class="real" src="reel-1-responsables.jpg" alt="Onglet Responsables réel">
+      <ol class="notes">
+        <li>Huit colonnes toujours affichées dans une demi-page : en-têtes sur trois lignes.</li>
+        <li>« Ajouter un élément… » ne fait que <b>choisir un responsable existant</b> ; le créer passe par « Créer et modifier… ».</li>
+        <li>Pas de choix des colonnes, pas d'ouverture de la fiche du responsable depuis la ligne.</li>
+      </ol>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Après — dessiné</div>
+      <span class="wname new">one2many</span>
+      <div class="f pos">
+        <div class="lst"><table>
+          <tr><th>Responsable</th><th>Lien de parenté</th><th>Resp. légale</th><th>Contact</th><th class="opt"><svg class="ic"><use href="#i-cols"/></svg></th></tr>
+          <tr><td>Sophie Bernard</td><td>Mère</td><td>Oui</td><td><span class="cbx on"><svg class="ic"><use href="#i-check"/></svg></span></td><td class="act"><svg class="ic"><use href="#i-trash"/></svg></td></tr>
+          <tr class="edit"><td><div class="cell">Marc Ber<span class="sp"></span><svg class="ic"><use href="#i-chev-d"/></svg><svg class="ic"><use href="#i-arrow"/></svg></div></td><td><div class="cell">Père<span class="sp"></span><svg class="ic"><use href="#i-chev-d"/></svg></div></td><td>Oui</td><td><span class="cbx"></span></td><td class="act"><svg class="ic"><use href="#i-trash"/></svg></td></tr>
+          <tr class="add"><td colspan="5"><svg class="ic"><use href="#i-plus"/></svg> Ajouter une ligne…</td></tr>
+        </table></div>
+        <div class="menu" style="top:150px">
+          <div><span class="cbx on"><svg class="ic"><use href="#i-check"/></svg></span>Lien de parenté</div>
+          <div><span class="cbx on"><svg class="ic"><use href="#i-check"/></svg></span>Responsabilité légale</div>
+          <div><span class="cbx on"><svg class="ic"><use href="#i-check"/></svg></span>Contact</div>
+          <div><span class="cbx"></span>Niveau de responsabilité</div>
+          <div><span class="cbx"></span>Paie les frais scolaires</div>
+          <div><span class="cbx"></span>Responsable financier</div>
+          <div><span class="cbx"></span>Perçoit les aides financières</div>
+        </div>
+        <div style="height:236px"></div>
+      </div>
+      <ol class="notes">
+        <li>La liste générique, sans sa barre « Regrouper / Filtrer » : <b>quatre colonnes</b> affichées, les quatre autres dans le choix des colonnes (<code>"optional": "hide"</code>).</li>
+        <li>La colonne Responsable est un <b>many2one en cellule</b> : recherche, « Créer et modifier… », flèche vers la fiche.</li>
+        <li>« Ajouter une ligne… » comme dans toute liste ; rien n'est écrit avant l'enregistrement de la fiche (même brouillon qu'aujourd'hui).</li>
+        <li>Noms des responsables : données fictives.</li>
+      </ol>
+    </div>
+  </div>
+</figure>
+
+<!-- ===================================================================================== -->
+<figure class="cmp" id="w3-one2many">
+  <div class="fig-title">3. One2many d'un enseignant (onglet Horaires) : deux widgets nommés, au choix de la vue</div>
+  <div class="fig-sub">Les petites relations restent en étiquettes, celle qui a des colonnes passe en liste. Aujourd'hui, les deux s'obtiennent sans rien déclarer, ou par une option qui change de composant.</div>
+  <div class="cols">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Avant — écran réel</div>
+      <span class="wname">(aucun) → OwnedRelationField</span>
+      <img class="real" src="reel-3-volumes.jpg" alt="Volumes horaires annexes réels">
+      <span class="wname">(aucun) → OwnedRelationField</span>
+      <img class="real" src="reel-2-preferences.jpg" alt="Préférences par niveau réelles">
+      <ol class="notes">
+        <li>Sept étiquettes « Prof Teacher_1 — 6EME » : le nom de l'enseignant répété, la priorité et le plafond invisibles.</li>
+        <li>Pour les voir, il faut le crayon, puis une fenêtre.</li>
+      </ol>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Après</div>
+      <span class="wname new">one2many_tags</span>
+      <div class="f">
+        <div class="row"><span class="lab">ARA</span><div style="display:flex"><span class="dash">—</span><svg class="ic pencil"><use href="#i-pencil"/></svg></div></div>
+        <div class="row"><span class="lab">Volumes par discipline</span><div style="display:flex"><div class="tags"><span class="tag t">Mathématiques · 18 h</span></div><svg class="ic pencil"><use href="#i-pencil"/></svg></div></div>
+        <div class="row"><span class="lab">Missions Pacte</span><div style="display:flex"><span class="dash">—</span><svg class="ic pencil"><use href="#i-pencil"/></svg></div></div>
+      </div>
+      <span class="wname new">one2many</span>
+      <div class="f">
+        <div class="row full"><span class="lab" style="padding:0 0 6px">Préférences par niveau</span>
+        <div class="lst"><table>
+          <tr><th>Niveau</th><th class="num">Priorité</th><th class="num">Classes max</th><th class="opt"><svg class="ic"><use href="#i-cols"/></svg></th></tr>
+          <tr><td>6EME</td><td class="num">1</td><td class="num">2</td><td class="act"><svg class="ic"><use href="#i-trash"/></svg></td></tr>
+          <tr><td>5EME</td><td class="num">2</td><td class="num">2</td><td class="act"><svg class="ic"><use href="#i-trash"/></svg></td></tr>
+          <tr><td>4EME</td><td class="num">2</td><td class="num">1</td><td class="act"><svg class="ic"><use href="#i-trash"/></svg></td></tr>
+          <tr><td style="color:#68686F">… 4 autres niveaux</td><td></td><td></td><td></td></tr>
+          <tr class="add"><td colspan="4"><svg class="ic"><use href="#i-plus"/></svg> Ajouter une ligne…</td></tr>
+        </table></div></div>
+      </div>
+      <ol class="notes">
+        <li><code>one2many_tags</code> : le rendu actuel, gardé là où une ligne n'a qu'un libellé ; l'étiquette montre le libellé de la ligne sans répéter le parent.</li>
+        <li><code>one2many</code> : les colonnes lisibles d'emblée, modifiables sur place.</li>
+        <li>Lequel est le défaut d'un one2many : décision du § 3.4 (Odoo : la liste). Valeurs : données fictives.</li>
+      </ol>
+    </div>
+  </div>
+</figure>
+
+<!-- ===================================================================================== -->
+<figure class="cmp" id="w4-many2many">
+  <div class="fig-title">4. Many2many : les étiquettes, ou une vraie liste</div>
+  <div class="fig-sub">L'option <code>display: "list"</code> disparaît. La liste devient le widget <code>many2many</code>, qui reprend les colonnes et la poignée de <code>many2many_ordered_list</code>.</div>
+  <div class="cols">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Avant — écran réel</div>
+      <span class="wname">(aucun) → étiquettes</span>
+      <img class="real" src="reel-4-tags.jpg" alt="Étiquettes réelles">
+      <span class="wname">widgetParams.display = "list" (simulé, aucun écran)</span>
+      <img class="real" src="reel-5-m2m-liste.jpg" alt="Many2many en liste, simulé">
+      <ol class="notes">
+        <li>La variante liste n'a qu'une colonne « Élément » : plus encombrante que les étiquettes, sans rien montrer de plus.</li>
+        <li>Les vraies listes de many2many (cours d'une contrainte, avec ordre) passent aujourd'hui par <code>many2many_ordered_list</code>, un autre nom.</li>
+      </ol>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Après</div>
+      <span class="wname new">many2many_tags (défaut)</span>
+      <div class="f">
+        <div class="row"><span class="lab">Enseignants</span><div class="inp"><span class="tag">Prof Teacher_9 <svg class="ic" style="width:12px;height:12px"><use href="#i-x"/></svg></span><span class="sp"></span><svg class="ic"><use href="#i-chev-d"/></svg></div></div>
+        <div class="row"><span class="lab">Classes / Divisions</span><div class="inp"><span class="tag c1">6A <svg class="ic" style="width:12px;height:12px"><use href="#i-x"/></svg></span><span class="sp"></span><svg class="ic"><use href="#i-chev-d"/></svg></div></div>
+      </div>
+      <span class="wname new">many2many</span>
+      <div class="f">
+        <div class="row full"><span class="lab" style="padding:0 0 6px">Cours concernés (ordre de la contrainte)</span>
+        <div class="lst"><table>
+          <tr><th class="h"></th><th>Matière</th><th>Classes</th><th>Enseignants</th><th class="opt"><svg class="ic"><use href="#i-cols"/></svg></th></tr>
+          <tr><td class="h"><svg class="ic"><use href="#i-grip"/></svg></td><td>Mathématiques</td><td><span class="tag c1">6A</span></td><td>Prof Teacher_9</td><td class="act"><svg class="ic"><use href="#i-x"/></svg></td></tr>
+          <tr><td class="h"><svg class="ic"><use href="#i-grip"/></svg></td><td>Sciences Physiques</td><td><span class="tag c1">6A</span></td><td>Prof Teacher_5</td><td class="act"><svg class="ic"><use href="#i-x"/></svg></td></tr>
+          <tr class="add"><td colspan="5"><svg class="ic"><use href="#i-search"/></svg> Ajouter un cours…</td></tr>
+        </table></div></div>
+      </div>
+      <ol class="notes">
+        <li><code>many2many_tags</code> : inchangé, seul le nom est nouveau.</li>
+        <li><code>many2many</code> : les colonnes du modèle cible, la poignée si la relation est ordonnée (<code>ordered_by</code>, colonne <code>widget: "handle"</code>), retrait par ✕ (le lien, pas le cours), ajout par la recherche commune.</li>
+      </ol>
+    </div>
+  </div>
+</figure>
+
+</body>
+</html>

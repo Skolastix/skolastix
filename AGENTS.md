@@ -22,6 +22,12 @@ Contexte du projet, à lire avant d'intervenir :
     le 2026-12-28, sauf variantes) de replier les paramètres avancés des assistants de placement, d'attribution des salles
     et d'optimisation (groupe repliable générique dans `GenericForm`), plus fenêtre étroite et
     encart d'information condensé ; maquettes dans [assistants_calcul/](specs/assistants_calcul/) ;
+  - [proposition_widgets_relationnels.md](specs/proposition_widgets_relationnels.md) — proposition
+    (non décidée) de choisir les widgets many2one / many2many / one2many par une seule règle, comme
+    Odoo : `widget` nommé ou défaut du type, `widgetParams` réduit aux options, une syntaxe de
+    colonnes ; widgets `one2many` (liste intégrée) et `many2many` à la place du mode association de
+    `many2many_ordered_list` et des options `display` ; maquettes dans
+    [widgets_relationnels/](specs/widgets_relationnels/) ;
   - [proposition_parametres_systeme.md](specs/proposition_parametres_systeme.md) — proposition
     (non décidée) de faire de l'écran « Config globale » une page de réglages : rubrique, aide et
     valeur par défaut déclarées par chaque module, clés figées, saisie typée (heure, nombre borné,

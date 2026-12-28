@@ -1020,6 +1020,10 @@ msgstr "The support ends after the project ({value})."
 msgid "Ce responsable est déjà rattaché à cet élève."
 msgstr "This guardian is already linked to this student."
 
+#: backend/app/modules/base_school/models/mef.py:189
+msgid "Ce MEF est déjà rattaché à cette classe."
+msgstr "This MEF is already linked to this class."
+
 #: backend/app/modules/base_school/models/student.py:529
 msgid "Cet élève a déjà un rattachement à cette partie de classe commençant à la même date."
 msgstr "This student already has an assignment to this class part starting on the same date."

@@ -28,8 +28,6 @@ export interface RelationWidgetParams {
   openTarget?: 'new' | 'current';
   /** many2many : un clic sur une étiquette ouvre la fiche liée. */
   openOnClick?: boolean;
-  /** many2many : `tags` (défaut) ou `list` (une ligne par valeur, Many2ManyOrderedList). */
-  display?: 'tags' | 'list';
 }
 
 export interface RelationConfig {

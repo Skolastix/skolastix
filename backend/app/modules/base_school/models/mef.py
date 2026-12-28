@@ -26,15 +26,11 @@ class Mef(Base):
         "MefService", back_populates="mef", passive_deletes="all",
         info={"copy": True,
             "label": N_("Services MEF"),
-            "widget": "many2many_ordered_list",
             "widgetParams": {
-                "pickResource": "subjects",
-                "pickField": "subject_id",
-                "parentField": "mef_id",
                 "columns": [
-                    {"key": "subject_id", "label": N_("Matière"), "editable": True},
-                    {"key": "discipline_id", "label": N_("Discipline"), "resource": "disciplines", "editable": True},
-                    {"key": "student_count", "label": N_("Effectif"), "editable": True},
+                    {"key": "subject_id", "label": N_("Matière")},
+                    {"key": "discipline_id", "label": N_("Discipline"), "resource": "disciplines"},
+                    {"key": "student_count", "label": N_("Effectif")},
                 ]
             }
         }
@@ -178,6 +174,20 @@ class MefDivision(Base):
         for mef_service in mef_services:
             Service.generate_from_mef_service(db, mef_service, instance)
         return instance
+
+    @constrains()
+    def _check_unique_mef_division(self, db: Session):
+        """Un MEF au plus une fois par classe — vérifié en Python pour un message clair (même patron
+        que StudentParentLink._check_unique_student_parent). L'ancien widget de la fiche classe
+        écartait les MEF déjà liés de sa liste de choix ; la liste intégrée (widget one2many) ne le
+        fait pas, le serveur est seul juge."""
+        duplicate = db.query(MefDivision).filter(
+            MefDivision.mef_id == self.mef_id,
+            MefDivision.division_id == self.division_id,
+            MefDivision.id != (self.id or 0),
+        ).first()
+        if duplicate:
+            raise ValueError(_("Ce MEF est déjà rattaché à cette classe."))
 
     @property
     def display_name(self) -> str:

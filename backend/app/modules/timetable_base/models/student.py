@@ -23,7 +23,7 @@ def _adjustment_columns(with_project: bool) -> list:
     columns += [
         {"key": "begin_date", "label": N_("Date de début"), "editable": True},
         {"key": "end_date", "label": N_("Date de fin"), "editable": True},
-        {"key": "state", "label": N_("État")},
+        {"key": "state", "label": N_("État"), "readOnly": True},
         {"key": "comment", "label": N_("Commentaire"), "editable": True},
     ]
     return columns
@@ -89,11 +89,7 @@ class StudentTimetable(ModelExtension):
             "after": None,
             "label": N_("Emploi du temps aménagé"),
             "help": N_("Détaché : l'élève suit ce cours, qui remplace ceux de sa classe sur la plage commune. Non suivi : il ne suit pas ce cours de sa classe."),
-            "widget": "many2many_ordered_list",
             "widgetParams": {
-                "pickResource": "courses",
-                "pickField": "course_id",
-                "parentField": "student_id",
                 "columns": _adjustment_columns(with_project=True),
             },
         },
@@ -265,11 +261,7 @@ class StudentAccompanimentProjectTimetable(ModelExtension):
         info={
             "after": None,
             "label": N_("Emploi du temps aménagé"),
-            "widget": "many2many_ordered_list",
             "widgetParams": {
-                "pickResource": "courses",
-                "pickField": "course_id",
-                "parentField": "accompaniment_project_id",
                 "columns": _adjustment_columns(with_project=False),
             },
         },

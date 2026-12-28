@@ -29,15 +29,11 @@ class Division(Base):
         "MefDivision", back_populates="division", passive_deletes="all",
         info={"copy": True,
             "label": N_("Effectifs par MEF"),
-            "widget": "many2many_ordered_list",
             "widgetParams": {
-                "pickResource": "mefs",
-                "pickField": "mef_id",
-                "parentField": "division_id",
                 "columns": [
                     {"key": "mef_id", "label": N_("MEF")},
-                    {"key": "forecast_student_count", "label": N_("Effectif prévu"), "editable": True},
-                    {"key": "computed_student_count", "label": N_("Effectif calculé")}
+                    {"key": "forecast_student_count", "label": N_("Effectif prévu")},
+                    {"key": "computed_student_count", "label": N_("Effectif calculé"), "readOnly": True}
                 ]
             }
         }

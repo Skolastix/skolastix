@@ -10,6 +10,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import OwnedRelationField from './OwnedRelationField.vue';
+import GenericForm from '../GenericForm.vue';
+import { getWidgetForContext } from './registry';
+import { createPinia, setActivePinia } from 'pinia';
 
 vi.mock('../../services/api', () => ({
   fetchAllGenericItems: vi.fn(async (resource: string) => (
@@ -100,11 +103,6 @@ describe('OwnedRelationField — tableau en lecture au clavier', () => {
     expect(w.findComponent({ name: 'GenericListModal' }).exists()).toBe(true);
   });
 
-  it('garde les étiquettes si display vaut explicitement « tags », même avec des colonnes', async () => {
-    const w = await monter({ widgetParams: { columns: COLUMNS, display: 'tags' } });
-    expect(w.find('table').exists()).toBe(false);
-    expect(w.find('.owned-relation-tags').exists()).toBe(true);
-  });
 });
 
 describe('OwnedRelationField — bouton crayon / œil', () => {
@@ -119,11 +117,11 @@ describe('OwnedRelationField — bouton crayon / œil', () => {
 });
 
 /**
- * Affichage « list » (widgetParams.display, audit § 3.4) : la liste éditable est intégrée à la
- * fiche, par le widget list_preview, en brouillon — mêmes lignes en mémoire et même remontée
+ * Widget « one2many » (prop `embedded`, posée par widgets/registry.ts) : la liste éditable est
+ * intégrée à la fiche, par le widget list_preview, en brouillon — mêmes lignes en mémoire et même remontée
  * `update:modelValue` que la popin. Les colonnes viennent du schéma de la ressource enfant.
  */
-describe('OwnedRelationField — affichage « list » (liste éditable dans la fiche)', () => {
+describe('OwnedRelationField — widget « one2many » (liste éditable dans la fiche)', () => {
   const SPEC = {
     value: {
       components: {
@@ -148,7 +146,7 @@ describe('OwnedRelationField — affichage « list » (liste éditable dans la f
         modelValue: [{ id: 1, last_name: 'Bernard', is_boarder: true }],
         field: { resource: 'students', parentField: 'division_id', label: 'Élèves' },
         parentRecord: { id: 9 },
-        widgetParams: { display: 'list' },
+        embedded: true,
         ...props,
       },
       global: {
@@ -180,12 +178,23 @@ describe('OwnedRelationField — affichage « list » (liste éditable dans la f
 
   it('respecte widgetParams.columns (ordre, libellés) et laisse en lecture une colonne calculée', async () => {
     const w = await monterListe({
-      widgetParams: { display: 'list', columns: [{ key: 'age', label: 'Âge' }, { key: 'last_name', label: 'Élève' }] },
+      widgetParams: { columns: [{ key: 'age', label: 'Âge' }, { key: 'last_name', label: 'Élève' }] },
     });
     const cols = w.findComponent({ name: 'ListPreviewField' }).props('widgetParams').columns;
     expect(cols.map((c: any) => [c.key, c.label])).toEqual([['age', 'Âge'], ['last_name', 'Élève']]);
     expect(cols[0].readOnly).toBe(true);
     expect(cols[1].required).toBe(true);
+  });
+
+  it('masque au départ une colonne optional « hide », sans la retirer du choix des colonnes', async () => {
+    const w = await monterListe({
+      widgetParams: { columns: [{ key: 'last_name' }, { key: 'is_boarder', optional: 'hide' }] },
+    });
+    const params = w.findComponent({ name: 'ListPreviewField' }).props('widgetParams');
+    expect(params.columns.map((c: any) => [c.key, c.visible])).toEqual([['last_name', true], ['is_boarder', false]]);
+    expect(params.columns[1]).not.toHaveProperty('optional');
+    expect(params.listConfig.showGroupByWidget).toBe(false);
+    expect(params.listConfig.showFilterWidget).toBe(false);
   });
 
   it('remonte une ligne ajoutée avec un id provisoire « new_… » et les valeurs par défaut', async () => {
@@ -225,5 +234,53 @@ describe('OwnedRelationField — affichage « list » (liste éditable dans la f
     const w = await monterListe({ liveSync: true, modelValue: [1] });
     expect(w.findComponent({ name: 'ListPreviewField' }).exists()).toBe(false);
     expect(w.find('.owned-relation-tags').exists()).toBe(true);
+  });
+});
+
+/**
+ * Défaut d'une relation possédée dans une fiche : la liste intégrée (comme le one2many d'Odoo),
+ * avec ou sans `widget: "one2many"` ; les étiquettes se demandent par `widget: "one2many_tags"` ;
+ * en cellule de liste, aucun des deux widgets ne s'applique (les étiquettes restent).
+ */
+describe('Widgets « one2many » et « one2many_tags » du registre', () => {
+  function monterFiche(widget?: string) {
+    setActivePinia(createPinia());
+    const champ: any = {
+      key: 'line_ids', label: 'Lignes', type: 'multiselect',
+      resource: 'teacher_aras', parentField: 'teacher_id', ...(widget ? { widget } : {}),
+    };
+    return mount(GenericForm, {
+      props: { title: 'Fiche', fields: [champ], modelValue: { id: 1, line_ids: [] }, inline: true },
+      global: { stubs: { BaseModal: true, GenericWizard: true, ReportPrintMenu: true, ListPreviewField: true, GenericListModal: true } },
+    });
+  }
+
+  it('affiche la relation possédée en liste intégrée', async () => {
+    const w = monterFiche('one2many');
+    await flushPromises();
+    const champ = w.findComponent(OwnedRelationField);
+    expect(champ.exists()).toBe(true);
+    expect(champ.props('embedded')).toBe(true);
+    expect(w.findComponent({ name: 'ListPreviewField' }).exists()).toBe(true);
+  });
+
+  it('affiche aussi la liste intégrée sans widget déclaré (défaut)', async () => {
+    const w = monterFiche();
+    await flushPromises();
+    expect(w.findComponent(OwnedRelationField).props('embedded')).toBe(true);
+  });
+
+  it('garde les étiquettes avec one2many_tags', async () => {
+    const w = monterFiche('one2many_tags');
+    await flushPromises();
+    const champ = w.findComponent(OwnedRelationField);
+    expect(champ.props('embedded')).toBe(false);
+    expect(w.find('.owned-relation-tags').exists()).toBe(true);
+  });
+
+  it("ne s'applique pas en cellule de liste", () => {
+    expect(getWidgetForContext('one2many', 'list')).toBeNull();
+    expect(getWidgetForContext('one2many_tags', 'list')).toBeNull();
+    expect(getWidgetForContext('one2many', 'form')).not.toBeNull();
   });
 });

@@ -323,8 +323,14 @@ class CRUDMixin:
             if not isinstance(cmd, dict):
                 cmd = {"id": cmd}
             cmd_id = cmd.get("id")
-            child_vals = {k: v for k, v in cmd.items() if k != "id"}
-            if isinstance(cmd_id, int) and cmd_id in items_by_id:
+            is_existing = isinstance(cmd_id, int) and cmd_id in items_by_id
+            # Une ligne renvoyée par la liste intégrée (widget one2many) porte aussi ses champs
+            # calculés en lecture seule (ex: MefDivision.computed_student_count, @exposed sans
+            # setter : le constructeur planterait). Écartés ici, et eux seuls : les commandes
+            # imbriquées de copy_data() (`<relation>_ids` d'un enfant) doivent passer telles quelles.
+            child_vals = {k: v for k, v in cmd.items()
+                          if k != "id" and not CRUDMixin._is_read_only_computed(target_cls, k)}
+            if is_existing:
                 child = items_by_id[cmd_id]
                 kept_ids.add(cmd_id)
                 if fk_attr and getattr(child, fk_attr, None) != obj.id:
@@ -370,6 +376,15 @@ class CRUDMixin:
             if remote_col.table is target_cls.__table__:
                 return target_cls.__mapper__.get_property_by_column(remote_col).key
         return None
+
+    @staticmethod
+    def _is_read_only_computed(cls, key: str) -> bool:
+        """Champ calculé exposé (`@exposed`, cls._extra_fields) sans setter : jamais écrivable."""
+        if key not in getattr(cls, "_extra_fields", []):
+            return False
+        import inspect as py_inspect
+        attr = py_inspect.getattr_static(cls, key, None)
+        return attr is None or (isinstance(attr, property) and attr.fset is None)
 
     def copy_data(self, db: Session, default: Optional[dict] = None) -> dict:
         """

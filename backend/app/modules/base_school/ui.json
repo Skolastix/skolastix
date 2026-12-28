@@ -1155,7 +1155,7 @@
                               "children": [
                                 {
                                   "key": "student_ids",
-                                  "readOnly": false,
+                                  "readOnly": true,
                                   "overrideLabel": null,
                                   "fullWidth": true,
                                   "widgetParams": {
