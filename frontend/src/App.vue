@@ -381,6 +381,18 @@ async function onLeafChange(leaf: any, pathIds: string[] = []) {
   for (const hook of getModuleHooks('leafChanged')) hook();
   activeLeaf.value = leaf;
   currentPathIds.value = pathIds;
+  // L'état de liste reflété dans l'URL est celui du nouvel écran, jamais celui du précédent : seule
+  // une GenericList le réémet (@list-state-change), et un écran sans liste (tableau de bord, grille)
+  // gardait sinon le filtre de la liste quittée (`/dashboard?domain=…`). État à restaurer depuis
+  // l'URL pas encore appliqué (lien profond, retour navigateur) : on part de lui ; sinon des défauts.
+  const pending = urlListStateScreen === null ? urlListState.value : undefined;
+  liveListState.value = {
+    domain: pending?.domain ?? [],
+    groupBy: pending?.groupBy ?? [],
+    sort: pending?.sort ?? null,
+    perPage: pending?.perPage ?? 30,
+    page: pending?.page ?? 1,
+  };
 
   // Feuille d'une page de module (ex. : la grille d'emploi du temps) ou écran générique : décidé
   // par le panneau affiché, jamais par l'id de la feuille ou de sa rubrique.
