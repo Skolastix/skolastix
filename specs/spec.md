@@ -248,7 +248,10 @@ Une liste d'anomalies. Chaque ligne donne un libellé, un nombre, sa gravité et
 clic, **la liste filtrée exactement sur les éléments comptés** : le nombre affiché et le nombre de lignes
 de la liste ouverte sont toujours égaux. Quand un écran permet de corriger directement (assistant de
 ventilation, de génération…), la ligne propose cette action en plus du lien. Une anomalie à zéro n'est
-pas affichée ; sans aucune anomalie, le bloc affiche « Rien à traiter ».
+pas affichée ; sans aucune anomalie, le bloc affiche « Rien à traiter ». Pendant le chargement, une
+anomalie encore en calcul occupe déjà sa place, avec « … » à la place du nombre et sans lien, et les
+anomalies à zéro restent affichées, grisées, jusqu'à la fin des calculs : les lignes ne bougent pas
+sous le pointeur.
 
 **Gravités**, dans l'ordre de tri :
 - **bloquant** : empêche le calcul automatique ou l'export, ou rend l'emploi du temps invalide ;

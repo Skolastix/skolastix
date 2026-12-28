@@ -48,6 +48,18 @@ describe('tuiles du tableau de bord', () => {
     expect(sorted.map((c) => c.tile.id)).toEqual(['d', 'c', 'b', 'a']);
   });
 
+  it('range un point encore en calcul à sa place, et garde ceux à zéro sur demande', () => {
+    const tile = (id: string, severity: any, step: string): TileConfig => ({ id, type: 'counter', severity, step });
+    const counters = [
+      { tile: tile('a', 'warning', 'school'), count: 1 },
+      { tile: tile('b', 'error', 'placement'), count: 0, pending: true },
+      { tile: tile('c', 'error', 'school'), count: 0 },
+      { tile: tile('d', 'blocking', 'placement'), count: 1 },
+    ];
+    expect(sortCounters(counters, ['school', 'placement']).map((c) => c.tile.id)).toEqual(['d', 'b', 'a']);
+    expect(sortCounters(counters, ['school', 'placement'], { keepZero: true }).map((c) => c.tile.id)).toEqual(['d', 'c', 'b', 'a']);
+  });
+
   it("calcule l'anneau et la comparaison aux heures allouées", () => {
     const lines = [
       { covered: 600, hsa: 60, idle: 0 },

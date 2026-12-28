@@ -88,6 +88,35 @@ describe('GenericDashboard', () => {
     expect(wrapper.findAll('.counter-tile')).toHaveLength(1);
   });
 
+  it('range un point en calcul à sa place et garde les points à zéro grisés jusqu\'à la fin', async () => {
+    let release: () => void = () => {};
+    const slow = new Promise<void>((resolve) => { release = resolve; });
+    fetchAll.mockImplementation(async (key: string) => {
+      if (key === 'slow') { await slow; return { total: 1, items: [{ id: 9 }] }; }
+      return { total: DATA[key].length, items: DATA[key] };
+    });
+    const wrapper = await mountDashboard([
+      ...TILES.slice(0, 4),
+      { id: 'later', type: 'counter', sequence: 45, step: 'placement', severity: 'blocking', title: 'Plus tard',
+        resourceKey: 'slow', deferred: true, screen: 'courses_list_tab' },
+    ]);
+    let counters = wrapper.findAll('.counter-tile');
+    // Bloquants d'abord (« Jamais » à zéro, gardé grisé ; « Plus tard » en calcul), puis « à corriger ».
+    expect(counters.map((c) => c.find('.counter-title').text())).toEqual(['Jamais', 'Plus tard', 'Cours non placés']);
+    expect(counters[0].classes()).toContain('empty');
+    expect(counters[1].classes()).toContain('pending');
+    expect(counters[1].find('.counter-count').text()).toContain('…');
+    expect(counters[1].find('.counter-open').attributes('disabled')).toBeDefined();
+    expect(wrapper.text()).not.toContain('Rien à traiter');
+
+    release();
+    for (let i = 0; i < 4; i += 1) await flushPromises();
+    counters = wrapper.findAll('.counter-tile');
+    expect(counters.map((c) => c.find('.counter-title').text())).toEqual(['Plus tard', 'Cours non placés']);
+    expect(counters[0].find('.counter-count').text()).toBe('1');
+    expect(counters[0].find('.counter-open').attributes('disabled')).toBeUndefined();
+  });
+
   it('isole une ressource illisible sans faire tomber le panneau', async () => {
     const wrapper = await mountDashboard([
       ...TILES.slice(0, 3),

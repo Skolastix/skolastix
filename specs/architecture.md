@@ -7976,12 +7976,17 @@ les triait lui-même, une tuile sans `sequence` valant 0.)
 | `type` | Paramètres | Rendu |
 |---|---|---|
 | `step` | `startedDomain` (commencée si ce domaine trouve au moins une ligne ; absent : au moins une ligne) ; `detail` : `{label, domain?, totalDomain?}`, libellé à variables `%{count}`/`%{total}` | une étape de la frise ; toutes les `step` sont rassemblées dans le serpentin, en tête de la colonne de gauche |
-| `counter` | `step`, `severity` (`blocking`, `error`, `warning`), `domain`, `screen` | une ligne des points à traiter ; masquée à zéro |
+| `counter` | `step`, `severity` (`blocking`, `error`, `warning`), `domain`, `screen` | une ligne des points à traiter ; masquée à zéro une fois le chargement terminé |
 | `donut` | `segments` : `[{field, label, tone}]` sommés sur les lignes du `domain`, total au centre (`center.label`) ; `outside` : `{field, label}`, valeur montrée hors de l'anneau ; `compare` : `{field, label, resourceKey, allowedField, allowedUnit?, allowedLabel}` (« nécessaire / alloué ») ; `unit`, `screen` | anneau SVG et légende, colonne de droite |
 | `stats` | `field` (valeur numérique), `weightField` (poids d'une ligne, défaut 1), `groupBy` et `categories` (`[{value, label}]` ; pas `groups`, balise de droits lue par le filtre du menu), `overDomain` (lignes au-delà de leur seuil), `populationLabel`, `unit`, `screen` | par groupe : moyenne, maximum, effectif, nombre au-delà (cliquable), colonne de droite |
 
 Les tuiles `deferred: true` sont chargées après les autres (calcul serveur coûteux). Un point à
-traiter différé s'affiche « calcul en cours… » à sa place dans la liste, sans retenir les autres.
+traiter encore en calcul est rangé **à son rang définitif** dès le départ — le tri (`sortCounters`) ne
+dépend que de la gravité, de l'étape et de `sequence`, jamais du nombre —, avec « … » à la place du
+nombre et un bouton « Ouvrir » présent mais invisible (`visibility: hidden`, désactivé). Tant qu'un
+point est en calcul, les points à zéro restent affichés, grisés (`keepZero`) ; ils ne disparaissent
+qu'une fois tout arrivé. La liste ne bouge donc pas sous le pointeur pendant le chargement : un clic
+visé sur un bouton ne tombe plus à côté parce qu'une ligne s'est insérée au-dessus.
 
 **État d'une étape.** *À faire* si `startedDomain` ne trouve rien ; *terminée* si elle est commencée et
 qu'aucun `counter` de `severity` `blocking` ou `error` rattaché à cette étape (`step`) n'est au-dessus de

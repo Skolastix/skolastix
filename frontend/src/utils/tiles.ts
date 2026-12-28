@@ -80,6 +80,8 @@ export function andDomains(...domains: (DomainNode | null | undefined)[]): Domai
 export interface CounterResult {
   tile: TileConfig;
   count: number;
+  /** Ressource encore en chargement : `count` n'est pas encore connu (0 en attendant). */
+  pending?: boolean;
 }
 
 /**
@@ -107,14 +109,17 @@ export function stepDetail(step: TileConfig, records: any[]): string {
 /**
  * Points à traiter à afficher : ceux qui comptent au moins un élément, triés par gravité puis
  * par ordre des étapes (`stepOrder` : id des étapes dans l'ordre de la frise), puis par `sequence`.
+ * Le rang ne dépend que de la tuile, jamais du nombre : un point encore en calcul (`pending`) prend
+ * donc sa place dès le départ, et la liste ne bouge pas quand il arrive. `keepZero` garde aussi les
+ * points à zéro, le temps que les derniers calculs se terminent (GenericDashboard).
  */
-export function sortCounters(counters: CounterResult[], stepOrder: string[]): CounterResult[] {
+export function sortCounters(counters: CounterResult[], stepOrder: string[], { keepZero = false } = {}): CounterResult[] {
   const stepRank = (id?: string) => {
     const index = id ? stepOrder.indexOf(id) : -1;
     return index === -1 ? stepOrder.length : index;
   };
   return counters
-    .filter((counter) => counter.count > 0)
+    .filter((counter) => counter.pending || keepZero || counter.count > 0)
     .sort((a, b) => (SEVERITY_ORDER[a.tile.severity || 'warning'] ?? 3) - (SEVERITY_ORDER[b.tile.severity || 'warning'] ?? 3)
       || stepRank(a.tile.step) - stepRank(b.tile.step)
       || (a.tile.sequence ?? 0) - (b.tile.sequence ?? 0));

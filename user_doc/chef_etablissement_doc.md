@@ -221,7 +221,10 @@ recalculé à l'affichage ; le bouton **Actualiser** relance le calcul.
   l'export ne peut pas aboutir), *à corriger* (le résultat sera incomplet), *à vérifier* (souvent
   voulu, mais à confirmer, comme un enseignant en sous-service). **Ouvrir** affiche la liste filtrée
   sur exactement les éléments comptés : le nombre du tableau de bord est toujours celui de la liste.
-  Un point à zéro n'est pas affiché ; « Rien à traiter » signifie qu'il ne reste rien.
+  Un point à zéro n'est pas affiché ; « Rien à traiter » signifie qu'il ne reste rien. À l'ouverture,
+  certains points demandent un calcul de quelques secondes : ils affichent « … » à leur place
+  définitive, sans bouton, et les points à zéro restent visibles en grisé jusqu'à la fin ; la liste
+  ne bouge donc pas pendant que vous visez un bouton.
 - **La dotation horaire globale**, à droite (avec la pré-rentrée) : un anneau qui répartit les
   besoins totaux entre heures postes employées et heures supplémentaires nécessaires, les heures
   postes non employées à part, et la comparaison des HSA nécessaires à celles allouées (en rouge si
