@@ -28,6 +28,11 @@ Contexte du projet, à lire avant d'intervenir :
     `res.config.settings` d'Odoo (**Paramètres › Réglages**) ; restes : lignes créées à la mise à
     niveau, réglages d'administration à part ; maquettes dans
     [parametres_systeme/](specs/parametres_systeme/) ;
+  - [proposition_texte_mis_en_forme.md](specs/proposition_texte_mis_en_forme.md) — proposition
+    (décidée le 2026-12-29, à implémenter) d'un éditeur de texte mis en forme pour les commentaires
+    et les notes : HTML nettoyé par le serveur, barre fixe (B), TipTap, `type: "richtext"`, jeu de
+    formats de base, texte brut hors de la fiche ; champs de fusion des futurs modèles de
+    publipostage ; maquettes dans [texte_mis_en_forme/](specs/texte_mis_en_forme/) ;
   - [archive/](specs/archive/) — documents de chantiers terminés ou de réflexion, dont
     [plan_migration_multi_solver.md](specs/archive/plan_migration_multi_solver.md) (migration vers
     SolverForge, distribution Windows, déploiement…),
