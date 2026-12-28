@@ -372,8 +372,8 @@ class Course(Base):
     school: Mapped[Optional["School"]] = relationship("School")
     
     # Ressources N..N pures
-    teachers: Mapped[list["Teacher"]] = relationship("Teacher", secondary=course_teachers, back_populates="courses", info={"label": N_("Enseignants")})
-    non_teaching_staffs: Mapped[list["NonTeachingStaff"]] = relationship("NonTeachingStaff", secondary=course_non_teaching_staffs, back_populates="courses", info={"label": N_("Personnels non-enseignants")})
+    teachers: Mapped[list["Teacher"]] = relationship("Teacher", secondary=course_teachers, back_populates="courses", info={"label": N_("Enseignants"), "widget": "many2many_tags_avatar"})
+    non_teaching_staffs: Mapped[list["NonTeachingStaff"]] = relationship("NonTeachingStaff", secondary=course_non_teaching_staffs, back_populates="courses", info={"label": N_("Personnels non-enseignants"), "widget": "many2many_tags_avatar"})
     classroom_requirements: Mapped[list["CourseClassroomRequirement"]] = relationship(
         "CourseClassroomRequirement", back_populates="course",
         cascade="all, delete-orphan", passive_deletes=True,
@@ -407,7 +407,7 @@ class Course(Base):
         secondaryjoin="StudentCourseAdjustment.student_id == Student.id",
         viewonly=True,
         info={
-            "label": N_("Élèves détachés"),
+            "label": N_("Élèves détachés"), "widget": "many2many_tags_avatar",
             "help": N_("Élèves qui suivent ce cours hors de leur classe (ULIS, UPE2A, inclusion…). Il remplace leurs cours de classe sur la plage commune. Dates et dispositif se précisent sur la fiche de l'élève."),
         },
     )

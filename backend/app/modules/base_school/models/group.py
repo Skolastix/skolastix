@@ -99,7 +99,7 @@ class ClassPart(Base):
         primaryjoin="and_(ClassPart.id == StudentClassPartLink.class_part_id, StudentClassPartLink.end_date.is_(None))",
         secondaryjoin="StudentClassPartLink.student_id == Student.id",
         viewonly=True,
-        info={"label": N_("Élèves"), "readOnly": True},
+        info={"label": N_("Élèves"), "readOnly": True, "widget": "many2many_tags_avatar"},
     )
     # Historique complet et éditable (voir StudentClassPartLink) — depuis CETTE fiche pour un usage
     # administratif ponctuel (l'édition courante reste Student.class_part_links, côté élève).

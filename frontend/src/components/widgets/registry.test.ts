@@ -95,6 +95,14 @@ describe('enveloppe many2one : domain, context, avatar', () => {
     expect(monter('many2one_avatar', { field, widgetParams: { avatarField: 'picture' }, modelValue: 1 }).findComponent({ name: 'SearchableSelect' }).props('avatarField')).toBe('picture');
   });
 
+  it('many2many_tags_avatar passe le champ photo aux étiquettes, en fiche comme en cellule', () => {
+    const m2m = { key: 'teacher_ids', label: 'Enseignants', type: 'multiselect', resource: 'teachers', options: [] };
+    expect(resolveWidget('many2many_tags_avatar', m2m, 'list')?.name).toBe('many2many_tags_avatar');
+    const component = resolveWidget('many2many_tags_avatar', m2m, 'form')!.component;
+    const w = mount(component, { attrs: { field: m2m, modelValue: [1] }, global: { stubs: { SearchableMultiSelect: true } } });
+    expect(w.findComponent({ name: 'SearchableMultiSelect' }).props('avatarField')).toBe('photo');
+  });
+
   it('inscrit many2many_checkboxes pour les many2many, en fiche seulement', () => {
     expect(resolveWidget('many2many_checkboxes', many2many, 'form')?.name).toBe('many2many_checkboxes');
     expect(resolveWidget('many2many_checkboxes', many2many, 'list')?.name).toBe('many2many_tags');

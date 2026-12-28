@@ -19,7 +19,7 @@ class Division(Base):
     # is_excluded_from_sts : ajouté par le module timetable_french (exclusion de la remontée STS).
 
     school_id: Mapped[int] = mapped_column(Integer, ForeignKey("schools.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Établissement")})
-    main_teacher_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Professeur principal")})
+    main_teacher_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Professeur principal"), "widget": "many2one_avatar"})
     # preferred_classroom_id : ajouté par le module timetable_base.
 
     # Relations de navigation

@@ -72,7 +72,7 @@ class Service(Base):
     group: Mapped[Optional["Group"]] = relationship("Group")
     subject: Mapped[Optional["Subject"]] = relationship("Subject")
     discipline: Mapped[Optional["Discipline"]] = relationship("Discipline")
-    teachers: Mapped[list["Teacher"]] = relationship("Teacher", secondary=service_teachers, info={"label": N_("Enseignants")})
+    teachers: Mapped[list["Teacher"]] = relationship("Teacher", secondary=service_teachers, info={"label": N_("Enseignants"), "widget": "many2many_tags_avatar"})
 
     @property
     def display_name(self) -> str:

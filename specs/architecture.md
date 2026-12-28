@@ -8905,6 +8905,10 @@ un autre rendu.
 | `one2many` | one2many | fiche | `OwnedRelationField` + `embedded` : liste générique intégrée, éditable, brouillon jusqu'à l'enregistrement (défaut en fiche) |
 | `one2many_tags` | one2many | fiche, cellule | `OwnedRelationField` : étiquettes + crayon ouvrant la liste en fenêtre (défaut en cellule, où la fenêtre enregistre aussitôt, `liveSync`) |
 | `relation_browser` | one2many, many2many | fiche, cellule | bouton « 12 éléments » + fenêtre |
+| `many2one_avatar` | many2one | fiche, cellule | `SearchableSelect` avec la photo (ou les initiales, `RecordAvatar.vue`) devant le nom de la valeur et des options ; `widgetParams.avatarField`, `photo` par défaut |
+| `many2many_tags_avatar` | many2many | fiche, cellule | `SearchableMultiSelect`, chaque étiquette et chaque option précédée de la photo ou des initiales (même `avatarField`) |
+| `many2many_checkboxes` | many2many | fiche | une case par choix (`Many2ManyCheckboxes.vue`), pour un petit ensemble |
+| `radio` | many2one (ou liste fixe) | fiche | boutons radio sur les options chargées du champ, domaine compris |
 
 `many2one` et `many2many_tags` sont des enveloppes du contrat commun (`modelValue`, `field`,
 `widgetParams`, `disabled`, `parentRecord`) ; l'appelant y ajoute ce qui lui est propre (fiche :
@@ -8930,56 +8934,6 @@ de tri par colonne (ex. `Student.specialty_choices`, colonne `rank`). Dans un `m
 nomme la colonne d'ordre de la table d'association (`ordered_by` du modèle) ; `invisibleExpr` la
 masque selon la fiche (ex. `CourseToCourseConstraint.courses`, seulement pour `ORDER`).
 
-**Autocomplétion des relations** — `composables/useRelationAutocomplete.ts`, partagé par le many2one
-(`SearchableSelect`), le many2many (`SearchableMultiSelect`) et son affichage « liste »
-(`Many2ManyOrderedList`). Il s'active par la prop `relation: { resource, params, label }`, que
-`FormLayoutGrid` (fiche) et `GenericListRow` (cellule de liste, `relationFor`) passent à tout champ
-relationnel ; sans elle (liste de valeurs fixes), le widget garde son comportement d'origine.
-
-**En cellule de liste**, deux adaptations :
-- une valeur posée par une fenêtre ou une création émet `commit`, et la ligne l'envoie aussitôt
-  (`GenericListRowContext.commitInline`) : l'édition en ligne n'envoie d'ordinaire qu'au départ du
-  focus de la ligne (`onRowFocusOut`), or le focus a déjà quitté la ligne quand le choix revient de
-  la fenêtre ; un choix direct dans la liste garde l'envoi au départ de la ligne ;
-- le bouton d'ouverture n'apparaît qu'au survol ou au focus de la cellule, pour laisser la largeur
-  au libellé ; en lecture seule, la valeur reste un texte simple, sans lien. La liste déroulante,
-  téléportée dans `<body>`, porte la classe `is-inline-dropdown` (240 px au moins).
-
-- **Recherche** dans les options déjà en cache (`fkOptionsCache`, § 15.T), casse et accents ignorés
-  (`utils/searchText.ts::normalizeForSearch`), **8 résultats** au plus, valeurs déjà choisies
-  exclues pour un many2many. Un champ à source filtrée (`dynamicOptionsFilter`, § 15.R) interroge
-  toujours le serveur.
-- **Entrées de pied**, options comme les autres pour le clavier : « Rechercher plus… »,
-  « Créer « xxx » », « Créer et modifier… ».
-- **Options du widget** (`widgetParams`, sur le modèle d'Odoo) :
-| `many2one_avatar` | many2one | fiche, cellule | `SearchableSelect` avec la photo (ou les initiales, `RecordAvatar.vue`) devant le nom de la valeur et des options ; `widgetParams.avatarField`, `photo` par défaut |
-| `many2many_checkboxes` | many2many | fiche | une case par choix (`Many2ManyCheckboxes.vue`), pour un petit ensemble |
-| `radio` | many2one (ou liste fixe) | fiche | boutons radio sur les options chargées du champ, domaine compris |
-
-  | Option | Effet | Odoo |
-  |---|---|---|
-  | `noQuickCreate` | masque « Créer « xxx » » | `no_quick_create` |
-  | `noCreateEdit` | masque « Créer et modifier… » | `no_create_edit` |
-  | `noCreate` | masque toute création, y compris « Créer… » de « Rechercher plus… » | `no_create` |
-  | `noOpen` | masque l'ouverture de la fiche liée | `no_open` |
-  | `openTarget` | `new` (défaut) : fiche liée en fenêtre ; `current` : écran de la ressource | `target` des actions |
-  | `openOnClick` | many2many : l'étiquette ouvre la fiche liée | — |
-
-  Dans Odoo, `target` est un attribut des actions de fenêtre (`current`, `new`…), pas une option
-  du many2one, qui navigue par défaut ; Skolastix ouvre la fiche en fenêtre par défaut pour ne pas
-  quitter la saisie en cours, et reprend ces deux valeurs pour l'autre choix.
-- **Droits** : `GET /api/ui/access?resources=a,b` (`core/api/ui_endpoints.py::resource_access`)
-  rend `{read, write, create, unlink}` par ressource (`services/access.ts`, un appel par ressource
-  et par session de page). Sans droit de création, les entrées de création disparaissent d'office ;
-  sans droit de lecture, le bouton d'ouverture ; sans droit d'écriture, la fiche liée s'ouvre en
-  lecture seule. Ce n'est qu'un affichage : le moteur de droits reste seul juge à l'écriture.
-- **Création rapide** (`quickCreateFieldOf`) : permise quand le modèle cible n'a qu'un champ
-  obligatoire sans valeur par défaut, de type texte (le `name_create` d'Odoo) ; le libellé saisi
-  le remplit. Sinon seule « Créer et modifier… » est proposée, préremplie sur ce champ ou sur
-  `name`.
-- **Valeurs hors liste** : une valeur enregistrée absente des options (source filtrée, droit de
-  lecture restreint, options pas encore chargées) reste affichée, en pointillés, avec l'infobulle
-  « Valeur hors de la liste proposée ». Son libellé vient de `GET /{ressource}/{id}/display_name`
 **Options des widgets relationnels, comme Odoo** (2026-12-28, relevé : archive/
 proposition_widgets_relationnels.md § 3.7 ; mécanisme : `utils/fieldExpressions.ts`). Une
 expression est du JavaScript évalué avec `model` (l'enregistrement qui porte le champ : la fiche,
@@ -9009,11 +8963,76 @@ Ces options se déclarent dans `widgetParams` (vue ou `info` du modèle) ou sur 
   colonnes ; moyenne des valeurs renseignées, arrondie). La liste générique porte les mêmes réglages
   pour tout panneau (`ListConfig.addLabel`, `defaultOrder`, `decorations`, `ColumnConfig.aggregator`).
 
+**Avatars des personnes** (2026-12-28) — rendu repris d'Odoo (`RecordAvatar.vue`) : carré à
+coins arrondis, recadré, de la hauteur d'une ligne de texte (24 px dans un champ ou une étiquette,
+20 px dans une liste de choix) ; sans photo, les initiales en blanc sur une couleur de la palette
+des enregistrements (`utils/recordColors.ts`) tirée du nom, stable d'une vue à l'autre (Odoo :
+l'initiale sur une teinte calculée, `avatar_mixin.py`). Une étiquette avec avatar n'a pas de fond
+de pastille, comme chez Odoo : `many2one_avatar` / `many2many_tags_avatar` sont déclarés
+sur le modèle (`info.widget`) de tout champ qui désigne un enseignant, un élève ou un personnel et
+qui s'affiche (professeur principal, tuteur, enseignants / personnels / élèves détachés d'un cours,
+enseignants d'un service, pondérations, incompatibilités, élèves d'une partie de classe ou d'une
+contrainte de regroupement, `student_id` des lignes rattachées à un élève, lignes de qualité) : la
+fiche comme la cellule en héritent. En cellule, un champ `binary` à `widget: "image"` montre la
+vignette de la ligne elle-même (`GenericListRow.vue`, `.inline-photo`, 32 px) au lieu du badge
+« Fichier » ; une colonne `photo` ouvre les listes des enseignants et des personnels, pas celle des
+élèves (trop longue pour charger toutes les photos). Limite : la photo voyage avec l'enregistrement complet dans les listes et
+les options (`rawData`) ; si des photos d'élèves sont importées en nombre, il faudra une adresse
+qui renvoie la photo seule, mise en cache par le navigateur, plutôt que la valeur base64 dans
+chaque liste.
+
 Les enveloppes du registre étant des composants fonctionnels, `GenericForm` leur passe le contrat
 d'accessibilité (`inputId`, `labelId`…) comme à un composant (`typeof tag === 'function'`) : sans
 cela l'étiquette d'un many2one n'était plus reliée à son champ (régression du 28 décembre, corrigée
 et testée dans `GenericForm.a11y.test.ts`).
 
+**Autocomplétion des relations** — `composables/useRelationAutocomplete.ts`, partagé par le many2one
+(`SearchableSelect`), le many2many (`SearchableMultiSelect`) et son affichage « liste »
+(`Many2ManyOrderedList`). Il s'active par la prop `relation: { resource, params, label }`, que
+`FormLayoutGrid` (fiche) et `GenericListRow` (cellule de liste, `relationFor`) passent à tout champ
+relationnel ; sans elle (liste de valeurs fixes), le widget garde son comportement d'origine.
+
+**En cellule de liste**, deux adaptations :
+- une valeur posée par une fenêtre ou une création émet `commit`, et la ligne l'envoie aussitôt
+  (`GenericListRowContext.commitInline`) : l'édition en ligne n'envoie d'ordinaire qu'au départ du
+  focus de la ligne (`onRowFocusOut`), or le focus a déjà quitté la ligne quand le choix revient de
+  la fenêtre ; un choix direct dans la liste garde l'envoi au départ de la ligne ;
+- le bouton d'ouverture n'apparaît qu'au survol ou au focus de la cellule, pour laisser la largeur
+  au libellé ; en lecture seule, la valeur reste un texte simple, sans lien. La liste déroulante,
+  téléportée dans `<body>`, porte la classe `is-inline-dropdown` (240 px au moins).
+
+- **Recherche** dans les options déjà en cache (`fkOptionsCache`, § 15.T), casse et accents ignorés
+  (`utils/searchText.ts::normalizeForSearch`), **8 résultats** au plus, valeurs déjà choisies
+  exclues pour un many2many. Un champ à source filtrée (`dynamicOptionsFilter`, § 15.R) interroge
+  toujours le serveur.
+- **Entrées de pied**, options comme les autres pour le clavier : « Rechercher plus… »,
+  « Créer « xxx » », « Créer et modifier… ».
+- **Options du widget** (`widgetParams`, sur le modèle d'Odoo) :
+
+  | Option | Effet | Odoo |
+  |---|---|---|
+  | `noQuickCreate` | masque « Créer « xxx » » | `no_quick_create` |
+  | `noCreateEdit` | masque « Créer et modifier… » | `no_create_edit` |
+  | `noCreate` | masque toute création, y compris « Créer… » de « Rechercher plus… » | `no_create` |
+  | `noOpen` | masque l'ouverture de la fiche liée | `no_open` |
+  | `openTarget` | `new` (défaut) : fiche liée en fenêtre ; `current` : écran de la ressource | `target` des actions |
+  | `openOnClick` | many2many : l'étiquette ouvre la fiche liée | — |
+
+  Dans Odoo, `target` est un attribut des actions de fenêtre (`current`, `new`…), pas une option
+  du many2one, qui navigue par défaut ; Skolastix ouvre la fiche en fenêtre par défaut pour ne pas
+  quitter la saisie en cours, et reprend ces deux valeurs pour l'autre choix.
+- **Droits** : `GET /api/ui/access?resources=a,b` (`core/api/ui_endpoints.py::resource_access`)
+  rend `{read, write, create, unlink}` par ressource (`services/access.ts`, un appel par ressource
+  et par session de page). Sans droit de création, les entrées de création disparaissent d'office ;
+  sans droit de lecture, le bouton d'ouverture ; sans droit d'écriture, la fiche liée s'ouvre en
+  lecture seule. Ce n'est qu'un affichage : le moteur de droits reste seul juge à l'écriture.
+- **Création rapide** (`quickCreateFieldOf`) : permise quand le modèle cible n'a qu'un champ
+  obligatoire sans valeur par défaut, de type texte (le `name_create` d'Odoo) ; le libellé saisi
+  le remplit. Sinon seule « Créer et modifier… » est proposée, préremplie sur ce champ ou sur
+  `name`.
+- **Valeurs hors liste** : une valeur enregistrée absente des options (source filtrée, droit de
+  lecture restreint, options pas encore chargées) reste affichée, en pointillés, avec l'infobulle
+  « Valeur hors de la liste proposée ». Son libellé vient de `GET /{ressource}/{id}/display_name`
   (§ 18.M, lecture privilégiée du seul nom), demandé 400 ms après l'arrivée des options
   (`services/displayNames.ts`, repli « Élément n° 12 »).
 - **Many2one** : au focus, la valeur reste affichée et son texte est sélectionné ; un bouton

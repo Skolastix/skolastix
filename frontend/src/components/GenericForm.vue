@@ -1236,7 +1236,7 @@ const FormLayoutGrid: any = defineComponent({
               // classroom.py::_validate_and_sync_classroom_tree) ; un cycle indirect via un
               // descendant reste seulement rejeté côté serveur (plan salles §5, risque #7).
               const isSingle = resolvedWidget.name === 'many2one' || resolvedWidget.name === 'many2one_avatar';
-              const isSelectWidget = isSingle || resolvedWidget.name === 'many2many_tags';
+              const isSelectWidget = isSingle || resolvedWidget.name === 'many2many_tags' || resolvedWidget.name === 'many2many_tags_avatar';
               const selectProps = isSelectWidget ? {
                 options: (isSingle && field.resource === props.resourceKey && gridProps.localModel.id != null)
                   ? (field.options || []).filter((o: any) => String(o.value) !== String(gridProps.localModel.id))

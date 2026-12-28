@@ -153,6 +153,9 @@ const REGISTRY: Record<string, WidgetRegistryEntry> = {
   // et dans la liste des choix (RecordAvatar.vue) ; `widgetParams.avatarField` nomme le champ image
   // du modèle lié, `photo` par défaut (enseignants, élèves, personnels).
   many2one_avatar: { component: relationSelectWidget(false, true), contexts: ['form', 'list'], types: ['many2one'] },
+  // Étiquettes many2many précédées de la photo de chaque enregistrement lié (ou de ses initiales),
+  // dans le champ et dans la liste des choix : professeurs d'un cours, élèves détachés…
+  many2many_tags_avatar: { component: relationSelectWidget(true, true), contexts: ['form', 'list'], types: ['many2many'] },
   // Une case par choix, pour un petit ensemble (Many2ManyCheckboxes.vue). 'form' uniquement : en
   // cellule de liste, les étiquettes restent plus compactes.
   many2many_checkboxes: { component: Many2ManyCheckboxes, contexts: ['form'], types: ['many2many'], labelAlignTop: true },
@@ -171,9 +174,9 @@ const REGISTRY: Record<string, WidgetRegistryEntry> = {
   // Saisie masquée d'une valeur que le serveur ne renvoie jamais en clair (paramètre secret de la
   // page de réglages, voir SecretField.vue). 'form' uniquement : un secret ne se lit pas en liste.
   secret: { component: SecretField, contexts: ['form'] },
-  // 'list' volontairement absent : un champ binaire (avec ou sans widget="image") ne doit jamais
-  // afficher son contenu dans une cellule de liste, seulement un badge de présence — voir
-  // GenericList.vue, branche type === 'binary'.
+  // 'list' volontairement absent : en cellule de liste, une photo (widget="image") n'est qu'une
+  // vignette ronde (RecordAvatar.vue) et tout autre champ binaire un badge de présence, sans
+  // aperçu ni boutons — voir GenericListRow.vue, branches type === 'binary'.
   image: { component: ImageField, contexts: ['form'] },
   // Bouton "parcourir/gérer une relation" (one2many ou many2many, jamais many2one) — voir
   // RelationBrowserField.vue. Utilisable en liste ET en formulaire : contrairement au

@@ -15,7 +15,6 @@
         class="value-avatar"
         :image="selectedRecord?.[avatarField]"
         :name="selectedOption?.label"
-        size="small"
       />
       <input
         v-if="!disabled"
@@ -118,7 +117,7 @@
             }"
             @mousedown.prevent="selectOption(option)"
           >
-            <RecordAvatar v-if="avatarField" :image="(option as any).rawData?.[avatarField]" :name="option.label" size="small" />
+            <RecordAvatar v-if="avatarField" :image="(option as any).rawData?.[avatarField]" :name="option.label" :size="20" />
             {{ option.label }}
           </div>
         </div>
@@ -595,11 +594,11 @@ onUnmounted(() => {
   pointer-events: none;
 }
 .has-avatar .searchable-select-input {
-  padding-left: 32px !important;
+  padding-left: 36px !important;
 }
 .has-avatar .disabled-text,
 .has-avatar .readonly-link {
-  padding-left: 32px;
+  padding-left: 36px;
 }
 .option-item .record-avatar {
   margin-right: 6px;

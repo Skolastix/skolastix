@@ -2736,3 +2736,7 @@ msgstr "No choice available."
 #: src/components/GenericList.vue
 msgid "Moyenne"
 msgstr "Average"
+
+#: src/components/GenericListRow.vue
+msgid "%{field} de « %{name} »"
+msgstr "%{field} of “%{name}”"

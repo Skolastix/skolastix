@@ -46,7 +46,7 @@ class StudentCourseAdjustment(Base):
     __copyable__ = False
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, index=True, info={"label": N_("Élève")})
+    student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, index=True, info={"label": N_("Élève"), "widget": "many2one_avatar"})
     course_id: Mapped[int] = mapped_column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=False, index=True, info={"label": N_("Cours")})
     mode: Mapped[StudentCourseAdjustmentMode] = mapped_column(
         Enum(StudentCourseAdjustmentMode, name="student_course_adjustment_mode_enum"), nullable=False,

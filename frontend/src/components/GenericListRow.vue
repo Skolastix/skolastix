@@ -198,9 +198,19 @@
           :label="col.label"
         />
 
-        <!-- Champ binaire (n'importe quel fichier, avec ou sans widget="image") : jamais le
-             contenu du fichier dans une cellule de liste — juste un badge de présence, le
-             détail/l'édition se fait dans le formulaire (BinaryFileField/ImageField). -->
+        <!-- Photo (champ binaire, widget="image") : une vignette ronde, la photo ou les initiales
+             de la ligne (RecordAvatar.vue, comme le widget « image » d'une liste d'Odoo) ; elle
+             s'agrandit et se change dans la fiche. Nommée par la colonne et la ligne. -->
+        <span
+          v-else-if="ctx.getFieldDef(col.key)?.type === 'binary' && ctx.getFieldDef(col.key)?.widget === 'image'"
+          class="inline-photo"
+          role="img"
+          :aria-label="item[col.key]?.data_base64 ? $gettext('%{field} de « %{name} »', { field: col.label, name: ctx.rowLabel(item) }) : $gettext('Aucune photo')"
+        ><RecordAvatar :image="item[col.key]" :name="ctx.rowLabel(item)" :size="32" /></span>
+
+        <!-- Autre champ binaire (n'importe quel fichier) : jamais le contenu du fichier dans une
+             cellule de liste — juste un badge de présence, le détail/l'édition se fait dans le
+             formulaire (BinaryFileField). -->
         <span
           v-else-if="ctx.getFieldDef(col.key)?.type === 'binary'"
           class="inline-binary-badge"
@@ -293,6 +303,7 @@ import SearchableMultiSelect from './SearchableMultiSelect.vue';
 import BaseToggle from './BaseToggle.vue';
 import BaseCheckbox from './BaseCheckbox.vue';
 import JsonSummaryField from './JsonSummaryField.vue';
+import RecordAvatar from './RecordAvatar.vue';
 import InlineTextArea from './InlineTextArea.vue';
 import { GENERIC_LIST_ROW_CONTEXT } from './genericListRowContext';
 import { isDraftRecord } from '../utils/draftRecords';
@@ -312,7 +323,7 @@ const isDraft = computed(() => isDraftRecord(props.item));
 function cellWidgetProps(col: { key: string; label: string }): Record<string, any> {
   const field = ctx.getFieldDef(col.key);
   const name = ctx.getWidgetName(col.key);
-  if (name === 'many2one' || name === 'many2one_avatar' || name === 'many2many_tags') {
+  if (name === 'many2one' || name === 'many2one_avatar' || name === 'many2many_tags' || name === 'many2many_tags_avatar') {
     return {
       inline: true,
       required: ctx.isColumnRequired(col.key),
@@ -348,6 +359,13 @@ const treeMeta = computed(() => (ctx.isTreeMode() ? ctx.treeMetaFor(props.item.i
 .body-tr.decoration-info :deep(.disabled-text) { color: var(--color-info); }
 .body-tr.decoration-bf :deep(td) { font-weight: 600; }
 .body-tr.decoration-it :deep(td) { font-style: italic; }
+
+/* Vignette d'une photo (widget « image ») dans une cellule : centrée verticalement dans la ligne. */
+.inline-photo {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+}
 
 /* Repris tel quel de GenericList.vue (voir ses commentaires "déplacée dans GenericListRow.vue") —
    ce composant rendait auparavant ces éléments directement dans GenericList.vue ; un style scoped

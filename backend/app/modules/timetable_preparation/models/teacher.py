@@ -145,7 +145,7 @@ class TeacherPlanning(ModelExtension):
         "Teacher", secondary=teacher_incompatibilities,
         primaryjoin="Teacher.id == teacher_incompatibilities.c.teacher_id",
         secondaryjoin="Teacher.id == teacher_incompatibilities.c.incompatible_teacher_id",
-        info={"after": "grade_preference_line_ids", "label": N_("Incompatibilités (équipe pédagogique)"), "resource": "teachers"},
+        info={"after": "grade_preference_line_ids", "label": N_("Incompatibilités (équipe pédagogique)"), "resource": "teachers", "widget": "many2many_tags_avatar"},
     )
 
     @constrains("incompatible_teacher_ids")

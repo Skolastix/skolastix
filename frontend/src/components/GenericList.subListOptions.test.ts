@@ -78,3 +78,31 @@ describe('options de sous-liste', () => {
     sum.unmount();
   });
 });
+
+describe('photo dans une cellule de liste', () => {
+  it('montre la vignette de la ligne (photo, sinon initiales) au lieu du badge « Fichier »', async () => {
+    setActivePinia(createPinia());
+    const w = mount(GenericList, {
+      props: {
+        title: 'teachers',
+        columns: [{ key: 'photo', label: 'Photo' }, { key: 'name', label: 'Nom' }],
+        fields: [{ key: 'photo', label: 'Photo', type: 'binary', widget: 'image' }, { key: 'name', label: 'Nom', type: 'text' }] as any,
+        items: [
+          { id: 1, display_name: 'Ada Lovelace', name: 'Ada Lovelace', photo: { mime_type: 'image/jpeg', data_base64: 'AAAA' } },
+          { id: 2, display_name: 'Bob Martin', name: 'Bob Martin', photo: null },
+        ],
+        listConfig: { editableInline: false },
+      },
+      attachTo: document.body,
+      global: { stubs: { GenericWizard: true, DataExportDialog: true, BaseModal: { template: '<div><slot /></div>' } } },
+    });
+    await flushPromises();
+    const cells = w.findAll('.inline-photo');
+    expect(cells).toHaveLength(2);
+    expect(cells[0].find('img').attributes('src')).toBe('data:image/jpeg;base64,AAAA');
+    expect(cells[0].attributes('aria-label')).toBe('Photo de « Ada Lovelace »');
+    expect(cells[1].text()).toBe('BM');
+    expect(w.find('.inline-binary-badge').exists()).toBe(false);
+    w.unmount();
+  });
+});

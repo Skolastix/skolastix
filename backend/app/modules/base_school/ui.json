@@ -1341,6 +1341,12 @@
                   "disableAdd": false,
                   "disableEditModal": true,
                   "columns": {
+                    "photo": {
+                      "visibleByDefault": true,
+                      "width": 56,
+                      "sortable": false,
+                      "filterable": false
+                    },
                     "last_name": {
                       "visibleByDefault": true,
                       "overrideLabel": "Nom"
@@ -1633,6 +1639,12 @@
                   "disableAdd": false,
                   "disableEditModal": true,
                   "columns": {
+                    "photo": {
+                      "visibleByDefault": true,
+                      "width": 56,
+                      "sortable": false,
+                      "filterable": false
+                    },
                     "first_name": {
                       "visibleByDefault": true
                     },
