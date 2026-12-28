@@ -5,8 +5,11 @@ Deux règles, toutes deux relevées dans la documentation des logiciels du march
 
 - **Longueur et jeu de caractères des groupes.** Un nom de groupe est limité à 8 caractères, et
   les caractères spéciaux y sont refusés à l'export. Le jeu exact n'est publié nulle part : on
-  retient l'alphanumérique plus le point, le tiret et le souligné, les codes de groupe réels
-  observés étant de la forme `6LV1.ALL` ou `3AGL1.GR.1`.
+  retient l'alphanumérique plus le point, le tiret et le souligné, les codes de groupe STS-web
+  observés étant de la forme `6LV1.ALL`. Aucun schéma officiel ne fixe la longueur : la limite
+  vient de la documentation des logiciels du marché, et elle est gardée (décision du 2026-12-28).
+  `3AGL1.GR.1` (10 caractères), parfois cité, n'est pas un code STS-web : c'est un nom de groupe
+  d'un export d'emploi du temps lu par GEPI (`EXP_COURS`).
 
 - **Unicité dans un espace de noms commun.** Classes, groupes et regroupements se partagent un
   seul espace de noms : une division et un groupe ne peuvent pas porter le même identifiant, alors
