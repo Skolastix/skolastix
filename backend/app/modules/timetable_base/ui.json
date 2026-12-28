@@ -156,7 +156,7 @@
                               "overrideLabel": null,
                               "fullWidth": true,
                               "readOnly": true,
-                              "widget": "many2many_ordered_list",
+                              "widget": "one2many",
                               "widgetParams": {
                                 "columns": [
                                   {
@@ -274,7 +274,7 @@
                               "overrideLabel": null,
                               "fullWidth": true,
                               "readOnly": true,
-                              "widget": "many2many_ordered_list",
+                              "widget": "many2many",
                               "widgetParams": {
                                 "columns": [
                                   {
@@ -495,7 +495,7 @@
                                   "overrideLabel": null,
                                   "fullWidth": true,
                                   "readOnly": true,
-                                  "widget": "many2many_ordered_list",
+                                  "widget": "many2many",
                                   "widgetParams": {
                                     "openScreen": "courses_constraints_tab",
                                     "columns": [
@@ -634,10 +634,14 @@
                             {
                               "key": "course_ids",
                               "fullWidth": true,
-                              "widget": "many2many_ordered_list",
+                              "widget": "many2many",
                               "widgetParams": {
-                                "orderColumn": "sequence_order",
                                 "columns": [
+                                  {
+                                    "key": "sequence_order",
+                                    "widget": "handle",
+                                    "invisibleExpr": "model.type !== 'ORDER'"
+                                  },
                                   {
                                     "key": "subject_id",
                                     "label": "Matière"
@@ -1050,7 +1054,7 @@
             "overrideLabel": null,
             "fullWidth": true,
             "readOnly": true,
-            "widget": "many2many_ordered_list",
+            "widget": "many2many",
             "widgetParams": {
               "columns": [
                 {
@@ -1314,7 +1318,7 @@
             "overrideLabel": null,
             "fullWidth": true,
             "readOnly": true,
-            "widget": "many2many_ordered_list",
+            "widget": "many2many",
             "widgetParams": {
               "columns": [
                 {
@@ -1524,7 +1528,7 @@
             "overrideLabel": null,
             "fullWidth": true,
             "readOnly": true,
-            "widget": "many2many_ordered_list",
+            "widget": "many2many",
             "widgetParams": {
               "columns": [
                 {
@@ -1586,7 +1590,7 @@
             "overrideLabel": null,
             "fullWidth": true,
             "readOnly": true,
-            "widget": "many2many_ordered_list",
+            "widget": "one2many",
             "widgetParams": {
               "columns": [
                 {
@@ -1619,7 +1623,7 @@
             "overrideLabel": null,
             "fullWidth": true,
             "readOnly": true,
-            "widget": "many2many_ordered_list",
+            "widget": "many2many",
             "widgetParams": {
               "openScreen": "subjects_constraints_tab",
               "columns": [

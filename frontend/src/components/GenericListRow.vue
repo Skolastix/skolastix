@@ -77,8 +77,11 @@
           {{ item[col.key] }}
         </span>
 
-        <!-- Widget explicite (registre partagé avec GenericForm.vue, voir widgets/registry.ts)
-             — toujours prioritaire sur le rendu par type, comme côté formulaire. -->
+        <!-- Widget du champ (registre partagé avec GenericForm.vue, voir
+             widgets/registry.ts::resolveWidget) : le widget déclaré, sinon le défaut d'une
+             relation (many2one, many2many_tags, one2many_tags) — toujours prioritaire sur le
+             rendu par type, comme côté formulaire. cellWidgetProps ajoute ce qui est propre à
+             une cellule (rendu compact, enregistrement immédiat de la popin d'un one2many). -->
         <component
           v-else-if="ctx.getWidgetComponent(col.key)"
           :is="ctx.getWidgetComponent(col.key)"
@@ -88,7 +91,9 @@
           :disabled="ctx.isColumnReadOnly(col.key, ctx.rowSource(item))"
           :parentRecord="item"
           :ariaLabel="col.label"
+          v-bind="cellWidgetProps(col)"
           @update:modelValue="ctx.updateInline(item, col.key, $event)"
+          @commit="ctx.commitInline(item)"
         />
 
         <!-- Booléen (Switch / Checkbox en ligne) -->
@@ -113,6 +118,7 @@
           />
         </div>
 
+        <!-- Liste de choix à valeurs fixes (un many2one passe par le widget ci-dessus). -->
         <SearchableSelect
           :aria-label="col.label"
           v-else-if="ctx.getFieldDef(col.key)?.type === 'select'"
@@ -122,29 +128,11 @@
           :required="ctx.isColumnRequired(col.key)"
           :nullable="ctx.getFieldDef(col.key)?.nullable"
           :inline="true"
-          :relation="relationFor(col)"
           @update:model-value="ctx.updateInline(item, col.key, $event)"
           @commit="ctx.commitInline(item)"
         />
 
-        <!-- Relation 1-à-N "possédée" (ex: repartition_ids) : jamais un simple picker
-             multiselect (les enregistrements ciblés n'existent pas indépendamment du
-             parent) — tags + bouton crayon ouvrant une popin CRUD générique. Widget
-             partagé avec GenericForm.vue (widgets/OwnedRelationField.vue), voir
-             architecture.md. Persiste lui-même (liveSync) : passe par updateInline
-             uniquement pour que le brouillon local (voir rowSource) reste cohérent avec le
-             reste de la ligne, pas parce que ce champ a besoin d'être flushé au blur. -->
-        <OwnedRelationField
-          v-else-if="ctx.getFieldDef(col.key)?.resource && ctx.getFieldDef(col.key)?.parentField"
-          :modelValue="ctx.rowSource(item)[col.key]"
-          :field="ctx.getFieldDef(col.key)"
-          :widgetParams="{ listConfig: ctx.columnListConfig(col.key) }"
-          :disabled="ctx.isColumnReadOnly(col.key, ctx.rowSource(item))"
-          :parentRecord="item"
-          liveSync
-          @update:modelValue="ctx.updateInline(item, col.key, $event)"
-        />
-
+        <!-- Choix multiple parmi des valeurs fixes (un many2many passe par le widget). -->
         <SearchableMultiSelect
           :aria-label="col.label"
           v-else-if="ctx.getFieldDef(col.key)?.type === 'multiselect'"
@@ -154,7 +142,6 @@
           :disabled="ctx.isColumnReadOnly(col.key, ctx.rowSource(item))"
           :required="ctx.isColumnRequired(col.key)"
           :inline="true"
-          :relation="relationFor(col)"
           @update:model-value="ctx.updateInline(item, col.key, $event)"
           @commit="ctx.commitInline(item)"
         />
@@ -295,7 +282,6 @@ import SearchableMultiSelect from './SearchableMultiSelect.vue';
 import BaseToggle from './BaseToggle.vue';
 import BaseCheckbox from './BaseCheckbox.vue';
 import JsonSummaryField from './JsonSummaryField.vue';
-import OwnedRelationField from './widgets/OwnedRelationField.vue';
 import { GENERIC_LIST_ROW_CONTEXT } from './genericListRowContext';
 import { isDraftRecord } from '../utils/draftRecords';
 import { $gettext, $ngettext } from '../i18n';
@@ -305,13 +291,27 @@ const props = defineProps<{ item: any }>();
 const ctx = inject(GENERIC_LIST_ROW_CONTEXT)!;
 const isDraft = computed(() => isDraftRecord(props.item));
 
-// Relation d'une colonne many2one / many2many (architecture.md § 31.E) : mêmes fonctions qu'en
-// fiche — « Rechercher plus… », création, ouverture de la fiche liée, valeurs hors liste. Une
-// colonne de valeurs fixes (sans ressource) garde le simple choix dans la liste.
-function relationFor(col: { key: string; label: string }) {
+// Ce qu'une cellule ajoute au contrat commun d'un widget du registre, selon le widget résolu :
+// - many2one / many2many_tags : rendu compact (`inline`), caractère obligatoire, et la relation
+//   (« Rechercher plus… », création, ouverture de la fiche liée — architecture.md § 31.E) titrée
+//   par le libellé de la colonne ;
+// - one2many_tags : la popin enregistre chaque changement aussitôt (`liveSync`, la ligne existe
+//   déjà), avec la configuration de colonnes déclarée par le panneau pour cette relation.
+function cellWidgetProps(col: { key: string; label: string }): Record<string, any> {
   const field = ctx.getFieldDef(col.key);
-  if (!field?.resource || field.parentField) return undefined;
-  return { resource: field.resource, params: field.widgetParams, label: col.label };
+  const name = ctx.getWidgetName(col.key);
+  if (name === 'many2one' || name === 'many2many_tags') {
+    return {
+      inline: true,
+      required: ctx.isColumnRequired(col.key),
+      itemModeOptions: field?.itemModeOptions,
+      relation: field?.resource ? { resource: field.resource, params: field.widgetParams, label: col.label } : undefined,
+    };
+  }
+  if (name === 'one2many_tags') {
+    return { liveSync: true, widgetParams: { listConfig: ctx.columnListConfig(col.key) } };
+  }
+  return {};
 }
 
 // Vue arbre (voir ListConfig.treeBy) : null tant que ctx.isTreeMode() est faux, ou pour une ligne

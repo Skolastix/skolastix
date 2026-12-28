@@ -300,6 +300,18 @@ class TestUiAssembly:
         assert panels[0]["width"] == panels[1]["width"] == "50%"
         assert "__module__" not in json.dumps(tree)
 
+    def test_column_insert_into_the_columns_of_a_relational_widget(self):
+        # Colonnes d'un widget relationnel (`widgetParams.columns`, liste de `{"key": …}`) visées par
+        # un chemin : insertion après l'ancre, par sa clé (proposition_widgets_relationnels.md § 3.2).
+        base = [{"path": "$", "insert": [{"id": "root", "title": "Racine", "panels": [
+            {"id": "teachers_form", "component": "GenericForm", "resourceKey": "teachers", "formConfig": {"fields": [
+                {"key": "line_ids", "widgetParams": {"columns": [{"key": "discipline_id"}, {"key": "notes"}]}}]}}]}]}]
+        tree = clean_for_output(assemble([("base", base), ("mod", [
+            {"panel": "base.teachers_form", "path": "$..[?@.key=='line_ids'].widgetParams.columns",
+             "after": "discipline_id", "insert": [{"key": "duration_minutes"}]}])]))
+        columns = tree[0]["panels"][0]["formConfig"]["fields"][0]["widgetParams"]["columns"]
+        assert [c["key"] for c in columns] == ["discipline_id", "duration_minutes", "notes"]
+
     def test_removed_column_on_a_list_without_columns(self):
         # Retirer une colonne (`hidden: true`) ne fait pas des colonnes une liste blanche : un module
         # peut le faire sur une liste qui ne décrit pas les siennes (GenericList.vue garde les autres).

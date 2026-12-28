@@ -471,7 +471,7 @@ import GenericListFilterPicker from './GenericListFilterPicker.vue';
 import GenericListCustomFilterModal from './GenericListCustomFilterModal.vue';
 import { GENERIC_LIST_ROW_CONTEXT, type RowAction } from './genericListRowContext';
 import { GENERIC_LIST_GROUP_CONTEXT } from './genericListGroupContext';
-import { getWidgetForContext } from './widgets/registry';
+import { resolveWidget } from './widgets/registry';
 import { formatDuration, formatNumber } from '../utils/format';
 import { evaluateDomain, isFieldFilterableInDomain, type DomainNode } from '../utils/domain';
 import { buildDomainContext, type ResolveResourceFields } from '../utils/domainContext';
@@ -998,8 +998,19 @@ function getFieldDef(key: string): FormField | undefined {
   return props.fields?.find(f => f.key === key);
 }
 
+// Widget d'une colonne (widgets/registry.ts::resolveWidget) : celui déclaré par le champ, sinon le
+// défaut de sa nature relationnelle ; null pour un champ rendu d'après son type.
+function resolvedCellWidget(key: string) {
+  const field = getFieldDef(key);
+  return field ? resolveWidget(field.widget, field, 'list') : null;
+}
+
 function getWidgetComponent(key: string): any {
-  return getWidgetForContext(getFieldDef(key)?.widget, 'list');
+  return resolvedCellWidget(key)?.component ?? null;
+}
+
+function getWidgetName(key: string): string | undefined {
+  return resolvedCellWidget(key)?.name;
 }
 
 function getDisplayValue(item: any, key: string): string {
@@ -2853,6 +2864,7 @@ provide(GENERIC_LIST_ROW_CONTEXT, {
   isRowActionPending: (action: RowAction, item: any) => rowActionPending.value === `${action.id}:${item.id}`,
   getFieldDef,
   getWidgetComponent,
+  getWidgetName,
   isColumnReadOnly,
   isColumnRequired,
   columnListConfig,

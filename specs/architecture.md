@@ -346,16 +346,16 @@ Certains comportements purement visuels (comme griser un champ, rendre sa saisie
 - Exemple masquage : `"invisibleExpr": "model.scope !== 'CUSTOM_HALF_DAYS'"`
 - Ces expressions sont évaluées de manière sécurisée côté frontend (via `new Function()`) à chaque cycle de rendu pour ajuster l'état visuel et les règles de validation du formulaire en temps réel.
 
-**4. Composants Widgets Spécifiques (ex: `many2many_ordered_list`)**
+**4. Composants Widgets Spécifiques (ex: `many2many`)**
 L'interface `GenericForm.vue` prend en charge l'attribut optionnel `widget` (et `widgetParams`) dans `ui.json` ou dans les informations du modèle.
-- **Widget `many2many_ordered_list`** : Conçu spécifiquement pour les champs "Many-to-Many". Ce widget remplace le champ multi-sélection classique par une mini-vue liste. 
+- **Widget `many2many`** (`Many2ManyOrderedList.vue` ; nommé `many2many_ordered_list` jusqu'au 2026-12-28) : Conçu spécifiquement pour les champs "Many-to-Many". Ce widget remplace le champ multi-sélection classique par une mini-vue liste. 
   - Il permet de visualiser plusieurs colonnes d'informations en interrogeant la propriété `rawData` injectée côté frontend.
   - Les colonnes FK (ex. `subject_id`, `teacher_ids`) affichent un libellé seulement si leur ressource est connue : déclarer `"resource": "subjects"` sur la colonne fait charger ses options par le widget lui-même. Sans cela, il ne trouve le libellé que si cette ressource est déjà dans le cache du formulaire actif, sinon il affiche l'identifiant brut.
   - **Liste en consultation dont l'édition se fait ailleurs** (`widgetParams.openScreen`, id d'une feuille de menu) : chaque ligne ouvre cet écran sur son enregistrement (son id en paramètre), et un lien « Ouvrir dans son écran » ouvre l'écran tel quel, sans liste d'ids (`services/screens.ts` : `screenById`, `screenUrl`, puis `getAppHost().navigate`, comme les tuiles du tableau de bord ; sans effet si l'écran n'est pas accessible). Ex. l'onglet « Contraintes » de la fiche Matière, qui liste `Subject.subject_constraint_ids` — champ **calculé** (`@exposed` avec `"resource"` et `"type": "multiselect"`, voir `Alternation.week_calendar_ids`) des contraintes 2 à 2 où la matière figure en A ou en B — et renvoie à l'écran « Contraintes 2 à 2 ».
   - Une colonne peut déclarer `emptyText`, affiché quand sa valeur est vide parce que le vide a un sens (ex. « Toutes » pour une contrainte sans classe désignée) ; un booléen s'affiche « Oui »/« Non » ; un champ à liste de choix (`options` dans le schéma publié du modèle cible, ex. le `type` d'une contrainte entre cours) affiche le libellé du choix, pas sa valeur technique.
   - En lecture seule (`"readOnly": true`), le widget n'affiche aucun contrôle (ni ajout, ni retrait ✕, ni flèches) : c'est une simple table de consultation. Pour lui donner toute la largeur sans étiquette à gauche, déclarer `"overrideLabel": null` (un libellé nul masque l'étiquette et le widget récupère sa colonne).
-  - Il peut inclure des contrôles pour **ordonner** les éléments de l'association : les flèches ▲▼ ne s'affichent que si `widgetParams.orderColumn` nomme la colonne qui porte l'ordre (et jamais en lecture seule). Sans elle, réordonner ne changerait que l'affichage local et serait perdu à l'enregistrement — d'où leur absence par défaut. Les modifications d'ordre modifient l'ordre du tableau envoyé au backend.
-  - Côté backend, grâce à la généricité du `CRUDMixin`, il suffit d'ajouter `"ordered_by": "sequence_order"` dans le dictionnaire `info` du modèle Python pour que ce nouvel ordre soit sauvegardé silencieusement dans la table d'association `secondary`. Les deux réglages vont ensemble : `ordered_by` (modèle) enregistre l'ordre, `orderColumn` (vue) l'expose (ex. `CourseToCourseConstraint.courses`).
+  - Il peut inclure une **poignée** pour ordonner les éléments de l'association : elle ne s'affiche que si une colonne déclare `"widget": "handle"` en nommant (`key`) la colonne de la table d'association qui porte l'ordre (et jamais en lecture seule) ; son `invisibleExpr` (expression sur la fiche, `model`) la masque quand l'ordre ne compte pas (cours d'une contrainte : seulement pour « Imposer un ordre »). Sans elle, réordonner ne changerait que l'affichage local et serait perdu à l'enregistrement — d'où leur absence par défaut. Les modifications d'ordre modifient l'ordre du tableau envoyé au backend.
+  - Côté backend, grâce à la généricité du `CRUDMixin`, il suffit d'ajouter `"ordered_by": "sequence_order"` dans le dictionnaire `info` du modèle Python pour que ce nouvel ordre soit sauvegardé silencieusement dans la table d'association `secondary`. Les deux réglages vont ensemble : `ordered_by` (modèle) enregistre l'ordre, la colonne `handle` (vue) l'expose (ex. `CourseToCourseConstraint.courses`).
 
 - **Mode association (`widgetParams.pickResource`) — retiré le 2026-12-28.** Il servait aux
   relations one2many vers un objet de liaison possédé (ex. `MefDivision`, qui porte
@@ -365,7 +365,7 @@ L'interface `GenericForm.vue` prend en charge l'attribut optionnel `widget` (et 
   (§ 31.E) : l'objet de liaison est une ligne de la liste intégrée, l'élément choisi un many2one en
   cellule, et tout s'enregistre avec la fiche. Les doublons qu'écartait la liste de choix sont
   refusés par le serveur (`@constrains` d'unicité de chaque modèle de liaison, dont
-  `MefDivision._check_unique_mef_division`). Voir proposition_widgets_relationnels.md.
+  `MefDivision._check_unique_mef_division`). Voir archive/proposition_widgets_relationnels.md.
 
 ### G. Garde-fou de Réentrance sur Cascades ORM (drapeau ambiant sur `db`, pendant du contexte Odoo)
 
@@ -1518,7 +1518,7 @@ sous la clé `foo_ids` (`generic.py`), c'est cette clé qu'on nomme dans `column
 Correctif : le contenu du `<div class="inline-related-list-wrapper">` de `GenericList.vue` (résumé + crayon + `GenericListModal`) est extrait dans `frontend/src/components/widgets/OwnedRelationField.vue`, utilisé par les deux vues :
 - Dans `GenericList.vue` : même position dans le dispatch de cellule (juste après le registre de widgets explicite, avant `multiselect`), `listConfig` résolu comme avant (`props.listConfig?.columns?.[key]?.listConfig`) et transmis via `widgetParams.listConfig`.
 - Dans `FormLayoutGrid` (`GenericForm.vue`) : nouvelle branche `field.resource && field.parentField`, positionnée entre le registre de widgets et `type === 'multiselect'` — la détection reste structurelle (schéma), pas une déclaration `widget` à ajouter manuellement à chaque champ concerné.
-- **Non inscrit dans `WIDGET_REGISTRY`** : contrairement à `many2many_ordered_list` (déclenché par une clé `widget` explicite), ce widget se déclenche automatiquement dès que `resource`+`parentField` sont présents — un signal structurel du schéma, pas un choix de configuration. Les deux mécanismes coexistent à des niveaux de priorité différents (`widget` explicite toujours prioritaire, vérifié en premier).
+- **Inscrit au registre** (depuis le 2026-12-28) sous deux noms, `one2many` (liste intégrée) et `one2many_tags` (étiquettes et fenêtre) : défauts d'une relation possédée (`resource`+`parentField`) dans une fiche et en cellule, résolus par `registry.ts::resolveWidget` comme tout autre widget (voir § 31.E).
 
 **Changement d'affichage assumé (tags plutôt que résumé texte)** : l'ancien rendu (`getDisplayValue`, une seule chaîne des libellés joints par `, `) est remplacé par une liste de badges façon tag — un par enregistrement lié — réutilisant l'habillage visuel déjà en place pour `SearchableMultiSelect` (classes `.tag-badge`/`.tag-label`), pour rester cohérent avec l'affichage des autres champs multi-valeurs de l'application plutôt que d'introduire un troisième style de rendu. Contrairement aux tags de `SearchableMultiSelect`, ceux-ci ne portent pas de bouton de suppression individuel — la modification reste exclusivement via la popin (crayon), pour ne pas dupliquer deux façons différentes de retirer un élément.
 
@@ -1549,7 +1549,7 @@ Le brouillon (`draftRows`) porte déjà toutes les colonnes ; une colonne clé �
 charge les libellés de sa ressource. Seul l'affichage change : cliquer une ligne ouvre la même popin
 que le crayon, qui reste le seul chemin pour ajouter, modifier ou supprimer, et tout repart en
 commandes à l'enregistrement du formulaire. Le tableau n'a volontairement pas de bouton « retirer »
-par ligne, et `many2many_ordered_list` ne convient pas à une relation possédée : retirer une ligne
+par ligne, et `many2many_ordered_list` (aujourd'hui `many2many`) ne convient pas à une relation possédée : retirer une ligne
 d'une collection possédée **supprime** l'enregistrement (`_apply_owned_collection_commands`), et son
 « Ajouter » rattacherait un enregistrement d'un autre parent. Testé dans `OwnedRelationField.test.ts`.
 
@@ -1698,7 +1698,7 @@ Piège : posé dans le `v-for` des lignes d'en-tête, un `ref="…"` par nom dev
 - Aucune connaissance de `resourceKey` n'est transmise au `GenericForm` de l'étape (volontairement `undefined`) : sans ça, `GenericForm` irait chercher les actions métier du modèle **parent** (dont l'action `wizard` elle-même) et les afficherait dans chaque étape — un piège de récursion évité en ne câblant simplement pas cette prop.
 - `GenericWizard` injecte dans `widgetParams` de chaque champ d'étape le contexte que seule l'instance du wizard connaît (`recordId`, `resourceKey`, `sourceRecord` = l'enregistrement parent complet) — les étapes sont déclarées génériquement sur le modèle, sans savoir à l'avance sur quel enregistrement concret elles s'exécuteront.
 
-**3. Registre de widgets unifié (`frontend/src/components/widgets/registry.ts`)** : le dispatch de `many2many_ordered_list` dans `FormLayoutGrid` (interne à `GenericForm.vue`) était un `if (elem.widget === '...')` codé en dur — chaque nouveau widget demandait de modifier le code source de `GenericForm.vue`. Remplacé par un lookup dans un registre partagé (`Record<string, Component>`), avec le même contrat de props que `Many2ManyOrderedList.vue` déjà en place (`modelValue`, `field`, `widgetParams?`, `disabled?`, `parentRecord?`, émission `update:modelValue`) — utilisé aussi bien par un champ de formulaire classique que par un champ d'étape de wizard, sans distinction de code entre les deux.
+**3. Registre de widgets unifié (`frontend/src/components/widgets/registry.ts`)** — *devenu le 2026-12-28 un registre typé, seule source du widget d'un champ relationnel (§ 31.E)* : le dispatch de `many2many_ordered_list` dans `FormLayoutGrid` (interne à `GenericForm.vue`) était un `if (elem.widget === '...')` codé en dur — chaque nouveau widget demandait de modifier le code source de `GenericForm.vue`. Remplacé par un lookup dans un registre partagé (`Record<string, Component>`), avec le même contrat de props que `Many2ManyOrderedList.vue` déjà en place (`modelValue`, `field`, `widgetParams?`, `disabled?`, `parentRecord?`, émission `update:modelValue`) — utilisé aussi bien par un champ de formulaire classique que par un champ d'étape de wizard, sans distinction de code entre les deux.
 
 **3bis. Le contrat `widgetParams` en détail** — mécanisme récurrent mais jamais expliqué de bout en bout jusqu'ici (voir `TimeslotPickerField.vue`/`ClockTimeField.vue`, `wizard_grid_settings.py`, pour un exemple concret) :
 
@@ -4884,7 +4884,7 @@ génération automatique du gabarit `MefService`.
   métier). Même frontière que celle déjà utilisée pour la mutualisation de l'effectif réduit (voir
   §4).
 - **`StudentSpecialtyChoice`** (`student_id`, `subject_id`, `rank`) : un vœu de spécialité, exposé
-  sur `Student` via le widget générique `many2many_ordered_list` (même patron que
+  sur `Student` via le widget générique `many2many_ordered_list` (aujourd'hui : le widget `one2many`, défaut d'une relation possédée ; même patron que
   `Mef.mef_services`). Contraintes : la matière doit être `is_specialty=True` ; le rang ne peut pas
   dépasser `specialty_choice_limit` du niveau de l'élève (erreur explicite si ce plafond n'est pas
   configuré — un niveau silencieusement pris pour "sans spécialités" serait une source de bug plus
@@ -8820,6 +8820,54 @@ Un nouveau widget du registre déclare ces props et les pose sur son contrôle p
 
 Mise en œuvre le 2026-12-23 des lots 5 et 7 de l'audit (§ 3.1 à 3.12, récapitulés au § 3.14).
 
+**Choix du widget d'un champ relationnel** (depuis le 2026-12-28, comme Odoo ; démarche et
+maquettes : archive/proposition_widgets_relationnels.md). Une seule règle,
+`widgets/registry.ts::resolveWidget(nom, champ, contexte)`, appelée par `FormLayoutGrid` (fiche) et
+`GenericList` / `GenericListRow` (cellule) :
+
+1. le widget déclaré — `widget` de la vue (`ui.json`), sinon celui du modèle (`info`) — s'il existe
+   dans ce contexte (`contexts`) et accepte la nature du champ (`types`) ;
+2. sinon le **défaut de sa nature**, lue dans le schéma par `fieldKind` : many2one (`resource`),
+   many2many (`resource`, type `multiselect`), one2many (`resource` + `parentField`) ;
+3. sinon aucun : le champ est rendu d'après son type (texte, nombre, liste de valeurs fixes…).
+
+Un widget déclaré sur une nature qu'il n'accepte pas cède la place au défaut, avec un avertissement
+en console (une fois par champ). `widgetParams` ne porte que les options du widget choisi, jamais
+un autre rendu.
+
+| Widget | Nature | Contextes | Rendu |
+|---|---|---|---|
+| `many2one` | many2one | fiche, cellule | `SearchableSelect` (défaut) |
+| `many2many_tags` | many2many | fiche, cellule | `SearchableMultiSelect`, étiquettes (défaut) |
+| `many2many` | many2many | fiche | `Many2ManyOrderedList`, liste : colonnes, ajout par recherche, retrait annulable, poignée |
+| `one2many` | one2many | fiche | `OwnedRelationField` + `embedded` : liste générique intégrée, éditable, brouillon jusqu'à l'enregistrement (défaut en fiche) |
+| `one2many_tags` | one2many | fiche, cellule | `OwnedRelationField` : étiquettes + crayon ouvrant la liste en fenêtre (défaut en cellule, où la fenêtre enregistre aussitôt, `liveSync`) |
+| `relation_browser` | one2many, many2many | fiche, cellule | bouton « 12 éléments » + fenêtre |
+
+`many2one` et `many2many_tags` sont des enveloppes du contrat commun (`modelValue`, `field`,
+`widgetParams`, `disabled`, `parentRecord`) ; l'appelant y ajoute ce qui lui est propre (fiche :
+options filtrées, `dynamicSource`, texte d'attente, caractère obligatoire ; cellule : `inline`,
+relation titrée par la colonne, `commit`). Les widgets d'`OwnedRelationField` passent par une
+enveloppe qui ne lit le composant qu'au rendu : le registre est importé par `GenericForm.vue`,
+qu'`OwnedRelationField` importe lui-même (import circulaire).
+
+**Colonnes d'un widget relationnel** : une seule syntaxe, `widgetParams.columns`, liste ordonnée
+de `{ key, label?, optional?, width?, readOnly?, widget?, invisibleExpr? }` (`utils/relationColumns.ts`)
+— pour `many2many`, `one2many`, la fenêtre de `one2many_tags` et celle de `relation_browser`
+(traduite pour elles en `listConfig.columns`). `key` seul suffit : libellé, type et éditeur
+viennent du modèle cible. `optional: "hide"` : colonne masquée au départ, proposée dans le choix des
+colonnes. Un module ajoute une colonne par un chemin (`"path": "$..[?@.key=='…'].widgetParams.columns",
+"after": "<clé>", "insert": [{"key": …}]`, `core/modules/ui.py`). Les listes des panneaux gardent
+leur `listConfig.columns` (objet par clé).
+
+**Poignée** : une colonne `widget: "handle"` ordonne les lignes (`composables/useRowReorder.ts`,
+partagé : Espace saisit, flèches déplacent, Espace pose, Échap annule, position annoncée ;
+glisser-déposer). Dans un `one2many`, sa `key` est le champ de rang de l'enfant : lignes rangées par
+ce champ, rang suivant pour une ligne ajoutée, renumérotation 1, 2, 3… à chaque déplacement, pas
+de tri par colonne (ex. `Student.specialty_choices`, colonne `rank`). Dans un `many2many`, sa `key`
+nomme la colonne d'ordre de la table d'association (`ordered_by` du modèle) ; `invisibleExpr` la
+masque selon la fiche (ex. `CourseToCourseConstraint.courses`, seulement pour `ORDER`).
+
 **Autocomplétion des relations** — `composables/useRelationAutocomplete.ts`, partagé par le many2one
 (`SearchableSelect`), le many2many (`SearchableMultiSelect`) et son affichage « liste »
 (`Many2ManyOrderedList`). Il s'active par la prop `relation: { resource, params, label }`, que
@@ -8898,7 +8946,7 @@ l'enregistrement sauvegardé, ou `null` si l'utilisateur annule. Sert à « Ouvr
 
 **Affichage « liste » du many2many** (`Many2ManyOrderedList`) : une ligne par valeur ; ajout par
 l'autocomplétion commune (`SearchableSelect` avec `searchMoreMultiple`, qui émet `select-many`) ;
-**poignées** de réordonnancement quand l'ordre est enregistré (`widgetParams.orderColumn`) —
+**poignées** de réordonnancement quand l'ordre est enregistré (colonne `widget: "handle"`, composable `useRowReorder.ts`, partagé avec la liste intégrée d'un one2many) —
 bouton « Déplacer « Salle 101 » » : Espace saisit, flèches déplacent, Espace pose, Échap annule,
 position annoncée dans une région vivante ; glisser-déposer à la souris depuis la poignée. Retrait
 annulable par la notification. Le mode association (`pickResource`) et ses colonnes éditables ont
@@ -8937,7 +8985,7 @@ au seul survol.
   passent par une enveloppe qui ne lit `OwnedRelationField` qu'au rendu : le registre est importé
   par `GenericForm.vue`, qu'`OwnedRelationField` importe lui-même (import circulaire). Il n'y a
   plus d'option `widgetParams.display` (ni pour le one2many, ni pour le many2many) : un autre
-  rendu est un autre widget, nommé (proposition_widgets_relationnels.md).
+  rendu est un autre widget, nommé (archive/proposition_widgets_relationnels.md).
 - **`RelationBrowserField`** : bouton résumé « 12 éléments » (ou `widgetParams.countLabel`, paire
   singulier/pluriel déjà traduite par le serveur), nommé « Gérer : … » / « Consulter : … » ; « — »
   quand la relation est vide en lecture seule. Colonne de liste de 120 px.
@@ -9211,7 +9259,7 @@ porte un emploi du temps aménagé, et dates dans celles du projet ; date de dé
 projet. Une ligne créée depuis la fiche du projet reçoit l'élève du projet (`create`).
 
 Les lignes sont exposées sur l'élève et sur le projet (extensions `StudentTimetable`,
-`StudentAccompanimentProjectTimetable`, widget `many2many_ordered_list`), et à plat dans
+`StudentAccompanimentProjectTimetable`, widget `one2many` depuis le 2026-12-28), et à plat dans
 **Emploi du temps › Aménagements** (`ui.json`).
 
 ### B. Emploi du temps effectif (`timetable_base/models/student_timetable.py`)
@@ -9352,7 +9400,7 @@ Tests : `test_save_confirmations_api.py` (409, puis enregistrement avec les choi
   en page automatique posait `disabled: false` en dur ; elle suit désormais `readOnly`, comme une
   mise en page déclarée. Une liste intégrée qui porte des actions par ligne ne doit donc pas être
   `readOnly` (elle serait désactivée) ; une liste intégrée désactivée masque ses actions.
-- **Cellules modifiables de `many2many_ordered_list`** : toute colonne modifiable qui n'était pas une
+- **Cellules modifiables de `many2many_ordered_list`** (mode association, retiré le 2026-12-28 : ces cellules sont désormais celles de la liste intégrée `one2many`) : toute colonne modifiable qui n'était pas une
   relation était un champ numérique (les dates des projets d'accompagnement ou des parties de classe
   d'un élève s'y affichaient vides). Le type vient maintenant du schéma publié du modèle des lignes
   (`columnKind` : date, liste de choix d'une énumération, case à cocher, texte, nombre).

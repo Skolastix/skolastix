@@ -209,7 +209,6 @@ import { DEFAULT_RECORD_COLOR } from '../utils/recordColors';
 import { useDialogFocus } from '../composables/useDialogFocus';
 import { setPageRecord } from '../composables/usePageTitle';
 import DurationInput from './DurationInput.vue';
-import SearchableSelect from './SearchableSelect.vue';
 import BaseCheckbox from './BaseCheckbox.vue';
 import JsonSummaryField from './JsonSummaryField.vue';
 import SearchableMultiSelect from './SearchableMultiSelect.vue';
@@ -218,12 +217,11 @@ import BaseToggle from './BaseToggle.vue';
 import BaseButton from './BaseButton.vue';
 import BaseModal from './BaseModal.vue';
 import GenericWizard from './widgets/GenericWizard.vue';
-import OwnedRelationField from './widgets/OwnedRelationField.vue';
 import BinaryFileField from './widgets/BinaryFileField.vue';
 import ReportPrintMenu from './widgets/ReportPrintMenu.vue';
 import DropdownMenuButton, { type DropdownMenuItem } from './DropdownMenuButton.vue';
 import ModulePanel from './ModulePanel.vue';
-import { getWidgetForContext, widgetAlignsLabelTop } from './widgets/registry';
+import { resolveWidget, widgetAlignsLabelTop } from './widgets/registry';
 import { decorateHtmlIcons } from '../utils/htmlIcons';
 import { useNotificationStore } from '../stores/notifications';
 import * as api from '../services/api';
@@ -1203,7 +1201,6 @@ const FormLayoutGrid: any = defineComponent({
 
             let inputElement: any = null;
 
-            const isFk = !!field.resource;
             // Capacité standard des widgets many2one/many2many (SearchableSelect/
             // SearchableMultiSelect, voir architecture.md §15.R) — options recherchées côté
             // serveur plutôt que préchargées, dès qu'un champ FK déclare dynamicOptionsFilter
@@ -1224,13 +1221,32 @@ const FormLayoutGrid: any = defineComponent({
               } : {}),
             } : undefined;
 
-            const widgetComponent = getWidgetForContext(elem.widget, 'form');
-            if (widgetComponent) {
+            // Widget du champ (widgets/registry.ts::resolveWidget) : le widget déclaré (vue, sinon
+            // modèle) s'il accepte la nature du champ, sinon le défaut de sa nature relationnelle —
+            // many2one, many2many_tags, one2many (liste intégrée, comme Odoo). Un champ qui n'est ni
+            // une relation ni doté d'un widget est rendu plus bas, d'après son type.
+            const resolvedWidget = resolveWidget(elem.widget, field, 'form');
+            if (resolvedWidget) {
+              // Liste déroulante et étiquettes (many2one, many2many_tags) : options, source filtrée,
+              // texte d'attente et caractère obligatoire, propres à la fiche. Un champ auto-référent
+              // (ex: Classroom.parent_classroom_id, Course.parent_id) n'a jamais lui-même parmi ses
+              // options — exclu plutôt que laissé au seul rejet serveur tardif (@constrains, voir
+              // classroom.py::_validate_and_sync_classroom_tree) ; un cycle indirect via un
+              // descendant reste seulement rejeté côté serveur (plan salles §5, risque #7).
+              const isSelectWidget = resolvedWidget.name === 'many2one' || resolvedWidget.name === 'many2many_tags';
+              const selectProps = isSelectWidget ? {
+                options: (resolvedWidget.name === 'many2one' && field.resource === props.resourceKey && gridProps.localModel.id != null)
+                  ? (field.options || []).filter((o: any) => String(o.value) !== String(gridProps.localModel.id))
+                  : (field.options || []),
+                dynamicSource: dynamicSource,
+                placeholder: isDivergent(key) && !isModified(key) ? $gettext('Valeurs différentes') : field.placeholder,
+                required: required && !gridProps.isMultiEdit,
+              } : {};
               // Contrat commun à tout widget du registre (voir widgets/registry.ts) : la forme de
-              // modelValue dépend du widget (liste d'IDs pour many2many_ordered_list, objet
-              // composite pour un widget de wizard...) — chaque widget est responsable de sa
-              // propre valeur par défaut, pas de coercion générique ici.
-              inputElement = h(widgetComponent, {
+              // modelValue dépend du widget (liste d'IDs pour un many2many, objet composite pour un
+              // widget de wizard...) — chaque widget est responsable de sa propre valeur par défaut,
+              // pas de coercion générique ici.
+              inputElement = h(resolvedWidget.component, {
                 modelValue: gridProps.localModel[key],
                 field: field,
                 widgetParams: elem.widgetParams,
@@ -1239,74 +1255,22 @@ const FormLayoutGrid: any = defineComponent({
                 // Ressource de la fiche : un widget qui appelle une méthode de l'enregistrement de
                 // la fiche (actions par ligne d'une liste intégrée, ListPreviewField.vue).
                 parentResource: props.resourceKey,
-                style: inputStyle,
-                'onUpdate:modelValue': (val: any) => {
-                  gridProps.localModel[key] = val;
-                }
-              });
-            } else if (field.resource && field.parentField) {
-              // Relation 1-à-N "possédée" (voir generic.py::parentField, architecture.md) : jamais
-              // un picker multiselect classique — les enregistrements ciblés n'existent pas
-              // indépendamment de ce record (ex: attacher une Partition d'une autre Division
-              // échouerait côté serveur, son modèle interdisant de réassigner sa FK parent).
-              // Vérifié avant "multiselect" ci-dessous car un champ _ids possédé porte le même
-              // ui_type que le multiselect dans le schéma — c'est resource+parentField qui les
-              // distingue, pas le type. Même composant que GenericListRow.vue (étiquettes + crayon
-              // en cellule) ; dans une fiche, son défaut est la liste intégrée, comme le one2many
-              // d'Odoo (proposition_widgets_relationnels.md, § 3.4). Les étiquettes se demandent
-              // par le widget nommé `one2many_tags` (widgets/registry.ts), traité plus haut.
-              inputElement = h(OwnedRelationField, {
-                modelValue: gridProps.localModel[key],
-                field: field,
-                widgetParams: elem.widgetParams,
-                disabled: disabled,
-                parentRecord: gridProps.localModel,
-                embedded: true,
+                ...selectProps,
                 style: inputStyle,
                 'onUpdate:modelValue': (val: any) => {
                   gridProps.localModel[key] = val;
                 }
               });
             } else if (field.type === 'multiselect') {
-              const options = field.options || [];
+              // Choix multiple parmi des valeurs fixes (sans ressource ; un many2many passe par le
+              // widget many2many_tags ci-dessus).
               inputElement = h(SearchableMultiSelect, {
                 modelValue: Array.isArray(gridProps.localModel[key]) ? gridProps.localModel[key] : (gridProps.localModel[key] ? [gridProps.localModel[key]] : []),
-                options: options,
+                options: field.options || [],
                 dynamicSource: dynamicSource,
-                // Many2many (architecture.md § 31.E) : recherche, création, étiquettes colorées.
-                relation: field.resource ? { resource: field.resource, params: elem.widgetParams, label: field.label } : undefined,
                 disabled: disabled,
                 placeholder: isDivergent(key) && !isModified(key) ? $gettext('Valeurs différentes') : field.placeholder,
                 required: required && !gridProps.isMultiEdit,
-                style: inputStyle,
-                'onUpdate:modelValue': (val: any) => {
-                  gridProps.localModel[key] = val;
-                },
-                onChange: (val: any) => {
-                  gridProps.localModel[key] = val;
-                }
-              });
-            } else if (isFk) {
-              // Auto-exclusion d'un champ FK auto-référent (ex: Classroom.parent_classroom_id,
-              // Course.parent_id) : un enregistrement ne peut jamais se désigner lui-même comme
-              // son propre parent — exclu des options plutôt que laissé au seul rejet serveur
-              // tardif (@constrains côté backend, voir classroom.py::_validate_and_sync_
-              // classroom_tree). Ne couvre que le cas direct (soi-même) : un cycle indirect via un
-              // descendant reste seulement rejeté côté serveur, pas filtré ici (voir plan salles
-              // §5, risque #7 — choix délibéré, pas une limite oubliée).
-              const options = (field.resource === props.resourceKey && gridProps.localModel.id != null)
-                ? (field.options || []).filter((o: any) => String(o.value) !== String(gridProps.localModel.id))
-                : (field.options || []);
-              inputElement = h(SearchableSelect, {
-                modelValue: gridProps.localModel[key] !== undefined && gridProps.localModel[key] !== null ? gridProps.localModel[key] : null,
-                options: options,
-                dynamicSource: dynamicSource,
-                // Many2one (architecture.md § 31.E) : recherche, création, ouverture de la fiche liée.
-                relation: { resource: field.resource!, params: elem.widgetParams, label: field.label },
-                disabled: disabled,
-                placeholder: isDivergent(key) && !isModified(key) ? $gettext('Valeurs différentes') : field.placeholder,
-                required: required && !gridProps.isMultiEdit,
-                nullable: field.nullable,
                 style: inputStyle,
                 'onUpdate:modelValue': (val: any) => {
                   gridProps.localModel[key] = val;
@@ -1496,7 +1460,7 @@ const FormLayoutGrid: any = defineComponent({
               // Widget par défaut de tout champ binaire (n'importe quel fichier) sans widget
               // explicite déclaré — voir BinaryFileField.vue. Un champ binaire avec
               // info={"widget": "image"} ne passe jamais ici : il est intercepté plus haut par
-              // getWidgetForContext (registry.ts), qui rend ImageField à la place.
+              // resolveWidget (registry.ts), qui rend ImageField à la place.
               inputElement = h(BinaryFileField, {
                 modelValue: gridProps.localModel[key],
                 disabled: disabled,

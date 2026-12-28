@@ -1,10 +1,12 @@
 # Widgets des champs relationnels : un seul mécanisme, comme Odoo — proposition
 
-*Statut : **proposition du 28 décembre 2026, non décidée**. Elle porte sur les widgets des champs
+*Statut : **terminée le 28 décembre 2026, archivée** (lots 1 à 5 livrés ; le lot 6, options
+d'Odoo du § 3.7, part dans `roadmap.md`, § 10). Conclusions durables : `architecture.md` § 31.E,
+« Choix du widget d'un champ relationnel ». Proposition du 28 décembre 2026. Elle porte sur les widgets des champs
 many2one, many2many et one2many des fiches (`GenericForm.vue`, `FormLayoutGrid`) et des cellules de
 liste (`GenericListRow.vue`). Les maquettes sont dans [widgets_relationnels/](widgets_relationnels/) :
 `maquettes.html`, les images `w1` à `w4`, et on les recapture avec
-`node specs/widgets_relationnels/capture.mjs`. Les « avant » sont des **captures de l'écran réel**
+`node specs/archive/widgets_relationnels/capture.mjs`. Les « avant » sont des **captures de l'écran réel**
 (images `reel-*`, base de démonstration). Les « après » sont dessinés. Le texte prime sur le
 dessin.*
 
@@ -38,8 +40,28 @@ refusés par le serveur (responsables, vœux et services d'un MEF l'étaient dé
 classe** sont en lecture seule dans la fiche classe (`readOnly: true` dans `base_school/ui.json`),
 on les gère depuis leur propre fiche.*
 
-*Pas encore faits : les 8 tableaux en lecture ; `many2many` et `many2many_tags` ; le registre
-typé ; la poignée `handle` (rang des vœux, contrainte « Imposer un ordre »).*
+*Livré pour finir (même jour) :*
+
+- *lot 1 — **registre typé** : chaque widget déclare les natures qu'il accepte (`types`) ;
+  `resolveWidget` applique la règle unique (widget déclaré s'il convient, sinon défaut de la
+  nature, avertissement en console sinon) ; `many2one` et `many2many_tags` sont des widgets du
+  registre ; `FormLayoutGrid` et `GenericListRow` n'ont plus de branche relationnelle (restent
+  les listes de valeurs fixes, sans ressource) ;*
+- *lot 2 — **une syntaxe de colonnes**, `widgetParams.columns` (`utils/relationColumns.ts`),
+  pour la liste intégrée et les fenêtres de `one2many_tags` et `relation_browser` ; les 8
+  configurations en `listConfig.columns` des fiches enseignant sont converties ; un module insère
+  une colonne par un chemin sur `…widgetParams.columns` (`core/modules/ui.py`). Le tableau en
+  lecture d'`OwnedRelationField` (`columns` sans `embedded`) est retiré : la liste intégrée en
+  lecture seule le remplace ;*
+- *lot 3 — `many2many_ordered_list` devient **`many2many`** (7 tableaux) ; les 2 qui étaient des
+  one2many (salles requises d'une salle, cours d'une matière) passent en `one2many` lecture seule ;*
+- ***poignée** (§ 3.6) : colonne `widget: "handle"`, composable `useRowReorder.ts` partagé ; rang
+  des vœux de spécialité (one2many) ; cours d'une contrainte (many2many), visible pour « Imposer un
+  ordre » seulement (`invisibleExpr`) ;*
+- *lot 5 — `architecture.md` § 31.E à jour, document archivé.*
+
+*Écart avec le § 3.2 : les listes des **panneaux** (`listConfig.columns` d'un écran) gardent leur
+syntaxe objet ; seule celle des widgets relationnels est unifiée.*
 
 ## 1. Le constat
 
@@ -226,6 +248,44 @@ prend le rang 1 (défaut du modèle), comme les autres. Seul l'import SIECLE le 
 avec la migration de ce champ (lot 3), par la poignée sur `rank` : la position de la ligne écrit
 1, 2, 3…
 
+### 3.7 Options d'Odoo qui nous manquent (relevé du 28 décembre)
+
+Relevé des options des widgets relationnels d'Odoo, comparées aux nôtres. Sources : documentation
+Odoo 17 (référence JavaScript, « Fields » ; architecture des vues) pour le many2one et le
+many2many ; pour les listes intégrées (`default_order`, `decoration-*`, `edit`, mode `kanban`,
+`<control>`), la connaissance d'Odoo, la page lue n'en donnant qu'un résumé.
+
+**Déjà couvert** : `no_create`, `no_quick_create`, `no_create_edit`, `no_open` (`noCreate`,
+`noQuickCreate`, `noCreateEdit`, `noOpen`) ; `can_create` / `can_write` (droits appliqués
+d'office, `GET /api/ui/access`) ; `create_name_field` (champ de création rapide détecté,
+`quickCreateFieldOf`) ; `color_field` (couleur de l'enregistrement, sans choix du champ) ;
+`optional` (choix des colonnes) ; `sum` (`showColumnTotals`) ; `create="0"` / `delete="0"`
+(`disableAdd`, `disableDelete`) ; `editable` (`editableInline`) ; `readonly` / `required` d'une
+colonne par expression (`readOnlyExpr`, `requiredExpr` du schéma) ; `link` / `unlink` d'un
+many2many (ajout et retrait de `many2many_ordered_list`).
+
+**Manquant**, du plus utile au moins utile pour Skolastix :
+
+| # | Option d'Odoo | Effet | Chez nous aujourd'hui | Exemple dans Skolastix |
+|---|---|---|---|---|
+| 1 | `domain` d'un champ relationnel | limite les choix, de façon fixe ou selon les valeurs de la fiche (`[('student_id', '=', parent.id)]`) | `dynamicOptionsFilter`, un seul champ source, par paramètre de requête ; rien pour une colonne de liste intégrée | « Emploi du temps aménagé » : la colonne Dispositif charge, d'après le code, les projets d'accompagnement de tous les élèves, pas ceux de l'élève |
+| 2 | `context` avec `default_…` | préremplit l'enregistrement créé par « Créer et modifier… » ou une ligne ajoutée | seul le nom saisi est repris | un responsable créé depuis la fiche d'un élève prend l'établissement de l'élève |
+| 3 | colonne `widget="handle"` | réordonne les lignes d'une liste, la position écrit le champ de tri | poignées seulement dans `many2many_ordered_list` (`orderColumn`) | rang des vœux de spécialité ; contrainte « Imposer un ordre » (§ 3.6) |
+| 4 | `default_order` | ordre de tri d'une liste intégrée | ordre du modèle (`order_by` de la relation) seulement | responsables : les représentants légaux d'abord |
+| 5 | `decoration-*` | couleur ou style de ligne selon une expression | `highlightField` / `highlightValues`, propre à `OwnedRelationField` | aménagement terminé grisé ; cours non placé en avant |
+| 6 | `many2many_checkboxes` | un many2many à petit ensemble fixe, en cases à cocher | étiquettes ou liste | périodes d'un cours |
+| 7 | `create_text` | libellé du bouton d'ajout | toujours « Ajouter une ligne… » | « Ajouter un responsable » |
+| 8 | `create` / `edit` / `delete` par expression | ajout, modification, suppression permis selon l'enregistrement | `disableAdd` / `disableDelete` : oui ou non pour toute la liste | ne pas supprimer un aménagement déjà commencé |
+| 9 | `avg` | moyenne en pied de colonne | somme seulement | effectif moyen par MEF |
+| 10 | `many2one_avatar` | photo à côté du nom | — | élèves, enseignants (photos déjà enregistrées) |
+| 11 | `statusbar` | many2one (ou liste de choix) en barre d'étapes, cliquable | — | étapes de la pré-rentrée, état d'un aménagement |
+| 12 | `mode="kanban"` d'un x2many | lignes en cartes | — | responsables en cartes de contact |
+| 13 | `<control>` (plusieurs boutons d'ajout) | « Ajouter une section », « Ajouter une note »… | — | pas de besoin identifié |
+| 14 | `radio` sur un many2one | toutes les valeurs visibles en boutons radio | widget `radio` pour les listes de choix ; il lit `field.options`, donc probablement déjà utilisable sur un many2one, non vérifié | — |
+
+Les n° 1 à 3 relèvent du même chantier que ce document (le n° 3 est déjà au découpage) ; les
+autres sont des évolutions indépendantes, à prendre au besoin.
+
 ## 4. Ce qui change, ce qui ne change pas
 
 - **Aucun changement de données ni d'API.** Le format écrit par `OwnedRelationField` (les
@@ -252,3 +312,5 @@ avec la migration de ce champ (lot 3), par la poignée sur `rank` : la position 
    suppression du mode association et des options `display`.
 4. Défaut du one2many = `one2many` (décidé, § 3.4), avec la revue du § 3.5.
 5. Documentation : `architecture.md` § 31.E, puis ce document en `archive/`.
+6. Options manquantes du § 3.7 : d'abord `domain` (avec les valeurs de la fiche), `context`
+   (`default_…`) et la colonne `handle` ; les autres au besoin.

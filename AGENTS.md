@@ -22,12 +22,6 @@ Contexte du projet, à lire avant d'intervenir :
     le 2026-12-28, sauf variantes) de replier les paramètres avancés des assistants de placement, d'attribution des salles
     et d'optimisation (groupe repliable générique dans `GenericForm`), plus fenêtre étroite et
     encart d'information condensé ; maquettes dans [assistants_calcul/](specs/assistants_calcul/) ;
-  - [proposition_widgets_relationnels.md](specs/proposition_widgets_relationnels.md) — proposition
-    (non décidée) de choisir les widgets many2one / many2many / one2many par une seule règle, comme
-    Odoo : `widget` nommé ou défaut du type, `widgetParams` réduit aux options, une syntaxe de
-    colonnes ; widgets `one2many` (liste intégrée) et `many2many` à la place du mode association de
-    `many2many_ordered_list` et des options `display` ; maquettes dans
-    [widgets_relationnels/](specs/widgets_relationnels/) ;
   - [proposition_parametres_systeme.md](specs/proposition_parametres_systeme.md) — proposition
     (E livrée le 2026-12-28) de faire de l'écran « Config globale » une page de réglages : rubrique,
     aide et valeur par défaut déclarées par chaque module, saisie typée, formulaire unique façon
@@ -56,9 +50,13 @@ Contexte du projet, à lire avant d'intervenir :
     BR-006 : services, deux modes d'évaluation des classes, capacité, lots A1 à A4 et B1 à B7),
     [reflexion_integration_llm.md](specs/archive/reflexion_integration_llm.md) (assistant IA
     branché sur un LLM : droits, RGPD, fournisseurs dont Albert, architecture, lots 0 à 7 livrés ;
-    restes dans `roadmap.md`) et
+    restes dans `roadmap.md`),
     [teacher-assignment-proposal.md](specs/archive/teacher-assignment-proposal.md) (conception de
-    l'affectation automatique des enseignants).
+    l'affectation automatique des enseignants) et
+    [proposition_widgets_relationnels.md](specs/archive/proposition_widgets_relationnels.md)
+    (widgets many2one / many2many / one2many choisis par une seule règle, comme Odoo : registre
+    typé, one2many en liste intégrée, colonnes unifiées, poignée ; maquettes dans
+    [widgets_relationnels/](specs/archive/widgets_relationnels/) ; restes dans `roadmap.md`).
 - Principes de développement : section ci-dessous.
 - Installation et démarrage : `install.sh` (installation et mise à jour), `start_services.sh`
   (développement), `deploy/` (production) — voir [user_doc/superadmin_doc.md](user_doc/superadmin_doc.md).

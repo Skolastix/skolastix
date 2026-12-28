@@ -371,6 +371,16 @@ class UiAssembler:
 
     def _apply_on_element(self, parts: tuple, op: dict, module: str, action: str) -> None:
         node = _get(self.root, parts)
+        if action == "insert" and isinstance(node, list) and parts and parts[-1] == "columns" and op.get("collection") is None:
+            # Colonnes d'un widget relationnel visées par un chemin (`…widgetParams.columns`, liste
+            # de `{"key": …}`, utils/relationColumns.ts) : insertion à la place de l'ancre
+            # `before` / `after` (sa `key`), en fin de liste sans ancre. Seules les listes nommées
+            # `columns` : les autres (écrans, champs, menus) passent par _collection_of, qui
+            # prépare chaque élément inséré.
+            items = op["insert"] if isinstance(op["insert"], list) else [op["insert"]]
+            position = self._position(node, op, module)
+            node[position:position] = copy.deepcopy(items)
+            return
         if action == "insert" and isinstance(node, dict) and op.get("collection") is None and isinstance(op["insert"], dict) \
                 and "formConfig" not in node and "panels" not in node and "children" not in node:
             # Collection d'objets visée directement par un chemin (ex. les colonnes d'une liste

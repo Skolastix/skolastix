@@ -1,7 +1,8 @@
 <template>
-  <!-- Affichage « liste » du many2many (audit § 3.1 et 3.3, architecture.md § 31.E) : une ligne par
-       valeur, colonnes facultatives, poignées de réordonnancement quand l'ordre est enregistré
-       (widgetParams.orderColumn), ajout par l'autocomplétion commune. -->
+  <!-- Widget « many2many » : le many2many en liste (audit § 3.1 et 3.3, architecture.md § 31.E) :
+       une ligne par valeur, colonnes facultatives, poignée de réordonnancement quand une colonne
+       porte `widget: "handle"` (l'ordre est enregistré dans la table d'association), ajout par
+       l'autocomplétion commune. -->
   <div ref="rootRef" class="m2m-ordered-list-container" role="group" :aria-labelledby="labelId" :aria-describedby="describedBy">
     <table class="m2m-table">
       <thead>
@@ -33,7 +34,7 @@
               :title="$gettext('Glisser pour réordonner')"
               @click.stop
               @keydown="onHandleKeydown($event, index)"
-              @blur="grabbedIndex === index && cancelGrab()"
+              @blur="onHandleBlur(index)"
               @dragstart="onDragStart($event, index)"
               @dragend="onDragEnd"
             ><BaseIcon name="grip-vertical" /></button>
@@ -98,7 +99,9 @@
 
 <script setup lang="ts">
 import BaseIcon from '../BaseIcon.vue';
-import { ref, computed, watch, inject, nextTick } from 'vue';
+import { ref, computed, watch, inject } from 'vue';
+import { useRowReorder } from '../../composables/useRowReorder';
+import { relationColumns, handleColumn } from '../../utils/relationColumns';
 import { fetchAllGenericItems } from '../../services/api';
 import { loadScreens, screenById, screenUrl } from '../../services/screens';
 import { getAppHost } from '../../modules/registry';
@@ -140,10 +143,6 @@ watch(() => props.modelValue, (newVal) => {
 // Remonte le champ d'ajout après chaque ajout (il redevient vide).
 const addKey = ref(0);
 
-// Flèches ▲▼ seulement si l'ordre a un sens ET est enregistré : `widgetParams.orderColumn` nomme la
-// colonne de la table d'association qui le porte (pendant côté modèle : `"ordered_by"` dans le
-// dict `info` de la relation, voir architecture.md). Sans elle, réordonner ne ferait que changer
-// l'ordre d'affichage local — trompeur (ex: les cours d'un groupe, les MEF d'une classe).
 // Écran (feuille de menu, ex. "subjects_constraints_tab") qui gère les enregistrements listés : une
 // ligne cliquée l'ouvre sur cet enregistrement — pour une liste en consultation dont l'édition se
 // fait ailleurs. Sans effet si l'écran n'est pas accessible à l'utilisateur.
@@ -155,10 +154,28 @@ async function openRecords(ids: any[]) {
   if (screen) getAppHost().navigate(screenUrl(screen, { ids }));
 }
 
-const isOrderable = computed(() => !!props.widgetParams?.orderColumn && !props.disabled);
+// Poignée seulement si l'ordre a un sens ET est enregistré : une colonne `widget: "handle"` nomme
+// la colonne de la table d'association qui le porte (pendant côté modèle : `"ordered_by"` dans le
+// dict `info` de la relation, voir architecture.md). Sans elle, réordonner ne ferait que changer
+// l'ordre d'affichage local — trompeur (ex: les cours d'un groupe). `invisibleExpr` (expression sur
+// la fiche, `model`) la masque quand l'ordre ne compte pas : les cours d'une contrainte ne sont
+// ordonnés que pour « Imposer un ordre ».
+const handle = computed(() => handleColumn(props.widgetParams));
+const isOrderable = computed(() => {
+  if (!handle.value || props.disabled) return false;
+  const expr = handle.value.invisibleExpr;
+  if (!expr) return true;
+  try {
+    return !new Function('model', `return ${expr}`)(props.parentRecord || {});
+  } catch (e) {
+    console.error('Expression invisibleExpr de la poignée', e);
+    return true;
+  }
+});
 
 const columns = computed(() => {
-  return props.widgetParams?.columns || [{ key: 'label', label: $gettext('Élément') }];
+  const declared = relationColumns(props.widgetParams).filter((column: any) => column.widget !== 'handle');
+  return declared.length ? declared : [{ key: 'label', label: $gettext('Élément') }];
 });
 
 // fkOptionsCache (injecté) n'est peuplé qu'à partir du schéma du formulaire ACTIF, jamais de celui
@@ -270,107 +287,17 @@ function rowLabel(id: any): string {
   return first ? getCellValue(id, first) || String(id) : String(id);
 }
 
-// --- Réordonnancement (poignées) ---
-const announcement = ref('');
-const grabbedIndex = ref<number | null>(null);
-let orderBeforeGrab: any[] | null = null;
-
-function moveItem(from: number, to: number): void {
-  if (from === to || to < 0 || to >= localModel.value.length) return;
-  const next = [...localModel.value];
-  const [item] = next.splice(from, 1);
-  next.splice(to, 0, item);
-  localModel.value = next;
-}
-
-function announcePosition(index: number) {
-  announcement.value = $gettext('%{name}, position %{position} sur %{total}', {
-    name: rowLabel(localModel.value[index]),
-    position: String(index + 1),
-    total: String(localModel.value.length),
-  });
-}
-
+// --- Réordonnancement (poignées, composables/useRowReorder.ts) ---
 const rootRef = ref<HTMLElement | null>(null);
-
-async function focusHandle(index: number) {
-  await nextTick();
-  rootRef.value?.querySelectorAll<HTMLButtonElement>('.drag-handle')[index]?.focus();
-}
-
-function cancelGrab() {
-  if (orderBeforeGrab) localModel.value = orderBeforeGrab;
-  orderBeforeGrab = null;
-  grabbedIndex.value = null;
-  announcement.value = $gettext('Déplacement annulé.');
-}
-
-function onHandleKeydown(event: KeyboardEvent, index: number) {
-  if (event.key === ' ' || event.key === 'Enter') {
-    event.preventDefault();
-    if (grabbedIndex.value === null) {
-      grabbedIndex.value = index;
-      orderBeforeGrab = [...localModel.value];
-      announcement.value = $gettext('%{name} saisi, position %{position} sur %{total}. Flèches pour déplacer, Espace pour poser, Échap pour annuler.', {
-        name: rowLabel(localModel.value[index]),
-        position: String(index + 1),
-        total: String(localModel.value.length),
-      });
-    } else {
-      const placed = grabbedIndex.value;
-      grabbedIndex.value = null;
-      orderBeforeGrab = null;
-      emit('update:modelValue', localModel.value);
-      announcement.value = $gettext('%{name} posé, position %{position} sur %{total}.', {
-        name: rowLabel(localModel.value[placed]),
-        position: String(placed + 1),
-        total: String(localModel.value.length),
-      });
-    }
-  } else if (grabbedIndex.value !== null && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
-    event.preventDefault();
-    const target = grabbedIndex.value + (event.key === 'ArrowUp' ? -1 : 1);
-    if (target < 0 || target >= localModel.value.length) return;
-    moveItem(grabbedIndex.value, target);
-    grabbedIndex.value = target;
-    announcePosition(target);
-    focusHandle(target);
-  } else if (event.key === 'Escape' && grabbedIndex.value !== null) {
-    // Échap ne doit pas fermer la fenêtre qui contient la fiche.
-    event.preventDefault();
-    event.stopPropagation();
-    const index0 = orderBeforeGrab?.indexOf(localModel.value[grabbedIndex.value]) ?? 0;
-    cancelGrab();
-    focusHandle(index0);
-  }
-}
-
-// Glisser-déposer à la souris, depuis la poignée.
-const dragIndex = ref<number | null>(null);
-const dropIndex = ref<number | null>(null);
-
-function onDragStart(event: DragEvent, index: number) {
-  dragIndex.value = index;
-  event.dataTransfer?.setData('text/plain', String(index));
-  if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
-}
-
-function onDragOver(index: number) {
-  if (dragIndex.value !== null) dropIndex.value = index;
-}
-
-function onDrop(index: number) {
-  if (dragIndex.value === null) return;
-  moveItem(dragIndex.value, index);
-  emit('update:modelValue', localModel.value);
-  announcePosition(index);
-  onDragEnd();
-}
-
-function onDragEnd() {
-  dragIndex.value = null;
-  dropIndex.value = null;
-}
+const {
+  announcement, grabbedIndex, dragIndex, dropIndex,
+  onHandleKeydown, onHandleBlur, onDragStart, onDragOver, onDrop, onDragEnd,
+} = useRowReorder({
+  items: localModel,
+  labelOf: rowLabel,
+  commit: (ids) => emit('update:modelValue', ids),
+  root: rootRef,
+});
 
 // Retrait annulable (§ 3.3) : la notification propose « Annuler », qui remet la ligne à sa place.
 function removeItem(index: number) {

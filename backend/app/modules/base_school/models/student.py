@@ -110,10 +110,11 @@ class Student(HasUserAccount, HasDocumentLanguage, Base):
         info={
             "label": N_("Vœux de spécialité et options"),
             "widgetParams": {
-                # Le rang (ordre de préférence, NUM_OPTION de SIECLE) est une donnée : visible et
-                # modifiable (proposition_widgets_relationnels.md, § 3.6).
+                # Le rang (ordre de préférence, NUM_OPTION de SIECLE) est une donnée : la poignée
+                # range les vœux, leur position écrit le rang (archive/proposition_widgets_relationnels.md,
+                # § 3.6).
                 "columns": [
-                    {"key": "rank", "label": N_("Rang")},
+                    {"key": "rank", "label": N_("Rang"), "widget": "handle"},
                     {"key": "subject_id", "label": N_("Matière")},
                 ],
             },

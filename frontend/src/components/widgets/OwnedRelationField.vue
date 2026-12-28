@@ -1,46 +1,43 @@
 <template>
-  <div class="owned-relation-field" :class="{ 'owned-relation-field--list': isListMode || isEmbeddedList }">
+  <div class="owned-relation-field" :class="{ 'owned-relation-field--list': isEmbeddedList }">
     <!-- Widget « one2many » (prop `embedded`, voir widgets/registry.ts) : la liste éditable
          directement dans la fiche, sans fenêtre. C'est le widget list_preview (ListPreviewField, donc la liste
          générique) qui l'affiche, en brouillon : mêmes lignes en mémoire que la popin, même
          écrivain unique (le formulaire parent, à sa soumission). -->
-    <div v-if="isEmbeddedList" class="owned-relation-embedded">
+    <div v-if="isEmbeddedList" ref="embeddedRef" class="owned-relation-embedded">
       <ListPreviewField
         :key="embeddedKey"
         :modelValue="embeddedRows"
         :widgetParams="embeddedWidgetParams"
         :disabled="disabled"
         @update:modelValue="onEmbeddedChange"
-      />
+      >
+        <!-- Colonne poignée (`widget: "handle"`, comme Odoo) : la position de la ligne écrit son
+             rang (1, 2, 3…). Espace saisit la ligne, les flèches la déplacent, Espace la pose,
+             Échap annule ; à la souris, on fait glisser la poignée sur une autre ligne. -->
+        <template v-if="handle" #[handleSlot]="{ item }">
+          <button
+            v-if="!disabled"
+            type="button"
+            class="drag-handle"
+            draggable="true"
+            :class="{ 'is-grabbed': grabbedIndex === rowIndex(item), 'is-drop-target': dropIndex === rowIndex(item) && dragIndex !== rowIndex(item) }"
+            :aria-label="$gettext('Déplacer « %{name} »', { name: rowLabel(item) })"
+            :aria-pressed="grabbedIndex === rowIndex(item) ? 'true' : 'false'"
+            :title="$gettext('Glisser pour réordonner')"
+            @click.stop
+            @keydown="onHandleKeydown($event, rowIndex(item))"
+            @blur="onHandleBlur(rowIndex(item))"
+            @dragstart="onDragStart($event, rowIndex(item))"
+            @dragend="onDragEnd"
+            @dragover.prevent="onDragOver(rowIndex(item))"
+            @drop.prevent="onDrop(rowIndex(item))"
+          ><BaseIcon name="grip-vertical" /><span class="drag-handle-rank">{{ item[handle.key] }}</span></button>
+          <span v-else class="drag-handle-rank">{{ item[handle.key] }}</span>
+        </template>
+      </ListPreviewField>
+      <div class="visually-hidden" aria-live="assertive" aria-atomic="true">{{ announcement }}</div>
     </div>
-    <!-- Tableau en lecture (widgetParams.columns, formulaire seulement) : une ligne par
-         enregistrement lié, au lieu des tags. Ouvrir une ligne (clic, ou Entrée / Espace une fois
-         la ligne atteinte au clavier) ouvre la même popin d'édition que le crayon : l'ajout, la
-         modification et la suppression passent toujours par elle. -->
-    <table v-else-if="isListMode" class="owned-relation-table">
-      <thead>
-        <tr>
-          <th v-for="col in listColumns" :key="col.key" scope="col">{{ col.label }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr
-          v-for="(row, idx) in draftRows"
-          :key="row.id ?? `new_${idx}`"
-          class="owned-relation-row"
-          :class="{ 'owned-relation-row-new': typeof row.id !== 'number' }"
-          tabindex="0"
-          @click.stop="showModal = true"
-          @keydown.enter.prevent.stop="showModal = true"
-          @keydown.space.prevent.stop="showModal = true"
-        >
-          <td v-for="col in listColumns" :key="col.key">{{ cellValue(row, col) }}</td>
-        </tr>
-        <tr v-if="draftRows.length === 0">
-          <td :colspan="listColumns.length" class="owned-relation-empty">{{ $gettext('Aucun élément.') }}</td>
-        </tr>
-      </tbody>
-    </table>
     <div v-else class="owned-relation-tags">
       <span v-for="tag in tags" :key="tag.key" class="tag-badge" :class="{ 'tag-badge-highlight': tag.highlighted }">
         <span class="tag-label">{{ tag.label }}</span>
@@ -53,7 +50,6 @@
       v-if="!isEmbeddedList"
       type="button"
       class="btn-edit-related"
-      :class="{ 'btn-edit-related--list': isListMode }"
       :title="disabled ? $gettext('Consulter') : $gettext('Modifier')"
       :aria-label="disabled ? $gettext('Consulter') : $gettext('Modifier')"
       :aria-describedby="labelId"
@@ -73,7 +69,7 @@
       :filterValue="parentRecord?.id"
       :title="field?.label"
       :readOnly="disabled"
-      :listConfig="widgetParams?.listConfig"
+      :listConfig="popinListConfig"
       :draftItems="liveSync ? undefined : draftRows"
       @update:draftItems="onDraftChange"
       @close="showModal = false"
@@ -93,9 +89,8 @@ import BaseIcon from '../BaseIcon.vue';
 // champs multi-valeurs) + un bouton crayon ouvrant GenericListModal, déjà réutilisé tel quel.
 //
 // Partagé entre GenericList.vue (colonne d'une liste) et GenericForm.vue/FormLayoutGrid (champ
-// d'un formulaire) — déclenché automatiquement dès que field.resource ET field.parentField sont
-// présents, PAS via une déclaration `widget` explicite (contrairement au registre de
-// widgets/registry.ts) : c'est une détection structurelle du schéma, pas un choix de config.
+// d'un formulaire), par les widgets `one2many` et `one2many_tags` du registre
+// (widgets/registry.ts) : défaut de toute relation possédée (field.resource ET field.parentField).
 //
 // Deux modes, sélectionnés par `liveSync` :
 // - Formulaire (liveSync=false, défaut) : écrivain UNIQUE de la collection — aucun appel API
@@ -110,17 +105,17 @@ import BaseIcon from '../BaseIcon.vue';
 //   chaque create/update/delete immédiatement (GenericListModal en mode direct/serveur), et ce
 //   widget se contente de rafraîchir l'affichage des tags après chaque mutation.
 //
-// Affichage (architecture.md § 31.E) : par défaut, étiquettes + crayon ouvrant la popin ; avec la
-// prop `embedded` (widget nommé `one2many`, voir widgets/registry.ts), liste éditable directement
-// dans la fiche (mode formulaire seulement, voir isEmbeddedList). Sans `embedded`,
-// `widgetParams.columns` garde son effet historique : un tableau en lecture à la place des
-// étiquettes, la popin restant le seul chemin d'édition.
+// Affichage (architecture.md § 31.E) : étiquettes + crayon ouvrant la popin (`one2many_tags`) ;
+// avec la prop `embedded` (`one2many`, défaut dans une fiche), liste éditable directement dans la
+// fiche (mode formulaire seulement, voir isEmbeddedList). `widgetParams.columns` décrit les
+// colonnes de l'une comme de l'autre (utils/relationColumns.ts).
 import { ref, computed, watch, inject, onMounted, onUnmounted } from 'vue';
 import GenericListModal from '../GenericListModal.vue';
 import ListPreviewField from './ListPreviewField.vue';
 import * as api from '../../services/api';
 import { $gettext } from '../../i18n';
-import { formatDuration } from '../../utils/format';
+import { relationColumns, listConfigFromColumns, handleColumn } from '../../utils/relationColumns';
+import { useRowReorder } from '../../composables/useRowReorder';
 
 const props = withDefaults(defineProps<{
   modelValue: any[];
@@ -160,6 +155,10 @@ const emit = defineEmits<{
 
 const showModal = ref(false);
 const draftRows = ref<any[]>([]);
+// Colonne poignée (`widget: "handle"`), lue dès l'hydratation des lignes (watch immédiat plus
+// bas) : voir « Poignée ».
+const handle = computed(() => handleColumn(props.widgetParams));
+const handleSlot = computed(() => `col-${handle.value?.key}`);
 
 // --- Mode formulaire (liveSync=false) ---
 
@@ -200,10 +199,10 @@ watch(() => props.modelValue, async (val) => {
       const res = await api.fetchAllGenericItems(props.field.resource, undefined, {
         [props.field.parentField]: props.parentRecord.id,
       });
-      draftRows.value = (res.items || []).map(sanitizeRow);
+      draftRows.value = orderByHandle((res.items || []).map(sanitizeRow));
     }
   } else {
-    draftRows.value = arr.map(sanitizeRow);
+    draftRows.value = orderByHandle(arr.map(sanitizeRow));
   }
   emitDraft();
 }, { immediate: true });
@@ -233,38 +232,60 @@ async function onResourceMutated(e: Event) {
 onMounted(() => { if (props.liveSync) window.addEventListener('resource:mutated', onResourceMutated); });
 onUnmounted(() => window.removeEventListener('resource:mutated', onResourceMutated));
 
-// --- Affichage en liste (widgetParams.columns, mode formulaire uniquement) ---
-// En mode formulaire, draftRows porte déjà toutes les colonnes de chaque ligne : il n'y a qu'à les
-// afficher. Une colonne clé étrangère (`resource`) charge les libellés de sa ressource, comme le
-// widget many2many_ordered_list (voir Many2ManyOrderedList.vue::loadColumnResourceOptions).
-const listColumns = computed<any[]>(() => props.widgetParams?.columns || []);
-const isListMode = computed(() => (
-  !props.liveSync && !isEmbeddedList.value && listColumns.value.length > 0
-));
-const columnOptions = ref<Record<string, any[]>>({});
+// --- Colonnes (widgetParams.columns, une seule syntaxe : utils/relationColumns.ts) ---
+// Liste intégrée : leur ordre, leurs libellés, `optional` (voir embeddedColumns). Fenêtre de liste
+// (one2many_tags) : traduites en listConfig.columns pour la liste générique de la popin.
+const listColumns = computed<any[]>(() => relationColumns(props.widgetParams).filter((c: any) => c.widget !== 'handle'));
+const popinListConfig = computed(() => listConfigFromColumns(props.widgetParams));
 
-watch(listColumns, async (columns) => {
-  const resources = new Set<string>(columns.map((c: any) => c.resource).filter((r: any) => !!r));
-  await Promise.all(Array.from(resources).map(async (resource) => {
-    const res = await api.fetchAllGenericItems(resource);
-    columnOptions.value = { ...columnOptions.value, [resource]: res.items || [] };
-  }));
-}, { immediate: true });
+// --- Poignée (colonne `widget: "handle"`, liste intégrée seulement) ---
+// La position de chaque ligne est son rang : les lignes sont rangées par ce champ, une ligne
+// ajoutée prend le rang suivant, et un déplacement renumérote toutes les lignes (1, 2, 3…).
 
-function cellValue(row: any, col: any): string {
-  const value = row[col.key];
-  if (value === null || value === undefined || value === '') return '';
-  const label = (id: any) => {
-    if (!col.resource) return String(id);
-    const item = (columnOptions.value[col.resource] || []).find((i: any) => String(i.id) === String(id));
-    return item ? (item.display_name || item.name || String(id)) : String(id);
-  };
-  if (Array.isArray(value)) return value.map(label).join(', ');
-  if (typeof value === 'boolean') return value ? $gettext('Oui') : $gettext('Non');
-  // Colonne de durée en minutes (`"type": "duration"`) : « 3h », « 1h30 », jamais « 180 ».
-  if (col.type === 'duration' && typeof value === 'number') return formatDuration(value);
-  return label(value);
+function orderByHandle(rows: any[]): any[] {
+  const key = handle.value?.key;
+  if (!key) return rows;
+  const rank = (row: any) => (typeof row[key] === 'number' ? row[key] : Number.POSITIVE_INFINITY);
+  return rows.map((row, index) => ({ row, index }))
+    .sort((a, b) => rank(a.row) - rank(b.row) || a.index - b.index)
+    .map(({ row }) => row);
 }
+
+function withHandleValues(rows: any[]): any[] {
+  const key = handle.value?.key;
+  if (!key) return rows;
+  let max = Math.max(0, ...rows.map((row: any) => (typeof row[key] === 'number' ? row[key] : 0)));
+  return rows.map((row: any) => (typeof row[key] === 'number' ? row : { ...row, [key]: ++max }));
+}
+
+const embeddedRef = ref<HTMLElement | null>(null);
+
+function rowIndex(item: any): number {
+  return embeddedRows.value.findIndex((row: any) => String(row.id) === String(item.id));
+}
+
+/** Libellé d'une ligne (première colonne affichée), pour nommer sa poignée et l'annoncer. */
+function rowLabel(item: any): string {
+  const column = embeddedColumns.value.find((c: any) => c.key !== handle.value?.key);
+  if (!column) return String(item?.id ?? '');
+  const value = item?.[column.key];
+  const option = (column.options || []).find((o: any) => String(o.value) === String(value));
+  return option ? option.label : String(value ?? '');
+}
+
+const {
+  announcement, grabbedIndex, dragIndex, dropIndex,
+  onHandleKeydown, onHandleBlur, onDragStart, onDragOver, onDrop, onDragEnd,
+} = useRowReorder({
+  items: draftRows,
+  labelOf: rowLabel,
+  commit: (rows) => {
+    const key = handle.value!.key;
+    draftRows.value = rows.map((row: any, index: number) => ({ ...row, [key]: index + 1 }));
+    emitDraft();
+  },
+  root: embeddedRef,
+});
 
 // --- Widget « one2many » : liste éditable dans la fiche (prop `embedded`) ---
 // Mode formulaire seulement : en cellule de liste (liveSync), la ligne parente existe déjà et la
@@ -343,11 +364,25 @@ const embeddedColumns = computed<any[]>(() => {
     : childFields.value;
   // `optional` (comme l'attribut d'une colonne de liste chez Odoo) : `hide`, colonne proposée dans
   // le choix des colonnes mais masquée au départ ; `show`, affichée et retirable.
-  return base.map(({ optional, ...c }: any) => ({
+  const columns = base.map(({ optional, ...c }: any) => ({
     width: (c.type === 'number' || c.type === 'duration') ? 100 : 160,
     visible: optional !== 'hide',
     ...c,
+    // Avec une poignée, l'ordre affiché est l'ordre enregistré : pas de tri par colonne.
+    ...(handle.value ? { sortable: false } : {}),
   }));
+  if (!handle.value) return columns;
+  const schemaField = byKey.get(handle.value.key) || {};
+  return [{
+    ...schemaField,
+    key: handle.value.key,
+    label: handle.value.label ?? (schemaField as any).label ?? $gettext('Ordre'),
+    width: 72,
+    visible: true,
+    readOnly: true,
+    sortable: false,
+    filterable: false,
+  }, ...columns];
 });
 
 const embeddedWidgetParams = computed(() => ({
@@ -398,7 +433,7 @@ function onEmbeddedChange(rows: any[]) {
     created.id = `new_${Date.now()}_${newRowSeq}`;
     return created;
   });
-  draftRows.value = next.map(sanitizeRow);
+  draftRows.value = orderByHandle(withHandleValues(next.map(sanitizeRow)));
   emitDraft();
 }
 
@@ -451,36 +486,38 @@ const tags = computed(() => {
   min-width: 0;
 }
 
-.owned-relation-table {
-  flex: 1;
-  min-width: 0;
-  border-collapse: collapse;
-  font-size: var(--text-sm);
+.drag-handle {
+  --icon-size: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--target-min);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  color: var(--color-text-muted);
+  cursor: grab;
+  padding: 2px 4px;
 }
 
-.owned-relation-table th {
-  text-align: left;
-  font-weight: 600;
-  color: var(--color-text-secondary);
-  padding: 4px 8px;
-  border-bottom: 1px solid var(--color-border);
+.drag-handle:hover,
+.drag-handle[aria-pressed='true'] {
+  border-color: var(--color-border);
+  color: var(--color-text);
 }
 
-.owned-relation-table td {
-  padding: 4px 8px;
-  border-bottom: 1px solid var(--color-border);
+.drag-handle:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
 }
 
-.owned-relation-row {
-  cursor: pointer;
+.drag-handle.is-drop-target {
+  border-color: var(--color-accent);
 }
 
-.owned-relation-row:hover {
-  background-color: var(--color-bg-subtle);
-}
-
-.owned-relation-row-new {
-  font-style: italic;
+.drag-handle-rank {
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
 }
 
 .owned-relation-tags {

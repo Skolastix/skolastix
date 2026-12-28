@@ -1,11 +1,10 @@
 /**
- * Relation possédée (OwnedRelationField.vue) : affichage en liste.
+ * Relation possédée (OwnedRelationField.vue), rendu étiquettes + crayon (`one2many_tags`).
  *
- * Avec `widgetParams.columns`, le champ affiche ses lignes sous forme de tableau (une ligne par
- * enregistrement lié, colonnes choisies, libellés des clés étrangères résolus) au lieu des tags.
- * L'édition ne change pas : cliquer une ligne ouvre la popin d'édition, seul chemin pour ajouter,
- * modifier ou supprimer — retirer une ligne d'une relation possédée supprime l'enregistrement, il
- * n'y a donc volontairement pas de bouton « retirer » dans le tableau.
+ * `widgetParams.columns` (une seule syntaxe, utils/relationColumns.ts) décrit les colonnes de la
+ * fenêtre de liste ouverte par le crayon : elles deviennent son listConfig.columns. Le tableau en
+ * lecture qu'affichaient autrefois ces colonnes à la place des étiquettes est remplacé par le widget
+ * one2many en lecture seule (liste intégrée).
  */
 import { describe, it, expect, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
@@ -15,17 +14,8 @@ import { getWidgetForContext } from './registry';
 import { createPinia, setActivePinia } from 'pinia';
 
 vi.mock('../../services/api', () => ({
-  fetchAllGenericItems: vi.fn(async (resource: string) => (
-    resource === 'mefs'
-      ? { items: [{ id: 3, display_name: '6EME GENERALE' }] }
-      : { items: [] }
-  )),
+  fetchAllGenericItems: vi.fn(async () => ({ items: [] })),
 }));
-
-const COLUMNS = [
-  { key: 'last_name', label: 'Nom' },
-  { key: 'mef_id', label: 'MEF', resource: 'mefs' },
-];
 
 async function monter(props: any = {}) {
   const w = mount(OwnedRelationField, {
@@ -34,7 +24,7 @@ async function monter(props: any = {}) {
       modelValue: [{ id: 1, last_name: 'Bernard', mef_id: 3 }, { last_name: 'Nouvel', mef_id: 3 }],
       field: { resource: 'students', parentField: 'division_id', label: 'Élèves' },
       parentRecord: { id: 9 },
-      widgetParams: { columns: COLUMNS },
+      widgetParams: undefined,
       ...props,
     },
     global: { stubs: { GenericListModal: true } },
@@ -43,66 +33,29 @@ async function monter(props: any = {}) {
   return w;
 }
 
-describe('OwnedRelationField — affichage en liste', () => {
-  it('affiche un tableau avec les colonnes demandées et les libellés résolus', async () => {
-    const w = await monter();
-    expect(w.findAll('th').map(th => th.text())).toEqual(['Nom', 'MEF']);
-    const lignes = w.findAll('tbody tr');
-    expect(lignes).toHaveLength(2);
-    expect(lignes[0].findAll('td').map(td => td.text())).toEqual(['Bernard', '6EME GENERALE']);
-    expect(w.find('.owned-relation-tags').exists()).toBe(false);
-  });
-
-  it('distingue une ligne pas encore enregistrée', async () => {
-    const w = await monter();
-    expect(w.findAll('tbody tr')[1].classes()).toContain('owned-relation-row-new');
-  });
-
-  it("ouvre la popin d'édition au clic sur une ligne", async () => {
-    const w = await monter();
-    expect(w.findComponent({ name: 'GenericListModal' }).exists()).toBe(false);
-    await w.findAll('tbody tr')[0].trigger('click');
-    expect(w.findComponent({ name: 'GenericListModal' }).exists()).toBe(true);
-  });
-
-  it('garde les tags sans colonnes configurées', async () => {
-    const w = await monter({ widgetParams: undefined });
+describe('OwnedRelationField — étiquettes et fenêtre de liste', () => {
+  it('affiche des étiquettes, même avec des colonnes déclarées', async () => {
+    const w = await monter({ widgetParams: { columns: [{ key: 'last_name' }] } });
     expect(w.find('table').exists()).toBe(false);
     expect(w.find('.owned-relation-tags').exists()).toBe(true);
   });
-});
 
-describe('OwnedRelationField — colonne de durée', () => {
-  it('affiche une durée en minutes au format heures', async () => {
-    const w = mount(OwnedRelationField, {
-      props: {
-        modelValue: [{ id: 1, total_weekly_duration_minutes: 270 }],
-        field: { resource: 'mef_services', parentField: 'subject_id', label: 'Services MEF' },
-        parentRecord: { id: 2 },
-        widgetParams: { columns: [{ key: 'total_weekly_duration_minutes', label: 'Durée', type: 'duration' }] },
-      },
-      global: { stubs: { GenericListModal: true } },
-    });
-    await flushPromises();
-    expect(w.find('tbody td').text()).toBe('4h30');
-  });
-});
-
-describe('OwnedRelationField — tableau en lecture au clavier', () => {
-  it("ouvre la popin d'édition par Entrée ou Espace sur une ligne focalisable", async () => {
-    const w = await monter();
-    const ligne = w.findAll('tbody tr')[0];
-    expect(ligne.attributes('tabindex')).toBe('0');
-    await ligne.trigger('keydown', { key: 'Enter' });
-    expect(w.findComponent({ name: 'GenericListModal' }).exists()).toBe(true);
+  it('passe les colonnes déclarées à la fenêtre de liste, dans leur ordre', async () => {
+    const w = await monter({ widgetParams: { columns: [
+      { key: 'mef_id', label: 'MEF' }, { key: 'last_name' }, { key: 'age', optional: 'hide' },
+    ] } });
+    await w.find('button.btn-edit-related').trigger('click');
+    const config = w.findComponent({ name: 'GenericListModal' }).props('listConfig');
+    expect(Object.keys(config.columns)).toEqual(['mef_id', 'last_name', 'age']);
+    expect(config.columns.mef_id).toEqual({ visibleByDefault: true, overrideLabel: 'MEF' });
+    expect(config.columns.age.visibleByDefault).toBe(false);
   });
 
-  it('ouvre aussi la popin par Espace', async () => {
-    const w = await monter();
-    await w.findAll('tbody tr')[0].trigger('keydown', { key: ' ' });
-    expect(w.findComponent({ name: 'GenericListModal' }).exists()).toBe(true);
+  it('garde le listConfig déclaré sans colonnes', async () => {
+    const w = await monter({ widgetParams: { listConfig: { disableAdd: true } } });
+    await w.find('button.btn-edit-related').trigger('click');
+    expect(w.findComponent({ name: 'GenericListModal' }).props('listConfig')).toEqual({ disableAdd: true });
   });
-
 });
 
 describe('OwnedRelationField — bouton crayon / œil', () => {
@@ -184,6 +137,29 @@ describe('OwnedRelationField — widget « one2many » (liste éditable dans la 
     expect(cols.map((c: any) => [c.key, c.label])).toEqual([['age', 'Âge'], ['last_name', 'Élève']]);
     expect(cols[0].readOnly).toBe(true);
     expect(cols[1].required).toBe(true);
+  });
+
+  it('poignée (widget handle) : colonne en tête, sans tri, lignes rangées par rang', async () => {
+    const w = await monterListe({
+      modelValue: [{ id: 1, last_name: 'B', age: 2 }, { id: 2, last_name: 'A', age: 1 }],
+      widgetParams: { columns: [{ key: 'age', label: 'Rang', widget: 'handle' }, { key: 'last_name' }] },
+    });
+    const liste = w.findComponent({ name: 'ListPreviewField' });
+    const cols = liste.props('widgetParams').columns;
+    expect(cols.map((c: any) => [c.key, c.label, c.sortable])).toEqual([['age', 'Rang', false], ['last_name', 'Nom', false]]);
+    expect(liste.props('modelValue').map((r: any) => r.id)).toEqual([2, 1]);
+  });
+
+  it('poignée : une ligne ajoutée prend le rang suivant', async () => {
+    const w = await monterListe({
+      modelValue: [{ id: 1, last_name: 'B', age: 1 }, { id: 2, last_name: 'A', age: 2 }],
+      widgetParams: { columns: [{ key: 'age', widget: 'handle' }, { key: 'last_name' }] },
+    });
+    const liste = w.findComponent({ name: 'ListPreviewField' });
+    liste.vm.$emit('update:modelValue', [...liste.props('modelValue'), { id: 3, last_name: 'C', age: null }]);
+    await flushPromises();
+    const emitted = w.emitted('update:modelValue')!.at(-1)![0] as any[];
+    expect(emitted.map((r: any) => [r.last_name, r.age])).toEqual([['B', 1], ['A', 2], ['C', 3]]);
   });
 
   it('masque au départ une colonne optional « hide », sans la retirer du choix des colonnes', async () => {
@@ -278,9 +254,9 @@ describe('Widgets « one2many » et « one2many_tags » du registre', () => {
     expect(w.find('.owned-relation-tags').exists()).toBe(true);
   });
 
-  it("ne s'applique pas en cellule de liste", () => {
+  it('en cellule de liste, seul one2many_tags s\'applique (le défaut)', () => {
     expect(getWidgetForContext('one2many', 'list')).toBeNull();
-    expect(getWidgetForContext('one2many_tags', 'list')).toBeNull();
+    expect(getWidgetForContext('one2many_tags', 'list')).not.toBeNull();
     expect(getWidgetForContext('one2many', 'form')).not.toBeNull();
   });
 });

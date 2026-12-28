@@ -33,6 +33,8 @@ export interface GenericListRowContext {
   isRowActionPending: (action: RowAction, item: any) => boolean;
   getFieldDef: (key: string) => any;
   getWidgetComponent: (key: string) => any;
+  // Nom du widget résolu d'une colonne (registry.ts::resolveWidget), pour ses réglages de cellule.
+  getWidgetName: (key: string) => string | undefined;
   isColumnReadOnly: (key: string, item?: any) => boolean;
   isColumnRequired: (key: string) => boolean;
   columnListConfig: (key: string) => any;

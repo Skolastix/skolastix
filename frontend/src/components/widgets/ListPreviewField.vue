@@ -10,7 +10,13 @@
     @update-item="onUpdateItem"
     @add="onAdd"
     @delete="onDelete"
-  />
+  >
+    <!-- Cellules fournies par l'appelant (`col-<clé>`, ex. la poignée d'une liste intégrée,
+         OwnedRelationField.vue) : transmises telles quelles à la liste générique. -->
+    <template v-for="(_, slotName) in $slots" #[slotName]="slotProps" :key="slotName">
+      <slot :name="slotName" v-bind="slotProps || {}" />
+    </template>
+  </GenericList>
 </template>
 
 <script setup lang="ts">

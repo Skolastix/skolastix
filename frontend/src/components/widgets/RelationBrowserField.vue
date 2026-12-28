@@ -30,7 +30,7 @@
       :resourceKey="field?.resource"
       :title="field?.label"
       :readOnly="disabled"
-      :listConfig="widgetParams?.listConfig"
+      :listConfig="listConfigFromColumns(widgetParams)"
       :draftItems="draftRows"
       :manageMembership="!disabled"
       @update:draftItems="onDraftChange"
@@ -40,9 +40,10 @@
 </template>
 
 <script setup lang="ts">
+import { listConfigFromColumns } from '../../utils/relationColumns';
 // Widget générique "parcourir/gérer une relation" (one2many ou many2many, JAMAIS many2one) : un
 // bouton « 12 éléments » + loupe (résumé de ce qui est lié, audit § 3.5) ouvrant une popin listant les enregistrements liés (GenericList générique,
-// configurable via widgetParams.listConfig). Se déclare explicitement (widget: "relation_browser"),
+// configurables par widgetParams.columns, voir utils/relationColumns.ts). Se déclare explicitement (widget: "relation_browser"),
 // contrairement à OwnedRelationField.vue qui se déclenche automatiquement dès que
 // field.resource + field.parentField sont présents (relation "possédée").
 //
