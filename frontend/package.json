@@ -17,6 +17,9 @@
   "dependencies": {
     "@floating-ui/dom": "^1.8.0",
     "@tanstack/vue-query": "^5.100.14",
+    "@tiptap/pm": "^3.35.3",
+    "@tiptap/starter-kit": "^3.35.3",
+    "@tiptap/vue-3": "^3.35.3",
     "pinia": "^3.0.4",
     "vue": "^3.4.0",
     "vue-router": "^4.6.4",

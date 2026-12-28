@@ -5,6 +5,7 @@ from argon2 import PasswordHasher
 from sqlalchemy import text
 from backend.app.core.database import SessionLocal
 from backend.app.core.init_db import init_prod_data
+from backend.app.core.richtext import sanitize_richtext
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 COLLEGE_DIR = DATA_DIR / "college_0750001A"
@@ -357,7 +358,7 @@ def seed_demo_data():
             db.execute(text(
                 "INSERT INTO student_accompaniment_projects (student_id, project_type_id, start_date, end_date, notes) "
                 "VALUES (:student_id, :type_id, :start, :end, :notes)"
-            ), {"student_id": student_id, "type_id": project_type_ids[type_code], "start": SCHOOL_YEAR_START, "end": year_end, "notes": notes})
+            ), {"student_id": student_id, "type_id": project_type_ids[type_code], "start": SCHOOL_YEAR_START, "end": year_end, "notes": sanitize_richtext(notes)})
             return db.execute(text("SELECT last_insert_rowid()")).scalar()
 
         def add_course_without_class(duration: int, teacher_id: int) -> int:
@@ -368,7 +369,7 @@ def seed_demo_data():
             db.execute(text(
                 "INSERT INTO student_course_adjustments (student_id, course_id, mode, accompaniment_project_id, begin_date, comment) "
                 "VALUES (:student_id, :course_id, :mode, :project_id, :begin, :comment)"
-            ), {"student_id": student_id, "course_id": course_id, "mode": mode, "project_id": project_id, "begin": begin, "comment": comment})
+            ), {"student_id": student_id, "course_id": course_id, "mode": mode, "project_id": project_id, "begin": begin, "comment": sanitize_richtext(comment)})
 
         ulis_student = first_student_of("6E1")
         ulis_project = add_project(ulis_student, "ULIS", "Regroupement ULIS les lundis et jeudis")

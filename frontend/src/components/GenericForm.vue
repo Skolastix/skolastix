@@ -202,7 +202,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, watch, computed, defineComponent, h, cloneVNode, nextTick, onMounted, onUnmounted, useId, provide, inject, type Ref } from 'vue';
+import { ref, reactive, watch, computed, defineComponent, h, cloneVNode, nextTick, onMounted, onUnmounted, useId, provide, inject, defineAsyncComponent, type Ref } from 'vue';
 import ColorSwatchPicker from './ColorSwatchPicker.vue';
 import BaseIcon from './BaseIcon.vue';
 import { DEFAULT_RECORD_COLOR } from '../utils/recordColors';
@@ -211,6 +211,8 @@ import { setPageRecord } from '../composables/usePageTitle';
 import DurationInput from './DurationInput.vue';
 import BaseCheckbox from './BaseCheckbox.vue';
 import JsonSummaryField from './JsonSummaryField.vue';
+// Éditeur de texte mis en forme : TipTap n'est téléchargé que par une fiche qui en a besoin.
+const RichTextField = defineAsyncComponent(() => import('./widgets/RichTextField.vue'));
 import SearchableMultiSelect from './SearchableMultiSelect.vue';
 import BaseTooltip from './BaseTooltip.vue';
 import BaseToggle from './BaseToggle.vue';
@@ -396,7 +398,7 @@ interface FormField {
   // réserve la place sans rien écrire — un formulaire garde ainsi le moyen d'aligner un champ sous
   // les autres sans le nommer.
   labelHidden?: boolean;
-  type: 'text' | 'number' | 'boolean' | 'date' | 'select' | 'color' | 'duration' | 'multiselect' | 'html' | 'json' | 'binary';
+  type: 'text' | 'number' | 'boolean' | 'date' | 'select' | 'color' | 'duration' | 'multiselect' | 'html' | 'richtext' | 'json' | 'binary';
   required?: boolean;
   requiredExpr?: string;
   readOnly?: boolean;
@@ -1282,6 +1284,18 @@ const FormLayoutGrid: any = defineComponent({
                   gridProps.localModel[key] = val;
                 }
               });
+            } else if (field.type === 'richtext') {
+              // Texte mis en forme (colonne RichText, generic.py) : éditeur à barre fixe, chargé à la
+              // demande (RichTextField.vue) ; HTML nettoyé en lecture seule.
+              inputElement = h(RichTextField, {
+                modelValue: gridProps.localModel[key],
+                field: field,
+                disabled: disabled,
+                style: inputStyle,
+                'onUpdate:modelValue': (val: any) => {
+                  gridProps.localModel[key] = val;
+                }
+              });
             } else if (field.type === 'text') {
               // Texte long (field.multiline, colonne `Text`) : zone sur plusieurs lignes, qui
               // s'agrandit avec son contenu (CSS `field-sizing`, voir .form-textarea) ; texte court :
@@ -1496,7 +1510,11 @@ const FormLayoutGrid: any = defineComponent({
               } else if (typeof tag === 'object' || typeof tag === 'function') {
                 // Composant (objet) ou composant fonctionnel (fonction : les enveloppes many2one,
                 // many2many_tags… de widgets/registry.ts, qui transmettent le contrat au champ).
-                inputElement = cloneVNode(inputElement, a11yProps);
+                // Libellé masqué (overrideLabel: null) : pas de libellé à désigner, le nom passe par
+                // ariaLabel, comme pour un champ natif ci-dessus.
+                inputElement = cloneVNode(inputElement, hideLabel
+                  ? { ...a11yProps, labelId: undefined, ariaLabel: fieldLabel(field) || key }
+                  : a11yProps);
               }
               // Unité dans le champ (FormField.unitLabel) : posée après l'id et les attributs ARIA, qui
               // doivent rester sur l'<input> lui-même. Annoncée avec le champ (aria-describedby).
@@ -1558,7 +1576,7 @@ const FormLayoutGrid: any = defineComponent({
                 alignItems: 'flex-start',
                 gap: '2px',
                 // Widget sur plusieurs lignes (registre, labelAlignTop) : le libellé suit la première.
-                ...(widgetAlignsLabelTop(elem.widget) ? { alignSelf: 'start', paddingTop: '4px' } : {}),
+                ...(widgetAlignsLabelTop(elem.widget) || field.type === 'richtext' ? { alignSelf: 'start', paddingTop: '4px' } : {}),
               }
             }, [
               h('span', {
@@ -2800,7 +2818,7 @@ function handleDelete() {
   cursor: pointer;
 }
 .form-outline-item:hover { background: var(--color-hover); color: var(--color-text); }
-.form-outline-item.is-active { background: var(--color-accent-subtle); color: var(--color-accent-strong, var(--color-accent)); font-weight: 600; }
+.form-outline-item.is-active { background: var(--color-accent-subtle); color: var(--color-on-accent-subtle); font-weight: 600; }
 .form-outline-label { flex: 1; min-width: 0; }
 .form-outline-count {
   flex-shrink: 0;
@@ -2808,7 +2826,7 @@ function handleDelete() {
   padding: 0 6px;
   border-radius: 99px;
   background: var(--color-accent);
-  color: var(--color-on-accent, #fff);
+  color: var(--color-text-on-accent);
   font-size: var(--text-xs, 11px);
   font-weight: 600;
   line-height: 18px;

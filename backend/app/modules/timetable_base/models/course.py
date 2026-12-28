@@ -2,11 +2,12 @@ from datetime import date, datetime, time
 from typing import Optional, Any
 import enum
 from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import Column, Integer, Float, String, ForeignKey, Boolean, Text, select, Enum, Table, event, JSON, false as sa_false
+from sqlalchemy import Column, Integer, Float, String, ForeignKey, Boolean, select, Enum, Table, event, JSON, false as sa_false
 from sqlalchemy.orm import relationship, Session
 from sqlalchemy.ext.hybrid import hybrid_property
 from backend.app.core.models.base import Base, exposed, constrains, onchange, requires_access
 from backend.app.core.i18n import _, N_
+from backend.app.core.richtext import RichText
 
 
 class CourseWeekType(str, enum.Enum):
@@ -304,7 +305,8 @@ class Course(Base):
     
     duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=60, info={"label": N_("Durée"), "type": "duration"})
     name: Mapped[Optional[str]] = mapped_column(String(100), nullable=True, info={"label": N_("Nom / Libellé"), "placeholder": N_("ex: Cours de maths avancé")})
-    memo: Mapped[Optional[str]] = mapped_column(Text, nullable=True, info={"label": N_("Mémo / Note interne")})
+    # Texte mis en forme (RichText, migration timetable_base 1.11.0).
+    memo: Mapped[Optional[str]] = mapped_column(RichText, nullable=True, info={"label": N_("Mémo / Note interne")})
     is_composed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": N_("Cours composé"), "help": N_("Cours réunissant plusieurs parties qui ont lieu en même temps (ex. des groupes de langue) : il se place d'un bloc, ses parties avec lui.")})
     lock_structure: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": N_("Structure verrouillée")})
     forbid_break_overlap: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": N_("Ne pas chevaucher les récréations"), "help": N_("Le cours ne peut pas contenir l'heure de début d'une récréation ; commencer ou finir exactement à cette heure est permis.")})

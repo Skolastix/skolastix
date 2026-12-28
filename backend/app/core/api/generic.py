@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import Text as SqlText
+from backend.app.core.richtext import RichText
 from sqlalchemy.orm import Session
 from datetime import datetime, date
 from typing import Dict, Any, List, Optional, Union
@@ -235,6 +236,10 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
         # l'impose à un texte court.
         if isinstance(column.type, SqlText) and "multiline" not in json_schema_extra:
             json_schema_extra["multiline"] = True
+        # Texte mis en forme (type de colonne RichText, core/richtext.py) : éditeur de la fiche,
+        # texte brut ailleurs. `html` reste le contenu produit par le serveur, en lecture seule.
+        if isinstance(column.type, RichText) and "type" not in (column.info or {}):
+            json_schema_extra["ui_type"] = "richtext"
 
         # Nullabilité RÉELLE de la colonne SQL (distincte du wrapping Optional[...] ci-dessous,
         # qui ne reflète que "peut être omis d'un payload partiel" dès qu'une colonne a un default

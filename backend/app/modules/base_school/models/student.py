@@ -7,6 +7,7 @@ from backend.app.modules.base_school.models.gender import Gender, gender_field_i
 from backend.app.core.models.base import Base, constrains, exposed
 from backend.app.core.models.user import HasUserAccount
 from backend.app.core.i18n import _, N_
+from backend.app.core.richtext import RichText
 from backend.app.modules.base_school.models.document_language import HasDocumentLanguage, document_language_column
 
 
@@ -290,7 +291,8 @@ class StudentAccompanimentProject(Base):
     project_type_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_accompaniment_project_types.id", ondelete="RESTRICT"), nullable=False, info={"label": N_("Dispositif")})
     start_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": N_("Date de début")})
     end_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": N_("Date de fin")})
-    notes: Mapped[Optional[str]] = mapped_column(String(255), nullable=True, info={"label": N_("Notes")})
+    # Texte mis en forme (RichText, migration base_school 1.10.0 ; texte court de 255 caractères avant).
+    notes: Mapped[Optional[str]] = mapped_column(RichText, nullable=True, info={"label": N_("Notes")})
     # Durée hebdomadaire d'accompagnement humain notifiée par la MDPH (AESH) — comparée aux heures
     # réellement accompagnées par le module emploi du temps (spec.md, « Accompagnants (AESH) »).
     notified_accompaniment_minutes: Mapped[Optional[int]] = mapped_column(

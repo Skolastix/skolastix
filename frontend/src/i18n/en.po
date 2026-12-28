@@ -30,7 +30,7 @@ msgid "Confirmer la suppression"
 msgstr "Confirm deletion"
 
 #: src/App.vue:206 src/components/GenericForm.vue:149
-#: src/components/GenericForm.vue:307 src/components/GenericListRow.vue:254
+#: src/components/GenericForm.vue:309 src/components/GenericListRow.vue:284
 #: src/components/widgets/ImageField.vue:58 src/pages/AdminConsole.vue:43
 #: src/pages/AdminConsole.vue:168
 msgid "Supprimer"
@@ -73,11 +73,11 @@ msgstr "No modified field was detected."
 msgid "Ressources modifiées en masse avec succès !"
 msgstr "Resources successfully modified in bulk!"
 
-#: src/App.vue:1136 src/App.vue:2079
+#: src/App.vue:1136 src/App.vue:2082
 msgid "Ressource modifiée avec succès !"
 msgstr "Resource successfully modified!"
 
-#: src/App.vue:1177 src/App.vue:2079
+#: src/App.vue:1177 src/App.vue:2082
 msgid "Ressource créée avec succès !"
 msgstr "Resource successfully created!"
 
@@ -153,7 +153,7 @@ msgstr "Item duplicated."
 msgid "Impossible de dupliquer."
 msgstr "Could not duplicate."
 
-#: src/App.vue:1453 src/App.vue:2134
+#: src/App.vue:1453 src/App.vue:2137
 msgid "Échec de l'opération de suppression."
 msgstr "Deletion failed."
 
@@ -161,20 +161,20 @@ msgstr "Deletion failed."
 msgid "Erreur lors du chargement de la liste détaillée"
 msgstr "Error loading the detailed list"
 
-#: src/App.vue:2041 src/App.vue:2044
+#: src/App.vue:2044 src/App.vue:2047
 msgid "Élément introuvable."
 msgstr "Item not found."
 
-#: src/App.vue:2055
+#: src/App.vue:2058
 msgid "Créer : %{screen}"
 msgstr "Create: %{screen}"
 
-#: src/App.vue:2084 src/components/GenericListModal.vue:371
-#: src/composables/useRelationAutocomplete.ts:130
+#: src/App.vue:2087 src/components/GenericListModal.vue:380
+#: src/composables/useRelationAutocomplete.ts:136
 msgid "Échec de l'enregistrement."
 msgstr "Failed to save."
 
-#: src/App.vue:2148
+#: src/App.vue:2151
 msgid ""
 "Le module « %{module} » attend des composants absents de cette interface (%"
 "{missing}). Recompiler l'interface avec ces dossiers frontend."
@@ -182,7 +182,7 @@ msgstr ""
 "The module “%{module}” expects components that are missing from this "
 "interface (%{missing}). Rebuild the interface with these frontend folders."
 
-#: src/App.vue:2190
+#: src/App.vue:2193
 msgid ""
 "Les données ont été modifiées entre-temps (ex: une résolution automatique "
 "vient de se terminer). Votre action n'a pas été appliquée — les données à "
@@ -192,7 +192,7 @@ msgstr ""
 "finished). Your action was not applied — the up-to-date data has been "
 "reloaded, please try again."
 
-#: src/App.vue:2192
+#: src/App.vue:2195
 msgid ""
 "Les données ont été mises à jour en arrière-plan (ex: une résolution "
 "automatique vient de se terminer) et ont été rechargées."
@@ -282,7 +282,8 @@ msgstr "Confirm"
 #: src/components/ImpactConfirmDialog.vue:35
 #: src/components/SaveConfirmationDialog.vue:29
 #: src/components/widgets/BinaryFileField.vue:132
-#: src/components/widgets/Many2ManyOrderedList.vue:314
+#: src/components/widgets/Many2ManyOrderedList.vue:324
+#: src/components/widgets/RichTextField.vue:62
 #: src/components/widgets/WebcamCaptureModal.vue:75
 msgid "Annuler"
 msgstr "Cancel"
@@ -441,7 +442,7 @@ msgstr "%{count} row(s) exported: the selection, or the whole displayed list."
 msgid "Aucune ligne à exporter."
 msgstr "No row to export."
 
-#: src/components/DataExportDialog.vue:94 src/components/GenericList.vue:1535
+#: src/components/DataExportDialog.vue:94 src/components/GenericList.vue:1557
 msgid "Exporter"
 msgstr "Export"
 
@@ -462,7 +463,7 @@ msgstr "Could not save the export template."
 msgid "Impossible de supprimer le modèle."
 msgstr "Could not delete the template."
 
-#: src/components/DataExportDialog.vue:296 src/components/GenericList.vue:1764
+#: src/components/DataExportDialog.vue:296 src/components/GenericList.vue:1786
 #: src/services/api.ts:760
 msgid "Erreur lors de l'export."
 msgstr "Export failed."
@@ -571,90 +572,90 @@ msgid_plural "%{count} réglages modifiés"
 msgstr[0] "%{count} changed setting"
 msgstr[1] "%{count} changed settings"
 
-#: src/components/GenericForm.vue:288 src/components/GenericList.vue:1601
+#: src/components/GenericForm.vue:290 src/components/GenericList.vue:1623
 #: src/components/widgets/ReportPrintMenu.vue:26
 msgid "Imprimer"
 msgstr "Print"
 
-#: src/components/GenericForm.vue:298
+#: src/components/GenericForm.vue:300
 msgid "Dupliquer l'élément"
 msgid_plural "Dupliquer les %{count} éléments"
 msgstr[0] "Duplicate the item"
 msgstr[1] "Duplicate the %{count} items"
 
-#: src/components/GenericForm.vue:299 src/pages/AdminConsole.vue:41
+#: src/components/GenericForm.vue:301 src/pages/AdminConsole.vue:41
 #: src/pages/AdminConsole.vue:96
 msgid "Dupliquer"
 msgstr "Duplicate"
 
-#: src/components/GenericForm.vue:315
+#: src/components/GenericForm.vue:317
 msgid "Supprimer l'élément"
 msgid_plural "Supprimer les %{count} éléments"
 msgstr[0] "Delete the item"
 msgstr[1] "Delete the %{count} items"
 
-#: src/components/GenericForm.vue:382
+#: src/components/GenericForm.vue:384
 msgid "Assistant"
 msgstr "Wizard"
 
-#: src/components/GenericForm.vue:1117
+#: src/components/GenericForm.vue:1121
 msgid "Enregistrez d'abord l'élément pour accéder à ce panneau."
 msgstr "Save the item first to access this panel."
 
-#: src/components/GenericForm.vue:1242 src/components/GenericForm.vue:1272
-#: src/components/GenericForm.vue:1319
+#: src/components/GenericForm.vue:1247 src/components/GenericForm.vue:1277
+#: src/components/GenericForm.vue:1340
 msgid "Valeurs différentes"
 msgstr "Different values"
 
-#: src/components/GenericForm.vue:1295
+#: src/components/GenericForm.vue:1316
 msgid "(Valeurs multiples - Saisir pour modifier)"
 msgstr "(Multiple values - Type to modify)"
 
-#: src/components/GenericForm.vue:1365
+#: src/components/GenericForm.vue:1386
 msgid "Divergent (cliquez pour cocher)"
 msgstr "Differing (click to tick)"
 
-#: src/components/GenericForm.vue:1365 src/components/GenericForm.vue:1926
+#: src/components/GenericForm.vue:1386 src/components/GenericForm.vue:1953
 #: src/components/GenericListDomainGroupEditor.vue:80
-#: src/components/widgets/Many2ManyOrderedList.vue:279
+#: src/components/widgets/Many2ManyOrderedList.vue:289
 msgid "Oui"
 msgstr "Yes"
 
-#: src/components/GenericForm.vue:1365 src/components/GenericForm.vue:1926
+#: src/components/GenericForm.vue:1386 src/components/GenericForm.vue:1953
 #: src/components/GenericListDomainGroupEditor.vue:81
-#: src/components/widgets/Many2ManyOrderedList.vue:279
+#: src/components/widgets/Many2ManyOrderedList.vue:289
 msgid "Non"
 msgstr "No"
 
-#: src/components/GenericForm.vue:1392
+#: src/components/GenericForm.vue:1413
 msgid "-- Divergent (Modifier) --"
 msgstr "-- Differing (Edit) --"
 
-#: src/components/GenericForm.vue:1392
-#: src/components/SearchableMultiSelect.vue:63
-#: src/components/SearchableSelect.vue:17
+#: src/components/GenericForm.vue:1413
+#: src/components/SearchableMultiSelect.vue:65
+#: src/components/SearchableSelect.vue:25
 msgid "-- Choisir --"
 msgstr "-- Choose --"
 
-#: src/components/GenericForm.vue:1417
+#: src/components/GenericForm.vue:1438
 msgid "Divergent (cliquez pour choisir)"
 msgstr "Differing (click to choose)"
 
-#: src/components/GenericForm.vue:1686
+#: src/components/GenericForm.vue:1713
 msgid "Onglet %{number}"
 msgstr "Tab %{number}"
 
-#: src/components/GenericForm.vue:1691
+#: src/components/GenericForm.vue:1718
 msgid "%{count} réglage actif"
 msgid_plural "%{count} réglages actifs"
 msgstr[0] "%{count} active setting"
 msgstr[1] "%{count} active settings"
 
-#: src/components/GenericForm.vue:1852
+#: src/components/GenericForm.vue:1879
 msgid "Le champ « %{label} » est obligatoire."
 msgstr "The “%{label}” field is required."
 
-#: src/components/GenericForm.vue:2248
+#: src/components/GenericForm.vue:2275
 msgid "Modification groupée"
 msgstr "Bulk edit"
 
@@ -704,79 +705,83 @@ msgstr "Add a row..."
 msgid "Aucune donnée à afficher."
 msgstr "No data to display."
 
-#: src/components/GenericList.vue:353
+#: src/components/GenericList.vue:338
+msgid "Moyenne"
+msgstr "Average"
+
+#: src/components/GenericList.vue:354
 msgid "%{count} éléments sur %{total}"
 msgstr "%{count} items of %{total}"
 
-#: src/components/GenericList.vue:353
+#: src/components/GenericList.vue:354
 msgid "%{count} élément sur %{total}"
 msgstr "%{count} item of %{total}"
 
-#: src/components/GenericList.vue:355
+#: src/components/GenericList.vue:356
 msgid "Afficher"
 msgstr "Show"
 
-#: src/components/GenericList.vue:362
+#: src/components/GenericList.vue:363
 msgid "Tout"
 msgstr "All"
 
-#: src/components/GenericList.vue:364
+#: src/components/GenericList.vue:365
 msgid "par page"
 msgstr "per page"
 
-#: src/components/GenericList.vue:369
+#: src/components/GenericList.vue:370
 msgid "Page %{page} sur %{total}"
 msgstr "Page %{page} of %{total}"
 
-#: src/components/GenericList.vue:375
+#: src/components/GenericList.vue:376
 msgid "Première page"
 msgstr "First page"
 
-#: src/components/GenericList.vue:383
+#: src/components/GenericList.vue:384
 msgid "Page précédente"
 msgstr "Previous page"
 
-#: src/components/GenericList.vue:391
+#: src/components/GenericList.vue:392
 msgid "Page suivante"
 msgstr "Next page"
 
-#: src/components/GenericList.vue:399
+#: src/components/GenericList.vue:400
 msgid "Dernière page"
 msgstr "Last page"
 
-#: src/components/GenericList.vue:421
+#: src/components/GenericList.vue:422
 msgid "Importer des données"
 msgstr "Import data"
 
-#: src/components/GenericList.vue:1533
+#: src/components/GenericList.vue:1555
 msgid "Importer / Exporter"
 msgstr "Import / Export"
 
-#: src/components/GenericList.vue:1535
+#: src/components/GenericList.vue:1557
 msgid "Importer"
 msgstr "Import"
 
-#: src/components/GenericList.vue:1543
+#: src/components/GenericList.vue:1565
 msgid "Exporter (Excel, .xlsx)"
 msgstr "Export (Excel, .xlsx)"
 
-#: src/components/GenericList.vue:1544
+#: src/components/GenericList.vue:1566
 msgid "Exporter (LibreOffice, .ods)"
 msgstr "Export (LibreOffice, .ods)"
 
-#: src/components/GenericList.vue:1545
+#: src/components/GenericList.vue:1567
 msgid "Exporter (CSV)"
 msgstr "Export (CSV)"
 
-#: src/components/GenericList.vue:1546
+#: src/components/GenericList.vue:1568
 msgid "Exporter en choisissant les colonnes…"
 msgstr "Export with chosen columns…"
 
-#: src/components/GenericList.vue:1549
+#: src/components/GenericList.vue:1571
 msgid "Exporter pour réimporter (Excel, .xlsx)"
 msgstr "Export for re-import (Excel, .xlsx)"
 
-#: src/components/GenericList.vue:1550
+#: src/components/GenericList.vue:1572
 msgid ""
 "Avec la colonne « id » et les relations par identifiant : modifiez le "
 "fichier, puis réimportez-le pour mettre à jour ces lignes."
@@ -784,130 +789,130 @@ msgstr ""
 "With the \"id\" column and relations by identifier: edit the file, then re-"
 "import it to update these rows."
 
-#: src/components/GenericList.vue:1555
+#: src/components/GenericList.vue:1577
 msgid "Importer…"
 msgstr "Import…"
 
-#: src/components/GenericList.vue:1603
+#: src/components/GenericList.vue:1625
 msgid "Imprimer uniquement les %{count} ligne(s) sélectionnée(s)"
 msgstr "Print only the %{count} selected row(s)"
 
-#: src/components/GenericList.vue:1604
+#: src/components/GenericList.vue:1626
 msgid "Imprimer toute la liste (aucune ligne sélectionnée)"
 msgstr "Print the whole list (no row selected)"
 
-#: src/components/GenericList.vue:1611
+#: src/components/GenericList.vue:1633
 msgid "Exporter uniquement les %{count} ligne(s) sélectionnée(s)"
 msgstr "Export only the %{count} selected row(s)"
 
-#: src/components/GenericList.vue:1612
+#: src/components/GenericList.vue:1634
 msgid "Exporter toute la liste affichée (aucune ligne sélectionnée)"
 msgstr "Export the whole displayed list (no row selected)"
 
-#: src/components/GenericList.vue:1620
+#: src/components/GenericList.vue:1642
 msgid "Dupliquer la ligne sélectionnée"
 msgid_plural "Dupliquer les %{count} lignes sélectionnées"
 msgstr[0] "Duplicate the selected row"
 msgstr[1] "Duplicate the %{count} selected rows"
 
-#: src/components/GenericList.vue:1628
+#: src/components/GenericList.vue:1650
 msgid "Supprimer la ligne sélectionnée"
 msgid_plural "Supprimer les %{count} lignes sélectionnées"
 msgstr[0] "Delete the selected row"
 msgstr[1] "Delete the %{count} selected rows"
 
-#: src/components/GenericList.vue:1684
+#: src/components/GenericList.vue:1706
 msgid "Impossible d'ouvrir l'assistant."
 msgstr "Could not open the wizard."
 
-#: src/components/GenericList.vue:1692 src/components/GenericList.vue:2753
+#: src/components/GenericList.vue:1714 src/components/GenericList.vue:2796
 #: src/components/GenericPivot.vue:366
 msgid "Échec de l'action."
 msgstr "Action failed."
 
-#: src/components/GenericList.vue:1720
+#: src/components/GenericList.vue:1742
 msgid ""
 "%{count} ligne(s) collée(s) : vérifiez la correspondance, testez, puis "
 "importez."
 msgstr "%{count} row(s) pasted: check the mapping, test, then import."
 
-#: src/components/GenericList.vue:1736 src/services/api.ts:785
+#: src/components/GenericList.vue:1758 src/services/api.ts:785
 msgid "Impossible d'ouvrir l'import."
 msgstr "Could not open the import."
 
-#: src/components/GenericList.vue:1751
+#: src/components/GenericList.vue:1773
 msgid "Aucune colonne à exporter."
 msgstr "No column to export."
 
-#: src/components/GenericList.vue:1788
+#: src/components/GenericList.vue:1810
 msgid "%{count} ligne(s) copiée(s) : collez-les dans un tableur."
 msgstr "%{count} row(s) copied: paste them into a spreadsheet."
 
-#: src/components/GenericList.vue:1790
+#: src/components/GenericList.vue:1812
 msgid "Le navigateur a refusé l'accès au presse-papiers."
 msgstr "The browser denied access to the clipboard."
 
-#: src/components/GenericList.vue:1814
+#: src/components/GenericList.vue:1836
 msgid "Échec de la suppression du filtre."
 msgstr "Failed to delete the filter."
 
-#: src/components/GenericList.vue:2037
+#: src/components/GenericList.vue:2064
 msgid "Janvier"
 msgstr "January"
 
-#: src/components/GenericList.vue:2037
+#: src/components/GenericList.vue:2064
 msgid "Février"
 msgstr "February"
 
-#: src/components/GenericList.vue:2037
+#: src/components/GenericList.vue:2064
 msgid "Mars"
 msgstr "March"
 
-#: src/components/GenericList.vue:2037
+#: src/components/GenericList.vue:2064
 msgid "Avril"
 msgstr "April"
 
-#: src/components/GenericList.vue:2037
+#: src/components/GenericList.vue:2064
 msgid "Mai"
 msgstr "May"
 
-#: src/components/GenericList.vue:2037
+#: src/components/GenericList.vue:2064
 msgid "Juin"
 msgstr "June"
 
-#: src/components/GenericList.vue:2037
+#: src/components/GenericList.vue:2064
 msgid "Juillet"
 msgstr "July"
 
-#: src/components/GenericList.vue:2037
+#: src/components/GenericList.vue:2064
 msgid "Août"
 msgstr "August"
 
-#: src/components/GenericList.vue:2037
+#: src/components/GenericList.vue:2064
 msgid "Septembre"
 msgstr "September"
 
-#: src/components/GenericList.vue:2037
+#: src/components/GenericList.vue:2064
 msgid "Octobre"
 msgstr "October"
 
-#: src/components/GenericList.vue:2037
+#: src/components/GenericList.vue:2064
 msgid "Novembre"
 msgstr "November"
 
-#: src/components/GenericList.vue:2037
+#: src/components/GenericList.vue:2064
 msgid "Décembre"
 msgstr "December"
 
-#: src/components/GenericList.vue:2044
+#: src/components/GenericList.vue:2071
 msgid "Semaine du %{date}"
 msgstr "Week of %{date}"
 
-#: src/components/GenericList.vue:2051
+#: src/components/GenericList.vue:2078
 msgid "%{year} - T%{quarter}"
 msgstr "%{year} - Q%{quarter}"
 
-#: src/components/GenericList.vue:2064
+#: src/components/GenericList.vue:2091
 msgid "Aucune valeur"
 msgstr "No value"
 
@@ -932,6 +937,7 @@ msgid "Application..."
 msgstr "Applying..."
 
 #: src/components/GenericListCustomFilterModal.vue:48
+#: src/components/widgets/RichTextField.vue:63
 msgid "Appliquer"
 msgstr "Apply"
 
@@ -1062,7 +1068,7 @@ msgid "Modifier"
 msgstr "Edit"
 
 #: src/components/GenericListFilterPicker.vue:51
-#: src/components/SearchableSelect.vue:63
+#: src/components/SearchableSelect.vue:71
 #: src/components/widgets/BinaryFileField.vue:178
 #: src/components/widgets/SecretField.vue:43
 msgid "Effacer"
@@ -1126,12 +1132,12 @@ msgstr "Create…"
 msgid "Ajouter (%{n})"
 msgstr "Add (%{n})"
 
-#: src/components/GenericListModal.vue:216
-#: src/components/GenericListModal.vue:226 src/pages/AdminConsole.vue:29
+#: src/components/GenericListModal.vue:218
+#: src/components/GenericListModal.vue:228 src/pages/AdminConsole.vue:29
 msgid "Nom"
 msgstr "Name"
 
-#: src/components/GenericListModal.vue:389
+#: src/components/GenericListModal.vue:398
 msgid "Échec de la suppression."
 msgstr "Failed to delete."
 
@@ -1148,22 +1154,31 @@ msgid "Déplier « %{name} »"
 msgstr "Expand “%{name}”"
 
 #: src/components/GenericListRow.vue:208
+msgid "%{field} de « %{name} »"
+msgstr "%{field} of “%{name}”"
+
+#: src/components/GenericListRow.vue:208
+#: src/components/widgets/ImageField.vue:35
+msgid "Aucune photo"
+msgstr "No photo"
+
+#: src/components/GenericListRow.vue:218
 msgid "Fichier"
 msgstr "File"
 
-#: src/components/GenericListRow.vue:231
+#: src/components/GenericListRow.vue:261
 msgid "%{action} « %{name} »"
 msgstr "%{action} “%{name}”"
 
-#: src/components/GenericListRow.vue:244
+#: src/components/GenericListRow.vue:274
 msgid "Annuler l'ajout"
 msgstr "Cancel the addition"
 
-#: src/components/GenericListRow.vue:245
+#: src/components/GenericListRow.vue:275
 msgid "Annuler l'ajout de cette ligne"
 msgstr "Cancel the addition of this row"
 
-#: src/components/GenericListRow.vue:255
+#: src/components/GenericListRow.vue:285
 msgid "Supprimer « %{name} »"
 msgstr "Delete “%{name}”"
 
@@ -1393,60 +1408,60 @@ msgid "Confirmer l'enregistrement"
 msgstr "Confirm save"
 
 #: src/components/SearchableMultiSelect.vue:16
-#: src/components/SearchableSelect.vue:16
+#: src/components/SearchableSelect.vue:24
 msgid "Valeur hors de la liste proposée"
 msgstr "Value not in the offered list"
 
-#: src/components/SearchableMultiSelect.vue:23
-#: src/components/SearchableSelect.vue:46
-#: src/components/SearchableSelect.vue:80
+#: src/components/SearchableMultiSelect.vue:25
+#: src/components/SearchableSelect.vue:54
+#: src/components/SearchableSelect.vue:88
 msgid "Ouvrir « %{name} »"
 msgstr "Open “%{name}”"
 
-#: src/components/SearchableMultiSelect.vue:35
+#: src/components/SearchableMultiSelect.vue:37
 msgid "Mode pour « %{name} »"
 msgstr "Mode for “%{name}”"
 
-#: src/components/SearchableMultiSelect.vue:52
+#: src/components/SearchableMultiSelect.vue:54
 #: src/components/widgets/Many2ManyOrderedList.vue:57
 msgid "Retirer « %{name} »"
 msgstr "Remove “%{name}”"
 
-#: src/components/SearchableMultiSelect.vue:86
-#: src/components/SearchableSelect.vue:50
+#: src/components/SearchableMultiSelect.vue:88
+#: src/components/SearchableSelect.vue:58
 msgid "Aucun"
 msgstr "None"
 
-#: src/components/SearchableMultiSelect.vue:97
-#: src/components/SearchableSelect.vue:91
+#: src/components/SearchableMultiSelect.vue:99
+#: src/components/SearchableSelect.vue:99
 msgid "Aucun résultat trouvé"
 msgstr "No results found"
 
-#: src/components/SearchableMultiSelect.vue:144
-#: src/components/SearchableSelect.vue:138
+#: src/components/SearchableMultiSelect.vue:147
+#: src/components/SearchableSelect.vue:147
 msgid "Rechercher : %{label}"
 msgstr "Search: %{label}"
 
-#: src/components/SearchableMultiSelect.vue:386
-#: src/components/SearchableSelect.vue:360
+#: src/components/SearchableMultiSelect.vue:394
+#: src/components/SearchableSelect.vue:377
 msgid "Rechercher plus…"
 msgstr "Search more…"
 
-#: src/components/SearchableMultiSelect.vue:387
-#: src/components/SearchableSelect.vue:362
+#: src/components/SearchableMultiSelect.vue:395
+#: src/components/SearchableSelect.vue:379
 msgid "Créer « %{name} »"
 msgstr "Create “%{name}”"
 
-#: src/components/SearchableMultiSelect.vue:388
-#: src/components/SearchableSelect.vue:363
+#: src/components/SearchableMultiSelect.vue:396
+#: src/components/SearchableSelect.vue:380
 msgid "Créer et modifier…"
 msgstr "Create and edit…"
 
-#: src/components/SearchableSelect.vue:64
+#: src/components/SearchableSelect.vue:72
 msgid "Effacer la valeur"
 msgstr "Clear value"
 
-#: src/components/SearchableSelect.vue:79
+#: src/components/SearchableSelect.vue:87
 msgid "Ouvrir la fiche"
 msgstr "Open record"
 
@@ -1723,10 +1738,6 @@ msgstr "Error while running the step."
 msgid "Agrandir la photo"
 msgstr "Enlarge photo"
 
-#: src/components/widgets/ImageField.vue:35
-msgid "Aucune photo"
-msgstr "No photo"
-
 #: src/components/widgets/ImageField.vue:44
 #: src/components/widgets/WebcamCaptureModal.vue:4
 msgid "Prendre une photo"
@@ -1756,8 +1767,12 @@ msgstr "Photo removed."
 msgid "Enregistrez d'abord la fiche."
 msgstr "Save the record first."
 
+#: src/components/widgets/Many2ManyCheckboxes.vue:24
+msgid "Aucun choix possible."
+msgstr "No choice available."
+
 #: src/components/widgets/Many2ManyOrderedList.vue:10
-#: src/components/widgets/OwnedRelationField.vue:379
+#: src/components/widgets/OwnedRelationField.vue:394
 msgid "Ordre"
 msgstr "Order"
 
@@ -1788,11 +1803,11 @@ msgstr "Add an item…"
 msgid "Élément à ajouter"
 msgstr "Item to add"
 
-#: src/components/widgets/Many2ManyOrderedList.vue:178
+#: src/components/widgets/Many2ManyOrderedList.vue:179
 msgid "Élément"
 msgstr "Item"
 
-#: src/components/widgets/Many2ManyOrderedList.vue:313
+#: src/components/widgets/Many2ManyOrderedList.vue:323
 msgid "« %{name} » retiré."
 msgstr "“%{name}” removed."
 
@@ -1801,7 +1816,7 @@ msgstr "“%{name}” removed."
 msgid "Consulter"
 msgstr "View"
 
-#: src/components/widgets/OwnedRelationField.vue:466
+#: src/components/widgets/OwnedRelationField.vue:491
 msgid "Nouveau"
 msgstr "New"
 
@@ -1818,6 +1833,52 @@ msgstr "View: %{summary}"
 #: src/components/widgets/RelationBrowserField.vue:114
 msgid "Gérer : %{summary}"
 msgstr "Manage: %{summary}"
+
+#: src/components/widgets/RichTextField.vue:18
+msgid "Mise en forme"
+msgstr "Formatting"
+
+#: src/components/widgets/RichTextField.vue:45
+#: src/components/widgets/RichTextField.vue:189
+msgid "Lien"
+msgstr "Link"
+
+#: src/components/widgets/RichTextField.vue:46
+msgid "Adresse"
+msgstr "Address"
+
+#: src/components/widgets/RichTextField.vue:61
+msgid "Retirer le lien"
+msgstr "Remove link"
+
+#: src/components/widgets/RichTextField.vue:184
+msgid "Gras"
+msgstr "Bold"
+
+#: src/components/widgets/RichTextField.vue:185
+msgid "Italique"
+msgstr "Italic"
+
+#: src/components/widgets/RichTextField.vue:186
+msgid "Souligné"
+msgstr "Underline"
+
+#: src/components/widgets/RichTextField.vue:187
+msgid "Liste à puces"
+msgstr "Bulleted list"
+
+#: src/components/widgets/RichTextField.vue:188
+msgid "Liste numérotée"
+msgstr "Numbered list"
+
+#: src/components/widgets/RichTextField.vue:190
+msgid "Effacer la mise en forme"
+msgstr "Clear formatting"
+
+#: src/components/widgets/RichTextField.vue:232
+msgid ""
+"Adresse refusée : seules les adresses https, http et mailto sont acceptées."
+msgstr "Address refused: only https, http and mailto addresses are accepted."
 
 #: src/components/widgets/SecretField.vue:28
 #: src/components/widgets/SecretField.vue:30
@@ -2728,15 +2789,3 @@ msgstr "Unknown staff member"
 
 #~ msgid "Jaune"
 #~ msgstr "Yellow"
-
-#: src/components/widgets/Many2ManyCheckboxes.vue
-msgid "Aucun choix possible."
-msgstr "No choice available."
-
-#: src/components/GenericList.vue
-msgid "Moyenne"
-msgstr "Average"
-
-#: src/components/GenericListRow.vue
-msgid "%{field} de « %{name} »"
-msgstr "%{field} of “%{name}”"

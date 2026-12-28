@@ -1,6 +1,6 @@
 # Texte mis en forme : un éditeur pour les commentaires et les notes — proposition
 
-*Statut : **proposition du 28 décembre 2026, décidée le 29 décembre** (voir la mise à jour ci-dessous), à implémenter. Elle fait suite au texte long sur
+*Statut : **proposition du 28 décembre 2026, décidée et livrée le 29 décembre** (voir les mises à jour ci-dessous). Elle fait suite au texte long sur
 plusieurs lignes, livré le même jour (`architecture.md`, « Texte long » ; commit `4f60712`) : une
 colonne `Text` se saisit dans une zone sur plusieurs lignes, en fiche comme en liste, mais sans
 aucune mise en forme. Les maquettes sont dans [texte_mis_en_forme/](texte_mis_en_forme/) :
@@ -17,6 +17,15 @@ pour le moment** (§ 7). Le 29 décembre : **jeu de formats de base seul** (§ 2
 surlignage et couleurs plus tard). Bibliothèque : **TipTap**
 (§ 3, « Bibliothèque ») ; elle permettra aussi les champs de fusion des futurs modèles de
 publipostage (§ 6).*
+
+*Mise à jour du 29 décembre — **livrée** (lots 0 à 3) : type de colonne `RichText`
+(`core/richtext.py`, nettoyage nh3 à chaque écriture), publié `ui_type: "richtext"` ; éditeur
+`widgets/RichTextField.vue` (TipTap, barre fixe, chargé à la demande) ; texte brut en liste, à
+l'export et pour l'assistant IA ; recherche avec le terme échappé ; migrations timetable_base 1.11.0
+(commentaire, mémo) et base_school 1.10.0 (notes). Écart avec le § 4 : la lecture seule n'utilise
+pas DOMPurify mais une reconstruction par liste blanche (`utils/richText.ts`), suffisante pour neuf
+balises et sans dépendance. Détail : `architecture.md`, « Texte mis en forme » ; fonctionnel :
+`spec.md` FR-024.*
 
 | Maquette | Contenu |
 |---|---|

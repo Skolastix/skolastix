@@ -1324,10 +1324,53 @@ formulaire et toute étape d'assistant. Testées dans `GenericForm.foldableGroup
   convenait pas : il retire les retours à la ligne de sa valeur, et les aurait perdus au premier
   enregistrement depuis la liste. Une colonne courte qui devient longue sur une base existante :
   `core/modules/schema.py::widen_to_text` (`ALTER COLUMN … TYPE TEXT` sur PostgreSQL ; rien à faire
-  sur SQLite, qui ne fait pas respecter la longueur d'un `VARCHAR`). Pas encore de texte mis en
-  forme (champ `Html` d'Odoo, avec barre d'outils). Tests : `test_multiline_text_fields.py`,
+  sur SQLite, qui ne fait pas respecter la longueur d'un `VARCHAR`). Pour une saisie mise en forme,
+  voir le point suivant. Tests : `test_multiline_text_fields.py`,
   `test_modules_upgrade.py::TestWidenToText`, `GenericForm.multiline.test.ts`,
   `InlineTextArea.test.ts`.
+- **Texte mis en forme** (2026-12-29 ; décisions : `proposition_texte_mis_en_forme.md`) : un **type
+  de colonne** `RichText` (`core/richtext.py`, `TypeDecorator` sur `Text`), comme le champ `Html`
+  d'Odoo. Il stocke du **HTML nettoyé**, limité au jeu de formats (`ALLOWED_TAGS` : `p`, `br`,
+  `strong`, `em`, `u`, `ul`, `ol`, `li`, `a`) ; liens `https`, `http`, `mailto` seulement, avec
+  `target="_blank"` et `rel="noopener noreferrer nofollow"` imposés.
+  - **Nettoyage à chaque écriture** : `RichText.process_bind_param` appelle `sanitize_richtext`
+    (bibliothèque nh3, liaison Python de la bibliothèque Rust ammonia), donc pour toute écriture par
+    l'ORM ou par SQLAlchemy Core, quelle qu'en soit l'origine (fiche, import, API, code). Un texte
+    sans balise est échappé et mis en paragraphes (`plain_to_html`, retours à la ligne gardés) ;
+    `<b>` et `<i>` deviennent `<strong>` et `<em>` ; les paragraphes vides en tête et en fin sont
+    retirés ; une valeur vide devient NULL. Un SQL écrit à la main ne passe pas par le type : les
+    données de démonstration appellent `sanitize_richtext` elles-mêmes (`init_demo.py`).
+  - **Comparaisons** : `coerce_compared_value` rend un `Text` ordinaire, sans quoi le terme d'un
+    `ilike` serait lui-même nettoyé et mis en paragraphe. La recherche « contient » d'un domaine
+    échappe le terme comme le texte stocké (`access_control.py`, `escape_search_term` : « A & B »
+    trouve `A &amp; B`) ; limite connue : un mot coupé par une mise en forme n'est pas trouvé entier.
+  - **Schéma** : publié `ui_type: "richtext"` (`generic.py`). `type: "html"` garde son sens : un
+    contenu produit par le serveur, en lecture seule (`core/html_text.py`).
+  - **Texte brut** (`html_to_text`, et `richTextToPlain` côté navigateur, même règle) : un paragraphe
+    par ligne, « - » ou « 1. » devant un élément de liste, l'adresse d'un lien entre parenthèses.
+    Utilisé par l'export (`data_exchange/export.py` ; l'export compatible import garde la valeur
+    stockée), la cellule de liste (`GenericListRow`, en lecture seule : un texte mis en forme ne se
+    modifie pas dans une liste), le texte d'affichage de la liste (`getDisplayValue`) et l'assistant
+    IA (`llm_base/tools/generic.ts`, champ marqué `richText`).
+  - **Fiche** : `widgets/RichTextField.vue`, chargé à la demande (`defineAsyncComponent` dans
+    `GenericForm`). Éditeur TipTap (sur ProseMirror, licence MIT) : `StarterKit` sans titre,
+    citation, code, barré, trait ni paragraphe final automatique ; le schéma de l'éditeur retire déjà
+    au collage ce qui sort du jeu. Barre fixe (`role="toolbar"`, `aria-controls` vers la zone,
+    boutons nommés avec `aria-pressed`, une seule tabulation et les flèches pour passer d'un bouton à
+    l'autre) ; zone `role="textbox"` `aria-multiline`, reliée au libellé par `aria-labelledby` (contrat
+    `inputId` / `labelId` / `describedBy` des widgets) ; fenêtre de lien sous la zone (Ctrl+K,
+    adresse sans protocole complétée en `https://`, autre protocole refusé avec un message). En lecture
+    seule : le HTML nettoyé une seconde fois dans le navigateur (`utils/richText.ts::sanitizeRichText`,
+    reconstruction par liste blanche dans un document inerte, sans bibliothèque).
+  - **Déclarer un champ** : `mapped_column(RichText, nullable=True, info={"label": …})`. Pour une
+    colonne existante, une migration appelle `migrate_column_to_richtext(connection, table, colonne)`
+    (élargit la colonne, convertit chaque valeur ; un second passage ne change rien). Première vague :
+    `StudentCourseAdjustment.comment` et `Course.memo` (timetable_base 1.11.0),
+    `StudentAccompanimentProject.notes` (base_school 1.10.0).
+  - **Plus tard** : titres, surlignage, couleurs de la charte (une ligne de `ALLOWED_TAGS` et une
+    extension de l'éditeur, sans reprise des données) ; champs de fusion des modèles de publipostage
+    (nœud atomique de l'éditeur, proposition § 6).
+  - Tests : `test_richtext.py`, `utils/richText.test.ts`, `widgets/RichTextField.test.ts`.
 - **Case en ligne** : `"labelInline": true` sur un booléen met la case **avant** son libellé, sur
   toute la largeur, et son aide **en clair** dessous plutôt que derrière « ? ». Pour une case qui est
   une décision à lire, pas un réglage parmi d'autres. Même contrat d'accessibilité (label for/id,
@@ -9110,7 +9153,9 @@ au seul survol.
     `showFilterWidget` à `false`). Colonnes : `widgetParams.columns` (ordre, libellés ; une colonne
     absente du schéma de création reste en lecture), `"optional": "hide"` pour une colonne masquée
     au départ mais proposée dans le choix des colonnes ; à défaut, `listConfig.columns` (celui de la
-    fenêtre) ou tous les champs de la ressource enfant ;
+    fenêtre) ou tous les champs de la ressource enfant — ses relations multiples (one2many,
+    many2many) alors en `optional: "hide"` : éditées dans la cellule, elles déroulaient toute leur
+    liste et rendaient chaque ligne haute de centaines de pixels ;
   - **`one2many_tags`** : étiquettes et crayon ouvrant la liste en fenêtre, pour les petites
     relations empilées (volumes horaires annexes d'un enseignant).
 

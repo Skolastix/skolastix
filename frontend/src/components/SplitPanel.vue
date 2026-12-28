@@ -204,7 +204,7 @@ function startDrag(event: MouseEvent, index: number) {
   flex-shrink: 0;
   margin: 0;
   padding: var(--spacing-sm) var(--spacing-md) 0;
-  font-size: var(--font-size-md, 0.95rem);
+  font-size: var(--text-md);
   font-weight: 600;
   color: var(--color-text);
 }

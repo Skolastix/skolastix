@@ -184,6 +184,14 @@ exemple : les cours dont un enseignant a pour prénom « Jean »).
 La croix et la coche n'apparaissent que lorsque vous avez modifié quelque chose (ou lorsque vous
 créez un élément) : leur apparition signale une saisie pas encore enregistrée.
 
+**Commentaires et notes mis en forme** : le commentaire d'un aménagement, le mémo d'un cours et les
+notes d'un projet d'accompagnement ont une barre au-dessus de leur zone de saisie : **gras**,
+*italique*, souligné, liste à puces, liste numérotée, lien, et « effacer la mise en forme ». Les
+raccourcis habituels marchent (Ctrl+B, Ctrl+I, Ctrl+U, Ctrl+K pour un lien), et taper « - » ou
+« 1. » puis une espace en début de ligne commence une liste. Un texte collé depuis un traitement de
+texte garde ces formats, mais perd sa police, sa taille et ses couleurs. Dans une liste et dans un
+export, ces champs apparaissent en texte simple ; ils se modifient dans la fiche.
+
 **Supprimer plusieurs éléments d'un coup** : sélectionnez les lignes (cases à cocher, ou
 Ctrl+clic, Maj+clic pour une plage), puis choisissez **Actions › Supprimer les N lignes
 sélectionnées**, en rouge en bas du menu de la barre de la liste — ou, dans la fiche d'édition groupée qui s'affiche à droite, sur

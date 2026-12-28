@@ -476,6 +476,7 @@ import { resolveWidget } from './widgets/registry';
 import { formatDuration, formatNumber } from '../utils/format';
 import { evaluateDomain, isFieldFilterableInDomain, type DomainNode } from '../utils/domain';
 import { rowDecorationClasses, sortByOrder } from '../utils/fieldExpressions';
+import { richTextToPlain } from '../utils/richText';
 import { buildDomainContext, type ResolveResourceFields } from '../utils/domainContext';
 import * as api from '../services/api';
 import { getAppHost } from '../modules/registry';
@@ -495,7 +496,7 @@ interface ColumnDef {
 interface FormField {
   key: string;
   label: string;
-  type: 'text' | 'number' | 'boolean' | 'date' | 'select' | 'color' | 'duration' | 'multiselect' | 'json' | 'binary';
+  type: 'text' | 'number' | 'boolean' | 'date' | 'select' | 'color' | 'duration' | 'multiselect' | 'richtext' | 'json' | 'binary';
   required?: boolean;
   readOnly?: boolean;
   readOnlyExpr?: string;
@@ -1048,6 +1049,8 @@ function getDisplayValue(item: any, key: string): string {
     const option = fieldDef.options.find(o => String(o.value) === String(val));
     if (option) return option.label;
   }
+  // Texte mis en forme : son texte brut (copie, tri, filtre local), jamais ses balises.
+  if (fieldDef?.type === 'richtext') return richTextToPlain(String(val));
   return String(val);
 }
 

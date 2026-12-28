@@ -17,6 +17,7 @@ lien), `ilike`/`like` cherchent dans les colonnes de nom du modèle lié (`_rec_
 import json
 from sqlalchemy import Boolean, and_, cast, inspect, not_, null, or_, true
 from backend.app.core.i18n import _
+from backend.app.core.richtext import RichText, escape_search_term
 
 
 def system_user(user):
@@ -200,6 +201,9 @@ def _compile_path(model, parts: list, op: str, value, user=None):
             raise ValueError(_("« {value} » n'existe pas sur {name} (chemin de domaine invalide).", value=parts[0], name=model.__name__))
         if op == "any":
             raise ValueError(_("L'opérateur « any » s'applique à une relation, pas à « {field} ».", field=parts[0]))
+        if op in ("like", "ilike") and isinstance(value, str) and isinstance(getattr(column, "type", None), RichText):
+            # Texte mis en forme : le terme est échappé comme le texte stocké (« A & B » → « A &amp; B »).
+            value = escape_search_term(value)
         return _OPERATORS[op](column, value)
 
     head, *rest = parts

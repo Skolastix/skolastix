@@ -217,6 +217,15 @@
           :title="item[col.key]?.filename || ''"
         ><template v-if="item[col.key]?.data_base64"><BaseIcon name="paperclip" /> {{ $gettext('Fichier') }}</template><template v-else>—</template></span>
 
+        <!-- Texte mis en forme (colonne RichText) : son texte brut sur une ligne, entier au survol ;
+             jamais modifié dans la liste — la mise en forme se fait dans la fiche. -->
+        <InlineTextArea
+          v-else-if="ctx.getFieldDef(col.key)?.type === 'richtext'"
+          :modelValue="richTextToPlain(ctx.rowSource(item)[col.key])"
+          disabled
+          :ariaLabel="col.label"
+        />
+
         <!-- Texte long (colonne `Text`, champ multiline) : zone d'une ligne au repos, agrandie en
              saisie (InlineTextArea.vue) — un input texte retirerait ses retours à la ligne. -->
         <InlineTextArea
@@ -305,6 +314,7 @@ import BaseCheckbox from './BaseCheckbox.vue';
 import JsonSummaryField from './JsonSummaryField.vue';
 import RecordAvatar from './RecordAvatar.vue';
 import InlineTextArea from './InlineTextArea.vue';
+import { richTextToPlain } from '../utils/richText';
 import { GENERIC_LIST_ROW_CONTEXT } from './genericListRowContext';
 import { isDraftRecord } from '../utils/draftRecords';
 import { $gettext, $ngettext } from '../i18n';
