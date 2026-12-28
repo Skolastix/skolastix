@@ -1017,11 +1017,11 @@ réinitialisation, ce qui marche mais ralentit le redémarrage).
    PY
    ```
 
-3. **Assistant** (facultatif) : connecté avec votre compte administrateur, dans *Paramètres › Config
-   globale*, rubrique **[Assistant]**, saisir l'adresse du fournisseur (d'abord, car la changer
+3. **Assistant** (facultatif) : connecté avec votre compte administrateur, dans *Paramètres ›
+   Réglages*, rubrique **Assistant IA**, saisir l'adresse du fournisseur (d'abord, car la changer
    efface la clé), puis la clé et le modèle. Pour OpenRouter : adresse
    `https://openrouter.ai/api/v1`, un modèle bon marché qui sait appeler des outils. Ajustez au besoin
-   `LLM_DAILY_TOKEN_QUOTA` : il vaut pour le compte public, donc pour **tous** les visiteurs
+   « Jetons par compte et par jour » (`LLM_DAILY_TOKEN_QUOTA`) : il vaut pour le compte public, donc pour **tous** les visiteurs
    ensemble. Dans le tableau de bord d'OpenRouter, fixez un **plafond de crédit** sur la clé (le vrai
    garde-fou contre une facture), et n'autorisez que des fournisseurs qui n'entraînent pas leurs
    modèles sur les requêtes.

@@ -16,7 +16,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from backend.app.core.i18n import _, N_
 from backend.app.core.models.base import Base, constrains, exposed
-from backend.app.core.models.system_setting import SystemSetting, declare_setting
+from backend.app.core.models.system_setting import SystemSetting, declare_setting, declare_setting_section
 from backend.app.modules.timetable_base.models.time_utils import day_of_week_label
 
 
@@ -42,13 +42,17 @@ EVALUATION_MODE_OPTIONS = [
 # Commun à la demi-pension (BR-006) et aux sites distants (BR-007), qui posent la même question
 # (les élèves sont-ils répartis dans les groupes ?) : nommé CLASS_EVALUATION_MODE jusqu'à la
 # version 1.9.0 de timetable_base (migration v1_9_0).
+SETTINGS_SECTION_HALF_BOARD_SITES = declare_setting_section("half_board_sites", N_("Demi-pension et sites"), sequence=50)
 CLASS_EVALUATION_MODE = declare_setting(
     "CLASS_EVALUATION_MODE", N_("Mode d'évaluation des classes"),
     required=True, value_type="select", options=EVALUATION_MODE_OPTIONS, after=["PUBLIC_DISPLAY_HOURS_BY_SEQUENCE"],
+    section=SETTINGS_SECTION_HALF_BOARD_SITES, default=EVALUATION_MODE_AUTO,
+    help=N_("Pour la demi-pension et les sites distants : raisonner sur la classe entière, ou sur les élèves de chaque groupe. Automatique : décidé établissement par établissement."),
 )
 HALF_BOARD_BALANCE = declare_setting(
-    "HALF_BOARD_BALANCE", N_("[Demi-pension] : équilibrer automatiquement les services"),
+    "HALF_BOARD_BALANCE", N_("Équilibrer automatiquement les services"),
     required=True, value_type="boolean", after="CLASS_EVALUATION_MODE",
+    section=SETTINGS_SECTION_HALF_BOARD_SITES, default="true",
 )
 # Valeurs d'une base neuve (hooks.py) et de la migration 1.8.0 ; aussi le repli d'une lecture sans ligne.
 HALF_BOARD_SETTING_DEFAULTS = [(CLASS_EVALUATION_MODE, EVALUATION_MODE_AUTO), (HALF_BOARD_BALANCE, "true")]

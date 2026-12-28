@@ -112,6 +112,15 @@
           />
         </div>
 
+        <!-- 4 bis. Fiche d'un enregistrement unique, sans liste (ex. la page de réglages). -->
+        <div v-else-if="panel.component === 'SingleRecordForm'" class="panel-content-wrapper inline-form-panel">
+          <SingleRecordForm
+            :panel="panel"
+            :fields="getFormFieldsConfig(panel.resourceKey, panel)"
+            :formConfig="accessAwareFormConfig(panel)"
+          />
+        </div>
+
         <!-- 5. Panneau fourni par un module frontend (voir modules/registry.ts) : tout composant
              que ce fichier ne connaît pas est cherché dans le registre des modules. -->
         <ModulePanel v-else :panel="panel" />
@@ -254,6 +263,7 @@ const GenericForm = defineAsyncComponent(() => import('./components/GenericForm.
 const PeriodTransitionManager = defineAsyncComponent(() => import('./components/PeriodTransitionManager.vue'));
 const GenericPivot = defineAsyncComponent(() => import('./components/GenericPivot.vue'));
 const GenericDashboard = defineAsyncComponent(() => import('./components/GenericDashboard.vue'));
+const SingleRecordForm = defineAsyncComponent(() => import('./components/SingleRecordForm.vue'));
 const ImpactConfirmDialog = defineAsyncComponent(() => import('./components/ImpactConfirmDialog.vue'));
 const ConfirmModal = defineAsyncComponent(() => import('./components/ConfirmModal.vue'));
 
@@ -1859,6 +1869,11 @@ function getFormFieldsConfig(resourceKey?: string, panel?: any) {
           help: prop.help,
           widget: prop.widget,
           widgetParams: prop.widgetParams,
+          // Unité d'un nombre (GenericForm, `unitLabel` / `unitFactor`) et groupe de la fiche
+          // générée par SingleRecordForm (`formGroup`, ex. rubrique de la page de réglages).
+          unitLabel: prop.unitLabel,
+          unitFactor: prop.unitFactor,
+          formGroup: prop.formGroup,
           // false uniquement si déclaré explicitement (info={"sortable": False} côté backend) —
           // même convention que nullable ci-dessus, triable par défaut.
           sortable: prop.sortable !== false,

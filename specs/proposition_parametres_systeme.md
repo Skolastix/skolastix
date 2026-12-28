@@ -1,6 +1,6 @@
 # Paramètres système : un écran de réglages au lieu d'une table clé/valeur — proposition
 
-*Statut : **proposition du 28 décembre 2026, non décidée**. Elle porte sur l'écran **Paramètres ›
+*Statut : **proposition du 28 décembre 2026 ; E livrée le même jour** (voir la mise à jour ci-dessous). Elle porte sur l'écran **Paramètres ›
 Config globale** (`system_settings_setting`, `base_school/ui.json`) et sur le mécanisme du socle
 qui l'alimente : `core/models/system_setting.py` (`declare_setting`, `SystemSetting`) et le widget
 `SystemSettingValueField.vue`. Mécanisme actuel : `architecture.md` § 28.I. Les maquettes avant/après
@@ -8,6 +8,18 @@ sont dans [parametres_systeme/](parametres_systeme/) : `maquettes.html` et les i
 qu'on recapture avec `node specs/parametres_systeme/capture.mjs`. Les « avant » sont des **captures
 de l'écran réel** (images `reel-*`, base de démonstration, 1280 × 800) ; les « après » sont dessinés
 à la même échelle. Le texte prime sur le dessin.*
+
+*Mise à jour du 28 décembre — **proposition E décidée et livrée**, directement (sans passer par la
+liste améliorée A + B + C) : page **Paramètres › Réglages** en formulaire, rubriques déclarées
+(`declare_setting_section`), aide, valeur par défaut, unité et bornes déclarées, types heure et
+JSON, sommaire des rubriques et badge « Modifié » (options génériques de `GenericForm`), panneau
+générique `SingleRecordForm`, widget générique `secret`. Décision de l'utilisateur :
+`SystemSettingValueField` est **supprimé**, et la liste brute avec lui (pas de liste gardée pour
+l'administrateur). Détail technique : `architecture.md` § 28.I ; fonctionnel : `spec.md` § 0quater.
+Non faits : la création des lignes manquantes à la mise à niveau (lot 2 : la valeur par défaut est
+seulement lue quand la ligne manque, et écrite au premier enregistrement), le lien vers l'assistant
+« Grille horaire » à côté de la durée du créneau (l'aide le dit), et les réglages d'administration à
+part (proposition F, question ouverte n° 3).*
 
 | Maquette | Proposition |
 |---|---|

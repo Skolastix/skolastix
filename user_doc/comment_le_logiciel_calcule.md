@@ -90,8 +90,8 @@ pour son effectif prévisionnel (externes compris, par prudence) ; en mode « pa
 comptent les demi-pensionnaires et internes qui déjeunent ce jour-là. Un groupe d'élèves qui n'a
 aucun service libre n'entre pas dans ce calcul : la règle précédente le pénalise déjà.
 
-**L'équilibrage des services.** Avec le paramètre « [Demi-pension] : équilibrer automatiquement les
-services » (coché par défaut), le logiciel préfère aussi, chaque jour, des services également
+**L'équilibrage des services.** Avec le réglage « Équilibrer automatiquement les services »
+(Paramètres › Réglages, coché par défaut), le logiciel préfère aussi, chaque jour, des services également
 fréquentés. Il calcule la répartition la plus égale que permettent les horaires de chacun, et la
 compare à celle qu'on obtiendrait si tout le monde était libre à tous les services : chaque élève
 d'écart coûte 2 points, au niveau des trous. Ce n'est donc qu'une préférence : avec trois classes de

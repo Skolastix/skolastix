@@ -542,15 +542,21 @@
           {
             "id": "system_settings_setting",
             "icon": "cog",
-            "title": "Config globale",
+            "title": "Réglages",
             "panels": [
               {
-                "id": "system_settings_list",
-                "component": "GenericList",
-                "resourceKey": "system_settings",
+                "id": "system_settings_form",
+                "component": "SingleRecordForm",
+                "resourceKey": "system_settings_form",
+                "recordId": 1,
                 "width": "100%",
-                "listConfig": {
-                  "allowMultiSelect": false
+                "invalidates": [
+                  "system_settings"
+                ],
+                "formConfig": {
+                  "editableForm": true,
+                  "outline": true,
+                  "showModifiedBadges": true
                 }
               }
             ]

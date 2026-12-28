@@ -52,6 +52,8 @@ def test_rights_are_admin_rights_minus_administration():
 
     assert CLOSED.isdisjoint(by_model)
     assert by_model["system_settings"].perms == frozenset({"read"})
+    # Page de réglages (system_setting.py::SystemSettingsForm) : mêmes droits que la table.
+    assert by_model["system_settings_form"].perms == frozenset({"read"})
     business = admin_models - CORE_TABLES
     assert business and all(by_model[m].perms == frozenset(PERMS) and by_model[m].domain is None for m in business)
     gestionnaire = next(g for g in groups if g.name == GESTIONNAIRE)

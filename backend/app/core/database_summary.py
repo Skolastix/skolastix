@@ -20,11 +20,13 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backend.app.core.i18n import N_
-from backend.app.core.models.system_setting import declare_setting
+from backend.app.core.models.system_setting import declare_setting, declare_setting_section
 
 logger = logging.getLogger(__name__)
 
-DATABASE_LABEL = declare_setting("DATABASE_LABEL", N_("Nom de la base (console d'administration)"), read_only=True)
+SETTINGS_SECTION_ADMINISTRATION = declare_setting_section("administration", N_("Administration"), sequence=100)
+DATABASE_LABEL = declare_setting("DATABASE_LABEL", N_("Nom de la base"), read_only=True, section=SETTINGS_SECTION_ADMINISTRATION,
+                                 help=N_("Se modifie depuis la console d'administration."))
 DATABASE_LABEL_MAX_LENGTH = 80
 
 SummaryProvider = Callable[[Session, dict], None]

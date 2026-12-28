@@ -436,6 +436,16 @@ export async function fetchAllGenericItems(
   return { total, items };
 }
 
+/** Un enregistrement par son id (GET /api/generic/{ressource}/{id}), ex. la page de réglages. */
+export async function fetchGenericItem(resourceName: string, id: number): Promise<any> {
+  const response = await apiFetch(`/api/generic/${resourceName}/${id}`);
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData?.detail || $gettext('Impossible de charger la ressource %{name}', { name: resourceName }));
+  }
+  return response.json();
+}
+
 export async function createGenericItem(resourceName: string, payload: any): Promise<any> {
   const response = await apiFetch(`/api/generic/${resourceName}`, {
     method: 'POST',

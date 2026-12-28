@@ -28,6 +28,8 @@
     { "group": "Gestionnaire", "model": "ir_model_access", "perms": "", "reason": "Configuration des droits." },
     { "group": "Gestionnaire", "model": "password_reset_tokens", "perms": "", "reason": "Jetons de réinitialisation de mot de passe." },
     { "group": "Gestionnaire", "model": "system_settings", "perms": "r",
-      "reason": "Paramètres de l'instance, dont ceux de l'assistant (adresse, clé, quota) : lecture seule." }
+      "reason": "Paramètres de l'instance, dont ceux de l'assistant (adresse, clé, quota) : lecture seule." },
+    { "group": "Gestionnaire", "model": "system_settings_form", "perms": "r",
+      "reason": "Page de réglages : mêmes paramètres que system_settings, en lecture seule." }
   ]
 }

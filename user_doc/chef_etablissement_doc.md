@@ -261,8 +261,17 @@ enseignées. C'est la première chose à faire à l'ouverture d'une nouvelle bas
 dès maintenant créer des comptes pour vos collègues (voir [§10.1](#101-comptes--droits)).
 
 Ces réglages sont dans le menu **Paramètres** : Grille horaire, **Demi-pension** (§4.5), Établissements, **Calendrier**
-(Vacances scolaires, Calendrier des semaines, Périodes, Alternances), Config globale, **Référentiels** (dont
+(Vacances scolaires, Calendrier des semaines, Périodes, Alternances), **Réglages**, **Référentiels** (dont
 les Disciplines, dans Enseignement) et Comptes & droits.
+
+**Paramètres › Réglages** rassemble les paramètres de toute la base sur une seule page, rangés par
+rubrique : Année scolaire, Grille horaire, Nommage des parties de classe, Nommage des groupes,
+Demi-pension et sites, Pré-rentrée, Import et export, Assistant IA, Administration. Le sommaire, à
+gauche, mène à chaque rubrique et compte les réglages modifiés ; chaque réglage modifié porte le
+badge « Modifié » jusqu'à l'enregistrement (✓ en haut de la page, ou Ctrl+S), qui écrit tout d'un
+coup — si un réglage est refusé, aucun n'est enregistré. Le « ? » à côté d'un libellé explique le
+réglage. Quelques réglages ne se modifient pas ici : les horaires affichés par séquence (calculés
+par l'assistant « Grille horaire »), le numéro du dernier envoi SIECLE et le nom de la base.
 
 ### 4.1 Grille horaire
 
@@ -287,9 +296,9 @@ confirmation n'est pas validée :
 6. **Résultat**.
 
 Modifier ces réglages régénère les créneaux horaires (`Timeslot`) de la base en conséquence.
-Le pas horaire et le premier jour de semaine restent aussi visibles (en lecture assistée) dans
-« Config globale » (§4.4), mais c'est bien cet assistant qui est le point d'entrée pour les
-modifier en toute sécurité.
+Le pas horaire, le premier jour de la semaine et les récréations restent aussi visibles dans
+**Paramètres › Réglages**, rubrique « Grille horaire », mais c'est bien cet assistant qui est le
+point d'entrée pour les modifier en toute sécurité.
 
 ### 4.2 Établissements
 
@@ -349,14 +358,14 @@ semaines — les deux se combinent mais sont deux notions indépendantes.
 Facultatif : à paramétrer si les classes ou les enseignants ne déjeunent pas tous à heure fixe. Si
 tout l'établissement déjeune selon un planning établi, un créneau rouge dans les vœux suffit (§7).
 Sinon, le menu **Paramètres › Demi-pension** liste les **services**, et deux paramètres de
-**Paramètres › Config globale** règlent le calcul :
+**Paramètres › Réglages** (rubrique « Demi-pension et sites ») règlent le calcul :
 
 - **Services** : la liste des services de repas — libellé, début, durée, jours d'ouverture, publics
   accueillis (classes, enseignants ou les deux) et capacité en élèves (facultative). Début et durée
   sont des multiples du pas horaire, et un service doit tenir dans les heures d'ouverture de chacun
   de ses jours. Deux services peuvent se chevaucher (11h30-12h30, 12h00-13h00, 12h30-13h30 : une
   heure de repas « glissante »). Les services apparaissent sur la grille par un liseré orangé.
-- **Mode d'évaluation des classes** (Config globale) : comment le calcul juge les classes, pour la
+- **Mode d'évaluation des classes** (Réglages) : comment le calcul juge les classes, pour la
   demi-pension comme pour les sites distants (§4.6) — « Automatique » (par défaut), « Par classe » ou « Par élèves ». Voir
   [comment_le_logiciel_calcule.md §1.6](comment_le_logiciel_calcule.md) pour la différence ; en
   bref, « par classe » est prudent tant que les élèves ne sont pas répartis, « par élèves » est
@@ -364,7 +373,7 @@ Sinon, le menu **Paramètres › Demi-pension** liste les **services**, et deux 
   établissement par établissement, dès qu'aucun élève n'est sans classe. Un seul réglage pour toute
   la base : dans une cité scolaire, « Par classe » ou « Par élèves » vaut pour tous les
   établissements.
-- **[Demi-pension] : équilibrer automatiquement les services** (Config globale, coché par défaut) :
+- **Équilibrer automatiquement les services** (Réglages, coché par défaut) :
   le calcul cherche en plus une fréquentation aussi égale que possible entre les services de chaque
   jour (ci-dessous).
 
@@ -465,7 +474,7 @@ par un logiciel d'emploi du temps, racine `EDT_STS`) est rejeté avec un message
 
 **Deux vérifications bloquantes avant tout import** :
 - l'année scolaire du fichier doit correspondre au millésime configuré dans la base
-  (« Config globale », §4.4) ;
+  (Paramètres › Réglages, rubrique « Année scolaire ») ;
 - le RNE du fichier doit correspondre à un établissement **déjà créé** dans la base (§4.2)
   — l'import ne crée jamais d'établissement. Une cité scolaire (plusieurs UAI) s'importe en
   plusieurs passes, une par établissement.
@@ -1408,8 +1417,8 @@ Paramètres › Demi-pension › Services (§4.5), puis relancez.
 **Une classe dédoublée au midi est pénalisée alors que chaque élève peut déjeuner.** La
 demi-pension évalue encore la classe entière (mode « par classe »), parce que des élèves n'ont pas
 encore de classe ou que le mode est forcé. Une fois les élèves répartis, passez l'établissement en
-« Automatique » ou « Par élèves » (Paramètres › Config globale, « [Demi-pension] : mode d'évaluation
-des classes », §4.5).
+« Automatique » ou « Par élèves » (Paramètres › Réglages, rubrique « Demi-pension et sites », « Mode
+d'évaluation des classes », §4.5).
 
 **Le placement automatique ne place pas tous les cours.** Regardez le score `?H` (§8.1) : s'il
 est proche de 0, il ne reste que quelques cours non placés à positionner à la main (liste dans le
@@ -1487,7 +1496,7 @@ d'élèves (voir ci-dessous, et [Choisir un fournisseur conforme](choisir_un_fou
 1. Obtenir une clé d'accès à **Albert**, la plateforme de modèles de langage de l'État (DINUM) : sur
    le site d'Albert, se connecter avec son compte **ProConnect** d'agent public, puis créer une clé
    dans la rubrique des clés d'API. Notez-la : elle n'est affichée qu'une fois.
-2. Dans **Paramètres › Config globale**, renseigner les paramètres **[Assistant]** : l'adresse
+2. Dans **Paramètres › Réglages**, rubrique **Assistant IA**, renseigner l'adresse
    (préremplie pour Albert), la clé, et le modèle (prérempli : `openweight-large`). La clé n'est
    jamais réaffichée : le champ montre seulement ses derniers caractères. Le quota (jetons par compte
    et par jour, prérempli à 2 millions, soit de l'ordre de vingt à quarante questions) peut être

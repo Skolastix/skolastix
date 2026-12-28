@@ -7339,7 +7339,7 @@ et l'écriture d'une valeur, le refus d'une clé que personne n'a déclarée (`@
 connaît plus aucune clé métier. Chaque module déclare les siennes :
 
 ```python
-declare_setting("SIECLE_GROUP_EXPORT_SEQ", "[Export SIECLE] : numéro du dernier envoi…", read_only=True, after=["SCHOOL_YEAR"])
+declare_setting("SIECLE_GROUP_EXPORT_SEQ", "Dernier envoi SIECLE des élèves et groupes", read_only=True, after=["SCHOOL_YEAR"], section="import_export")
 ```
 
 - **le bloc** (`modules/timetable_base/models/system_settings.py`) : grille horaire, nommage des
@@ -7354,13 +7354,57 @@ mécanisme que les champs, `ordered_names`) : la liste des clés et leurs libell
 `readOnlyExpr`. La colonne `key` devient un simple texte en base (même longueur, `VARCHAR(49)`) ; le
 schéma la publie toujours comme l'énumération `SystemSettingKey` des clés déclarées
 (`info={"python_type": …}`, lu par `generic.py`). Une valeur d'un module retiré reste en base.
-**Type de saisie déclaré** (`declare_setting(..., value_type="boolean" | "number" | "select",
-options=[{value, label}])`, « text » par défaut) : publié au widget de la valeur par `widgetParams.
-valueTypes` (`setting_value_types`), où `SystemSettingValueField.vue` rend une case à cocher, un
-nombre ou une liste déroulante — les libellés des options sont traduits comme toute option du schéma
-(`translate_tree`). Le socle contrôle aussi la valeur à l'écriture (`_validate_value_for_key` de
-base : `true` / `false`, entier positif, valeur parmi les options ; une valeur vide reste l'affaire
-de `required`). Un module ajoute donc un paramètre sans toucher le frontend.
+**Type de saisie déclaré** (`declare_setting(..., value_type="boolean" | "number" | "select" |
+"time" | "json", options=[{value, label}], min=, max=, unit=)`, « text » par défaut). Le socle
+contrôle la valeur à l'écriture (`_validate_value_for_key` de base : `true` / `false`, entier
+positif dans ses bornes, heure de la journée en minutes après minuit, texte JSON, valeur parmi les
+options ; une valeur vide reste l'affaire de `required`). Un module ajoute donc un paramètre sans
+toucher le frontend.
+
+**Page de réglages** (2026-12-28, [proposition_parametres_systeme.md](proposition_parametres_systeme.md),
+proposition E). L'écran **Paramètres › Réglages** (`system_settings_setting`, identifiant gardé :
+l'encart du solveur et l'assistant IA y renvoient) n'est plus une liste de la table, mais une fiche :
+
+- **Rubriques déclarées** : `declare_setting_section(id, libellé, sequence=)` — chaque module déclare
+  les siennes, rangées par `sequence` (année scolaire 10, grille horaire 20, nommage des parties de
+  classe 30 et des groupes 40, demi-pension et sites 50, pré-rentrée 60, import et export 80,
+  assistant IA 90, administration 100). `declare_setting(..., section=, help=, default=,
+  placeholder=)` range le paramètre, lui donne son aide et sa valeur par défaut (texte stocké, lue
+  quand la ligne manque). Le libellé redevient court : le préfixe « [Grille horaire] : » est la
+  rubrique. `display_name` d'une ligne reste « Rubrique : libellé ».
+- **Ressource virtuelle** `system_settings_form` (`SystemSettingsForm`, `TransientModel`, même
+  fichier) : un enregistrement unique (`id` 1) dont chaque paramètre déclaré est un champ. Ses
+  `_fields` et `_field_info` sont recalculés à chaque déclaration (les modules déclarent à l'import,
+  avant la construction du schéma) : libellé, aide, type (`clock_time` pour une heure, résumé pour un
+  JSON, widget `secret` pour un secret), `unitLabel`, `min`/`max`, obligatoire, lecture seule, et
+  `formGroup` (libellé de la rubrique, traduit comme tout texte affiché, `DISPLAY_KEYS`). Chaque
+  champ est inscrit au nom du module qui le déclare (`_FIELD_OWNERS`) : un module désactivé dans une
+  base n'y publie ni n'écrit ses paramètres (`activation.py`), sans code propre.
+- **Lecture** : valeurs de la table, typées (booléen, entier, objet JSON), ou valeur par défaut ;
+  secrets masqués (`_api_masked_values`, comme la table). **Écriture** : seuls les paramètres
+  modifiés, chacun par `SystemSetting.update` (ou `create` si la ligne manque) avec les contrôles des
+  modules, dans la transaction de la requête — une erreur n'en enregistre aucun. Le message d'erreur
+  nomme le paramètre par son libellé, pas par sa clé. Un paramètre en lecture seule, ou JSON, n'est
+  jamais écrit par ce chemin. Droits : ceux de `system_settings` s'appliquent à chaque écriture ;
+  le Gestionnaire lit la page, sans écrire (`core/security.json`).
+- **Écran** : panneau générique `SingleRecordForm.vue` (`resourceKey`, `recordId`, `invalidates`) —
+  la fiche d'un enregistrement unique, sans liste. Sans `formConfig.fields`, la disposition se déduit
+  des `formGroup` des champs (un groupe titré par rubrique). Après enregistrement, `resource:mutated`
+  part pour la ressource et pour celles d'`invalidates` (`system_settings`, que relisent la grille
+  horaire et l'assistant). Options génériques de `GenericForm` employées ici :
+  `formConfig.outline` (sommaire des groupes titrés du premier niveau, défilement jusqu'au groupe,
+  nombre de champs modifiés) et `formConfig.showModifiedBadges` (badge « Modifié » d'une fiche
+  ordinaire). Leur référence est l'état enregistré de la fiche (`pristineValues`) :
+  `initialModelValue`, qui sert à l'édition groupée, suit la saisie dans une fiche reliée par
+  `v-model`. `JsonSummaryField` accepte un `unitLabel` (« 20 séquences »), `ClockTimeField` prend le
+  cadre des champs dans une fiche, l'API frontend gagne `fetchGenericItem`, et la route de mise à
+  jour ne recharge (`db.refresh`) qu'un objet réellement en base.
+- **Supprimé** : le widget `SystemSettingValueField.vue`, qui choisissait la saisie ligne par ligne
+  dans une liste, et la liste brute elle-même. La partie secrète est devenue le widget générique
+  `secret` (`SecretField.vue`).
+
+Tests : `backend/tests/test_settings_form.py`, `test_secret_settings.py`, `test_half_board.py`
+(types publiés) ; `GenericForm.outline.test.ts`, `SingleRecordForm.test.ts`, `SecretField.test.ts`.
 
 **Paramètres secrets** (`declare_setting(..., secret=True)`, ex. une clé d'API) : la valeur ne quitte
 jamais le serveur en clair. Aucune clé livrée ne l'utilise encore ; le premier usage prévu est la clé
@@ -7377,9 +7421,9 @@ d'accès au LLM ([archive/reflexion_integration_llm.md](archive/reflexion_integr
 - **Clé** : celle d'un paramètre secret ne peut pas être changée (la valeur deviendrait lisible sous
   une autre clé).
 - **Code serveur** : `get_system_setting_value` lit la valeur en clair.
-- **Écran** : les clés secrètes sont publiées au widget (`widgetParams.secretKeys`, calculé à partir
-  des déclarations). `SystemSettingValueField.vue` propose une saisie masquée, vide, avec le masque
-  enregistré en indication et un bouton « Effacer ».
+- **Écran** : un paramètre secret est publié dans la page de réglages avec le widget `secret`
+  (`SecretField.vue`) : saisie masquée, vide, avec le masque enregistré en indication, un œil pour
+  relire la saisie en cours et un bouton « Effacer ».
 - **Droits** : rien de propre aux secrets. Comme tout objet du socle, `system_settings` n'est
   modifiable que par le groupe Admin ; Consultation lit, et ne voit donc que le masque.
 
@@ -8895,9 +8939,9 @@ au seul survol.
   cachés `break_earliest/latest_start_minutes_after_midnight`, mêmes règles que
   `SystemSetting._validate_break_start`) ; les heures d'ouverture et de fermeture gardent la
   journée entière.
-- **Réglage secret** (`SystemSettingValueField`) : un œil dans le champ, présent pendant la seule
-  saisie d'une nouvelle valeur (`aria-pressed`) ; la valeur enregistrée n'est jamais renvoyée par
-  le serveur. Un réglage booléen utilise `BaseCheckbox`.
+- **Réglage secret** (widget `secret`, `SecretField.vue` ; jusqu'au 2026-12-28
+  `SystemSettingValueField`) : un œil dans le champ, présent pendant la seule saisie d'une nouvelle
+  valeur (`aria-pressed`) ; la valeur enregistrée n'est jamais renvoyée par le serveur.
 - **Photo** (`ImageField`) : visionneuse au clic (ou par le bouton « Agrandir la photo »), avec
   téléchargement ; actions visibles « Prendre une photo », « Ajouter une photo… » / « Remplacer… »,
   « Supprimer » (annulable). Webcam : erreur `role="alert"`, SVG masqué, id de masque unique
@@ -8913,7 +8957,7 @@ au seul survol.
   `SearchableMultiSelect.relation.test.ts`, `GenericListModal.selection.test.ts`,
   `Many2ManyOrderedList.test.ts`, `BaseCheckbox.test.ts`, `OwnedRelationField.test.ts`,
   `RelationBrowserField.test.ts`, `ListPreviewField.test.ts`, `ClockTimeField.test.ts`,
-  `TimeslotPickerField.test.ts`, `SystemSettingValueField.test.ts`, `ImageField.test.ts`,
+  `TimeslotPickerField.test.ts`, `SecretField.test.ts`, `ImageField.test.ts`,
   `WebcamCaptureModal.test.ts`, `BinaryFileField.test.ts`, `GenericList.relation.test.ts` ; côté serveur,
   `test_ui_menu_access.py::TestResourceAccess` et `test_grid_settings.py`.
 

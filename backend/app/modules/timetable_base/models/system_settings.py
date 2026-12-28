@@ -10,7 +10,7 @@ from sqlalchemy import func
 
 from backend.app.core.modules import ModelExtension
 from backend.app.modules.timetable_base.models.time_utils import day_of_week_label
-from backend.app.core.models.system_setting import SystemSetting, declare_setting
+from backend.app.core.models.system_setting import SystemSetting, declare_setting, declare_setting_section
 from backend.app.core.i18n import _, N_
 
 
@@ -35,13 +35,20 @@ K = SystemSettingKey
 # Options de la liste déroulante FIRST_DAY_OF_THE_WEEK — 1=lundi ... 7=dimanche, même convention
 # que Timeslot.day_of_week (voir time_utils.day_of_week_label, seule source de vérité du libellé).
 FIRST_DAY_OF_THE_WEEK_OPTIONS = [{"value": str(d), "label": day_of_week_label(d)} for d in range(1, 8)]
-declare_setting(K.STANDARD_TIMESLOT_DURATION.value, N_("[Grille horaire] : durée minimale d'un créneau (en minutes)"), required=True, value_type="number")
-declare_setting(K.FIRST_DAY_OF_THE_WEEK.value, N_("[Grille horaire] : premier jour de la semaine"), required=True,
-                value_type="select", options=FIRST_DAY_OF_THE_WEEK_OPTIONS)
-declare_setting(K.HOUR_MORNING_BREAK_START_MINUTES_AFTER_MIDNIGHT.value, N_("[Grille horaire] : heure de début de la récréation du matin"))
-declare_setting(K.HOUR_AFTERNOON_BREAK_START_MINUTES_AFTER_MIDNIGHT.value, N_("[Grille horaire] : heure de début de la récréation de l'après-midi"))
+SETTINGS_SECTION_GRID = declare_setting_section("timetable_grid", N_("Grille horaire"), sequence=20)
+_GRID = {"section": SETTINGS_SECTION_GRID}
+declare_setting(K.STANDARD_TIMESLOT_DURATION.value, N_("Durée minimale d'un créneau"), required=True, value_type="number",
+                unit=N_("min"), min=1, default="30", help=N_("Pas de la grille horaire. L'assistant « Grille horaire » le règle avec la grille."), **_GRID)
+declare_setting(K.FIRST_DAY_OF_THE_WEEK.value, N_("Premier jour de la semaine"), required=True,
+                value_type="select", options=FIRST_DAY_OF_THE_WEEK_OPTIONS, default="1", **_GRID)
+declare_setting(K.HOUR_MORNING_BREAK_START_MINUTES_AFTER_MIDNIGHT.value, N_("Récréation du matin"), value_type="time",
+                help=N_("Heure de début de la récréation du matin."), **_GRID)
+declare_setting(K.HOUR_AFTERNOON_BREAK_START_MINUTES_AFTER_MIDNIGHT.value, N_("Récréation de l'après-midi"), value_type="time",
+                help=N_("Heure de début de la récréation de l'après-midi."), **_GRID)
 # JSON généré par wizard_grid_settings.rpc_apply (voir _render_display_rows) : jamais éditable à la main.
-declare_setting(K.PUBLIC_DISPLAY_HOURS_BY_SEQUENCE.value, N_("[Grille horaire] : horaires affichés par numéro de séquence"), read_only=True)
+declare_setting(K.PUBLIC_DISPLAY_HOURS_BY_SEQUENCE.value, N_("Horaires affichés par séquence"), read_only=True, value_type="json",
+                unit=N_("séquences"),
+                help=N_("Calculés par l'assistant « Grille horaire »."), **_GRID)
 # Nommage des parties de classe et des groupes, année scolaire : déclarés par le module base_school
 # (models/settings.py), placés à la suite de ceux-ci.
 

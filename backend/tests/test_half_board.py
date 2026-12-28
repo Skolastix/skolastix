@@ -122,15 +122,16 @@ class TestParametresSysteme:
             SystemSetting.create(db, {"key": "FIRST_DAY_OF_THE_WEEK", "value": "9"})
 
     def test_type_de_saisie_publie(self):
-        from backend.app.core.models.system_setting import setting_value_types
-        types = setting_value_types()
-        assert types["HALF_BOARD_BALANCE"] == {"type": "boolean"}
-        assert [o["value"] for o in types["CLASS_EVALUATION_MODE"]["options"]] == ["auto", "division", "students"]
-        # Types repris de l'ancienne table de l'interface, et le premier jour de la semaine.
-        assert types["GROUP_NAME_NUMBER_FORMAT"]["type"] == "select"
-        assert types["STANDARD_TIMESLOT_DURATION"] == {"type": "number"}
-        assert types["FIRST_DAY_OF_THE_WEEK"]["type"] == "select"
-        assert "GROUP_NAME_SEPARATOR" not in types
+        # Page de réglages (system_setting.py::SystemSettingsForm) : un champ typé par paramètre.
+        from backend.app.core.models.system_setting import SystemSettingsForm
+        info = SystemSettingsForm._field_info
+        assert info["HALF_BOARD_BALANCE"]["type"] == "boolean"
+        assert [o["value"] for o in info["CLASS_EVALUATION_MODE"]["options"]] == ["auto", "division", "students"]
+        assert info["GROUP_NAME_NUMBER_FORMAT"]["type"] == "select"
+        assert info["STANDARD_TIMESLOT_DURATION"]["type"] == "number" and info["STANDARD_TIMESLOT_DURATION"]["unitLabel"] == "min"
+        assert info["FIRST_DAY_OF_THE_WEEK"]["type"] == "select"
+        assert info["GROUP_NAME_SEPARATOR"]["type"] == "text"
+        assert info["HOUR_MORNING_BREAK_START_MINUTES_AFTER_MIDNIGHT"]["widget"] == "clock_time"
 
 
 class TestGrilleHoraire:

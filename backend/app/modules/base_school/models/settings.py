@@ -7,7 +7,7 @@ Place dans la liste : après les paramètres de la grille horaire quand le modul
 présent (ancre `PUBLIC_DISPLAY_HOURS_BY_SEQUENCE`), en tête sinon — l'ordre d'avant les modules.
 """
 from backend.app.core.modules import ModelExtension
-from backend.app.core.models.system_setting import SystemSetting, declare_setting
+from backend.app.core.models.system_setting import SystemSetting, declare_setting, declare_setting_section
 from backend.app.core.i18n import _, N_
 
 # Valeurs autorisées pour les paramètres de type "liste déroulante" (*_NUMBER_FORMAT)
@@ -19,15 +19,23 @@ NUMBER_FORMAT_OPTIONS = [
     {"value": NUMBER_FORMAT_ALPHABETIC, "label": N_("Alphabétique")},
 ]
 
-DIVISION_PART_NAME_HAS_DIV_CODE = declare_setting("DIVISION_PART_NAME_HAS_DIV_CODE", N_("[Nommage parties de classe] : intégrer le code classe"), after=["PUBLIC_DISPLAY_HOURS_BY_SEQUENCE"], value_type="boolean")
-DIVISION_PART_NAME_HAS_SUBJECT_CODE = declare_setting("DIVISION_PART_NAME_HAS_SUBJECT_CODE", N_("[Nommage parties de classe] : intégrer le code matière"), after="DIVISION_PART_NAME_HAS_DIV_CODE", value_type="boolean")
-DIVISION_PART_NAME_SEPARATOR = declare_setting("DIVISION_PART_NAME_SEPARATOR", N_("[Nommage parties de classe] : séparateur"), after="DIVISION_PART_NAME_HAS_SUBJECT_CODE")
-DIVISION_PART_NAME_NUMBER_FORMAT = declare_setting("DIVISION_PART_NAME_NUMBER_FORMAT", N_("[Nommage parties de classe] : type numérotation"), after="DIVISION_PART_NAME_SEPARATOR", value_type="select", options=NUMBER_FORMAT_OPTIONS)
-GROUP_NAME_HAS_DIV_CODE = declare_setting("GROUP_NAME_HAS_DIV_CODE", N_("[Nommage groupe] : intégrer la première lettre du code classe"), after="DIVISION_PART_NAME_NUMBER_FORMAT", value_type="boolean")
-GROUP_NAME_HAS_SUBJECT_CODE = declare_setting("GROUP_NAME_HAS_SUBJECT_CODE", N_("[Nommage groupe] : intégrer le code matière"), after="GROUP_NAME_HAS_DIV_CODE", value_type="boolean")
-GROUP_NAME_SEPARATOR = declare_setting("GROUP_NAME_SEPARATOR", N_("[Nommage groupe] : séparateur"), after="GROUP_NAME_HAS_SUBJECT_CODE")
-GROUP_NAME_NUMBER_FORMAT = declare_setting("GROUP_NAME_NUMBER_FORMAT", N_("[Nommage groupe] : type numérotation"), after="GROUP_NAME_SEPARATOR", value_type="select", options=NUMBER_FORMAT_OPTIONS)
-SCHOOL_YEAR = declare_setting("SCHOOL_YEAR", N_("Année scolaire (millésime de septembre)"), required=True, after="GROUP_NAME_NUMBER_FORMAT")
+# Rubriques de la page de réglages (voir system_setting.py::declare_setting_section).
+SETTINGS_SECTION_SCHOOL_YEAR = declare_setting_section("school_year", N_("Année scolaire"), sequence=10)
+SETTINGS_SECTION_DIVISION_PART_NAMING = declare_setting_section("division_part_naming", N_("Nommage des parties de classe"), sequence=30)
+SETTINGS_SECTION_GROUP_NAMING = declare_setting_section("group_naming", N_("Nommage des groupes"), sequence=40)
+_PART = {"section": SETTINGS_SECTION_DIVISION_PART_NAMING}
+_GROUP = {"section": SETTINGS_SECTION_GROUP_NAMING}
+DIVISION_PART_NAME_HAS_DIV_CODE = declare_setting("DIVISION_PART_NAME_HAS_DIV_CODE", N_("Avec le code classe"), after=["PUBLIC_DISPLAY_HOURS_BY_SEQUENCE"], value_type="boolean", default="true", **_PART)
+DIVISION_PART_NAME_HAS_SUBJECT_CODE = declare_setting("DIVISION_PART_NAME_HAS_SUBJECT_CODE", N_("Avec le code matière"), after="DIVISION_PART_NAME_HAS_DIV_CODE", value_type="boolean", default="true", **_PART)
+DIVISION_PART_NAME_SEPARATOR = declare_setting("DIVISION_PART_NAME_SEPARATOR", N_("Séparateur"), after="DIVISION_PART_NAME_HAS_SUBJECT_CODE", default="P", **_PART)
+DIVISION_PART_NAME_NUMBER_FORMAT = declare_setting("DIVISION_PART_NAME_NUMBER_FORMAT", N_("Numérotation"), after="DIVISION_PART_NAME_SEPARATOR", value_type="select", options=NUMBER_FORMAT_OPTIONS, default=NUMBER_FORMAT_NUMERIC, **_PART)
+GROUP_NAME_HAS_DIV_CODE = declare_setting("GROUP_NAME_HAS_DIV_CODE", N_("Avec la première lettre du code classe"), after="DIVISION_PART_NAME_NUMBER_FORMAT", value_type="boolean", default="true", **_GROUP)
+GROUP_NAME_HAS_SUBJECT_CODE = declare_setting("GROUP_NAME_HAS_SUBJECT_CODE", N_("Avec le code matière"), after="GROUP_NAME_HAS_DIV_CODE", value_type="boolean", default="true", **_GROUP)
+GROUP_NAME_SEPARATOR = declare_setting("GROUP_NAME_SEPARATOR", N_("Séparateur"), after="GROUP_NAME_HAS_SUBJECT_CODE", default="G", **_GROUP)
+GROUP_NAME_NUMBER_FORMAT = declare_setting("GROUP_NAME_NUMBER_FORMAT", N_("Numérotation"), after="GROUP_NAME_SEPARATOR", value_type="select", options=NUMBER_FORMAT_OPTIONS, default=NUMBER_FORMAT_NUMERIC, **_GROUP)
+SCHOOL_YEAR = declare_setting("SCHOOL_YEAR", N_("Millésime de septembre"), required=True, after="GROUP_NAME_NUMBER_FORMAT",
+                              section=SETTINGS_SECTION_SCHOOL_YEAR, value_type="number", min=2000, max=2100,
+                              help=N_("Année civile de la rentrée : 2026 pour l'année 2026-2027."))
 
 
 # Valeurs d'une base neuve, dans l'ordre d'insertion d'avant les modules (voir hooks.py).

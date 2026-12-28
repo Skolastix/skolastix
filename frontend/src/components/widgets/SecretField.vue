@@ -1,9 +1,9 @@
 <template>
-  <!-- Paramètre secret (declare_setting(..., secret=True), ex. une clé d'API) : le serveur n'en
-       renvoie qu'un masque. Le champ reste vide, le masque sert d'indication, et ce que l'on tape
-       remplace la valeur enregistrée. La valeur enregistrée n'est donc jamais affichable ; seule la
-       saisie EN COURS peut être relue, par l'œil placé dans le même champ (audit § 3.11). -->
-  <div v-if="isSecret" class="secret-setting">
+  <!-- Champ secret générique (widget « secret », ex. une clé d'API déclarée secret=True) : le serveur
+       n'en renvoie qu'un masque. Le champ reste vide, le masque sert d'indication, et ce que l'on
+       tape remplace la valeur enregistrée. La valeur enregistrée n'est donc jamais affichable ;
+       seule la saisie EN COURS peut être relue, par l'œil placé dans le même champ (audit § 3.11). -->
+  <div class="secret-setting">
     <span class="secret-input-wrapper">
       <input
         :id="inputId"
@@ -42,52 +42,26 @@
       @click="emitValue('')"
     >{{ $gettext('Effacer') }}</button>
   </div>
-  <select v-else-if="config.type === 'select'" :id="inputId" :aria-describedby="describedBy" :value="modelValue" class="form-select" :disabled="disabled" @change="emitValue(($event.target as HTMLSelectElement).value)">
-    <option v-for="opt in config.options" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
-  </select>
-  <!-- Booléen : même case à cocher que les champs booléens communs (audit § 3.6). -->
-  <BaseCheckbox
-    v-else-if="config.type === 'boolean'"
-    :model-value="modelValue === 'true'"
-    :disabled="disabled"
-    :input-id="inputId"
-    :label-id="labelId"
-    :described-by="describedBy"
-    :invalid="invalid"
-    :aria-label="ariaLabel"
-    @update:model-value="emitValue($event ? 'true' : 'false')"
-  />
-  <input v-else-if="config.type === 'number'" :id="inputId" :aria-describedby="describedBy" type="number" :value="modelValue" class="form-input" :disabled="disabled" @change="emitValue(($event.target as HTMLInputElement).value)" />
-  <input v-else :id="inputId" :aria-describedby="describedBy" type="text" :value="modelValue" class="form-input" :disabled="disabled" @change="emitValue(($event.target as HTMLInputElement).value)" />
 </template>
 
 <script setup lang="ts">
-// Champ "Valeur" des paramètres système (SystemSetting.value) — un unique champ texte en base,
-// dont le contrôle de saisie varie selon le paramètre choisi (SystemSetting.key). Le type de saisie
-// de chaque clé est déclaré par son module (declare_setting(..., value_type=..., options=...)) et
-// publié par le serveur (widgetParams.valueTypes, voir models/system_setting.py) : case à cocher,
-// nombre ou liste déroulante ; un simple champ texte pour les autres (ex : les séparateurs). Les
-// clés secrètes aussi sont publiées par le serveur (widgetParams.secretKeys) : c'est lui qui décide
-// de ne jamais renvoyer leur valeur.
+// Widget « secret » du registre (widgets/registry.ts) : saisie masquée d'une valeur que le serveur
+// ne renvoie jamais en clair (masque `••••abcd`, voir SystemSetting._api_masked_values). Renvoyer
+// le masque tel quel ne change rien côté serveur ; « Effacer » vide la valeur enregistrée.
 import { computed, ref, watch } from 'vue';
 import { $gettext } from '../../i18n';
-import BaseCheckbox from '../BaseCheckbox.vue';
 import BaseIcon from '../BaseIcon.vue';
 
-type SettingValueType = { type: string; options?: { value: string; label: string }[] };
-
 const props = defineProps<{
-  modelValue: string;
+  modelValue?: string | null;
   field?: any;
-  widgetParams?: { secretKeys?: string[]; valueTypes?: Record<string, SettingValueType> };
+  widgetParams?: any;
   disabled?: boolean;
-  parentRecord?: { key?: string };
   // Contrat d'accessibilité commun aux widgets de formulaire (architecture.md § 31).
   inputId?: string;
   labelId?: string;
   describedBy?: string;
   invalid?: boolean;
-  // Nom accessible hors formulaire (cellule de liste : libellé de la colonne).
   ariaLabel?: string;
 }>();
 
@@ -95,13 +69,9 @@ const emit = defineEmits<{
   (e: 'update:modelValue', value: string): void;
 }>();
 
-const config = computed<SettingValueType>(() => props.widgetParams?.valueTypes?.[props.parentRecord?.key || ''] || { type: 'text' });
-
-const isSecret = computed(() => !!props.parentRecord?.key && (props.widgetParams?.secretKeys || []).includes(props.parentRecord.key));
-
-// Saisie en cours d'un secret. Remise à vide dès que la valeur reçue n'est plus celle que l'on vient
-// d'envoyer (enregistrement relu : le serveur renvoie le masque), pour ne jamais garder un secret à
-// l'écran plus longtemps que nécessaire.
+// Saisie en cours. Remise à vide dès que la valeur reçue n'est plus celle que l'on vient d'envoyer
+// (enregistrement relu : le serveur renvoie le masque), pour ne jamais garder un secret à l'écran
+// plus longtemps que nécessaire.
 const typed = ref('');
 // Saisie en cours affichée en clair (œil). Retombe à faux dès que la saisie est vidée.
 const revealed = ref(false);
@@ -125,7 +95,7 @@ const secretPlaceholder = computed(() => {
 });
 
 function emitValue(value: string) {
-  if (isSecret.value) lastEmitted = value;
+  lastEmitted = value;
   emit('update:modelValue', value);
 }
 </script>

@@ -53,7 +53,7 @@ fournisseur par défaut de Skolastix, et le seul pris en charge pour l'instant :
 notez-la. Chaque base utilise sa propre clé, ce qui répartit les quotas d'Albert entre
 établissements.
 
-**Paramètres de la base** (Paramètres › Config globale, rubrique **[Assistant]**) :
+**Paramètres de la base** (Paramètres › Réglages, rubrique **Assistant IA**) :
 
 | Paramètre | Valeur pour Albert |
 |---|---|

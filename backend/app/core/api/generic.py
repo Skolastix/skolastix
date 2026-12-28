@@ -477,7 +477,10 @@ def make_update_endpoint(model, payload_schema):
         # appelée après le flush de la ligne 476/486 de base.py) verrait ces changements
         # silencieusement perdus par le refresh ci-dessous sans ce flush préalable.
         db.flush()
-        db.refresh(updated_item)
+        # Une ressource virtuelle (TransientModel, ex. la page de réglages) n'a rien à recharger :
+        # son update() renvoie déjà l'enregistrement relu.
+        if hasattr(updated_item, "__mapper__"):
+            db.refresh(updated_item)
         return sqla_to_dict(updated_item)
     return update_endpoint
 

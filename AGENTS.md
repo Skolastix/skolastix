@@ -29,10 +29,11 @@ Contexte du projet, à lire avant d'intervenir :
     `many2many_ordered_list` et des options `display` ; maquettes dans
     [widgets_relationnels/](specs/widgets_relationnels/) ;
   - [proposition_parametres_systeme.md](specs/proposition_parametres_systeme.md) — proposition
-    (non décidée) de faire de l'écran « Config globale » une page de réglages : rubrique, aide et
-    valeur par défaut déclarées par chaque module, clés figées, saisie typée (heure, nombre borné,
-    JSON lisible), puis à terme un formulaire unique façon `res.config.settings` d'Odoo ; maquettes
-    dans [parametres_systeme/](specs/parametres_systeme/) ;
+    (E livrée le 2026-12-28) de faire de l'écran « Config globale » une page de réglages : rubrique,
+    aide et valeur par défaut déclarées par chaque module, saisie typée, formulaire unique façon
+    `res.config.settings` d'Odoo (**Paramètres › Réglages**) ; restes : lignes créées à la mise à
+    niveau, réglages d'administration à part ; maquettes dans
+    [parametres_systeme/](specs/parametres_systeme/) ;
   - [archive/](specs/archive/) — documents de chantiers terminés ou de réflexion, dont
     [plan_migration_multi_solver.md](specs/archive/plan_migration_multi_solver.md) (migration vers
     SolverForge, distribution Windows, déploiement…),

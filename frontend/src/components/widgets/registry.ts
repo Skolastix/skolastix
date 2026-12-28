@@ -20,7 +20,7 @@
 // (Division.mef_links, many2many_ordered_list) s'affichait en pleine mini-table dans la colonne
 // de la liste "Classes" avant ce correctif).
 import Many2ManyOrderedList from './Many2ManyOrderedList.vue';
-import SystemSettingValueField from './SystemSettingValueField.vue';
+import SecretField from './SecretField.vue';
 import ImageField from './ImageField.vue';
 import RelationBrowserField from './RelationBrowserField.vue';
 import ListPreviewField from './ListPreviewField.vue';
@@ -76,7 +76,9 @@ const REGISTRY: Record<string, WidgetRegistryEntry> = {
   // d'une relation possédée dans une fiche est la liste intégrée (GenericForm.vue) ; en cellule
   // de liste, c'est déjà ce rendu (branche parentField de GenericListRow.vue).
   one2many_tags: { component: ownedRelationWidget('one2many_tags', false), contexts: ['form'] },
-  system_setting_value: { component: SystemSettingValueField, contexts: ['form', 'list'] },
+  // Saisie masquée d'une valeur que le serveur ne renvoie jamais en clair (paramètre secret de la
+  // page de réglages, voir SecretField.vue). 'form' uniquement : un secret ne se lit pas en liste.
+  secret: { component: SecretField, contexts: ['form'] },
   // 'list' volontairement absent : un champ binaire (avec ou sans widget="image") ne doit jamais
   // afficher son contenu dans une cellule de liste, seulement un badge de présence — voir
   // GenericList.vue, branche type === 'binary'.

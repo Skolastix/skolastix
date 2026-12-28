@@ -95,7 +95,41 @@
           {{ $gettext('Les champs marqués d\'un astérisque (*) sont obligatoires.') }}
         </p>
 
+        <!-- Sommaire des rubriques (formConfig.outline, architecture.md § 28.I) : les groupes titrés
+             du premier niveau, à gauche ; un clic fait défiler jusqu'au groupe, et chaque entrée
+             compte ses champs modifiés non enregistrés. -->
+        <div v-if="outlineGroups.length > 1" class="form-outline-layout">
+          <nav class="form-outline" :aria-label="$gettext('Rubriques')">
+            <button
+              v-for="(group, groupIndex) in outlineGroups"
+              :key="group.id"
+              type="button"
+              class="form-outline-item"
+              :class="{ 'is-active': activeOutlineId ? activeOutlineId === group.id : groupIndex === 0 }"
+              :aria-current="(activeOutlineId ? activeOutlineId === group.id : groupIndex === 0) ? 'true' : undefined"
+              @click="scrollToOutlineGroup(group)"
+            >
+              <span class="form-outline-label">{{ group.label }}</span>
+              <span
+                v-if="group.modified > 0"
+                class="form-outline-count"
+                :aria-label="$ngettext('%{count} réglage modifié', '%{count} réglages modifiés', group.modified, { count: group.modified })"
+              >{{ group.modified }}</span>
+            </button>
+          </nav>
+          <div ref="outlineContentRef" class="form-outline-content" @scroll.passive="onOutlineScroll">
+            <FormLayoutGrid
+              :elements="layoutTree"
+              :localModel="localModel"
+              :isEditableForm="isEditableForm"
+              :inline="inline"
+              :isMultiEdit="isMultiEdit"
+              :initialModelValue="initialModelValue"
+            />
+          </div>
+        </div>
         <FormLayoutGrid
+          v-else
           :elements="layoutTree"
           :localModel="localModel"
           :isEditableForm="isEditableForm"
@@ -168,7 +202,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, watch, computed, defineComponent, h, cloneVNode, nextTick, onMounted, onUnmounted, useId } from 'vue';
+import { ref, reactive, watch, computed, defineComponent, h, cloneVNode, nextTick, onMounted, onUnmounted, useId, provide, inject, type Ref } from 'vue';
 import ColorSwatchPicker from './ColorSwatchPicker.vue';
 import BaseIcon from './BaseIcon.vue';
 import { DEFAULT_RECORD_COLOR } from '../utils/recordColors';
@@ -533,6 +567,13 @@ interface FormConfig {
   // porte une n'est pas « actif » pour la mise en évidence des réglages (voir highlightActive,
   // isActiveValue), ex. ["NONE", 0] pour une liste « Aucun » ou un nombre à zéro.
   neutralValues?: any[];
+  // Sommaire des groupes titrés du premier niveau, à gauche de la fiche (page de réglages,
+  // architecture.md § 28.I) : un clic fait défiler jusqu'au groupe ; chaque entrée compte les
+  // champs modifiés non enregistrés.
+  outline?: boolean;
+  // Badge « Modifié » sur chaque champ dont la valeur diffère de celle chargée, comme en édition
+  // groupée, jusqu'à l'enregistrement.
+  showModifiedBadges?: boolean;
 }
 
 const props = defineProps<{
@@ -902,6 +943,25 @@ function countActiveFields(elements: LayoutElement[], model: Record<string, any>
   }, 0);
 }
 
+// Badge « Modifié » d'une fiche ordinaire (formConfig.showModifiedBadges) : fourni par GenericForm à
+// ses FormLayoutGrid, groupes et onglets imbriqués compris, sans passer par chaque niveau.
+const SHOW_MODIFIED_BADGES = Symbol('showModifiedBadges');
+
+/** Champ dont la valeur diffère de celle chargée (comparaison de valeur : objets JSON, listes). */
+function isFieldModified(model: Record<string, any>, initial: Record<string, any>, key: string): boolean {
+  const normalize = (value: any) => JSON.stringify(value === undefined ? null : value);
+  return normalize(model?.[key]) !== normalize(initial?.[key]);
+}
+
+/** Clés des champs sous ces éléments de mise en page (groupes, onglets traversés). */
+function layoutFieldKeys(elements: LayoutElement[] | undefined, into: string[] = []): string[] {
+  for (const elem of elements || []) {
+    if (elem.type === 'field' && elem.key) into.push(elem.key);
+    if (elem.children) layoutFieldKeys(elem.children, into);
+  }
+  return into;
+}
+
 const FormLayoutGrid: any = defineComponent({
   name: 'FormLayoutGrid',
   props: {
@@ -940,6 +1000,9 @@ const FormLayoutGrid: any = defineComponent({
     }
   },
   setup(gridProps) {
+    // Badge « Modifié » hors édition groupée (formConfig.showModifiedBadges, voir GenericForm) :
+    // l'état enregistré de la fiche, ou null si l'option est absente.
+    const modifiedReference = inject<Ref<Record<string, any> | null>>(SHOW_MODIFIED_BADGES, ref(null));
     return () => {
       // Si inline : max-content 1fr
       // Si non inline : max-content 1fr max-content 1fr
@@ -952,7 +1015,9 @@ const FormLayoutGrid: any = defineComponent({
       };
 
       const isModified = (key: string) => {
-        if (!gridProps.isMultiEdit) return false;
+        if (!gridProps.isMultiEdit) {
+          return !!modifiedReference.value && isFieldModified(gridProps.localModel, modifiedReference.value, key);
+        }
         const current = gridProps.localModel[key];
         const initial = gridProps.initialModelValue[key];
         if (current === undefined && initial === undefined) return false;
@@ -1424,6 +1489,7 @@ const FormLayoutGrid: any = defineComponent({
               inputElement = h(JsonSummaryField, {
                 value: gridProps.localModel[key],
                 label: field.label,
+                unitLabel: field.unitLabel,
                 style: inputStyle,
               });
             } else if (field.type === 'binary') {
@@ -1694,6 +1760,51 @@ const NotebookLayout: any = defineComponent({
 // Copie locale réactive pour éviter de modifier directement le modèle parent avant soumission
 const localModel = ref<Record<string, any>>({});
 const initialModelValue = ref<Record<string, any>>({});
+
+// État enregistré, réactif (pristineModel ne l'est pas) : référence du badge « Modifié » et du
+// compteur du sommaire. initialModelValue ne convient pas hors édition groupée : en fiche reliée
+// par v-model, il suit la saisie.
+const pristineValues = ref<Record<string, any>>({});
+provide(SHOW_MODIFIED_BADGES, computed(() => (props.formConfig?.showModifiedBadges === true ? pristineValues.value : null)));
+
+// Sommaire des rubriques (formConfig.outline) : groupes titrés du premier niveau, avec le nombre de
+// leurs champs modifiés non enregistrés. Moins de deux groupes : pas de sommaire.
+const outlineContentRef = ref<HTMLElement | null>(null);
+const activeOutlineId = ref<string | null>(null);
+const outlineGroups = computed(() => {
+  if (props.formConfig?.outline !== true) return [];
+  return layoutTree.value
+    .filter((elem) => elem.type === 'group' && elem.string)
+    .map((elem) => ({
+      id: groupDomId(elem),
+      label: elem.string as string,
+      modified: layoutFieldKeys(elem.children).filter((key) => isFieldModified(localModel.value, pristineValues.value, key)).length,
+    }));
+});
+
+// Défilement lancé par un clic dans le sommaire : la rubrique choisie reste active même si elle ne
+// peut pas monter jusqu'en haut (dernières rubriques de la page).
+let outlineScrollTimer: ReturnType<typeof setTimeout> | null = null;
+
+function scrollToOutlineGroup(group: { id: string }) {
+  activeOutlineId.value = group.id;
+  if (outlineScrollTimer) clearTimeout(outlineScrollTimer);
+  outlineScrollTimer = setTimeout(() => { outlineScrollTimer = null; }, 900);
+  document.getElementById(group.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// Entrée active : la dernière rubrique dont le titre est passé sous le haut de la zone défilante.
+function onOutlineScroll() {
+  const container = outlineContentRef.value;
+  if (!container || outlineScrollTimer) return;
+  const top = container.getBoundingClientRect().top + 24;
+  let current: string | null = outlineGroups.value[0]?.id ?? null;
+  for (const group of outlineGroups.value) {
+    const title = document.getElementById(group.id);
+    if (title && title.getBoundingClientRect().top <= top) current = group.id;
+  }
+  activeOutlineId.value = current;
+}
 // État enregistré, référence de la détection de saisie non enregistrée (voir resetPristine, plus
 // bas) — déclaré ici, avant le watch immédiat sur props.modelValue qui le pose dès le montage.
 const pristineSnapshot = ref('');
@@ -2117,6 +2228,7 @@ function trackedSnapshot(model: Record<string, any>): string {
 
 function resetPristine() {
   pristineModel = JSON.parse(JSON.stringify(localModel.value || {}));
+  pristineValues.value = pristineModel;
   pristineSnapshot.value = trackedSnapshot(localModel.value);
 }
 
@@ -2142,7 +2254,10 @@ watch(localModel, (model) => {
     pristineModel[field.key] = JSON.parse(JSON.stringify(model[field.key]));
     upgraded = true;
   }
-  if (upgraded) pristineSnapshot.value = trackedSnapshot(pristineModel);
+  if (upgraded) {
+    pristineSnapshot.value = trackedSnapshot(pristineModel);
+    pristineValues.value = { ...pristineModel };
+  }
 }, { deep: true });
 
 const isDirty = computed(() => isEditableForm.value && trackedSnapshot(localModel.value) !== pristineSnapshot.value);
@@ -2676,6 +2791,60 @@ function handleDelete() {
   color: var(--color-text);
   font-size: var(--text-lg);
   font-weight: 700;
+}
+
+/* Sommaire des rubriques (formConfig.outline) : colonne fixe à gauche, la fiche défile à droite. */
+.form-outline-layout {
+  display: grid;
+  grid-template-columns: minmax(180px, 220px) 1fr;
+  gap: var(--spacing-lg);
+  min-height: 0;
+  flex: 1;
+}
+.form-outline {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-self: start;
+  position: sticky;
+  top: 0;
+  padding-right: var(--spacing-md);
+  border-right: 1px solid var(--color-border);
+}
+.form-outline-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: var(--target-min);
+  padding: 6px 10px;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-control);
+  color: var(--color-text-secondary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.form-outline-item:hover { background: var(--color-hover); color: var(--color-text); }
+.form-outline-item.is-active { background: var(--color-accent-subtle); color: var(--color-accent-strong, var(--color-accent)); font-weight: 600; }
+.form-outline-label { flex: 1; min-width: 0; }
+.form-outline-count {
+  flex-shrink: 0;
+  min-width: 18px;
+  padding: 0 6px;
+  border-radius: 99px;
+  background: var(--color-accent);
+  color: var(--color-on-accent, #fff);
+  font-size: var(--text-xs, 11px);
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
+.form-outline-content { min-width: 0; min-height: 0; overflow-y: auto; }
+@media (max-width: 639px) {
+  .form-outline-layout { grid-template-columns: 1fr; }
+  .form-outline { display: none; }
 }
 
 .generic-form-inline .form-body {
