@@ -15,10 +15,13 @@ class SchoolFrench(ModelExtension):
 
     uai = mapped_column(String(8), unique=True, index=True, nullable=True, info={"copy": False, "required": True, "after": "id", "label": N_("Code UAI (RNE)"), "placeholder": N_("ex: 0750001A")})
     academie_id = mapped_column(Integer, ForeignKey("ref_academies.id", ondelete="RESTRICT"), nullable=True, info={"after": "long_name", "label": N_("Académie")})
-    code_nature = mapped_column(String(10), nullable=True, info={"after": "sigle", "label": N_("Code nature"), "placeholder": N_("ex: 340")})
-    code_categorie = mapped_column(String(10), nullable=True, info={"after": "code_nature", "label": N_("Code catégorie")})
-    statut = mapped_column(String(50), nullable=True, info={"after": "code_categorie", "label": N_("Statut")})
-    etablissement_sensible = mapped_column(String(10), nullable=True, info={"after": "statut", "label": N_("Établissement sensible")})
+    # Identification administrative recopiée de l'en-tête UAJ du flux STS-web : lecture seule (seul
+    # l'import l'écrit), sans effet sur l'emploi du temps. Texte libre, faute de connaître les valeurs
+    # qu'un vrai fichier STS-web y porte (voir specs/spec.md, import STS-web).
+    code_nature = mapped_column(String(10), nullable=True, info={"after": "sigle", "label": N_("Code nature"), "readOnly": True, "help": N_("Nature de l'établissement dans la nomenclature nationale, en 3 chiffres : 340 collège, 300 lycée général et technologique, 306 lycée polyvalent, 320 lycée professionnel. Repris de l'import STS-web.")})
+    code_categorie = mapped_column(String(10), nullable=True, info={"after": "code_nature", "label": N_("Code catégorie"), "readOnly": True, "help": N_("Catégorie de l'établissement, telle que STS-web l'exporte. Repris de l'import STS-web, sans effet dans Skolastix.")})
+    statut = mapped_column(String(50), nullable=True, info={"after": "code_categorie", "label": N_("Statut"), "readOnly": True, "help": N_("Statut de l'établissement (public ou privé), tel que STS-web l'exporte. Repris de l'import STS-web, sans effet dans Skolastix.")})
+    etablissement_sensible = mapped_column(String(10), nullable=True, info={"after": "statut", "label": N_("Établissement sensible"), "readOnly": True, "help": N_("Classement de l'établissement en « établissement sensible » (éducation prioritaire), tel que STS-web l'exporte. Repris de l'import STS-web, sans effet dans Skolastix.")})
     cedex = mapped_column(String(50), nullable=True, info={"after": "po_box", "label": N_("Cedex")})
     # Relations de navigation
     academie = relationship("RefAcademie", back_populates="schools", info={"after": None})

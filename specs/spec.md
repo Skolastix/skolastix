@@ -3064,6 +3064,17 @@ le couple nom + code postal). L'import ne crée jamais d'établissement : il com
 RNE a désigné. Une balise absente du fichier laisse le champ de la base intact, elle ne l'efface
 pas.
 
+Quatre de ces données — **code nature, code catégorie, statut, établissement sensible** — ne
+servent qu'à identifier l'établissement : rien dans Skolastix ne les lit. La fiche établissement
+les montre **en lecture seule**, dans un groupe « Identification STS-web », chacune avec une aide ;
+seul cet import les écrit. Elles restent du **texte libre** : aucun fichier STS-web réel portant ces
+balises n'a été observé, et la liste de leurs valeurs n'est pas publiée. Le code nature suit la
+nomenclature nationale des natures d'établissement (340 collège, 300 lycée général et technologique,
+306 lycée polyvalent, 320 lycée professionnel) ; le sens des trois autres reste une hypothèse
+(catégorie, public ou privé, classement « établissement sensible » de l'éducation prioritaire).
+EDT d'Index Éducation ne les reprend pas (sa fiche **Paramètres › Établissement › Identité** n'en
+parle pas).
+
 Trois référentiels supplémentaires sont appariés **sur leur code** et complétés à la demande :
 `RefLevel` (`INDIVIDU/GRADE`), `RefFunction` (`INDIVIDU/FONCTION`) et `RefAcademie`. Perdre
 l'information parce qu'un code n'est pas seedé serait pire que d'ajouter une ligne, dont

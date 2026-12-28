@@ -304,8 +304,10 @@ point d'entrée pour les modifier en toute sécurité.
 
 Fiche établissement (« Établissements », Paramètres) — champs principaux :
 
-- **Identité** : Code UAI (RNE), Nom de l'établissement, Dénomination complète, Sigle, Académie,
-  Code nature / Code catégorie / Statut, Établissement sensible.
+- **Identité** : Code UAI (RNE), Nom de l'établissement, Dénomination complète, Sigle, Académie.
+- **Identification STS-web** : Code nature, Code catégorie, Statut, Établissement sensible. Ces
+  quatre champs sont en lecture seule : l'import STS-web les remplit, et ils n'ont aucun effet sur
+  l'emploi du temps. Le point d'interrogation à côté de chaque champ explique ce qu'il signifie.
 - **Coordonnées** : Adresse, Commune, Code postal, Boîte postale, Cedex, Téléphone.
 - **Rentrée** : Date de rentrée des élèves / Date de sortie des élèves — ces deux dates
   conditionnent directement l'écran « Périodes » (§4.4 ci-dessous), qui verrouille sa première et

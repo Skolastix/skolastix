@@ -414,31 +414,43 @@ msgstr "Grade"
 msgid "ex: 0750001A"
 msgstr "e.g. 0750001A"
 
-#: backend/app/modules/base_school_french/models/school.py:18
+#: backend/app/modules/base_school_french/models/school.py:21
 msgid "Code nature"
 msgstr "Nature code"
 
-#: backend/app/modules/base_school_french/models/school.py:18
-msgid "ex: 340"
-msgstr "e.g. 340"
+#: backend/app/modules/base_school_french/models/school.py:21
+msgid "Nature de l'établissement dans la nomenclature nationale, en 3 chiffres : 340 collège, 300 lycée général et technologique, 306 lycée polyvalent, 320 lycée professionnel. Repris de l'import STS-web."
+msgstr "Type of school in the national nomenclature, as 3 digits: 340 lower secondary school (collège), 300 general and technological upper secondary school, 306 multi-track upper secondary school, 320 vocational upper secondary school. Taken from the STS-web import."
 
-#: backend/app/modules/base_school_french/models/school.py:19
+#: backend/app/modules/base_school_french/models/school.py:22
 msgid "Code catégorie"
 msgstr "Category code"
 
-#: backend/app/modules/base_school_french/models/school.py:20
+#: backend/app/modules/base_school_french/models/school.py:22
+msgid "Catégorie de l'établissement, telle que STS-web l'exporte. Repris de l'import STS-web, sans effet dans Skolastix."
+msgstr "School category, as exported by STS-web. Taken from the STS-web import, no effect in Skolastix."
+
+#: backend/app/modules/base_school_french/models/school.py:23
 msgid "Statut"
 msgstr "Status"
 
-#: backend/app/modules/base_school_french/models/school.py:21
+#: backend/app/modules/base_school_french/models/school.py:23
+msgid "Statut de l'établissement (public ou privé), tel que STS-web l'exporte. Repris de l'import STS-web, sans effet dans Skolastix."
+msgstr "School status (public or private), as exported by STS-web. Taken from the STS-web import, no effect in Skolastix."
+
+#: backend/app/modules/base_school_french/models/school.py:24
 msgid "Établissement sensible"
 msgstr "Sensitive school"
 
-#: backend/app/modules/base_school_french/models/school.py:22
+#: backend/app/modules/base_school_french/models/school.py:24
+msgid "Classement de l'établissement en « établissement sensible » (éducation prioritaire), tel que STS-web l'exporte. Repris de l'import STS-web, sans effet dans Skolastix."
+msgstr "Whether the school is classified as a \"sensitive school\" (priority education), as exported by STS-web. Taken from the STS-web import, no effect in Skolastix."
+
+#: backend/app/modules/base_school_french/models/school.py:25
 msgid "Cedex"
 msgstr "Cedex"
 
-#: backend/app/modules/base_school_french/models/school.py:32
+#: backend/app/modules/base_school_french/models/school.py:35
 msgid "Le code UAI (RNE) de l'établissement est obligatoire."
 msgstr "The school's UAI code (RNE) is required."
 
@@ -673,8 +685,8 @@ msgid "Identifiants"
 msgstr "Identifiers"
 
 #: backend/app/modules/base_school_french/ui.json:30
-msgid "Nomenclature"
-msgstr "Reference list"
+msgid "Identification STS-web"
+msgstr "STS-web identification"
 
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:46
 msgid "Choisissez l'établissement dont vous voulez exporter le rattachement élèves/groupes."
