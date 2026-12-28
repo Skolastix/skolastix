@@ -287,6 +287,7 @@ export function constraintInfo(): Record<string, { label: string; resource?: str
     "Teacher conflict": { label: $gettext("Conflit d'enseignant"), resource: 'teacher_ids' },
     "Division conflict": { label: $gettext('Conflit de classe'), resource: 'division_ids' },
     "Group link conflict": { label: $gettext("Conflit entre groupes d'élèves"), resource: 'group_ids' },
+    "Class part conflict": { label: $gettext('Conflit de partie de classe'), resource: 'group_ids' },
     "Non-teaching staff conflict": { label: $gettext('Conflit de personnel'), resource: 'non_teaching_staff_ids' },
     "Detached student conflict": { label: $gettext("Conflit d'élève détaché"), resource: 'detached_student_ids' },
     "Leaf classroom conflict": { label: $gettext('Salle réservée deux fois'), resource: 'classroom_ids' },

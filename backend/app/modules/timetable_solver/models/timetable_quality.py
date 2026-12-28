@@ -181,6 +181,7 @@ HARD_CONSTRAINT_LABELS = {
     "Teacher conflict": N_("Conflit d'enseignant"),
     "Division conflict": N_("Conflit de classe"),
     "Group link conflict": N_("Conflit entre groupes d'élèves"),
+    "Class part conflict": N_("Conflit de partie de classe"),
     "Non-teaching staff conflict": N_("Conflit de personnel"),
     "Detached student conflict": N_("Conflit d'élève détaché"),
     "Leaf classroom conflict": N_("Salle réservée deux fois"),

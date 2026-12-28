@@ -340,6 +340,25 @@ pub fn leaf_classroom_conflict() -> impl IncrementalConstraint<Schedule, HardMed
         .named("Leaf classroom conflict")
 }
 
+/// Miroir de `constraints.py::class_part_conflict` — deux cours placés qui contiennent une même
+/// partie de classe (`class_part_ids` : toutes les parties de sa classe pour un cours de classe
+/// entière) concernent les mêmes élèves et ne peuvent pas se chevaucher. Couvre un cours de classe
+/// et un cours de groupe de cette classe, et deux cours d'un même groupe, que ni `division_conflict`
+/// (classes directes) ni `group_link_conflict` (parties de partitions différentes) ne voyaient
+/// (architecture.md § 34.D). Une paire qui partage déjà une classe directe relève de
+/// `division_conflict` et n'est pas comptée deux fois.
+pub fn class_part_conflict() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    placed_courses!(|c: &Course| (c.class_part_ids.clone(), c.division_ids.clone()))
+        .join(equal(|row: &PlacedCourse<(Vec<usize>, Vec<usize>)>| row.day))
+        .filter(|left: &PlacedCourse<(Vec<usize>, Vec<usize>)>, right: &PlacedCourse<(Vec<usize>, Vec<usize>)>| {
+            placed_courses_collide(left, right)
+                && left.resources.0.iter().any(|part| right.resources.0.contains(part))
+                && !check_division_overlap(&left.resources.1, &right.resources.1)
+        })
+        .penalize(HardMediumSoftScore::of_hard(1000))
+        .named("Class part conflict")
+}
+
 /// Miroir de `constraints.py::leaf_classroom_unsuited` — jointure Course→Timeslot (`equal_bi`,
 /// premier `.join()` d'une chaîne) PUIS Timeslot→Preference (`equal_on`, deuxième join : clé sur
 /// la row accumulée `Pair<Leaf<Course>, Leaf<Timeslot>>`, pas sur `Course` seul). Le
@@ -2764,6 +2783,14 @@ fn course_in_subject_rule(rc: &ResourceConstraint, course: &Course) -> bool {
     course.subject_id == Some(rc.resource_id) || course.subject_id == rc.target_subject_b_id
 }
 
+/// Matière que doit porter le second cours d'une paire, d'après le premier : B si le premier porte
+/// A, A sinon (A si A = B). Une paire que compte une règle `subject_*` est toujours faite d'un cours
+/// de A et d'un cours de B — de deux cours de A quand A = B — : indexer la jointure sur cette clé
+/// ne perd aucune paire.
+fn partner_subject(rc: &ResourceConstraint, first: &Course) -> Option<usize> {
+    if first.subject_id == Some(rc.resource_id) { rc.target_subject_b_id } else { Some(rc.resource_id) }
+}
+
 /// Point de départ des règles de matière à deux cours (famille `subject_*`) : lignes `(rc, c1, c2,
 /// t1, t2)` où `rc` est une règle de matière (`ResourceConstraint` de type `"Subject"`, alimentée
 /// depuis `SubjectToSubjectConstraint` côté `gather_course_placement_data` — voir le commentaire de
@@ -2778,6 +2805,13 @@ fn course_in_subject_rule(rc: &ResourceConstraint, course: &Course) -> bool {
 /// de règle étant rares, partir d'elles (motif de `course_to_course_*`) ne coûte presque rien sans
 /// règle, et se limite aux cours des matières visées sinon. Les filtres finaux sont inchangés (dont
 /// l'anti-doublon `c1.id < c2.id` ou `!=`) : les paires comptées sont exactement les mêmes.
+///
+/// **Classe commune dès la jointure** (2026-12-28) : toutes ces règles exigent, dans leur filtre
+/// final, que les deux cours partagent une classe visée par la règle (`courses_match_rc_divisions`).
+/// Le vérifier dès la jointure de `c2` évite de former les paires entre classes différentes — sur
+/// le lycée de démonstration, des dizaines de milliers de paires « EPS puis maths » ou « anglais
+/// puis français » qui ne pouvaient jamais compter (placement du lycée : 46 cours en 60 s avec ces
+/// paires, 215 sans les règles).
 macro_rules! subject_rule_pairs {
     ($rc_filter:expr, $c1_filter:expr, $pair_filter:expr) => {
         ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
@@ -2789,13 +2823,20 @@ macro_rules! subject_rule_pairs {
             ))
             .join((
                 ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-                filtering_on(
+                // Index sur la matière : `c2` porte la matière partenaire de `c1` (voir
+                // `partner_subject`), puis le filtre — sans index, chaque essai de créneau
+                // parcourait toutes les lignes (règle, c1).
+                equal_on(
+                    |row: &Pair<Leaf<'_, ResourceConstraint>, Leaf<'_, Course>>| partner_subject(row.left.entity, row.right.entity),
+                    |c2: &Leaf<'_, Course>| c2.entity.subject_id,
+                )
+                .and(filtering_on(
                     |row: &Pair<Leaf<'_, ResourceConstraint>, Leaf<'_, Course>>, c2: &Leaf<'_, Course>| {
                         c2.entity.timeslot_idx.is_some()
-                            && course_in_subject_rule(row.left.entity, c2.entity)
+                            && courses_match_rc_divisions(row.right.entity, c2.entity, row.left.entity)
                             && ($pair_filter)(row.right.entity, c2.entity)
                     },
-                ),
+                )),
             ))
             .join((
                 Schedule::timeslots(),
@@ -3471,24 +3512,35 @@ macro_rules! subject_group_triples {
             ))
             .join((
                 ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-                filtering_on(
+                equal_on(
+                    |row: &Pair<Leaf<'_, ResourceConstraint>, Leaf<'_, Course>>| row.right.entity.subject_id,
+                    |c2: &Leaf<'_, Course>| c2.entity.subject_id,
+                )
+                .and(filtering_on(
                     |row: &Pair<Leaf<'_, ResourceConstraint>, Leaf<'_, Course>>, c2: &Leaf<'_, Course>| {
                         let c1 = row.right.entity;
-                        c2.entity.subject_id == c1.subject_id
-                            && c1.id < c2.entity.id
+                        c1.id < c2.entity.id
                             && c2.entity.timeslot_idx.is_some()
                             && !c2.entity.class_part_ids.is_empty()
                     },
-                ),
+                )),
             ))
             .join((
                 ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
-                filtering_on(
+                equal_on(
+                    |row: &Pair<Pair<Leaf<'_, ResourceConstraint>, Leaf<'_, Course>>, Leaf<'_, Course>>| {
+                        row.left.right.entity.subject_id
+                    },
+                    |c3: &Leaf<'_, Course>| c3.entity.subject_id,
+                )
+                .and(filtering_on(
                     |row: &Pair<Pair<Leaf<'_, ResourceConstraint>, Leaf<'_, Course>>, Leaf<'_, Course>>,
                      c3: &Leaf<'_, Course>| {
-                        row.left.right.entity.subject_id == c3.entity.subject_id
+                        let rc = row.left.left.entity;
+                        courses_match_rc_divisions(row.left.right.entity, c3.entity, rc)
+                            && courses_match_rc_divisions(row.right.entity, c3.entity, rc)
                     },
-                ),
+                )),
             ))
             .filter(|rc: &ResourceConstraint, c1: &Course, c2: &Course, c3: &Course| {
                 c3.timeslot_idx.is_some()
@@ -4096,6 +4148,8 @@ pub fn define_constraints() -> impl ConstraintSet<Schedule, HardMediumSoftScore>
             // Gel souple du placement d'une sélection (spec.md, « Placer une sélection de cours »).
             frozen_course_moved(),
             frozen_course_unplaced(),
+            // Même élève dans deux cours qui se chevauchent, par une partie de classe commune.
+            class_part_conflict(),
         ),
     )
 }

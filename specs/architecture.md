@@ -6294,6 +6294,21 @@ les règles entre cours (`course_to_course_*`) :
   (`subject_default_incompatible_same_day`, sans ligne de règle) garde sa forme : elle s'applique
   à toutes les matières.
 
+**Suite, avec des règles saisies** (2026-12-28, lycée de démonstration, § 34) : partir des règles
+ne suffisait pas quand des règles de matière existent sur des matières à plusieurs centaines de
+cours (« pas de maths juste après l'EPS », « pas d'anglais juste avant le français ») — le lycée ne
+plaçait que 85 de ses 318 cours en 300 s. Deux corrections, dans les deux moteurs, sans changer les
+paires comptées :
+- **classe commune dès la jointure** du second cours (`courses_match_rc_divisions`, déjà exigée par
+  le filtre final de chaque règle) : plus de paires entre classes différentes ;
+- **jointure indexée sur la matière** du second cours : il porte la matière partenaire du premier
+  (`partner_subject` : B si le premier porte A, A sinon, A si A = B), au lieu d'un filtre sans
+  index qui parcourait, à chaque essai de créneau, toutes les lignes « (règle, premier cours) » —
+  32 % du temps au profil. Règles à trois cours : jointures indexées sur la matière commune.
+
+Résultat : le lycée est placé, faisable, en 75 s ; la construction du jeu moyen (sans règle) reste
+à 2,5 s.
+
 **Au passage, index sur le jour des règles deux à deux** (`PlacedCourse`, `placed_courses!`,
 `constraints.rs`) : les conflits de ressources (enseignant, personnel, élève détaché, classe, salle)
 et les trois règles « cours consécutifs » comparaient chaque cours à tous les autres, non placés
@@ -9416,12 +9431,16 @@ lycée existent déjà).
   INSEE (`base_school_french/models/ref_city.py`).
 - **Un défaut de l'assistant des groupes de spécialité** : son volume par défaut était inversé
   (6 h en première, 4 h en terminale au lieu de 4 h et 6 h).
-- **Trois lenteurs du solveur sur un lycée réel**, mesurées sur le placement des 318 cours du
-  lycée (SolverForge, 2026-12-28) : la demi-pension évaluée « par élèves » (des centaines de
-  profils d'élèves en barrettes ; sans elle, construction en 14 s au lieu de plus de 2 min), les
-  règles de matière, qui forment leurs paires sur tous les cours des deux matières avant de
-  vérifier qu'ils partagent une classe, et les liens entre parties de classe. Voir `roadmap.md`.
+- **Une lenteur du solveur sur un lycée réel** : le placement des 318 cours du lycée calait vers 85
+  cours en 300 s. Mesuré en retirant une fonction à la fois, les règles de matière dominaient
+  (46 cours placés en 60 s avec elles, 215 sans) ; corrigé (§ 26.L, « Suite, avec des règles
+  saisies ») : le lycée est placé, faisable, en 75 s. La demi-pension, les sites, les liens entre
+  parties de classe et les besoins en labos pèsent peu chacun.
 - **Un trou du modèle de conflits** : un cours de classe entière et un cours de groupe de la même
-  classe ne sont vus en conflit qu'à travers les liens entre parties de partitions différentes ;
-  une classe qui n'a qu'une partition (les seules langues de 6e) peut se voir placer un cours en
-  même temps que sa barrette sans que le solveur le signale.
+  classe n'étaient vus en conflit qu'à travers les liens entre parties de partitions différentes ;
+  une classe qui n'a qu'une partition (les seules langues de 6e) pouvait se voir placer un cours en
+  même temps que sa barrette sans alerte, et deux cours d'un même groupe aussi. Corrigé par la
+  règle « Conflit de partie de classe » (`class_part_conflict`, deux moteurs, spec.md BR-001) :
+  deux cours qui contiennent une même partie de classe ne se chevauchent pas — une paire qui
+  partage déjà une classe directe reste au seul conflit de classe. Test :
+  `test_class_part_conflict_class_course_against_its_own_barrette`.

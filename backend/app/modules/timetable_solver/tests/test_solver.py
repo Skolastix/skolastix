@@ -3409,6 +3409,59 @@ def test_group_link_conflict_matches_rust_port(db_session: Session):
     assert breakdown_unplaced.get("Group link conflict", (0, 0, 0))[:3] == (0, 0, 0)
 
 
+def test_class_part_conflict_class_course_against_its_own_barrette(db_session: Session):
+    """Trou du modèle révélé par le jeu de démonstration (architecture.md § 34.D) : une classe qui
+    n'a qu'une partition (ses seules langues, `LV1` = allemand + anglais) n'a aucun lien entre
+    parties de classe — un cours de classe entière et un cours de sa barrette au même créneau
+    n'étaient vus en conflit par aucune règle. `class_part_conflict` les voit, dans les deux
+    moteurs ; deux cours d'un même groupe aussi. Les deux langues d'une barrette, parties
+    disjointes d'une même partition, restent compatibles."""
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT
+    from klepsydrix_solver_py import score_course_placement
+
+    school = db_session.query(School).first()
+    subject = db_session.query(Subject).first()
+    teachers = [Teacher.create(db_session, {"code": f"T_CPC{i}", "first_name": "Prof", "last_name": f"Cpc{i}", "school_id": school.id}) for i in range(3)]
+    division = Division.create(db_session, {"code": "DIV_CPC", "name": "Div Cpc", "student_count": 25, "color": "#CCCCCC", "school_id": school.id})
+    ts1 = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 480})
+    partition = Partition.create(db_session, {"code": "DIV_CPC-LV1", "name": "LV1", "division_id": division.id})
+    german = ClassPart.create(db_session, {"division_id": division.id, "partition_id": partition.id, "name": "ALL1"})
+    english = ClassPart.create(db_session, {"division_id": division.id, "partition_id": partition.id, "name": "AGL1"})
+    group_de = Group.create(db_session, {"name": "CPCALL1", "class_part_ids": [german.id]})
+    group_en = Group.create(db_session, {"name": "CPCAGL1", "class_part_ids": [english.id]})
+    assert db_session.query(ClassPartLink).count() == 0
+
+    def course(teacher, **links):
+        return Course.create(db_session, {"subject_id": subject.id, "school_id": school.id, "duration_minutes": 30,
+                                          "teacher_ids": [teacher.id], "timeslot_id": ts1.id, "is_pinned": True, **links})
+
+    def hard_scores() -> tuple:
+        db_session.commit()
+        python = explain_timetable_score(db_session, school.id)["matches"].get("Class part conflict", {}).get("hard", 0)
+        p = SOLVERFORGE_COURSE_PLACEMENT.build_problem(db_session, school.id)
+        _, _, _, breakdown = score_course_placement(
+            p.timeslots, p.courses, preferences=p.preferences, class_part_links=p.class_part_links, teacher_ids=p.teacher_ids,
+            resource_constraints=p.resource_constraints, divisions=p.divisions, course_to_course_constraints=p.course_to_course_constraints,
+            group_demands=p.group_demands, half_board=p.half_board, sites=p.sites,
+        )
+        return python, breakdown.get("Class part conflict", (0, 0, 0))[0]
+
+    # Barrette : allemand et anglais en même temps, parties disjointes — compatible.
+    course(teachers[0], group_ids=[group_de.id])
+    second = course(teachers[1], group_ids=[group_en.id])
+    assert hard_scores() == (0, 0)
+
+    # Un cours de classe entière au même créneau : il contient les deux parties de la classe.
+    whole = course(teachers[2], division_ids=[division.id])
+    assert hard_scores() == (-2000, -2000)
+
+    # Deux cours du même groupe au même créneau (enseignants différents).
+    whole.delete(db_session)
+    second.update(db_session, {"group_ids": [group_de.id]})
+    assert hard_scores() == (-1000, -1000)
+
+
 def test_resource_constraint_float_max_hours_per_day_does_not_crash_real_adapter(db_session: Session):
     """**DIAGNOSTIC** (découvert en rejouant le script de comparaison §3.1 sur le jeu de démo réel,
     plan_migration_multi_solver.md) — `ResourceConstraint.max_hours_per_day/am/pm`

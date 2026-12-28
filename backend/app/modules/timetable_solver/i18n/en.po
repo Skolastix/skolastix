@@ -228,6 +228,10 @@ msgid "Conflit entre groupes d'élèves"
 msgstr "Student group conflict"
 
 #: backend/app/modules/timetable_solver/models/timetable_quality.py:184
+msgid "Conflit de partie de classe"
+msgstr "Class part conflict"
+
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:184
 msgid "Conflit de personnel"
 msgstr "Staff conflict"
 

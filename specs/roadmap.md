@@ -60,16 +60,13 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
     - Construction de SolverForge en `CheapestInsertion` (meilleur créneau au lieu du premier) —
       adopté le 2026-12-28 : même construction que Timefold, 30 à 70 fois plus vite, première
       solution faisable avec trois fois moins de trous (`architecture.md` § 26.K)
-    - *À faire en priorité*, révélé par le jeu de démonstration refondu (lycée de 455 élèves en
-      barrettes, `architecture.md` § 34.D) : trois lenteurs du solveur sur un lycée réel — la
-      demi-pension évaluée « par élèves » (centaines de profils ; sans elle, construction du lycée
-      en 14 s au lieu de plus de 2 min), les règles de matière qui forment leurs paires sur tous
-      les cours des deux matières avant de vérifier qu'ils partagent une classe, et les liens
-      entre parties de classe
-    - Trou du modèle de conflits : un cours de classe entière et un cours de groupe de la même
-      classe ne sont vus en conflit qu'à travers les liens entre parties de partitions
-      différentes — une classe à une seule partition peut avoir un cours en même temps que sa
-      barrette sans alerte (`architecture.md` § 34.D)
+    - Lenteur révélée par le jeu de démonstration refondu (lycée de 455 élèves en barrettes) : le
+      placement du lycée calait vers 85 cours sur 318 ; les règles de matière, cause principale,
+      vérifient désormais la classe commune dès la jointure et l'indexent sur la matière — lycée
+      placé en 75 s, le 2026-12-28 (`architecture.md` § 26.L et § 34.D)
+    - Trou du modèle de conflits (classe entière contre groupe d'une classe à une seule partition,
+      deux cours d'un même groupe) : règle « Conflit de partie de classe » ajoutée le 2026-12-28,
+      dans les deux moteurs (`spec.md` BR-001, `architecture.md` § 34.D)
     - Longueur des noms de groupe STS : la règle de 8 caractères (`sts_naming.py`) contredit les
       codes réels qu'elle cite elle-même (`3AGL1.GR.1`, 10 caractères) et les fichiers d'exemple
       (`6LV1.ALL1`) ; à vérifier sur un vrai fichier STS-web
