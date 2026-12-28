@@ -1874,6 +1874,9 @@ function getFormFieldsConfig(resourceKey?: string, panel?: any) {
           unitLabel: prop.unitLabel,
           unitFactor: prop.unitFactor,
           formGroup: prop.formGroup,
+          // Texte long (colonne `Text`, generic.py) : zone sur plusieurs lignes, en fiche
+          // (GenericForm) comme en cellule de liste (InlineTextArea).
+          multiline: prop.multiline === true,
           // false uniquement si déclaré explicitement (info={"sortable": False} côté backend) —
           // même convention que nullable ci-dessus, triable par défaut.
           sortable: prop.sortable !== false,

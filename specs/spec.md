@@ -895,7 +895,7 @@ par exemple `StudentCourseAdjustment`, dans le module `timetable_base`) porte :
 | Mode | **détaché** ou **non suivi** |
 | Dispositif | facultatif : un projet d'accompagnement (`StudentAccompanimentProject`) **de cet élève**, dont le type porte un emploi du temps aménagé |
 | Date de début, date de fin | avec un dispositif : vides par défaut, la ligne suit alors les dates du projet (ci-dessous) ; elle peut aussi avoir les siennes. Sans dispositif : date de début obligatoire, date de fin facultative |
-| Commentaire | facultatif |
+| Commentaire | facultatif, texte long sur plusieurs lignes (texte court de 255 caractères jusqu'à `timetable_base` 1.10.0) |
 
 Le dispositif reste facultatif : un élève ULIS a toujours aussi un PPS, et rattacher ses lignes à
 l'un ou à l'autre ne change rien à son emploi du temps ; et le PPS arrive parfois tard, alors que

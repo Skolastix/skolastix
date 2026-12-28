@@ -252,3 +252,19 @@ def drop_column(connection: Connection, table_name: str, column_name: str) -> bo
 
 
 __all__ = ["add_missing_schema", "drop_column", "rebuild_sqlite_table", "relax_not_null", "set_foreign_key_ondelete", "set_server_default", "Index"]
+
+
+def widen_to_text(connection: Connection, table_name: str, column_name: str) -> bool:
+    """
+    Passe une colonne de texte court (`VARCHAR(n)`) en texte long (`TEXT`) dans une base existante ;
+    retourne True si son type a changé. PostgreSQL : `ALTER COLUMN … TYPE TEXT`, sans perte (tout
+    texte court tient dans un texte long). SQLite ne fait pas respecter la longueur d'un `VARCHAR` :
+    la colonne accepte déjà un texte long, rien à faire.
+    """
+    if connection.dialect.name == "sqlite":
+        return False
+    columns = {column["name"]: column for column in inspect(connection).get_columns(table_name)}
+    if column_name not in columns or str(columns[column_name]["type"]).upper().startswith("TEXT"):
+        return False
+    connection.execute(text(f'ALTER TABLE "{table_name}" ALTER COLUMN "{column_name}" TYPE TEXT'))
+    return True

@@ -680,7 +680,7 @@
                 "id": "student_course_adjustments_list",
                 "component": "GenericList",
                 "resourceKey": "student_course_adjustments",
-                "width": "60%",
+                "width": "40%",
                 "listConfig": {
                   "editableInline": false,
                   "groupBy": [
@@ -697,16 +697,16 @@
                       "visibleByDefault": true
                     },
                     "accompaniment_project_id": {
-                      "visibleByDefault": true
+                      "visibleByDefault": false
                     },
                     "effective_begin_date": {
-                      "visibleByDefault": true
+                      "visibleByDefault": false
                     },
                     "effective_end_date": {
-                      "visibleByDefault": true
+                      "visibleByDefault": false
                     },
                     "state": {
-                      "visibleByDefault": true
+                      "visibleByDefault": false
                     },
                     "begin_date": {
                       "visibleByDefault": false
@@ -724,7 +724,7 @@
                 "id": "student_course_adjustments_form",
                 "component": "GenericForm",
                 "resourceKey": "student_course_adjustments",
-                "width": "40%",
+                "width": "60%",
                 "formConfig": {
                   "editableForm": true,
                   "fields": [

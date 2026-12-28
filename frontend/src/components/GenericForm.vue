@@ -414,6 +414,8 @@ interface FormField {
   // sont convertis ; le modèle et le serveur ne voient que l'unité stockée.
   unitLabel?: string;
   unitFactor?: number;
+  // Texte long (colonne `Text`, generic.py) : zone de saisie sur plusieurs lignes.
+  multiline?: boolean;
   // Booléen : la case AVANT son libellé, sur toute la largeur, et l'aide en clair dessous plutôt
   // que derrière « ? ». Pour une case qui est une décision à lire, pas un réglage parmi d'autres.
   labelInline?: boolean;
@@ -1280,10 +1282,14 @@ const FormLayoutGrid: any = defineComponent({
                 }
               });
             } else if (field.type === 'text') {
-              inputElement = h('input', {
-                type: 'text',
+              // Texte long (field.multiline, colonne `Text`) : zone sur plusieurs lignes, qui
+              // s'agrandit avec son contenu (CSS `field-sizing`, voir .form-textarea) ; texte court :
+              // une ligne.
+              inputElement = h(field.multiline ? 'textarea' : 'input', {
+                ...(field.multiline ? { rows: 3 } : { type: 'text' }),
                 class: [
                   'form-input',
+                  field.multiline ? 'form-textarea' : '',
                   isDivergent(key) && !isModified(key) ? 'form-input-divergent' : '',
                   isModified(key) ? 'form-input-modified' : ''
                 ],

@@ -427,6 +427,49 @@ class TestRelaxNotNull:
 
 
 
+class TestWidenToText:
+    """Texte court devenu texte long sur une base existante (timetable_base 1.10.0, commentaire d'un aménagement)."""
+
+    def _check(self, engine, expect_change):
+        from sqlalchemy import inspect, text
+        from backend.app.core.modules.schema import widen_to_text
+
+        with engine.begin() as c:
+            c.execute(text('CREATE TABLE "demo_widen" (id INTEGER PRIMARY KEY, comment VARCHAR(5))'))
+            c.execute(text("INSERT INTO demo_widen (id, comment) VALUES (1, 'court')"))
+        with engine.begin() as c:
+            assert widen_to_text(c, "demo_widen", "comment") is expect_change
+            assert widen_to_text(c, "demo_widen", "comment") is False
+        with engine.begin() as c:
+            c.execute(text("INSERT INTO demo_widen (id, comment) VALUES (2, :long)"), {"long": "ligne 1\n" + "x" * 400})
+            assert c.execute(text("SELECT comment FROM demo_widen WHERE id = 1")).scalar() == "court"
+            if expect_change:
+                column = {col["name"]: col for col in inspect(c).get_columns("demo_widen")}["comment"]
+                assert str(column["type"]).upper() == "TEXT"
+
+    def test_sqlite_has_nothing_to_do(self, tmp_path):
+        # SQLite ne fait pas respecter la longueur d'un VARCHAR : le texte long passe déjà.
+        from sqlalchemy import create_engine
+        self._check(create_engine(f"sqlite:///{tmp_path / 'widen.db'}"), expect_change=False)
+
+    def test_postgresql(self):
+        if not _postgres_available():
+            pytest.skip("PostgreSQL local indisponible")
+        from sqlalchemy import create_engine, text
+        name = f"klepsydrix_widen_{uuid.uuid4().hex[:8]}"
+        admin = create_engine("postgresql+psycopg://@/postgres?host=/var/run/postgresql", isolation_level="AUTOCOMMIT")
+        with admin.connect() as c:
+            c.execute(text(f'CREATE DATABASE "{name}"'))
+        try:
+            engine = create_engine(f"postgresql+psycopg://@/{name}?host=/var/run/postgresql")
+            self._check(engine, expect_change=True)
+            engine.dispose()
+        finally:
+            with admin.connect() as c:
+                c.execute(text(f'DROP DATABASE IF EXISTS "{name}"'))
+            admin.dispose()
+
+
 class TestHalfBoardSettingsMigration:
     """timetable_base 1.8.0 : le mode de demi-pension passe de l'établissement à un paramètre système."""
 

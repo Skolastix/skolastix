@@ -516,6 +516,8 @@ interface FormField {
   // Pour un champ type: "duration" dont 0 minute est une valeur valide ("modalité non utilisée") —
   // voir DurationInput.vue::getDurationOptions.
   durationIncludeZero?: boolean;
+  // Texte long (colonne `Text`, generic.py) : cellule multiligne (InlineTextArea.vue).
+  multiline?: boolean;
 }
 
 interface ColumnConfig {

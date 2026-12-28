@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from sqlalchemy import Text as SqlText
 from sqlalchemy.orm import Session
 from datetime import datetime, date
 from typing import Dict, Any, List, Optional, Union
@@ -228,6 +229,12 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
             _apply_label(column.info, field_kwargs, json_schema_extra)
             if "type" in column.info:
                 json_schema_extra["ui_type"] = column.info["type"]
+        # Texte long (colonne `Text`, comme le champ `Text` d'Odoo face au `Char`) : saisi dans une
+        # zone sur plusieurs lignes, en fiche comme en cellule de liste (GenericForm.vue,
+        # InlineTextArea.vue). info={"multiline": False} l'en dispense, info={"multiline": True}
+        # l'impose à un texte court.
+        if isinstance(column.type, SqlText) and "multiline" not in json_schema_extra:
+            json_schema_extra["multiline"] = True
 
         # Nullabilité RÉELLE de la colonne SQL (distincte du wrapping Optional[...] ci-dessous,
         # qui ne reflète que "peut être omis d'un payload partiel" dès qu'une colonne a un default

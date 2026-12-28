@@ -15,7 +15,7 @@ import enum
 from datetime import date
 from typing import Optional
 
-from sqlalchemy import Date, Enum, ForeignKey, Integer, String
+from sqlalchemy import Date, Enum, ForeignKey, Integer, Text
 from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from backend.app.core.i18n import _, N_
@@ -68,7 +68,8 @@ class StudentCourseAdjustment(Base):
     )
     begin_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": N_("Date de début"), "help": N_("Vide : celle du projet. Obligatoire sans projet.")})
     end_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": N_("Date de fin"), "help": N_("Vide : celle du projet, ou sans fin.")})
-    comment: Mapped[Optional[str]] = mapped_column(String(255), nullable=True, info={"label": N_("Commentaire")})
+    # Texte long (migration 1.10.0) : saisi sur plusieurs lignes, en fiche comme en liste.
+    comment: Mapped[Optional[str]] = mapped_column(Text, nullable=True, info={"label": N_("Commentaire")})
 
     student: Mapped["Student"] = relationship("Student", foreign_keys=[student_id])
     course: Mapped["Course"] = relationship("Course", foreign_keys=[course_id], back_populates="student_adjustments")

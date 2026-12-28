@@ -1310,6 +1310,23 @@ formulaire et toute étape d'assistant. Testées dans `GenericForm.foldableGroup
   serveur ne voient que l'unité stockée. Pourquoi pas `unit` : les tuiles du tableau de bord
   l'emploient déjà comme **code** (`"unit": "minutes"`), et `unitLabel` est une clé traduite
   (`DISPLAY_KEYS`, comme `summary`).
+- **Texte long** : une colonne `Text` (comme le champ `Text` d'Odoo, face au `Char` qu'est notre
+  `String(n)`) est publiée `"multiline": true` (`generic.py::make_pydantic_model`) ;
+  `info={"multiline": False}` l'en dispense, `info={"multiline": True}` l'impose à un texte court.
+  Les trois constructeurs de champs (`App.vue::getFormFieldsConfig`, `GenericListModal.vue`,
+  `OwnedRelationField.vue`) le reprennent. **Fiche** : une zone de saisie sur plusieurs lignes
+  (`.form-textarea`, `main.css`), qui suit son contenu (`field-sizing: content`) entre trois lignes
+  et 320 px, au-delà desquels elle défile. **Cellule de liste** (`InlineTextArea.vue`) : au repos, la
+  première ligne et le texte entier au survol ; en saisie, la zone s'agrandit sur place jusqu'à huit
+  lignes, et la ligne du tableau avec elle ; Entrée valide la cellule comme les autres, Maj+Entrée va
+  à la ligne ; en lecture seule, un texte d'une ligne terminé par « … ». Un `<input type="text">` ne
+  convenait pas : il retire les retours à la ligne de sa valeur, et les aurait perdus au premier
+  enregistrement depuis la liste. Une colonne courte qui devient longue sur une base existante :
+  `core/modules/schema.py::widen_to_text` (`ALTER COLUMN … TYPE TEXT` sur PostgreSQL ; rien à faire
+  sur SQLite, qui ne fait pas respecter la longueur d'un `VARCHAR`). Pas encore de texte mis en
+  forme (champ `Html` d'Odoo, avec barre d'outils). Tests : `test_multiline_text_fields.py`,
+  `test_modules_upgrade.py::TestWidenToText`, `GenericForm.multiline.test.ts`,
+  `InlineTextArea.test.ts`.
 - **Case en ligne** : `"labelInline": true` sur un booléen met la case **avant** son libellé, sur
   toute la largeur, et son aide **en clair** dessous plutôt que derrière « ? ». Pour une case qui est
   une décision à lire, pas un réglage parmi d'autres. Même contrat d'accessibilité (label for/id,

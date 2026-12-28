@@ -207,6 +207,17 @@
           :title="item[col.key]?.filename || ''"
         ><template v-if="item[col.key]?.data_base64"><BaseIcon name="paperclip" /> {{ $gettext('Fichier') }}</template><template v-else>—</template></span>
 
+        <!-- Texte long (colonne `Text`, champ multiline) : zone d'une ligne au repos, agrandie en
+             saisie (InlineTextArea.vue) — un input texte retirerait ses retours à la ligne. -->
+        <InlineTextArea
+          v-else-if="ctx.getFieldDef(col.key)?.multiline"
+          :modelValue="ctx.rowSource(item)[col.key]"
+          :disabled="ctx.isColumnReadOnly(col.key, ctx.rowSource(item))"
+          :required="ctx.isColumnRequired(col.key)"
+          :ariaLabel="col.label"
+          @change="ctx.updateInline(item, col.key, $event)"
+        />
+
         <!-- Texte standard (ex: nom, code) -->
         <input
           v-else
@@ -282,6 +293,7 @@ import SearchableMultiSelect from './SearchableMultiSelect.vue';
 import BaseToggle from './BaseToggle.vue';
 import BaseCheckbox from './BaseCheckbox.vue';
 import JsonSummaryField from './JsonSummaryField.vue';
+import InlineTextArea from './InlineTextArea.vue';
 import { GENERIC_LIST_ROW_CONTEXT } from './genericListRowContext';
 import { isDraftRecord } from '../utils/draftRecords';
 import { $gettext, $ngettext } from '../i18n';
