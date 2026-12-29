@@ -46,7 +46,8 @@ def get_model_or_404(resource_name: str):
 
 from pydantic import create_model, Field
 
-from sqlalchemy.orm import object_session
+from sqlalchemy import inspect as sa_inspect
+from sqlalchemy.orm import object_session, selectinload
 
 
 def sqla_to_dict(obj) -> Dict[str, Any]:
@@ -447,6 +448,12 @@ def make_list_endpoint(model):
                 raise ValueError(_("La ressource « {resource} » ne se trie pas côté serveur.", resource=getattr(model, "__tablename__", model.__name__)))
             model.order_clauses(order)  # valide l'ordre avant tout comptage : 400 sur une clé inconnue
             read_kwargs["order"] = order
+        # Collections lues par sqla_to_dict sur chaque ligne (listes `*_ids`) : chargées en une
+        # requête par relation pour toute la page (`selectinload`), au lieu d'une par ligne.
+        # Les règles de lecture s'y appliquent comme à un chargement à la demande (§ 18.M).
+        mapper = sa_inspect(model, raiseerr=False)
+        if mapper is not None:
+            read_kwargs["options"] = [selectinload(rel.class_attribute) for rel in mapper.relationships if rel.uselist]
         total = model.count(db, domain)
         items = model.read(db, domain=domain, limit=limit, offset=skip, **read_kwargs)
         from backend.app.core.system_mode import prefetch_for_serialization

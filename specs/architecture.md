@@ -4625,8 +4625,10 @@ que la cible est filtrée, SQLAlchemy renverrait `None`, qu'on prendrait pour «
 même écouteur reconnaît le chargement d'un many2one (`state.is_relationship_load`,
 `loader_strategy_path.prop.direction is MANYTOONE`), exécute la requête (`invoke_statement`) et lève
 `AccessDeniedError` (403) si elle ne renvoie rien. Une clé vide reste `None`, sans requête ni erreur.
-Le projet ne charge aucune relation en avance (aucun `joinedload`, `selectinload` ni
-`lazy="joined"` dans les modèles) : ce point unique couvre tous les cas. `Session.get()` d'un
+Les modèles ne chargent aucune relation en avance (aucun `joinedload`, `selectinload` ni
+`lazy="joined"`) : ce point unique couvre tous les cas. Seule la liste générique charge en groupe les
+**collections** de sa page (plus bas, « Coût d'une liste ») : une collection ne lève jamais d'erreur,
+elle ne contient que les lignes lisibles, en groupe comme à la demande. `Session.get()` d'un
 enregistrement caché renvoie `None` (même sémantique que `read()` : une recherche filtre).
 
 **`sudo(db)` : le mode système, porté par une seconde session.** Dans Odoo, le mode sudo est porté
@@ -4739,6 +4741,16 @@ contrainte dans la fiche Enseignant ne l'effaçait pas. Un champ lié en lecture
 qui suit une relation non lisible vaut `None`, plutôt qu'une erreur qui ferait échouer toute une
 liste pour une seule ligne. Un champ calculé qui doit voir les données cachées le fait explicitement
 par `sudo`, avec sa justification.
+
+**Coût d'une liste (2026-12-29).** `sqla_to_dict` lit sur chaque ligne toutes les collections du
+modèle (listes `_ids`). La liste générique les demande donc dans sa propre requête
+(`selectinload`, passé par `read(options=...)`) : une requête par collection pour toute la page au
+lieu d'une par ligne. Les règles de lecture s'y appliquent par la branche « chargement d'une
+relation » de `_apply_read_rules`. Mesure sur la page de 500 élèves de la base de démonstration :
+3 671 → 677 requêtes, 1,2 s → 0,3 s, réponse identique à l'octet. Les champs calculés qui suivent
+des relations (`criterion_city_id`, `unaccompanied_courses`) coûtent encore une requête par ligne :
+choix assumé, un mécanisme de dépendances déclarées (façon `@api.depends`) a été écarté comme trop
+complexe pour le gain. Garde-fou : `test_list_prefetch.py` (coût indépendant du nombre de lignes).
 
 **Changements de comportement.**
 - Une requête écrite à la main dans un endpoint ou un RPC est filtrée comme le reste. Deux tests qui

@@ -732,15 +732,21 @@ class CRUDMixin:
         return clauses
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None, order: Optional[str] = None):
+    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None, order: Optional[str] = None,
+             options: tuple = ()):
         """
         Lit des enregistrements à partir de la base de données.
         Retourne une liste d'instances Python du modèle.
 
         `order` : ordre demandé (`"name desc, id"`), à la place de l'ordre du modèle — voir
         order_clauses().
+
+        `options` : options de chargement de SQLAlchemy ajoutées à la requête (`selectinload`…),
+        ex. les collections que la liste générique va sérialiser.
         """
         query = select(cls)
+        if options:
+            query = query.options(*options)
         if domain:
             query = cls._apply_domain(query, domain)
         query = cls._apply_access_read_filter(db, query)
