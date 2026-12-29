@@ -2391,31 +2391,41 @@ dans un `v-for`, même si une seule instance correspond réellement à la condit
 l'entoure. Contournement : ref-fonction (`:ref="(el) => { selectAllCheckbox = el }"`) plutôt que
 `ref="selectAllCheckbox"`, qui affecte directement la variable sans jamais passer par un tableau.
 
-### X. Colonnes Non Triables / Non Filtrables (`sortable`/`filterable`, `GenericList.vue`)
+### X. Capacités d'un champ : triable, filtrable, regroupable (`generic.py::_publish_capabilities`)
 
-Deux options booléennes, symétriques, déclarables aux deux mêmes échelons que le reste des
-capacités de colonne de `GenericList.vue` — le champ backend (`info={}`) pour un défaut valable
-partout où la ressource est affichée, et `listConfig.columns[key]` (`ui.json`) pour une surcharge
-propre à un panneau précis. Triable/filtrable par défaut (opt-out, pas opt-in) : `true` tant que
-rien n'est déclaré, exactement comme `nullable`/`sortable` déjà en place pour d'autres options.
+Comme `fields_get` d'Odoo (`sortable`, `searchable`, `groupable`), **chaque champ** du schéma publié
+porte trois capacités : `sortable`, `filterable`, `groupable`. C'est le modèle qui les décide ;
+l'interface les lit telles quelles, sans aucune règle à elle sur le type du champ.
 
-**Propagation backend → frontend** : aucun changement nécessaire côté `generic.py` — le mécanisme
-de passthrough générique de `make_pydantic_model` (`json_schema_extra = {k: v for k, v in
-info.items() if k not in ("label", "type")}`, présent pour les trois branches : colonne SQL réelle,
-`TransientModel._field_info`, relation `_ids`) transmet déjà n'importe quelle clé `info={}`
-telle quelle, `sortable`/`filterable` y compris — même mécanisme déjà exploité par `widget`
-(section J.1) et `resource`. Côté `App.vue::getFormFieldsConfig`, chaque `FormField` embarque
-`sortable: prop.sortable !== false` et `filterable: prop.filterable !== false` (repli sur `true`
-identique à `nullable`).
+**Déduites de la nature du champ** (`_publish_capabilities`, appelée pour les trois branches de
+`make_pydantic_model` : colonne SQL, champ virtuel ou de `TransientModel`, relation `_ids`) :
 
-**Résolution de priorité** (`isColumnSortable`/`isColumnFilterable`, `GenericList.vue`) : la
-surcharge `listConfig.columns[key]` du panneau courant est prioritaire (`true` ou `false`
-explicites) ; sans surcharge, c'est le `sortable`/`filterable` du `FormField` (déclaration backend)
-qui s'applique. Exception : une relation multiple (one2many, many2many, `type === 'multiselect'`)
-n'est **jamais** triable, surcharge comprise — elle n'a pas d'ordre, comme chez Odoo
-(`Field._description_sortable` exige une colonne en base, l'ordre demandé sur un x2many y est
-ignoré). Un tri restauré depuis l'URL sur une colonne non triable (`?sort=-subject_ids`) est ignoré
-de même : la comparaison de deux listes d'identifiants ne triait rien, en silence.
+| Champ | triable | filtrable | regroupable |
+|---|---|---|---|
+| colonne ordinaire, many2one, champ calculé, champ d'audit | oui | oui | oui |
+| many2many | non (pas d'ordre) | oui | oui (une ligne dans le groupe de chacune de ses valeurs) |
+| one2many (relation possédée, `parentField`) | non | non (ses lignes ne sont pas chargées avec la liste) | non |
+| JSON, fichier (`type: json/binary`) | non | non | non |
+| texte long (`Text`), texte mis en forme (`RichText`) | oui | oui | non (comme le `text` et le `html` d'Odoo) |
+
+**Surchargeables** : une clé `info={"sortable": False}` (ou `filterable`, `groupable`) du modèle
+l'emporte toujours — elle est recopiée telle quelle dans le schéma avant que les défauts ne
+s'appliquent (`setdefault`). Un panneau peut encore surcharger le tri et le filtre d'une colonne
+(`listConfig.columns[key].sortable` / `.filterable`, prioritaires : `isColumnSortable`,
+`isColumnFilterable`).
+
+**Écart voulu avec Odoo** : Odoo refuse de trier ou de regrouper un champ calculé non stocké, parce
+qu'il le fait en SQL. Nos listes trient et regroupent en mémoire, sur toutes les lignes chargées :
+un total calculé (heures de la TRMD) reste triable et regroupable. Les capacités suivent la nature
+de la VALEUR, pas son stockage.
+
+**Lecture côté interface** : `App.vue::getFormFieldsConfig` (comme `GenericListModal` et la liste
+intégrée d'`OwnedRelationField`) recopie les trois capacités sur chaque `FormField` ;
+`GenericList.vue` s'en sert pour le tri (`isColumnSortable`), le regroupement (`isFieldGroupable`)
+et le filtre (`utils/domain.ts::isFieldFilterableInDomain`, l'entonnoir d'en-tête comme le filtre
+personnalisé). Un tri restauré depuis l'URL sur une colonne non triable (`?sort=-subject_ids`) est
+ignoré : la comparaison de deux listes d'identifiants ne triait rien, en silence. Tests :
+`tests/test_field_capabilities.py`, `GenericList.capabilities.test.ts`.
 
 **Effet côté triable** : `toggleSort(key)` sort immédiatement si `!isColumnSortable(key)` — un clic
 sur l'en-tête reste sans effet. L'en-tête ne se présente plus non plus comme cliquable
@@ -2491,13 +2501,12 @@ jusqu'au 2ᵉ niveau au chargement (`autoExpandLevel: 2`).
 
 **Configuration** (`ListConfig`) :
 - `groupBy?: string[]` — clés de champ **ordonnées** (premier élément = premier niveau de nesting).
-  Un champ one2many "possédé" (`resource` + `parentField` tous deux présents) ou `json`/`binary`
-  (pas de clé de regroupement stable pour un blob/fichier arbitraire) est silencieusement ignoré
-  s'il apparaît ici (voir `isFieldGroupable`) — ce n'est qu'une valeur INITIALE, l'utilisateur
-  peut la changer en direct via le widget de sélection (voir plus bas), sans jamais muter cette
-  prop. Comme chez Odoo (`Field.groupable`, `GROUPABLE_TYPES` du client web), un **many2many** est
-  regroupable : une ligne va dans le groupe de **chacune** de ses valeurs, et dans « Aucune
-  valeur » s'il est vide (`bucketRows`) — les sous-totaux de groupes frères peuvent donc compter une
+  Un champ que le modèle ne dit pas regroupable (capacité `groupable`, § X : one2many, JSON,
+  fichier, texte long) est silencieusement ignoré s'il apparaît ici (voir `isFieldGroupable`) — ce
+  n'est qu'une valeur INITIALE, l'utilisateur peut la changer en direct via le widget de sélection
+  (voir plus bas), sans jamais muter cette prop. Comme chez Odoo (`Field.groupable`,
+  `GROUPABLE_TYPES` du client web), un **many2many** est regroupable : une ligne va dans le groupe
+  de **chacune** de ses valeurs, et dans « Aucune valeur » s'il est vide (`bucketRows`) — les sous-totaux de groupes frères peuvent donc compter une
   même ligne plusieurs fois, comme chez Odoo. À l'ouverture, le regroupement de l'URL (`?groupBy=`)
   prime ; sans lui, celui-ci s'applique (`applyConfiguredGroupBy`). Un changement des OPTIONS des
   champs (libellés d'une relation chargés ou rechargés) ne remet jamais le regroupement en cours à
@@ -2623,7 +2632,13 @@ niveaux actifs) ouvrant un popover : liste ordonnée des champs déjà choisis (
 via flèches monter/descendre, sélecteur de granularité pour un champ date), et un sélecteur
 "+ Ajouter un champ" peuplé des champs compatibles (`isFieldGroupable`) non encore choisis — y
 compris ceux dont la colonne n'est pas affichée (candidats = `props.fields` en entier, jamais
-`visibleColumns`). Émet vers `internalGroupBy`, jamais vers `props.listConfig`. Positionné dans la
+`visibleColumns`). Un champ date fait exception, comme chez Odoo : il revient à autant de niveaux
+que l'utilisateur le souhaite, chacun avec sa maille (année > mois > jour, année > semaine…), dans
+l'ordre choisi — `?groupBy=create_date:year,create_date:week`. Ses mailles s'affichent dans l'ordre
+d'Odoo (année, trimestre, mois, semaine, jour) ; celles déjà prises par un autre niveau du même
+champ sont désactivées, un nouveau niveau reçoit le mois s'il est libre, sinon la première maille
+libre, et le champ n'est plus proposé une fois ses cinq mailles prises
+(`GenericListGroupByPicker.test.ts`). Émet vers `internalGroupBy`, jamais vers `props.listConfig`. Positionné dans la
 barre de pagination, à droite du badge "X sélectionné(s)" (`showGroupByWidget`).
 
 ### AA. Contrainte Métier Partagée par Deux Modèles (`backend/app/modules/base_school_french/models/sts_naming.py`)
@@ -5826,12 +5841,18 @@ ou `formConfig.fields` (`ui.json`) :
 }}
 ```
 
-Sans être affichés, les quatre champs d'audit sont **toujours proposés dans « Regrouper par »** de
-la liste principale, comme le regroupement personnalisé d'Odoo propose `create_date`, `create_uid`,
-`write_date` et `write_uid` : `App.vue::extraGroupableFieldsConfig` les passe à `GenericList`
-(prop `extraGroupableFields`), à part de `fields` — ils n'entrent ainsi ni dans les colonnes ni dans
-la fiche. Les dates se regroupent par jour, semaine, mois… (`dateTime`), et la liste des
-utilisateurs n'est chargée qu'au moment où l'on regroupe par l'auteur (`onListStateChange`).
+**Champs du modèle comme les autres, seulement masqués d'office.** Les quatre champs d'audit sont
+toujours dans les champs d'un écran (`App.vue::getFormFieldsConfig`, `AUDIT_FIELD_KEYS`), avec
+les capacités que le modèle publie (§ X) : triables, filtrables, regroupables — comme Odoo propose
+`create_date`, `create_uid`, `write_date` et `write_uid` au filtre et au regroupement
+personnalisés. Ils portent `technical: true`, qui les retire de la seule fiche générée sans mise en
+page (`GenericForm.vue`) ; les colonnes, elles, ne les montrent que nommés par la vue
+(`buildColumnsConfig`). `id` et `external_id` n'entrent dans les champs que nommés. Une date-heure
+(`dateTime`) se regroupe par jour, semaine, mois…, et se filtre comme une date : opérateurs de
+comparaison et saisie d'un jour (`utils/domain.ts::asFilterField`), comparée sur son jour en heure
+locale (`DomainContext.isDateTime`). La liste des utilisateurs (« Créé par ») n'est chargée qu'au
+moment où l'on regroupe par l'auteur (`onListStateChange`) ou ouvre le filtre personnalisé
+(`ensureResourceOptions`).
 
 Auparavant, `id` était écarté **sans recours** : l'écrire dans la configuration d'une vue ne
 produisait rien, en silence. C'est désormais un vrai point d'extension, pour `id` comme pour les

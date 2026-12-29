@@ -124,7 +124,7 @@ import SearchableMultiSelect from './SearchableMultiSelect.vue';
 // façon composant de formulaire standard. Monté depuis GenericListCustomFilterModal.vue.
 import {
   type DomainGroupNode, type DomainConditionNode, type DomainOperator,
-  isDomainGroupNode, operatorsForFieldType, isFieldFilterableInDomain,
+  isDomainGroupNode, operatorsForFieldType, isFieldFilterableInDomain, asFilterField,
 } from '../utils/domain';
 import type { ResolveResourceFields } from '../utils/domainContext';
 import { $gettext } from '../i18n';
@@ -165,7 +165,7 @@ function isMultiselect(fieldKey: string): boolean {
 function subFieldsFor(fieldKey: string): FilterableField[] {
   const resource = fieldDef(fieldKey)?.resource;
   if (!resource || !props.resolveFields) return [];
-  return ((props.resolveFields(resource) || []) as FilterableField[]).filter(isFieldFilterableInDomain);
+  return ((props.resolveFields(resource) || []) as FilterableField[]).filter(isFieldFilterableInDomain).map(asFilterField);
 }
 
 function operatorsFor(fieldKey: string): DomainOperator[] {

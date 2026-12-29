@@ -903,7 +903,9 @@ const layoutTree = computed<LayoutElement[]>(() => {
   // calculé qui n'existe que pour nourrir le readOnlyExpr d'un AUTRE champ ne doit jamais devenir
   // son propre champ de formulaire, qu'il ait été filtré en amont par l'appelant ou non — ce
   // composant ne doit pas dépendre de la discipline de CHAQUE appelant pour rester correct.
-  return props.fields.filter(f => !f.hidden).map(f => ({
+  // Les champs techniques (audit, `technical` : App.vue::getFormFieldsConfig) sont des champs du
+  // modèle, pas des saisies : une fiche ne les montre que si sa mise en page les nomme.
+  return props.fields.filter(f => !f.hidden && !(f as any).technical).map(f => ({
     type: 'field',
     key: f.key,
     label: fieldLabel(f),

@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from sqlalchemy import Text as SqlText
+from sqlalchemy import JSON as SqlJSON, LargeBinary as SqlLargeBinary, Text as SqlText
 from backend.app.core.richtext import RichText
 from sqlalchemy.orm import Session
 from datetime import datetime, date
@@ -170,6 +170,33 @@ def _apply_label(info, field_kwargs: dict, json_schema_extra: dict):
         field_kwargs["title"] = info["label"]
 
 
+def _publish_capabilities(json_schema_extra: dict, *, multiple: bool = False, owned: bool = False,
+                          blob: bool = False, long_text: bool = False) -> None:
+    """
+    Capacités d'un champ dans une liste — `sortable`, `filterable`, `groupable` —, publiées pour
+    CHAQUE champ, comme `fields_get` d'Odoo (`sortable`, `searchable`, `groupable`) : l'interface
+    les lit telles quelles, sans règle à elle (GenericList.vue). Déduites de la nature du champ ;
+    un `info={"sortable": …}` du modèle, déjà recopié dans `json_schema_extra`, l'emporte toujours.
+
+    - relation multiple (`multiple`, one2many comme many2many) : pas d'ordre, donc jamais triable ;
+    - one2many (`owned`) : ni filtrable ni regroupable ; un many2many est regroupable (une ligne dans
+      le groupe de chacune de ses valeurs), comme chez Odoo ;
+    - JSON, fichier (`blob`) : rien ;
+    - texte long ou mis en forme (`long_text`) : triable et filtrable, pas regroupable (Odoo ne
+      regroupe ni un `text` ni un `html`).
+
+    Écart voulu avec Odoo : un champ calculé non stocké reste triable et regroupable, nos listes
+    triant et regroupant en mémoire, sur toutes les lignes chargées (architecture.md § 15.X).
+    """
+    json_schema_extra.setdefault("sortable", not (multiple or blob))
+    json_schema_extra.setdefault("filterable", not (owned or blob))
+    json_schema_extra.setdefault("groupable", not (owned or blob or long_text))
+
+
+def _is_blob_info(info) -> bool:
+    return (info or {}).get("type") in ("json", "binary")
+
+
 def make_pydantic_model(model, all_optional=False, include_id=False):
     fields = {}
     if issubclass(model, TransientModel):
@@ -179,14 +206,15 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
         for field in getattr(model, "_fields", []):
             info = field_info.get(field, {})
             field_kwargs = {}
+            json_schema_extra = {}
             if info:
                 json_schema_extra = {k: v for k, v in info.items() if k not in _SCHEMA_PRIVATE_INFO_KEYS}
                 _apply_label(info, field_kwargs, json_schema_extra)
                 if "type" in info:
                     json_schema_extra["ui_type"] = info["type"]
-                if json_schema_extra:
-                    field_kwargs["json_schema_extra"] = json_schema_extra
-            fields[field] = (Optional[Any], Field(None, **field_kwargs) if field_kwargs else None)
+            _publish_capabilities(json_schema_extra, multiple=info.get("type") == "multiselect", blob=_is_blob_info(info))
+            field_kwargs["json_schema_extra"] = json_schema_extra
+            fields[field] = (Optional[Any], Field(None, **field_kwargs))
         suffix = "_ReadPayload" if include_id else ("_UpdatePayload" if all_optional else "_CreatePayload")
         base_name = getattr(model, "__tablename__", model.__name__)
         return create_model(f"{base_name}{suffix}", **fields)
@@ -240,6 +268,12 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
         # texte brut ailleurs. `html` reste le contenu produit par le serveur, en lecture seule.
         if isinstance(column.type, RichText) and "type" not in (column.info or {}):
             json_schema_extra["ui_type"] = "richtext"
+        _publish_capabilities(
+            json_schema_extra,
+            multiple=(column.info or {}).get("type") == "multiselect",
+            blob=isinstance(column.type, (SqlJSON, SqlLargeBinary)) or _is_blob_info(column.info),
+            long_text=isinstance(column.type, (SqlText, RichText)),
+        )
 
         # Nullabilité RÉELLE de la colonne SQL (distincte du wrapping Optional[...] ci-dessous,
         # qui ne reflète que "peut être omis d'un payload partiel" dès qu'une colonne a un default
@@ -290,13 +324,14 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
                 except NotImplementedError:
                     pass
         info = getattr(descriptor, "info", None)
+        json_schema_extra = {}
         if info:
             json_schema_extra = {k: (v() if callable(v) else v) for k, v in info.items() if k not in _SCHEMA_PRIVATE_INFO_KEYS}
             _apply_label(info, field_kwargs, json_schema_extra)
             if "type" in info:
                 json_schema_extra["ui_type"] = info["type"]
-            if json_schema_extra:
-                field_kwargs["json_schema_extra"] = json_schema_extra
+        _publish_capabilities(json_schema_extra, multiple=(info or {}).get("type") == "multiselect", blob=_is_blob_info(info))
+        field_kwargs["json_schema_extra"] = json_schema_extra
         fields[field] = (Optional[field_type], Field(None, **field_kwargs))
         
     # Détecter et inclure automatiquement toutes les relations collection dans le schéma Pydantic
@@ -338,6 +373,7 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
                 for k, v in rel.info.items():
                     if k not in _SCHEMA_PRIVATE_INFO_KEYS:
                         rel_schema_extra[k] = v() if callable(v) else v
+                _publish_capabilities(rel_schema_extra, multiple=True, owned="parentField" in rel_schema_extra)
                 # Une relation possédée (parentField présent, voir ci-dessus) accepte aussi des
                 # "commandes" façon Odoo one2many — un dict {id?, **champs} par ligne plutôt qu'un
                 # simple id — voir CRUDMixin._apply_owned_collection_commands (base.py,

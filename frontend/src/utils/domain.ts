@@ -9,6 +9,8 @@
 // `any` (sous-filtre sur les enregistrements liés) lisent les enregistrements liés dans un
 // DomainContext fourni par l'appelant (voir architecture.md § 15.AO).
 
+import { localDateOfTimestamp } from './date';
+
 export type DomainOperator = '=' | '!=' | '>' | '<' | '>=' | '<=' | 'in' | 'not in' | 'like' | 'ilike' | 'any';
 export type DomainConnector = '&' | '|' | '!';
 export type DomainCondition = [string, DomainOperator, any];
@@ -33,6 +35,9 @@ export interface RelationLookup {
 }
 export interface DomainContext {
   relation?: (field: string) => RelationLookup | undefined;
+  // Champ date-heure (`dateTime`, horodatage du serveur en UTC : create_date…) : comparé par son
+  // JOUR en heure locale, comme une date — « = 28/12/2026 » trouve tout ce qui a été créé ce jour-là.
+  isDateTime?: (field: string) => boolean;
 }
 
 // Opérateurs pertinents selon le type de champ (voir FormField.type, GenericList.vue) — pilote le
@@ -58,13 +63,19 @@ export function operatorsForFieldType(type: string): DomainOperator[] {
   }
 }
 
-// Un champ est utilisable comme condition de filtre sauf s'il est one2many "possédé" (resource +
-// parentField tous deux présents : ses lignes ne sont pas chargées avec la liste), ou json/binary.
-// Une liste multiple (many2many) l'est (architecture.md § 15.AO).
-export function isFieldFilterableInDomain(field: { type: string; resource?: string; parentField?: string }): boolean {
-  if (field.resource && field.parentField) return false;
-  if (field.type === 'json' || field.type === 'binary') return false;
-  return true;
+// Un champ est utilisable comme condition de filtre si le modèle le dit filtrable : capacité
+// publiée pour chaque champ (generic.py::_publish_capabilities, comme `searchable` chez Odoo) —
+// ni un one2many (ses lignes ne sont pas chargées avec la liste), ni un JSON, ni un fichier. Une
+// liste multiple (many2many) l'est (architecture.md § 15.AO).
+export function isFieldFilterableInDomain(field: { type?: string; filterable?: boolean }): boolean {
+  return field.filterable !== false;
+}
+
+// Un champ tel que le constructeur de filtre le présente : une date-heure (`dateTime`, affichée en
+// texte ailleurs) s'y filtre comme une date — opérateurs de comparaison, saisie d'un jour — et
+// s'évalue sur son jour local (DomainContext.isDateTime).
+export function asFilterField<T extends { type: string; dateTime?: boolean }>(field: T): T {
+  return field.dateTime ? { ...field, type: 'date' } : field;
 }
 
 // Le sous-filtre d'un `any` : vrai si au moins un enregistrement lié le vérifie. Un enregistrement
@@ -80,7 +91,8 @@ function evalAny(actual: any, field: string, value: any, ctx: DomainContext | un
 }
 
 function evalCondition(item: any, field: string, op: DomainOperator, value: any, ctx?: DomainContext): boolean {
-  const actual = item ? item[field] : undefined;
+  const raw = item ? item[field] : undefined;
+  const actual = typeof raw === 'string' && ctx?.isDateTime?.(field) ? localDateOfTimestamp(raw) : raw;
   if (op === 'any') return evalAny(actual, field, value, ctx);
   // Champ multiple (relation *_ids, liste d'identifiants) : sémantique d'Odoo — « = 12 » vaut
   // « contient 12 », « in [..] » vaut « en contient au moins un ».

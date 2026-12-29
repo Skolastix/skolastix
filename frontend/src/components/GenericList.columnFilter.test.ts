@@ -40,8 +40,9 @@ async function monter(provide: Record<string, any> = {}) {
         { key: 'name', label: 'Nom', type: 'text' },
         { key: 'code', label: 'Code', type: 'text' },
         { key: 'tag_ids', label: 'Étiquettes', type: 'multiselect', resource: 'tags', options: TAGS },
-        // Sous-liste (one2many possédée) : jamais filtrable.
-        { key: 'room_ids', label: 'Salles', type: 'multiselect', resource: 'rooms', parentField: 'site_id' },
+        // Sous-liste (one2many possédée) : jamais filtrable — capacité publiée par le modèle
+        // (generic.py::_publish_capabilities).
+        { key: 'room_ids', label: 'Salles', type: 'multiselect', resource: 'rooms', parentField: 'site_id', filterable: false },
       ] as any,
       items: [
         { id: 1, name: 'Principal', code: 'CLG', tag_ids: [7], room_ids: [] },

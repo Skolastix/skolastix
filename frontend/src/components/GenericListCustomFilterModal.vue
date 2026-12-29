@@ -67,7 +67,7 @@ import GenericListDomainGroupEditor from './GenericListDomainGroupEditor.vue';
 import * as api from '../services/api';
 import { $gettext } from '../i18n';
 import {
-  domainTreeToPrefix, prefixToDomainTree, isFieldFilterableInDomain, appendConditionWithAnd, operatorsForFieldType,
+  domainTreeToPrefix, prefixToDomainTree, isFieldFilterableInDomain, asFilterField, appendConditionWithAnd, operatorsForFieldType,
   isDomainGroupNode, type DomainGroupNode, type DomainNode, type DomainConditionNode,
 } from '../utils/domain';
 import type { ResolveResourceFields } from '../utils/domainContext';
@@ -117,7 +117,7 @@ const emit = defineEmits<{
   (e: 'saved', record: any): void;
 }>();
 
-const filterableFields = computed(() => props.fields.filter(isFieldFilterableInDomain));
+const filterableFields = computed(() => props.fields.filter(isFieldFilterableInDomain).map(asFilterField));
 
 const tree = ref<DomainGroupNode>({ connector: '&', children: [] });
 const wantsToSave = ref(false);
@@ -162,6 +162,11 @@ function anyResources(node: DomainGroupNode, fields: FilterableField[], found: S
     }
   }
 }
+// À l'ouverture : les listes déroulantes des relations de la ressource elle-même, dont celles que la
+// liste n'a pas chargées (« Créé par » : les utilisateurs).
+watch(() => props.modelValue, (open) => {
+  if (open && props.resource) props.ensureResourceOptions?.(props.resource);
+}, { immediate: true });
 watch(tree, (value) => {
   if (!props.ensureResourceOptions) return;
   const found = new Set<string>();

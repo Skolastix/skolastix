@@ -205,6 +205,10 @@ const fields = computed(() => {
       durationIncludeZero: prop.durationIncludeZero === true,
       // Texte long (colonne `Text`, generic.py) : zone sur plusieurs lignes.
       multiline: prop.multiline === true,
+      // Capacités publiées par le modèle (generic.py::_publish_capabilities).
+      sortable: prop.sortable !== false,
+      filterable: prop.filterable !== false,
+      groupable: prop.groupable !== false,
     });
   }
   return result;

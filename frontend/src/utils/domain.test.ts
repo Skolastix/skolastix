@@ -6,7 +6,7 @@
  * rien ici, tout est pur.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { evaluateDomain, domainTreeToPrefix, prefixToDomainTree, appendConditionWithAnd, isFieldFilterableInDomain, type DomainNode, type DomainGroupNode, type DomainContext } from './domain';
+import { evaluateDomain, domainTreeToPrefix, prefixToDomainTree, appendConditionWithAnd, isFieldFilterableInDomain, asFilterField, type DomainNode, type DomainGroupNode, type DomainContext } from './domain';
 import { buildDomainContext } from './domainContext';
 
 describe('evaluateDomain', () => {
@@ -233,9 +233,11 @@ describe('liste multiple', () => {
     expect(domainTreeToPrefix(tree)).toEqual(domain);
   });
 
-  it('rend la liste multiple filtrable, pas une sous-liste', () => {
-    expect(isFieldFilterableInDomain({ type: 'multiselect', resource: 'teachers' })).toBe(true);
-    expect(isFieldFilterableInDomain({ type: 'multiselect', resource: 'classroom_requirements', parentField: 'course_id' })).toBe(false);
+  it('suit la capacité « filtrable » publiée par le modèle', () => {
+    // generic.py::_publish_capabilities : un many2many est filtrable, un one2many ne l'est pas.
+    expect(isFieldFilterableInDomain({ type: 'multiselect', filterable: true })).toBe(true);
+    expect(isFieldFilterableInDomain({ type: 'multiselect', filterable: false })).toBe(false);
+    expect(isFieldFilterableInDomain({ type: 'text' })).toBe(true);
   });
 });
 
@@ -252,5 +254,24 @@ describe('buildDomainContext', () => {
     expect(lookup.context!.relation!('subject_ids')!.byId.get(10)!.label).toBe('Maths');
     expect(resolve).toHaveBeenCalledTimes(1);
     expect(ctx.relation!('inconnu')).toBeUndefined();
+  });
+});
+
+describe('date-heure filtrée à la journée', () => {
+  // Horodatage du serveur, en UTC sans fuseau (create_date) ; 23h30 UTC le 28 est le 29 à Paris.
+  process.env.TZ = 'Europe/Paris';
+  const ctx = buildDomainContext(() => [{ key: 'create_date', dateTime: true }]);
+  const tard = { create_date: '2026-12-28T23:30:00' };
+
+  it('compare le jour local, pas le texte', () => {
+    expect(evaluateDomain(tard, [['create_date', '=', '2026-12-29']], ctx)).toBe(true);
+    expect(evaluateDomain(tard, [['create_date', '=', '2026-12-28']], ctx)).toBe(false);
+    expect(evaluateDomain(tard, [['create_date', '>=', '2026-12-29']], ctx)).toBe(true);
+    expect(evaluateDomain(tard, [['create_date', '<', '2026-12-29']], ctx)).toBe(false);
+  });
+
+  it('se présente au constructeur de filtre comme une date', () => {
+    expect(asFilterField({ key: 'create_date', type: 'text', dateTime: true }).type).toBe('date');
+    expect(asFilterField({ key: 'name', type: 'text' }).type).toBe('text');
   });
 });

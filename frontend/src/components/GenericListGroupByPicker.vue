@@ -14,7 +14,7 @@
 
         <div v-if="modelValue.length === 0" class="groupby-empty">{{ $gettext('Aucun regroupement actif.') }}</div>
 
-        <div v-for="(level, index) in modelValue" :key="level.key" class="groupby-level-row">
+        <div v-for="(level, index) in modelValue" :key="level.key + ':' + (level.granularity || '')" class="groupby-level-row">
           <span class="groupby-level-order">{{ index + 1 }}</span>
           <span class="groupby-level-label">{{ fieldLabel(level.key) }}</span>
           <select
@@ -23,11 +23,12 @@
             :value="level.granularity || 'month'"
             @change="setGranularity(index, ($event.target as HTMLSelectElement).value)"
           >
-            <option value="day">{{ $gettext('Jour') }}</option>
-            <option value="week">{{ $gettext('Semaine') }}</option>
-            <option value="month">{{ $gettext('Mois') }}</option>
-            <option value="quarter">{{ $gettext('Trimestre') }}</option>
-            <option value="year">{{ $gettext('Année') }}</option>
+            <option
+              v-for="option in granularityOptions()"
+              :key="option.value"
+              :value="option.value"
+              :disabled="usedGranularities(level.key, index).has(option.value)"
+            >{{ option.label }}</option>
           </select>
           <button type="button" class="groupby-move-btn" :disabled="index === 0" @click="moveLevel(index, -1)" :title="$gettext('Monter')" :aria-label="$gettext('Monter')"><BaseIcon name="chevron-up" /></button>
           <button type="button" class="groupby-move-btn" :disabled="index === modelValue.length - 1" @click="moveLevel(index, 1)" :title="$gettext('Descendre')" :aria-label="$gettext('Descendre')"><BaseIcon name="chevron-down" /></button>
@@ -64,9 +65,23 @@ import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useFloatingDropdown } from '../composables/useFloatingDropdown';
 import { $gettext } from '../i18n';
 
+type Granularity = 'day' | 'week' | 'month' | 'quarter' | 'year';
+
 interface GroupByLevel {
   key: string;
-  granularity?: 'day' | 'week' | 'month' | 'quarter' | 'year';
+  granularity?: Granularity;
+}
+
+// Ordre d'Odoo (INTERVAL_OPTIONS du client web) : de la plus large à la plus fine. Fonction plutôt
+// que constante : les libellés doivent être traduits après le chargement des catalogues.
+function granularityOptions(): Array<{ value: Granularity; label: string }> {
+  return [
+    { value: 'year', label: $gettext('Année') },
+    { value: 'quarter', label: $gettext('Trimestre') },
+    { value: 'month', label: $gettext('Mois') },
+    { value: 'week', label: $gettext('Semaine') },
+    { value: 'day', label: $gettext('Jour') },
+  ];
 }
 
 const props = defineProps<{
@@ -111,16 +126,32 @@ function isDateField(key: string): boolean {
   return field?.type === 'date' || field?.dateTime === true;
 }
 
-const availableFields = computed(() => {
-  const chosen = new Set(props.modelValue.map(l => l.key));
-  return props.candidateFields.filter(f => !chosen.has(f.key));
-});
+// Mailles déjà prises par les AUTRES niveaux du même champ : un champ date peut revenir à plusieurs
+// niveaux (année > mois > jour, année > semaine…), dans l'ordre et au nombre choisis, comme chez
+// Odoo — mais deux niveaux de même maille ne regrouperaient rien de plus.
+function usedGranularities(key: string, exceptIndex = -1): Set<Granularity> {
+  return new Set(props.modelValue
+    .filter((level, index) => level.key === key && index !== exceptIndex && level.granularity)
+    .map(level => level.granularity as Granularity));
+}
+
+// Un champ déjà choisi n'est plus proposé, sauf un champ date dont il reste une maille libre.
+const availableFields = computed(() => props.candidateFields.filter((f) => {
+  if (!props.modelValue.some(l => l.key === f.key)) return true;
+  return isDateField(f.key) && usedGranularities(f.key).size < granularityOptions().length;
+}));
 
 function addLevel() {
   if (!selectedToAdd.value) return;
   const field = props.candidateFields.find(f => f.key === selectedToAdd.value);
   const entry: GroupByLevel = { key: selectedToAdd.value };
-  if (field && isDateField(field.key)) entry.granularity = 'month';
+  if (field && isDateField(field.key)) {
+    // Le mois par défaut (Odoo), sinon la première maille libre de ce champ.
+    const used = usedGranularities(field.key);
+    entry.granularity = used.has('month')
+      ? granularityOptions().find(option => !used.has(option.value))?.value
+      : 'month';
+  }
   emit('update:modelValue', [...props.modelValue, entry]);
   selectedToAdd.value = null;
 }
@@ -142,7 +173,7 @@ function moveLevel(index: number, delta: number) {
 
 function setGranularity(index: number, granularity: string) {
   const next = [...props.modelValue];
-  next[index] = { ...next[index], granularity: granularity as GroupByLevel['granularity'] };
+  next[index] = { ...next[index], granularity: granularity as Granularity };
   emit('update:modelValue', next);
 }
 </script>

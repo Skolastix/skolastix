@@ -42,7 +42,6 @@
             :title="activeAdminModel"
             :columns="columnsConfig"
             :fields="formFieldsConfig"
-            :extra-groupable-fields="extraGroupableFieldsConfig"
             :items="genericItems"
             :listConfig="accessAwareListConfig(panel)"
             :initial-selected-ids="urlSelectedIds"
@@ -682,8 +681,14 @@ const ensuredFilterResources = new Set<string>();
 provide('ensureResourceOptions', (resource: string) => {
   if (ensuredFilterResources.has(resource) || !openApiSpec.value) return;
   ensuredFilterResources.add(resource);
-  const schema = openApiSpec.value.components?.schemas?.[`${resource}_CreatePayload`];
-  for (const prop of Object.values<any>(schema?.properties || {})) {
+  const schemas = openApiSpec.value.components?.schemas || {};
+  // Relations saisissables (schéma de création) et auteurs de création et de modification, champs
+  // d'audit du seul schéma de lecture (« Créé par » : la liste des utilisateurs).
+  const props = [
+    ...Object.values<any>(schemas[`${resource}_CreatePayload`]?.properties || {}),
+    ...AUDIT_FIELD_KEYS.map(key => schemas[`${resource}_ReadPayload`]?.properties?.[key]).filter(Boolean),
+  ];
+  for (const prop of props) {
     const target = prop.resource || (prop.anyOf || []).find((o: any) => o.resource)?.resource;
     if (target && !fkOptionsCache.value[target]) void refreshFkOptionsForResource(target);
   }
@@ -757,6 +762,9 @@ async function invalidateFkCache(resourceName: string) {
 // configuration d'une vue ne produisait rien, en silence.
 // `external_id` : identifiant externe (import et export génériques, architecture.md § 29.H).
 const TECHNICAL_FIELD_KEYS = new Set(['id', 'create_user_id', 'write_user_id', 'create_date', 'write_date', 'external_id']);
+// Champs d'audit (models/base.py::AUDIT_COLUMNS) : toujours dans les champs du modèle — triables,
+// filtrables, regroupables —, jamais affichés d'office (voir getFormFieldsConfig).
+const AUDIT_FIELD_KEYS = ['create_date', 'write_date', 'create_user_id', 'write_user_id'];
 
 // Clés réellement demandées par la configuration d'une vue. Les colonnes sont un objet
 // {clé: config} ; les champs de formulaire, un arbre (groupes, onglets, pages) dont les feuilles
@@ -927,10 +935,10 @@ watch([currentPathIds, selectedParentIds, liveListState], ([pathIds, ids, listSt
 // initiale et ne doit jamais être réécrit ici (voir @initial-list-state-applied côté template).
 function onListStateChange(state: Omit<UrlListState, 'ids'>) {
   liveListState.value = state;
-  // Regroupement par « Créé par » / « Dernière modification par » : la liste des utilisateurs n'est
-  // chargée qu'à ce moment, pour nommer les groupes (voir extraGroupableFieldsConfig).
+  // Regroupement par une relation dont les options ne sont pas chargées (« Créé par » : la liste
+  // des utilisateurs n'est chargée qu'à ce moment) : de quoi nommer les groupes.
   for (const entry of state.groupBy || []) {
-    const field: any = extraGroupableFieldsConfig.value.find((f: any) => f.key === entry.split(':')[0]);
+    const field: any = formFieldsConfig.value.find((f: any) => f.key === entry.split(':')[0]);
     if (field?.resource && !fkOptionsCache.value[field.resource]) refreshFkOptionsForResource(field.resource);
   }
   // Restauration déjà appliquée sur cet écran : l'état à restaurer suit la saisie, pour qu'une liste
@@ -1884,23 +1892,27 @@ function getFormFieldsConfig(resourceKey?: string, panel?: any) {
           // Texte long (colonne `Text`, generic.py) : zone sur plusieurs lignes, en fiche
           // (GenericForm) comme en cellule de liste (InlineTextArea).
           multiline: prop.multiline === true,
-          // false uniquement si déclaré explicitement (info={"sortable": False} côté backend) —
-          // même convention que nullable ci-dessus, triable par défaut.
+          // Capacités publiées par le modèle pour chaque champ, comme `fields_get` d'Odoo
+          // (generic.py::_publish_capabilities) : triable, filtrable, regroupable.
           sortable: prop.sortable !== false,
-          // Même principe pour la zone de saisie de la ligne de filtrage (info={"filterable": False}).
           filterable: prop.filterable !== false,
+          groupable: prop.groupable !== false,
           // Pour un champ "type": "duration" dont 0 minute est une valeur valide ("modalité non
           // utilisée", voir Service/MefService.weekly_duration_*_minutes) — insère l'option
           // "Aucune" dans la liste déroulante (voir DurationInput.vue::getDurationOptions).
           durationIncludeZero: prop.durationIncludeZero === true
         });
       }
-      // Champs techniques explicitement demandés (voir TECHNICAL_FIELD_KEYS) : lus dans le schéma
-      // de LECTURE, le seul qui les porte — l'API n'accepte de les recevoir ni en création ni en
-      // mise à jour (voir generic.py::make_pydantic_model), et ils sont donc absents du schéma
-      // utilisé ci-dessus. Toujours en lecture seule : ce sont des traces, pas des saisies.
+      // Champs techniques (voir TECHNICAL_FIELD_KEYS) : lus dans le schéma de LECTURE, le seul qui
+      // les porte — l'API n'accepte de les recevoir ni en création ni en mise à jour (voir
+      // generic.py::make_pydantic_model), et ils sont donc absents du schéma utilisé ci-dessus.
+      // Toujours en lecture seule : ce sont des traces, pas des saisies. Les champs d'audit sont
+      // des champs du modèle comme les autres (triables, filtrables, regroupables : leurs
+      // capacités publiées) ; `technical` les retire seulement de la fiche générée sans mise en
+      // page (GenericForm.vue) — les colonnes, elles, ne les montrent que demandés
+      // (buildColumnsConfig). `id` et `external_id` n'y entrent que nommés par la vue.
       const readSchema = openApiSpec.value.components.schemas[`${model}_ReadPayload`];
-      requestedKeys.forEach(key => {
+      [...AUDIT_FIELD_KEYS, ...requestedKeys].forEach(key => {
         if (!TECHNICAL_FIELD_KEYS.has(key)) return;
         if (dynamicFields.some((f: any) => f.key === key)) return;
         const field = technicalFieldDef(readSchema, key);
@@ -1938,28 +1950,17 @@ function technicalFieldDef(readSchema: any, key: string): any | null {
     // « Aucun » alors que la valeur existe.
     type: technicalResource ? 'select' : (isDate ? 'text' : 'number'),
     dateTime: isDate,
+    technical: true,
     resource: technicalResource,
     options: technicalResource ? fkOptions(technicalResource) : undefined,
     readOnly: true,
     nullable: true,
-    sortable: true,
-    filterable: true,
+    sortable: prop.sortable !== false,
+    filterable: prop.filterable !== false,
+    groupable: prop.groupable !== false,
   };
 }
 
-// Champs techniques proposés dans « Regrouper par » de la liste, sans en faire des colonnes ni des
-// champs de la fiche — comme Odoo, qui propose create_date, create_uid, write_date et write_uid
-// dans le regroupement personnalisé. Ceux que l'écran affiche déjà sont dans formFieldsConfig.
-const GROUPABLE_TECHNICAL_KEYS = ['create_date', 'write_date', 'create_user_id', 'write_user_id'];
-const extraGroupableFieldsConfig = computed(() => {
-  const readSchema = openApiSpec.value?.components?.schemas?.[`${activeAdminModel.value}_ReadPayload`];
-  if (!readSchema?.properties) return [];
-  const present = new Set(formFieldsConfig.value.map((f: any) => f.key));
-  return GROUPABLE_TECHNICAL_KEYS
-    .filter(key => !present.has(key))
-    .map(key => technicalFieldDef(readSchema, key))
-    .filter(Boolean);
-});
 
 // Déclenché par GenericForm.vue (voir wizard-success) quand l'assistant soumis vient de lancer un
 // traitement asynchrone en arrière-plan (voir startsBackgroundJob dans GenericWizard.vue) — générique :

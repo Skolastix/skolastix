@@ -526,6 +526,12 @@ interface FormField {
   // Date-heure affichée comme texte (champs techniques, App.vue::technicalFieldDef) : regroupée par
   // jour, semaine, mois… comme une date (isDateGroupField).
   dateTime?: boolean;
+  // Capacité publiée par le modèle (generic.py::_publish_capabilities) ; sortable et filterable
+  // sont plus haut.
+  groupable?: boolean;
+  // Champ technique (audit) : champ du modèle comme un autre, absent seulement de la fiche générée
+  // sans mise en page (GenericForm.vue).
+  technical?: boolean;
 }
 
 interface ColumnConfig {
@@ -734,10 +740,6 @@ const props = defineProps<{
   columns: ColumnDef[];
   items: any[];
   fields?: FormField[];
-  // Champs proposés dans « Regrouper par » sans être des champs de la liste (ni colonne ni fiche) :
-  // les champs techniques, dates et auteurs de création et de modification (App.vue,
-  // extraGroupableFieldsConfig), comme le regroupement personnalisé d'Odoo.
-  extraGroupableFields?: FormField[];
   listConfig?: ListConfig;
   // Restauration de sélection depuis l'URL (voir architecture.md, "URLs profondes") — appliquée
   // une seule fois dès que `items` se peuple pour cette ressource (voir watch dédié plus bas),
@@ -881,12 +883,10 @@ function isColumnReadOnly(key: string, item?: any): boolean {
   return false;
 }
 
-// Triable par défaut ; false uniquement si explicitement déclaré, soit dans ce panneau
-// (listConfig.columns[key].sortable — prioritaire), soit côté backend (info={"sortable": False}).
+// Capacité publiée par le modèle pour chaque champ (generic.py::_publish_capabilities : jamais une
+// relation multiple, qui n'a pas d'ordre), que ce panneau peut surcharger
+// (listConfig.columns[key].sortable, prioritaire).
 function isColumnSortable(key: string): boolean {
-  // Une relation multiple (one2many, many2many) n'a pas d'ordre : jamais triable, comme chez Odoo
-  // (Field._description_sortable : une colonne en base est nécessaire).
-  if (getFieldDef(key)?.type === 'multiselect') return false;
   const colConf = props.listConfig?.columns?.[key];
   if (colConf?.sortable === false) return false;
   if (colConf?.sortable === true) return true;
@@ -1027,7 +1027,7 @@ function onRowCheckboxClick(item: any, event: MouseEvent) {
 }
 
 function getFieldDef(key: string): FormField | undefined {
-  return props.fields?.find(f => f.key === key) ?? props.extraGroupableFields?.find(f => f.key === key);
+  return props.fields?.find(f => f.key === key);
 }
 
 // Champ découpé par jour, semaine, mois… au regroupement : une date, ou une date-heure (`dateTime`,
@@ -1072,16 +1072,12 @@ function getDisplayValue(item: any, key: string): string {
   return String(val);
 }
 
-// Un champ est regroupable (listConfig.groupBy / GenericListGroupByPicker.vue) sauf s'il est
-// one2many "possédé" (resource + parentField tous deux présents — même détection que la branche
-// OwnedRelationField du template) ou json/binary (aucune clé de regroupement stable pour un
-// blob/fichier arbitraire), comme chez Odoo (Field.groupable : one2many exclu). Tout le reste (text,
-// number, boolean, date, color, duration, select simple, many2one, many2many) est regroupable — un
-// many2many met la ligne dans chacun de ses groupes (voir bucketRows).
+// Un champ est regroupable (listConfig.groupBy / GenericListGroupByPicker.vue) si le modèle le dit :
+// capacité publiée pour chaque champ (generic.py::_publish_capabilities, comme `groupable` chez
+// Odoo) — ni un one2many, ni un JSON, ni un fichier, ni un texte long. Un many2many l'est : il met
+// la ligne dans chacun de ses groupes (voir bucketRows).
 function isFieldGroupable(field: FormField): boolean {
-  if (field.resource && field.parentField) return false;
-  if (field.type === 'json' || field.type === 'binary') return false;
-  return true;
+  return field.groupable !== false;
 }
 
 const GROUP_BY_GRANULARITIES: DateGroupGranularity[] = ['day', 'week', 'month', 'quarter', 'year'];
@@ -1227,10 +1223,7 @@ const visibleColumns = computed(() => {
 // Candidats du sélecteur de regroupement (GenericListGroupByPicker.vue) : TOUS les champs
 // regroupables, y compris ceux dont la colonne n'est pas affichée (candidats = props.fields en
 // entier, jamais visibleColumns — demandé explicitement).
-const groupableFields = computed(() => [
-  ...(props.fields || []),
-  ...(props.extraGroupableFields || []).filter(extra => !(props.fields || []).some(f => f.key === extra.key)),
-].filter(isFieldGroupable));
+const groupableFields = computed(() => (props.fields || []).filter(isFieldGroupable));
 
 // Copie locale mutable de listConfig.groupBy (même patron que internalColumns ci-dessus) : la prop
 // n'est qu'une valeur INITIALE, l'utilisateur la change en direct via GenericListGroupByPicker.vue
@@ -1548,6 +1541,8 @@ function openCustomFilterModal(fieldKey: string | null) {
 // Entonnoir d'en-tête : seulement pour une colonne dont le champ peut entrer dans un filtre — même
 // règle que la liste des champs de la popin (isFieldFilterableInDomain).
 function isColumnFilterable(key: string): boolean {
+  const colConf = props.listConfig?.columns?.[key];
+  if (colConf?.filterable === false) return false;
   const field = (props.fields || []).find(f => f.key === key);
   return !!field && isFieldFilterableInDomain(field);
 }

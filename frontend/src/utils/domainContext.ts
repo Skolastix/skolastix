@@ -7,6 +7,7 @@ import type { DomainContext, RelationLookup } from './domain';
 export interface ContextField {
   key: string;
   resource?: string;
+  dateTime?: boolean;
   options?: Array<{ value: any; label: string; rawData?: any }>;
 }
 
@@ -18,14 +19,20 @@ export function buildDomainContext(getFields: () => ContextField[] | undefined, 
   const lookups = new Map<string, RelationLookup | undefined>();
   let fields: ContextField[] | undefined;
   let fieldsRead = false;
+  const fieldsOnce = () => {
+    if (!fieldsRead) {
+      fields = getFields();
+      fieldsRead = true;
+    }
+    return fields;
+  };
   return {
+    isDateTime(key: string) {
+      return fieldsOnce()?.find(f => f.key === key)?.dateTime === true;
+    },
     relation(key: string) {
       if (lookups.has(key)) return lookups.get(key);
-      if (!fieldsRead) {
-        fields = getFields();
-        fieldsRead = true;
-      }
-      const field = fields?.find(f => f.key === key);
+      const field = fieldsOnce()?.find(f => f.key === key);
       let lookup: RelationLookup | undefined;
       if (field?.options) {
         const byId = new Map(field.options.map(o => [o.value, { label: o.label, record: o.rawData }]));
