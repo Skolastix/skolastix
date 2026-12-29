@@ -108,6 +108,10 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
     - dispenses annuelles, avec le module de suivi des absences ;
     - accompagnants : détail des heures par lien, couleur selon l'écart à la notification.
 - Gestion des permanences / CDI
+- Listes de présence pour le PPMS : où est chaque élève à un instant donné, imprimables ou
+  consultables hors ligne
+- Autorisations de sortie des élèves (distinctes du régime) et listes d'entrées et de sorties,
+  recalculées quand une séance est annulée
 - Recherche des salles disponibles
 - Gestion des statistiques
 - Fonction permettant de supprimer tous les liens inutiles entre parties de classe une fois les élèves affectées aux parties de classe.

@@ -271,9 +271,10 @@ trentaine de classes, environ 26 heures par semaine, 36 semaines, plus les group
 **Approfondi au §10** : scénarios de stockage et de représentation des changements, lien avec
 l'annuel, application « à partir du », diagramme de classes.
 
-**Plus tard** : l'aide du moteur pour trouver un remplaçant libre, une salle libre ou un créneau de
-rattrapage, par une évaluation sur une semaine datée, comme la heatmap aujourd'hui, mais sur les
-séances réelles.
+**Plus tard** : l'aide du moteur pour trouver un remplaçant libre, une salle libre, un créneau de
+rattrapage ou une permutation, par une évaluation sur une semaine datée, comme la heatmap
+aujourd'hui, mais sur les séances réelles ; et les listes qui demandent de savoir où est chaque
+élève à un instant donné (permanence, PPMS, entrées et sorties). Voir le §10.8.
 
 ### 5.4 La diffusion
 
@@ -867,8 +868,25 @@ modèle ferait partir le brouillon avec. Deux parades, sans réimport depuis une
 | **Heures non assurées**, taux de remplacement (export hebdomadaire au ministère) | Séances annulées avec leur cause ; l'absence porte sa durée et un motif marqué « exportable » ; minutes reprises par d'autres séances, d'après `lesson_links` et le chevauchement des horaires (remplacement, regroupement) ; minutes perdues des séances écourtées (prévu moins effectif) ; par enseignement et par classe |
 | **Rémunération** des remplacements, missions du pacte | L'enseignant effectif sur chaque séance ; son rôle (titulaire, remplaçant) se déduit de l'écart au prévu et de la nature de la séance ; le type de remplacement (`replacement_kind`, courte ou longue durée) sépare les deux régimes |
 | **Salles libres, remplaçant libre** | Index par (ressource, date) ; les réunions et conseils de classe sont des séances de nature « événement » |
+| **Séances sans salle** à une date (pendant au quotidien de « voir les cours sans salle », feuille de route, lot 2) | Une séance peut n'avoir aucune ligne dans `lesson_classrooms` (salle fermée, déplacement, rattrapage saisi sans salle) : liste générique filtrée par domaine, et compteur dans le bandeau du visualiseur |
+| **Aide au placement au quotidien** : séances ou rattrapages qui peuvent aller sur un créneau libéré, classés par poids (pendant de « lister les cours non placés qui peuvent aller dans ce créneau », lot 2) | Évaluer une journée ou une semaine **datée** (séances réelles, absences, conflits datés) avec le même moteur que la heatmap de l'annuel |
+| **Permutations possibles** de séances à une date (pendant de « afficher les permutations possibles », lot 2) | Même évaluation datée, pour proposer les échanges sans conflit ; la permutation elle-même est déjà décrite : deux déplacements liés par `lesson_links` (§10.4) |
+| **Listes de présence en permanence et au CDI** (lot 4, « gestion des permanences / CDI ») | Qui doit être en permanence à 10 h : les élèves **sans séance** à ce moment d'après leur emploi du temps effectif, plus ceux qu'on y envoie (séance de nature « permanence »). C'est l'emploi du temps effectif calculé **à l'envers** (d'un moment vers les élèves libres), pour tous les élèves d'un coup : à rendre rapide |
+| **Listes de présence pour le PPMS** (plan particulier de mise en sûreté) | Savoir **où est chaque élève à un instant donné** : salle de sa séance, permanence, CDI, sortie, absent, en stage, sorti de l'établissement. Combine séances, salles, appel, absences et autorisations de sortie. Les listes doivent **s'imprimer ou rester consultables hors ligne** : en alerte, le réseau peut manquer |
+| **Autorisations de sortie et listes d'entrées et de sorties** | Une **autorisation de sortie** sur l'élève (sortie libre, sortie en cas d'absence d'un enseignant, sortie après le dernier cours), donnée par la famille. À ne pas confondre avec le **régime** (`regime_id` : externe, demi-pensionnaire, interne), qui existe déjà. Avec les séances réelles de la journée, on en déduit le premier et le dernier cours effectifs de chaque élève, donc les listes d'entrées et de sorties, qui changent dès qu'une séance est annulée |
 | **Interopérabilité** (ENT tiers, export) | Identifiant stable de séance et flux des changements (le journal) |
 | **Préparer l'année suivante** | Rien du quotidien ne passe dans N+1 (§5.3, règle 6) |
+
+Deux constats sur ce tableau :
+
+- **rien ne remet en cause le modèle des séances.** Ces besoins reposent sur deux capacités :
+  **évaluer une journée ou une semaine datée** (aide au placement, permutations, salles libres,
+  séances sans salle, remplaçant libre) et **savoir où est chaque élève à un instant donné**
+  (diffusion, appel, permanence, PPMS, entrées et sorties). La seconde est le calcul de l'emploi du
+  temps effectif, dans un sens ou dans l'autre : il doit rester **le seul calcul** et être rapide
+  sur tous les élèves d'un établissement ;
+- **un seul ajout de données** : l'autorisation de sortie de l'élève, distincte du régime de
+  demi-pension.
 
 ### 10.9 Diagramme de classes recommandé (scénarios A et M3)
 
