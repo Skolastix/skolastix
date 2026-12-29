@@ -67,14 +67,16 @@ aujourd'hui de le mettre entre les mains de nombreux établissements :
    20 s pour ouvrir la grille sur la base de démo, 10 000 requêtes SQL à chaque glisser-déposer,
    et environ 38 Mo pour la liste des cours dans un établissement qui a des photos.
 
-Bonne nouvelle : les points 1 et 2 se corrigent en quelques jours, et une grande partie du point 3
-en une à deux semaines (corrections de quelques lignes, mesurées).
+Bonne nouvelle : le point 1 se corrige en un jour, le point 2 en environ une semaine (le résultat
+d'un calcul navigateur sera protégé des écritures concurrentes et des moteurs périmés, mais son
+contenu restera non revérifié, par choix : [SEP-1](#sep-1), point 5), et une grande partie du
+point 3 en une à deux semaines (corrections de quelques lignes, mesurées).
 
 ### 1.2 Notes par axe
 
 | Axe | Note | En bref |
 |---|---|---|
-| Séparation front / back | **3 / 5** | Contrat piloté par le back, droits jugés au serveur ; mais résultat du calcul navigateur enregistré sans verrou ni revalidation, contrat non typé, moteur de requêtes dupliqué au front |
+| Séparation front / back | **3 / 5** | Contrat piloté par le back, droits jugés au serveur ; mais résultat du calcul navigateur enregistré sans verrou (revalidation du contenu écartée, SEP-1), contrat non typé, moteur de requêtes dupliqué au front |
 | Modularité | **4 / 5** (back 4,5 ; front 3) | Zéro violation de dépendance au back, testée ; front sans garde-fou, métier « emploi du temps » dans le socle front |
 | Généricité et mutualisation | **back 4 / 5, front 3 / 5** | 97 % des écrans déclaratifs, duplication faible (2 à 3 %) ; mais trois composants « fourre-tout » et l'API de liste ne comprend pas les domaines |
 | Performance du front | **2,5 / 5** | Bon découpage du code et calcul hors thread ; mais tout est chargé en entier, réactivité profonde coûteuse |
@@ -83,23 +85,29 @@ en une à deux semaines (corrections de quelques lignes, mesurées).
 
 ### 1.3 Les actions prioritaires
 
-Classées par urgence. Les identifiants renvoient aux sections détaillées.
+Les actions de la vague 0 et de la vague 0 bis, dans l'ordre du plan, puis les premières de la
+vague 1. Le plan complet, avec **toutes** les recommandations, est le tableau de correspondance de
+la [section 10](#plan-action).
 
 | # | Action | Constat | Effort |
 |---|---|---|---|
 | 1 | **Calculer le score dans le Worker WASM en mode client** (priorité décidée le 2026-12-29) : plus aucune requête serveur pour le score à chaque glisser-déposer | [BACK-1](#back-1) | 1 à 2 jours |
 | 2 | Lier l'identité locale à sa base dans la console d'instance (`is_db_admin`) | [SEC-1](#sec-1) | ½ jour |
 | 3 | Valider le nom de base **avant** d'ouvrir une connexion, construire l'URL avec `URL.create` | [SEC-2](#sec-2) | ½ jour |
-| 3 bis | Renvoyer le nom des enregistrements liés avec chaque ligne, puis supprimer la route `display_name`, qui laisse lire les noms de tous les élèves sans aucun droit | [SEC-4](#sec-4) | 3 à 4 jours |
-| 4 | Étendre le mode exclusif (verrou avec bail) au calcul fait dans le navigateur, vérifier la version de son moteur, permettre la reprise après fermeture, réserver le voile et l'arrêt à l'auteur du calcul | [SEP-1](#sep-1) | 6 jours |
-| 5 | Remplacer les `new Function` par un évaluateur déclaratif (bloqués par la CSP de production) | [SEP-2](#sep-2) | 2 à 3 jours |
-| 6 | Corriger l'erreur 500 des listes pour un utilisateur restreint | [BACK-5](#back-5) | 1 heure |
-| 7 | Indexer les clés étrangères (grille : 20,6 s → 3,8 s mesuré) | [BACK-3](#back-3) | 1 jour |
-| 8 | Charger en lot les données du solveur (construction du problème, score en mode serveur) | [BACK-1](#back-1) | 2 à 3 jours |
-| 9 | Supprimer la copie complète des cours à chaque dépôt, retirer les `watch` profonds | [FRONT-2](#front-2), [FRONT-3](#front-3) | 1 jour |
-| 9 bis | Sortir les photos des listes : colonne chargée à la demande, vignette servie par une adresse dédiée et mise en cache | [FRONT-7](#front-7) | 2 à 3 jours |
-| 10 | Projection des champs (`fields=`), plafond de `limit`, options de relation par `name_search` | [BACK-2](#back-2), [FRONT-1](#front-1) | 1 à 2 semaines |
-| 11 | Lancer les tests à chaque poussée (CI), ajouter des tests qui bornent le nombre de requêtes | [TRANS-1](#trans-1) | 1 à 2 jours |
+| 4 | Renvoyer le nom des enregistrements liés avec chaque ligne, puis supprimer la route `display_name`, qui laisse lire les noms de tous les élèves sans aucun droit | [SEC-4](#sec-4) | 3 à 4 jours |
+| 5 | Restaurer une sauvegarde sous un rôle dédié à la base, dans une base temporaire | [SEC-3](#sec-3) | 3 jours |
+| 6 | Fermer la SSRF, la redirection ouverte, la pulvérisation de mots de passe et les corps de requête sans plafond | [SEC-4](#sec-4) | 3 jours |
+| 7 | Correctifs courts : `email_verified`, clé de démonstration, bombe ZIP, routes `async`, fuite par le temps, pile d'appels renvoyée au navigateur | [SEC-5](#sec-5), [BACK-8](#back-8), [MOD-4](#mod-4) | 2 à 3 jours |
+| 8 | Étendre le mode exclusif (verrou avec bail) au calcul fait dans le navigateur, vérifier la version de son moteur (avec le bandeau de nouvelle version de SEP-3), permettre la reprise après fermeture, réserver le voile et l'arrêt à l'auteur du calcul | [SEP-1](#sep-1) | 6 jours |
+| 9 | Remplacer les `new Function` par un évaluateur déclaratif (bloqués par la CSP de production) | [SEP-2](#sep-2) | 2 à 3 jours |
+| 10 | Suppression avec impact en une seule transaction | [SEP-4](#sep-4) | 2 jours |
+| 11 | Module inactif, erreur 500 des listes, plafond de `limit`, bogues de la section 1.4 | [MOD-1](#mod-1), [BACK-5](#back-5), [BACK-4](#back-4) | 2 jours |
+| 12 | Auditer les dépendances vulnérables, verrouiller les dépendances Python (vague 0 bis) | [SEC-5](#sec-5) | 3 jours |
+| 13 | Lancer les tests à chaque poussée (CI), ajouter des tests qui bornent le nombre de requêtes, les analyseurs statiques | [TRANS-1](#trans-1), [TRANS-2](#trans-2) | 3 jours |
+| 14 | Indexer les clés étrangères (grille : 20,6 s → 3,8 s mesuré), régler SQLite | [BACK-3](#back-3), [BACK-7](#back-7) | 1 à 2 jours |
+| 15 | Supprimer la copie complète des cours à chaque dépôt, retirer les `watch` profonds | [FRONT-2](#front-2), [FRONT-3](#front-3) | 1 jour |
+| 16 | Sortir les photos des listes : colonne chargée à la demande, vignette servie par une adresse dédiée et mise en cache | [FRONT-7](#front-7) | 2 à 3 jours |
+| 17 | Charger en lot les données du solveur, ramener le surcoût fixe de chaque requête à une dizaine de requêtes SQL | [BACK-1](#back-1), [BACK-8](#back-8) | 4 à 5 jours |
 
 <a id="bogues"></a>
 ### 1.4 Bogues fonctionnels découverts en chemin
@@ -121,6 +129,17 @@ bogues à corriger tels quels.
 - **Dédoublonnage des séances jamais effectif** : le front lit `session.id`, le back renvoie
   `session_id` (`frontend/src/App.vue:1361`).
 - **Tri d'une colonne many2one par identifiant**, pas par libellé (`GenericList.vue:2033-2040`).
+
+Trois autres bogues, trouvés pendant la revue, sont rangés en vague 1 avec le constat qui les
+porte :
+- **Avertissement d'une opération irréversible sans couleur d'alerte** : la classe
+  `wizard-danger-text` de `grid_settings.py` n'est définie par aucune feuille de style
+  ([SEP-6](#sep-6), point 2).
+- **Code de période unique pour toute la base**, alors que l'écran propose `P1`, `P2`… pour chaque
+  type et chaque établissement (bogue probable, à confirmer par un essai), avec une sauvegarde du
+  calendrier non atomique ([GEN-6](#gen-6), point 1).
+- **Largeur des colonnes mesurée avec une police qui n'est plus chargée** (`App.vue:1494`,
+  « Outfit » au lieu d'Inter) ([SEC-5](#sec-5), point 4).
 
 ## 2. L'architecture telle qu'elle est
 
@@ -181,7 +200,8 @@ flowchart LR
   1 740 couples route × méthode, contre **56 routes spécifiques** seulement.
 - Méthodes appelables refusées par défaut : seules les 42 méthodes décorées `@requires_access`
   sont appelables, et jamais une méthode `_privée` (`generic.py:662-695`).
-- **Les conflits de placement sont détectés par le serveur seul** :
+- **Les conflits de placement d'un déplacement manuel sont détectés par le serveur seul** (le
+  résultat d'un calcul fait dans le navigateur, lui, n'est pas revérifié, voir [SEP-1](#sep-1)) :
   `Course.validate_placement_conflicts` est un `@constrains`
   (`timetable_base/models/course.py:1001-1059`). Le front se contente d'afficher la liste
   `conflicts` renvoyée.
@@ -261,7 +281,8 @@ de **3 minutes** sans nouvelles, et son expiration est **paresseuse** (voir plus
    règles, tenue à la main ou calculée à la construction, que les deux modules exposent. Le
    navigateur l'envoie avec sa demande de verrou. Si elle diffère de celle du serveur, celui-ci
    refuse **avant le calcul** (409, code `SOLVER_ENGINE_OUTDATED`) et le front propose de
-   recharger la page (bandeau « nouvelle version », [SEP-3](#sep-3)). Aucun calcul n'est
+   recharger la page (bandeau « nouvelle version » de [SEP-3](#sep-3), avancé en vague 0 avec ce
+   point). Aucun calcul n'est
    perdu. Le navigateur la renvoie aussi avec le résultat, au cas où un déploiement aurait eu
    lieu pendant le calcul. C'est d'autant plus utile que le service worker de l'application
    installable peut garder un ancien moteur en cache longtemps.
@@ -341,9 +362,9 @@ de **3 minutes** sans nouvelles, et son expiration est **paresseuse** (voir plus
    - **Ce qui est sauvegardé**, dans **IndexedDB**, par base : le bail, la version du moteur,
      le domaine et ses paramètres (`course_ids`, gel souple, étape du pipeline « Optimiser »),
      `id_by_index`, le `Schedule` courant et les compteurs de la boucle. `localStorage` serait
-     trop petit : le `Schedule` pèse **1,2 Mo** sur la base de démo (problème mesuré du
+     trop petit : le `Schedule` pèse **environ 1,1 Mo** sur la base de démo (problème mesuré du
      2026-12-29), au-delà de ce que `localStorage` accepte confortablement. Pour ne pas écrire
-     1,2 Mo toutes les 5 s, la sauvegarde n'a lieu que quand le score s'améliore, et au plus
+     1,1 Mo toutes les 5 s, la sauvegarde n'a lieu que quand le score s'améliore, et au plus
      toutes les 30 s. Une reprise perd donc au plus 30 s de calcul. La sauvegarde est effacée
      dès que le résultat est enregistré, refusé ou abandonné.
    - **Distinguer un onglet fermé d'un autre onglet ouvert.** L'onglet qui calcule tient un
@@ -394,7 +415,8 @@ de **3 minutes** sans nouvelles, et son expiration est **paresseuse** (voir plus
      existant (`write-token:stale`).
    - **Quand le bail est échu,** le bandeau devient : « Le calcul de A. Dupont ne donne plus de
      nouvelles depuis 4 min. » La première écriture demande une confirmation, puisqu'elle annulera
-     ce calcul en reprenant le bail.
+     ce calcul en reprenant le bail : le serveur répond d'abord 409 avec le code
+     `SOLVE_LEASE_STALE`, et l'écriture repart avec la confirmation de l'utilisateur.
    - **Arrêter est réservé à l'auteur, avec un recours pour l'administrateur en mode serveur**
      (décision du 2026-12-29).
      - En mode navigateur, seul l'onglet qui calcule peut l'arrêter : aucune route ne permet à un
@@ -496,8 +518,10 @@ l'empreinte a changé à l'arrivée. Elle ne bloque personne, mais elle a quatre
 
 ![Maquette : écriture d'une collègue refusée pendant un calcul fait dans le navigateur](audit_architecture/fig-resultat.png)
 
-Le même raisonnement vaut pour l'affectation des salles : `CourseClassroomRequirement` n'a pas de
-contrôle de double réservation propre (non testé, **à vérifier**).
+L'affectation des salles calculée dans le navigateur est couverte de la même façon : même verrou,
+et même choix de confiance pour son contenu (point 5). Reste une question indépendante du calcul :
+`CourseClassroomRequirement` ne semble pas avoir de contrôle de double réservation propre lors
+d'une saisie manuelle (non testé, **à vérifier** en vague 1).
 
 <a id="sep-2"></a>
 #### SEP-2 — Majeure : la CSP de production bloque toutes les expressions de l'interface (revérifié)
@@ -563,7 +587,8 @@ Les données restent protégées là où le serveur duplique la règle, mais l'i
 3. Ajouter un en-tête `X-Skolastix-Build` aux réponses, comparé à l'identifiant de construction du
    front (`__SKOLASTIX_BUILD_ID__`, déjà injecté au build). En cas d'écart, un bandeau « Une
    nouvelle version est disponible — Recharger ». C'est indispensable dès que le calcul tourne
-   dans le navigateur.
+   dans le navigateur : ce point est donc avancé en vague 0, avec la vérification de la version du
+   moteur de [SEP-1](#sep-1).
 
 ![Maquette : bandeau de nouvelle version](audit_architecture/fig-version.png)
 
@@ -597,9 +622,18 @@ navigateur :
   (`utils/domain.ts`).
 
 Le serveur possède pourtant déjà un compilateur de domaines complet
-(`access_control.compile_domain`), utilisé seulement pour les droits. On a donc deux sémantiques
-du même langage, qui peuvent diverger, et une charge proportionnelle à la taille de la base. Ce
-constat est le pivot des axes performance ([FRONT-1](#front-1), [BACK-2](#back-2)).
+(`access_control.compile_domain`), utilisé seulement pour les droits. On a donc deux problèmes,
+d'importance inégale :
+- **une charge proportionnelle à la taille de la base**, puisque le navigateur doit tout charger
+  pour filtrer, trier, regrouper et paginer. C'est le problème principal, et le pivot des axes
+  performance ([FRONT-1](#front-1), [BACK-2](#back-2)) ;
+- **deux sémantiques du même langage, qui peuvent diverger.** Ce risque-là ne disparaît pas tout à
+  fait avec le mode serveur : un évaluateur reste nécessaire dans le navigateur pour les conditions
+  d'un formulaire en cours de saisie (voir la recommandation). Mais il ne porte plus que sur un
+  seul enregistrement déjà en mémoire, avec une dizaine d'opérateurs simples, sans tri, sans
+  regroupement, sans agrégat et sans parcours de relations d'une table à l'autre. Un test commun
+  suffit à le tenir. C'est le partage que fait Odoo : un évaluateur JavaScript pour les conditions
+  d'affichage, et la recherche toujours au serveur.
 
 **Recommandation retenue** (décision du 2026-12-29) : **un mode serveur unique pour toutes les
 listes d'une ressource**, en deux temps. Le premier temps apporte l'essentiel des gains sans
@@ -623,12 +657,17 @@ On mesure ensuite, sur la base de démo et sur une base avec photos.
 **Temps 2 — le mode serveur unique.**
 
 - **Côté serveur :** `?domain=<json>`, `order` et `fields` sur la route de liste, compilés par
-  `compile_domain`, déjà utilisé pour les droits. S'y ajoutent une route générique `read_group`
-  (groupes, effectifs, totaux) et `name_search`.
+  `compile_domain`, déjà utilisé pour les droits. S'y ajoute une route générique `read_group`
+  (groupes, effectifs, totaux) ; `name_search` arrive dès le temps 1.
 - **Côté front :** **toutes** les listes d'une ressource passent par le serveur, petites tables
-  comprises. Plus de seuil entre deux modes, et plus de portage du langage de domaines en
-  TypeScript : `utils/domain.ts` disparaît, et avec lui le risque d'avoir deux sémantiques du même
-  langage. Les filtres enregistrés deviennent des domaines envoyés tels quels au serveur.
+  comprises. Plus de seuil entre deux modes, et les listes ne filtrent, ne trient et ne regroupent
+  plus en TypeScript : le risque d'avoir deux sémantiques du même langage disparaît pour elles.
+  Les filtres enregistrés deviennent des domaines envoyés tels quels au serveur. L'évaluateur
+  `utils/domain.ts` reste, réduit à un seul usage : évaluer, dans le navigateur, les conditions
+  d'un formulaire en cours de saisie (champ masqué, obligatoire ou en lecture seule), qui portent
+  sur des valeurs pas encore enregistrées. C'est lui que [SEP-2](#sep-2) utilise à la place des
+  `new Function`. Un test commun, rejoué contre `compile_domain` côté serveur, garde les deux
+  évaluateurs d'accord.
 - **Ce qui reste en mémoire n'est pas un second mode, c'est une autre source de données :**
   - les listes intégrées d'un formulaire en cours de saisie, dont les lignes ajoutées ou modifiées
     ne sont pas encore en base (le formulaire les écrit toutes à l'enregistrement, comme les
@@ -771,7 +810,8 @@ structurées (message, gravité), rendues par un widget générique, plutôt que
   - `ExclusiveModeActiveError` → `SOLVE_IN_PROGRESS`, 423 ;
   - `AccessDeniedError` → `ACCESS_DENIED`, 403 ;
   - les codes de [SEP-1](#sep-1) (`SOLVE_LEASE_LOST`, `SOLVE_LEASE_STALE`,
-    `SOLVER_ENGINE_OUTDATED`) naissent directement sous cette forme.
+    `SOLVER_ENGINE_OUTDATED`), livrés en vague 0 au format actuel (`detail={"code": …}`), sont
+    simplement repris dans l'enveloppe.
 - **Un seul gestionnaire** produit toujours la même enveloppe : `{"code", "message", "details"}`.
   Le message est traduit dans la langue de l'utilisateur, comme aujourd'hui. Les autres erreurs y
   sont ramenées :
@@ -1030,7 +1070,8 @@ passe « sans module » décrite au § 28.D n'est lancée par aucune CI.
 - **Faille trouvée en chemin, côté Python :** en cas d'erreur, l'adaptateur renvoie au navigateur
   `{"error": ..., "traceback": ...}` (`course_placement_adapter.py:328-330`), c'est-à-dire la pile
   d'appels du serveur. C'est une fuite d'informations internes. *Recommandation :* journaliser
-  l'erreur et renvoyer l'enveloppe d'erreur de [SEP-6](#sep-6). Le code Java n'est pas touché.
+  l'erreur et renvoyer une erreur générique au format actuel, reprise ensuite par l'enveloppe
+  d'erreur de [SEP-6](#sep-6) (vague 2). Le code Java n'est pas touché.
 
 ## 5. Généricité et mutualisation — back 4 / 5, front 3 / 5
 
@@ -1097,7 +1138,7 @@ flowchart TB
     PR["Registre de panneaux unique (socle + modules)"]
   end
   subgraph GL["3. GenericList, orchestrateur d'environ 600 lignes"]
-    Q["useListQuery()<br/>domaine, tri, pages : serveur ou mémoire"]
+    Q["useListQuery()<br/>domaine, tri, pages : serveur ;<br/>mémoire pour les listes intégrées"]
     G["useListGrouping() + useListTree()"]
     SEL["useListSelection() + clavier"]
     C["useListColumns()"]
@@ -1206,7 +1247,7 @@ moitié enregistré.
   par un essai.*
 
 *Recommandation* (retenue le 2026-12-29) :
-- **Garder ce composant spécialisé,** mais déclaré comme panneau du module `base_school` plutôt
+- **Garder ce composant spécialisé,** mais déclaré comme panneau de module ([MOD-2](#mod-2)) plutôt
   que codé en dur dans `App.vue` ([MOD-2](#mod-2)).
 - **Porter ses règles au serveur :** un `@constrains` sur `Period` (périodes d'un même type et
   d'un même établissement contiguës, de la rentrée à la sortie), et une méthode
@@ -1250,7 +1291,7 @@ _unique = [
 - La migration crée les contraintes manquantes. Elle doit d'abord vérifier qu'aucune base n'a
   déjà des doublons.
 
-**3. `Division` et `Teacher` recopient environ 16 `related_field` vers les contraintes
+**3. `Teacher` et `Division` recopient 18 et 14 `related_field` vers les contraintes
 horaires.** `timetable_base/models/teacher.py:57-74` et `division.py:46-59` déclarent les mêmes
 champs (heures max par jour, matin, après-midi, arrivées tardives, trous tolérés, demi-pension,
 changements de site…), puis la même propriété `constraint_record` et la même méthode
@@ -1552,7 +1593,8 @@ chaque réponse réécrit tout l'objet `resolvedGroupLabels`, d'où 200 recalcul
 *Recommandation* (retenue le 2026-12-29) :
 - **Le nom renvoyé avec chaque ligne :** `[id, display_name]` pour tout champ de relation, comme
   Odoo ([SEP-5](#sep-5), temps 1). Le serveur, qui charge déjà l'enregistrement, fournit le nom
-  avec la même règle de droits que la route actuelle (le nom seul). Il n'y a ni route ni requête
+  selon la règle de [SEC-4](#sec-4) : noms lus en lot, seulement pour les identifiants présents
+  dans des lignes que l'utilisateur peut lire. Il n'y a ni route ni requête
   de plus, et cela vaut pour toutes les ressources à la fois.
 - **Plus de route de libellé du tout :** une valeur de relation vient toujours soit d'une ligne,
   avec son nom, soit d'une liste de choix (`name_search`), avec son nom. La route
@@ -1593,7 +1635,7 @@ nulle part. Le sélecteur de couleur des listes est le composant maison `color-s
 le commentaire de `GenericListRow.vue:111` qui parle de `vue3-swatches` est périmé.
 
 *Recommandation :* retirer la dépendance et le commentaire, puis ajouter à la CI un contrôle
-des dépendances inutilisées, par exemple `knip` ou `depcheck` ([TRANS-2](#trans-2)).
+des dépendances inutilisées, par exemple `knip` ou `depcheck` ([TRANS-2](#trans-2), point 1).
 
 **5. WASM recompilé à chaque calcul.** Le moteur WebAssembly pèse 9,6 Mo
 (`klepsydrix_solver_wasm_bg.wasm`). `useClientSolve.ts:89` crée un **nouveau** Worker pour chaque
@@ -1725,7 +1767,7 @@ passe pas.
 
 **Impact.** Environ 2,5 s de CPU Python par dépôt. Sur PostgreSQL, il faut y ajouter environ
 10 000 allers-retours réseau. 100 utilisateurs qui déposent un cours toutes les 10 s demandent
-environ 25 cœurs, alors que l'instance n'en exploite qu'un (BACK-7).
+environ 25 cœurs, alors que l'instance n'en exploite qu'un ([BACK-8](#back-8), point 1).
 
 **Recommandation.**
 
@@ -1779,7 +1821,7 @@ environ 25 cœurs, alors que l'instance n'en exploite qu'un (BACK-7).
 ligne. Il n'existe pas de paramètre `fields=`. Les cas les plus coûteux :
 
 - **Cours** : `student_ids` et `student_previews` recalculent chacun la composition des élèves,
-  deux fois par cours et sans mémoïsation (`timetable_base/models/course.py:431-530`). Cela fait
+  deux fois par cours, en refaisant le calcul (`timetable_base/models/course.py:431-530`). Cela fait
   5 893 requêtes pour 827 cours.
 - **Professeurs** : la propriété `constraint_record` (`teacher.py:76`) refait sa requête **pour
   chacun des 18 champs liés**, soit 1 602 requêtes pour 89 professeurs. Même schéma pour les
@@ -1996,7 +2038,7 @@ requête par niveau), les droits, l'état du mode exclusif, les modules actifs, 
 demandé, les paramètres et les réglages de la grille. Il n'y a plus de doublon. À mesurer après
 coup.
 
-**4. `/api/ui/schema` réencodé à chaque appel** (120 ms à chaud, 2,1 Mo), sans `ETag`. Traité avec
+**4. `/api/ui/schema` réencodé à chaque appel** (120 ms à chaud, 2,2 Mo), sans `ETag`. Traité avec
 le côté front dans [FRONT-6](#front-6), point 2 : JSON déjà encodé et compressé gardé en mémoire,
 adresse versionnée et cache HTTP `immutable`.
 
@@ -2008,9 +2050,10 @@ adresse versionnée et cache HTTP `immutable`.
 | Premier goulot | Latence : grille de 5 à 20 s, 2,5 s par dépôt | **CPU** des N+1 (un seul cœur) | **Connexions et mémoire** par base |
 | Second goulot | Verrous SQLite pendant les imports | Connexions PostgreSQL : au-delà de `max_connections=100` dès environ 50 bases × 2 workers | Démarrage et mise à niveau séquentiels |
 
-**Le plan de montée en charge multi-base traite bien les goulots 3 à 5, mais il ignore les deux
-premiers, qui arriveront les premiers.** Son lot « chemins chauds » doit passer **avant** son
-lot 1.
+**Le plan de montée en charge multi-base traite bien les goulots de la colonne « 1 000
+établissements », mais il ne traite les premiers goulots (latence et CPU des N+1) qu'en lot 6,
+« chemins chauds », alors qu'ils arriveront les premiers.** Ce lot doit passer **avant** son lot 1 :
+c'est ce que font les vagues 1 et 2 du plan d'action.
 
 ```mermaid
 graph LR
@@ -2204,7 +2247,8 @@ sur elle.
   mais il est périmé sur ce point. Depuis le 2026-12-23 (commit `d1cca43`),
   `services/displayNames.ts` l'appelle quand une valeur de relation manque dans les options d'un
   widget : regroupement de `GenericList` (`GenericList.vue:2146`) et champs de relation
-  (`useRelationAutocomplete.ts:206`). On ne peut donc pas la supprimer tout de suite.
+  (`useRelationAutocomplete.ts:206`). On ne peut donc pas la supprimer avant d'avoir renvoyé les
+  noms avec chaque ligne.
 
   *Recommandation* (décision du 2026-12-29) : **renvoyer le nom avec chaque ligne, puis supprimer
   la route, directement en vague 0**, sans étape intermédiaire.
@@ -2292,7 +2336,8 @@ sur elle.
     plusieurs adresses ;
   - **un Argon2 factice** pour un identifiant inconnu : vérifier le mot de passe contre un hachage
     fixe, calculé une fois au démarrage, pour que les deux cas prennent le même temps. Même
-    principe pour la réinitialisation du mot de passe ([BACK-8](#back-8)) ;
+    objectif de temps constant pour la réinitialisation du mot de passe, atteint là par l'envoi
+    différé du courriel ([BACK-8](#back-8)) ;
   - **un compteur borné :** retirer une entrée dès qu'elle est vide, et plafonner le nombre
     d'entrées. Avec plusieurs workers ([BACK-8](#back-8)), il passe de toute façon en base ou dans
     un stockage partagé. fail2ban reste la première barrière, par adresse IP.
@@ -2509,16 +2554,18 @@ seulement des fonctions ont un type de retour.
 - **les trois en CI** ([TRANS-1](#trans-1)), avec un seuil qui ne fait que baisser : on bloque
   seulement les **nouvelles** erreurs (`ruff --diff`, le mode « baseline » de `mypy`, ou un
   compteur de `any` comparé à la branche principale) ;
+- **les dépendances inutilisées**, avec `knip` ou `depcheck` côté front (par exemple
+  `vue3-swatches`, [FRONT-6](#front-6), point 4) ;
 - **un crochet avant commit** (`pre-commit`), facultatif, pour lancer `ruff` et ESLint sur les
   seuls fichiers modifiés.
 
 **2. Gros fichiers binaires versionnés.** Le dépôt pèse 81 Mio compressé, et les médias suivis
 font près de 50 Mo :
-- une **vidéo de travail**, `user_doc/demo_video/temp_video/page@….webm` (8,2 Mo), produite par
+- une **vidéo de travail**, `user_doc/demo_video/temp_video/page@….webm` (8,6 Mo), produite par
   le script de démonstration ;
-- la **vidéo finale**, `user_doc/demo_video/DEMO_KLEPSYDRIX_EDGETTS_….mp4` (4,9 Mo), elle aussi
+- la **vidéo finale**, `user_doc/demo_video/DEMO_KLEPSYDRIX_EDGETTS_….mp4` (5,2 Mo), elle aussi
   produite par `generate_demo_edgetts.py` ;
-- la **distribution Maven** de `java_heatmap_hook/` (9 Mo), qui **reste en place** avec le code
+- la **distribution Maven** de `java_heatmap_hook/` (9,4 Mo), qui **reste en place** avec le code
   Java ([MOD-4](#mod-4), décision du 2026-12-29) ;
 - **121 images PNG**, surtout les captures des maquettes dans `specs/archive/`, dont plusieurs
   dépassent 1 Mo.
@@ -2558,7 +2605,8 @@ dans 396 fichiers. Toute réorganisation doit donc **garder la numérotation**.
   - calcul : §§ 4, 8, 10, 12 à 14, 20, 21, 26 ;
   - front : §§ 6, 15, 30 à 32 ;
   - exploitation : §§ 3, 9, 22, 27 ;
-  - métier : §§ 33, 34.
+  - métier : §§ 33, 34 ;
+  - vue d'ensemble, en tête du sommaire : §§ 1, 2, 7, 23.
 - **Écrire moins de faits qui périment.** Décrire les mécanismes et leurs raisons, pas des listes
   ni des nombres (« il n'existe qu'un `TransientModel` »). Les listes utiles (routes,
   `TransientModel`, modules, paramètres) se **génèrent** à partir du code dans un fichier de
@@ -2585,7 +2633,7 @@ quadrantChart
   SEC-1 console: [0.08, 0.97]
   SEC-2 nom de base: [0.10, 0.92]
   BACK-5 erreur 500: [0.04, 0.70]
-  SEP-1 verrou navigateur: [0.25, 0.90]
+  SEP-1 verrou navigateur: [0.40, 0.90]
   BACK-3 index FK: [0.15, 0.85]
   FRONT-3 copie: [0.03, 0.60]
   FRONT-7 photos: [0.18, 0.80]
@@ -2596,7 +2644,9 @@ quadrantChart
   TRANS-1 CI: [0.14, 0.66]
   Vague 0 bis dependances: [0.12, 0.62]
   BACK-4 limit: [0.03, 0.55]
-  SEC-4 display_name: [0.08, 0.50]
+  SEC-4 display_name: [0.22, 0.82]
+  SEC-4 SSRF debit corps: [0.20, 0.75]
+  SEC-3 restauration: [0.22, 0.86]
   BACK-2 fields: [0.55, 0.86]
   FRONT-1 name_search: [0.60, 0.84]
   SEP-5 liste serveur unique: [0.68, 0.78]
@@ -2606,15 +2656,16 @@ quadrantChart
   SEP-3 types generes: [0.50, 0.48]
   GEN-4 schema ui.json: [0.42, 0.42]
   BACK-6 multi-base: [0.92, 0.70]
-  MOD-3 moteurs: [0.85, 0.30]
+  MOD-3 registre moteurs: [0.05, 0.30]
   TRANS-2 outillage: [0.30, 0.25]
 ```
 
 ### Vagues proposées
 
-Les durées sont indicatives, pour une personne. Le tableau de correspondance qui suit le
-diagramme range **chaque** recommandation du document dans une vague : rien n'est laissé hors du
-plan, et ce qui a été écarté est listé à part.
+Les durées sont indicatives, pour une personne : les tâches s'enchaînent, sauf la vague 0 bis,
+menée en parallèle de la vague 0 (par une seconde personne, ou intercalée). Le tableau de
+correspondance qui suit le diagramme range **chaque** recommandation du document dans une vague ;
+ce qui a été écarté est listé à part.
 
 ```mermaid
 gantt
@@ -2623,7 +2674,7 @@ gantt
   axisFormat %d/%m
   section Vague 0 — priorité, sécurité, intégrité
   BACK-1 score dans le Worker WASM          :v00, 2027-01-04, 2d
-  SEC-1, SEC-2 console d'instance           :v01, after v00, 2d
+  SEC-1, SEC-2 console d'instance           :v01, after v00, 1d
   SEC-4 noms dans les lignes, sans display_name :v02, after v01, 4d
   SEC-3 restauration sous rôle dédié        :v03, after v02, 3d
   SEC-4 SSRF, redirection, débit, corps     :v04, after v03, 3d
@@ -2634,10 +2685,10 @@ gantt
   MOD-1, BACK-4, BACK-5, bogues 1.4         :v09, after v08, 2d
   section Vague 0 bis — dépendances vulnérables
   Audit initial (osv-scanner, pip-audit, npm, cargo) :d1, 2027-01-04, 1d
-  Tri, montées de version, verrouillage Python :d2, after d1, 3d
+  Tri, montées de version, verrouillage Python :d2, after d1, 2d
   section Vague 1 — gains rapides mesurés
   TRANS-1 CI, tests bornés, analyseurs, audit des dépendances :v10, after v09, 4d
-  BACK-3, BACK-7 index et SQLite            :v11, after v10, 1d
+  BACK-3, BACK-7 index et SQLite            :v11, after v10, 2d
   FRONT-2, FRONT-3, FRONT-4 réactivité et pages :v12, after v11, 2d
   FRONT-7 photos hors des listes            :v13, after v12, 3d
   BACK-1 collecte en lot, BACK-8 surcoût fixe :v14, after v13, 5d
@@ -2647,15 +2698,15 @@ gantt
   section Vague 2 — structure
   SEP-5 temps 1, BACK-2, GEN-6 mixin, FRONT-1 :v20, after v17, 7d
   SEP-5 temps 2 liste serveur unique        :v21, after v20, 13d
-  GEN-2 useResourceSchema                   :v22, after v17, 3d
+  GEN-2 useResourceSchema                   :v22, after v21, 3d
   SEP-6 enveloppe d'erreur, GEN-5           :v23, after v22, 7d
   GEN-1, GEN-3, GEN-6 découpage et widgets  :v24, after v23, 20d
   SEP-3, GEN-4, MOD-2, MOD-4, GEN-6 unicité :v25, after v24, 13d
   TRANS-2 découpage d'architecture.md       :v26, after v25, 2d
   section Vague 3 — montée en charge et durcissement
-  SEC-5 systemd, sessions révocables        :v30, after v17, 4d
+  SEC-5 systemd, sessions révocables        :v30, after v26, 4d
   BACK-8 plusieurs workers par défaut       :v31, after v30, 3d
-  BACK-6 plan multi-base lots 1 à 4         :v32, after v21, 30d
+  BACK-6 plan multi-base lots 1 à 4         :v32, after v31, 30d
 ```
 
 **Tableau de correspondance : chaque recommandation, sa vague.**
@@ -2674,10 +2725,10 @@ gantt
 | 0 | [SEC-5](#sec-5) | `email_verified` exigé pour la promotion OIDC, option `trust_email` | ½ j |
 | 0 | [SEC-5](#sec-5) | Plus de clé de démonstration : clé générée au premier démarrage ; écoute locale en développement | ½ j |
 | 0 | [SEC-5](#sec-5) | Bombe ZIP : lecture par morceaux, octets comptés | ½ j |
-| 0 | [BACK-8](#back-8) | Routes `async` bloquantes en `def` ; courriel de réinitialisation envoyé après la réponse (fuite par le temps) | ½ j |
+| 0 | [BACK-8](#back-8) | Routes `async` bloquantes en `def`, test d'architecture contre les `async def` qui touchent la session ; courriel de réinitialisation envoyé après la réponse (fuite par le temps) | ½ j |
 | 0 | [MOD-4](#mod-4) | Plus de pile d'appels renvoyée au navigateur par l'adaptateur Timefold | ¼ j |
-| 0 | [SEP-1](#sep-1) | Mode exclusif pour le calcul navigateur : bail paresseux, version du moteur, reprise, confirmation à la fermeture, voile et arrêt réservés à l'auteur (recours de l'administrateur en mode serveur) | 6 j |
-| 0 | [SEP-2](#sep-2) | Évaluateur déclaratif à la place des `new Function` | 2 à 3 j |
+| 0 | [SEP-1](#sep-1) | Mode exclusif pour le calcul navigateur : bail paresseux, version du moteur et bandeau de nouvelle version (avancé de [SEP-3](#sep-3)), reprise, confirmation à la fermeture, voile et arrêt réservés à l'auteur (recours de l'administrateur en mode serveur) | 6 j |
+| 0 | [SEP-2](#sep-2) | Évaluateur déclaratif à la place des `new Function`, test de bout en bout sur le bundle servi par `spa.py` | 2 à 3 j |
 | 0 | [SEP-4](#sep-4) | Suppression avec impact dans `delete()`, en une transaction, confirmation par 409 | 2 j |
 | 0 | [MOD-1](#mod-1) | Contrôles d'un module inactif ignorés | 1 j |
 | 0 | [BACK-5](#back-5) | Erreur 500 des listes pour un utilisateur restreint | 1 h |
@@ -2686,28 +2737,29 @@ gantt
 | 0 bis | Vague 0 bis | Audit initial des dépendances, tri, montées de version, exceptions écrites | 2 j |
 | 0 bis | [SEC-5](#sec-5) | Dépendances Python verrouillées avec empreintes ; `pytest` et `maturin` sortis de l'exécution | 1 j |
 | 1 | [TRANS-1](#trans-1) | Tests à chaque poussée, passe « sans module », tests qui bornent les requêtes | 2 j |
-| 1 | [TRANS-2](#trans-2) | `ruff`, `mypy` progressif, ESLint, en ne bloquant que les nouvelles erreurs | 1 j |
+| 1 | [TRANS-2](#trans-2) | `ruff`, `mypy` progressif, ESLint, `knip` ou `depcheck`, en ne bloquant que les nouvelles erreurs | 1 j |
 | 1 | Vague 0 bis | Audit des dépendances en CI, Dependabot ou Renovate | 1 j |
 | 1 | [BACK-3](#back-3) | Index des clés étrangères | 1 j |
 | 1 | [BACK-7](#back-7) | SQLite : WAL, `busy_timeout`, `foreign_keys` | ½ j |
 | 1 | [FRONT-2](#front-2) | `watch` profonds retirés | ½ j |
 | 1 | [FRONT-3](#front-3) | Plus de copie de tous les cours au dépôt | ½ j |
-| 1 | [FRONT-4](#front-4) | Court terme : pages en parallèle, `signal` transmis à `fetch` | 1 j |
+| 1 | [FRONT-4](#front-4) | Court terme : pages en parallèle, `signal` transmis à `fetch`, champs calculés lourds retirés des listes en attendant `fields=` | 1 j |
 | 1 | [FRONT-7](#front-7) | Photos hors des listes, vignette par adresse dédiée, route d'avatar allégée | 2 à 3 j |
 | 1 | [BACK-1](#back-1) | Collecte du solveur en lot, test de nombre de requêtes, test de parité du score | 2 à 3 j |
 | 1 | [BACK-8](#back-8) | Surcoût fixe : plus de commit en cours de lecture, groupes chargés par niveau, paramètres groupés | 2 j |
 | 1 | [FRONT-5](#front-5) | Visualiseur : `Map` par créneau, volet virtualisé, mise à jour ciblée | 3 j |
 | 1 | [FRONT-6](#front-6) | Schéma versionné et mis en cache ; pages chargées à la demande ; `vue3-swatches` retiré ; module WASM compilé une fois | 3 j |
 | 1 | [SEP-6](#sep-6) | Textes traduits et test ; classes sémantiques (et classe `wizard-danger-text` définie) ; `warnings_html` du socle | 2 j |
-| 1 | [GEN-6](#gen-6) | `PeriodTransitionManager` : règles au serveur, enregistrement en une transaction, code unique par type et établissement | 2 j |
+| 1 | [GEN-6](#gen-6) | `PeriodTransitionManager` : règles au serveur, enregistrement en une transaction, code unique par type et établissement, `alert()` remplacés | 2 j |
+| 1 | [SEP-1](#sep-1) | Vérifier le contrôle de double réservation des salles en saisie manuelle (`CourseClassroomRequirement`) | ¼ j |
 | 1 | [GEN-6](#gen-6) | `GenericPivot` : sélection et libellé neutres | ¼ j |
 | 1 | [SEC-5](#sec-5) | HSTS ; domaines Google retirés de la CSP ; mesure des colonnes en Inter | ½ j |
-| 1 | [SEC-5](#sec-5) | Identifiants remplacés par une empreinte dans les journaux ; registre RGPD ; minimisation des données envoyées à l'assistant | 1 j |
-| 1 | [TRANS-2](#trans-2) | Vidéos retirées, captures compressées ; dérives d'`architecture.md` corrigées (§ 5.B, § 18.D) | 1 j |
+| 1 | [SEC-5](#sec-5) | Identifiants remplacés par une empreinte dans les journaux, durée de conservation ; registre RGPD ; minimisation des données envoyées à l'assistant, information des utilisateurs | 1 j |
+| 1 | [TRANS-2](#trans-2) | Vidéos retirées et ignorées (`.gitignore`), captures compressées, Git LFS pour les nouveaux médias ; dérives d'`architecture.md` corrigées (§ 5.B, § 18.D) | 1 j |
 | 1 | [MOD-3](#mod-3) | Registre unique des moteurs, vérifié au démarrage | ½ j |
-| 2 | [SEP-5](#sep-5) | Temps 1 : `fields=`, champs calculés par lot, `name_search` | 5 j |
+| 2 | [SEP-5](#sep-5) | Temps 1 : `fields=`, projection légère pour la grille, champs calculés par lot, `name_search` | 5 j |
 | 2 | [BACK-2](#back-2) | Champs calculés par lot, aucune requête dans une propriété exposée | (avec SEP-5) |
-| 2 | [GEN-6](#gen-6) | Mixin `HasResourceConstraint` (corrige aussi le N+1 de `constraint_record`) | 2 j |
+| 2 | [GEN-6](#gen-6) | Mixin `HasResourceConstraint` (corrige aussi le N+1 de `constraint_record`), ligne de contraintes supprimée avec sa ressource | 2 j |
 | 2 | [FRONT-1](#front-1) | Options de relation par `name_search`, fin de l'invalidation forcée | (avec SEP-5) |
 | 2 | [SEP-5](#sep-5) | Temps 2 : mode serveur unique pour toutes les listes, `read_group`, inventaire des champs calculés | 13 j |
 | 2 | [GEN-2](#gen-2) | `useResourceSchema()` et clé d'injection typée | 3 j |
@@ -2716,10 +2768,10 @@ gantt
 | 2 | [GEN-1](#gen-1) | Découpage d'`App.vue`, `GenericList.vue`, `GenericForm.vue` | 15 j |
 | 2 | [GEN-3](#gen-3) | Types simples dans le registre de widgets | 3 j |
 | 2 | [GEN-6](#gen-6) | `useSearchableDropdown`, `utils/markdown.ts`, cache des actions | 2 j |
-| 2 | [SEP-3](#sep-3) | Types générés, corps Pydantic, en-tête `X-Skolastix-Build` et bandeau de nouvelle version | 3 j |
+| 2 | [SEP-3](#sep-3) | Types générés, corps Pydantic (le bandeau de nouvelle version est avancé en vague 0, avec SEP-1) | 2 j |
 | 2 | [GEN-4](#gen-4) | Types partagés et JSON Schema des `ui.json`, synonymes supprimés | 3 j |
 | 2 | [MOD-2](#mod-2) | Métier sorti du socle front, test des imports | 2 j |
-| 2 | [MOD-4](#mod-4) | Porte `core.models` réservée au socle ; API publiques ; test des routes en double ; règle France écrite ; tests rangés ; `tools/` | 3 j |
+| 2 | [MOD-4](#mod-4) | Porte `core.models` réservée au socle ; API publiques ; test des routes en double, puis un préfixe par module ; règle France écrite ; tests rangés ; `tools/` | 3 j |
 | 2 | [GEN-6](#gen-6) | Unicité déclarative (`_unique`) et messages des contraintes existantes | 2 j |
 | 2 | [TRANS-2](#trans-2) | `architecture.md` découpé sans renuméroter, listes générées, test des renvois | 2 j |
 | 3 | [SEC-5](#sec-5) | Unités systemd durcies ; sessions révocables, durée de vie absolue, « me déconnecter partout » | 4 j |
@@ -2729,8 +2781,13 @@ gantt
 **Écarté, pour mémoire** (décisions du 2026-12-29) : l'empreinte à la place du mode exclusif et
 le contrôle serveur des chevauchements à l'enregistrement d'un calcul navigateur
 ([SEP-1](#sep-1)) ; figer Timefold et les règles réglées par les données ([MOD-3](#mod-3)) ; toute
-modification du code Java ([MOD-4](#mod-4)) ; la route de libellé au pluriel
-([FRONT-6](#front-6)) ; la mémoïsation par requête ([BACK-2](#back-2)).
+modification du code Java ([MOD-4](#mod-4)) ; la route de libellé au pluriel, et le Worker de
+calcul gardé d'un calcul à l'autre ([FRONT-6](#front-6)) ; la mémoïsation par requête
+([BACK-2](#back-2)) ; le stockage des photos hors de la base ([FRONT-7](#front-7)) ; la restauration
+réservée au super-administrateur ([SEC-3](#sec-3)).
+
+**Décision à part, non planifiée :** réécrire l'historique Git (`git filter-repo`) pour en sortir
+les anciennes vidéos ([TRANS-2](#trans-2)). Elle oblige chacun à recloner.
 
 **Vague 0 — priorité, sécurité et intégrité (environ six semaines).** Elle commence par le score
 calculé dans le Worker WASM ([BACK-1](#back-1), priorité décidée le 2026-12-29) : un à deux jours,
@@ -2739,13 +2796,15 @@ en moins par dépôt. Elle ferme ensuite **toutes les failles qui exposent un é
 autre, ou des données personnelles à qui n'a pas le droit de les voir** : la console d'instance
 (SEC-1, SEC-2), la route `display_name`, la restauration, la SSRF, la redirection, la limitation de
 débit, les corps de requête sans plafond, la promotion OIDC, la clé de démonstration, la bombe ZIP,
-la fuite par le temps de la réinitialisation. Elle rétablit enfin la garantie « jamais de
-chevauchement enregistré » (SEP-1) et corrige les bogues fonctionnels de la section 1.4 (SEP-2,
-SEP-4, MOD-1, BACK-5, dédoublonnage des séances, tri des many2one). **À faire avant toute ouverture
+la fuite par le temps de la réinitialisation, les routes `async` qui figent le worker, la pile
+d'appels renvoyée au navigateur (MOD-4) et la page sans plafond (BACK-4). Elle protège le résultat
+d'un calcul navigateur des écritures concurrentes et des moteurs périmés (SEP-1 ; son contenu reste
+non revérifié, par choix) et corrige les bogues de la section 1.4 classés en vague 0 (SEP-2, SEP-4,
+MOD-1, BACK-5, dédoublonnage des séances, tri des many2one). **À faire avant toute ouverture
 de l'instance à plusieurs établissements**, y compris la démonstration publique si elle héberge
 plusieurs bases.
 
-**Vague 0 bis — dépendances vulnérables (deux à trois jours, en parallèle de la vague 0).** Cet audit
+**Vague 0 bis — dépendances vulnérables (trois jours, menée en parallèle de la vague 0).** Cet audit
 n'a pas pu chercher les failles connues des bibliothèques utilisées : les outils qui le font
 interrogent des bases en ligne, et il a été mené sans réseau (section 11). Cette vague comble ce
 manque, une première fois à la main, puis automatiquement.
@@ -2798,7 +2857,7 @@ sont mesurés ou directement mesurables :
 
 - index des clés étrangères : grille de 20,6 s à 3,8 s ;
 - copie supprimée au glisser-déposer : 80 à 800 ms gagnés par dépôt ;
-- `watch` profonds retirés : de 0,3 à 5 s de blocage évités ;
+- `watch` profonds retirés : de 0,4 à 5,6 s de blocage évités ;
 - photos sorties des listes : environ 31 Mo de moins sur l'écran Cours › Liste d'un
   établissement qui a des photos ;
 - collecte du solveur en lot, et surcoût fixe de chaque requête ramené d'environ 25 requêtes SQL
