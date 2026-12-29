@@ -905,8 +905,8 @@ msgid "Décembre"
 msgstr "December"
 
 #: src/components/GenericList.vue:2071
-msgid "Semaine du %{date}"
-msgstr "Week of %{date}"
+msgid "W%{week} %{year}"
+msgstr "W%{week} %{year}"
 
 #: src/components/GenericList.vue:2078
 msgid "%{year} - T%{quarter}"

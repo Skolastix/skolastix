@@ -474,6 +474,7 @@ import { GENERIC_LIST_ROW_CONTEXT, type RowAction } from './genericListRowContex
 import { GENERIC_LIST_GROUP_CONTEXT } from './genericListGroupContext';
 import { resolveWidget } from './widgets/registry';
 import { formatDuration, formatNumber } from '../utils/format';
+import { isoWeekOf, localDateOfTimestamp, mondayOfWeek } from '../utils/date';
 import { evaluateDomain, isFieldFilterableInDomain, type DomainNode } from '../utils/domain';
 import { rowDecorationClasses, sortByOrder } from '../utils/fieldExpressions';
 import { richTextToPlain } from '../utils/richText';
@@ -521,6 +522,9 @@ interface FormField {
   durationIncludeZero?: boolean;
   // Texte long (colonne `Text`, generic.py) : cellule multiligne (InlineTextArea.vue).
   multiline?: boolean;
+  // Date-heure affichée comme texte (champs techniques, App.vue::technicalFieldDef) : regroupée par
+  // jour, semaine, mois… comme une date (isDateGroupField).
+  dateTime?: boolean;
 }
 
 interface ColumnConfig {
@@ -604,8 +608,8 @@ interface ListConfig {
   frozenColumns?: number;
   // Regroupement de lignes façon Odoo (voir GROUP_BY_GRANULARITIES / groupTree) : liste ORDONNÉE de
   // clés de champ ("field" ou "field:granularité" pour un champ date, ex "created_at:month") — le
-  // premier niveau de nesting est le premier élément. Un champ many2many, one2many "possédé", json
-  // ou binary est silencieusement ignoré s'il apparaît ici (voir isFieldGroupable) — ce n'est qu'une
+  // premier niveau de nesting est le premier élément. Un champ one2many "possédé", json ou binary
+  // est silencieusement ignoré s'il apparaît ici (voir isFieldGroupable) — ce n'est qu'une
   // valeur INITIALE, l'utilisateur peut la changer en direct via le widget (voir showGroupByWidget),
   // sans jamais muter cette prop (voir internalGroupBy).
   groupBy?: string[];
@@ -663,8 +667,8 @@ interface ListConfig {
 }
 
 // Granularités de troncature disponibles pour regrouper par un champ "date" (suffixe
-// "field:granularité" dans ListConfig.groupBy, voir GroupByLevel/parseGroupByLevel) — "day" est la
-// maille par défaut si omise sur un champ date.
+// "field:granularité" dans ListConfig.groupBy, voir GroupByLevel/parseGroupByLevel) — "month" est la
+// maille par défaut si omise sur un champ date, comme Odoo (DEFAULT_INTERVAL du client web).
 type DateGroupGranularity = 'day' | 'week' | 'month' | 'quarter' | 'year';
 
 // Un niveau de regroupement résolu (une entrée de `internalGroupBy`, dérivée d'une chaîne
@@ -729,6 +733,10 @@ const props = defineProps<{
   columns: ColumnDef[];
   items: any[];
   fields?: FormField[];
+  // Champs proposés dans « Regrouper par » sans être des champs de la liste (ni colonne ni fiche) :
+  // les champs techniques, dates et auteurs de création et de modification (App.vue,
+  // extraGroupableFieldsConfig), comme le regroupement personnalisé d'Odoo.
+  extraGroupableFields?: FormField[];
   listConfig?: ListConfig;
   // Restauration de sélection depuis l'URL (voir architecture.md, "URLs profondes") — appliquée
   // une seule fois dès que `items` se peuple pour cette ressource (voir watch dédié plus bas),
@@ -875,6 +883,9 @@ function isColumnReadOnly(key: string, item?: any): boolean {
 // Triable par défaut ; false uniquement si explicitement déclaré, soit dans ce panneau
 // (listConfig.columns[key].sortable — prioritaire), soit côté backend (info={"sortable": False}).
 function isColumnSortable(key: string): boolean {
+  // Une relation multiple (one2many, many2many) n'a pas d'ordre : jamais triable, comme chez Odoo
+  // (Field._description_sortable : une colonne en base est nécessaire).
+  if (getFieldDef(key)?.type === 'multiselect') return false;
   const colConf = props.listConfig?.columns?.[key];
   if (colConf?.sortable === false) return false;
   if (colConf?.sortable === true) return true;
@@ -1015,7 +1026,13 @@ function onRowCheckboxClick(item: any, event: MouseEvent) {
 }
 
 function getFieldDef(key: string): FormField | undefined {
-  return props.fields?.find(f => f.key === key);
+  return props.fields?.find(f => f.key === key) ?? props.extraGroupableFields?.find(f => f.key === key);
+}
+
+// Champ découpé par jour, semaine, mois… au regroupement : une date, ou une date-heure (`dateTime`,
+// champs techniques — voir App.vue::technicalFieldDef).
+function isDateGroupField(field: FormField | undefined): boolean {
+  return field?.type === 'date' || field?.dateTime === true;
 }
 
 // Widget d'une colonne (widgets/registry.ts::resolveWidget) : celui déclaré par le champ, sinon le
@@ -1055,12 +1072,12 @@ function getDisplayValue(item: any, key: string): string {
 }
 
 // Un champ est regroupable (listConfig.groupBy / GenericListGroupByPicker.vue) sauf s'il est
-// many2many (type === 'multiselect'), one2many "possédé" (resource + parentField tous deux
-// présents — même détection que la branche OwnedRelationField du template), ou json/binary (aucune
-// clé de regroupement stable pour un blob/fichier arbitraire). Tout le reste (text, number,
-// boolean, date, color, duration, select simple ou many2one) est regroupable.
+// one2many "possédé" (resource + parentField tous deux présents — même détection que la branche
+// OwnedRelationField du template) ou json/binary (aucune clé de regroupement stable pour un
+// blob/fichier arbitraire), comme chez Odoo (Field.groupable : one2many exclu). Tout le reste (text,
+// number, boolean, date, color, duration, select simple, many2one, many2many) est regroupable — un
+// many2many met la ligne dans chacun de ses groupes (voir bucketRows).
 function isFieldGroupable(field: FormField): boolean {
-  if (field.type === 'multiselect') return false;
   if (field.resource && field.parentField) return false;
   if (field.type === 'json' || field.type === 'binary') return false;
   return true;
@@ -1075,10 +1092,10 @@ function parseGroupByEntry(entry: string): GroupByLevel | null {
   const [key, granRaw] = entry.split(':');
   const field = getFieldDef(key);
   if (!field || !isFieldGroupable(field)) return null;
-  if (field.type !== 'date') return { key };
+  if (!isDateGroupField(field)) return { key };
   const granularity = GROUP_BY_GRANULARITIES.includes(granRaw as DateGroupGranularity)
     ? (granRaw as DateGroupGranularity)
-    : 'day';
+    : 'month';
   return { key, granularity };
 }
 
@@ -1209,7 +1226,10 @@ const visibleColumns = computed(() => {
 // Candidats du sélecteur de regroupement (GenericListGroupByPicker.vue) : TOUS les champs
 // regroupables, y compris ceux dont la colonne n'est pas affichée (candidats = props.fields en
 // entier, jamais visibleColumns — demandé explicitement).
-const groupableFields = computed(() => (props.fields || []).filter(isFieldGroupable));
+const groupableFields = computed(() => [
+  ...(props.fields || []),
+  ...(props.extraGroupableFields || []).filter(extra => !(props.fields || []).some(f => f.key === extra.key)),
+].filter(isFieldGroupable));
 
 // Copie locale mutable de listConfig.groupBy (même patron que internalColumns ci-dessus) : la prop
 // n'est qu'une valeur INITIALE, l'utilisateur la change en direct via GenericListGroupByPicker.vue
@@ -1217,11 +1237,20 @@ const groupableFields = computed(() => (props.fields || []).filter(isFieldGroupa
 // parseGroupByEntry).
 const internalGroupBy = ref<GroupByLevel[]>([]);
 
-watch([() => props.listConfig?.groupBy, () => props.fields], () => {
+function applyConfiguredGroupBy() {
   internalGroupBy.value = (props.listConfig?.groupBy || [])
     .map(parseGroupByEntry)
     .filter((l): l is GroupByLevel => l !== null);
-}, { immediate: true, deep: true });
+}
+watch(() => props.listConfig?.groupBy, applyConfiguredGroupBy, { immediate: true, deep: true });
+// Les champs arrivés après coup (schéma chargé) : le regroupement par défaut, écarté faute de champ
+// connu, est réappliqué — mais seulement si aucun regroupement n'est actif, et seulement quand
+// l'ENSEMBLE des champs change, jamais leurs options : les libellés d'une relation chargés après la
+// restauration depuis l'URL (`?groupBy=teacher_ids`), ou rechargés après une modification,
+// effaçaient sinon le regroupement en cours.
+watch(() => (props.fields || []).map(f => f.key).join(','), () => {
+  if (internalGroupBy.value.length === 0) applyConfiguredGroupBy();
+});
 
 const isGrouped = computed(() => internalGroupBy.value.length > 0);
 
@@ -1914,10 +1943,17 @@ watch(() => props.title, async (resourceKey) => {
   activePredefinedNames.value = new Set();
   activeCustomIds.value = new Set();
   adhocCustomDomain.value = restored?.domain && restored.domain.length ? restored.domain : [];
-  internalGroupBy.value = restored?.groupBy && restored.groupBy.length
-    ? restored.groupBy.map(entry => parseGroupByEntry(entry)).filter((level): level is GroupByLevel => level !== null)
-    : [];
-  if (restored?.sort) {
+  // Sans regroupement dans l'URL, celui déclaré par l'écran (listConfig.groupBy).
+  if (restored?.groupBy && restored.groupBy.length) {
+    internalGroupBy.value = restored.groupBy
+      .map(entry => parseGroupByEntry(entry))
+      .filter((level): level is GroupByLevel => level !== null);
+  } else {
+    applyConfiguredGroupBy();
+  }
+  // Un tri restauré sur une colonne non triable (URL ancienne ou écrite à la main) est ignoré, comme
+  // l'ordre demandé sur une relation multiple chez Odoo.
+  if (restored?.sort && isColumnSortable(restored.sort.key)) {
     sortBy.value = restored.sort.key;
     sortDesc.value = restored.sort.desc;
   } else {
@@ -2046,12 +2082,8 @@ function truncateDateForGrouping(iso: string, granularity: DateGroupGranularity)
   switch (granularity) {
     case 'day':
       return iso;
-    case 'week': {
-      const dayOffset = (d.getDay() + 6) % 7; // 0 = lundi (semaine ISO)
-      const monday = new Date(d);
-      monday.setDate(d.getDate() - dayOffset);
-      return monday.toISOString().slice(0, 10);
-    }
+    case 'week':
+      return mondayOfWeek(iso);
     case 'month':
       return iso.slice(0, 7);
     case 'quarter':
@@ -2067,8 +2099,11 @@ function formatDateGroupLabel(truncated: string, granularity: DateGroupGranulari
   switch (granularity) {
     case 'day':
       return truncated;
-    case 'week':
-      return $gettext('Semaine du %{date}', { date: truncated });
+    case 'week': {
+      // Libellé d'Odoo (READ_GROUP_DISPLAY_FORMAT, "'W'w YYYY") : « W53 2026 », semaine ISO.
+      const { week, year } = isoWeekOf(truncated);
+      return $gettext('W%{week} %{year}', { week: String(week), year: String(year) });
+    }
     case 'month': {
       const [y, m] = truncated.split('-');
       return `${MONTH_LABELS[Number(m) - 1] || m} ${y}`;
@@ -2091,8 +2126,10 @@ function resolveGroupBucket(level: GroupByLevel, rawValue: any): { bucketKey: st
     return { bucketKey: NULL_GROUP_BUCKET_KEY, label: $gettext('Aucune valeur'), value: null };
   }
   const field = getFieldDef(level.key);
-  if (field?.type === 'date' && level.granularity) {
-    const truncated = truncateDateForGrouping(String(rawValue), level.granularity);
+  if (isDateGroupField(field) && level.granularity) {
+    // Une date-heure est en UTC (horodatage du serveur) : son jour est celui de l'heure locale.
+    const day = field?.dateTime ? localDateOfTimestamp(String(rawValue)) : String(rawValue);
+    const truncated = truncateDateForGrouping(day, level.granularity);
     return { bucketKey: truncated, label: formatDateGroupLabel(truncated, level.granularity), value: truncated };
   }
   const label = getDisplayValue({ [level.key]: rawValue }, level.key) || String(rawValue);
@@ -2105,16 +2142,24 @@ interface GroupBucket { value: any; label: string; rows: any[]; }
 // (cohérent avec le tri global actif, voir filteredItems) puis en plaçant le bucket "Aucune valeur"
 // toujours en dernier — les autres, par libellé (cohérent avec un regroupement humainement lisible,
 // ex: noms d'établissement, plutôt que par id brut).
+// Un many2many (liste de valeurs) met la ligne dans le groupe de CHACUNE de ses valeurs, et dans
+// « Aucune valeur » s'il est vide — comme le regroupement par many2many d'Odoo (jointure sur la
+// table de liaison, `_field_to_sql`).
 function bucketRows(rows: any[], level: GroupByLevel): GroupBucket[] {
   const buckets = new Map<string, GroupBucket>();
+  const isMultiValued = getFieldDef(level.key)?.type === 'multiselect';
   for (const row of rows) {
-    const { bucketKey, label, value } = resolveGroupBucket(level, row[level.key]);
-    let bucket = buckets.get(bucketKey);
-    if (!bucket) {
-      bucket = { value, label, rows: [] };
-      buckets.set(bucketKey, bucket);
+    const raw = row[level.key];
+    const values = isMultiValued ? (Array.isArray(raw) && raw.length > 0 ? raw : [null]) : [raw];
+    for (const rawValue of values) {
+      const { bucketKey, label, value } = resolveGroupBucket(level, rawValue);
+      let bucket = buckets.get(bucketKey);
+      if (!bucket) {
+        bucket = { value, label, rows: [] };
+        buckets.set(bucketKey, bucket);
+      }
+      bucket.rows.push(row);
     }
-    bucket.rows.push(row);
   }
   return Array.from(buckets.values()).sort((a, b) => {
     if (a.value === null && b.value === null) return 0;

@@ -364,6 +364,10 @@ const childFields = computed<any[]>(() => {
 // Colonnes de la liste intégrée : `widgetParams.columns` s'il est déclaré (ordre et libellés
 // choisis, complétés par le schéma ; une colonne absente du schéma de création — un champ
 // calculé — reste en lecture seule), sinon tous les champs de la ressource enfant, comme la popin.
+// Dans ce second cas, les relations multiples de l'enfant (one2many, many2many : les cours d'une
+// matière…) sont proposées dans le choix des colonnes mais masquées au départ (`optional: "hide"`) :
+// éditées dans la cellule, elles déroulent toute leur liste et chaque ligne fait des centaines de
+// pixels de haut — la liste intégrée paraissait vide, les vraies valeurs hors de vue.
 const embeddedColumns = computed<any[]>(() => {
   const byKey = new Map(childFields.value.map((f: any) => [f.key, f]));
   const base = listColumns.value.length > 0
@@ -371,7 +375,7 @@ const embeddedColumns = computed<any[]>(() => {
       const schemaField = byKey.get(col.key);
       return schemaField ? { ...schemaField, ...col } : { type: 'text', ...col, readOnly: true };
     })
-    : childFields.value;
+    : childFields.value.map((f: any) => (f.type === 'multiselect' ? { ...f, optional: 'hide' } : f));
   // `optional` (comme l'attribut d'une colonne de liste chez Odoo) : `hide`, colonne proposée dans
   // le choix des colonnes mais masquée au départ ; `show`, affichée et retirable.
   const hasAggregates = base.some((c: any) => c.aggregator);

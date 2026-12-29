@@ -42,6 +42,7 @@
             :title="activeAdminModel"
             :columns="columnsConfig"
             :fields="formFieldsConfig"
+            :extra-groupable-fields="extraGroupableFieldsConfig"
             :items="genericItems"
             :listConfig="accessAwareListConfig(panel)"
             :initial-selected-ids="urlSelectedIds"
@@ -926,6 +927,12 @@ watch([currentPathIds, selectedParentIds, liveListState], ([pathIds, ids, listSt
 // initiale et ne doit jamais être réécrit ici (voir @initial-list-state-applied côté template).
 function onListStateChange(state: Omit<UrlListState, 'ids'>) {
   liveListState.value = state;
+  // Regroupement par « Créé par » / « Dernière modification par » : la liste des utilisateurs n'est
+  // chargée qu'à ce moment, pour nommer les groupes (voir extraGroupableFieldsConfig).
+  for (const entry of state.groupBy || []) {
+    const field: any = extraGroupableFieldsConfig.value.find((f: any) => f.key === entry.split(':')[0]);
+    if (field?.resource && !fkOptionsCache.value[field.resource]) refreshFkOptionsForResource(field.resource);
+  }
   // Restauration déjà appliquée sur cet écran : l'état à restaurer suit la saisie, pour qu'une liste
   // remontée (voir onInitialListStateApplied) reprenne l'état courant, pas celui de l'URL d'origine.
   if (urlListStateScreen !== null && urlListState.value) urlListState.value = state;
@@ -1896,28 +1903,8 @@ function getFormFieldsConfig(resourceKey?: string, panel?: any) {
       requestedKeys.forEach(key => {
         if (!TECHNICAL_FIELD_KEYS.has(key)) return;
         if (dynamicFields.some((f: any) => f.key === key)) return;
-        const prop = readSchema?.properties?.[key];
-        if (!prop) return;
-        const isDate = prop.format === 'date-time'
-          || (prop.anyOf || []).some((o: any) => o.format === 'date-time');
-        const technicalResource = prop.resource || (prop.anyOf || []).find((o: any) => o.resource)?.resource;
-        dynamicFields.push({
-          key,
-          label: prop.title || key,
-          // Une date-heure s'affiche telle quelle (type 'text') : c'est déjà la convention des
-          // autres horodatages du produit (ex. last_login_at) — aucun widget « datetime » n'existe,
-          // et en inventer un pour un champ en lecture seule serait disproportionné.
-          // Une clé étrangère est un 'select' alimenté par fkOptions(), exactement comme n'importe
-          // quelle autre relation de la boucle ci-dessus : sans ses options, le widget afficherait
-          // « Aucun » alors que la valeur existe.
-          type: technicalResource ? 'select' : (isDate ? 'text' : 'number'),
-          resource: technicalResource,
-          options: technicalResource ? fkOptions(technicalResource) : undefined,
-          readOnly: true,
-          nullable: true,
-          sortable: true,
-          filterable: true,
-        });
+        const field = technicalFieldDef(readSchema, key);
+        if (field) dynamicFields.push(field);
       });
       return dynamicFields;
     }
@@ -1930,6 +1917,48 @@ function getFormFieldsConfig(resourceKey?: string, panel?: any) {
 const formFieldsConfig = computed(() => {
   // Tous les panneaux de l'onglet : la liste et le formulaire partagent ces métadonnées de champ.
   return getFormFieldsConfig(undefined, activeLeaf.value?.panels);
+});
+
+// Description d'un champ technique (voir TECHNICAL_FIELD_KEYS), lue dans le schéma de LECTURE.
+function technicalFieldDef(readSchema: any, key: string): any | null {
+  const prop = readSchema?.properties?.[key];
+  if (!prop) return null;
+  const isDate = prop.format === 'date-time'
+    || (prop.anyOf || []).some((o: any) => o.format === 'date-time');
+  const technicalResource = prop.resource || (prop.anyOf || []).find((o: any) => o.resource)?.resource;
+  return {
+    key,
+    label: prop.title || key,
+    // Une date-heure s'affiche telle quelle (type 'text') : c'est déjà la convention des
+    // autres horodatages du produit (ex. last_login_at) — aucun widget « datetime » n'existe,
+    // et en inventer un pour un champ en lecture seule serait disproportionné. `dateTime` la
+    // signale au regroupement, qui la découpe par jour, semaine, mois… (GenericList.vue).
+    // Une clé étrangère est un 'select' alimenté par fkOptions(), exactement comme n'importe
+    // quelle autre relation de getFormFieldsConfig : sans ses options, le widget afficherait
+    // « Aucun » alors que la valeur existe.
+    type: technicalResource ? 'select' : (isDate ? 'text' : 'number'),
+    dateTime: isDate,
+    resource: technicalResource,
+    options: technicalResource ? fkOptions(technicalResource) : undefined,
+    readOnly: true,
+    nullable: true,
+    sortable: true,
+    filterable: true,
+  };
+}
+
+// Champs techniques proposés dans « Regrouper par » de la liste, sans en faire des colonnes ni des
+// champs de la fiche — comme Odoo, qui propose create_date, create_uid, write_date et write_uid
+// dans le regroupement personnalisé. Ceux que l'écran affiche déjà sont dans formFieldsConfig.
+const GROUPABLE_TECHNICAL_KEYS = ['create_date', 'write_date', 'create_user_id', 'write_user_id'];
+const extraGroupableFieldsConfig = computed(() => {
+  const readSchema = openApiSpec.value?.components?.schemas?.[`${activeAdminModel.value}_ReadPayload`];
+  if (!readSchema?.properties) return [];
+  const present = new Set(formFieldsConfig.value.map((f: any) => f.key));
+  return GROUPABLE_TECHNICAL_KEYS
+    .filter(key => !present.has(key))
+    .map(key => technicalFieldDef(readSchema, key))
+    .filter(Boolean);
 });
 
 // Déclenché par GenericForm.vue (voir wizard-success) quand l'assistant soumis vient de lancer un

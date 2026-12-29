@@ -599,7 +599,10 @@
                         "id": "disciplines_list",
                         "component": "GenericList",
                         "resourceKey": "disciplines",
-                        "width": "60%"
+                        "width": "60%",
+                        "listConfig": {
+                          "editableInline": false
+                        }
                       },
                       {
                         "id": "disciplines_form",

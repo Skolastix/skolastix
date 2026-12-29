@@ -2411,7 +2411,11 @@ identique à `nullable`).
 **Résolution de priorité** (`isColumnSortable`/`isColumnFilterable`, `GenericList.vue`) : la
 surcharge `listConfig.columns[key]` du panneau courant est prioritaire (`true` ou `false`
 explicites) ; sans surcharge, c'est le `sortable`/`filterable` du `FormField` (déclaration backend)
-qui s'applique.
+qui s'applique. Exception : une relation multiple (one2many, many2many, `type === 'multiselect'`)
+n'est **jamais** triable, surcharge comprise — elle n'a pas d'ordre, comme chez Odoo
+(`Field._description_sortable` exige une colonne en base, l'ordre demandé sur un x2many y est
+ignoré). Un tri restauré depuis l'URL sur une colonne non triable (`?sort=-subject_ids`) est ignoré
+de même : la comparaison de deux listes d'identifiants ne triait rien, en silence.
 
 **Effet côté triable** : `toggleSort(key)` sort immédiatement si `!isColumnSortable(key)` — un clic
 sur l'en-tête reste sans effet. L'en-tête ne se présente plus non plus comme cliquable
@@ -2487,13 +2491,23 @@ jusqu'au 2ᵉ niveau au chargement (`autoExpandLevel: 2`).
 
 **Configuration** (`ListConfig`) :
 - `groupBy?: string[]` — clés de champ **ordonnées** (premier élément = premier niveau de nesting).
-  Un champ many2many (`type === 'multiselect'`), one2many "possédé" (`resource` + `parentField`
-  tous deux présents) ou `json`/`binary` (pas de clé de regroupement stable pour un blob/fichier
-  arbitraire) est silencieusement ignoré s'il apparaît ici (voir `isFieldGroupable`) — ce n'est
-  qu'une valeur INITIALE, l'utilisateur peut la changer en direct via le widget de sélection (voir
-  plus bas), sans jamais muter cette prop.
-- Un champ `date` peut être suffixé `:granularité` (`"field:day|week|month|quarter|year"`, défaut
-  `day` si omis) pour préciser la maille de troncature du regroupement — sans quoi une colonne de
+  Un champ one2many "possédé" (`resource` + `parentField` tous deux présents) ou `json`/`binary`
+  (pas de clé de regroupement stable pour un blob/fichier arbitraire) est silencieusement ignoré
+  s'il apparaît ici (voir `isFieldGroupable`) — ce n'est qu'une valeur INITIALE, l'utilisateur
+  peut la changer en direct via le widget de sélection (voir plus bas), sans jamais muter cette
+  prop. Comme chez Odoo (`Field.groupable`, `GROUPABLE_TYPES` du client web), un **many2many** est
+  regroupable : une ligne va dans le groupe de **chacune** de ses valeurs, et dans « Aucune
+  valeur » s'il est vide (`bucketRows`) — les sous-totaux de groupes frères peuvent donc compter une
+  même ligne plusieurs fois, comme chez Odoo. À l'ouverture, le regroupement de l'URL (`?groupBy=`)
+  prime ; sans lui, celui-ci s'applique (`applyConfiguredGroupBy`). Un changement des OPTIONS des
+  champs (libellés d'une relation chargés ou rechargés) ne remet jamais le regroupement en cours à
+  zéro : seul un changement de l'ensemble des champs réapplique ce défaut, et seulement si aucun
+  regroupement n'est actif.
+- Un champ `date`, ou une date-heure signalée `dateTime` (champs techniques, voir plus bas), peut
+  être suffixé `:granularité` (`"field:day|week|month|quarter|year"`, défaut
+  `month` si omis, comme Odoo ; une semaine s'intitule comme chez Odoo, « W53 2026 », numéro de
+  semaine ISO et année de cette semaine, `utils/date.ts::isoWeekOf` ; une date-heure, en UTC, est
+  ramenée à son jour en heure locale, `localDateOfTimestamp`) pour préciser la maille de troncature du regroupement — sans quoi une colonne de
   dates produirait quasiment un groupe par ligne.
 - `autoExpandLevel?: number` (défaut `0`, tout replié) — profondeur dépliée par défaut au
   chargement.
@@ -5807,6 +5821,13 @@ ou `formConfig.fields` (`ui.json`) :
   "write_date": { "visibleByDefault": true }
 }}
 ```
+
+Sans être affichés, les quatre champs d'audit sont **toujours proposés dans « Regrouper par »** de
+la liste principale, comme le regroupement personnalisé d'Odoo propose `create_date`, `create_uid`,
+`write_date` et `write_uid` : `App.vue::extraGroupableFieldsConfig` les passe à `GenericList`
+(prop `extraGroupableFields`), à part de `fields` — ils n'entrent ainsi ni dans les colonnes ni dans
+la fiche. Les dates se regroupent par jour, semaine, mois… (`dateTime`), et la liste des
+utilisateurs n'est chargée qu'au moment où l'on regroupe par l'auteur (`onListStateChange`).
 
 Auparavant, `id` était écarté **sans recours** : l'écrire dans la configuration d'une vue ne
 produisait rien, en silence. C'est désormais un vrai point d'extension, pour `id` comme pour les

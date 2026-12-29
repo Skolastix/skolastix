@@ -20,7 +20,7 @@
           <select
             v-if="isDateField(level.key)"
             class="groupby-granularity-select"
-            :value="level.granularity || 'day'"
+            :value="level.granularity || 'month'"
             @change="setGranularity(index, ($event.target as HTMLSelectElement).value)"
           >
             <option value="day">{{ $gettext('Jour') }}</option>
@@ -73,7 +73,7 @@ const props = defineProps<{
   modelValue: GroupByLevel[];
   // Champs compatibles avec le regroupement (voir isFieldGroupable dans GenericList.vue) — déjà
   // filtrés par l'appelant, y compris les champs dont la colonne n'est pas affichée.
-  candidateFields: Array<{ key: string; label: string; type: string }>;
+  candidateFields: Array<{ key: string; label: string; type: string; dateTime?: boolean }>;
 }>();
 
 const emit = defineEmits<{
@@ -106,7 +106,9 @@ function fieldLabel(key: string): string {
 }
 
 function isDateField(key: string): boolean {
-  return props.candidateFields.find(f => f.key === key)?.type === 'date';
+  const field = props.candidateFields.find(f => f.key === key);
+  // Une date-heure (`dateTime`, champs techniques) se découpe comme une date.
+  return field?.type === 'date' || field?.dateTime === true;
 }
 
 const availableFields = computed(() => {
@@ -118,7 +120,7 @@ function addLevel() {
   if (!selectedToAdd.value) return;
   const field = props.candidateFields.find(f => f.key === selectedToAdd.value);
   const entry: GroupByLevel = { key: selectedToAdd.value };
-  if (field?.type === 'date') entry.granularity = 'day';
+  if (field && isDateField(field.key)) entry.granularity = 'month';
   emit('update:modelValue', [...props.modelValue, entry]);
   selectedToAdd.value = null;
 }
