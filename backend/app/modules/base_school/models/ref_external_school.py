@@ -1,7 +1,7 @@
 from typing import Optional
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy import Integer, String, ForeignKey
-from backend.app.core.models.base import Base
+from backend.app.core.models.base import Base, mark_as_copy
 from backend.app.core.i18n import N_
 
 
@@ -16,7 +16,7 @@ class RefExternalSchool(Base):
     __tablename__ = "ref_external_schools"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    name: Mapped[str] = mapped_column(String(200), nullable=False, unique=True, info={"label": N_("Autre établissement")})
+    name: Mapped[str] = mapped_column(String(200), nullable=False, unique=True, info={"copy": mark_as_copy, "label": N_("Autre établissement")})
     long_name: Mapped[Optional[str]] = mapped_column(String(200), nullable=True, info={"label": N_("Dénomination complémentaire")})
     sigle: Mapped[Optional[str]] = mapped_column(String(20), nullable=True, info={"label": N_("Sigle")})
     address_line1: Mapped[Optional[str]] = mapped_column(String(150), nullable=True, info={"label": N_("Adresse (ligne 1)")})

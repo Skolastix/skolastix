@@ -19,14 +19,25 @@ def _adjustment_columns(with_project: bool) -> list:
         {"key": "mode", "label": N_("Mode"), "editable": True},
     ]
     if with_project:
-        columns.append({"key": "accompaniment_project_id", "label": N_("Dispositif"), "resource": "student_accompaniment_projects", "editable": True})
+        # Seulement les projets de l'élève de la fiche (`domain` d'Odoo, utils/fieldExpressions.ts).
+        columns.append({
+            "key": "accompaniment_project_id", "label": N_("Dispositif"), "resource": "student_accompaniment_projects", "editable": True,
+            "domain": [["student_id", "=", {"expr": "parent.id"}]],
+        })
     columns += [
         {"key": "begin_date", "label": N_("Date de début"), "editable": True},
         {"key": "end_date", "label": N_("Date de fin"), "editable": True},
-        {"key": "state", "label": N_("État")},
+        {"key": "state", "label": N_("État"), "readOnly": True},
         {"key": "comment", "label": N_("Commentaire"), "editable": True},
     ]
     return columns
+
+
+# Lignes passées en grisé (`decoration-muted` d'Odoo), texte du bouton d'ajout.
+_ADJUSTMENT_LIST_OPTIONS = {
+    "decorations": {"muted": "model.state === 'past'"},
+    "createText": N_("Ajouter un aménagement"),
+}
 
 
 class StudentTimetable(ModelExtension):
@@ -89,12 +100,9 @@ class StudentTimetable(ModelExtension):
             "after": None,
             "label": N_("Emploi du temps aménagé"),
             "help": N_("Détaché : l'élève suit ce cours, qui remplace ceux de sa classe sur la plage commune. Non suivi : il ne suit pas ce cours de sa classe."),
-            "widget": "many2many_ordered_list",
             "widgetParams": {
-                "pickResource": "courses",
-                "pickField": "course_id",
-                "parentField": "student_id",
                 "columns": _adjustment_columns(with_project=True),
+                **_ADJUSTMENT_LIST_OPTIONS,
             },
         },
     )
@@ -265,12 +273,9 @@ class StudentAccompanimentProjectTimetable(ModelExtension):
         info={
             "after": None,
             "label": N_("Emploi du temps aménagé"),
-            "widget": "many2many_ordered_list",
             "widgetParams": {
-                "pickResource": "courses",
-                "pickField": "course_id",
-                "parentField": "accompaniment_project_id",
                 "columns": _adjustment_columns(with_project=False),
+                **_ADJUSTMENT_LIST_OPTIONS,
             },
         },
     )

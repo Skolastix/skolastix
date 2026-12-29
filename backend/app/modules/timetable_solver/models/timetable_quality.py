@@ -98,7 +98,7 @@ def _problem_kwargs(problem) -> dict:
         preferences=problem.preferences, class_part_links=problem.class_part_links,
         teacher_ids=problem.teacher_ids, resource_constraints=problem.resource_constraints,
         divisions=problem.divisions, course_to_course_constraints=problem.course_to_course_constraints,
-        group_demands=problem.group_demands,
+        group_demands=problem.group_demands, half_board=problem.half_board, sites=problem.sites,
     )
 
 
@@ -118,7 +118,7 @@ class TimetableQualityLine(TransientModel):
             {"value": "student_profile", "label": N_("Élèves")}, {"value": "teacher", "label": N_("Enseignant")},
         ]},
         "name": {"label": N_("Nom"), "type": "text", "readOnly": True},
-        "teacher_id": {"label": N_("Enseignant"), "resource": "teachers", "type": "select", "readOnly": True},
+        "teacher_id": {"label": N_("Enseignant"), "resource": "teachers", "type": "select", "readOnly": True, "widget": "many2one_avatar"},
         "division_id": {"label": N_("Classe"), "resource": "divisions", "type": "select", "readOnly": True},
         # Nombre de personnes de la ligne : élèves du profil, 1 pour un enseignant. Sert aussi de
         # poids à la moyenne de la tuile de statistiques, d'où un libellé neutre.
@@ -181,6 +181,7 @@ HARD_CONSTRAINT_LABELS = {
     "Teacher conflict": N_("Conflit d'enseignant"),
     "Division conflict": N_("Conflit de classe"),
     "Group link conflict": N_("Conflit entre groupes d'élèves"),
+    "Class part conflict": N_("Conflit de partie de classe"),
     "Non-teaching staff conflict": N_("Conflit de personnel"),
     "Detached student conflict": N_("Conflit d'élève détaché"),
     "Leaf classroom conflict": N_("Salle réservée deux fois"),
@@ -189,6 +190,12 @@ HARD_CONSTRAINT_LABELS = {
     "Resource unavailability (strict)": N_("Indisponibilité stricte"),
     "Course break overlap": N_("Chevauche une récréation"),
     "Course day overflow": N_("Déborde de la journée"),
+    "Division half board": N_("Demi-pension : aucun service libre (classe)"),
+    "Teacher half board": N_("Demi-pension : aucun service libre (enseignant)"),
+    "Half board capacity": N_("Demi-pension : élèves sans place au réfectoire"),
+    "Site travel time": N_("Sites : temps de trajet insuffisant"),
+    "Site change moment": N_("Sites : changement de site hors pause"),
+    "Site max changes": N_("Sites : trop de changements de site"),
 }
 
 

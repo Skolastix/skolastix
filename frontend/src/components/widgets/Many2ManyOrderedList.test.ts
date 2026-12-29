@@ -2,8 +2,8 @@
  * Mini-liste de relation (Many2ManyOrderedList.vue), affichage « liste » du many2many : poignées
  * de réordonnancement, retrait annulable (audit § 3.3).
  *
- * Les poignées ne s'affichent que si l'ordre est réellement enregistré, c'est-à-dire si
- * `widgetParams.orderColumn` nomme la colonne qui le porte. Sans elle, réordonner ne changerait que
+ * Les poignées ne s'affichent que si l'ordre est réellement enregistré, c'est-à-dire si une
+ * colonne `widget: "handle"` nomme la colonne de la table d'association qui le porte. Sans elle, réordonner ne changerait que
  * l'affichage local et l'ordre serait perdu à l'enregistrement — un contrôle trompeur (constaté sur
  * l'onglet Cours de la fiche d'un groupe).
  */
@@ -25,9 +25,6 @@ vi.mock('../../services/screens', () => ({
 
 vi.mock('../../services/api', () => ({
   fetchAllGenericItems: vi.fn(async () => ({ items: [] })),
-  createGenericItem: vi.fn(),
-  updateGenericItem: vi.fn(),
-  deleteGenericItem: vi.fn(),
   apiFetch: vi.fn(async () => ({ ok: false, json: async () => ({}) })),
 }));
 
@@ -49,7 +46,20 @@ function monter(props: any = {}) {
   });
 }
 
+const HANDLE = { columns: [{ key: 'sequence_order', widget: 'handle' }] };
+
 describe('Many2ManyOrderedList — poignées et retrait', () => {
+  it("masque la poignée quand invisibleExpr est vrai pour la fiche (contrainte qui n'est pas « Imposer un ordre »)", () => {
+    const params = { columns: [{ key: 'sequence_order', widget: 'handle', invisibleExpr: "model.type !== 'ORDER'" }] };
+    expect(monter({ widgetParams: params, parentRecord: { type: 'FORBID_CONSECUTIVE' } }).findAll('.drag-handle')).toHaveLength(0);
+    expect(monter({ widgetParams: params, parentRecord: { type: 'ORDER' } }).findAll('.drag-handle')).toHaveLength(2);
+  });
+
+  it("n'affiche pas la colonne poignée comme une colonne de données", () => {
+    const w = monter({ widgetParams: HANDLE });
+    expect(w.findAll('thead th').map(th => th.text())).not.toContain('sequence_order');
+  });
+
   it('n\'affiche pas de poignée sans colonne d\'ordre', () => {
     const w = monter({ widgetParams: {} });
     expect(w.findAll('.drag-handle')).toHaveLength(0);
@@ -57,7 +67,7 @@ describe('Many2ManyOrderedList — poignées et retrait', () => {
   });
 
   it('réordonne au clavier : Espace saisit, flèche déplace, Espace pose ; position annoncée', async () => {
-    const w = monter({ widgetParams: { orderColumn: 'sequence_order' } });
+    const w = monter({ widgetParams: HANDLE });
     const handles = w.findAll('.drag-handle');
     expect(handles).toHaveLength(2);
     expect(handles[1].attributes('aria-label')).toBe('Déplacer « Cours 2 »');
@@ -74,7 +84,7 @@ describe('Many2ManyOrderedList — poignées et retrait', () => {
   });
 
   it('Échap annule le déplacement en cours', async () => {
-    const w = monter({ widgetParams: { orderColumn: 'sequence_order' } });
+    const w = monter({ widgetParams: HANDLE });
     await w.findAll('.drag-handle')[1].trigger('keydown', { key: ' ' });
     await w.findAll('.drag-handle')[1].trigger('keydown', { key: 'ArrowUp' });
     await w.findAll('.drag-handle')[0].trigger('keydown', { key: 'Escape' });
@@ -102,13 +112,46 @@ describe('Many2ManyOrderedList — poignées et retrait', () => {
     w.unmount();
   });
 
-  it('n\'affiche aucun contrôle en lecture seule, même avec orderColumn', () => {
-    const w = monter({ widgetParams: { orderColumn: 'sequence_order' }, disabled: true });
+  it('n\'affiche aucun contrôle en lecture seule, même avec une poignée', () => {
+    const w = monter({ widgetParams: HANDLE, disabled: true });
     expect(w.findAll('.drag-handle')).toHaveLength(0);
     // Ni bouton de retrait, ni sélecteur d'ajout : la liste n'est plus qu'une consultation.
     expect(w.findAll('.delete-btn')).toHaveLength(0);
     expect(w.find('th.actions-col').exists()).toBe(false);
     expect(w.find('.add-container').exists()).toBe(false);
+  });
+
+  it("options de sous-liste : domaine de l'ajout, contexte, création et retrait conditionnels, décorations", () => {
+    const field = {
+      resource: 'courses',
+      options: [
+        { value: 1, label: 'Cours 1', rawData: { id: 1, level: 'A', closed: true } },
+        { value: 2, label: 'Cours 2', rawData: { id: 2, level: 'B' } },
+        { value: 3, label: 'Cours 3', rawData: { id: 3, level: 'A' } },
+        { value: 4, label: 'Cours 4', rawData: { id: 4, level: 'B' } },
+      ],
+    };
+    const w = monter({
+      modelValue: [1],
+      field,
+      parentRecord: { level: 'A', locked: false },
+      widgetParams: {
+        domain: [['level', '=', { expr: 'model.level' }]],
+        context: { default_level: { expr: 'model.level' } },
+        delete: 'model.locked',
+        createText: 'Ajouter un cours',
+        decorations: { muted: 'model.closed' },
+      },
+    });
+    const add = w.findComponent({ name: 'SearchableSelect' });
+    expect(add.props('options').map((o: any) => o.value)).toEqual([3]);
+    expect(add.props('relation')).toMatchObject({ defaults: { level: 'A' }, allowedIds: [1, 3] });
+    expect(add.props('placeholder')).toBe('Ajouter un cours');
+    expect(w.findAll('.delete-btn')).toHaveLength(0);
+    expect(w.find('tbody tr').classes()).toContain('decoration-muted');
+    const locked = monter({ field, parentRecord: { locked: true }, widgetParams: { create: false, delete: 'model.locked' } });
+    expect(locked.find('.add-container').exists()).toBe(false);
+    expect(locked.findAll('.delete-btn')).toHaveLength(2);
   });
 
   it('en lecture seule, la ligne « aucun élément » ne compte que les colonnes de données', () => {

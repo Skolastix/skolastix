@@ -8,7 +8,7 @@ mapping champ à champ strictement mécanique, sans aucune règle métier ; un f
 les deux adaptateurs appellent `gather_course_placement_data` sans jamais dupliquer cette collecte.
 """
 from dataclasses import dataclass, field
-from typing import List, Optional
+from typing import Iterable, List, Optional
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -25,6 +25,9 @@ from backend.app.modules.base_school.models.period import Period
 from backend.app.modules.timetable_solver.models.period_masks import build_period_masks, combined_period_mask
 from backend.app.modules.timetable_solver.models.half_board_collection import (
     HalfBoardData, HalfBoardProfileData, HalfBoardServiceData, gather_half_board_data,
+)
+from backend.app.modules.timetable_solver.models.sites_collection import (
+    SiteMaxChangesData, SiteSegmentData, SiteTravelData, SiteUnitData, gather_sites_data,
 )
 
 
@@ -168,6 +171,205 @@ def detached_students_overlap(entries_a: List[DetachedStudentData], entries_b: L
     return False
 
 
+def top_level_course_resolver(db: Session):
+    """Fonction qui ramène un id de cours à celui de son cours de PREMIER NIVEAU (le seul que le
+    solveur place) : un cours enfant d'un cours composé suit toujours son parent."""
+    parent_of = dict(db.execute(select(Course.id, Course.parent_id)).all())
+
+    def top_level(course_id: int) -> int:
+        seen = set()
+        while parent_of.get(course_id) is not None and course_id not in seen:
+            seen.add(course_id)
+            course_id = parent_of[course_id]
+        return course_id
+
+    return top_level
+
+
+@dataclass(frozen=True)
+class PlacementScope:
+    """
+    Périmètre d'un placement automatique : les cours que le calcul a le droit de déplacer.
+    Tous les autres sont gelés — épinglés dans le problème, jamais réécrits par `write_back` — et,
+    s'ils ne sont pas placés, laissés hors du problème (voir `gather_course_placement_data`).
+
+    - `school_id` : seuls les cours de cet établissement (US2, multi-établissement).
+    - `course_ids` : seuls ces cours de PREMIER NIVEAU (placement d'une sélection, spec.md, US
+      « Placer une sélection de cours ») ; `None` = pas de restriction. Construit par `build`, qui
+      ramène un cours enfant à son parent.
+
+    Un cours épinglé (`is_pinned`) reste épinglé même s'il est dans le périmètre : le périmètre ne
+    fait que retirer des libertés, jamais en ajouter.
+
+    `soft_freeze` (gel souple, sélection seulement) : un cours placé de l'établissement hors de la
+    sélection n'est plus épinglé mais « gelé souple » (`is_soft_frozen`) — le moteur peut le
+    déplacer, chaque déplacement lui coûtant très cher au niveau des objectifs (contrainte
+    « Frozen course moved », poids `SOFT_FREEZE_MOVE_PENALTY`) : il ne le fera que pour placer un
+    cours de plus (niveau dur), jamais pour améliorer un objectif. Il ne peut jamais finir non
+    placé (« Frozen course unplaced », niveau dur, `SOFT_FREEZE_UNPLACED_PENALTY`).
+
+    Point de départ des cours gelés souples, différent selon le moteur (constaté par essais,
+    test_placement_scope.py) :
+    - SolverForge : ils partent À LEUR PLACE (cette collecte), et sa recherche locale sait faire
+      de la place (déplacer un cours gelé, puis placer le cours sélectionné). Partis non placés
+      au contraire, sa construction « first fit » prenait le tout premier créneau venu (n'importe
+      lequel vaut mieux que la pénalité d'un cours gelé non placé), conflits compris, et la
+      recherche locale ne s'en remettait pas ;
+    - Timefold : ils partent NON PLACÉS (son adaptateur, créneau d'origine retenu dans
+      `original_timeslot_id`), la sélection en tête de liste. Laissés à leur place, ils ne
+      bougeaient jamais : faire de la place commence par un pas qui dégrade le score, que sa
+      recherche locale refuse. Reconstruits après la sélection par sa construction (qui choisit
+      le MEILLEUR créneau de chaque cours), chacun retrouve sa place si elle est libre.
+    Dans les deux cas, pas d'arrêt à la première solution faisable en gel souple : elle peut porter
+    un déplacement inutile, que seule la recherche locale corrige (arrêt « sans amélioration »).
+
+    Le gel souple ne sert qu'en DEUXIÈME passe : le placement d'une sélection en gel souple lance
+    d'abord une passe stricte (cours gelés épinglés), puis la passe souple seulement si des cours
+    sélectionnés restent non placés (`selection_has_unplaced`). Sur SolverForge, une passe souple
+    seule échouait souvent là où la passe stricte réussit (deux cours en quinzaine à caser sur le
+    même créneau : 5 échecs sur 6 en souple, 0 sur 6 en strict, test_placement_scope.py) ; et quand
+    la passe stricte place tout, la garantie est entière : aucun cours non sélectionné n'a bougé.
+    """
+    school_id: Optional[int] = None
+    course_ids: Optional[frozenset] = None
+    soft_freeze: bool = False
+
+    @classmethod
+    def build(cls, db: Session, school_id: Optional[int] = None, course_ids: Optional[Iterable[int]] = None,
+              soft_freeze: bool = False) -> "PlacementScope":
+        if course_ids is None:
+            return cls(school_id=school_id)
+        top_level = top_level_course_resolver(db)
+        return cls(school_id=school_id, course_ids=frozenset(top_level(int(course_id)) for course_id in course_ids),
+                   soft_freeze=bool(soft_freeze))
+
+    def in_school(self, course) -> bool:
+        return self.school_id is None or course.school_id == self.school_id
+
+    def is_movable(self, course) -> bool:
+        """Cours que le calcul déplace librement : dans l'établissement et dans la sélection."""
+        if not self.in_school(course):
+            return False
+        if self.course_ids is not None and course.id not in self.course_ids:
+            return False
+        return True
+
+    def is_soft_frozen(self, course) -> bool:
+        """Cours hors sélection que le gel souple laisse déplacer, à un coût dissuasif."""
+        return self.soft_freeze and self.in_school(course) and not self.is_movable(course)
+
+    def is_writable(self, course) -> bool:
+        """Cours dont `write_back` peut écrire le résultat : déplaçable, ou gelé souple déjà placé
+        (le seul cas où il est dans le problème)."""
+        return self.is_movable(course) or (self.is_soft_frozen(course) and course.timeslot_id is not None)
+
+
+# Coût d'un déplacement de cours gelé souple, au niveau des objectifs (M). Bien au-delà de ce
+# qu'un seul déplacement peut faire gagner sur les objectifs (trous en minutes, préférences
+# pondérées 10, excès ×10…), donc jamais rentable pour eux ; toujours sous le niveau dur, donc
+# toujours accepté pour placer un cours de plus. Pas plus haut : le score moyen de Timefold est un
+# entier 32 bits, et la somme des pénalités doit y tenir.
+SOFT_FREEZE_MOVE_PENALTY = 100_000
+# Coût, au niveau dur, d'un cours gelé souple laissé non placé : bien au-delà d'une infraction à une
+# règle stricte (1 000) — un cours gelé, même en conflit à sa place d'origine, y reste plutôt que de
+# sortir de l'emploi du temps. Le placement d'une sélection ne retire jamais un cours non choisi.
+SOFT_FREEZE_UNPLACED_PENALTY = 1_000_000
+
+
+def movable_selected_course_ids(db: Session, course_ids: Iterable[int]) -> List[int]:
+    """
+    Cours de la sélection que le calcul pourra déplacer : ramenés à leur cours de premier niveau
+    (un cours enfant suit son parent), sans les cours épinglés. Refuse une sélection où il n'y a
+    rien à déplacer — le calcul tournerait pour rien. Appelée à l'entrée des deux chemins du
+    placement d'une sélection : l'assistant (calcul sur le serveur) et `GET .../problem` (calcul
+    dans le navigateur).
+    """
+    from backend.app.core.i18n import _
+    scope = PlacementScope.build(db, course_ids=course_ids)
+    movable = db.execute(
+        select(Course.id).filter(Course.id.in_(scope.course_ids or []), Course.parent_id.is_(None), Course.is_pinned.is_(False))
+    ).scalars().all()
+    if not movable:
+        raise ValueError(_("Aucun cours à déplacer dans la sélection : les cours sélectionnés sont tous épinglés."))
+    return sorted(movable)
+
+
+# Ordre de construction (lot 3, roadmap.md) : les cours les plus contraints d'abord. Interrupteur
+# lu par gather_course_placement_data, coupé par le banc de mesure (backend/tools/
+# bench_construction_order.py) pour comparer avec et sans tri.
+ORDER_COURSES_BY_DIFFICULTY = True
+
+
+def _unsuited_minutes_by_resource(preferences, timeslots) -> dict:
+    """{(type de ressource, id): {jour: [minutes de début des créneaux « Indisponible »]}} — seules
+    les préférences de niveau « Unsuited » (indisponibilité stricte) comptent."""
+    slot_by_id = {t.id: t for t in timeslots}
+    unsuited: dict = {}
+    for pref in preferences:
+        if pref.preference_level != "Unsuited" or pref.timeslot_id not in slot_by_id:
+            continue
+        slot = slot_by_id[pref.timeslot_id]
+        unsuited.setdefault((pref.resource_type, pref.resource_id), {}).setdefault(slot.day_of_week, []).append(slot.minutes_from_midnight)
+    return unsuited
+
+
+def construction_order_key(course: "CourseData", unsuited: dict, timeslots) -> tuple:
+    """Clé de tri « le plus contraint d'abord » d'un cours, croissante :
+    1. le nombre de créneaux de début encore possibles — le cours tient dans la journée, et aucune
+       de ses ressources (enseignants, personnels, classes, le cours lui-même) n'est indisponible
+       pendant sa durée (le moins de choix d'abord : c'est le critère qui compte le plus) ;
+    2. la durée, la plus longue d'abord ;
+    3. le nombre de ressources engagées, le plus grand d'abord.
+    Estimation volontairement simple (semaines A/B et périodes ignorées) : elle ne sert qu'à
+    ordonner, jamais à décider d'un placement."""
+    resources = (
+        [("Teacher", r) for r in course.teacher_ids]
+        + [("NonTeachingStaff", r) for r in course.non_teaching_staff_ids]
+        + [("Division", r) for r in (course.all_division_ids or course.division_ids)]
+        + [("Course", course.id)]
+    )
+    blocked_by_day: dict = {}
+    for resource in resources:
+        for day, minutes in unsuited.get(resource, {}).items():
+            blocked_by_day.setdefault(day, []).extend(minutes)
+    duration = course.duration_minutes or 0
+    possible = 0
+    for slot in timeslots:
+        start, end = slot.minutes_from_midnight, slot.minutes_from_midnight + duration
+        if end > slot.absolute_end_of_day:
+            continue
+        if any(start <= minute < end for minute in blocked_by_day.get(slot.day_of_week, ())):
+            continue
+        possible += 1
+    resource_count = (len(course.teacher_ids) + len(course.non_teaching_staff_ids)
+                      + len(course.all_division_ids or course.division_ids) + len(course.class_part_ids)
+                      + len(course.leaf_classroom_ids))
+    return (possible, -duration, -resource_count)
+
+
+def order_courses_for_construction(courses: List["CourseData"], preferences, timeslots) -> List["CourseData"]:
+    """Cours triés pour l'heuristique de construction — « first fit » de SolverForge et de Timefold
+    parcourt les cours dans l'ordre de la liste : les plus contraints d'abord
+    (construction_order_key), comme le conseil d'EDT de placer d'abord les cours difficiles, mais
+    sans rien demander à l'utilisateur. En gel souple, la sélection reste en tête (cours non
+    `move_penalized` d'abord, voir PlacementScope). Tri stable ; sans effet sur les cours déjà
+    placés, que la construction ne touche pas."""
+    unsuited = _unsuited_minutes_by_resource(preferences, timeslots)
+    return sorted(courses, key=lambda c: (c.move_penalized, construction_order_key(c, unsuited, timeslots)))
+
+
+def selection_has_unplaced(db: Session, course_ids: Iterable[int]) -> bool:
+    """Reste-t-il un cours déplaçable de la sélection sans créneau ? Condition de la passe souple
+    du placement d'une sélection (course_placement_solver.py::build_course_placement_phases)."""
+    scope = PlacementScope.build(db, course_ids=course_ids)
+    return db.execute(
+        select(Course.id).filter(
+            Course.id.in_(scope.course_ids or []), Course.parent_id.is_(None),
+            Course.is_pinned.is_(False), Course.timeslot_id.is_(None),
+        ).limit(1)
+    ).first() is not None
+
+
 def gather_detached_students(db: Session) -> dict:
     """
     Élèves détachés de chaque cours de PREMIER NIVEAU (le seul que le solveur place) : ceux du cours
@@ -178,14 +380,7 @@ def gather_detached_students(db: Session) -> dict:
         StudentCourseAdjustment, StudentCourseAdjustmentMode,
     )
 
-    parent_of = dict(db.execute(select(Course.id, Course.parent_id)).all())
-
-    def top_level(course_id: int) -> int:
-        seen = set()
-        while parent_of.get(course_id) is not None and course_id not in seen:
-            seen.add(course_id)
-            course_id = parent_of[course_id]
-        return course_id
+    top_level = top_level_course_resolver(db)
 
     by_course: dict = {}
     lines = db.execute(select(StudentCourseAdjustment).filter(StudentCourseAdjustment.mode == StudentCourseAdjustmentMode.DETACHED)).scalars().all()
@@ -224,6 +419,12 @@ class CourseData:
     detached_students: List[DetachedStudentData] = field(default_factory=list)
     # Demi-pension (BR-006) : profils d'élèves que ce cours concerne (voir half_board_collection.py).
     half_board_profile_ids: List[int] = field(default_factory=list)
+    # Sites distants (BR-007) : présences des ressources du cours sur un site, relatives à son
+    # début (voir sites_collection.py) ; vide tant qu'aucune donnée de site ne déclenche la règle.
+    site_segments: List[SiteSegmentData] = field(default_factory=list)
+    # Gel souple (PlacementScope.soft_freeze) : quitter son créneau ou sa semaine d'origine coûte
+    # SOFT_FREEZE_MOVE_PENALTY (contrainte « Frozen course moved »).
+    move_penalized: bool = False
 
 
 @dataclass
@@ -242,10 +443,30 @@ class CoursePlacementProblemData:
     half_board_services: List[HalfBoardServiceData] = field(default_factory=list)
     half_board_profiles: List[HalfBoardProfileData] = field(default_factory=list)
     half_board_exempt_teacher_ids: List[int] = field(default_factory=list)
+    half_board_exempt_division_ids: List[int] = field(default_factory=list)
+    half_board_step_minutes: int = 30
+    # Paramètre HALF_BOARD_BALANCE : équilibrage des services (préférence souple).
+    half_board_balance: bool = False
+    # Sites distants (BR-007) : `sites_active` faux tant qu'aucun temps de trajet, changement « aux
+    # pauses » ni maximum de changements n'est saisi — les règles sont alors sans effet. Les classes
+    # sont évaluées par unités (classe entière ou profil d'élèves, voir sites_collection.py).
+    sites_active: bool = False
+    site_travels: List[SiteTravelData] = field(default_factory=list)
+    site_units: List[SiteUnitData] = field(default_factory=list)
+    site_teacher_max_changes: List[SiteMaxChangesData] = field(default_factory=list)
+    site_pause_minutes: List[int] = field(default_factory=list)
+    site_step_minutes: int = 30
+    site_unknown_course_ids: List[int] = field(default_factory=list)
 
 
-def gather_course_placement_data(db: Session, school_id: Optional[int] = None) -> CoursePlacementProblemData:
+def gather_course_placement_data(
+    db: Session, school_id: Optional[int] = None, course_ids: Optional[Iterable[int]] = None,
+    soft_freeze: bool = False,
+) -> CoursePlacementProblemData:
     """
+    `school_id`/`course_ids`/`soft_freeze` : périmètre du calcul (voir `PlacementScope`) — sans
+    eux, tous les cours non épinglés sont déplaçables.
+
     Domaine COURSE_PLACEMENT (voir plan salles §2) : ne couvre que timeslot/week_type. La salle
     n'est pas une variable de décision ici ; elle devient une ressource contrainte via
     `CourseData.leaf_classroom_ids` (salle-feuille précise) et `GroupDemandData` (besoin de
@@ -264,6 +485,20 @@ def gather_course_placement_data(db: Session, school_id: Optional[int] = None) -
     # utilisés pour l'affichage et le détail des ressources. Le placement global sur
     # la grille horaire est géré exclusivement au niveau du cours parent.
     db_courses = db.execute(select(Course).filter(Course.parent_id == None)).scalars().unique().all()
+    # Périmètre (PlacementScope) : un cours gelé ET non placé n'occupe aucune ressource, il est
+    # laissé hors du problème. L'y garder épinglé « à vide » le ferait compter par la contrainte
+    # dure des cours non placés (penalize_unassigned_course, qui ne regarde pas l'épinglage) :
+    # aucune solution ne serait jamais faisable, et le calcul tournerait jusqu'à son plafond au
+    # lieu de s'arrêter à la première solution faisable. Vaut pour les deux périmètres : cours
+    # d'un autre établissement, cours hors de la sélection.
+    scope = PlacementScope.build(db, school_id, course_ids, soft_freeze)
+    db_courses = [c for c in db_courses if scope.is_movable(c) or c.timeslot_id is not None]
+    # Gel souple : la sélection en tête, pour que l'heuristique de construction de Timefold la
+    # place avant de reconstruire les cours gelés (voir PlacementScope) ; sans effet pour
+    # SolverForge, où les cours gelés partent placés. Tri stable : l'ordre reste sinon inchangé.
+    if scope.soft_freeze:
+        db_courses.sort(key=lambda c: not scope.is_movable(c))
+    kept_course_ids = {c.id for c in db_courses}
     db_links = db.execute(select(ClassPartLink)).scalars().unique().all()
     db_preferences = db.execute(select(ResourcePreference)).scalars().unique().all()
     db_constraints = db.execute(select(ResourceConstraint)).scalars().unique().all()
@@ -422,35 +657,35 @@ def gather_course_placement_data(db: Session, school_id: Optional[int] = None) -
     for constraint in constraints_list:
         constraint.grid_day_count = grid_day_count
 
-    course_constraints_list = [
-        CourseToCourseConstraintData(
+    # Une contrainte entre cours ne garde que les cours présents dans le problème (voir le
+    # périmètre plus haut) ; réduite à moins de deux cours, elle ne relie plus rien.
+    course_constraints_list = []
+    for cc in db_course_constraints:
+        constrained_ids = [c.id for c in cc.courses if c.id in kept_course_ids]
+        if len(constrained_ids) < 2:
+            continue
+        course_constraints_list.append(CourseToCourseConstraintData(
             id=cc.id,
             type=cc.type,
             scope=cc.scope or "SLOT",
             custom_half_days=cc.custom_half_days,
-            course_ids=[c.id for c in cc.courses],
+            course_ids=constrained_ids,
             is_optional=cc.is_optional,
             label=cc.label
-        ) for cc in db_course_constraints
-    ]
+        ))
 
     from backend.app.modules.timetable_base.models.classroom_closure import leaf_classroom_ids_under
 
     courses_list = []
     group_demands_list = []
     for c in db_courses:
-        # Gestion multi-établissement (US2) :
-        # Si school_id est spécifié et que ce cours appartient à une AUTRE école, il est forcé à
-        # is_pinned = True pour ne pas être déplacé par le solveur — inconditionnellement, placé
-        # ou non. Exempter les cours étrangers non placés semblait cohérent avec la règle modèle
-        # (Course.validate_pinned_requires_timeslot) mais réintroduit le coût de recherche
-        # inutile (CH/LS explorant des cours jamais réécrits en base, voir plus bas) pour la
-        # portion — potentiellement significative — d'une autre école qui n'est pas encore
-        # placée. Epingler un cours non placé reste parfaitement légal côté Timefold (timeslot
-        # autorise déjà l'absence de valeur).
-        is_pinned = c.is_pinned
-        if school_id is not None and c.school_id != school_id:
-            is_pinned = True
+        # Périmètre (PlacementScope : autre établissement, hors sélection) : un cours hors
+        # périmètre est épinglé pour ne pas être déplacé — il est forcément placé, les autres ont
+        # été laissés hors du problème plus haut. write_back ne le réécrit pas non plus. Gel
+        # souple : un cours hors sélection de l'établissement n'est pas épinglé mais pénalisé
+        # s'il bouge (move_penalized), sauf s'il est épinglé lui-même.
+        soft_frozen = scope.is_soft_frozen(c) and not c.is_pinned
+        is_pinned = c.is_pinned or not (scope.is_movable(c) or soft_frozen)
 
         # Salle (voir plan salles §2.1) : leaf_classroom_ids est un simple fait, pas une variable
         # de décision — pas de risque "pinned to null" ici (contrairement à l'ancien classroom),
@@ -555,6 +790,7 @@ def gather_course_placement_data(db: Session, school_id: Optional[int] = None) -
             timeslot_id=c.timeslot_id if c.timeslot_id else None,
             leaf_classroom_ids=leaf_classroom_ids,
             is_pinned=is_pinned,
+            move_penalized=soft_frozen,
             forbid_break_overlap=c.forbid_break_overlap,
             original_timeslot_id=c.timeslot_id,
             parent_id=getattr(c, 'parent_id', None),
@@ -570,14 +806,30 @@ def gather_course_placement_data(db: Session, school_id: Optional[int] = None) -
             detached_students=detached_by_course.get(c.id, []),
         ))
 
+    if ORDER_COURSES_BY_DIFFICULTY:
+        courses_list = order_courses_for_construction(courses_list, preferences_list, list(timeslots_map.values()))
+
     half_board = gather_half_board_data(db, courses_list, db_divisions)
     for course in courses_list:
         course.half_board_profile_ids = sorted(half_board.profile_ids_by_course.get(course.id, []))
+    sites = gather_sites_data(db, db_courses, db_divisions, list(timeslots_map.values()))
+    for course in courses_list:
+        course.site_segments = sites.segments_by_course.get(course.id, [])
 
     return CoursePlacementProblemData(
         half_board_services=half_board.services,
         half_board_profiles=half_board.profiles,
         half_board_exempt_teacher_ids=half_board.exempt_teacher_ids,
+        half_board_exempt_division_ids=half_board.exempt_division_ids,
+        half_board_step_minutes=half_board.step_minutes,
+        half_board_balance=half_board.balance,
+        sites_active=sites.active,
+        site_travels=sites.travels,
+        site_units=sites.units,
+        site_teacher_max_changes=sites.teacher_max_changes,
+        site_pause_minutes=sites.pause_minutes,
+        site_step_minutes=sites.step_minutes,
+        site_unknown_course_ids=sites.unknown_site_course_ids,
         teachers=list(teachers_map.values()),
         non_teaching_staffs=list(non_teaching_staffs_map.values()),
         divisions=list(divisions_map.values()),
@@ -592,7 +844,8 @@ def gather_course_placement_data(db: Session, school_id: Optional[int] = None) -
 
 
 def write_back_course_placement_assignments(
-    db: Session, school_id: Optional[int], assignments: dict,
+    db: Session, school_id: Optional[int], assignments: dict, course_ids: Optional[Iterable[int]] = None,
+    soft_freeze: bool = False,
 ) -> None:
     """Écrit le résultat d'un solve COURSE_PLACEMENT (timeslot + week_type) en base — mutualisée
     entre `timefold_engine/course_placement_adapter.py` et `solverforge_engine/course_placement_
@@ -610,16 +863,21 @@ def write_back_course_placement_assignments(
     dupliquée en tant que contrainte Timefold/SolverForge, sinon l'IA contournera la sécurité lors
     de la sauvegarde. Ne fait PAS le commit — à la charge de l'appelant.
     """
+    scope = PlacementScope.build(db, school_id, course_ids, soft_freeze)
     for course_id, (timeslot_id, week_type) in assignments.items():
         db_course = db.get(Course, course_id)
         if not db_course:
             continue
-        # Filet de sécurité (US2, multi-établissement) : un cours d'une autre école que
-        # celle demandée est déjà épinglé (donc jamais réellement déplacé, voir
+        # Filet de sécurité (PlacementScope) : un cours hors périmètre — autre établissement, hors
+        # de la sélection — est déjà épinglé (donc jamais réellement déplacé, voir
         # gather_course_placement_data) — mais on n'écrit quand même jamais son résultat en
-        # retour, pour ne dépendre d'aucune garantie interne au solveur pour protéger les
-        # données d'une école qu'on n'est pas censé modifier.
-        if school_id is not None and db_course.school_id != school_id:
+        # retour, pour ne dépendre d'aucune garantie interne au solveur pour protéger des
+        # données qu'on n'est pas censé modifier.
+        if not scope.is_writable(db_course):
+            continue
+        # Gel souple : un cours non choisi ne sort jamais de l'emploi du temps (filet de sécurité ;
+        # le moteur l'évite déjà, SOFT_FREEZE_UNPLACED_PENALTY).
+        if timeslot_id is None and scope.is_soft_frozen(db_course):
             continue
         db_course._via_crud_mixin_update = True
         db_course.timeslot_id = timeslot_id

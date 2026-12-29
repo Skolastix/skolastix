@@ -10,9 +10,6 @@ Contexte du projet, à lire avant d'intervenir :
     proposé (non commencé) pour héberger des milliers de bases : une base par établissement
     conservée, cellules, catalogue d'instance, connexions bornées, stockage à froid des années
     archivées, lots 0 à 9 ;
-  - [plan_demi_pension.md](specs/plan_demi_pension.md) — chantier proposé (non commencé) : élève
-    sans classe (lots A1 à A4) puis demi-pension, BR-006 (lots B1 à B7), tests et documentation
-    compris ;
   - [reflexion_annees_versions_edt_quotidien.md](specs/reflexion_annees_versions_edt_quotidien.md)
     — réflexion (non décidée) sur une base par gestionnaire et par année, les photos et versions de
     l'emploi du temps, l'emploi du temps quotidien en séances datées, les modules à venir ;
@@ -27,15 +24,37 @@ Contexte du projet, à lire avant d'intervenir :
     Odoo, droits appliqués à toute lecture de l'ORM, lots 0 à 3),
     [audit_design_rgaa.md](specs/archive/audit_design_rgaa.md) (audit de design et d'accessibilité
     RGAA, revue des widgets, ambiance et couleur par module, avec maquettes avant/après),
+    [proposition_barre_du_haut.md](specs/archive/proposition_barre_du_haut.md) (barre du haut : menu
+    Aide avec guide et forum, menu du compte, sélecteur de base en tête du menu ; maquettes dans
+    [barre_du_haut/](specs/archive/barre_du_haut/)),
     [visualiseur_ergonomie/](specs/archive/visualiseur_ergonomie/) (revue d'ergonomie du
     visualiseur d'emploi du temps, maquettes et script de capture ; restes dans `roadmap.md`),
     [plan_pwa_mobile.md](specs/archive/plan_pwa_mobile.md) (tablette et téléphone : petits écrans,
     application installable, notifications Web Push, glisser-déposer au doigt),
+    [plan_demi_pension.md](specs/archive/plan_demi_pension.md) (élève sans classe et demi-pension,
+    BR-006 : services, deux modes d'évaluation des classes, capacité, lots A1 à A4 et B1 à B7),
     [reflexion_integration_llm.md](specs/archive/reflexion_integration_llm.md) (assistant IA
     branché sur un LLM : droits, RGPD, fournisseurs dont Albert, architecture, lots 0 à 7 livrés ;
-    restes dans `roadmap.md`) et
+    restes dans `roadmap.md`),
     [teacher-assignment-proposal.md](specs/archive/teacher-assignment-proposal.md) (conception de
-    l'affectation automatique des enseignants).
+    l'affectation automatique des enseignants) et
+    [proposition_widgets_relationnels.md](specs/archive/proposition_widgets_relationnels.md)
+    (widgets many2one / many2many / one2many choisis par une seule règle, comme Odoo : registre
+    typé, one2many en liste intégrée, colonnes unifiées, poignée ; maquettes dans
+    [widgets_relationnels/](specs/archive/widgets_relationnels/) ; restes dans `roadmap.md`),
+    et quatre propositions livrées fin décembre 2026, chacune avec ses maquettes dans le dossier
+    du même nom (restes dans `roadmap.md`) :
+    [proposition_visualiseur_evolutions.md](specs/archive/proposition_visualiseur_evolutions.md)
+    (neuf évolutions du visualiseur : actions de la fiche T, « Placer les N », fenêtre de conflit
+    au dépôt, filtre par élève, contenu de chaque grille, création en dessinant, semaine A/B et
+    durée à la souris, retrait par glisser vers le volet),
+    [proposition_assistants_calcul.md](specs/archive/proposition_assistants_calcul.md)
+    (paramètres avancés repliés des assistants de calcul, groupe repliable générique de
+    `GenericForm`),
+    [proposition_parametres_systeme.md](specs/archive/proposition_parametres_systeme.md) (page
+    **Paramètres › Réglages** façon `res.config.settings` d'Odoo) et
+    [proposition_texte_mis_en_forme.md](specs/archive/proposition_texte_mis_en_forme.md) (éditeur
+    de texte mis en forme : HTML nettoyé, barre fixe, TipTap, `type: "richtext"`).
 - Principes de développement : section ci-dessous.
 - Installation et démarrage : `install.sh` (installation et mise à jour), `start_services.sh`
   (développement), `deploy/` (production) — voir [user_doc/superadmin_doc.md](user_doc/superadmin_doc.md).

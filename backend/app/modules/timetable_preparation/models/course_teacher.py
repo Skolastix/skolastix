@@ -29,13 +29,15 @@ class CourseTeacherWeighting(Base):
     > l'emporte.
     """
     __tablename__ = "course_teacher_weightings"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : l'unicité porte sur le couple cours/intervenant (recopiée avec son cours).
+    __copyable__ = False
     __table_args__ = (
         UniqueConstraint("course_id", "teacher_id", name="uq_course_teacher_weighting"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     course_id: Mapped[int] = mapped_column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Cours")})
-    teacher_id: Mapped[int] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Enseignant")})
+    teacher_id: Mapped[int] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Enseignant"), "widget": "many2one_avatar"})
     # Même pointeur que Course.weighting_coefficient_id (voir sa docstring) : défaut id=1 = 1.0,
     # ondelete=RESTRICT.
     weighting_coefficient_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_weighting_coefficients.id", ondelete="RESTRICT"), nullable=False, default=1, server_default="1", info={"label": N_("Pondération"), "resource": "ref_weighting_coefficients"})
@@ -45,6 +47,15 @@ class CourseTeacherWeighting(Base):
     teacher: Mapped[Optional["Teacher"]] = relationship("Teacher")
     # Nommée _ref, pas weighting_coefficient : voir Course.weighting_coefficient_ref.
     weighting_coefficient_ref: Mapped[Optional["RefWeightingCoefficient"]] = relationship("RefWeightingCoefficient")
+
+    @property
+    def display_name(self) -> str:
+        """Nom calculé (architecture.md § 15.AN) : « Prof Dupont — Maths 6A (pondération 1,1) »."""
+        parts = " — ".join(p for p in (self.teacher.display_name if self.teacher else "", self.course.display_name if self.course else "") if p)
+        coefficient = self.weighting_coefficient_ref.display_name if self.weighting_coefficient_ref else ""
+        if parts and coefficient:
+            return _("{name} (pondération {coefficient})", name=parts, coefficient=coefficient)
+        return parts or str(self.id or "")
 
     @constrains("teacher_id", "course_id")
     def _check_teacher_is_on_course(self, db: Session):

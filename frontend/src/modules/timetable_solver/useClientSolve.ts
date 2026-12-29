@@ -6,6 +6,7 @@ import * as api from './api';
 import type { SolverProblemKind } from './api';
 import { $gettext } from '../../i18n';
 import { useScreenWakeLock } from '../../composables/useScreenWakeLock';
+import type { ProgressMetrics, ReportPhase, SolverReport, StopRule } from './progress';
 
 export type SolverKind = 'COURSE_PLACEMENT' | 'CLASSROOM_ASSIGNMENT';
 type WorkerDomain = 'course_placement' | 'classroom_assignment';
@@ -30,6 +31,21 @@ interface ProgressRefs {
   solverKind: { value: string | null };
   solverPipelineStep: { value: number };
   solverPipelineTotalSteps: { value: number };
+  // Suivi d'un calcul (architecture.md § 26.N), voir solver.ts.
+  solverMetrics: { value: ProgressMetrics | null };
+  solverInitialMetrics: { value: ProgressMetrics | null };
+  solverSecondsSinceImprovement: { value: number | null };
+  solverStopRule: { value: StopRule | null };
+  solverRefreshSeconds: { value: number };
+  solverReport: { value: SolverReport | null };
+}
+
+// Un cours sélectionné (de premier niveau, présent dans le problème) est-il resté sans créneau ?
+// Les ids d'enfants ou de cours épinglés sélectionnés n'y figurent pas comme non placés : un enfant
+// n'est pas dans le problème, un cours épinglé est toujours placé.
+export function selectionHasUnplaced(schedule: { courses?: { id: number; timeslot_idx: number | null }[] }, courseIds: number[]): boolean {
+  const selected = new Set(courseIds.map(Number));
+  return (schedule.courses || []).some((course) => selected.has(Number(course.id)) && course.timeslot_idx == null);
 }
 
 export function useClientSolve(refs: ProgressRefs) {
@@ -38,6 +54,35 @@ export function useClientSolve(refs: ProgressRefs) {
   // mise en veille suspendrait la page et son Worker. Pris avant la construction du problème,
   // rendu dans le `finally` de chaque point d'entrée, succès, arrêt ou échec.
   const wakeLock = useScreenWakeLock();
+  // Bilan du calcul en cours (architecture.md § 26.N) : une ligne par phase, complétée par les
+  // mesures du Worker ; le calcul fini, `refs.solverReport` l'affiche.
+  let phases: ReportPhase[] = [];
+  let startedAt = 0;
+
+  function recordMetrics(metrics: ProgressMetrics | null) {
+    if (!metrics) return;
+    if (!refs.solverInitialMetrics.value) refs.solverInitialMetrics.value = metrics;
+    refs.solverMetrics.value = metrics;
+    const phase = phases[phases.length - 1];
+    if (phase) {
+      phase.initial_metrics ??= metrics;
+      phase.metrics = metrics;
+    }
+  }
+
+  function startJob() {
+    phases = [];
+    startedAt = performance.now();
+    refs.solverReport.value = null;
+    refs.solverRefreshSeconds.value = CHUNK_SECONDS;
+  }
+
+  function finishJob(outcome: SolverReport['outcome']) {
+    if (!phases.length) return;
+    refs.solverReport.value = {
+      kind: phases[0].kind, outcome, elapsed_seconds: Math.round((performance.now() - startedAt) / 100) / 10, phases,
+    };
+  }
 
   function runWorker(domain: WorkerDomain, json: string): Promise<{ result: string; cancelled: boolean }> {
     return new Promise((resolve, reject) => {
@@ -46,11 +91,17 @@ export function useClientSolve(refs: ProgressRefs) {
 
       worker.onmessage = (event: MessageEvent) => {
         const data = event.data;
+        if (data.type === 'metrics') {
+          recordMetrics(data.metrics);
+          return;
+        }
         if (data.type === 'progress') {
           refs.solverProgress.value = data.score
             ? { hard_score: data.score.hard, medium_score: data.score.medium, soft_score: data.score.soft }
             : null;
           refs.solverElapsedSeconds.value = data.elapsed;
+          refs.solverSecondsSinceImprovement.value = typeof data.sinceImprovement === 'number' ? data.sinceImprovement : null;
+          recordMetrics(data.metrics);
           return;
         }
         worker.terminate();
@@ -80,16 +131,26 @@ export function useClientSolve(refs: ProgressRefs) {
   // école précise ; hors périmètre de ce chantier, gap préexistant documenté séparément).
   async function fetchAndSolve(
     kind: SolverProblemKind,
-    options: { optimizeTarget?: 'TEACHER' | 'DIVISION'; maxComputeSeconds?: number; maxNoProgressSeconds?: number } = {},
+    options: { optimizeTarget?: 'TEACHER' | 'DIVISION'; maxComputeSeconds?: number; maxNoProgressSeconds?: number; courseIds?: number[]; softFreeze?: boolean } = {},
   ): Promise<{ problem: { schedule: Record<string, unknown>; id_by_index: number[] }; result: string; cancelled: boolean }> {
     refs.solverKind.value = kind;
     refs.solverProgress.value = null;
     refs.solverElapsedSeconds.value = 0;
     refs.solverTimeLimitSeconds.value = null;
+    refs.solverMetrics.value = null;
+    refs.solverInitialMetrics.value = null;
+    refs.solverSecondsSinceImprovement.value = null;
+    refs.solverStopRule.value = null;
 
-    const problem = await api.fetchSolverProblem(kind, null, options.optimizeTarget, options.maxComputeSeconds, options.maxNoProgressSeconds);
-    const schedule = problem.schedule as Record<string, unknown> & { spent_limit_seconds?: number };
+    const problem = await api.fetchSolverProblem(kind, null, options.optimizeTarget, options.maxComputeSeconds, options.maxNoProgressSeconds, options.courseIds, options.softFreeze);
+    const schedule = problem.schedule as Record<string, unknown> & {
+      spent_limit_seconds?: number; unimproved_spent_limit_seconds?: number | null; best_score_feasible?: boolean;
+    };
     refs.solverTimeLimitSeconds.value = typeof schedule.spent_limit_seconds === 'number' ? schedule.spent_limit_seconds : null;
+    refs.solverStopRule.value = {
+      unimproved_seconds: schedule.unimproved_spent_limit_seconds ?? null, until_feasible: schedule.best_score_feasible === true,
+    };
+    phases.push({ kind, initial_metrics: null, metrics: null });
 
     const { result, cancelled } = await runWorker(KIND_TO_DOMAIN[kind], JSON.stringify(schedule));
     return { problem, result, cancelled };
@@ -103,20 +164,57 @@ export function useClientSolve(refs: ProgressRefs) {
     refs.solverTimeLimitSeconds.value = null;
     refs.solverPipelineStep.value = 1;
     refs.solverPipelineTotalSteps.value = 1;
+    refs.solverMetrics.value = null;
+    refs.solverInitialMetrics.value = null;
+    refs.solverSecondsSinceImprovement.value = null;
+    refs.solverStopRule.value = null;
   }
 
   // `optimizeTarget` : ignoré pour COURSE_PLACEMENT, propagé tel quel pour CLASSROOM_ASSIGNMENT
-  // (choix réel de l'utilisateur dans le wizard, voir solver.ts::rpcOverride).
-  async function runSolve(kind: SolverKind, optimizeTarget?: 'TEACHER' | 'DIVISION'): Promise<{ cancelled: boolean }> {
+  // (choix réel de l'utilisateur dans le wizard, voir solver.ts::rpcOverride). `courseIds` :
+  // COURSE_PLACEMENT seul, placement d'une sélection (le reste gelé), envoyé à l'aller et au retour,
+  // avec ses réglages (`selection` : arrêt « sans amélioration », gel souple).
+  async function runSolve(
+    kind: SolverKind, optimizeTarget?: 'TEACHER' | 'DIVISION', courseIds?: number[],
+    selection: { maxNoProgressSeconds?: number; softFreeze?: boolean } = {},
+  ): Promise<{ cancelled: boolean }> {
     refs.loading.value = true;
     void wakeLock.acquire();
-    try {
-      const { problem, result, cancelled } = await fetchAndSolve(kind, { optimizeTarget });
+    // Gel souple : passe stricte d'abord, passe souple ensuite seulement s'il reste des cours
+    // sélectionnés non placés — même enchaînement que le chemin serveur
+    // (course_placement_solver.py::build_course_placement_phases, PlacementScope).
+    const softFreeze = !!courseIds && !!selection.softFreeze;
+    refs.solverPipelineStep.value = 1;
+    refs.solverPipelineTotalSteps.value = softFreeze ? 2 : 1;
+    const solvePass = async (passSoftFreeze: boolean) => {
+      const { problem, result, cancelled } = await fetchAndSolve(kind, {
+        optimizeTarget, courseIds,
+        ...(courseIds ? { maxNoProgressSeconds: selection.maxNoProgressSeconds, softFreeze: passSoftFreeze } : {}),
+      });
+      const schedule = JSON.parse(result);
       // Toujours persisté, même annulé — "meilleur résultat conservé" (voir worker.js) : jamais
       // de travail silencieusement jeté.
-      await api.postSolverResult(kind, { schedule: JSON.parse(result), id_by_index: problem.id_by_index });
-      return { cancelled };
+      await api.postSolverResult(kind, {
+        schedule,
+        id_by_index: problem.id_by_index,
+        ...(courseIds ? { course_ids: courseIds, soft_freeze: passSoftFreeze } : {}),
+      });
+      return { schedule, cancelled };
+    };
+    startJob();
+    let outcome: SolverReport['outcome'] = 'failed';
+    try {
+      const first = await solvePass(false);
+      if (!softFreeze || first.cancelled || !selectionHasUnplaced(first.schedule, courseIds!)) {
+        outcome = first.cancelled ? 'stopped' : 'done';
+        return { cancelled: first.cancelled };
+      }
+      refs.solverPipelineStep.value = 2;
+      const second = await solvePass(true);
+      outcome = second.cancelled ? 'stopped' : 'done';
+      return { cancelled: second.cancelled };
     } finally {
+      finishJob(outcome);
       resetProgressRefs();
       void wakeLock.release();
     }
@@ -140,6 +238,8 @@ export function useClientSolve(refs: ProgressRefs) {
     refs.solverPipelineStep.value = 1;
     refs.solverPipelineTotalSteps.value = replaceRoomsWithGroups ? 2 : 1;
     void wakeLock.acquire();
+    startJob();
+    let outcome: SolverReport['outcome'] = 'failed';
     try {
       const phase1 = await fetchAndSolve('OPTIMIZE_COURSE_PLACEMENT', { maxComputeSeconds, maxNoProgressSeconds });
       const response1 = await api.postSolverResult('OPTIMIZE_COURSE_PLACEMENT', {
@@ -147,14 +247,17 @@ export function useClientSolve(refs: ProgressRefs) {
         replace_rooms_with_groups: !phase1.cancelled && replaceRoomsWithGroups,
       });
       if (phase1.cancelled || !response1.next) {
+        outcome = phase1.cancelled ? 'stopped' : 'done';
         return { cancelled: phase1.cancelled };
       }
 
       refs.solverPipelineStep.value = 2;
       const phase2 = await fetchAndSolve(response1.next.kind);
       await api.postSolverResult(response1.next.kind, { schedule: JSON.parse(phase2.result), id_by_index: phase2.problem.id_by_index });
+      outcome = phase2.cancelled ? 'stopped' : 'done';
       return { cancelled: phase2.cancelled };
     } finally {
+      finishJob(outcome);
       resetProgressRefs();
       void wakeLock.release();
     }

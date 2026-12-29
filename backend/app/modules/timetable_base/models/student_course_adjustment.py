@@ -15,11 +15,12 @@ import enum
 from datetime import date
 from typing import Optional
 
-from sqlalchemy import Date, Enum, ForeignKey, Integer, String
+from sqlalchemy import Date, Enum, ForeignKey, Integer
 from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from backend.app.core.i18n import _, N_
 from backend.app.core.models.base import Base, constrains, exposed
+from backend.app.core.richtext import RichText
 
 
 class StudentCourseAdjustmentMode(str, enum.Enum):
@@ -42,9 +43,11 @@ def is_active_on(begin: Optional[date], end: Optional[date], on_date: date) -> b
 
 class StudentCourseAdjustment(Base):
     __tablename__ = "student_course_adjustments"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : deux lignes d'un élève sur un même cours ne se recouvrent pas.
+    __copyable__ = False
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, index=True, info={"label": N_("Élève")})
+    student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, index=True, info={"label": N_("Élève"), "widget": "many2one_avatar"})
     course_id: Mapped[int] = mapped_column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=False, index=True, info={"label": N_("Cours")})
     mode: Mapped[StudentCourseAdjustmentMode] = mapped_column(
         Enum(StudentCourseAdjustmentMode, name="student_course_adjustment_mode_enum"), nullable=False,
@@ -66,7 +69,8 @@ class StudentCourseAdjustment(Base):
     )
     begin_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": N_("Date de début"), "help": N_("Vide : celle du projet. Obligatoire sans projet.")})
     end_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": N_("Date de fin"), "help": N_("Vide : celle du projet, ou sans fin.")})
-    comment: Mapped[Optional[str]] = mapped_column(String(255), nullable=True, info={"label": N_("Commentaire")})
+    # Texte mis en forme (RichText, migration 1.11.0 ; texte long depuis 1.10.0).
+    comment: Mapped[Optional[str]] = mapped_column(RichText, nullable=True, info={"label": N_("Commentaire")})
 
     student: Mapped["Student"] = relationship("Student", foreign_keys=[student_id])
     course: Mapped["Course"] = relationship("Course", foreign_keys=[course_id], back_populates="student_adjustments")
@@ -221,7 +225,7 @@ class StudentCourseAdjustment(Base):
     @constrains("course_id", "student_id", "mode", "begin_date", "end_date", "accompaniment_project_id")
     def _check_detached_conflicts(self, db: Session):
         """Un élève détaché ne peut pas être dans deux cours qui se chevauchent (ressource comme une
-        autre) : même contrôle qu'au placement d'un cours (Course._check_detached_student_conflicts),
+        autre) : même contrôle qu'au placement d'un cours (Course._collect_detached_student_conflicts),
         vu depuis la ligne qu'on ajoute ou modifie."""
         if self.mode != StudentCourseAdjustmentMode.DETACHED or self.course is None:
             return

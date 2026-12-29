@@ -33,6 +33,7 @@ use solverforge::prelude::*;
 use solverforge::SolverConfig;
 
 use crate::course_placement::constraints::define_constraints;
+use crate::course_placement::quality::QualityProfile;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 #[problem_fact]
@@ -75,6 +76,76 @@ pub struct ClassPartLink {
 pub struct Teacher {
     #[planning_id]
     pub id: usize,
+    // Demi-pension (spec.md BR-006) : fenêtres des services qui accueillent les enseignants,
+    // `(début, fin, masque des jours)` en minutes depuis minuit, `1 << jour` pour le jour (1 = lundi).
+    // Vide si aucun service ou si l'enseignant est dispensé — la règle est alors sans effet.
+    #[serde(default)]
+    pub half_board_windows: Vec<HalfBoardWindow>,
+    // Pas horaire de la grille : unité de la pénalité (1000 points par pas occupé).
+    #[serde(default)]
+    pub half_board_step_minutes: i64,
+}
+
+/// Fenêtre d'un service de demi-pension : `(début, fin, masque des jours)` — voir `Teacher`.
+pub type HalfBoardWindow = (i64, i64, i64);
+
+/// Sites distants (spec.md BR-007) : présence d'une ressource sur un site pendant un cours,
+/// `(clé de ressource, décalage, durée, site)` en minutes relatives au début du cours placé ;
+/// site `-1` : inconnu (interrompt l'enchaînement). Voir `sites_collection.py`.
+pub type SiteSegment = (usize, i64, i64, i64);
+
+/// Ligne de trajet entre deux sites, valable dans les deux sens : `(site a, site b, durée,
+/// changement permis aux seules pauses)` — le dernier champ propre au public de la ressource.
+pub type SiteTravel = (i64, i64, i64, bool);
+
+/// Sites distants (spec.md BR-007) : une ressource évaluée — un enseignant, un personnel, ou une
+/// unité de classe (la classe entière en mode « par classe », un profil d'élèves en mode « par
+/// élèves »). `id` est une clé propre aux sites, portée par les segments des cours
+/// (`Course::site_segments`). Porte les trajets vus par son public, les instants de pause, le pas
+/// horaire et ses maximums de changements (règle 2, lot 4). Jamais construit sans donnée de site.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[problem_fact]
+pub struct SiteResource {
+    #[planning_id]
+    pub id: usize,
+    pub travels: Vec<SiteTravel>,
+    pub pauses: Vec<i64>,
+    pub step_minutes: i64,
+    pub max_changes_per_day: Option<i64>,
+    pub max_changes_per_week: Option<i64>,
+}
+
+/// Demi-pension (spec.md BR-006) : un profil d'élèves d'une classe (la classe entière en mode
+/// « par classe », un groupe d'élèves qui suivent les mêmes cours en mode « par élèves »), avec
+/// les fenêtres des services qui accueillent les classes. Les cours qui le concernent portent son
+/// id (`Course::half_board_profile_ids`). Construit par `impl From<ScheduleInput>` à partir de
+/// `HalfBoardInput` ; jamais construit sans service.
+/// Demi-pension, règle 2 et équilibrage (spec.md BR-006) : un jour de la semaine, ses services pour
+/// les classes `(début, fin, capacité)` (capacité `-1` = illimitée) et les places des profils ce
+/// jour-là `(profil, places)`. Les contraintes `half_board_capacity` et `half_board_balance`
+/// regroupent les cours placés par jour ; `balance` = paramètre « équilibrer automatiquement ».
+#[derive(serde::Serialize, serde::Deserialize)]
+#[problem_fact]
+pub struct HalfBoardDay {
+    #[planning_id]
+    pub id: usize,
+    pub day: i64,
+    pub windows: Vec<(i64, i64, i64)>,
+    pub seats: Vec<(usize, i64)>,
+    #[serde(default)]
+    pub balance: bool,
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+#[problem_fact]
+pub struct HalfBoardProfile {
+    #[planning_id]
+    pub id: usize,
+    pub division_id: usize,
+    pub half_board_windows: Vec<HalfBoardWindow>,
+    pub half_board_step_minutes: i64,
+    // Places occupées chaque jour (indice = jour, 1 à 7 ; 0 inutilisé) — règle 2, capacité.
+    pub seats_by_day: Vec<i64>,
 }
 
 /// Miroir PARTIEL de la vraie `PlanningResourceConstraint` côté Python — `max_hours_per_day/am/pm`
@@ -187,6 +258,10 @@ pub struct Division {
     pub max_pedagogic_weight_per_day_x10: Option<i64>,
     pub max_pedagogic_weight_per_morning_x10: Option<i64>,
     pub max_pedagogic_weight_per_afternoon_x10: Option<i64>,
+    // Demi-pension : fenêtres des services qui accueillent les classes, pour déduire le repas du
+    // trou de la journée (BR-003) — vide si la classe est dispensée ou sans service.
+    #[serde(default)]
+    pub half_board_windows: Vec<HalfBoardWindow>,
 }
 
 /// Miroir de la vraie `PlanningCourseToCourseConstraint` côté Python — nécessaire pour toute la
@@ -290,6 +365,14 @@ pub struct Course {
     // Élèves détachés du cours et de ses enfants : une ressource comme une autre, voir
     // `constraints.rs::detached_student_conflict`.
     pub detached_students: Vec<DetachedStudent>,
+    // Demi-pension (BR-006) : profils (`HalfBoardProfile::id`) que ce cours concerne — renseigné
+    // par `impl From<ScheduleInput>` à partir des profils, vide sans demi-pension.
+    #[serde(default)]
+    pub half_board_profile_ids: Vec<usize>,
+    // Sites distants (BR-007) : présences des ressources du cours sur un site — renseigné par
+    // `impl From<ScheduleInput>` à partir de `SitesInput`, vide sans donnée de site.
+    #[serde(default)]
+    pub site_segments: Vec<SiteSegment>,
     pub division_ids: Vec<usize>,
     // Champ DISTINCT de `division_ids` ci-dessus (comme `all_division_ids`/`divisions` le sont
     // déjà côté Python — deux champs séparés sur `PlanningCourse`, pas un raccourci de portage) :
@@ -314,6 +397,13 @@ pub struct Course {
     // raisonnement que `Preference::timeslot_idx` (voir plus haut) : le mapping id BDD -> index
     // reste un détail du futur `build_problem` réel (§2.1.b, pas encore écrit).
     pub original_timeslot_idx: Option<usize>,
+    // Gel souple (placement d'une sélection, `course_placement_common.py::PlacementScope.
+    // soft_freeze`) : un cours hors sélection, non épinglé, qui coûte `SOFT_FREEZE_MOVE_PENALTY`
+    // s'il quitte son créneau ou sa semaine d'origine (`frozen_course_moved`, constraints.rs).
+    // `original_week_type_choice_idx` : la semaine de départ, figée à la conversion depuis
+    // l'entrée (`impl From<CourseInput> for Course`), jamais fournie par l'appelant.
+    pub move_penalized: bool,
+    pub original_week_type_choice_idx: Option<usize>,
     // Verrouillage (plan_migration_multi_solver.md, annexe) — `#[planning_pin]` EST un mécanisme
     // natif de `solverforge`, exactement l'équivalent du `@PlanningPin` de Timefold : un champ
     // ainsi marqué gèle TOUTES les variables de planification de l'entité (ici `timeslot_idx` ET
@@ -399,8 +489,33 @@ pub struct Schedule {
     #[problem_fact_collection]
     pub group_demands: Vec<GroupDemand>,
 
+    #[problem_fact_collection]
+    #[serde(default)]
+    pub half_board_profiles: Vec<HalfBoardProfile>,
+
+    // Sites distants (BR-007) : ressources évaluées, vide sans donnée de site (règles sans effet).
+    #[problem_fact_collection]
+    #[serde(default)]
+    pub site_resources: Vec<SiteResource>,
+
     #[planning_entity_collection]
     pub courses: Vec<Course>,
+
+    // Demi-pension : pas horaire de la grille, unité de la pénalité « aucun service libre »
+    // (1000 points par pas occupé) — sans effet sans profil.
+    #[serde(default)]
+    pub half_board_step_minutes: i64,
+
+    // Demi-pension, règle 2 (capacité) : un fait par jour qui a un service pour les classes, quand
+    // au moins un service a une capacité. Vide sinon : la règle est alors sans effet.
+    #[problem_fact_collection]
+    #[serde(default)]
+    pub half_board_days: Vec<HalfBoardDay>,
+
+    /// Profils d'élèves, pour les trous moyens par élève du suivi d'un calcul (architecture.md
+    /// § 26.N) : une mesure, jamais une contrainte — vide, le score n'en dépend pas.
+    #[serde(default)]
+    pub quality_profiles: Vec<QualityProfile>,
 
     // Les 3 champs de `engine_protocol.TerminationPolicy` (Python), MÉCANIQUEMENT recopiés sur la
     // solution par le binding PyO3 (`klepsydrix_solver_py/src/course_placement.rs`) — zéro rapport
@@ -415,6 +530,40 @@ pub struct Schedule {
     #[planning_score]
     pub score: Option<HardMediumSoftScore>,
 }
+
+/// Recherche locale de COURSE_PLACEMENT (architecture.md § 26.M) : acceptation tardive (400), comme
+/// le réglage par défaut de Timefold, chaque pas retenant le meilleur de 4 coups acceptés, et trois
+/// sortes de coups — déplacer un cours, échanger les créneaux de deux cours, changer la semaine
+/// d'un cours de quinzaine. **Pas** la recherche locale par défaut de SolverForge (recuit simulé,
+/// échanges de semaine, toutes les familles) : mesurée le 2026-12-28, elle n'améliorait RIEN
+/// (0 / -2486 sur 126 cours placés) — elle passait ses pas en coups de semaine sans effet, acceptés
+/// comme neutres. « Meilleur de 4 » plutôt que le premier coup accepté : sinon des changements de
+/// semaine neutres (cours de quinzaine pas encore placé) occupent tous les pas et le coup qui place
+/// le cours n'est jamais retenu ; plutôt qu'un balayage complet du voisinage à chaque pas, 4 fois
+/// moins de pas sur un grand problème (mesures, § 26.M).
+/// En TOML (format `SolverConfig::from_toml_str` du crate) pour rester lisible ; la terminaison de
+/// la phase est ajoutée ensuite, selon `unimproved_spent_limit_seconds`.
+const COURSE_PLACEMENT_LOCAL_SEARCH_TOML: &str = r#"
+[[phases]]
+type = "local_search"
+[phases.acceptor]
+type = "late_acceptance"
+late_acceptance_size = 400
+[phases.forager]
+type = "accepted_count"
+limit = 4
+[phases.move_selector]
+type = "union_move_selector"
+[[phases.move_selector.selectors]]
+type = "change_move_selector"
+variable_name = "timeslot_idx"
+[[phases.move_selector.selectors]]
+type = "swap_move_selector"
+variable_name = "timeslot_idx"
+[[phases.move_selector.selectors]]
+type = "change_move_selector"
+variable_name = "week_type_choice_idx"
+"#;
 
 /// Traduit les 3 champs ci-dessus en `TerminationConfig` — attribut `config` de `#[planning_
 /// solution]`, résolu par le crate EXACTEMENT comme `constraints = "define_constraints"`
@@ -443,10 +592,11 @@ pub struct Schedule {
 ///
 /// Correctif : reproduire fidèlement les DEUX étapes séparées, chacune explicitement CIBLÉE sur
 /// sa variable (`ConstructionHeuristicConfig.target`, exactement ce que fait
-/// `stages.rs::scalar_first_fit_config` en interne — `construction_heuristic_type: FirstFit` est
-/// déjà la valeur par défaut, `ConstructionHeuristicType::default()`), dans le MÊME ordre
-/// (`timeslot_idx` avant `week_type_choice_idx`), puis une phase de recherche locale explicite
-/// portant la limite `unimproved_seconds_spent_limit` — même motif que CLASSROOM_ASSIGNMENT.
+/// `stages.rs::scalar_first_fit_config` en interne), dans le MÊME ordre (`timeslot_idx` avant
+/// `week_type_choice_idx`), puis une phase de recherche locale explicite
+/// (`COURSE_PLACEMENT_LOCAL_SEARCH_TOML`). Depuis le 2026-12-28, les deux étapes sont en
+/// `CheapestInsertion` (et non plus `FirstFit`, la valeur par défaut) et la recherche locale est
+/// toujours explicite, avec ou sans arrêt « sans amélioration » (architecture.md § 26.K et § 26.M).
 /// `entity_class: None` (plutôt que `Some("Course")`) : suffisant et plus sûr, `variable_name`
 /// seul désambiguïse déjà (aucune autre entité du modèle ne déclare `timeslot_idx`/
 /// `week_type_choice_idx`), sans dépendre du format exact que la macro `#[planning_entity]` donne
@@ -463,28 +613,45 @@ pub fn course_placement_solver_config(solution: &Schedule, mut config: SolverCon
             .then(|| format!("0hard/{}medium/{}soft", i64::MIN, i64::MIN)),
         ..Default::default()
     });
-    if let Some(unimproved_seconds) = solution.unimproved_spent_limit_seconds {
-        let staged_scalar = |variable_name: &str| solverforge::config::ConstructionHeuristicConfig {
-            target: solverforge::config::VariableTargetConfig {
-                entity_class: None,
-                variable_name: Some(variable_name.to_string()),
-            },
-            ..Default::default()
-        };
-        config.phases = vec![
-            solverforge::config::PhaseConfig::ConstructionHeuristic(staged_scalar("timeslot_idx")),
-            solverforge::config::PhaseConfig::ConstructionHeuristic(staged_scalar(
-                "week_type_choice_idx",
-            )),
-            solverforge::config::PhaseConfig::LocalSearch(solverforge::config::LocalSearchConfig {
-                termination: Some(solverforge::config::TerminationConfig {
-                    unimproved_seconds_spent_limit: Some(unimproved_seconds),
-                    ..Default::default()
-                }),
+    // `CheapestInsertion` (meilleur créneau de chaque cours), pas `FirstFit` (premier créneau
+    // meilleur que « non placé », sans regarder les trous) : même méthode que la construction de
+    // Timefold, dont elle reproduit le score au point près sur les jeux de mesure, 30 à 70 fois
+    // plus vite ; la première solution faisable du « Placement automatique » a trois fois moins de
+    // trous, pour 1 à 3 s de construction au lieu de 0,5 à 1 s (architecture.md § 26.K, 2026-12-28).
+    let staged_scalar = |variable_name: &str| solverforge::config::ConstructionHeuristicConfig {
+        construction_heuristic_type: solverforge::config::ConstructionHeuristicType::CheapestInsertion,
+        target: solverforge::config::VariableTargetConfig {
+            entity_class: None,
+            variable_name: Some(variable_name.to_string()),
+        },
+        ..Default::default()
+    };
+    // Toujours des phases explicites (avant le 2026-12-28 : seulement avec un arrêt « sans
+    // amélioration », le reste du temps le profil par défaut du crate, dont la recherche locale
+    // ne progressait pas — voir `COURSE_PLACEMENT_LOCAL_SEARCH_TOML`).
+    let mut local_search = SolverConfig::from_toml_str(COURSE_PLACEMENT_LOCAL_SEARCH_TOML)
+        .expect("COURSE_PLACEMENT_LOCAL_SEARCH_TOML est une constante valide")
+        .phases;
+    if let Some(solverforge::config::PhaseConfig::LocalSearch(phase)) = local_search.first_mut() {
+        if let Some(unimproved_seconds) = solution.unimproved_spent_limit_seconds {
+            phase.termination = Some(solverforge::config::TerminationConfig {
+                unimproved_seconds_spent_limit: Some(unimproved_seconds),
                 ..Default::default()
-            }),
-        ];
+            });
+        }
+        // Passe souple du gel (des cours portent `move_penalized`) : placer la sélection exige
+        // souvent d'abord un pas qui DÉGRADE le score (déplacer un cours gelé, pénalité medium),
+        // que l'acceptation tardive refuse sur un palier ; le recuit simulé (acceptation par
+        // défaut du crate) l'accepte. Mesuré : 5 réussites sur 5 contre 0 (test_placement_scope.py).
+        if solution.courses.iter().any(|course| course.move_penalized) {
+            phase.acceptor = None;
+        }
     }
+    config.phases = vec![
+        solverforge::config::PhaseConfig::ConstructionHeuristic(staged_scalar("timeslot_idx")),
+        solverforge::config::PhaseConfig::ConstructionHeuristic(staged_scalar("week_type_choice_idx")),
+    ];
+    config.phases.extend(local_search);
     config
 }
 
@@ -682,6 +849,7 @@ impl From<DivisionInput> for Division {
             max_pedagogic_weight_per_day_x10: d.max_pedagogic_weight_per_day.map(|w| (w * 10.0).round() as i64),
             max_pedagogic_weight_per_morning_x10: d.max_pedagogic_weight_per_morning.map(|w| (w * 10.0).round() as i64),
             max_pedagogic_weight_per_afternoon_x10: d.max_pedagogic_weight_per_afternoon.map(|w| (w * 10.0).round() as i64),
+            half_board_windows: Vec::new(),
         }
     }
 }
@@ -735,6 +903,9 @@ pub struct CourseInput {
     pub forbid_break_overlap: bool,
     pub original_timeslot_idx: Option<usize>,
     pub is_pinned: bool,
+    // Absent d'un ancien bundle JSON : pas de gel souple.
+    #[serde(default)]
+    pub move_penalized: bool,
     pub timeslot_idx: Option<usize>,
     pub pedagogic_weight_total: f64,
 }
@@ -744,8 +915,20 @@ impl From<CourseInput> for Course {
         // Voir `Course::week_type_range`/`week_type_choices` plus haut — même calcul qu'`impl
         // From<PyCourse> for Course` (klepsydrix_solver_py), à dessein : c'est la MÊME règle,
         // juste appliquée à une entrée JSON plutôt qu'à un objet Python.
-        let week_type_choices: Vec<usize> = (0..c.week_type_range.len()).collect();
-        let week_type_choice_idx = c.week_type.as_ref().and_then(|wt| c.week_type_range.iter().position(|r| r == wt));
+        // Un cours à semaine unique (« W », ou « A »/« B » imposée) n'a AUCUN choix à faire : plage
+        // vide et variable laissée à `None`, que `week_type()` résout déjà en `week_type_range[0]`.
+        // Sans cela, la recherche locale lui proposait « W » ↔ « non choisi » (la variable admet
+        // `None`), deux états de même score qu'elle acceptait comme pas neutres, sans fin — elle
+        // n'améliorait plus rien (architecture.md § 26.M). Seuls les cours de quinzaine gardent un
+        // choix.
+        let has_week_choice = c.week_type_range.len() > 1;
+        let week_type_choices: Vec<usize> =
+            if has_week_choice { (0..c.week_type_range.len()).collect() } else { Vec::new() };
+        let week_type_choice_idx = if has_week_choice {
+            c.week_type.as_ref().and_then(|wt| c.week_type_range.iter().position(|r| r == wt))
+        } else {
+            None
+        };
         Course {
             id: c.id,
             parent_id: c.parent_id,
@@ -764,10 +947,14 @@ impl From<CourseInput> for Course {
             is_full_class: c.is_full_class,
             forbid_break_overlap: c.forbid_break_overlap,
             original_timeslot_idx: c.original_timeslot_idx,
+            move_penalized: c.move_penalized,
+            original_week_type_choice_idx: week_type_choice_idx,
             is_pinned: c.is_pinned,
             timeslot_idx: c.timeslot_idx,
             pedagogic_weight_total_x10: (c.pedagogic_weight_total * 10.0).round() as i64,
             week_type_choice_idx,
+            half_board_profile_ids: Vec::new(),
+            site_segments: Vec::new(),
         }
     }
 }
@@ -791,24 +978,206 @@ pub struct ScheduleInput {
     pub spent_limit_seconds: u64,
     pub best_score_feasible: bool,
     pub unimproved_spent_limit_seconds: Option<u64>,
+    // Absent d'un ancien bundle JSON, ou sans service : demi-pension sans effet.
+    #[serde(default)]
+    pub half_board: Option<HalfBoardInput>,
+    // Sites distants (BR-007) : absent, ou sans donnée de site, règles sans effet.
+    #[serde(default)]
+    pub sites: Option<SitesInput>,
+    // Profils d'élèves du suivi d'un calcul (§ 26.N) : absent, pas de trous par élève.
+    #[serde(default)]
+    pub quality_profiles: Vec<QualityProfile>,
+}
+
+/// Ligne de trajet telle que l'envoie la collecte (`sites_collection.py`).
+#[derive(serde::Deserialize, Clone)]
+pub struct SiteTravelInput {
+    pub site_a_id: i64,
+    pub site_b_id: i64,
+    pub duration_minutes: i64,
+    pub teacher_breaks_only: bool,
+    pub division_breaks_only: bool,
+}
+
+/// Ressource évaluée : `audience` « teacher » (enseignants et personnels) ou « division » (unités
+/// de classe), qui choisit les moments de changement des trajets.
+#[derive(serde::Deserialize, Clone)]
+pub struct SiteResourceInput {
+    pub id: usize,
+    pub audience: String,
+    pub max_changes_per_day: Option<i64>,
+    pub max_changes_per_week: Option<i64>,
+}
+
+/// Segment tel que l'envoie la collecte : le cours de premier niveau, la clé de ressource, le
+/// décalage et la durée relatifs au début du cours, le site (`None` : inconnu).
+#[derive(serde::Deserialize, Clone)]
+pub struct SiteSegmentInput {
+    pub course_id: usize,
+    pub resource_id: usize,
+    pub offset_minutes: i64,
+    pub duration_minutes: i64,
+    pub site_id: Option<i64>,
+}
+
+/// Données de sites d'un problème (spec.md BR-007), converties en faits `SiteResource` et en
+/// segments sur les cours par `impl From<ScheduleInput> for Schedule`.
+#[derive(serde::Deserialize, Clone, Default)]
+pub struct SitesInput {
+    pub step_minutes: i64,
+    pub pause_minutes: Vec<i64>,
+    pub travels: Vec<SiteTravelInput>,
+    pub resources: Vec<SiteResourceInput>,
+    pub segments: Vec<SiteSegmentInput>,
+}
+
+/// Service de demi-pension tel que l'envoie la collecte (`half_board_collection.py`).
+#[derive(serde::Deserialize, Clone)]
+pub struct HalfBoardServiceInput {
+    pub start_minutes: i64,
+    pub end_minutes: i64,
+    pub days: Vec<i64>,
+    pub for_divisions: bool,
+    pub for_teachers: bool,
+    pub capacity: Option<i64>,
+}
+
+/// Profil d'élèves tel que l'envoie la collecte : sa classe, ses places par jour (indices 0 à 7)
+/// et les cours de premier niveau qui le concernent.
+#[derive(serde::Deserialize, Clone)]
+pub struct HalfBoardProfileInput {
+    pub id: usize,
+    pub division_id: usize,
+    pub seats_by_day: Vec<i64>,
+    pub course_ids: Vec<usize>,
+}
+
+/// Données de demi-pension d'un problème (spec.md BR-006) — converties en fenêtres sur les
+/// enseignants, les classes et les profils par `impl From<ScheduleInput> for Schedule`.
+#[derive(serde::Deserialize, Clone, Default)]
+pub struct HalfBoardInput {
+    pub step_minutes: i64,
+    pub services: Vec<HalfBoardServiceInput>,
+    pub profiles: Vec<HalfBoardProfileInput>,
+    pub exempt_teacher_ids: Vec<usize>,
+    pub exempt_division_ids: Vec<usize>,
+    /// Paramètre HALF_BOARD_BALANCE : répartir les élèves également entre les services du jour.
+    #[serde(default)]
+    pub balance: bool,
+}
+
+
+fn half_board_windows(services: &[HalfBoardServiceInput], for_teachers: bool) -> Vec<HalfBoardWindow> {
+    services
+        .iter()
+        .filter(|s| if for_teachers { s.for_teachers } else { s.for_divisions })
+        .map(|s| (s.start_minutes, s.end_minutes, s.days.iter().fold(0i64, |mask, d| mask | (1i64 << d))))
+        .collect()
 }
 
 impl From<ScheduleInput> for Schedule {
     fn from(input: ScheduleInput) -> Self {
+        let half_board = input.half_board.unwrap_or_default();
+        let teacher_windows = half_board_windows(&half_board.services, true);
+        let division_windows = half_board_windows(&half_board.services, false);
+        let mut courses: Vec<Course> = input.courses.into_iter().map(Course::from).collect();
+        let sites = input.sites.unwrap_or_default();
+        for segment in &sites.segments {
+            if let Some(course) = courses.iter_mut().find(|c| c.id == segment.course_id) {
+                course.site_segments.push((segment.resource_id, segment.offset_minutes, segment.duration_minutes, segment.site_id.unwrap_or(-1)));
+            }
+        }
+        let site_resources: Vec<SiteResource> = sites
+            .resources
+            .iter()
+            .map(|r| SiteResource {
+                id: r.id,
+                travels: sites
+                    .travels
+                    .iter()
+                    .map(|t| (t.site_a_id, t.site_b_id, t.duration_minutes, if r.audience == "division" { t.division_breaks_only } else { t.teacher_breaks_only }))
+                    .collect(),
+                pauses: sites.pause_minutes.clone(),
+                step_minutes: sites.step_minutes,
+                max_changes_per_day: r.max_changes_per_day,
+                max_changes_per_week: r.max_changes_per_week,
+            })
+            .collect();
+        for profile in &half_board.profiles {
+            for course in courses.iter_mut().filter(|c| profile.course_ids.contains(&c.id)) {
+                course.half_board_profile_ids.push(profile.id);
+            }
+        }
+        let half_board_profiles = half_board
+            .profiles
+            .iter()
+            .map(|p| HalfBoardProfile {
+                id: p.id,
+                division_id: p.division_id,
+                half_board_windows: division_windows.clone(),
+                half_board_step_minutes: half_board.step_minutes,
+                seats_by_day: p.seats_by_day.clone(),
+            })
+            .collect();
+        // Règle 2 et équilibrage : sans capacité renseignée ni équilibrage, aucun jour n'est produit
+        // (règles sans effet).
+        let mut half_board_days = Vec::new();
+        if half_board.balance || half_board.services.iter().any(|s| s.for_divisions && s.capacity.is_some()) {
+            for day in 1..=7i64 {
+                let windows: Vec<(i64, i64, i64)> = half_board
+                    .services
+                    .iter()
+                    .filter(|s| s.for_divisions && s.days.contains(&day))
+                    .map(|s| (s.start_minutes, s.end_minutes, s.capacity.unwrap_or(-1)))
+                    .collect();
+                let seats: Vec<(usize, i64)> = half_board
+                    .profiles
+                    .iter()
+                    .map(|p| (p.id, p.seats_by_day.get(day as usize).copied().unwrap_or(0)))
+                    .filter(|(_, n)| *n > 0)
+                    .collect();
+                if !windows.is_empty() && !seats.is_empty() {
+                    half_board_days.push(HalfBoardDay { id: day as usize, day, windows, seats, balance: half_board.balance });
+                }
+            }
+        }
         Schedule {
             timeslots: input.timeslots.into_iter().map(Timeslot::from).collect(),
             preferences: input.preferences.into_iter().map(Preference::from).collect(),
             class_part_links: input.class_part_links.into_iter().map(ClassPartLink::from).collect(),
-            teachers: input.teacher_ids.into_iter().map(|id| Teacher { id }).collect(),
+            teachers: input
+                .teacher_ids
+                .into_iter()
+                .map(|id| Teacher {
+                    id,
+                    half_board_windows: if half_board.exempt_teacher_ids.contains(&id) { Vec::new() } else { teacher_windows.clone() },
+                    half_board_step_minutes: half_board.step_minutes,
+                })
+                .collect(),
             resource_constraints: input.resource_constraints.into_iter().map(ResourceConstraint::from).collect(),
-            divisions: input.divisions.into_iter().map(Division::from).collect(),
+            divisions: input
+                .divisions
+                .into_iter()
+                .map(Division::from)
+                .map(|mut d| {
+                    if !half_board.exempt_division_ids.contains(&d.id) {
+                        d.half_board_windows = division_windows.clone();
+                    }
+                    d
+                })
+                .collect(),
             course_to_course_constraints: input
                 .course_to_course_constraints
                 .into_iter()
                 .map(CourseToCourseConstraint::from)
                 .collect(),
             group_demands: input.group_demands.into_iter().map(GroupDemand::from).collect(),
-            courses: input.courses.into_iter().map(Course::from).collect(),
+            half_board_profiles,
+            site_resources,
+            courses,
+            half_board_step_minutes: half_board.step_minutes,
+            half_board_days,
+            quality_profiles: input.quality_profiles,
             spent_limit_seconds: input.spent_limit_seconds,
             best_score_feasible: input.best_score_feasible,
             unimproved_spent_limit_seconds: input.unimproved_spent_limit_seconds,

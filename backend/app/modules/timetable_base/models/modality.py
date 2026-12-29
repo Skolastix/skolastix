@@ -1,7 +1,7 @@
 from typing import Optional
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy import Integer, String, Boolean, false as sa_false
-from backend.app.core.models.base import Base
+from backend.app.core.models.base import Base, mark_as_copy
 from backend.app.core.i18n import N_
 
 
@@ -20,7 +20,7 @@ class Modality(Base):
     __tablename__ = "modalities"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    code: Mapped[str] = mapped_column(String(4), unique=True, index=True, nullable=False, info={"label": N_("Code"), "placeholder": N_("ex: CG")})
+    code: Mapped[str] = mapped_column(String(4), unique=True, index=True, nullable=False, info={"copy": mark_as_copy, "label": N_("Code"), "placeholder": N_("ex: CG")})
     name: Mapped[str] = mapped_column(String(30), nullable=False, info={"label": N_("Libellé court"), "placeholder": N_("ex: COURS")})
     long_name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Libellé long"), "placeholder": N_("ex: COURS GENERAL")})
     # is_sts_compliant (conformité à la nomenclature STS-web, et sa protection) : ajouté par le

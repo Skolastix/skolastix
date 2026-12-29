@@ -121,10 +121,11 @@ multi-base appellera cette même fonction avec le slug de base résolu par requ�
 logique de construction d'URL.
 
 **Portabilité du code** (au-delà du simple choix d'URL) :
-- `CRUDMixin.read()` (`base.py`) applique désormais un tri explicite par défaut (`order_by(cls.id)`,
-  surchargeable par modèle via `__default_order__`) : sans lui, l'ordre de retour "semblait" suivre
+- `CRUDMixin.read()` (`base.py`) applique toujours un tri explicite (l'ordre du modèle,
+  `__default_order__`, à défaut l'id — voir § 15.AQ) : sans lui, l'ordre de retour "semblait" suivre
   l'ordre d'insertion sur SQLite, un hasard d'implémentation non garanti par le SGBD — et
-  effectivement non respecté par PostgreSQL.
+  effectivement non respecté par PostgreSQL. Le texte s'y trie avec une collation explicite
+  (`und-x-icu`), déclarée aussi sous SQLite, pour un même ordre sur les deux moteurs.
 - Les colonnes `String(n)` sont ignorées en longueur par SQLite mais réellement appliquées par
   PostgreSQL (`StringDataRightTruncation`) — piège rencontré et corrigé dans plusieurs jeux de
   données de test (`backend/tests/`) qui dépassaient silencieusement la longueur déclarée.
@@ -327,6 +328,9 @@ L'attribut de classe `__actions__` définit la liste des actions disponibles pou
 **Types d'actions supportées**
 - **Type `api`** : Déclenche un appel RPC asynchrone vers une méthode backend d'instance via l'endpoint générique `POST /api/generic/.../call/{id}`. C'est idéal pour un bouton d'action simple ("Valider", "Générer", etc.).
 - **Type `wizard`** : Ouvre une modale contenant soit un composant Vue.js bespoke (déclaré via `component`, échappatoire pour un besoin qui ne rentrerait pas dans le moule générique), soit — cas par défaut quand `component` est absent — `GenericWizard.vue`, piloté par une liste `steps` déclarée sur l'action elle-même. Voir section 15.M pour le détail du mécanisme `steps`.
+- **Type `bulk_api`** : appelle une méthode de classe sur la sélection d'une liste ou d'un pivot, avec le paramètre `ids` (section 15.L, § 15.AK).
+- **Type `bulk_wizard`** : ouvre, depuis le menu « Actions » d'une liste, l'assistant d'une **autre** ressource en lui transmettant la sélection — l'équivalent des `active_ids` d'Odoo. Voir § 15.AK.
+- **Type `report`** : imprime la sélection ou l'enregistrement affiché (section 22.D).
 
 **Affichage dynamique (Condition)**
 La clé `condition` accepte une expression JavaScript brute. Le frontend l'évalue dynamiquement à chaque rendu (via une sandbox basique) en lui passant l'état actuel du `record`. Cela permet d'afficher ou de cacher instantanément un bouton selon les valeurs du formulaire (ex: afficher le bouton uniquement si le cours est composé et non placé).
@@ -343,40 +347,26 @@ Certains comportements purement visuels (comme griser un champ, rendre sa saisie
 - Exemple masquage : `"invisibleExpr": "model.scope !== 'CUSTOM_HALF_DAYS'"`
 - Ces expressions sont évaluées de manière sécurisée côté frontend (via `new Function()`) à chaque cycle de rendu pour ajuster l'état visuel et les règles de validation du formulaire en temps réel.
 
-**4. Composants Widgets Spécifiques (ex: `many2many_ordered_list`)**
+**4. Composants Widgets Spécifiques (ex: `many2many`)**
 L'interface `GenericForm.vue` prend en charge l'attribut optionnel `widget` (et `widgetParams`) dans `ui.json` ou dans les informations du modèle.
-- **Widget `many2many_ordered_list`** : Conçu spécifiquement pour les champs "Many-to-Many". Ce widget remplace le champ multi-sélection classique par une mini-vue liste. 
+- **Widget `many2many`** (`Many2ManyOrderedList.vue` ; nommé `many2many_ordered_list` jusqu'au 2026-12-28) : Conçu spécifiquement pour les champs "Many-to-Many". Ce widget remplace le champ multi-sélection classique par une mini-vue liste. 
   - Il permet de visualiser plusieurs colonnes d'informations en interrogeant la propriété `rawData` injectée côté frontend.
   - Les colonnes FK (ex. `subject_id`, `teacher_ids`) affichent un libellé seulement si leur ressource est connue : déclarer `"resource": "subjects"` sur la colonne fait charger ses options par le widget lui-même. Sans cela, il ne trouve le libellé que si cette ressource est déjà dans le cache du formulaire actif, sinon il affiche l'identifiant brut.
   - **Liste en consultation dont l'édition se fait ailleurs** (`widgetParams.openScreen`, id d'une feuille de menu) : chaque ligne ouvre cet écran sur son enregistrement (son id en paramètre), et un lien « Ouvrir dans son écran » ouvre l'écran tel quel, sans liste d'ids (`services/screens.ts` : `screenById`, `screenUrl`, puis `getAppHost().navigate`, comme les tuiles du tableau de bord ; sans effet si l'écran n'est pas accessible). Ex. l'onglet « Contraintes » de la fiche Matière, qui liste `Subject.subject_constraint_ids` — champ **calculé** (`@exposed` avec `"resource"` et `"type": "multiselect"`, voir `Alternation.week_calendar_ids`) des contraintes 2 à 2 où la matière figure en A ou en B — et renvoie à l'écran « Contraintes 2 à 2 ».
   - Une colonne peut déclarer `emptyText`, affiché quand sa valeur est vide parce que le vide a un sens (ex. « Toutes » pour une contrainte sans classe désignée) ; un booléen s'affiche « Oui »/« Non » ; un champ à liste de choix (`options` dans le schéma publié du modèle cible, ex. le `type` d'une contrainte entre cours) affiche le libellé du choix, pas sa valeur technique.
   - En lecture seule (`"readOnly": true`), le widget n'affiche aucun contrôle (ni ajout, ni retrait ✕, ni flèches) : c'est une simple table de consultation. Pour lui donner toute la largeur sans étiquette à gauche, déclarer `"overrideLabel": null` (un libellé nul masque l'étiquette et le widget récupère sa colonne).
-  - Il peut inclure des contrôles pour **ordonner** les éléments de l'association : les flèches ▲▼ ne s'affichent que si `widgetParams.orderColumn` nomme la colonne qui porte l'ordre (et jamais en lecture seule). Sans elle, réordonner ne changerait que l'affichage local et serait perdu à l'enregistrement — d'où leur absence par défaut. Les modifications d'ordre modifient l'ordre du tableau envoyé au backend.
-  - Côté backend, grâce à la généricité du `CRUDMixin`, il suffit d'ajouter `"ordered_by": "sequence_order"` dans le dictionnaire `info` du modèle Python pour que ce nouvel ordre soit sauvegardé silencieusement dans la table d'association `secondary`. Les deux réglages vont ensemble : `ordered_by` (modèle) enregistre l'ordre, `orderColumn` (vue) l'expose (ex. `CourseToCourseConstraint.courses`).
+  - Il peut inclure une **poignée** pour ordonner les éléments de l'association : elle ne s'affiche que si une colonne déclare `"widget": "handle"` en nommant (`key`) la colonne de la table d'association qui porte l'ordre (et jamais en lecture seule) ; son `invisibleExpr` (expression sur la fiche, `model`) la masque quand l'ordre ne compte pas (cours d'une contrainte : seulement pour « Imposer un ordre »). Sans elle, réordonner ne changerait que l'affichage local et serait perdu à l'enregistrement — d'où leur absence par défaut. Les modifications d'ordre modifient l'ordre du tableau envoyé au backend.
+  - Côté backend, grâce à la généricité du `CRUDMixin`, il suffit d'ajouter `"ordered_by": "sequence_order"` dans le dictionnaire `info` du modèle Python pour que ce nouvel ordre soit sauvegardé silencieusement dans la table d'association `secondary`. Les deux réglages vont ensemble : `ordered_by` (modèle) enregistre l'ordre, la colonne `handle` (vue) l'expose (ex. `CourseToCourseConstraint.courses`).
 
-- **Mode association (`widgetParams.pickResource`)** : Extension du même widget pour les relations One-to-Many pointant vers un **objet de liaison possédé** (ex: `MefDivision`, qui porte ses propres attributs comme `forecast_student_count`), par opposition à une vraie relation `secondary=` où l'on rattache des lignes déjà existantes. Contrairement au mode standard, il n'existe ici aucune ligne "libre" à sélectionner : chaque ligne appartient dès sa création à l'enregistrement parent.
-  - Déclenché dès que `widgetParams.pickResource` est renseigné (ex: `"mefs"`) : le sélecteur "Ajouter" interroge alors ce `pickResource` (au lieu des options de la relation elle-même) et exclut les éléments déjà liés.
-  - `widgetParams.parentField` / `widgetParams.pickField` indiquent respectivement la clé étrangère vers le parent (ex: `division_id`) et vers l'élément choisi (ex: `mef_id`) à envoyer lors de la création.
-  - **Ajouter** déclenche un `POST` direct sur la ressource de la relation (ex: `/api/generic/mef_divisions`), créant immédiatement une nouvelle ligne — pas un simple ajout dans le tableau en attente de l'enregistrement du formulaire parent.
-  - **Retirer** déclenche un `DELETE` immédiat de la ligne (et non un simple détachement), car la ligne n'a pas d'existence en dehors de cette association.
-  - Une colonne peut être marquée `"editable": true` : elle se rend alors comme un champ `<input>` et déclenche un `PATCH` direct sur la ligne au changement (ex: la saisie de l'effectif prévu), indépendamment du bouton "Enregistrer" du formulaire parent.
-  - **Invalidation du cache FK après écriture directe** : puisque `Ajouter`/`Retirer`/l'édition de colonne écrivent directement sur `field.resource` (ex: `mef_services`) en dehors du cycle de soumission du formulaire parent, ce dernier n'invalide jamais ce cache (il n'invalide que sa propre ressource, ex: `mefs`). Le widget émet donc lui-même un `window.dispatchEvent(new CustomEvent('resource:mutated', { detail: { resource_name: field.resource } }))` après chaque écriture réussie ; le listener global dans `App.vue` (`onMounted`) invalide alors systématiquement `fkOptionsCache`/le cache TanStack Query de cette ressource. Sans ce signal, tout consommateur de `fkOptionsCache[resource]` (y compris le repli `field.options` du widget lui-même pour les lignes pas encore éditées dans la session en cours) affiche des données périmées jusqu'au prochain changement de menu actif — un bug réel rencontré et corrigé sur le widget "Services MEF".
-  - Exemple (`Division.mef_links`, dans `backend/app/modules/base_school/models/division.py`) :
-    ```python
-    info={
-        "widget": "many2many_ordered_list",
-        "widgetParams": {
-            "pickResource": "mefs",
-            "pickField": "mef_id",
-            "parentField": "division_id",
-            "columns": [
-                {"key": "mef_id", "label": "MEF"},
-                {"key": "forecast_student_count", "label": "Effectif prévu", "editable": True},
-                {"key": "computed_student_count", "label": "Effectif calculé"}
-            ]
-        }
-    }
-    ```
+- **Mode association (`widgetParams.pickResource`) — retiré le 2026-12-28.** Il servait aux
+  relations one2many vers un objet de liaison possédé (ex. `MefDivision`, qui porte
+  `forecast_student_count`) et écrivait chaque ligne au serveur aussitôt (POST, DELETE, PATCH par
+  cellule). Ces neuf tables de liaison (responsables, vœux de spécialité, MEF d'une classe…)
+  s'affichent désormais par le widget `one2many`, défaut d'une relation possédée dans une fiche
+  (§ 31.E) : l'objet de liaison est une ligne de la liste intégrée, l'élément choisi un many2one en
+  cellule, et tout s'enregistre avec la fiche. Les doublons qu'écartait la liste de choix sont
+  refusés par le serveur (`@constrains` d'unicité de chaque modèle de liaison, dont
+  `MefDivision._check_unique_mef_division`). Voir archive/proposition_widgets_relationnels.md.
 
 ### G. Garde-fou de Réentrance sur Cascades ORM (drapeau ambiant sur `db`, pendant du contexte Odoo)
 
@@ -524,7 +514,12 @@ Comme les autres règles « matières », chacune existe en paire **Mandatory** 
 
 Quatre objectifs posés dès la V1 (mai 2026), toujours actifs. Leurs noms sont identiques dans les
 deux moteurs (`constraints.rs` de SolverForge, `constraints.py` de Timefold). « Consécutifs »
-signifie : le même jour, le second commence exactement à la fin du premier.
+signifie : le même jour, le second commence exactement à la fin du premier. Le test est commun aux trois
+règles (`back_to_back` / `_back_to_back`) et vaut pour deux cours de durées différentes, dans
+n'importe quel ordre. Jusqu'au 2026-12-27, il comparait l'écart des débuts à la durée du premier
+cours *de la paire* (ordre des identifiants), pas du premier de la journée : un cours de 1 h 30 suivi
+d'un cours de 1 h n'était pas vu comme consécutif (fausse alerte « trou » sur la grille), et deux
+cours séparés d'une demi-heure pouvaient l'être.
 
 | Contrainte | Score | Intention |
 |---|---|---|
@@ -1261,6 +1256,15 @@ Pour afficher deux listes liées côte à côte dans un même onglet (ex: les cl
 - `filterFromMasterField` : le champ de l'élément sélectionné dans la liste maître à utiliser comme filtre (accepte un scalaire ou un tableau de valeurs, ex: `service_ids`)
 - `filterByField` : le champ de la ressource détail à comparer à ces valeurs (ex: `id`)
 
+**Liste annexe : un détail sans filtre** (2026-12-28). Un panneau `role: "detail"` qui ne déclare
+ni `filterFromMasterField` ni `filterByField` montre **toute** sa ressource, quelle que soit la
+sélection de la liste principale (`App.vue::isUnfilteredDetail`) : ni message « Sélectionnez un
+élément », ni rechargement à chaque clic (seulement quand la liste principale change, ex. après une
+suppression en cascade), ajout possible sans sélection. Premier usage : **Paramètres › Sites**, la
+liste des sites au-dessus de celle des temps de trajet (`timetable_base/ui.json`). Un couple de sites
+y est rangé dans l'ordre des identifiants (`SiteTravelTime._order_sites`) : filtrer par le site
+sélectionné sur `from_site_id` en aurait caché la moitié, et la table est courte.
+
 **Fonctionnement** (`App.vue`) : dès qu'une seule ligne est sélectionnée côté maître, `loadDetailListItems()` récupère la ressource détail dans son intégralité (`limit: 1000`, comme le reste de l'application) puis filtre **côté client** par appartenance (`Set.has`) — pas de filtre `IN` côté API générique. Ce choix évite de dépendre d'un seul filtre scalaire quand le champ maître est un tableau à plusieurs valeurs (ex: une classe liée à plusieurs MEF).
 
 **Édition en ligne** : contrairement au panneau maître (`GenericList` standard), le panneau détail n'a par défaut aucun gestionnaire d'événement câblé. Pour le rendre éditable, il faut à la fois `"editableInline": true` dans son `listConfig` et un handler `@update-item` explicite côté `App.vue` (`onUpdateDetailGenericInline`, calqué sur `onUpdateGenericInline` mais opérant sur `detailListItems` plutôt que `genericItems`).
@@ -1278,6 +1282,125 @@ Le libellé se surcharge aussi côté `ui.json` : `overrideLabel` sur un éléme
 Côté backend, ce troisième état ne peut pas transiter par le `title` de Pydantic : un `title=None` est purement et simplement omis du schéma, donc indiscernable d'un libellé non déclaré. `generic.py::_apply_label` le porte donc dans le schéma étendu, où il se sérialise en `"label": null`, et le frontend lit cette clé.
 
 Contrepartie assumée : l'astérisque de champ requis, l'infobulle d'aide (`info={"help": ...}`) et le badge « Modifié » du multi-édition vivent **dans** le label et disparaissent avec lui. Ce choix ne convient donc qu'aux champs qui se passent des trois — typiquement un encart HTML, un widget auto-porteur, ou un champ dont le sens est évident dans son contexte.
+
+**Exception : le titre de groupe tient lieu de libellé.** Un groupe titré dont le **seul** élément est un champ sans libellé (`overrideLabel: null`, cas typique d'une liste pleine largeur sous un titre qui la nomme) affiche l'aide du champ à côté de son titre (`groupTitle`, `GenericForm.vue`, rangée `.group-title-row`) : sans quoi le titre ou l'aide devait être sacrifié. L'aide reste hors du `<h3>`, pour ne pas entrer dans le nom accessible du groupe, et garde l'id de l'aide d'un champ libellé (`<champ>-help`) : l'`aria-describedby` du champ la retrouve. Un groupe à plusieurs éléments garde un titre simple. Usage : fiche Élève, onglets Scolarité et Accompagnement. Testé dans `GenericForm.groupTitle.test.ts`.
+
+**Groupe repliable, unité d'un nombre, case en ligne, encart** (`GenericForm.vue`, 28 décembre
+2026 ; [archive/proposition_assistants_calcul.md](archive/proposition_assistants_calcul.md)). Quatre options
+génériques, nées pour les paramètres avancés des assistants de calcul, utilisables par tout
+formulaire et toute étape d'assistant. Testées dans `GenericForm.foldableGroup.test.ts`.
+
+- **Groupe repliable** : `{"type": "group", "string": "Paramètres avancés", "foldable": true,
+  "summary": "jusqu'à {max_compute_seconds}…", "children": [...]}`. La ligne est un `<button>`
+  (`aria-expanded`, `aria-controls`) qui porte le titre du groupe, un chevron et, replié, le
+  résumé : chaque `{clé}` y devient la valeur courante du champ telle qu'il l'affiche (unité,
+  libellé d'option, Oui/Non). Replié à chaque ouverture, sauf `"folded": false`. Rien n'est
+  mémorisé. Le groupe n'est pas rendu du tout si aucun de ses champs n'est visible
+  (`invisibleExpr`). Son corps est **toujours rendu, seulement masqué** : un champ non rendu
+  échapperait à `fieldErrors`, et un champ masqué invalide bloquerait l'envoi **sans message**
+  (le navigateur ne peut pas lui donner le focus). Deux mécanismes rouvrent donc le pli :
+  `validateRequiredFields`, qui suit le chemin des conteneurs (`foldId`, comme les onglets
+  `notebookId`) jusqu'au champ obligatoire vide, et l'événement `invalid`, capté sur le `<form>`
+  (`onFormInvalid`, il ne remonte pas), qui rouvre le pli puis réaffiche le message du navigateur.
+  L'état vit dans `foldOpen` (par `foldId`), hors du rendu, pour cette raison.
+- **Unité d'un champ nombre** : `"unitLabel": "min"` affiche l'unité dans le cadre du champ, à
+  droite (reliée par `aria-describedby`), au lieu de l'écrire dans le libellé. `"unitFactor": 60`
+  : la valeur est stockée dans une unité plus fine (des secondes) et saisie dans l'unité affichée
+  (des minutes). Saisie, `min` et `max` sont convertis ; les bornes sont arrondies vers l'intérieur,
+  sans quoi le pas, qui part de `min`, rendrait les valeurs entières invalides. Le modèle et le
+  serveur ne voient que l'unité stockée. Pourquoi pas `unit` : les tuiles du tableau de bord
+  l'emploient déjà comme **code** (`"unit": "minutes"`), et `unitLabel` est une clé traduite
+  (`DISPLAY_KEYS`, comme `summary`).
+- **Texte long** : une colonne `Text` (comme le champ `Text` d'Odoo, face au `Char` qu'est notre
+  `String(n)`) est publiée `"multiline": true` (`generic.py::make_pydantic_model`) ;
+  `info={"multiline": False}` l'en dispense, `info={"multiline": True}` l'impose à un texte court.
+  Les trois constructeurs de champs (`App.vue::getFormFieldsConfig`, `GenericListModal.vue`,
+  `OwnedRelationField.vue`) le reprennent. **Fiche** : une zone de saisie sur plusieurs lignes
+  (`.form-textarea`, `main.css`), qui suit son contenu (`field-sizing: content`) entre trois lignes
+  et 320 px, au-delà desquels elle défile. **Cellule de liste** (`InlineTextArea.vue`) : au repos, la
+  première ligne et le texte entier au survol ; en saisie, la zone s'agrandit sur place jusqu'à huit
+  lignes, et la ligne du tableau avec elle ; Entrée valide la cellule comme les autres, Maj+Entrée va
+  à la ligne ; en lecture seule, un texte d'une ligne terminé par « … ». Un `<input type="text">` ne
+  convenait pas : il retire les retours à la ligne de sa valeur, et les aurait perdus au premier
+  enregistrement depuis la liste. Une colonne courte qui devient longue sur une base existante :
+  `core/modules/schema.py::widen_to_text` (`ALTER COLUMN … TYPE TEXT` sur PostgreSQL ; rien à faire
+  sur SQLite, qui ne fait pas respecter la longueur d'un `VARCHAR`). Pour une saisie mise en forme,
+  voir le point suivant. Tests : `test_multiline_text_fields.py`,
+  `test_modules_upgrade.py::TestWidenToText`, `GenericForm.multiline.test.ts`,
+  `InlineTextArea.test.ts`.
+- **Texte mis en forme** (2026-12-29 ; décisions : `archive/proposition_texte_mis_en_forme.md`) : un **type
+  de colonne** `RichText` (`core/richtext.py`, `TypeDecorator` sur `Text`), comme le champ `Html`
+  d'Odoo. Il stocke du **HTML nettoyé**, limité au jeu de formats (`ALLOWED_TAGS` : `p`, `br`,
+  `strong`, `em`, `u`, `ul`, `ol`, `li`, `a`) ; liens `https`, `http`, `mailto` seulement, avec
+  `target="_blank"` et `rel="noopener noreferrer nofollow"` imposés.
+  - **Nettoyage à chaque écriture** : `RichText.process_bind_param` appelle `sanitize_richtext`
+    (bibliothèque nh3, liaison Python de la bibliothèque Rust ammonia), donc pour toute écriture par
+    l'ORM ou par SQLAlchemy Core, quelle qu'en soit l'origine (fiche, import, API, code). Un texte
+    sans balise est échappé et mis en paragraphes (`plain_to_html`, retours à la ligne gardés) ;
+    `<b>` et `<i>` deviennent `<strong>` et `<em>` ; les paragraphes vides en tête et en fin sont
+    retirés ; une valeur vide devient NULL. Un SQL écrit à la main ne passe pas par le type : les
+    données de démonstration appellent `sanitize_richtext` elles-mêmes (`init_demo.py`).
+  - **Comparaisons** : `coerce_compared_value` rend un `Text` ordinaire, sans quoi le terme d'un
+    `ilike` serait lui-même nettoyé et mis en paragraphe. La recherche « contient » d'un domaine
+    échappe le terme comme le texte stocké (`access_control.py`, `escape_search_term` : « A & B »
+    trouve `A &amp; B`) ; limite connue : un mot coupé par une mise en forme n'est pas trouvé entier.
+  - **Schéma** : publié `ui_type: "richtext"` (`generic.py`). `type: "html"` garde son sens : un
+    contenu produit par le serveur, en lecture seule (`core/html_text.py`).
+  - **Texte brut** (`html_to_text`, et `richTextToPlain` côté navigateur, même règle) : un paragraphe
+    par ligne, « - » ou « 1. » devant un élément de liste, l'adresse d'un lien entre parenthèses.
+    Utilisé par l'export (`data_exchange/export.py` ; l'export compatible import garde la valeur
+    stockée), la cellule de liste (`GenericListRow`, en lecture seule : un texte mis en forme ne se
+    modifie pas dans une liste), le texte d'affichage de la liste (`getDisplayValue`) et l'assistant
+    IA (`llm_base/tools/generic.ts`, champ marqué `richText`).
+  - **Fiche** : `widgets/RichTextField.vue`, chargé à la demande (`defineAsyncComponent` dans
+    `GenericForm`). Éditeur TipTap (sur ProseMirror, licence MIT) : `StarterKit` sans titre,
+    citation, code, barré, trait ni paragraphe final automatique ; le schéma de l'éditeur retire déjà
+    au collage ce qui sort du jeu. Barre fixe (`role="toolbar"`, `aria-controls` vers la zone,
+    boutons nommés avec `aria-pressed`, une seule tabulation et les flèches pour passer d'un bouton à
+    l'autre) ; zone `role="textbox"` `aria-multiline`, reliée au libellé par `aria-labelledby` (contrat
+    `inputId` / `labelId` / `describedBy` des widgets) ; fenêtre de lien sous la zone (Ctrl+K,
+    adresse sans protocole complétée en `https://`, autre protocole refusé avec un message). En lecture
+    seule : le HTML nettoyé une seconde fois dans le navigateur (`utils/richText.ts::sanitizeRichText`,
+    reconstruction par liste blanche dans un document inerte, sans bibliothèque).
+  - **Déclarer un champ** : `mapped_column(RichText, nullable=True, info={"label": …})`. Pour une
+    colonne existante, une migration appelle `migrate_column_to_richtext(connection, table, colonne)`
+    (élargit la colonne, convertit chaque valeur ; un second passage ne change rien). Première vague :
+    `StudentCourseAdjustment.comment` et `Course.memo` (timetable_base 1.11.0),
+    `StudentAccompanimentProject.notes` (base_school 1.10.0).
+  - **Plus tard** : titres, surlignage, couleurs de la charte (une ligne de `ALLOWED_TAGS` et une
+    extension de l'éditeur, sans reprise des données) ; champs de fusion des modèles de publipostage
+    (nœud atomique de l'éditeur, proposition § 6).
+  - Tests : `test_richtext.py`, `utils/richText.test.ts`, `widgets/RichTextField.test.ts`.
+- **Case en ligne** : `"labelInline": true` sur un booléen met la case **avant** son libellé, sur
+  toute la largeur, et son aide **en clair** dessous plutôt que derrière « ? ». Pour une case qui est
+  une décision à lire, pas un réglage parmi d'autres. Même contrat d'accessibilité (label for/id,
+  aide `-help` reliée). Sans effet en édition groupée (la case garde son rendu ordinaire, qui porte
+  l'état « divergent »).
+- **Encart** : dans un champ `type: "html"` produit par le serveur, les classes partagées
+  `form-callout` (cadre), `form-callout-title` (titre en petites capitales) et `is-warning` (ligne
+  d'avertissement, en orange) donnent un encart sans qu'aucun style ne soit écrit dans le HTML.
+  Premier usage : `solver_context.py`.
+- **Icône d'une ligne** : `<p data-icon="utensils">` dans un champ `type: "html"` ; l'interface pose
+  en tête de l'élément l'icône du jeu commun (`icons.ts`, alias compris), décorative
+  (`aria-hidden`), à la couleur de la ligne (`utils/htmlIcons.ts::decorateHtmlIcons`, appelée sur
+  tout champ html, résultat mis en cache). Le serveur n'écrit que le nom, jamais un dessin : une
+  icône a un seul tracé dans toute l'application. Un nom inconnu laisse la ligne sans icône. Testé
+  dans `utils/htmlIcons.test.ts`.
+
+- **Boutons radio** : `"widget": "radio"` sur un champ à options (`select`, ou booléen avec des
+  options `false` / `true`) affiche toutes les options en boutons radio natifs
+  (`widgets/RadioGroupField.vue`, groupe `role="radiogroup"` nommé par le libellé du champ), avec
+  une aide facultative par option (`help`). Pour 2 à 4 options ; au-delà, la liste déroulante.
+  Formulaire seulement (une cellule de liste garde la liste). Le libellé du champ s'aligne sur la
+  première option (`labelAlignTop` de l'entrée du registre, lu par `widgetAlignsLabelTop`), pour se
+  lire avec elle : « Les autres cours ○ restent à leur place ». Usages : « Attribuer les salles »,
+  et le gel souple du placement d'une sélection, un booléen (`soft_freeze`, options `false` / `true`). Testé dans `widgets/RadioGroupField.test.ts`. Les boutons radio écrits à la main de
+  `GridSettingsPanel.vue` et `SaveConfirmationDialog.vue` restent tels quels (décidé le 28 décembre).
+
+Côté assistant (`__actions__`), deux réglages de présentation vont avec : `"dialogWidth": "640px"`
+sur l'action donne une fenêtre étroite aux assistants à une colonne de réglages (par défaut
+`1600px`, pour les assistants à tableaux), et une étape **sans `title`** n'affiche plus d'en-tête
+vide : la fenêtre porte déjà le nom de l'action.
 
 **`info={"hidden": True}` — champ calculé exclu des colonnes/champs auto-générés** : pour une propriété `@exposed` qui n'existe que pour nourrir le `readOnlyExpr` d'un AUTRE champ de la même ligne (ex: `CourseClassroomRequirement.classroom_is_group`, qui expose "la salle référencée par `classroom_id` est-elle un groupe ?" pour que `quantity.readOnlyExpr` — `"!model.classroom_is_group"` — puisse le lire sans aller-retour serveur supplémentaire), sans jamais devoir apparaître comme sa propre colonne ou son propre champ de formulaire. Respecté par les trois boucles qui énumèrent `schema.properties` pour construire une liste de colonnes/champs auto-générée (`App.vue` ×2 — colonnes de liste et champs de formulaire —, `GenericListModal.vue` pour les popins de collection possédée), au même titre que l'exclusion historique de `id`/`display_name`. `GenericForm.vue`/`GenericPivot.vue` n'ont pas leur propre énumération de `schema.properties` (ils consomment des `fields`/`pivotConfig` déjà construits ou explicitement déclarés par l'appelant) : rien à y ajouter, la donnée sous-jacente reste simplement disponible dans `model` pour toute expression qui la référence, jamais promue en colonne/champ à part entière.
 
@@ -1439,12 +1562,24 @@ def delete(self, db):
 ```
 `GenericList.vue` transmet ce `listConfig` tel quel à `GenericListModal`, qui le fusionne uniquement avec l'état `readOnly` (calculé côté parent, toujours prioritaire) avant de le repasser à sa propre instance interne de `GenericList`. Le masquage complet des colonnes non listées (y compris du sélecteur) ne demande **aucun code nouveau** : c'est le comportement déjà existant de `internalColumns` (watcher sur `props.columns`/`props.listConfig`) — quand `listConfig.columns` est fourni, il sert d'allowlist stricte (seules les clés qu'il contient deviennent des colonnes), exactement comme pour n'importe quel panneau `GenericList` classique aujourd'hui. Aucune interface TypeScript ni aucun composant n'a eu besoin d'un traitement spécial pour la popin — `ColumnConfig.listConfig: ListConfig` est une simple référence récursive vers un type qui existait déjà.
 
+**Colonnes retirées (`listConfig.columns[clé].hidden: true`, 2026-12-28).** Une entrée `hidden`
+retire la colonne du panneau, sélecteur de colonnes compris, et **ne compte pas** pour la liste
+blanche : `{course_ids: {hidden: true}}` garde toutes les autres colonnes, alors qu'avant cette
+config — la seule clé de la liste blanche, `hidden` n'étant pas lue — affichait justement la
+colonne à cacher (écrans Modalités de cours et Académies). Mêlée à des colonnes décrites, la config
+reste une liste blanche, sans la colonne retirée. Côté modules (`core/modules/ui.py`), un `insert`
+dans `collection: "columns"` qui ne fait que retirer des colonnes est accepté sur une liste qui ne
+décrit pas les siennes (il crée `listConfig.columns`) : ex. `timetable_preparation` retire
+« Budgets TRMD » de la liste des disciplines, qui ne lui appartient pas. Ajouter une colonne visible
+y reste refusé, puisque cela masquerait toutes les autres. Rappel : une relation `foos` s'expose
+sous la clé `foo_ids` (`generic.py`), c'est cette clé qu'on nomme dans `columns` ou `fields`.
+
 **Extraction en widget partagé (`OwnedRelationField.vue`) — IMPLÉMENTÉ, corrige un trou réel** : ce mécanisme n'existait qu'à l'intérieur du template de `GenericList.vue` — un champ `_ids` possédé apparaissant dans un **formulaire** (`GenericForm.vue`/`FormLayoutGrid`) n'était couvert par rien : n'ayant pas de `widget` déclaré explicitement, il tombait dans la branche `type === 'multiselect'` générique (un champ `_ids` possédé porte le même `ui_type` qu'un vrai m2m dans le schéma — seuls `resource`+`parentField` les distinguent) et affichait un picker de sélection global. Vérifié en pratique (pas seulement en théorie) : **9 panneaux `GenericForm` actifs aujourd'hui** exposent au moins un champ touché (`divisions_form`/`partition_ids`, `subjects_form`, `courses_form`/`children_ids`, `mefs_form`, `schools_form` — 5 champs à lui seul, `disciplines_form`, `missions_form`, `election_methods_form`). Pour au moins un cas (`Partition.division_id`), le modèle interdit explicitement de réassigner la FK parent après création (`Partition.update()`) — donc le picker ne se contentait pas d'être trompeur, toute tentative d'ajout/retrait y échouait avec une erreur 400 garantie.
 
 Correctif : le contenu du `<div class="inline-related-list-wrapper">` de `GenericList.vue` (résumé + crayon + `GenericListModal`) est extrait dans `frontend/src/components/widgets/OwnedRelationField.vue`, utilisé par les deux vues :
 - Dans `GenericList.vue` : même position dans le dispatch de cellule (juste après le registre de widgets explicite, avant `multiselect`), `listConfig` résolu comme avant (`props.listConfig?.columns?.[key]?.listConfig`) et transmis via `widgetParams.listConfig`.
 - Dans `FormLayoutGrid` (`GenericForm.vue`) : nouvelle branche `field.resource && field.parentField`, positionnée entre le registre de widgets et `type === 'multiselect'` — la détection reste structurelle (schéma), pas une déclaration `widget` à ajouter manuellement à chaque champ concerné.
-- **Non inscrit dans `WIDGET_REGISTRY`** : contrairement à `many2many_ordered_list` (déclenché par une clé `widget` explicite), ce widget se déclenche automatiquement dès que `resource`+`parentField` sont présents — un signal structurel du schéma, pas un choix de configuration. Les deux mécanismes coexistent à des niveaux de priorité différents (`widget` explicite toujours prioritaire, vérifié en premier).
+- **Inscrit au registre** (depuis le 2026-12-28) sous deux noms, `one2many` (liste intégrée) et `one2many_tags` (étiquettes et fenêtre) : défauts d'une relation possédée (`resource`+`parentField`) dans une fiche et en cellule, résolus par `registry.ts::resolveWidget` comme tout autre widget (voir § 31.E).
 
 **Changement d'affichage assumé (tags plutôt que résumé texte)** : l'ancien rendu (`getDisplayValue`, une seule chaîne des libellés joints par `, `) est remplacé par une liste de badges façon tag — un par enregistrement lié — réutilisant l'habillage visuel déjà en place pour `SearchableMultiSelect` (classes `.tag-badge`/`.tag-label`), pour rester cohérent avec l'affichage des autres champs multi-valeurs de l'application plutôt que d'introduire un troisième style de rendu. Contrairement aux tags de `SearchableMultiSelect`, ceux-ci ne portent pas de bouton de suppression individuel — la modification reste exclusivement via la popin (crayon), pour ne pas dupliquer deux façons différentes de retirer un élément.
 
@@ -1457,7 +1592,7 @@ Un premier correctif (exclure ces champs du payload de soumission) a été écar
 **Architecture retenue : un seul écrivain, le formulaire, à sa soumission — comme le widget `one2many` d'Odoo.** La popin (`GenericListModal`) ne fait plus aucun appel API en mode "relation possédée" : ses créations/modifications/suppressions restent purement en mémoire, portées par `OwnedRelationField.vue`, qui les remonte au formulaire sous forme de **commandes** — un tableau où chaque élément est soit un id nu (garder/rattacher tel quel), soit un dict `{id?, **champs}` (`id` reconnu = mise à jour de cet enfant ; sans `id` = création). Rien n'est envoyé au serveur avant la soumission du formulaire ; "Annuler" redevient une vraie annulation ; une ligne peut être ajoutée avant même que le parent existe.
 
 - **`generic.py::make_pydantic_model`** : le type Pydantic d'un champ `_ids` devient `Optional[List[Union[int, Dict[str, Any]]]]` quand `rel.secondary is None` (relation possédée — même condition que `parentField`), au lieu de `Optional[List[int]]` strict. Un vrai many-to-many (`rel.secondary is not None`, ex: `Service.teachers`) reste une liste d'ids stricte : ses enregistrements existent indépendamment du parent, la sémantique "commande" n'a pas de sens pour lui.
-- **`CRUDMixin._apply_owned_collection_commands`** (`base.py`, nouvelle méthode statique, appelée depuis `create()` ET `update()`) : traite ces commandes — un `id` reconnu (résolu par une requête **globale**, pas restreinte au parent courant : un enfant déjà existant mais pas encore rattaché doit pouvoir l'être, voir `Course.rpc_save_composition` qui crée d'abord chaque enfant isolément puis les rattache tous par id) déclenche `child.update()` si des champs l'accompagnent ; l'absence d'`id` (ou un `id` non résolu) déclenche `target_cls.create()` avec la FK parent renseignée automatiquement ; tout enfant actuellement rattaché mais absent de la liste déclenche `item.delete()` — jamais de mise à `NULL` d'une FK, qui n'a de toute façon aucun sens pour un enfant qui n'existe pas indépendamment de son parent. **Routage systématique** : `create()`/`update()` envoient désormais TOUTE relation à `rel.secondary is None` vers ce mécanisme, quel que soit le contenu de la liste (dicts, ids nus, ou liste vide) — un premier essai qui routait seulement "si la liste contient au moins un dict" échouait silencieusement sur une liste vide (aucun dict à détecter → retombait sur l'ancien chemin, qui retentait de mettre la FK à `NULL`).
+- **`CRUDMixin._apply_owned_collection_commands`** (`base.py`, nouvelle méthode statique, appelée depuis `create()` ET `update()`) : écarte de chaque commande les champs calculés en lecture seule (`@exposed` sans setter, `_is_read_only_computed` — la liste intégrée du widget `one2many` renvoie la ligne entière, ex. `MefDivision.computed_student_count`, que le constructeur ne saurait poser ; ajouté le 2026-12-28, sans `clean_payload`, qui écarterait aussi les `<relation>_ids` imbriqués de `copy_data()`), puis traite ces commandes — un `id` reconnu (résolu par une requête **globale**, pas restreinte au parent courant : un enfant déjà existant mais pas encore rattaché doit pouvoir l'être, voir `Course.rpc_save_composition` qui crée d'abord chaque enfant isolément puis les rattache tous par id) déclenche `child.update()` si des champs l'accompagnent ; l'absence d'`id` (ou un `id` non résolu) déclenche `target_cls.create()` avec la FK parent renseignée automatiquement ; tout enfant actuellement rattaché mais absent de la liste déclenche `item.delete()` — jamais de mise à `NULL` d'une FK, qui n'a de toute façon aucun sens pour un enfant qui n'existe pas indépendamment de son parent. **Routage systématique** : `create()`/`update()` envoient désormais TOUTE relation à `rel.secondary is None` vers ce mécanisme, quel que soit le contenu de la liste (dicts, ids nus, ou liste vide) — un premier essai qui routait seulement "si la liste contient au moins un dict" échouait silencieusement sur une liste vide (aucun dict à détecter → retombait sur l'ancien chemin, qui retentait de mettre la FK à `NULL`).
 - **`OwnedRelationField.vue`** : porte l'état brouillon (`draftRows`), hydraté une fois depuis le serveur au premier besoin (le formulaire ne reçoit initialement qu'un tableau d'ids "à plat", sans les champs — nécessaires pour l'édition en popin), puis remonté via `update:modelValue`. Filtre `display_name` (propriété calculée en lecture seule côté serveur — la renvoyer ferait planter le `setattr` sans setter) et la FK parent (calculée côté serveur, jamais fournie par le client) avant émission. Un garde anti-boucle (`lastEmittedJson`) distingue un écho de sa propre émission d'une resynchronisation externe légitime (ex: "Annuler", qui restaure `localModel` depuis son instantané initial — recapturé automatiquement à la bonne forme grâce au cycle de synchronisation `props.modelValue` ↔ `localModel` déjà existant dans `GenericForm.vue`).
 - **Colonne de liste (`GenericList.vue`) — mode différent, `liveSync`** : une ligne de liste existe déjà indépendamment de ce widget (pas de "soumission" à différer) — comportement historique conservé via un prop `liveSync` sur `OwnedRelationField.vue` : la popin reste en mode direct/serveur (persistance immédiate de chaque action), et le widget se contente d'écouter `resource:mutated` pour rafraîchir l'affichage des tags après chaque mutation externe.
 
@@ -1475,7 +1610,7 @@ Le brouillon (`draftRows`) porte déjà toutes les colonnes ; une colonne clé �
 charge les libellés de sa ressource. Seul l'affichage change : cliquer une ligne ouvre la même popin
 que le crayon, qui reste le seul chemin pour ajouter, modifier ou supprimer, et tout repart en
 commandes à l'enregistrement du formulaire. Le tableau n'a volontairement pas de bouton « retirer »
-par ligne, et `many2many_ordered_list` ne convient pas à une relation possédée : retirer une ligne
+par ligne, et `many2many_ordered_list` (aujourd'hui `many2many`) ne convient pas à une relation possédée : retirer une ligne
 d'une collection possédée **supprime** l'enregistrement (`_apply_owned_collection_commands`), et son
 « Ajouter » rattacherait un enregistrement d'un autre parent. Testé dans `OwnedRelationField.test.ts`.
 
@@ -1624,7 +1759,7 @@ Piège : posé dans le `v-for` des lignes d'en-tête, un `ref="…"` par nom dev
 - Aucune connaissance de `resourceKey` n'est transmise au `GenericForm` de l'étape (volontairement `undefined`) : sans ça, `GenericForm` irait chercher les actions métier du modèle **parent** (dont l'action `wizard` elle-même) et les afficherait dans chaque étape — un piège de récursion évité en ne câblant simplement pas cette prop.
 - `GenericWizard` injecte dans `widgetParams` de chaque champ d'étape le contexte que seule l'instance du wizard connaît (`recordId`, `resourceKey`, `sourceRecord` = l'enregistrement parent complet) — les étapes sont déclarées génériquement sur le modèle, sans savoir à l'avance sur quel enregistrement concret elles s'exécuteront.
 
-**3. Registre de widgets unifié (`frontend/src/components/widgets/registry.ts`)** : le dispatch de `many2many_ordered_list` dans `FormLayoutGrid` (interne à `GenericForm.vue`) était un `if (elem.widget === '...')` codé en dur — chaque nouveau widget demandait de modifier le code source de `GenericForm.vue`. Remplacé par un lookup dans un registre partagé (`Record<string, Component>`), avec le même contrat de props que `Many2ManyOrderedList.vue` déjà en place (`modelValue`, `field`, `widgetParams?`, `disabled?`, `parentRecord?`, émission `update:modelValue`) — utilisé aussi bien par un champ de formulaire classique que par un champ d'étape de wizard, sans distinction de code entre les deux.
+**3. Registre de widgets unifié (`frontend/src/components/widgets/registry.ts`)** — *devenu le 2026-12-28 un registre typé, seule source du widget d'un champ relationnel (§ 31.E)* : le dispatch de `many2many_ordered_list` dans `FormLayoutGrid` (interne à `GenericForm.vue`) était un `if (elem.widget === '...')` codé en dur — chaque nouveau widget demandait de modifier le code source de `GenericForm.vue`. Remplacé par un lookup dans un registre partagé (`Record<string, Component>`), avec le même contrat de props que `Many2ManyOrderedList.vue` déjà en place (`modelValue`, `field`, `widgetParams?`, `disabled?`, `parentRecord?`, émission `update:modelValue`) — utilisé aussi bien par un champ de formulaire classique que par un champ d'étape de wizard, sans distinction de code entre les deux.
 
 **3bis. Le contrat `widgetParams` en détail** — mécanisme récurrent mais jamais expliqué de bout en bout jusqu'ici (voir `TimeslotPickerField.vue`/`ClockTimeField.vue`, `wizard_grid_settings.py`, pour un exemple concret) :
 
@@ -1674,6 +1809,103 @@ Piège : posé dans le `v-for` des lignes d'en-tête, un `ref="…"` par nom dev
 **Ombre portée au survol (préview de destination)** : réutilise le mécanisme *existant* de surbrillance (`dragOverCells`, prop déjà câblée de bout en bout `TimetableGrid.vue` → `GridContainer.vue` → `BaseGrid.vue`), simplement étendu par un suffixe de clé (`-A`/`-B`) pour distinguer la moitié survolée quand le split est actif — pas un système parallèle. Découverte en implémentant cette extension : la classe `.drag-over` existait déjà mais n'avait **jamais fonctionné**, un bug de sélecteur CSS préexistant (`.grid-cell.drag-over` dans `main.css`, alors que la classe est en réalité posée sur `.sub-cell` — jamais sur `.grid-cell`, règle totalement inatteignable) — corrigé au passage et réutilisé comme fondation (styles scoped `.sub-cell.drag-over`/`.split-half.drag-over` dans `BaseGrid.vue`, grisé neutre et transparent plutôt que la teinte violette d'origine, même logique de non-superposition avec la coloration de poids/score).
 
 **Non vérifiable par l'IA** : le rendu visuel réel (positionnement du contour, lisibilité de l'ombre, comportement au relâchement) — test navigateur exclu par la constitution du projet (Principe II). Confirmation visuelle utilisateur nécessaire après toute modification de cette couche.
+
+### O bis. Conflit au dépôt : tous les cours gênants, retrait atomique, échange
+
+- **Contrôle** : `Course.validate_placement_conflicts` ne s'arrête plus au premier conflit de
+  ressource. `_resource_conflicts` rassemble TOUS les cours gênants (enseignant, personnel, salle
+  précise, classe, élève détaché — même requête de chevauchement `_conflict_query_builder`), avec les
+  ressources partagées, et lève `PlacementConflictError` : une `ValueError` (message du premier
+  conflit, comme avant, donc tous les appelants existants sont inchangés) qui porte `conflicts`.
+- **Réponse** : `PUT /api/timetable/courses/{id}` la traduit en 409 `{detail, conflicts}` ; le
+  frontend (`api.ts::readPlacementResponse`) en fait une `PlacementConflictError`, et
+  `timetable.ts::onMoveCourse` ouvre la fenêtre (`PlacementConflictDialog.vue`) au lieu de notifier.
+  La règle n'est jamais recopiée dans le navigateur.
+- **Retirer et placer** : `POST /api/timetable/courses/{id}/place-displacing {timeslot_id,
+  week_type?, displace_ids}` retire les cours puis place celui-ci dans la transaction de la requête
+  (`update()` ne fait que des flush ; `get_db` valide à la fin, annule sur erreur). Un cours épinglé
+  n'est jamais retiré (400). S'il reste un conflit : `db.rollback()` et 409 avec ce qui gêne encore.
+  Le replacement des cours retirés passe par le branchement `placeCourses` en `silent`, gel strict.
+- **Échanger** : `POST /api/timetable/courses/{id}/swap {other_id, timeslot_id, week_type?}` :
+  l'autre cours est d'abord retiré, celui-ci posé à la place visée, puis l'autre posé à l'ancienne
+  place de celui-ci (avec sa semaine, si les deux sont en quinzaine) — ou laissé dans les cours à
+  placer si celui-ci n'était pas placé. Tout ou rien.
+
+- **Inverser A et B** : `POST /api/timetable/courses/swap-weeks {course_ids}` retire tous les cours
+  puis les replace avec l'autre semaine, dans la même transaction — les changer un par un ferait
+  passer la paire par un état où les deux cours sont dans la même semaine, que le contrôle refuse.
+- **Durée à la souris** : `PUT /api/timetable/courses/{id}` accepte `duration_minutes` (avec
+  `timeslot_id` pour le bord haut) et passe par le même contrôle, donc la même 409 ;
+  `place-displacing` accepte aussi `duration_minutes`. Côté grille, `CourseCard.vue` mesure un pas
+  (hauteur de la carte / nombre de pas), arrondit le déplacement du pointeur au pas, redessine la
+  carte pendant le geste et n'émet qu'au relâchement (`resize`, en minutes). Les poignées sont des
+  `mousedown` avec `preventDefault`, ce qui empêche le glisser-déposer HTML5 de la carte de partir.
+
+Tests : `backend/tests/test_api.py` (liste complète, retrait-placement, refus d'un cours épinglé,
+conflit restant annulé, échange, inversion des semaines, durée) ; `PlacementConflictDialog.test.ts`,
+`CourseCard.resize.test.ts`, `CoursePopin.footer.test.ts`.
+
+### O ter. Grilles par ressource : ordre choisi, en-têtes, ressource glissée
+
+- **Une seule vérité** : les quatre listes de filtres (`timetable.ts::selected*Ids`). `resourceOrder`
+  (clés « type:id ») ne fait que retenir l'ordre de choix : un `watch` sur les quatre listes ajoute
+  les nouvelles clés à la fin et retire les absentes ; `TimetableGrid.vue::activeResources` trie
+  par cet ordre. Le ciblage automatique (`applyAutoTarget`) pose l'ordre fixe classes, enseignants,
+  salles, personnels.
+- **Choix manuel** : la vue passe par `setResourceFilter` (plus de `v-model` direct sur les listes),
+  et les en-têtes par `replaceResource` / `addResource` / `removeResource` / `bringResourceTo` ; tous
+  coupent le ciblage automatique (`stopAutoTargetForManualChoice`, notification avec action
+  « Réactiver » — `AppHost.notify` accepte désormais `{ action: { label, handler } }`, déjà géré par
+  `stores/notifications.ts`).
+- **Ressource glissée** : `SearchableMultiSelect` accepte `dragType` ; ses étiquettes posent alors
+  `application/x-skolastix-resource` = « type:valeur » (`RESOURCE_DRAG_MIME`, par
+  `startResourceDrag`), jamais `text/plain`,
+  que les cases lisent comme l'identifiant d'un cours glissé. `GridContainer.vue` n'accepte le dépôt
+  sur une grille ou sur la tuile que pour ce type ; `TimetableGrid.vue::onDragOver` ignore tout
+  glisser qui n'est pas un cours (pas d'ombre portée). La Fiche T ne se cache plus quand le glisser
+  part d'elle. Une relation possédée a la même option : `OwnedRelationField` accepte `dragType` et
+  `dragField`, et glisse `ligne[dragField]`, pas l'id de la ligne — les besoins de salle de la fiche T
+  glissent ainsi leur salle (`classroom_id`, salle ou groupe de salles, que les grilles affichent
+  comme une salle) ; une ligne nouvelle ou sans valeur ne se glisse pas.
+
+Tests : `GridContainer.resources.test.ts`, `OwnedRelationField.test.ts`.
+
+**Créer en dessinant** : `TimetableGrid.vue` écoute `cell-mousedown` / `cell-mouseenter` de `BaseGrid`
+(déjà émis pour le pinceau des vœux ; `GridContainer` ajoute la ressource de la grille en mise en
+page « une grille par ressource »). Le `mousedown` est ignoré sur une carte, un bouton ou un champ,
+sans le réglage, sans le droit de création (`fetchResourceAccess('courses').create`) ou sans
+pointeur précis ; l'aperçu réutilise l'ombre portée du glisser-déposer (`dragOverCells`). Le
+relâchement émet `createCourseAt` ; `timetable.ts::startCourseCreation` prépare les valeurs proposées
+et `QuickCourseDialog.vue` les fait compléter ; `createAndPlaceCourse` crée le cours non placé
+(`POST /api/generic/courses`) puis appelle `onMoveCourse`, donc la fenêtre de conflit le cas échéant.
+Tests : `QuickCourseDialog.test.ts`.
+
+**Filtre « Élèves »** : `GET /api/timetable/students/{id}/timetable` (droit de lecture des cours,
+élève lu par l'ORM, donc ses droits) renvoie l'élève (nom, classe, groupes), la date retenue et les
+morceaux de `student_timetable.fragment_rows` — créneau de début, durée, semaines, partiel — à la
+date de `timetable_date` (aujourd'hui, ou le début de la plus ancienne période). L'impression
+(`reports/timetable.py::_student_pages_for`) prend la même date et les mêmes morceaux posés sur la
+grille (`placed_fragments`) : les deux ne divergent pas. Côté
+écran, l'élève est un cinquième type de ressource (`timetable.ts::RESOURCE_LISTS.student`), donc
+ordre, en-têtes de grille et ◀ ▶ viennent seuls ; `studentTimetables` est rechargé à chaque
+changement de la signature des cours (id, créneau, durée, semaine) et `studentCourses` en fait des
+copies de cours marquées `student_piece` (`types/index.ts`). `TimetableGrid.vue::displayedItems`
+les ajoute aux cours affichés, `belongsTo` range un morceau dans la seule grille de son élève, et
+les chevauchements sont calculés par clé de morceau (deux morceaux d'un même cours). Le sélecteur
+réutilise `ResourceFilterPicker` avec l'option `group` (en-têtes par classe, recherche sur le
+groupe). Le bandeau passe par l'emplacement `banner` de `GridContainer`. Tests :
+`test_student_course_adjustment.py::TestGrilleDeLEleve`, `test_api.py::test_student_timetable_for_the_viewer`,
+`ResourceFilterPicker.test.ts`, `CourseCard.resize.test.ts`.
+
+**Annuler un geste** : chaque geste de `timetable.ts` note avant l'appel la place des cours touchés
+(`snapshotPlaces` : créneau, semaine, durée) et passe à `refreshScoreAndNotify` (ou à `notify`) une
+`UndoEntry` ; `offerUndo` en fait le bouton « Annuler » de la notification et la mémorise dans
+`lastUndo`, que Ctrl+Z (`TimetableView.vue`) rejoue par `undoLast` ; celle-ci ferme la notification du
+geste (`notify` renvoie son identifiant, `AppHost.dismissNotification` la retire). Rendre une place passe par
+`POST /api/timetable/courses/restore-places` : tous les cours sont retirés, reçoivent semaine et
+durée, puis sont reposés, en une transaction (un échange s'annule sans chevauchement
+intermédiaire ; conflit : 409, rien n'est enregistré). Duplication et création s'annulent par
+`deleteGenericItems`. Tests : `timetable.undo.test.ts`, `test_api.py::test_restore_places_*`.
 
 ### P. Layout à Onglets Générique (`notebook`/`page`, façon Odoo)
 
@@ -1725,7 +1957,35 @@ affiché. Un panneau qui veut servir aux deux usages lit `panel.context` en prio
 (ou un message générique) au lieu du panneau. Un nœud sans `component` est ignoré. Testé dans
 `GenericForm.panel.test.ts`. Un onglet qui ne contient que des panneaux est rendu sans marge
 (`.form-notebook--panel-page`) : le panneau occupe tout l'espace entre la barre d'onglets et les
-boutons du formulaire, d'un bord à l'autre, et c'est lui qui défile, pas le formulaire.
+boutons du formulaire, d'un bord à l'autre, et c'est lui qui défile, pas le formulaire. Un ou deux
+blocs pleine largeur au-dessus des onglets (bandeau de la fiche Élève) gardent leur hauteur : la
+place libre va à la rangée des onglets (`grid-template-rows: auto … minmax(0, 1fr)`, choisi par
+`:has(> .form-notebook--panel-page:nth-child(n))`).
+
+**Grille du visualiseur dans une fiche (`TimetableGrid`, onglet « Emploi du temps »).** Même
+mécanisme, avec le panneau du visualiseur (spec.md, Grille temporelle § 12) :
+
+```json
+{"id": "teachers_timetable_grid", "type": "panel", "component": "TimetableGrid",
+ "placeholderText": "Enregistrez d'abord l'enseignant pour voir son emploi du temps."}
+```
+
+Fiches Enseignant, Personnel, Classe, Groupe, Salle et Élève. La difficulté est l'état du
+visualiseur : ses filtres (`selectedTeacherIds`…, `resourceOrder`, semaine, période) sont des refs
+au niveau du module (`timetable.ts`), partagées. `TimetableView.vue` lit donc `panel.context` et,
+s'il est là, passe à `TimetableGrid` **une sélection locale** (la seule ressource de la fiche,
+`useFormResourceSelection`), une semaine `W`, une seule grille (`layoutMode: 'merged'`), le
+ciblage automatique coupé, et **ignore** les événements de filtre : rien n'écrit dans l'état
+partagé. Les données (cours, créneaux) et les gestes (`onMoveCourse`, `undoLast`, fenêtres de
+conflit et de création…) restent ceux du module, seule source de vérité ; la sélection de cours
+(`gridStore.selectedCourseIds`) aussi, d'où la fiche T, couche globale, au-dessus de la fiche.
+`TimetableGrid` reçoit `hideFilterBar` (relayé à `GridContainer`, qui ne rend pas
+`GridFilterBar`) et `limitPanelToSelection` (le volet ne garde que les cours non placés qui
+correspondent à la sélection, même test que l'affichage, `matchesSelection`). Le groupe
+(`selectedGroupIds`, cours dont `group_ids` contient le groupe) n'existe que dans la fiche : le
+visualiseur n'a pas de filtre « Groupes ». L'emploi du temps effectif d'un élève est calculé par
+`useStudentTimetables(ids)` (`studentTimetables.ts`), que le visualiseur appelle sur son filtre
+« Élèves » partagé et la fiche sur son élève ; ses `watch` vivent avec la fiche.
 
 **Mise en évidence des réglages actifs (`highlightActive`).** Un groupe ou un onglet qui déclare
 `"highlightActive": true` distingue ses champs « actifs » — dont la valeur n'est pas neutre — des
@@ -1877,17 +2137,66 @@ Filtrer une **liste d'options** est un problème différent, qu'`@onchange`/`pro
 
 **Solution retenue : synchronisation `history.pushState`/`popstate` à la main, sans `vue-router`** — l'application est une coquille unique (un seul vrai "écran", toute la navigation étant déjà un état réactif interne côté `NotebooksTree.vue`/`App.vue`), donc synchroniser cet état existant avec l'URL est plus simple qu'introduire une route catch-all avec une nouvelle dépendance. Le serveur de dev Vite (`appType` par défaut `spa`) sert déjà `index.html` pour n'importe quel chemin non-`/api` — aucun changement d'infrastructure nécessaire pour qu'une URL du type `/ressources_root/subjects_setting/subjects_constraints_tab?id=1,3,8` fonctionne au premier chargement.
 
-**Forme de l'URL** : le chemin est la suite des `id` `ui.json` de la racine jusqu'à la feuille active (2 ou 3 segments selon la profondeur de l'arbre à cet endroit) ; `?id=1,3,8` porte la sélection courante du panneau **maître** (`GenericList` principal de la feuille) — pas la sélection du panneau détail maître/détail (§15.E), ni la sélection de cours du Visualiseur (`gridStore`), ni le popin de cellule `GenericPivot` : ces trois-là restent hors périmètre.
+**Forme de l'URL** : le chemin est la suite des `id` `ui.json` de la racine jusqu'à la feuille active (autant de segments que de niveaux jusqu'à cette feuille, sans limite de profondeur) ; `?id=1,3,8` porte la sélection courante du panneau **maître** (`GenericList` principal de la feuille) — pas la sélection du panneau détail maître/détail (§15.E), ni la sélection de cours du Visualiseur (`gridStore`), ni le popin de cellule `GenericPivot` : ces trois-là restent hors périmètre.
 
 **Mécanisme, par fichier** :
 - `frontend/src/services/urlState.ts` (nouveau) : fonctions pures (`parseLocationPath`, `parseLocationIds`, `buildUrl`, `syncUrl`) — aucune dépendance Vue, juste de la lecture/écriture de `window.location`/`window.history`.
-- `NotebooksTree.vue` : nouvelle prop `initialPath?: string[]`, **surveillée en continu** (pas juste lue au montage, pour permettre un retour navigateur ultérieur) ; `findNodeByPath()` résout un chemin en parcourant l'arbre déjà chargé (`config`, jamais plus de 3 niveaux) ; `onMounted` l'utilise à la place du comportement historique "toujours sélectionner la première feuille" si le chemin est fourni et valide (repli intact sinon) ; `selectLeaf()` émet désormais `change-leaf(leaf, pathIds)` — `pathIds` réutilise directement les paramètres `parent`/`grandParent` déjà passés à cette fonction pour les clics normaux, aucune résolution d'ancêtres à écrire ailleurs.
+- `NotebooksTree.vue` : nouvelle prop `initialPath?: string[]`, **surveillée en continu** (pas juste lue au montage, pour permettre un retour navigateur ultérieur) ; `menuTree.ts::findLocation()` résout un chemin en parcourant l'arbre déjà chargé, à toute profondeur (voir « Menu latéral récursif » ci-dessous) ; `onMounted` l'utilise à la place du comportement historique "toujours sélectionner la première feuille" si le chemin est fourni et valide (repli intact sinon) ; `selectLeaf(leaf, ancestors)` émet `change-leaf(leaf, pathIds)` — le chemin vient des ancêtres déjà connus de l'entrée cliquée, aucune résolution d'ancêtres à écrire ailleurs.
 - `GenericList.vue` : nouvelle prop `initialSelectedIds?: (string|number)[]`, appliquée **une seule fois par chargement de ressource** (flag `hasAppliedInitialSelection`, réarmé au changement de `title`) dès que `items` se peuple — en respectant `listConfig.allowMultiSelect` (une vue à sélection unique ne garde que le premier id valide, comme un clic simple). Le `watch(selectedIds)` déjà existant émet alors `selection-change` normalement : **toute la chaîne avale (panneau détail maître/détail, `PreferenceGrid`, formulaire) réagit sans modification**, exactement comme pour un clic utilisateur — aucun état parallèle à maintenir.
 - `App.vue` : lit l'URL une fois au montage (`urlPathIds`/`urlSelectedIds`), les passe en props ; `onLeafChange(leaf, pathIds)` alimente `currentPathIds` ; **un seul point de synchronisation**, `watch([currentPathIds, selectedParentIds], ...)`, décide `pushState` (le chemin a changé, vraie navigation) vs `replaceState` (seule la sélection a changé) — le bouton Précédent du navigateur navigue ainsi entre feuilles visitées, jamais entre chaque clic de ligne individuel. Un écouteur `popstate` ré-assigne `urlPathIds`/`urlSelectedIds`, rejoué automatiquement par les `watch` déjà en place côté `NotebooksTree`/`GenericList`.
 
 **Piège d'ordonnancement résolu (`awaitingSelectionRestore`)** : la restauration de sélection est asynchrone (`GenericList` l'applique après chargement de `items`), alors que `onLeafChange` remet toujours `selectedParentIds` à `[]` de façon synchrone en premier — sans garde, le tout premier déclenchement du watcher de synchronisation écrirait une URL sans `id` et effacerait ceux collés par l'utilisateur avant même qu'ils aient eu la chance d'être appliqués. Un flag armé à chaque restauration déclenchée (montage, ou après un `popstate`) absorbe exactement un déclenchement transitoire ; si la restauration échoue (ids invalides), l'URL se nettoie au déclenchement suivant plutôt que de rester bloquée dans un état incohérent.
 
+**Piège d'ordonnancement résolu (état de liste restauré puis perdu, 28 décembre 2026)** : au
+premier chargement d'une ressource, `GenericList` est montée une première fois **avant** que sa
+requête ne démarre, puis démontée sous le spinner (`genericLoading`, qui suit `isLoading`) et
+remontée à l'arrivée des données. `App.vue` vidait `urlListState` (domaine, regroupement, tri,
+pagination) dès `@initial-list-state-applied`, donc dès la première instance : la seconde repartait
+sans, et un lien profond `?domain=…` n'était appliqué que si le hasard du minutage évitait ce
+remontage (constaté avec le lien « Voir les cours » de l'encart des assistants de calcul). Deux
+corrections :
+- **plus de double montage** : le spinner suit `isPending` (aucune donnée en cache pour la clé) dès
+  que l'onglet admin est actif, et non plus `isLoading`, qui ne devient vrai qu'une fois la requête
+  partie, au tick suivant son activation. La liste n'est montée qu'une fois, avec ses données ;
+- **garde-fou pour toute autre remontée** : l'état est gardé tant qu'on reste sur l'écran (feuille +
+  ressource) où il a été appliqué (`onInitialListStateApplied`, `urlListStateScreen`), suit ensuite
+  la saisie (`onListStateChange`), pour qu'une liste remontée reprenne l'état courant, et n'est
+  vidé qu'au changement d'écran.
+
 **Validation d'unicité des IDs (`backend/app/core/api/ui_endpoints.py::validate_menu_ids`)** : la résolution d'un chemin d'URL suppose qu'à un niveau donné de l'arbre, deux nœuds frères ne partagent jamais le même `id`. Vérifié à chaque appel de `GET /api/ui/menus` (parcours récursif niveau par niveau) — une violation lève une erreur HTTP claire plutôt que de laisser un `ui.json` cassé produire une résolution d'URL ambiguë en silence. Testé (`backend/tests/test_ui_json.py`) à la fois sur des arbres synthétiques et sur le `ui.json` réel du projet.
+
+#### Menu latéral récursif
+
+*Depuis le 2026-12-24.* Le menu n'a pas de profondeur maximale : une rubrique (`children`) contient des
+écrans ou d'autres rubriques, à n'importe quel niveau. Le serveur parcourait déjà l'arbre
+récursivement (assemblage des `ui.json` § 28.B, `validate_menu_ids`, `filter_menu_for_user` § 18.H,
+`services/screens.ts`) ; seul l'affichage était écrit pour trois niveaux fixes (gabarit `l1`/`l2`/`l3`
+copié-collé, paramètres `parent`/`grandParent`, plafonds de hauteur de 800 et 1 500 px), si bien qu'un
+quatrième niveau déclaré dans un `ui.json` passait la validation puis n'apparaissait nulle part.
+
+- `components/menuTree.ts` : type `NotebookNode`, fonctions pures de parcours — `findLocation(roots,
+  path)` (chemin d'ids → écran et ses ancêtres), `firstLeaf(node)`, `pathIds(location)` — et le
+  contexte injecté dans les branches (`MENU_TREE_KEY`). **Un chemin qui s'arrête sur une rubrique mène
+  à son premier écran** : une rubrique n'a pas de contenu propre (avant, `/settings_root/referentiels_root`
+  affichait une page vide).
+- `components/MenuBranch.vue` : les entrées d'une rubrique ; une sous-rubrique se rend par ce même
+  composant, à la profondeur suivante. Deux présentations, `tree` (menu déplié : sous-rubriques
+  dépliables, `aria-expanded`, Entrée et Espace) et `popup` (fenêtre du menu replié : sous-rubriques en
+  intertitres toujours ouverts). Le retrait croît de 16 px par niveau (10 px dans la fenêtre), la puce
+  le suit (point sous une racine, tiret plus bas).
+- `components/MenuCollapse.vue` : le contenu dépliable d'une rubrique, à tous les niveaux. Il prend sa
+  hauteur réelle (`grid-template-rows: 0fr → 1fr`, plus de `max-height` fixe qui couperait une longue
+  rubrique) et devient `inert` replié : ni focus clavier ni lecteur d'écran sur des entrées invisibles.
+- `NotebooksTree.vue` ne garde que les racines (pastille de teinte, infobulle, fenêtre en mode rail),
+  l'état (`openGroupIds`, un seul ensemble d'ids pour tous les niveaux) et la sélection : `selectLeaf`
+  replie les autres racines, déplie les ancêtres de l'écran et construit le fil d'Ariane de tous ses
+  ancêtres.
+- Les scripts de captures (`frontend/scripts/doc-screenshots/lib.mjs::openTreePath`,
+  `user_doc/demo_video/generate_demo_edgetts.py::open_tree_path`) suivent un chemin de libellés de
+  toute longueur, par les classes `.menu-row`, `.menu-group` et `.menu-leaf`.
+
+Testé par `components/MenuBranch.test.ts` sur un arbre à quatre niveaux (résolution, rubrique →
+premier écran, liens, dépliage, retrait, fenêtre du menu replié).
 
 ### T. Mode Exclusif et Jeton d'Écriture — Concurrence entre une Résolution Automatique et les Écritures Utilisateur
 
@@ -2086,27 +2395,41 @@ dans un `v-for`, même si une seule instance correspond réellement à la condit
 l'entoure. Contournement : ref-fonction (`:ref="(el) => { selectAllCheckbox = el }"`) plutôt que
 `ref="selectAllCheckbox"`, qui affecte directement la variable sans jamais passer par un tableau.
 
-### X. Colonnes Non Triables / Non Filtrables (`sortable`/`filterable`, `GenericList.vue`)
+### X. Capacités d'un champ : triable, filtrable, regroupable (`generic.py::_publish_capabilities`)
 
-Deux options booléennes, symétriques, déclarables aux deux mêmes échelons que le reste des
-capacités de colonne de `GenericList.vue` — le champ backend (`info={}`) pour un défaut valable
-partout où la ressource est affichée, et `listConfig.columns[key]` (`ui.json`) pour une surcharge
-propre à un panneau précis. Triable/filtrable par défaut (opt-out, pas opt-in) : `true` tant que
-rien n'est déclaré, exactement comme `nullable`/`sortable` déjà en place pour d'autres options.
+Comme `fields_get` d'Odoo (`sortable`, `searchable`, `groupable`), **chaque champ** du schéma publié
+porte trois capacités : `sortable`, `filterable`, `groupable`. C'est le modèle qui les décide ;
+l'interface les lit telles quelles, sans aucune règle à elle sur le type du champ.
 
-**Propagation backend → frontend** : aucun changement nécessaire côté `generic.py` — le mécanisme
-de passthrough générique de `make_pydantic_model` (`json_schema_extra = {k: v for k, v in
-info.items() if k not in ("label", "type")}`, présent pour les trois branches : colonne SQL réelle,
-`TransientModel._field_info`, relation `_ids`) transmet déjà n'importe quelle clé `info={}`
-telle quelle, `sortable`/`filterable` y compris — même mécanisme déjà exploité par `widget`
-(section J.1) et `resource`. Côté `App.vue::getFormFieldsConfig`, chaque `FormField` embarque
-`sortable: prop.sortable !== false` et `filterable: prop.filterable !== false` (repli sur `true`
-identique à `nullable`).
+**Déduites de la nature du champ** (`_publish_capabilities`, appelée pour les trois branches de
+`make_pydantic_model` : colonne SQL, champ virtuel ou de `TransientModel`, relation `_ids`) :
 
-**Résolution de priorité** (`isColumnSortable`/`isColumnFilterable`, `GenericList.vue`) : la
-surcharge `listConfig.columns[key]` du panneau courant est prioritaire (`true` ou `false`
-explicites) ; sans surcharge, c'est le `sortable`/`filterable` du `FormField` (déclaration backend)
-qui s'applique.
+| Champ | triable | filtrable | regroupable |
+|---|---|---|---|
+| colonne ordinaire, many2one, champ calculé, champ d'audit | oui | oui | oui |
+| many2many | non (pas d'ordre) | oui | oui (une ligne dans le groupe de chacune de ses valeurs) |
+| one2many (relation possédée, `parentField`) | non | non (ses lignes ne sont pas chargées avec la liste) | non |
+| JSON, fichier (`type: json/binary`) | non | non | non |
+| texte long (`Text`), texte mis en forme (`RichText`) | oui | oui | non (comme le `text` et le `html` d'Odoo) |
+
+**Surchargeables** : une clé `info={"sortable": False}` (ou `filterable`, `groupable`) du modèle
+l'emporte toujours — elle est recopiée telle quelle dans le schéma avant que les défauts ne
+s'appliquent (`setdefault`). Un panneau peut encore surcharger le tri et le filtre d'une colonne
+(`listConfig.columns[key].sortable` / `.filterable`, prioritaires : `isColumnSortable`,
+`isColumnFilterable`).
+
+**Écart voulu avec Odoo** : Odoo refuse de trier ou de regrouper un champ calculé non stocké, parce
+qu'il le fait en SQL. Nos listes trient et regroupent en mémoire, sur toutes les lignes chargées :
+un total calculé (heures de la TRMD) reste triable et regroupable. Les capacités suivent la nature
+de la VALEUR, pas son stockage.
+
+**Lecture côté interface** : `App.vue::getFormFieldsConfig` (comme `GenericListModal` et la liste
+intégrée d'`OwnedRelationField`) recopie les trois capacités sur chaque `FormField` ;
+`GenericList.vue` s'en sert pour le tri (`isColumnSortable`), le regroupement (`isFieldGroupable`)
+et le filtre (`utils/domain.ts::isFieldFilterableInDomain`, l'entonnoir d'en-tête comme le filtre
+personnalisé). Un tri restauré depuis l'URL sur une colonne non triable (`?sort=-subject_ids`) est
+ignoré : la comparaison de deux listes d'identifiants ne triait rien, en silence. Tests :
+`tests/test_field_capabilities.py`, `GenericList.capabilities.test.ts`.
 
 **Effet côté triable** : `toggleSort(key)` sort immédiatement si `!isColumnSortable(key)` — un clic
 sur l'en-tête reste sans effet. L'en-tête ne se présente plus non plus comme cliquable
@@ -2182,13 +2505,22 @@ jusqu'au 2ᵉ niveau au chargement (`autoExpandLevel: 2`).
 
 **Configuration** (`ListConfig`) :
 - `groupBy?: string[]` — clés de champ **ordonnées** (premier élément = premier niveau de nesting).
-  Un champ many2many (`type === 'multiselect'`), one2many "possédé" (`resource` + `parentField`
-  tous deux présents) ou `json`/`binary` (pas de clé de regroupement stable pour un blob/fichier
-  arbitraire) est silencieusement ignoré s'il apparaît ici (voir `isFieldGroupable`) — ce n'est
-  qu'une valeur INITIALE, l'utilisateur peut la changer en direct via le widget de sélection (voir
-  plus bas), sans jamais muter cette prop.
-- Un champ `date` peut être suffixé `:granularité` (`"field:day|week|month|quarter|year"`, défaut
-  `day` si omis) pour préciser la maille de troncature du regroupement — sans quoi une colonne de
+  Un champ que le modèle ne dit pas regroupable (capacité `groupable`, § X : one2many, JSON,
+  fichier, texte long) est silencieusement ignoré s'il apparaît ici (voir `isFieldGroupable`) — ce
+  n'est qu'une valeur INITIALE, l'utilisateur peut la changer en direct via le widget de sélection
+  (voir plus bas), sans jamais muter cette prop. Comme chez Odoo (`Field.groupable`,
+  `GROUPABLE_TYPES` du client web), un **many2many** est regroupable : une ligne va dans le groupe
+  de **chacune** de ses valeurs, et dans « Aucune valeur » s'il est vide (`bucketRows`) — les sous-totaux de groupes frères peuvent donc compter une
+  même ligne plusieurs fois, comme chez Odoo. À l'ouverture, le regroupement de l'URL (`?groupBy=`)
+  prime ; sans lui, celui-ci s'applique (`applyConfiguredGroupBy`). Un changement des OPTIONS des
+  champs (libellés d'une relation chargés ou rechargés) ne remet jamais le regroupement en cours à
+  zéro : seul un changement de l'ensemble des champs réapplique ce défaut, et seulement si aucun
+  regroupement n'est actif.
+- Un champ `date`, ou une date-heure signalée `dateTime` (champs techniques, voir plus bas), peut
+  être suffixé `:granularité` (`"field:day|week|month|quarter|year"`, défaut
+  `month` si omis, comme Odoo ; une semaine s'intitule comme chez Odoo, « W53 2026 », numéro de
+  semaine ISO et année de cette semaine, `utils/date.ts::isoWeekOf` ; une date-heure, en UTC, est
+  ramenée à son jour en heure locale, `localDateOfTimestamp`) pour préciser la maille de troncature du regroupement — sans quoi une colonne de
   dates produirait quasiment un groupe par ligne.
 - `autoExpandLevel?: number` (défaut `0`, tout replié) — profondeur dépliée par défaut au
   chargement.
@@ -2209,7 +2541,11 @@ pour la réorganisation des colonnes). Chaque bucket regroupe les lignes dont la
 troncature pour un champ date+granularité) est identique — `null`/`undefined` forme toujours un
 bucket dédié, libellé **"Aucune valeur"**, dépliable comme n'importe quel autre. Les buckets frères
 sont triés par libellé résolu (pas par valeur brute — un id de clé étrangère n'a aucun sens de tri
-humain), le bucket "Aucune valeur" toujours en dernier. Chaque nœud porte :
+humain), le bucket "Aucune valeur" toujours en dernier. Le libellé d'une relation vient des
+options du champ ; tant qu'elles ne sont pas chargées (une grande ressource, comme les élèves d'une
+cité scolaire, met plusieurs secondes à arriver en entier), le groupe affiche « … » et la liste
+demande le nom de ses seules valeurs au serveur (`resolvedGroupLabels`, `services/displayNames.ts`,
+comme une cellule), jamais l'identifiant brut (`GenericList.groupLabels.test.ts`). Chaque nœud porte :
 - `directChildCount` : **exactement** le nombre d'éléments du niveau immédiatement inférieur (sous-
   groupes si ce n'est pas le dernier niveau de regroupement, lignes du bucket sinon) — pas un total
   récursif de lignes descendantes, affiché entre parenthèses à côté du libellé.
@@ -2300,7 +2636,13 @@ niveaux actifs) ouvrant un popover : liste ordonnée des champs déjà choisis (
 via flèches monter/descendre, sélecteur de granularité pour un champ date), et un sélecteur
 "+ Ajouter un champ" peuplé des champs compatibles (`isFieldGroupable`) non encore choisis — y
 compris ceux dont la colonne n'est pas affichée (candidats = `props.fields` en entier, jamais
-`visibleColumns`). Émet vers `internalGroupBy`, jamais vers `props.listConfig`. Positionné dans la
+`visibleColumns`). Un champ date fait exception, comme chez Odoo : il revient à autant de niveaux
+que l'utilisateur le souhaite, chacun avec sa maille (année > mois > jour, année > semaine…), dans
+l'ordre choisi — `?groupBy=create_date:year,create_date:week`. Ses mailles s'affichent dans l'ordre
+d'Odoo (année, trimestre, mois, semaine, jour) ; celles déjà prises par un autre niveau du même
+champ sont désactivées, un nouveau niveau reçoit le mois s'il est libre, sinon la première maille
+libre, et le champ n'est plus proposé une fois ses cinq mailles prises
+(`GenericListGroupByPicker.test.ts`). Émet vers `internalGroupBy`, jamais vers `props.listConfig`. Positionné dans la
 barre de pagination, à droite du badge "X sélectionné(s)" (`showGroupByWidget`).
 
 ### AA. Contrainte Métier Partagée par Deux Modèles (`backend/app/modules/base_school_french/models/sts_naming.py`)
@@ -2437,18 +2779,27 @@ avec trois rendus et des couleurs en dur qui ne suivaient pas le thème sombre.
 - **`composables/useDragResize.ts`** : le geste seul. Suivi de la souris image par image
   (`requestAnimationFrame`), curseur `col-resize` et sélection de texte suspendue pendant le
   glissement, nettoyage garanti (fin du glissement ou démontage). L'appelant reçoit le
-  déplacement horizontal (`onMove(deltaX)`) et décide de ce qu'il change. `useResizableWidth`
+  déplacement le long de son axe (`onMove(delta)` ; `axis: 'y'` pour un geste vertical, curseur
+  `row-resize`) et décide de ce qu'il change. `useResizableWidth`
   couvre le cas d'une seule largeur bornée, avec le sens selon le côté de la poignée (`edge`) et
   des bornes évaluées au début de chaque glissement.
 - **`components/ResizeHandle.vue`** : la poignée. Zone de saisie de 8 px posée à cheval sur une
   bordure (`edge` : `left`, `right`, ou `center` quand le parent est lui-même un séparateur de
   1 px), sans place dans la mise en page ; au repos, seule la bordure du panneau se voit ; ligne
   d'accent de 3 px (`--color-accent`) au survol après 150 ms et pendant le glissement.
+  `orientation: 'horizontal'` la couche sur une bordure horizontale (panneaux empilés).
 - **Utilisateurs** : `SplitPanel.vue` (séparateur de 1 px entre panneaux, qui remplace la
   gouttière de 10 px ; chaque panneau garde 150 px), `GridContainer.vue` (liste des cours à placer,
   de 200 px à la largeur qui laisse 300 px à la grille, 800 px au plus), `BaseGrid.vue` (colonnes
   des jours, 100 px au moins, en partant de la largeur réelle de l'en-tête), et le panneau de
   l'assistant (module `llm_base`).
+- **Panneaux empilés (`layout: "HORIZONTAL"`, 2026-12-28).** `layout` d'un écran (`ui.json`) valait
+  toujours `VERTICAL` (panneaux côte à côte, bordures verticales) ; `HORIZONTAL` les empile
+  (`SplitPanel.vue`, classe `is-horizontal`). Chaque panneau prend sa `height` (pourcentage) — sinon
+  une part égale —, le dernier prend toujours le reste, et la poignée glisse verticalement (120 px
+  au moins par panneau). Un panneau peut porter un `title`, affiché en tête de sa carte et traduit
+  comme tout `title` : il nomme chaque liste quand l'écran en superpose plusieurs. Sur téléphone, les
+  panneaux restent affichés un à la fois, comme côte à côte.
 
 ### AG. Barre d'outils compacte (`useCompactToolbar.ts`)
 
@@ -2599,6 +2950,19 @@ suppression, et elle est alors sautée.
 `applyChange`) est appliqué par des appels distincts, avant la suppression : si celle-ci est
 ensuite refusée, les séances restent dépositionnées.
 
+**Ligne pas encore enregistrée** (2026-12-26). Une ligne ajoutée en saisie directe porte un id
+provisoire « new_… » tant que le serveur ne l'a pas créée (`utils/draftRecords.ts`,
+`isDraftRecord`). Elle n'existe que dans la page : `GenericListRow.vue` lui donne, à la place de la
+corbeille, un bouton « Annuler l'ajout » (icône `rotate-ccw`), proposé même quand la suppression
+est désactivée ; il émet le même `delete`, et `deleteRecords` (`App.vue`) retire la ligne de la page
+sans confirmation ni appel au serveur. Auparavant, `deleteRecords` ne gardait que les ids numériques
+et s'arrêtait sans rien faire : la corbeille d'une telle ligne était muette. La liste du panneau
+détail passe par le même chemin (`onDeleteDetailGeneric`) : `deleteRecords` reçoit la ressource et la
+liste visées (`DeleteTarget`) ; pour le panneau détail (`isMain` faux), ni la fiche ni la liste
+principale ne sont touchées, les lignes supprimées sont retirées de la liste détail. Auparavant, la
+liste détail n'écoutait pas `delete` (sans effet visible : le seul panneau détail, « Services par
+classe », désactive la suppression). Test : `GenericList.draftRow.test.ts`.
+
 ### AK. Menu « Actions » de la barre de liste (`GenericList.vue`)
 
 **Le besoin** : la barre d'actions de la liste alignait jusqu'à trois boutons d'action à part
@@ -2615,14 +2979,71 @@ fiche (§ AH), les actions sont regroupées dans **un seul menu « Actions »** 
    pivot : `api.callClassMethod(ressource, action.id, { kwargs: { ids } })`, puis
    `resource:mutated` pour recharger la liste ; un échec s'affiche en notification. Les actions
    unitaires (`api`, `wizard`) restent dans la fiche : elles portent sur un seul enregistrement.
+   Les actions `type: "bulk_wizard"` (ci-dessous) se rangent au même endroit, sous les mêmes
+   conditions.
 2. **Section « Imprimer »** : les rapports (`type: "report"`), lancés par
    `services/reportPrint.ts::runReportAction` sur la sélection, sinon toute la liste accessible
    (§ 22.D). L'intitulé de section porte le nombre de lignes sélectionnées (« Imprimer (2) »), et
    chaque entrée l'infobulle de la portée.
 3. **Section « Importer / Exporter »** (ou « Exporter », « Importer » selon les capacités, § 29.E) :
    exports puis import, même portée et même compteur que l'impression pour les exports.
-4. **Supprimer la sélection** (§ AJ) : dernière entrée, à part et en rouge (`separated`, `danger`),
+4. **Dupliquer la sélection** (§ AM) : « Dupliquer la ligne sélectionnée » / « Dupliquer les N
+   lignes sélectionnées », à part (`separated`).
+5. **Supprimer la sélection** (§ AJ) : dernière entrée, à part et en rouge (`separated`, `danger`),
    « Supprimer les N lignes sélectionnées ».
+
+**Assistant lancé sur la sélection (`type: "bulk_wizard"`)**. Une action groupée qui demande une
+confirmation, des réglages ou un suivi de calcul ne peut pas être un simple `bulk_api` : il lui
+faut un assistant. Plutôt que de dupliquer un assistant existant pour chaque liste, l'action
+désigne l'assistant d'une autre ressource, avec la même forme qu'une feuille `action` du menu
+(`ui.json`). Premier usage, le placement automatique d'une sélection de cours
+(`CourseSolverActions`, `timetable_solver/wizards/course_placement.py`) :
+
+```python
+__actions__ = [{
+    "id": "place_selected_courses",
+    "label": N_("Placer automatiquement la sélection"),
+    "type": "bulk_wizard",
+    "resourceKey": "wizard_course_placements",   # ressource (singleton) qui porte l'assistant
+    "actionId": "start_course_placement",        # action `wizard` de cette ressource
+    "condition": "records.some(r => !r.is_pinned)",
+}]
+```
+
+**Déclarer l'action depuis un autre module.** Une `ModelExtension` qui déclare `__actions__` passe
+devant la liste du modèle (core/modules/extension.py) : elle la reprend donc
+(`__actions__ = [*Course.__actions__, {...}]`). Module désactivé, `active_attribute` revient à la
+liste d'origine.
+
+**La fiche n'affiche pas les actions groupées.** `GenericForm.vue::formActions` écarte `bulk_api`
+et `bulk_wizard`, comme `report`. Avant, elles n'y étaient masquées que parce que leur `condition`
+lit `records`, absent d'une fiche (erreur d'évaluation = action cachée) : une action groupée sans
+condition y serait apparue, sans effet au clic.
+
+- **Lancement** : la liste appelle `getAppHost().triggerAction({ resourceKey, actionId, context })`,
+  le même chemin qu'une feuille `action` du menu (`App.vue::onTriggerAction`, instance invisible de
+  `GenericForm` qui ouvre l'assistant). Passer par l'hôte plutôt que par un événement de composant
+  fait marcher l'action dans toute liste générique (écran, fenêtre `GenericListModal`…), sans
+  câblage propre à chaque endroit où une liste est montée.
+- **Contexte** : `context = { active_model, active_ids }` — la ressource de la liste et les ids
+  sélectionnés (les mêmes que `bulk_api`). `onTriggerAction` les verse dans l'enregistrement de
+  l'assistant, donc dans le brouillon de `GenericWizard`. L'assistant les lit comme n'importe quel
+  champ : une étape déclare par exemple `"rpcParams": {"course_ids": "active_ids"}`. Ouvert depuis
+  le menu de gauche, sans sélection, `active_ids` est absent, le paramètre n'est pas envoyé et la
+  méthode garde sa valeur par défaut : **un même assistant sert les deux points d'entrée**.
+- **Bandeau** : quand le brouillon porte `active_ids`, `GenericWizard` affiche en tête « Porte sur
+  les N lignes sélectionnées », pour que le texte d'un assistant écrit pour « tout » ne laisse pas
+  croire que la sélection est ignorée. L'appelant peut dire la portée autrement par `scope_label`
+  dans le contexte, quand « lignes sélectionnées » serait faux : le volet des cours à placer de la
+  grille ouvre l'assistant de placement sur tous ses cours, sans sélection (« Porte sur les 12 cours
+  à placer »). Le même contexte peut porter tout autre champ du brouillon (`origin`, `soft_freeze`
+  coché d'office…), que l'assistant lit comme les siens (`invisibleExpr: "model.origin !== …"`).
+- **Module inactif** : `resourceKey` est au premier niveau de l'action, exprès — `filter_actions`
+  (`core/modules/activation.py`) retire déjà toute action dont la ressource appartient à un module
+  inactif, sans rien de plus à écrire. Déclarer l'action dans le module de l'assistant (extension
+  du modèle visé, comme `ServicePlanning`) la fait de toute façon disparaître avec lui.
+- **Droits** : la condition n'est qu'un filtre d'affichage ; la méthode de l'assistant reste seule
+  juge (`@requires_access`, règles métier sur les ids reçus).
 
 Le menu est absent quand il n'a aucune entrée (ex. liste transitoire `list_preview` sans rapport
 ni capacité). Il suit le mode compact de la barre (§ AG) : icône seule, « Actions » en infobulle.
@@ -2682,6 +3103,319 @@ Revue d'ergonomie du 2026-12-23, maquettes dans [`archive/visualiseur_ergonomie/
   (`[data-course-id]`, posé par `CourseCard.vue`), à droite, à gauche ou dessous selon la place ;
   sans carte visible (cours filtré), elle se place en haut à droite. Glisser son en-tête la
   détache ; un nouveau cours sélectionné la raccroche. Elle se masque pendant un glisser-déposer.
+
+### AM. Dupliquer des enregistrements (`copy_data`/`copy`, `POST /api/generic/{ressource}/copy`)
+
+**Le besoin** (spec FR-023) : recopier un ou plusieurs enregistrements, comme le « Dupliquer »
+d'Odoo, sans écrire un « dupliquer » par modèle. Trois déclarations suffisent, toutes dans le
+modèle, et toutes reprises d'Odoo :
+
+| Déclaration | Où | Défaut | Pendant Odoo |
+|---|---|---|---|
+| `__copyable__ = False` | classe du modèle | `True` (`False` pour un `TransientModel`) | surcharge de `copy()` qui lève une erreur + `duplicate="0"` de la vue |
+| `info={"copy": False / True / fonction}` | colonne | `True` | attribut `copy=` du champ |
+| `info={"copy": True / False}` | relation (`relationship`) | many2many : `True` ; one2many possédé : `False` | idem |
+
+**Ce qui n'est jamais recopié**, quoi qu'on déclare : `id`, `external_id` (la copie reçoit le sien,
+`__auto__.…`, comme toute création), les champs d'audit (§ 25, réécrits au flush), les colonnes
+`private` (§ 17.B — elles ne sont pas exposées, la copie ne doit pas les faire fuiter vers un nouvel
+enregistrement), les champs calculés (`_extra_fields`, recalculés par le modèle) et les champs liés
+(`related_field` : ils écrivent dans l'enregistrement **cible** — recopiés, ils réécriraient
+l'original). Une relation `viewonly` non plus.
+
+**Une colonne `copy` à fonction** reçoit `(record, db, field_name)` et rend la valeur de la copie
+(pendant de `copy=mark_as_copy(...)` d'Odoo). `base.py::mark_as_copy` est la fonction fournie pour
+les codes et noms uniques : « X (copie) », puis « X (copie 2) », « X (copie 3) »… — la première
+valeur libre, cherchée **en mode système** (`sudo`, § 18) : un doublon avec une ligne que
+l'utilisateur ne voit pas serait refusé quand même par la contrainte (FR-017). La valeur est
+raccourcie pour tenir dans la longueur de la colonne (`String(n)` : PostgreSQL refuserait le
+dépassement, SQLite non) ; sous 16 caractères, le suffixe compact « -2 », « -3 »… prend le relais.
+Libellé traduit (`_()`), dans la langue de l'utilisateur.
+
+**ORM** (`core/models/base.py`, `CRUDMixin`) :
+- `copy_data(db, default=None) -> dict` construit les valeurs de création (`default` impose des
+  valeurs ; un champ fourni ainsi n'appelle pas sa fonction `copy`). Many2many : liste des ids
+  liés (`<relation>_ids`). One2many possédé déclaré `copy: True` : liste de **commandes de
+  création** façon Odoo (§ 15.J — un dict par ligne, sans `id`), chaque dict venant du
+  `copy_data()` de l'enfant, sans la clé étrangère vers le parent (posée par
+  `_apply_owned_collection_commands`) — donc récursif : les lignes possédées d'une ligne
+  possédée suivent leurs propres déclarations. `__copyable__` de l'enfant n'est pas consulté :
+  il dit si l'on peut dupliquer l'enfant **seul**, pas s'il suit son parent (ex. la pondération
+  enseignant/cours, non duplicable seule à cause de l'unicité du couple, suit très bien un cours
+  copié : le couple change).
+- `copy(db, default=None)` : refuse un modèle `__copyable__ = False`
+  (`UnsupportedOperationError` → 405, § 18.J), puis `type(self).create(db, copy_data(...))`.
+  Passer par `create()` est le point essentiel : droit de **création**, `@constrains`, cascades
+  et `create()` surchargés (ex. `Course._create_course` : synchronisation avec le parent,
+  cascade groupes ↔ parties de classe, statut recalculé ; `MefDivision` qui génère les services
+  de la division) s'appliquent à la copie exactement comme à une saisie.
+- Les valeurs sont lues avec la session de l'utilisateur : un lien many2many vers une ligne qu'il
+  ne lit pas n'est pas recopié (même règle qu'Odoo, dont `copy_data` lit aussi avec les droits de
+  l'utilisateur).
+
+**API** (`core/api/generic.py::make_copy_endpoint`) : `POST /{ressource}/copy` `{ids, default?}` →
+`browse()` (ids désignés : un seul illisible et tout est refusé, § AJ), puis `record.copy()` pour
+chacun dans la transaction de la requête : **tout ou rien**. Réponse `{status, items}` (les copies,
+sérialisées comme une lecture). Le schéma `<ressource>_CreatePayload` publie `"copyable": false`
+pour un modèle non duplicable — c'est ce que lit l'interface. `copy` est une clé **privée** de
+`info` (`_SCHEMA_PRIVATE_INFO_KEYS`) : une fonction ne se sérialise pas, et le choix ne regarde
+que le serveur.
+
+**Interface** :
+- `api.copyGenericItems(ressource, ids)` ;
+- `App.vue::isDuplicable(ressource, panel)` : drapeau `copyable` du schéma ET droit de création
+  (`panel.access.create`, posé par `/api/ui/tree` à côté de `readOnly`) → prop `duplicable` des
+  composants. `isFormPanelDuplicable(panel)` l'écarte pour une fiche liée (`relationName`, ou
+  `resourceKey` autre que la ressource affichée), que `duplicateRecords` ne vise pas ;
+- `GenericForm` : prop `duplicable` (le parent sait dupliquer — seules la fiche en panneau et la
+  popin de repli d'`App.vue` la reçoivent, pas les fiches ouvertes depuis un widget de relation)
+  → entrée « Dupliquer » (« Dupliquer les N éléments » en édition groupée) juste avant
+  « Supprimer », sauf `formConfig.duplicable: false` ; émet `duplicate` avec les enregistrements ;
+- `GenericList` : prop `duplicable` → entrée « Dupliquer la ligne sélectionnée » / « … les N lignes
+  sélectionnées » avant « Supprimer » (§ AK), sauf `listConfig.disableDuplicate` ; émet
+  `duplicate` avec les lignes sélectionnées ;
+- `App.vue::duplicateRecords(items)` : `confirmLeave()` d'abord (§ AI — on duplique ce qui est
+  enregistré, jamais une saisie en cours), un seul appel `copy`, notification, rechargement de la
+  liste, puis **sélection des copies** : `urlSelectedIds` reçoit leurs ids, et `GenericList`
+  réarme sa restauration de sélection dès que `initialSelectedIds` change (pas seulement au
+  changement de ressource) — une copie s'ouvre dans la fiche, plusieurs passent en édition groupée,
+  par le chemin ordinaire de `selection-change`. Sans fiche en panneau (popin), une copie unique
+  s'ouvre dans la popin (`onEditGeneric`).
+
+**Cas particulier : le cours composé** (`Course.copy`). Créer la salle précise d'un sous-cours la
+recopie sur le parent et décrémente la ligne de groupe du parent qui la couvre
+(`CourseClassroomRequirement._cascade_decrement_parent_group_line`). Par le chemin générique, les
+salles du parent seraient donc soit en double (refusées par l'unicité cours/salle), soit retirées
+(les commandes d'une relation possédée suppriment ce qui manque à la liste soumise, § 15.J).
+`Course.copy` crée donc le cours et ses sous-cours d'abord (la cascade pose les salles précises
+héritées), puis seulement les salles du parent encore absentes ; ses lignes de groupe, créées
+après, gardent la quantité de l'original. Vérifié sur les 48 cours racines de la base de
+démonstration (salles, intervenants, groupes, sous-cours identiques, aucune copie placée) et figé
+par `test_copy.py::test_copy_composed_course_is_never_placed_and_keeps_its_rooms`.
+
+**Ce que le test structurel ne voit pas** : les unicités **métier** (règles `@constrains` ou
+`create()` qui refusent un doublon) et les champs obligatoires par règle. Chaque modèle livré a donc
+été dupliqué sur une copie de la base de démonstration ; ceux qu'une telle règle rend impossibles à
+dupliquer seuls sont passés à `__copyable__ = False` (liste ci-dessous).
+
+**Déclarations faites dans les modèles livrés** (le test `test_copy.py::test_unique_columns_declare_copy`
+impose une décision pour toute contrainte d'unicité d'un modèle duplicable : une des colonnes
+doit déclarer `copy`, sinon la copie violerait la contrainte) :
+- `mark_as_copy` sur les codes et noms uniques (référentiels, disciplines, matières, divisions,
+  partitions, salles, sites, périodes, groupes, code enseignant…) ;
+- `mark_as_copy` aussi sur les codes nationaux **obligatoires** (`code_national` du MEF,
+  `code_nomenclature` d'une matière : une règle `@constrains` refuse qu'ils soient vides) — la copie
+  porte un code visiblement provisoire, à corriger ;
+- `copy: False` sur les identifiants personnels et comptes (INE/ELENOET/SIECLE, identifiant EPP,
+  `rne_code` d'un autre établissement, `user_id`…), sur la date de naissance et la photo d'un
+  enseignant (règle « même nom, prénom et date de naissance »), sur `is_sts_compliant` (refusé à la
+  création : une copie n'est jamais une valeur officielle) et sur le **placement** d'un cours
+  (`timeslot_id`, `is_pinned`, `status` recalculé) — règle d'intégrité : une copie n'est jamais
+  placée, elle ne peut donc créer aucun chevauchement ;
+- one2many recopiés : lignes de l'enseignant (disciplines, ARA, ARE, missions, autres
+  établissements, vœux de niveaux), sous-cours, besoins en salle et pondérations d'un cours, MEF
+  et partitions d'une division (et parties de classe d'une partition — les services de la division
+  copiée sont générés par la création de ses liens MEF, comme pour une saisie), services d'un MEF,
+  périodes d'un type de période, intervenants d'un projet d'accompagnement, rattachements aux
+  parties de classe et responsables d'un élève ;
+- many2many **non** recopiés : les liens « inverses » vers les cours (`courses` d'un enseignant,
+  d'une division, d'un groupe, d'un matériel, d'un personnel) — dupliquer un enseignant ne doit
+  pas l'ajouter en co-intervention à tous ses cours — et les groupes d'une partie de classe ;
+- `__copyable__ = False` : comptes, fournisseurs d'identité, jetons, groupes et droits d'accès,
+  paramètres système, établissement (un par base, UAI obligatoire), réglages par jour, créneaux,
+  calendrier des semaines, préférences et contraintes de ressource, correspondances d'import,
+  coefficients de pondération, services générés (services MEF, services, répartitions), seuils de
+  spécialité, et les lignes dont l'unicité — SQL ou métier — porte sur le couple (pondération
+  cours/intervenant, besoin cours/salle, vœu par niveau, temps de trajet, contrainte entre
+  matières, budget TRMD, lien entre parties de classe, vœu de spécialité, rattachement
+  élève/partie de classe, lien élève/responsable, aménagement d'emploi du temps).
+
+### AN. Noms d'usage (`display_name`) : jamais un simple numéro
+
+**Le besoin.** Le nom d'usage d'un enregistrement sert partout : listes, sélecteurs, colonnes de
+relation, messages, confirmations (« Voulez-vous vraiment supprimer « … » ? »). Son repli historique
+(`CRUDMixin.display_name`, `core/models/base.py`) était le champ `name`, à défaut le **numéro** : 21
+modèles sans champ `name` s'affichaient « 1 », « 12 »… (constaté le 2026-12-26 sur la confirmation
+de suppression d'un service).
+
+**Repli générique.** À défaut de `name`, le nom d'usage assemble les noms d'usage des enregistrements
+auxquels la ligne est **obligatoirement** rattachée (relations many2one dont la clé étrangère est non
+nulle, hors `create_user_id` / `write_user_id`), dans l'ordre des colonnes, séparés par « — » ; un nom
+déjà présent n'est pas répété. « Prof Dupont — Mathématiques » (discipline d'enseignant), « Principal
+— Annexe » (temps de trajet), « Mathématiques — 1ERE » (seuil de spécialité). Les relations retenues
+sont calculées une fois par modèle (`_required_relation_keys`) ; la profondeur des noms imbriqués est
+bornée à 2 (`_display_name_depth`), pour ne jamais tourner en rond. À défaut de relation obligatoire,
+le numéro, comme avant.
+
+**Noms calculés.** Là où ce repli ne suffit pas, le modèle redéfinit `display_name` : un nom
+**calculé**, jamais saisi (aucune colonne, aucune zone de saisie) :
+
+| Modèle | Nom calculé |
+|---|---|
+| `Service` | matière — groupe, sinon classe, sinon MEF (« Mathématiques — 6A ») |
+| `MefService` | matière — MEF (« Mathématiques — 6EME GENERALE ») |
+| `ResourceConstraint` | « Contraintes de » + ressource visée (`resource_names.resource_display_name`) |
+| `ResourcePreference` | ressource visée — créneau (« Prof Dupont — Mercredi 08h00 ») |
+| `SystemSetting` | libellé déclaré du paramètre, traduit (à défaut, sa clé) |
+| `DataImportMapping` | « Import : » + titre de l'écran de la ressource (arbre des écrans) |
+| `CourseTeacherWeighting` | enseignant — cours (pondération) |
+
+**Coût.** Un nom assemblé lit les enregistrements rattachés (chargement paresseux de l'ORM, carte
+d'identité de la session) : mesuré à 9-22 ms pour des listes de 2 à 48 lignes du jeu de démonstration.
+Tests : `backend/tests/test_display_names.py`.
+
+
+### AO. Filtrer depuis l'en-tête d'une colonne (`GenericList.vue`, `GenericListCustomFilterModal.vue`)
+
+**Le besoin.** Filtrer une liste sur une colonne demandait quatre gestes : « Filtrer », « Filtre
+personnalisé… », choisir le champ, puis l'opérateur. Le raccourci de l'en-tête les réduit à un
+clic, la valeur et Entrée.
+
+**Le geste.** Au survol de l'en-tête d'une colonne filtrable (ou quand le focus du clavier y est),
+un petit entonnoir apparaît à droite du libellé, sans réserver sa place le reste du temps, comme la
+flèche de tri. Un clic dessus ne trie pas ; il ouvre la popin « Filtre personnalisé » :
+- les conditions du filtre personnalisé déjà actif sont reprises, et une condition sur cette
+  colonne s'ajoute **à la fin, en ET** avec elles. Si la racine de l'arbre est un OU d'au moins
+  deux termes, elle devient le premier terme d'un nouveau ET (`appendConditionWithAnd`,
+  `utils/domain.ts`) ; sinon la condition rejoint simplement la racine ;
+- l'opérateur proposé est « contient (insensible à la casse) » pour un texte, le premier opérateur
+  du type sinon (« est égal à ») ;
+- le focus va directement dans le champ de la valeur (`initialFocus` de `BaseModal`, sur la
+  dernière condition de la racine) ;
+- **Entrée** dans un champ de valeur valide la popin, exactement comme « Appliquer » : la popin se
+  ferme et la liste est filtrée. Cela vaut pour toute condition, pas seulement pour le raccourci.
+
+**Colonne filtrable.** Une colonne dont le champ passe `isFieldFilterableInDomain` (ni one2many
+possédé, ni JSON, ni binaire) — la même règle que la liste des champs de la popin. Les autres
+colonnes n'ont pas d'entonnoir.
+
+**Listes multiples (many2many).** Une liste multiple (`teacher_ids` d'un cours, par exemple) est
+filtrable avec six opérateurs, au sens d'Odoo :
+
+| Opérateur | Libellé | Valeur | Vrai quand… |
+|---|---|---|---|
+| `in` | contient l'un de | enregistrements choisis par leur nom | au moins un des enregistrements liés est choisi |
+| `not in` | ne contient aucun de | idem | aucun des enregistrements liés n'est choisi |
+| `ilike` | contient le texte | texte | le nom d'usage d'au moins un enregistrement lié contient ce texte (casse ignorée) |
+| `any` | correspond à | sous-filtre sur la ressource liée | au moins un enregistrement lié vérifie le sous-filtre |
+| `=` `false` | est vide | — | aucun enregistrement lié |
+| `!=` `false` | n'est pas vide | — | au moins un enregistrement lié |
+
+L'entonnoir d'une liste multiple propose « contient le texte » : on tape un bout de nom puis Entrée.
+
+*Dans le navigateur* (`evaluateDomain`, `utils/domain.ts`), la liste ne porte que des numéros
+(`teacher_ids: [12, 15]`). Le nom d'usage et l'enregistrement complet viennent des options du
+champ, que `fkOptionsCache` remplit déjà pour l'affichage (`rawData`) : `GenericList` en fait un
+`DomainContext` (`relation(champ)` → enregistrements liés par numéro, et le contexte de leur propre
+ressource, pour un `any` imbriqué). Rien n'est chargé en plus.
+Le sous-filtre d'`any` est un domaine complet sur la ressource liée : dans l'arbre de l'éditeur, la
+valeur de la condition est un groupe ET/OU, converti en notation préfixée imbriquée
+(`["teacher_ids", "any", [["first_name", "ilike", "Jean"]]]`). Ses champs sont ceux de la ressource
+liée, fournis par `App.vue::getFormFieldsConfig` (injection `resolveResourceFields`) ; sans ce
+fournisseur (liste montée ailleurs), l'opérateur n'est pas proposé.
+
+*Sur le serveur* (`access_control.compile_domain`, qui valide un filtre enregistré et compile les
+domaines de droits), mêmes sens :
+- un segment de chemin peut être le nom publié d'une collection (`teacher_ids`) aussi bien que la
+  relation (`teachers`) ;
+- `in`/`not in`/`=`/`!=` sur une collection portent sur les numéros des enregistrements liés
+  (`teachers.any(Teacher.id.in_(…))`), `= false` sur l'absence de lien ;
+- `any` compile le sous-domaine sur le modèle lié, dans un `.any()` ;
+- `ilike`/`like` sur une relation (collection ou many2one) cherche dans les colonnes de nom du
+  modèle lié : `_rec_names_search` (comme Odoo), des chemins éventuellement pointés, combinés en OU ;
+  à défaut, la colonne `name`. Un modèle sans l'un ni l'autre refuse la recherche par nom
+  (message clair). Le nom d'usage, calculé en Python, n'est pas interrogeable en SQL : le navigateur
+  cherche dans le nom d'usage complet (« Jean Dupont »), le serveur colonne par colonne — même
+  approximation qu'Odoo.
+
+Les sous-listes (one2many possédées, « Salles requises ») restent hors de ce mécanisme : leurs
+lignes ne sont pas chargées avec la liste. Les filtrer suppose de confier le filtre au serveur
+(feuille de route : chemins pointés dans la popin).
+
+### AP. Barre du haut et menus riches (`PopoverMenu.vue`, `components/topbar/`)
+
+Fonctionnel : `spec.md`, « Barre du haut, aide et choix de la base ». Proposition et maquettes
+archivées : `archive/proposition_barre_du_haut.md`.
+
+- **`PopoverMenu.vue`** : bouton qui ouvre un menu au **contenu libre** (icônes, sous-titres, boutons
+  radio, sous-menu), pendant riche de `DropdownMenuButton.vue` qui ne sait afficher qu'une liste de
+  libellés. Il garde la mécanique : panneau téléporté et positionné par `useFloatingDropdown`
+  (`fitViewportHeight`), `z-index` 1300 au-dessus du tiroir du menu (1200), pleine largeur sous
+  640 px par une règle CSS du composant ; motif WAI-ARIA « menu button » (Entrée, Espace, flèches,
+  Début, Fin parmi `menuitem`/`menuitemradio`/`menuitemcheckbox` **affichés** — `checkVisibility`,
+  une règle CSS peut masquer une entrée —, Échap rend le focus au bouton, Tab ferme) ; clic extérieur.
+  Un panneau rattaché (sous-menu téléporté à part) porte `data-popover-owner="<ownerId>"`, fourni au
+  contenu, pour compter comme intérieur. Un gestionnaire de touches du contenu qui appelle
+  `preventDefault` passe avant celui du menu (sous-menu, champ de recherche). Classes d'entrées
+  communes non scopées : `popover-menu-item`, `-item-text`, `-item-end`, `-section`, `-separator`,
+  `-note`. À réutiliser pour tout nouveau menu de ce genre.
+- **`HelpMenu.vue`** : aide de l'écran (clé `guide` des menus, ci-dessous), guide, guide des petits
+  écrans (téléphone seulement, règle CSS), forum, nouveautés ; pied « version · base » et « Copier »
+  (`navigator.clipboard`, notification de succès ou d'échec).
+- **`AccountMenu.vue`** : identité, thème (`composables/useTheme.ts` : `[data-theme]` sur `<html>`,
+  mémorisé dans `localStorage` `skolastix.theme`, appliqué par `main.ts` avant le premier rendu),
+  langue en **sous-menu** — à côté (`useFloatingDropdown` ancré à la ligne « Langue », `left-start`)
+  sur un écran large, à la place du menu sur téléphone (`useViewport().isPhone` : panneau empilé,
+  exception admise aux règles du § 32 comme le tiroir) ; nom de chaque langue dans sa langue
+  (attribut `lang`), puis dans celle de l'interface par `Intl.DisplayNames`.
+- **Liens externes** : `frontend/src/externalLinks.ts`, **seul endroit** des adresses du site, du
+  guide et du forum ; `site/.vitepress/config.mts` l'importe pour son lien « Forum » au lieu d'en
+  garder une copie. Le fichier ne lit les constantes de compilation qu'à l'appel (il est chargé hors
+  de l'interface par la configuration du site). `guideUrl("page#ancre")` vise
+  `guide/<version>/` : version du guide = étiquette de version portée exactement par le commit
+  compilé (`v1.2.3`, même règle que `site/scripts/sync-docs.mjs`), sinon `latest`.
+- **Constantes de compilation** : `frontend/build-constants.ts`, partagé par `vite.config.ts` et
+  `vitest.config.ts` (`define`) : `__SKOLASTIX_BUILD_ID__` (§ 32.D), `__SKOLASTIX_VERSION__`
+  (`package.json`), `__SKOLASTIX_GUIDE_VERSION__` ; déclarées dans `src/build.d.ts`.
+- **Clé `guide` des menus** (`ui.json`, `menuTree.ts`) : `"school-head-guide#52-classes"`, page du
+  site (table `GUIDES` de `sync-docs.mjs`) et ancre calculée comme GitHub ; `NotebooksTree.vue` prend
+  celle de l'écran ou de l'ancêtre le plus proche. Pas `help` : c'est une clé d'affichage traduite
+  (bulles d'aide des champs, `DISPLAY_KEYS` du § 28.L), relevée et traduite comme un texte.
+  `backend/tests/test_menu_help_links.py` vérifie que chaque cible existe dans `user_doc/`.
+
+ ### AQ. Ordre de tri des enregistrements (`__default_order__`, paramètre `order`)
+
+Trois niveaux, comme dans Odoo (`_order` du modèle, `default_order` de la vue, `order` d'un
+`search`) :
+
+| Niveau | Où | Rôle |
+|---|---|---|
+| Modèle | `__default_order__ = "name"` sur la classe | ordre naturel, pour toute lecture |
+| Vue | `listConfig.defaultOrder` (`ui.json`), `widgetParams.defaultOrder` d'une liste intégrée | surcharge, vue par vue (§ 15 « Liste intégrée ») |
+| Requête | `GET /api/generic/{ressource}?order=name desc` | ordre demandé pour cet appel, à la place de celui du modèle |
+
+**Syntaxe** (`CRUDMixin.parse_order`) : celle d'Odoo, `"champ [asc|desc], …"`. Chaque clé est une
+colonne du modèle (extensions de module comprises) ; un champ dérivé ou un chemin
+`relation.champ` ne se trie pas en SQL. Une clé inconnue ou un sens autre que `asc`/`desc` lève
+`ValueError`, donc 400 à travers l'API. `backend/tests/test_default_order.py` relit le
+`__default_order__` de chaque modèle : une faute de frappe y casserait toutes ses lectures.
+
+**Clauses** (`CRUDMixin.order_clauses`, appliquées par `read()`) :
+- l'ordre demandé, sinon `__default_order__`, sinon l'id ;
+- le texte (`String`, donc aussi `Text` et `Enum`) se trie **sans accents ni casse** : collation
+  `UNACCENTED_COLLATION` (`und-x-icu`). PostgreSQL la fournit dès qu'il est compilé avec ICU (cas
+  des paquets Debian/Ubuntu et des images officielles) ; elle est explicite parce qu'une base créée
+  en locale C trierait sinon octet par octet. Sous SQLite, une collation du même nom est déclarée à
+  chaque connexion (écouteur `connect` sur `Engine`, clé : texte décomposé sans marques
+  combinantes, `casefold`, puis le texte exact pour départager). « Égypte » se range ainsi entre
+  « Dominique » et « Émirats arabes unis », pas après « Zimbabwe » ;
+- les vides en dernier, dans les deux sens (`NULLS LAST`), comme `compareValues` des listes ;
+- l'id départage toujours en dernier : sans lui, deux lignes égales pourraient changer de place
+  d'un appel à l'autre, et un chargement par paquets (`fetchAllGenericItems`, `skip`/`limit`)
+  sauter ou répéter une ligne.
+
+`browse()` garde l'ordre des ids désignés (§ 18.I), et une ressource virtuelle (`TransientModel`)
+calcule ses lignes elle-même : `?order=` y répond 400.
+
+**Côté interface** : les listes chargent toutes leurs lignes (`fetchAllGenericItems`) et
+affichent celles-ci dans l'ordre reçu, donc dans l'ordre du modèle, accents compris, sans rien
+recevoir de plus ; un `defaultOrder` de vue ou un clic sur une colonne les retrie dans le
+navigateur (`localeCompare`). Aucun écran n'envoie donc `?order=` aujourd'hui : il sert aux
+lectures partielles (API, `fetchGenericList(…, { order })`, qui le transmet comme tout paramètre).
+
+Modèles ordonnés : `RefCountry` (`"name"` : un pays créé avant la liste ISO, par un import SIECLE,
+garde un petit id mais pas la tête de liste), `HalfBoardService`
+(`"start_minutes_after_midnight"`).
 
 ## 16. Architecture Multi-Base et Routage HTTP
 
@@ -2760,8 +3494,9 @@ l'exécuteur (appel direct en `server_executor: in_web`, canal local en `separat
 
 ### D. Frontend — cookie, écho d'en-tête, sélecteur de base
 
-`apiFetch()` (`frontend/src/services/api.ts`) pose l'en-tête `X-Skolastix-Database` depuis le
-cookie `skolastix_db` (`services/dbSession.ts`, `SameSite=Lax`, non-HttpOnly) sur chaque requête —
+`apiFetch()` (`frontend/src/services/api.ts`) pose l'en-tête `X-Skolastix-Database` sur chaque
+requête, depuis la **base de l'onglet** (`services/dbSession.ts` : celle du cookie `skolastix_db`,
+`SameSite=Lax`, non-HttpOnly, au chargement de la page, gardée ensuite en mémoire — voir § 16.H) —
 extension directe du mécanisme déjà en place pour `X-Write-Token` (même wrapper, même fichier), pas
 un nouveau pattern. Deux anomalies distinctes, deux réactions distinctes :
 - Le backend rejette explicitement la base (corps `{"detail": {"code": "DATABASE_REQUIRED" |
@@ -2789,8 +3524,9 @@ lisible en JS), la page de provenance est portée explicitement via `?next=<url 
 chaque redirection. `App.vue` redirige vers `/select-database` dès son montage si aucun cookie
 n'est présent, avant tout appel API (sans quoi ces appels échoueraient en boucle en 428).
 
-Le nom de la base courante est affiché dans `NotebooksTree.vue` (`sidebar-footer`, sous « Changer de
-Thème »), cliquable pour revenir au sélecteur.
+La base courante s'affiche et se change par le sélecteur en tête du menu latéral
+(`DatabaseSwitcher.vue`, § 16.H) ; « Toutes mes bases… » ouvre `/select-database?all=1`, qui ne
+sélectionne alors pas automatiquement une base unique.
 
 ### E. Tests frontend (Vitest + Playwright) — lot 6
 
@@ -2947,6 +3683,37 @@ Note : `login_local` continue d'inclure explicitement la base dans le TEXTE de s
 ("base : `<slug>`", voir §17.H) — désormais redondant avec le `[db=...]` externe, corrigé, mais
 laissé tel quel (pas de risque à le garder, la duplication est inoffensive) plutôt que retouché
 sans nécessité.
+
+### H. Sélecteur de base, base de l'onglet, nom et résumé d'une base
+
+- **Résumé d'une base** (`core/database_summary.py`) : `{slug, label, schools, school_year}`. Le
+  socle ne connaît ni les établissements ni l'année scolaire : chaque module enregistre
+  `register_database_summary(module, fonction(db, résumé))` (base_school : `schools`, `SCHOOL_YEAR` ;
+  base_school_french : UAI de chaque établissement), appelée seulement si le module est actif dans la
+  base ; un échec (base pas encore mise à niveau) est journalisé sans empêcher les autres.
+  `GET /api/instance/my-databases` renvoie les résumés des bases de `databases_for_identity`, plus
+  `local_identity` (compte local : une seule base, le sélecteur l'explique). Une session par base lue,
+  comme `databases_for_identity` : à remplacer par le catalogue d'instance (plan de montée en charge,
+  lot 3), qui portera aussi l'état des bases (en service, en préparation, archivée).
+- **Nom de la base** : paramètre système du socle `DATABASE_LABEL`, déclaré `read_only` (lecture
+  seule à l'écran) ; écrit en SQL direct par `set_database_label` (console, sans utilisateur de la
+  base) : `POST /api/instance/admin/databases` et `…/duplicate` (champ `label`, absent : la copie garde
+  celui de la source), `PUT …/{slug}/label` ; tous réservés au super-administrateur, comme la
+  création. `GET /api/instance/admin/databases` renvoie aussi `labels`.
+- **Base de l'onglet** (`services/dbSession.ts`) : `getSelectedDatabase()` lit le cookie au premier
+  appel puis garde la valeur ; `setSelectedDatabase`/`clearSelectedDatabase` changent les deux. Un
+  autre onglet ne change donc que le cookie (`getCookieDatabase()`), jamais l'en-tête des requêtes de
+  cet onglet. `databaseChangedElsewhere()` détecte l'écart : `apiFetch` refuse alors toute écriture
+  (`POST`/`PUT`/`PATCH`/`DELETE`) sans l'envoyer, par une réponse 409 fabriquée sur place dont le
+  `detail` texte s'affiche comme une erreur serveur, et émet `database:changed-elsewhere` ;
+  `DatabaseChangedBanner.vue` (sous la barre du haut) écoute cet évènement, `focus` et
+  `visibilitychange`, et « Revenir à cette base » (`restoreTabDatabase`) remet le cookie sur la base
+  de l'onglet. Les lectures continuent vers la base de l'onglet.
+- **`DatabaseSwitcher.vue`** (sur `PopoverMenu`, § 15.AP) : libellés, initiales, regroupement et
+  recherche dans `services/databases.ts` (aussi utilisé par `SelectDatabase.vue`). Changer de base :
+  `confirmLeave()` (§ 15.AI), `setSelectedDatabase`, puis `location.href = pathname` (même écran,
+  sans la fiche : la requête porte les identifiants d'enregistrements). Menu replié : pastille seule,
+  menu ouvert à droite (`right-start`, composant remonté par `:key` quand le repli change).
 
 ## 17. Utilisateurs, Fournisseurs d'Identité et Authentification
 
@@ -3654,6 +4421,18 @@ depuis `main.py`) fait la traduction **une fois pour toutes les routes** :
 | `CompositionError` | 400 | composition de cours invalide |
 | `ValueError` | 400 | validation métier — convention du projet (une centaine d'occurrences) |
 | `IntegrityError` | 400 | contrainte SQL — message générique, le SQL est journalisé, jamais renvoyé |
+| `RequestValidationError` | 422 | données reçues non conformes au schéma (Pydantic) — voir ci-dessous |
+
+**Erreurs de validation de Pydantic, en clair** (2026-12-26). Une requête dont le corps ne respecte
+pas le schéma (champ obligatoire absent, texte à la place d'un nombre…) produisait la réponse brute
+de FastAPI, une liste `{loc, msg, type}`, que l'interface affichait telle quelle : « body.name :
+Field required ». `request_validation_error_handler` la remplace par une phrase par champ, dans la
+langue de l'utilisateur, avec le **libellé** du champ (« Le champ « Nom du site » est obligatoire. ») :
+le modèle est retrouvé d'après le chemin (premier segment qui est une ressource, `MODEL_MAP`), le
+libellé est le `title` de son schéma (`info["label"]`, traduit), le message dépend du `type` de
+l'erreur Pydantic 2 (`missing`, `int_parsing`, `string_too_long`, `greater_than_equal`…, repli
+générique). `detail` porte ces phrases, que l'interface affiche sans transformation ; le détail
+technique reste sous `errors`. Tests : `backend/tests/test_validation_errors.py`.
 
 **Tout le reste remonte en 500, avec sa traceback.** C'est le point de la centralisation. Chaque
 endpoint générique répétait auparavant la même cascade de branches, terminée par un `except
@@ -3850,8 +4629,10 @@ que la cible est filtrée, SQLAlchemy renverrait `None`, qu'on prendrait pour «
 même écouteur reconnaît le chargement d'un many2one (`state.is_relationship_load`,
 `loader_strategy_path.prop.direction is MANYTOONE`), exécute la requête (`invoke_statement`) et lève
 `AccessDeniedError` (403) si elle ne renvoie rien. Une clé vide reste `None`, sans requête ni erreur.
-Le projet ne charge aucune relation en avance (aucun `joinedload`, `selectinload` ni
-`lazy="joined"` dans les modèles) : ce point unique couvre tous les cas. `Session.get()` d'un
+Les modèles ne chargent aucune relation en avance (aucun `joinedload`, `selectinload` ni
+`lazy="joined"`) : ce point unique couvre tous les cas. Seule la liste générique charge en groupe les
+**collections** de sa page (plus bas, « Coût d'une liste ») : une collection ne lève jamais d'erreur,
+elle ne contient que les lignes lisibles, en groupe comme à la demande. `Session.get()` d'un
 enregistrement caché renvoie `None` (même sémantique que `read()` : une recherche filtre).
 
 **`sudo(db)` : le mode système, porté par une seconde session.** Dans Odoo, le mode sudo est porté
@@ -3942,7 +4723,9 @@ une vraie relation SQLAlchemy est lue dans le mapper ; une propriété Python (l
 ex. `Teacher.constraint_record`, qui cherche la `ResourceConstraint` par type et identifiant de
 ressource) est lue dans l'annotation de son type de retour — `-> Optional["ResourceConstraint"]`,
 une chaîne résolue parmi les modèles mappés. Sans annotation, la cible reste inconnue : on n'exécute
-jamais la propriété pour la deviner. `target_column(owner)` en déduit la colonne recopiée ;
+jamais la propriété pour la deviner. `target_column(owner)` en déduit la colonne recopiée, en
+remontant une chaîne de champs liés (`School.academie_id` → `RefCity.academie_id` →
+`RefDepartement.academie_id`) ;
 `make_pydantic_model` publie son type (booléen, nombre…) au lieu d'un type inconnu, que l'interface
 traitait en texte libre (un booléen s'affichait « false » dans une zone de texte, constaté sur
 l'onglet « Contraintes mobiles » de la fiche Enseignant) et que l'API acceptait sans contrôle. Le
@@ -3962,6 +4745,16 @@ contrainte dans la fiche Enseignant ne l'effaçait pas. Un champ lié en lecture
 qui suit une relation non lisible vaut `None`, plutôt qu'une erreur qui ferait échouer toute une
 liste pour une seule ligne. Un champ calculé qui doit voir les données cachées le fait explicitement
 par `sudo`, avec sa justification.
+
+**Coût d'une liste (2026-12-29).** `sqla_to_dict` lit sur chaque ligne toutes les collections du
+modèle (listes `_ids`). La liste générique les demande donc dans sa propre requête
+(`selectinload`, passé par `read(options=...)`) : une requête par collection pour toute la page au
+lieu d'une par ligne. Les règles de lecture s'y appliquent par la branche « chargement d'une
+relation » de `_apply_read_rules`. Mesure sur la page de 500 élèves de la base de démonstration :
+3 671 → 677 requêtes, 1,2 s → 0,3 s, réponse identique à l'octet. Les champs calculés qui suivent
+des relations (`criterion_city_id`, `unaccompanied_courses`) coûtent encore une requête par ligne :
+choix assumé, un mécanisme de dépendances déclarées (façon `@api.depends`) a été écarté comme trop
+complexe pour le gain. Garde-fou : `test_list_prefetch.py` (coût indépendant du nombre de lignes).
 
 **Changements de comportement.**
 - Une requête écrite à la main dans un endpoint ou un RPC est filtrée comme le reste. Deux tests qui
@@ -4247,7 +5040,7 @@ génération automatique du gabarit `MefService`.
   métier). Même frontière que celle déjà utilisée pour la mutualisation de l'effectif réduit (voir
   §4).
 - **`StudentSpecialtyChoice`** (`student_id`, `subject_id`, `rank`) : un vœu de spécialité, exposé
-  sur `Student` via le widget générique `many2many_ordered_list` (même patron que
+  sur `Student` via le widget générique `many2many_ordered_list` (aujourd'hui : le widget `one2many`, défaut d'une relation possédée ; même patron que
   `Mef.mef_services`). Contraintes : la matière doit être `is_specialty=True` ; le rang ne peut pas
   dépasser `specialty_choice_limit` du niveau de l'élève (erreur explicite si ce plafond n'est pas
   configuré — un niveau silencieusement pris pour "sans spécialités" serait une source de bug plus
@@ -5064,6 +5857,19 @@ ou `formConfig.fields` (`ui.json`) :
 }}
 ```
 
+**Champs du modèle comme les autres, seulement masqués d'office.** Les quatre champs d'audit sont
+toujours dans les champs d'un écran (`App.vue::getFormFieldsConfig`, `AUDIT_FIELD_KEYS`), avec
+les capacités que le modèle publie (§ X) : triables, filtrables, regroupables — comme Odoo propose
+`create_date`, `create_uid`, `write_date` et `write_uid` au filtre et au regroupement
+personnalisés. Ils portent `technical: true`, qui les retire de la seule fiche générée sans mise en
+page (`GenericForm.vue`) ; les colonnes, elles, ne les montrent que nommés par la vue
+(`buildColumnsConfig`). `id` et `external_id` n'entrent dans les champs que nommés. Une date-heure
+(`dateTime`) se regroupe par jour, semaine, mois…, et se filtre comme une date : opérateurs de
+comparaison et saisie d'un jour (`utils/domain.ts::asFilterField`), comparée sur son jour en heure
+locale (`DomainContext.isDateTime`). La liste des utilisateurs (« Créé par ») n'est chargée qu'au
+moment où l'on regroupe par l'auteur (`onListStateChange`) ou ouvre le filtre personnalisé
+(`ensureResourceOptions`).
+
 Auparavant, `id` était écarté **sans recours** : l'écrire dans la configuration d'une vue ne
 produisait rien, en silence. C'est désormais un vrai point d'extension, pour `id` comme pour les
 champs d'audit.
@@ -5160,15 +5966,20 @@ pipeline « Optimiser » enchaîne les deux.
 ### B. Contrat `SolverEngine` et chargement à la demande
 
 `engine_protocol.SolverEngine` décrit ce que l'orchestrateur appelle, quel que soit le moteur :
-- `build_problem(db, school_id)` : construit le problème propre au moteur ;
+- `build_problem(db, school_id, **scope)` : construit le problème propre au moteur ;
 - `run_solve(problem, policy, on_progress, on_started)` : résout ; `on_started(handle)` remonte un
   objet annulable (`terminate_early()`), `on_progress(*scores)` chaque amélioration ;
-- `write_back(db, school_id, solution)` : écrit le résultat en base ;
+- `write_back(db, school_id, solution, **scope)` : écrit le résultat en base ;
 - `explain` et `compute_heatmap`, optionnels : score détaillé et heatmap, utilisés par
   COURSE_PLACEMENT seulement.
 
 `TerminationPolicy` (budget total, arrêt dès la première solution faisable, arrêt sans
 amélioration) est neutre : chaque moteur la traduit dans son propre mécanisme.
+
+`**scope`, facultatif, porte un périmètre propre au domaine : aujourd'hui `course_ids` pour
+COURSE_PLACEMENT (placement d'une sélection, § D). Une phase le déclare sous la clé `scope`
+(`build_course_placement_phases`), et l'orchestrateur le passe tel quel aux deux appels sans le
+connaître. Sans lui, les appels restent ceux d'origine.
 
 Chaque point d'entrée tient un registre `{"timefold": …, "solverforge": …}` de références
 **paresseuses** (`lazy_engine("module:ATTR")`) : un moteur n'est importé que s'il est choisi.
@@ -5197,9 +6008,78 @@ La lecture de la base (`gather_course_placement_data`, `gather_classroom_assignm
 produit des DTOs neutres que chaque adaptateur traduit dans sa propre forme : zéro requête
 SQLAlchemy dupliquée. L'écriture des résultats en base est elle aussi mutualisée
 (`write_back_course_placement_assignments`, …) : un adaptateur ne fait que traduire sa solution
-vers la forme commune `{course_id: (timeslot_id, week_type)}`. Les cours d'un autre établissement
-sont épinglés d'office et jamais réécrits (§12.E). Côté SolverForge, le verrouillage passe par
-`#[planning_pin]`.
+vers la forme commune `{course_id: (timeslot_id, week_type)}`. Côté SolverForge, le verrouillage
+passe par `#[planning_pin]`.
+
+**Périmètre du placement (`PlacementScope`, `course_placement_common.py`).** Un seul objet dit
+quels cours un calcul COURSE_PLACEMENT a le droit de déplacer : ceux de l'établissement
+`school_id` (§12.E) et, pour le placement d'une sélection (spec.md, « Placer une sélection de
+cours »), ceux de `course_ids`, ramenés à leur cours de premier niveau. La collecte et l'écriture
+l'utilisent toutes les deux (`is_movable`) :
+- un cours hors périmètre **placé** entre dans le problème épinglé : il occupe ses ressources ;
+- un cours hors périmètre **non placé** est laissé hors du problème, et les contraintes entre cours
+  ne gardent que les cours présents (une contrainte réduite à moins de deux cours disparaît).
+  Épinglé « à vide », il serait compté par la contrainte dure des cours non placés
+  (`penalize_unassigned_course`, qui ne regarde pas l'épinglage) : aucune solution ne serait jamais
+  faisable, et un calcul réglé sur « première solution faisable » tournerait jusqu'à son plafond.
+  Ce défaut existait déjà, en sommeil, pour les cours non placés d'un autre établissement : la
+  même règle le corrige. Le choix de filtrer côté Python plutôt que de modifier la contrainte Rust
+  vaut pour les deux moteurs et pour le calcul dans le navigateur, sans recompiler le WebAssembly ;
+- `write_back` ne réécrit jamais un cours hors périmètre (filet de sécurité, indépendant de toute
+  garantie interne au moteur).
+
+**Gel souple** (`soft_freeze`, case de l'assistant). Un cours placé hors sélection de
+l'établissement (et non épinglé) n'est plus épinglé mais `move_penalized` : la contrainte
+« Frozen course moved » lui coûte `SOFT_FREEZE_MOVE_PENALTY` (100 000, niveau moyen) s'il quitte son
+créneau ou sa semaine d'origine, et « Frozen course unplaced » `SOFT_FREEZE_UNPLACED_PENALTY`
+(1 000 000, niveau dur) s'il finit non placé — les deux dans SolverForge (`constraints.rs`, 3ᵉ
+groupe du tuple de contraintes, les deux premiers étant pleins) et Timefold (`constraints.py`), mêmes
+constantes. Le niveau dur domine toujours : déplacer pour placer un cours de plus est accepté ;
+déplacer pour un objectif ne l'est jamais. Quatre choix, chacun imposé par un essai :
+- **deux passes** : le gel souple lance d'abord une passe stricte (cours gelés épinglés), puis la
+  passe souple seulement s'il reste des cours sélectionnés non placés (`selection_has_unplaced`).
+  Calcul serveur : deux phases, la seconde conditionnelle (`run_if(db)`, lu par
+  `_run_job_phases`, `total_steps` = 2) ; navigateur : `useClientSolve.runSolve` enchaîne les deux
+  aller-retours `problem`/`result` (`selectionHasUnplaced` sur le résultat de la première). Une
+  passe souple seule échouait sur SolverForge là où la passe stricte réussit (deux cours en
+  quinzaine sur un même créneau : 5 échecs sur 6), et quand la passe stricte place tout, aucun
+  cours non sélectionné n'a bougé, garanti ;
+- **point de départ des cours gelés souples, propre à chaque moteur** :
+  - SolverForge (défaut, seul moteur du navigateur) : ils partent **à leur place**, et sa recherche
+    locale sait faire de la place. Partis non placés, sa construction « first fit » prenait le
+    premier créneau venu (tout vaut mieux que la pénalité d'un cours gelé non placé), conflits
+    compris, et la recherche locale, partie de scores très bas, ne s'en remettait pas — constaté
+    dans le navigateur sur le jeu de démo (deux cours d'une même classe sur le même créneau) ;
+  - Timefold : ils partent **non placés** (son adaptateur ; créneau d'origine dans
+    `original_timeslot_id`), la sélection en tête de la liste. Laissés à leur place, ils ne
+    bougeaient jamais : faire de la place commence par un pas qui dégrade le score, que sa
+    recherche locale refuse. Sa construction, qui choisit le meilleur créneau de chaque cours, les
+    reconstruit après la sélection : chacun retrouve sa place si elle est libre ;
+- **pas d'arrêt à la première solution faisable** en gel souple : elle peut porter un déplacement
+  inutile de cours gelé (Timefold : la sélection a pris son créneau alors qu'un autre était libre),
+  et seule la recherche locale le remet en place. L'arrêt est donc « sans amélioration » ;
+- **`write_back` ne retire jamais un cours gelé souple** de la grille (filet de sécurité derrière
+  la pénalité dure).
+
+Arrêt « sans amélioration » d'une sélection (`max_no_progress_seconds`, réglé dans l'assistant,
+défaut `SELECTION_DEFAULT_MAX_NO_PROGRESS_SECONDS` = 30 s, borné par
+`course_placement_ceiling_seconds`) : `TerminationPolicy.unimproved_spent_limit_seconds`, combiné
+à la première solution faisable en gel strict. Côté Timefold, `_termination.py` ajoute ce troisième
+critère à la composition « OU » ; côté navigateur, le Worker le suit déjà d'un paquet à l'autre.
+
+**Bilan de fin de calcul** (`frontend/src/modules/timetable_solver/placementReport.ts`) : une photo
+des cours (créneau et semaine) est prise avant le lancement, dans `solver.ts::rpcOverride`, puis
+comparée aux cours relus à la fin — à la fin du Worker en mode navigateur, à la fin du calcul suivi
+par `checkStatus` en mode serveur (la photo n'y devient « en attente » qu'une fois le lancement
+confirmé par `backgroundJobStarted`). Même code pour les deux modes, aucun champ de plus côté
+serveur.
+
+`movable_selected_course_ids` refuse une sélection sans cours déplaçable (tous épinglés). Elle est
+appelée par les deux chemins : la méthode de l'assistant (calcul sur le serveur, `course_ids` dans
+la demande enregistrée, puis la phase) et `GET /api/solver/COURSE_PLACEMENT/problem?course_ids=…`
+(calcul dans le navigateur, même forme compacte que le filtre `?ids=` de l'API générique). Le
+navigateur renvoie `course_ids` avec le résultat (`POST …/result`), comme `id_by_index`, pour le
+filet de sécurité de l'écriture.
 
 **Masques de périodes : un bit par tranche de calendrier, pas par période**
 (`timetable_solver/models/period_masks.py`, depuis le 2026-12-18). Les moteurs testent la
@@ -5229,13 +6109,34 @@ Le masque traverse PyO3 vers un `i64` : au plus 63 tranches,
 `build_period_masks` lève une erreur explicite au-delà. Tests : `tests/test_period_masks.py`.
 
 **Demi-pension (BR-006) : modes d'évaluation et capacité** (choix arrêtés le 2026-12-18, revus le
-2026-12-24, pas encore implémentés). Les deux règles sont deux contraintes du même calcul de
-placement. Ces choix gardent les calculs bornés :
+2026-12-24 ; règle 1 implémentée le 2026-12-24, règle 2 à venir). Les deux règles sont deux
+contraintes du même calcul de placement. Ces choix gardent les calculs bornés :
 
-- **Deux modes, un seul code moteur.** Le mode (`School.half_board_evaluation_mode`, `auto` /
-  `division` / `students`, réglé par établissement dans Paramètres > Demi-pension > Évaluation des
-  classes) est résolu une fois par la collecte, pour l'établissement de chaque classe, et seule la
-  collecte en dépend
+- **Données et moteur.** Les services (`timetable_base/models/half_board.py`, `HalfBoardService` :
+  début + durée, jours, publics, capacité) et leurs contrôles de conformité (`service_problems`,
+  appelée à la saisie, par l'assistant « Grille horaire » et avant tout calcul, dans
+  `executor.request_solve`) vivent dans `timetable_base` ; la collecte
+  (`timetable_solver/models/half_board_collection.py`) produit les profils et leurs places par jour.
+  Côté SolverForge, un seul objet `HalfBoardInput` (services, profils et leurs cours, dispenses, pas
+  horaire) traverse PyO3 (paramètre facultatif `half_board`) et le bundle JSON du navigateur ;
+  `impl From<ScheduleInput> for Schedule` en tire les fenêtres `(début, fin, masque des jours)` posées
+  sur les enseignants, les classes et les faits `HalfBoardProfile`, et l'appartenance des cours aux
+  profils (`Course::half_board_profile_ids`). Les contraintes `Division half board` et `Teacher half
+  board` regroupent les cours placés d'une ressource et appellent `half_board_penalty` (service le
+  moins occupé, pire tranche de calendrier et pire semaine, 1000 points par pas) ; les fenêtres et le
+  pas sont dans la clé de regroupement, faute d'accès aux autres faits dans la pénalité. Le repas est
+  déduit du trou par `weekly_gap_minutes_of_with_half_board`, partagée par les quatre contraintes de
+  trous et le tableau de bord (`quality.rs`). Timefold a les mêmes contraintes, sous les mêmes noms,
+  avec des fenêtres à plat (`[début, fin, masque, …]`) et des boucles simples : sa traduction en Java
+  ne connaît ni la vérité d'une liste (`list.__bool__`), ni une fonction globale appelée depuis une
+  expression génératrice. Tests : `test_half_board_engines.py` (scénarios dans les deux moteurs,
+  parité, vraie résolution), tests unitaires Rust `half_board_tests`.
+
+- **Deux modes, un seul code moteur.** Le mode (paramètre système `CLASS_EVALUATION_MODE`, nommé
+  `HALF_BOARD_EVALUATION_MODE` jusqu'à timetable_base 1.9.0, `auto` / `division` / `students`,
+  commun à la base et aux sites distants de BR-007, lu par `class_evaluation_setting`) est
+  résolu une fois par la collecte, pour l'établissement de chaque classe, et seule la collecte en
+  dépend
   (`course_placement_common.py`). En mode « par classe », chaque classe donne un seul « profil » :
   tous ses cours, classe entière et groupes, avec son effectif prévisionnel
   (`Division.total_forecast_student_count`, à défaut `student_count`). En mode « par élèves », la
@@ -5249,8 +6150,9 @@ placement. Ces choix gardent les calculs bornés :
   quelques-unes par classe. Aucun garde-fou n'est donc nécessaire. Les profils qui suivent
   exactement les mêmes cours sont fusionnés à la collecte ; ces ensembles de cours ne dépendent que
   des données, pas du placement, et se calculent une fois.
-- **Mode automatique.** `auto` se résout en `students` quand l'établissement compte au moins un
-  élève et aucun élève sans classe, en `division` sinon. Une seule fonction fait cette résolution,
+- **Mode automatique.** `auto` se résout, établissement par établissement, en `students` quand
+  l'établissement compte au moins un élève et aucun élève sans classe, en `division` sinon ; une
+  position forcée vaut pour tous les établissements. Une seule fonction fait cette résolution,
   appelée par la collecte : calcul, score, heatmap et tableau de bord passent tous par elle et ne
   peuvent donc pas diverger. Un élève sans classe a `Student.division_id` vide (spec.md §6ter).
 - **Capacité regroupée par jour.** La contrainte `half_board_capacity` dépend des cours de tous
@@ -5259,7 +6161,81 @@ placement. Ces choix gardent les calculs bornés :
   moteurs) et calcule, pour chaque groupe, le flot maximal de chaque tranche et de chaque semaine.
   Un déplacement de cours ne recalcule ainsi que la journée quittée et la journée d'arrivée, et
   non toute la semaine. Le flot reste petit : quelques services, quelques centaines d'unités de
-  répartition.
+  répartition. Mise en œuvre : un fait `HalfBoardDay` par jour qui a un service pour les classes,
+  produit seulement si un service a une capacité, porte les services du jour `(début, fin,
+  capacité)` et les places des profils ce jour-là ; la pénalité n'ayant pas accès aux autres faits,
+  ces données font partie de la clé de regroupement. Le flot maximal se calcule par la coupe
+  minimale : arêtes centrales infinies, il vaut le minimum, sur les ensembles X de services, de
+  « capacité de X + places des unités qui ont un service libre hors de X » — avec 2 à 4 services
+  par jour, l'énumération des 2^K ensembles est instantanée (`half_board_unplaced`, K limité à
+  16). Une unité sans aucun service libre est laissée à la règle 1.
+- **Équilibrage des services** (paramètre `HALF_BOARD_BALANCE`, contrainte souple `Half board
+  balance`, niveau medium). Même flux et même fait `HalfBoardDay` que la capacité (produit aussi,
+  sans capacité, dès que l'équilibrage est activé ; champ `balance`), avec la même découpe en unités
+  par semaine et par tranche (`half_board_day_units`, partagée). Pour une semaine et une tranche,
+  `half_board_min_max_load` cherche par dichotomie la plus petite charge `c` telle que plafonner
+  chaque service à `min(c, capacité)` ne laisse pas plus d'élèves sans place que la règle 2 seule
+  (même `half_board_unplaced`) ; l'écart à l'équilibre (`half_board_balance_excess`) est cette charge
+  moins celle obtenue avec des unités libres partout, ce qui tient compte des capacités. Pénalité :
+  `HALF_BOARD_BALANCE_WEIGHT` (2) points medium par élève, pire semaine et pire tranche par jour.
+  Coût : une dizaine de flots par jour évalué au lieu d'un, toujours sur 2^K ensembles. La
+  restitution (`half_board_distribution.py`) plafonne les services de la même façon
+  (`balanced_capacities`, sur son propre flot `assign_seats`) quand le paramètre est activé.
+- **Paramètres système.** Le mode et l'équilibrage sont déclarés par `timetable_base`
+  (`models/half_board.py`, `declare_setting(..., value_type=...)`, §28.I), lus par
+  `class_evaluation_setting` (ex-`half_board_evaluation_setting`) et `half_board_balance_enabled`
+  (repli sur les valeurs par défaut sans ligne). Migration 1.8.0 (`pre_half_board_settings.py`) :
+  recopie du mode s'il était le même pour tous les établissements, puis `drop_column` sur
+  `schools.half_board_evaluation_mode`.
+
+**Sites distants (BR-007) : préparation des données** (`timetable_solver/models/sites_collection.py`,
+lot 2, 2026-12-24 ; les contraintes des moteurs viennent aux lots 3 et 4).
+
+- **Des segments plutôt qu'un site par cours.** Le moteur ne place que les cours de premier niveau,
+  mais une ressource est sur le site du cours ENFANT qui la porte. La collecte donne donc à chaque
+  `CourseData` des `site_segments` : (type de ressource, ressource, décalage et durée relatifs au
+  début du cours, site ou `None`). Décalage = `parent_timeslot_offset` cumulé × pas horaire. Un
+  enseignant ou un personnel prend les enfants qui le portent, à défaut le parent ; le moteur n'a
+  qu'à ajouter l'heure du cours placé, sans rien savoir des cours composés.
+- **Site effectif** (`_SiteResolver`) : le site commun à toutes les salles-feuilles demandées (les
+  feuilles d'un groupe par `leaf_classroom_ids_under`, en cache) ; `None` sans salle, avec une salle
+  sans site ou avec des salles de plusieurs sites. Un segment `None` interrompt l'enchaînement.
+- **Unités de classe**, numérotées à part des profils de demi-pension (`SiteUnitData`) : la classe
+  entière en mode « par classe » (tout cours qui touche la classe, prudent) ; en mode « par
+  élèves », les profils de `student_profiles`, fusionnés quand ils suivent exactement les mêmes
+  couples (cours de premier niveau, cours enfant). Les profils fusionnés de la demi-pension ne
+  conviennent pas : deux demi-groupes d'un même cours composé y sont confondus, alors qu'ils ne
+  sont pas forcément sur le même site. Le mode est celui de `resolve_half_board_mode`
+  (`CLASS_EVALUATION_MODE`), établissement par établissement.
+- **Rien sans donnée déclenchante** (`SitesData.active`) : sans temps de trajet non nul, sans
+  changement « aux pauses » et sans maximum saisi, aucun segment n'est produit, et les moteurs
+  restent identiques (scénario 11). Autres données : matrice des trajets (`travel_between`, une
+  ligne par couple, défaut « durée nulle, à tout moment »), maximums des enseignants et des
+  classes, instants de pause (récréations et césure de midi), pas horaire, cours de site inconnu
+  (message des assistants, lot 3). Tests : `timetable_solver/tests/test_sites_collection.py`.
+- **Contraintes (lot 3, 2026-12-25)** : « Site travel time » et « Site change moment », dans les
+  deux moteurs. Une vue commune (`site_engine_view`) donne à chaque ressource une clé et met les
+  segments à plat. SolverForge : fait `SiteResource` (trajets vus par son public, pauses, pas,
+  maximums), `Course::site_segments` `(clé, décalage, durée, site ou -1)`, construits par
+  `impl From<ScheduleInput>` depuis `SitesInput` (paramètre `sites` du binding PyO3, clé `sites` du
+  paquet JSON du navigateur) ; Timefold : `PlanningSiteResource` et `PlanningCourse.site_segments`
+  à plat. Même enchaînement des deux côtés (`site_chain_penalties` / `_site_chain_penalties`) : un
+  cours suit un autre s'il commence à sa fin ou après sans autre début entre les deux ; par jour, pire
+  semaine et pire tranche ; délai 1000 points par pas manquant arrondi au supérieur, moment 1000
+  points par changement hors pause. Règle 2 (lot 4, « Site max changes ») : la même fonction compte
+  les changements ; maximum par jour = pire dépassement (semaine, tranche) de chaque jour, sommé ;
+  maximum par semaine = pire dépassement du total ; 1000 points par changement au-delà. Tests :
+  `test_sites_engines.py` (scénarios, parité, vraie résolution) et `site_tests` (Rust).
+  Mesure sur le jeu de démonstration (117 segments, 2026-12-25) : score détaillé 110 → 163 ms
+  (SolverForge) et 331 → 487 ms (Timefold), collecte comprise ; résolution SolverForge 5,3 → 5,7 s,
+  même score strict.
+- **Affichage (lot 5, 2026-12-25)** : l'interface charge les sites avec les autres listes du
+  visualiseur (`timetable.ts`, facultatif : sans droit de lecture, la grille s'affiche sans) et
+  calcule le site d'un cours par `dataStore.courseSiteId` (site commun des salles demandées, même
+  règle que la collecte). `CourseCard.vue` lit directement les réglages `courseColorMode` et
+  `showSiteOnCards` (`stores/grid.ts`, mémorisés dans le navigateur, proposés dans
+  `GridSettingsPanel.vue` seulement s'il existe au moins deux sites) ; la Fiche T
+  (`CoursePopin.vue`) affiche une ligne « Site » en lecture seule.
 
 ### E. Les deux moteurs
 
@@ -5383,6 +6359,287 @@ peut planter (dépassement de pile), et un module serveur compilé en debug rend
 anormalement lente (plan, points 31 et 38).
 
 ---
+
+### K. Ordre de construction : les cours les plus contraints d'abord (lot 3)
+
+**Ce que fait la construction de chaque moteur** (vérifié dans leur code le 2026-12-27 : sources
+Rust de `solverforge-solver` 0.32, classes compilées de `timefold-solver-core` 1.24.0 lues avec
+`javap`) :
+
+| | Ordre des cours | Créneau retenu pour chaque cours |
+|---|---|---|
+| SolverForge, `FirstFit` (notre réglage jusqu'au 2026-12-28) | ordre de la liste | **le premier** dont le score est strictement meilleur que « non placé » (`decision.rs::is_first_fit_improvement`), sans regarder les suivants |
+| SolverForge, `CheapestInsertion` (notre réglage depuis le 2026-12-28, `domain.rs::course_placement_solver_config`) | ordre de la liste | **le meilleur** (`BestFitForager`) |
+| Timefold, réglage par défaut (aucune phase déclarée : `ALLOCATE_ENTITY_FROM_QUEUE`) | ordre de la liste (aucun ordre de difficulté déclaré) | **le meilleur** : `DefaultConstructionHeuristicForager` en `NEVER`, score maximal sur tous les créneaux |
+
+Même nom, sens différent : le « first » de `FirstFit` porte, chez SolverForge, sur le créneau ;
+toutes les variantes de Timefold (`FIRST_FIT`, `FIRST_FIT_DECREASING`…) ne diffèrent que par
+l'ordre de parcours et gardent le meilleur créneau. SolverForge offre aussi `FirstFitDecreasing`
+(clé `construction_entity_order_key` sur la variable, ordre décroissant, recalculée en cours de
+construction).
+
+**`CheapestInsertion` adopté** (2026-12-28, après la correction de la recherche locale, § M) :
+mesuré sur les quatre jeux, tous les cours retirés, il reproduit **au point près** la construction
+de Timefold — même méthode — 30 à 70 fois plus vite. Construction (« dur / objectifs », durée) :
+
+| Jeu | `FirstFit` | `CheapestInsertion` | Timefold |
+|---|---|---|---|
+| petit 1 | 0 / -2486, 0,5 s | 0 / -797, 1,0 s | 0 / -797, 32 s |
+| petit 2 | -1 / -1883, 0,4 s | -1 / -498, 1,0 s | -1 / -498, 34 s |
+| moyen 1 | -3 / -3649, 1,1 s | 0 / -1234, 2,6 s | 0 / -1234, 76 s |
+| moyen 2 | -2 / -3460, 1,1 s | -2 / -987, 2,6 s | -2 / -987, 81 s |
+
+La première solution faisable, celle que rend le « Placement automatique », a donc environ trois
+fois moins de trous ; sur moyen 1, elle est faisable dès la fin de la construction. Au bout de 180 s
+de recherche locale, l'écart se resserre et n'est pas concluant sur une mesure par jeu (+182 contre
++60, +118 contre +177, +117 contre -3, -1 / -186 contre 0 / -364).
+
+**Le tri** (`course_placement_common.py::order_courses_for_construction`, appliqué en fin de
+`gather_course_placement_data`, interrupteur `ORDER_COURSES_BY_DIFFICULTY`) : les cours du
+problème sont rangés du plus contraint au moins contraint (`construction_order_key`) — nombre de
+créneaux de début encore possibles (le cours tient dans la journée, aucune de ses ressources n'est
+« Indisponible » pendant sa durée), puis durée décroissante, puis nombre de ressources
+décroissant ; en gel souple, la sélection reste en tête. Trier la liste côté Python équivaut à une
+clé `FirstFitDecreasing` fixe, et vaut pour les deux moteurs et pour le calcul dans le navigateur,
+sans recompiler. Estimation volontairement simple (semaines A/B et périodes ignorées) : elle
+ordonne, elle ne décide d'aucun placement.
+
+**Mesures** (`backend/tools/bench_construction_order.py`, 2026-12-27, SolverForge, deux calculs par
+variante et par jeu). Jeux générés : 6 ou 12 classes, 126 ou 252 cours de 1 h ou 2 h, 27 h par
+classe sur 40 h ouvertes, enseignants à 18 h au plus avec une ou deux demi-journées
+d'indisponibilité. Cours encore non placés en fin de calcul :
+
+| Jeu | 15 s, sans tri | 15 s, avec tri | 90 s, sans tri | 90 s, avec tri |
+|---|---|---|---|---|
+| petit 1 | 82, 91 | 51, 58 | 0 (en 40 et 67 s) | 0 (en 46 et 47 s) |
+| petit 2 | 70, 68 | 43, 52 | 2, 2 | 1, 1 |
+| petit 3 | 71, 100 | 48, 51 | 1, 1 | 2, 2 |
+| moyen 1 | 239, 239 | 238, 230 | 178, 170 | 152, 153 |
+| moyen 2 | 245, 246 | 207, 206 | 217, 219 | 126, 138 |
+
+**Décision : tri adopté** (activé par défaut). À temps égal, il laisse nettement moins de cours non
+placés (25 à 40 % de moins sur les petits jeux, jusqu'à 40 % sur le moyen 2), sans être jamais
+nettement moins bon ; les 464 tests du module passent avec lui. Le critère prévu — le temps jusqu'à
+une première solution faisable — n'a pas pu trancher : un seul jeu en atteint une en 90 s (médiane
+46 s avec tri, 53 s sans). Le score des objectifs ne se compare pas d'une variante à l'autre : plus
+de cours placés, c'est aussi plus de pénalités de trous.
+
+### L. Lenteur de la construction : les règles de matière partaient des cours (2026-12-28)
+
+**Le symptôme** (constaté au lot 3, § K) : la construction de SolverForge ralentissait très fort
+avec la taille du problème — 15 à 76 s pour 126 cours, pas terminée en 300 s pour 252 cours —
+alors que le jeu de démonstration (50 cours) se construit en quelques centièmes de seconde.
+
+**La cause.** 23 règles de matière (`subject_*` : incompatibles la même demi-journée, le même jour
+ou deux jours de suite, pas consécutives, ordre dans la semaine, écart maximal, demi-journées
+libres entre deux matières, ordre des cours de groupe, annulation de la règle par défaut « pas deux
+fois le même jour ») formaient d'abord **toutes les paires de cours de même semaine** (ou de même
+matière) — **tous les triplets** de cours d'une matière pour les quatre règles d'ordre des cours de
+groupe « avant ou après » —, résolvaient leurs créneaux, et ne cherchaient qu'à la fin une règle de
+matière correspondante, **même quand aucune n'est saisie**. Chaque créneau essayé pour un cours
+créait ou supprimait ainsi des dizaines de lignes intermédiaires par règle. Les deux moteurs avaient
+ce défaut ; Timefold l'atténuait un peu en indexant la paire sur la semaine.
+
+**Comment on l'a trouvée.** Le profil `perf` (module compilé avec ses symboles) montrait presque
+tout le temps dans la machinerie de jointure de `solverforge-scoring` (stockage des lignes, index),
+mais l'attribution à une règle n'était pas fiable : le compilateur fusionne le code générique
+identique, et `perf` ne sait pas remonter les chaînes d'appel avec des noms Rust aussi longs.
+Une première piste — les règles de conflit deux à deux sans index sur le jour — n'a presque rien
+changé (voir plus bas). La preuve est venue d'une mesure directe : sans ces 23 règles, 126 cours se
+construisent en 0,3 s et 252 cours en 1 s.
+
+**Le correctif : partir des règles, pas des cours** — dans les deux moteurs, motif déjà employé par
+les règles entre cours (`course_to_course_*`) :
+- Rust : macros `subject_rule_pairs!` (19 règles à deux cours) et `subject_group_triples!` (4 règles
+  à trois cours), `constraints.rs` ; Timefold : `_subject_rule_courses`, `constraints.py`.
+- Le flux part des lignes `ResourceConstraint` de type `"Subject"` qui ont le drapeau de la règle
+  (et le bon caractère obligatoire ou facultatif), puis ne joint que les cours de leurs matières A ou
+  B (`course_in_subject_rule`), puis l'autre cours, puis les créneaux.
+- Les filtres finaux sont **inchangés** (anti-doublon `c1.id < c2.id` ou `!=` compris) : tout cours
+  qu'une de ces règles compte porte la matière A ou B, donc les correspondances sont exactement les
+  mêmes. Tests de parité des deux moteurs (`*_matches_rust_port`) au vert.
+- Sans règle de matière, ces règles ne coûtent plus rien ; avec des règles, le coût se limite aux
+  cours des matières visées. La règle par défaut « pas deux fois la même matière le même jour »
+  (`subject_default_incompatible_same_day`, sans ligne de règle) garde sa forme : elle s'applique
+  à toutes les matières.
+
+**Suite, avec des règles saisies** (2026-12-28, lycée de démonstration, § 34) : partir des règles
+ne suffisait pas quand des règles de matière existent sur des matières à plusieurs centaines de
+cours (« pas de maths juste après l'EPS », « pas d'anglais juste avant le français ») — le lycée ne
+plaçait que 85 de ses 318 cours en 300 s. Deux corrections, dans les deux moteurs, sans changer les
+paires comptées :
+- **classe commune dès la jointure** du second cours (`courses_match_rc_divisions`, déjà exigée par
+  le filtre final de chaque règle) : plus de paires entre classes différentes ;
+- **jointure indexée sur la matière** du second cours : il porte la matière partenaire du premier
+  (`partner_subject` : B si le premier porte A, A sinon, A si A = B), au lieu d'un filtre sans
+  index qui parcourait, à chaque essai de créneau, toutes les lignes « (règle, premier cours) » —
+  32 % du temps au profil. Règles à trois cours : jointures indexées sur la matière commune.
+
+Résultat : le lycée est placé, faisable, en 75 s ; la construction du jeu moyen (sans règle) reste
+à 2,5 s.
+
+**Au passage, index sur le jour des règles deux à deux** (`PlacedCourse`, `placed_courses!`,
+`constraints.rs`) : les conflits de ressources (enseignant, personnel, élève détaché, classe, salle)
+et les trois règles « cours consécutifs » comparaient chaque cours à tous les autres, non placés
+compris, par une auto-jointure sans index. Ils projettent maintenant chaque cours placé en une
+ligne qui porte son jour, puis apparient les lignes par jour (`.join(equal(...))` sur le flux
+projeté), comme le `Joiners.equal(day_of_week)` de Timefold ; même score, gain propre faible.
+
+**Contrôles.** Score incrémental comparé au recalcul complet sur 480 créneaux (carte de chaleur, qui
+utilise le même `ScoreDirector` que la recherche locale) : aucun écart.
+
+**Mesures** (2026-12-28, jeux du § K, tous les cours retirés, 180 s par calcul ; « construction » :
+fin de la phase de construction, où chaque cours a été **essayé** — le moteur peut en laisser un
+sans créneau si tous ses créneaux créeraient un conflit ; score final « dur / objectifs », un cours
+non placé = -1 dur, un conflit = -1000, objectifs = surtout -1 par minute de trou hebdomadaire des
+classes et des enseignants, +1 par paire de cours bout à bout) :
+
+| Jeu | Timefold avant | Timefold après | SolverForge avant | SolverForge après |
+|---|---|---|---|---|
+| petit 1 (126 cours), construction | 82 s | 32 s | 15 à 29 s | **0,4 s** |
+| petit 2 (126 cours), construction | 69 s | 34 s | 18 à 76 s | **0,6 s** |
+| moyen 1 (252 cours), construction | non finie (231 cours placés) | 76 s | non finie | **1,0 s** |
+| moyen 2 (252 cours), construction | non finie (235 cours placés) | 81 s | non finie | **1,0 s** |
+| petit 1, score à 180 s | 0 / -738 | 0 / -714 | 0 / -2486 | 0 / -2486 |
+| petit 2, score à 180 s | -1 / -437 | -1 / -437 | -1 / -1883 | -1 / -1883 |
+| moyen 1, score à 180 s | -2020 / -1391 | **0 / -1144** | -10 / -3238 | -3 / -3649 |
+| moyen 2, score à 180 s | -1017 / -772 | -2 / -927 | -10 / -2868 | -2 / -3460 |
+
+Timefold évalue 2,5 fois plus de coups par seconde (environ 125 → 320 sur 126 cours, 105 → 260 sur
+252 cours).
+
+**Nouveau constat ouvert : la recherche locale de SolverForge n'améliore rien.** Sur ces jeux, le
+score final de SolverForge est exactement celui de sa construction : 0 / -2486 sur le petit 1, que
+le calcul dure 30 ou 180 s, avec ou sans arrêt « sans amélioration ». Pourtant, sur cette
+solution, 30 cours sur 126 gagneraient à être déplacés seuls (jusqu'à 243 points d'objectifs,
+d'après la carte de chaleur). Timefold, qui garde le meilleur créneau à la construction (§ K) et
+dont la recherche locale progresse, finit trois fois meilleur sur les objectifs. Le calcul
+incrémental étant juste (contrôle ci-dessus), la piste est la recherche locale de SolverForge
+elle-même : sélecteurs de coups, acceptation, ou phases réellement exécutées. Voir `roadmap.md`.
+
+Conséquence directe sur le menu **« Optimisation »** (`optimize_pipeline_solver.py`, recherche
+locale seule depuis l'emploi du temps en place) : sur le petit 1 placé (0 / -2486), SolverForge
+s'arrête au bout des 30 s « sans amélioration » sans avoir rien changé, quand Timefold descend à
+0 / -2229 en 60 s. Le « Placement automatique » (arrêt à la 1re solution faisable) en souffre
+aussi, de deux façons : la solution rendue a la qualité de la construction `FirstFit` (trois fois
+plus de trous que celle de Timefold), et un cours laissé non placé par la construction n'est jamais
+rattrapé — le calcul tourne alors jusqu'au plafond de 300 s pour rien (moyen 1 : 3 cours).
+Corrigé le même jour, voir § M.
+
+### M. Recherche locale de SolverForge : réglage explicite (2026-12-28)
+
+**Diagnostic** (télémétrie `SolverTelemetry` du crate, lue par un petit programme d'essai qui
+résout un problème JSON au format navigateur) : sur 15 s d'optimisation de 126 cours placés,
+62 000 coups évalués, 30 000 pas… et **aucun** qui améliore la meilleure solution. Deux causes :
+- **Des coups de semaine sans effet.** La variable `week_type_choice_idx` admet `None`
+  (`allows_unassigned`, ajouté au portage pour qu'une construction arrêtée tôt ne fasse pas paniquer
+  le crate) : pour un cours hebdomadaire, « W » et « non choisi » (que `week_type()` lit comme
+  « W ») étaient deux valeurs légales de même score. La recherche locale acceptait ces bascules
+  comme des pas neutres — jusqu'à 25 000 pas sur 30 000. Timefold n'a pas ce défaut : sa variable
+  de semaine n'admet pas de valeur vide et sa plage ne contient que « W ».
+- **La recherche locale par défaut du crate**, choisie d'après la forme du modèle : recuit simulé,
+  toutes les familles de coups (dont les échanges de semaine). Même sans les coups de semaine, elle
+  progressait à peine (-2486 → -2366), là où l'acceptation tardive descend à quelques centaines.
+
+**Correctif** (`domain.rs`) :
+- Un cours à semaine unique n'expose plus de choix : plage `week_type_choices` vide et variable à
+  `None` (`impl From<CourseInput> for Course`, même règle dans `heatmap.rs::apply_overrides`). La
+  semaine rendue ne change pas : `week_type()` lit `None` comme la seule semaine possible, et
+  `parse_course_placement_solution` (chemin navigateur) applique la même règle.
+- Recherche locale toujours explicite (`COURSE_PLACEMENT_LOCAL_SEARCH_TOML`, auparavant seulement
+  avec un arrêt « sans amélioration ») : acceptation tardive (400), chaque pas retenant le meilleur
+  de **4** coups acceptés, coups « déplacer un cours », « échanger deux créneaux », « changer la
+  semaine » (cours de quinzaine).
+- **Passe souple du gel** (des cours portent `move_penalized`) : recuit simulé, mêmes coups. Placer
+  la sélection y exige souvent un pas qui dégrade d'abord le score (déplacer un cours gelé), que
+  l'acceptation tardive refuse sur un palier.
+
+**Choix du réglage** (programme d'essai ; « quinzaines » et « gel souple » : les cas de
+`test_placement_scope.py` ; optimisation : 126 cours placés à 0 / -2486, 30 s ; placement : 252
+cours, 180 s) :
+
+| Réglage | Quinzaines | Gel souple | Optimisation | Placement |
+|---|---|---|---|---|
+| Défaut du crate (recuit simulé, tous les coups) | — | réussi | -2486 | -3 / -3649 |
+| Acceptation tardive, premier coup accepté | échec | échec | -309 | 0 / +58 |
+| Acceptation tardive, premier coup qui améliore | réussi | échec | -68 | 0 / -374 |
+| Acceptation tardive, meilleur de 50 | réussi | échec | -128 | -1 / -439 |
+| **Acceptation tardive, meilleur de 4 (retenu)** | **réussi (5/5)** | échec | **-250** | **0 / +63** |
+| Recuit simulé, meilleur de 4 (retenu pour la passe souple) | réussi | **réussi (5/5)** | -2457 | — |
+
+« Premier coup accepté » se laisse piéger par les changements de semaine neutres d'un cours de
+quinzaine pas encore placé ; « premier coup qui améliore » balaie tout le voisinage à chaque pas
+sur un palier, d'où quatre fois moins de pas sur 252 cours.
+
+**Résultat** (même campagne qu'au § L : tous les cours retirés, 180 s, une mesure par jeu ; score
+« dur / objectifs » ; Timefold inchangé depuis le § L ; construction encore en `FirstFit`, passée
+ensuite en `CheapestInsertion`, voir § K) :
+
+| Jeu | SolverForge avant | SolverForge corrigé | Timefold |
+|---|---|---|---|
+| petit 1 (126 cours) | 0 / -2486 | **0 / +120** (faisable dès 0,4 s) | 0 / -714 |
+| petit 2 (126 cours) | -1 / -1883 | **0 / +120** (faisable à 13 s) | -1 / -437 |
+| moyen 1 (252 cours) | -3 / -3649 | -2 / -126 | 0 / -1144 |
+| moyen 2 (252 cours) | -2 / -3460 | **0 / -182** (faisable à 44 s) | -2 / -927 |
+
+Les objectifs deviennent positifs quand les bonus des cours bout à bout dépassent les trous
+restants. La recherche a sa part de hasard : sur moyen 1, un essai précédent avec le même réglage
+avait tout placé (0 / +63). Optimisation de 126 cours placés (menu « Optimisation », 30 s) :
+-2486 → -250, quand Timefold atteint -2229 en 60 s.
+
+**Test de non-régression** : `test_solverforge_optimisation_improves_a_placed_timetable`
+(`test_solver.py`) — trois cours d'un enseignant séparés par des trous, déjà placés ;
+l'optimisation doit les remettre bout à bout et garder la semaine « W ».
+
+### N. Suivi d'un calcul : chiffres métier et bilan (2026-12-29)
+
+Fonctionnel : spec.md, « Suivre un calcul, puis son bilan » ; maquettes dans `specs/overlay_calcul/`.
+L'écran de calcul ne montre plus de score `H/M/S` mais des chiffres métier, calculés **par le cœur
+Rust**, la même fonction pour le serveur et pour le navigateur.
+
+**Mesure** (`klepsydrix_solver_core`) : `course_placement::quality::progress_metrics(&Schedule)` et
+`classroom_assignment::progress::progress_metrics(&Schedule)` rendent un `ProgressMetrics` :
+cours à placer (non épinglés) et figés (épinglés), placés, en conflit, et pour le placement des cours
+les trous moyens par enseignant et par élève et les cours sur un créneau à éviter.
+- **En conflit** : même méthode que `placement_issues` (§28.Q) — on retire chaque cours placé et on
+  regarde si le score dur s'améliore —, sans le détail par contrainte. Sautée quand le score dur ne
+  compte que des cours non placés.
+- **Trous** : `timetable_quality`, la fonction du tableau de bord, sur les profils d'élèves portés
+  par le `Schedule` lui-même (`quality_profiles`, champ simple, `serde(default)`, rempli par
+  `_build_course_placement_problem_for_solve` — le `build_problem` du moteur, pas celui du score ni
+  de l'aide au placement, qui n'en ont pas besoin — à partir de `timetable_quality.student_profiles`,
+  avec l'effectif de chaque profil pour la moyenne pondérée). Les deux chemins les ont donc sans paramètre de plus :
+  le JSON de `GET /api/solver/COURSE_PLACEMENT/problem` les contient.
+- **Créneaux à éviter** : nombre de correspondances de la contrainte `Resource preference
+  undesirable`, lu sur le même `ScoreDirector`.
+
+**Serveur.** `solve_course_placement` et `solve_classroom_assignment` (PyO3) prennent un rappel
+`on_metrics(dict)` : appelé sur l'état de départ, puis au plus toutes les 2 s sur une nouvelle
+meilleure solution, et sur la solution finale ; la mesure tourne GIL relâché. `SolverEngine.run_solve`
+le reçoit en argument nommé facultatif (`on_metrics=None`) : l'adaptateur Timefold l'ignore, d'où un
+écran sans chiffres avec ce moteur. `SolverState` garde la première mesure de la phase
+(`initial_metrics`) et la dernière (`metrics`), l'instant de la dernière amélioration, la règle d'arrêt
+de la phase (`TerminationPolicy` : plafond, arrêt sans amélioration, arrêt à la première solution
+faisable), et, une fois le calcul fini, un **bilan** (`report` : nature, issue, durée, mesures) qui
+survit au retour au repos jusqu'au calcul suivant. `/status` expose le tout. Processus de calcul
+(`server_calculations: process`) : un événement `metrics` de plus dans le tube.
+
+**Tests** : Rust `progress_metrics_*` (`course_placement/solve_tests.rs`,
+`classroom_assignment/solve_tests.rs`) ; Python `test_solve_reports_progress_metrics_with_dashboard_gaps`
+et `test_solver_state_keeps_metrics_and_a_report_after_the_job` (`test_timetable_quality.py`) ;
+interface `progress.test.ts`, `solver.tracking.test.ts`.
+
+**Navigateur.** Le Web Worker appelle `course_placement_progress_metrics` /
+`classroom_assignment_progress_metrics` (WASM) avant le premier paquet puis après chaque paquet, et
+les joint au message de progression ; le bilan est fait localement.
+
+**Interface** (`SolverProgressOverlay.vue`, avec `SolverProgressBar.vue`, `SolverQualityTable.vue`
+et la mise en forme de `progress.ts`) : une carte au centre d'un voile gris foncé
+(`--color-overlay-strong`, plus sombre que celui des modales : l'application est inutilisable
+pendant le calcul), sans flou (§30, R3). L'onglet qui suivait un calcul serveur
+affiche le bilan à la transition « en cours → au repos » de `/status` ; un calcul dans le navigateur
+le construit à sa fin. Le lien « Voir les N cours non placés » ouvre l'écran `courses_list_tab`
+filtré sur `timeslot_id = null` et `parent_id = null` (`IS NULL` ; `false` serait comparé à 0).
 
 ## 27. Déploiement et Exploitation
 
@@ -5897,6 +7154,30 @@ change pas** : clés internes et `id` des onglets et groupes en sont retirés, e
 propriété reprend sa forme courte. Une rubrique devenue vide (`children: []`) est masquée par le
 filtre des droits, ce qui permettra à un module de créer une rubrique que d'autres remplissent.
 
+**Ordre des menus et des tuiles : `sequence`** (depuis le 2026-12-24). Par défaut, des menus voisins gardent l'ordre
+des opérations, réglé par `before`/`after` ; quand plusieurs modules remplissent la même rubrique, chacun
+doit alors nommer les entrées des autres (Référentiels en était arrivé à des listes `after` de vingt
+identifiants, dont certains avaient quitté la rubrique). Une rubrique dont **toutes** les entrées portent
+un entier `sequence` les range par ordre croissant, une fois toutes les opérations appliquées
+(`UiAssembler.order`, avant la validation) : un module y place son entrée sans connaître les autres.
+Mélanger les deux dans une rubrique empêche le démarrage, avec les entrées en cause et leurs modules — un
+ordre à moitié déclaré dépendrait encore de celui des modules. Une rubrique sans aucune `sequence` est
+inchangée. **La même règle range les tuiles d'un tableau de bord** (§ 28.Q), par la même fonction
+(`UiAssembler._sort_by_sequence`) : une seule définition de `sequence` dans les `ui.json`. Entiers
+espacés de 10, pour qu'un module puisse s'intercaler.
+
+```json
+{"menu": "base_school.ref_staff_root", "insert": [{"id": "ref_inspectors_setting", "title": "Inspecteurs",
+  "sequence": 50, "panels": […]}]}
+```
+
+Premier emploi : **Paramètres › Référentiels**, rangés en quatre sous-rubriques créées par `base_school`
+(Enseignement, Personnels, Postes et moyens, Territoire), chacune remplie par plusieurs modules —
+`base_school`, `base_school_french`, `timetable_base`, `timetable_preparation`. Une sous-rubrique qu'aucun
+module actif ne remplit est masquée (ci-dessus) : sans le module français, il ne reste que Enseignement
+(Disciplines, Niveaux, Modalités de cours), Personnels (Civilités) et Territoire (Pays, Villes, Autres
+établissements).
+
 **Rapports.** Le registre (`reports/__init__.py::REGISTRY`) est assemblé, au premier accès, à partir
 du paquet `reports` de chaque module : `REPORTS` (ajouter), `HIDE` (masquer), `VALUE_EXTENDERS`
 (compléter les données passées au gabarit). Les gabarits sont empilés par
@@ -5949,6 +7230,9 @@ l'ordre des dépendances, dans une seule transaction :
 2. ajouts automatiques (`schema.py`) : tables, colonnes, clés étrangères, index manquants — une
    colonne `unique` reçoit un index unique séparé (SQLite refuse `ADD COLUMN … UNIQUE`) ;
    `rebuild_sqlite_table()` est fourni aux scripts qui doivent recréer une table SQLite ;
+   `drop_column()` supprime une colonne, clé étrangère comprise : SQLite refuse alors `DROP COLUMN`,
+   et la table est recréée d'après sa propre définition, sans la colonne ni sa clause `FOREIGN KEY`
+   (`schools.academie_id`, base_school_french 1.4.0) ;
 3. données `data/*.json` puis `hooks.post_install(db)` des modules nouveaux ; données suivies
    (`"update": true`) puis scripts `post_*.py` des autres ;
 4. droits (`security.py`), puis versions dans `ir_modules`.
@@ -5970,9 +7254,15 @@ est inscrit en 1.0.0 sans installation, puis ses migrations suivantes s'applique
 fait donc monter la version de `timetable_base`.
 
 **Données initiales** (`data.py`). `{"model", "key", "update", "records"}` ; références
-`{"ref": "<table>", "key": "<valeur>"}` résolues par la clé déclarée pour cette table ; fichiers dans
-l'ordre alphabétique. Écriture directe dans la table, comme les anciennes insertions SQL : une donnée
-livrée n'a pas d'auteur, et certaines nomenclatures refusent la création par l'API.
+`{"ref": "<table>", "key": "<valeur>"}` résolues par la clé déclarée pour cette table. Une clé peut
+être composée (`"key": ["name", "zip_code"]`, les villes livrées par `base_school_french`), désignée
+alors par une liste de valeurs. Une référence vers la nomenclature d'un autre module, dont aucun
+fichier du module ne déclare la clé, nomme sa colonne : `{"ref": "ref_countries", "key": "FR",
+"field": "code"}`. Fichiers dans l'ordre alphabétique, sauf qu'un fichier passe après ceux du module
+dont il désigne les lignes (`ref_cities.json` après `ref_departments.json`). Écriture directe dans la
+table, comme les anciennes insertions SQL : une donnée livrée n'a pas d'auteur, certaines
+nomenclatures refusent la création par l'API — et les champs calculés par une règle `@constrains`
+ne le sont pas : le fichier les porte (`department_id` des villes livrées).
 
 **Droits** (`security.py`, `core/security.json`). Les droits par défaut (tout pour Admin, lecture pour
 Consultation, sur chaque objet de chaque module) sont calculés en mémoire, puis complétés par le
@@ -6072,6 +7362,10 @@ besoin en France :
 - **les valeurs** des nomenclatures nationales (`data/*.json`) : civilités, régimes, responsables
   légaux, dispositifs d'accompagnement, niveaux, diplômes, corps, grades, modalités, fonctions,
   supports, modes d'élection — mêmes lignes, même ordre que l'ancien `init_db.py`.
+  S'y ajoutent en 1.3.0 la liste des académies (`ref_academies.json`, codes BCN, `"update": true`),
+  jusque-là créées une à une par l'import STS-web, et en 1.4.0 les départements avec leur académie
+  (`ref_departments.json`) et les villes que leur code postal place dans un autre département
+  (`ref_cities.json`) — voir spec.md, cas particulier `RefDepartement`.
 
 **Codes nationaux obligatoires.** `School.uai`, `Subject.code_nomenclature` et `Mef.code_national`
 deviennent facultatifs en base — le module doit pouvoir être retiré — et restent obligatoires :
@@ -6201,8 +7495,12 @@ forme un fichier séparé, téléchargé seulement si le serveur l'annonce comme
   remplacement d'un RPC d'assistant, traitement lancé en arrière-plan, aide au placement, score et
   message après une modification à la main, cours déplacé, données changées ; depuis le lot 8 aussi
   rechargement des données du module, ressource modifiée, changement de feuille, impact d'une
-  suppression (confirmé dans la boîte d'App.vue, puis appliqué) et options des champs horaires. Sans
-  module qui les fournit, l'application fait sans. App.vue active les modules **avant** le premier
+  suppression (confirmé dans la boîte d'App.vue, puis appliqué) et options des champs horaires ; et
+  le placement automatique d'une sélection de cours (`placeCourses(courseIds, { origin, softFreeze,
+  silent })`, fourni par `timetable_solver` : sans `silent`, l'assistant de placement s'ouvre sur la
+  sélection par `triggerAction` ; avec `silent`, le calcul part sans assistant, dans le mode
+  d'exécution courant, par le même chemin que l'assistant — `rpcOverride`, sinon le RPC puis
+  `backgroundJobStarted`). Sans module qui les fournit, l'application fait sans. App.vue active les modules **avant** le premier
   chargement des données, dont le score dépend. L'hôte prête aussi le cache des requêtes, les
   établissements et types de période, et la sélection en cours (ressource, lignes, enregistrement,
   feuille).
@@ -6288,7 +7586,7 @@ et l'écriture d'une valeur, le refus d'une clé que personne n'a déclarée (`@
 connaît plus aucune clé métier. Chaque module déclare les siennes :
 
 ```python
-declare_setting("SIECLE_GROUP_EXPORT_SEQ", "[Export SIECLE] : numéro du dernier envoi…", read_only=True, after=["SCHOOL_YEAR"])
+declare_setting("SIECLE_GROUP_EXPORT_SEQ", "Dernier envoi SIECLE des élèves et groupes", read_only=True, after=["SCHOOL_YEAR"], section="import_export")
 ```
 
 - **le bloc** (`modules/timetable_base/models/system_settings.py`) : grille horaire, nommage des
@@ -6303,8 +7601,57 @@ mécanisme que les champs, `ordered_names`) : la liste des clés et leurs libell
 `readOnlyExpr`. La colonne `key` devient un simple texte en base (même longueur, `VARCHAR(49)`) ; le
 schéma la publie toujours comme l'énumération `SystemSettingKey` des clés déclarées
 (`info={"python_type": …}`, lu par `generic.py`). Une valeur d'un module retiré reste en base.
-Le type de saisie de la valeur est encore recopié dans `SystemSettingValueField.vue` : le déclarer
-aussi permettra d'ajouter un paramètre sans toucher le frontend.
+**Type de saisie déclaré** (`declare_setting(..., value_type="boolean" | "number" | "select" |
+"time" | "json", options=[{value, label}], min=, max=, unit=)`, « text » par défaut). Le socle
+contrôle la valeur à l'écriture (`_validate_value_for_key` de base : `true` / `false`, entier
+positif dans ses bornes, heure de la journée en minutes après minuit, texte JSON, valeur parmi les
+options ; une valeur vide reste l'affaire de `required`). Un module ajoute donc un paramètre sans
+toucher le frontend.
+
+**Page de réglages** (2026-12-28, [archive/proposition_parametres_systeme.md](archive/proposition_parametres_systeme.md),
+proposition E). L'écran **Paramètres › Réglages** (`system_settings_setting`, identifiant gardé :
+l'encart du solveur et l'assistant IA y renvoient) n'est plus une liste de la table, mais une fiche :
+
+- **Rubriques déclarées** : `declare_setting_section(id, libellé, sequence=)` — chaque module déclare
+  les siennes, rangées par `sequence` (année scolaire 10, grille horaire 20, nommage des parties de
+  classe 30 et des groupes 40, demi-pension et sites 50, pré-rentrée 60, import et export 80,
+  assistant IA 90, administration 100). `declare_setting(..., section=, help=, default=,
+  placeholder=)` range le paramètre, lui donne son aide et sa valeur par défaut (texte stocké, lue
+  quand la ligne manque). Le libellé redevient court : le préfixe « [Grille horaire] : » est la
+  rubrique. `display_name` d'une ligne reste « Rubrique : libellé ».
+- **Ressource virtuelle** `system_settings_form` (`SystemSettingsForm`, `TransientModel`, même
+  fichier) : un enregistrement unique (`id` 1) dont chaque paramètre déclaré est un champ. Ses
+  `_fields` et `_field_info` sont recalculés à chaque déclaration (les modules déclarent à l'import,
+  avant la construction du schéma) : libellé, aide, type (`clock_time` pour une heure, résumé pour un
+  JSON, widget `secret` pour un secret), `unitLabel`, `min`/`max`, obligatoire, lecture seule, et
+  `formGroup` (libellé de la rubrique, traduit comme tout texte affiché, `DISPLAY_KEYS`). Chaque
+  champ est inscrit au nom du module qui le déclare (`_FIELD_OWNERS`) : un module désactivé dans une
+  base n'y publie ni n'écrit ses paramètres (`activation.py`), sans code propre.
+- **Lecture** : valeurs de la table, typées (booléen, entier, objet JSON), ou valeur par défaut ;
+  secrets masqués (`_api_masked_values`, comme la table). **Écriture** : seuls les paramètres
+  modifiés, chacun par `SystemSetting.update` (ou `create` si la ligne manque) avec les contrôles des
+  modules, dans la transaction de la requête — une erreur n'en enregistre aucun. Le message d'erreur
+  nomme le paramètre par son libellé, pas par sa clé. Un paramètre en lecture seule, ou JSON, n'est
+  jamais écrit par ce chemin. Droits : ceux de `system_settings` s'appliquent à chaque écriture ;
+  le Gestionnaire lit la page, sans écrire (`core/security.json`).
+- **Écran** : panneau générique `SingleRecordForm.vue` (`resourceKey`, `recordId`, `invalidates`) —
+  la fiche d'un enregistrement unique, sans liste. Sans `formConfig.fields`, la disposition se déduit
+  des `formGroup` des champs (un groupe titré par rubrique). Après enregistrement, `resource:mutated`
+  part pour la ressource et pour celles d'`invalidates` (`system_settings`, que relisent la grille
+  horaire et l'assistant). Options génériques de `GenericForm` employées ici :
+  `formConfig.outline` (sommaire des groupes titrés du premier niveau, défilement jusqu'au groupe,
+  nombre de champs modifiés) et `formConfig.showModifiedBadges` (badge « Modifié » d'une fiche
+  ordinaire). Leur référence est l'état enregistré de la fiche (`pristineValues`) :
+  `initialModelValue`, qui sert à l'édition groupée, suit la saisie dans une fiche reliée par
+  `v-model`. `JsonSummaryField` accepte un `unitLabel` (« 20 séquences »), `ClockTimeField` prend le
+  cadre des champs dans une fiche, l'API frontend gagne `fetchGenericItem`, et la route de mise à
+  jour ne recharge (`db.refresh`) qu'un objet réellement en base.
+- **Supprimé** : le widget `SystemSettingValueField.vue`, qui choisissait la saisie ligne par ligne
+  dans une liste, et la liste brute elle-même. La partie secrète est devenue le widget générique
+  `secret` (`SecretField.vue`).
+
+Tests : `backend/tests/test_settings_form.py`, `test_secret_settings.py`, `test_half_board.py`
+(types publiés) ; `GenericForm.outline.test.ts`, `SingleRecordForm.test.ts`, `SecretField.test.ts`.
 
 **Paramètres secrets** (`declare_setting(..., secret=True)`, ex. une clé d'API) : la valeur ne quitte
 jamais le serveur en clair. Aucune clé livrée ne l'utilise encore ; le premier usage prévu est la clé
@@ -6321,9 +7668,9 @@ d'accès au LLM ([archive/reflexion_integration_llm.md](archive/reflexion_integr
 - **Clé** : celle d'un paramètre secret ne peut pas être changée (la valeur deviendrait lisible sous
   une autre clé).
 - **Code serveur** : `get_system_setting_value` lit la valeur en clair.
-- **Écran** : les clés secrètes sont publiées au widget (`widgetParams.secretKeys`, calculé à partir
-  des déclarations). `SystemSettingValueField.vue` propose une saisie masquée, vide, avec le masque
-  enregistré en indication et un bouton « Effacer ».
+- **Écran** : un paramètre secret est publié dans la page de réglages avec le widget `secret`
+  (`SecretField.vue`) : saisie masquée, vide, avec le masque enregistré en indication, un œil pour
+  relire la saisie en cours et un bouton « Effacer ».
 - **Droits** : rien de propre aux secrets. Comme tout objet du socle, `system_settings` n'est
   modifiable que par le groupe Admin ; Consultation lit, et ne voit donc que le masque.
 
@@ -6491,7 +7838,10 @@ la montée de `base_school` en 1.1.0.
 | Heures, durées, dates, nombres | `formatTime`, `formatDuration`, `formatDate`, `formatDateTime`, `formatNumber` (`frontend/src/utils/format.ts`) ; `format_time`… (`core/i18n`) | Jamais de format écrit à la main, voir plus bas |
 
 Le premier argument d'une fonction de traduction est **toujours un texte littéral** : ni variable, ni
-concaténation (`$gettext('a' + 'b')` serait relevé « a »).
+concaténation (`$gettext('a' + 'b')` serait relevé « a »). Côté interface, un appel placé dans un
+gabarit de chaîne lui-même imbriqué dans un autre (`` `${a ? `${b}` : c} ${$gettext('…')}` ``)
+échappe à `vue-gettext-extract` : le texte passe en obsolète au relevé suivant. Sortir l'appel dans
+une variable ; le test `src/i18n/catalogs.test.ts` signale le cas.
 
 **Traduction à la sortie.** Les structures assemblées une fois restent en français et ne sont jamais
 modifiées : menus (`/api/ui/menus`), actions (`/api/generic/<ressource>/actions`) et schéma sont
@@ -6925,17 +8275,25 @@ App.vue
 
 Chaque tuile porte un `id` (unique dans le panneau, pour être visée par les opérations `ui.json`), un
 `type`, un `title`, un `sequence` (ordre d'affichage, les modules s'ignorant les uns les autres) et un
-`resourceKey`.
+`resourceKey`. Les tuiles sont rangées par `sequence` à l'assemblage des `ui.json`, avec la règle des
+menus (§ 28.B, « Ordre des menus ») : toutes les tuiles d'un tableau de bord en portent une, sinon le
+démarrage échoue ; `GenericDashboard.vue` les affiche dans l'ordre reçu. (Jusqu'au 2026-12-24, le panneau
+les triait lui-même, une tuile sans `sequence` valant 0.)
 
 | `type` | Paramètres | Rendu |
 |---|---|---|
 | `step` | `startedDomain` (commencée si ce domaine trouve au moins une ligne ; absent : au moins une ligne) ; `detail` : `{label, domain?, totalDomain?}`, libellé à variables `%{count}`/`%{total}` | une étape de la frise ; toutes les `step` sont rassemblées dans le serpentin, en tête de la colonne de gauche |
-| `counter` | `step`, `severity` (`blocking`, `error`, `warning`), `domain`, `screen` | une ligne des points à traiter ; masquée à zéro |
+| `counter` | `step`, `severity` (`blocking`, `error`, `warning`), `domain`, `screen` | une ligne des points à traiter ; masquée à zéro une fois le chargement terminé |
 | `donut` | `segments` : `[{field, label, tone}]` sommés sur les lignes du `domain`, total au centre (`center.label`) ; `outside` : `{field, label}`, valeur montrée hors de l'anneau ; `compare` : `{field, label, resourceKey, allowedField, allowedUnit?, allowedLabel}` (« nécessaire / alloué ») ; `unit`, `screen` | anneau SVG et légende, colonne de droite |
 | `stats` | `field` (valeur numérique), `weightField` (poids d'une ligne, défaut 1), `groupBy` et `categories` (`[{value, label}]` ; pas `groups`, balise de droits lue par le filtre du menu), `overDomain` (lignes au-delà de leur seuil), `populationLabel`, `unit`, `screen` | par groupe : moyenne, maximum, effectif, nombre au-delà (cliquable), colonne de droite |
 
 Les tuiles `deferred: true` sont chargées après les autres (calcul serveur coûteux). Un point à
-traiter différé s'affiche « calcul en cours… » à sa place dans la liste, sans retenir les autres.
+traiter encore en calcul est rangé **à son rang définitif** dès le départ — le tri (`sortCounters`) ne
+dépend que de la gravité, de l'étape et de `sequence`, jamais du nombre —, avec « … » à la place du
+nombre et un bouton « Ouvrir » présent mais invisible (`visibility: hidden`, désactivé). Tant qu'un
+point est en calcul, les points à zéro restent affichés, grisés (`keepZero`) ; ils ne disparaissent
+qu'une fois tout arrivé. La liste ne bouge donc pas sous le pointeur pendant le chargement : un clic
+visé sur un bouton ne tombe plus à côté parce qu'une ligne s'est insérée au-dessus.
 
 **État d'une étape.** *À faire* si `startedDomain` ne trouve rien ; *terminée* si elle est commencée et
 qu'aucun `counter` de `severity` `blocking` ou `error` rattaché à cette étape (`step`) n'est au-dessus de
@@ -7114,11 +8472,11 @@ désigne une tuile `step` par son `id`, et un compteur s'affiche à côté de l'
   viennent de `stepState`, les nombres de `countMatching` : **mêmes fonctions, mêmes chiffres que le
   tableau de bord**. Une ressource illisible ou pas encore chargée ne donne ni pastille ni compteur.
 - **Une entrée du menu = un composant, `components/MenuEntry.vue`**, employé par `NotebooksTree.vue`
-  pour chaque entrée, à tous les niveaux (rubrique, sous-groupe, écran) et dans les deux affichages
+  (racines) et `MenuBranch.vue` (tout le reste, § 15.S « Menu latéral récursif ») pour chaque entrée, à tous les niveaux (rubrique, sous-groupe, écran) et dans les deux affichages
   (menu déplié, fenêtre du menu replié). Il rend le libellé, la pastille d'état et le compteur qu'on
   lui passe, et **l'icône `play` de toute feuille `action`** — les assistants, qui écrivent en base —,
   quels que soient son niveau et sa rubrique, sans rien déclarer : la clé `action` suffit. Une règle
-  d'affichage d'une entrée ne s'écrit donc qu'à un endroit. `NotebooksTree.vue` ne garde que la place
+  d'affichage d'une entrée ne s'écrit donc qu'à un endroit. `MenuBranch.vue` ne garde que la place
   de l'icône dans chaque sorte d'entrée (elle remplace la puce ou le tiret, repérés par
   `:has(.menu-wizard-icon)`).
 
@@ -7694,6 +9052,110 @@ Un nouveau widget du registre déclare ces props et les pose sur son contrôle p
 
 Mise en œuvre le 2026-12-23 des lots 5 et 7 de l'audit (§ 3.1 à 3.12, récapitulés au § 3.14).
 
+**Choix du widget d'un champ relationnel** (depuis le 2026-12-28, comme Odoo ; démarche et
+maquettes : archive/proposition_widgets_relationnels.md). Une seule règle,
+`widgets/registry.ts::resolveWidget(nom, champ, contexte)`, appelée par `FormLayoutGrid` (fiche) et
+`GenericList` / `GenericListRow` (cellule) :
+
+1. le widget déclaré — `widget` de la vue (`ui.json`), sinon celui du modèle (`info`) — s'il existe
+   dans ce contexte (`contexts`) et accepte la nature du champ (`types`) ;
+2. sinon le **défaut de sa nature**, lue dans le schéma par `fieldKind` : many2one (`resource`),
+   many2many (`resource`, type `multiselect`), one2many (`resource` + `parentField`) ;
+3. sinon aucun : le champ est rendu d'après son type (texte, nombre, liste de valeurs fixes…).
+
+Un widget déclaré sur une nature qu'il n'accepte pas cède la place au défaut, avec un avertissement
+en console (une fois par champ). `widgetParams` ne porte que les options du widget choisi, jamais
+un autre rendu.
+
+| Widget | Nature | Contextes | Rendu |
+|---|---|---|---|
+| `many2one` | many2one | fiche, cellule | `SearchableSelect` (défaut) |
+| `many2many_tags` | many2many | fiche, cellule | `SearchableMultiSelect`, étiquettes (défaut) |
+| `many2many` | many2many | fiche | `Many2ManyOrderedList`, liste : colonnes, ajout par recherche, retrait annulable, poignée |
+| `one2many` | one2many | fiche | `OwnedRelationField` + `embedded` : liste générique intégrée, éditable, brouillon jusqu'à l'enregistrement (défaut en fiche) |
+| `one2many_tags` | one2many | fiche, cellule | `OwnedRelationField` : étiquettes + crayon ouvrant la liste en fenêtre (défaut en cellule, où la fenêtre enregistre aussitôt, `liveSync`) |
+| `relation_browser` | one2many, many2many | fiche, cellule | bouton « 12 éléments » + fenêtre |
+| `many2one_avatar` | many2one | fiche, cellule | `SearchableSelect` avec la photo (ou les initiales, `RecordAvatar.vue`) devant le nom de la valeur et des options ; `widgetParams.avatarField`, `photo` par défaut |
+| `many2many_tags_avatar` | many2many | fiche, cellule | `SearchableMultiSelect`, chaque étiquette et chaque option précédée de la photo ou des initiales (même `avatarField`) |
+| `many2many_checkboxes` | many2many | fiche | une case par choix (`Many2ManyCheckboxes.vue`), pour un petit ensemble |
+| `radio` | many2one (ou liste fixe) | fiche | boutons radio sur les options chargées du champ, domaine compris |
+
+`many2one` et `many2many_tags` sont des enveloppes du contrat commun (`modelValue`, `field`,
+`widgetParams`, `disabled`, `parentRecord`) ; l'appelant y ajoute ce qui lui est propre (fiche :
+options filtrées, `dynamicSource`, texte d'attente, caractère obligatoire ; cellule : `inline`,
+relation titrée par la colonne, `commit`). Les widgets d'`OwnedRelationField` passent par une
+enveloppe qui ne lit le composant qu'au rendu : le registre est importé par `GenericForm.vue`,
+qu'`OwnedRelationField` importe lui-même (import circulaire).
+
+**Colonnes d'un widget relationnel** : une seule syntaxe, `widgetParams.columns`, liste ordonnée
+de `{ key, label?, optional?, width?, readOnly?, widget?, invisibleExpr? }` (`utils/relationColumns.ts`)
+— pour `many2many`, `one2many`, la fenêtre de `one2many_tags` et celle de `relation_browser`
+(traduite pour elles en `listConfig.columns`). `key` seul suffit : libellé, type et éditeur
+viennent du modèle cible. `optional: "hide"` : colonne masquée au départ, proposée dans le choix des
+colonnes. Un module ajoute une colonne par un chemin (`"path": "$..[?@.key=='…'].widgetParams.columns",
+"after": "<clé>", "insert": [{"key": …}]`, `core/modules/ui.py`). Les listes des panneaux gardent
+leur `listConfig.columns` (objet par clé).
+
+**Poignée** : une colonne `widget: "handle"` ordonne les lignes (`composables/useRowReorder.ts`,
+partagé : Espace saisit, flèches déplacent, Espace pose, Échap annule, position annoncée ;
+glisser-déposer). Dans un `one2many`, sa `key` est le champ de rang de l'enfant : lignes rangées par
+ce champ, rang suivant pour une ligne ajoutée, renumérotation 1, 2, 3… à chaque déplacement, pas
+de tri par colonne (ex. `Student.specialty_choices`, colonne `rank`). Dans un `many2many`, sa `key`
+nomme la colonne d'ordre de la table d'association (`ordered_by` du modèle) ; `invisibleExpr` la
+masque selon la fiche (ex. `CourseToCourseConstraint.courses`, seulement pour `ORDER`).
+
+**Options des widgets relationnels, comme Odoo** (2026-12-28, relevé : archive/
+proposition_widgets_relationnels.md § 3.7 ; mécanisme : `utils/fieldExpressions.ts`). Une
+expression est du JavaScript évalué avec `model` (l'enregistrement qui porte le champ : la fiche,
+ou la ligne d'une liste) et `parent` (la fiche qui contient une liste intégrée, posée par
+`OwnedRelationField` sur chaque colonne en `relationParent`) ; dans un domaine ou un contexte, une
+valeur calculée s'écrit `{ "expr": "parent.id" }` (absente, elle vaut `false`, comme chez Odoo).
+Ces options se déclarent dans `widgetParams` (vue ou `info` du modèle) ou sur une colonne de
+`widgetParams.columns` :
+
+- `domain` (many2one, many2many, radio, cases à cocher) : domaine Odoo (`utils/domain.ts`), évalué
+  sur l'enregistrement complet de chaque option (`rawData`). Il limite la liste des choix et
+  « Rechercher plus… » (`allowedIds`, passé en `ids` à `GenericListModal`) ; la valeur déjà choisie
+  reste proposée, même hors domaine. Contrôle d'interface seulement, comme chez Odoo : une règle
+  qui doit tenir est aussi vérifiée par le serveur (`@constrains`). Ex. la colonne Dispositif
+  d'« Emploi du temps aménagé » (`[["student_id", "=", {"expr": "parent.id"}]]`), les périodes d'un
+  cours (`[["period_type_id", "=", {"expr": "model.period_type_id"}]]`).
+- `context` : `{ "default_<champ>": valeur }`, valeurs d'une création — « Créer « xxx » » et
+  « Créer et modifier… » d'un many2one (`RelationConfig.defaults`), ligne ajoutée d'un `one2many`.
+  Ex. un responsable créé depuis la fiche d'un élève prend son nom (`parent.last_name`).
+- Liste intégrée (`one2many`, sa fenêtre `one2many_tags`, et `many2many` pour ce qui le concerne,
+  `utils/relationColumns.ts::x2manyListConfig`) : `createText` (texte du bouton d'ajout,
+  `listConfig.addLabel`, clé traduite) ; `defaultOrder` (`"start_date desc, id"`, ordre au
+  chargement : une ligne ajoutée reste en bas ; il prime sur l'ordre du modèle, § 15.AQ) ; `decorations` (`{ "muted": "model.state ===
+  'past'" }`, classes `decoration-muted|danger|warning|success|info|bf|it` sur la ligne) ;
+  `create`, `edit`, `delete` (booléen ou expression sur la fiche, qui retirent l'ajout, l'édition
+  ou la suppression) ; `aggregator: "sum" | "avg"` sur une colonne (pied de liste avec ces seules
+  colonnes ; moyenne des valeurs renseignées, arrondie). La liste générique porte les mêmes réglages
+  pour tout panneau (`ListConfig.addLabel`, `defaultOrder`, `decorations`, `ColumnConfig.aggregator`).
+
+**Avatars des personnes** (2026-12-28) — rendu repris d'Odoo (`RecordAvatar.vue`) : carré à
+coins arrondis, recadré, de la hauteur d'une ligne de texte (24 px dans un champ ou une étiquette,
+20 px dans une liste de choix) ; sans photo, les initiales en blanc sur une couleur de la palette
+des enregistrements (`utils/recordColors.ts`) tirée du nom, stable d'une vue à l'autre (Odoo :
+l'initiale sur une teinte calculée, `avatar_mixin.py`). Une étiquette avec avatar n'a pas de fond
+de pastille, comme chez Odoo : `many2one_avatar` / `many2many_tags_avatar` sont déclarés
+sur le modèle (`info.widget`) de tout champ qui désigne un enseignant, un élève ou un personnel et
+qui s'affiche (professeur principal, tuteur, enseignants / personnels / élèves détachés d'un cours,
+enseignants d'un service, pondérations, incompatibilités, élèves d'une partie de classe ou d'une
+contrainte de regroupement, `student_id` des lignes rattachées à un élève, lignes de qualité) : la
+fiche comme la cellule en héritent. En cellule, un champ `binary` à `widget: "image"` montre la
+vignette de la ligne elle-même (`GenericListRow.vue`, `.inline-photo`, 32 px) au lieu du badge
+« Fichier » ; une colonne `photo` ouvre les listes des enseignants et des personnels, pas celle des
+élèves (trop longue pour charger toutes les photos). Limite : la photo voyage avec l'enregistrement complet dans les listes et
+les options (`rawData`) ; si des photos d'élèves sont importées en nombre, il faudra une adresse
+qui renvoie la photo seule, mise en cache par le navigateur, plutôt que la valeur base64 dans
+chaque liste.
+
+Les enveloppes du registre étant des composants fonctionnels, `GenericForm` leur passe le contrat
+d'accessibilité (`inputId`, `labelId`…) comme à un composant (`typeof tag === 'function'`) : sans
+cela l'étiquette d'un many2one n'était plus reliée à son champ (régression du 28 décembre, corrigée
+et testée dans `GenericForm.a11y.test.ts`).
+
 **Autocomplétion des relations** — `composables/useRelationAutocomplete.ts`, partagé par le many2one
 (`SearchableSelect`), le many2many (`SearchableMultiSelect`) et son affichage « liste »
 (`Many2ManyOrderedList`). Il s'active par la prop `relation: { resource, params, label }`, que
@@ -7725,7 +9187,6 @@ relationnel ; sans elle (liste de valeurs fixes), le widget garde son comporteme
   | `noOpen` | masque l'ouverture de la fiche liée | `no_open` |
   | `openTarget` | `new` (défaut) : fiche liée en fenêtre ; `current` : écran de la ressource | `target` des actions |
   | `openOnClick` | many2many : l'étiquette ouvre la fiche liée | — |
-  | `display` | many2many : `tags` (défaut) ou `list` (`Many2ManyOrderedList`) | `many2many_tags` / liste |
 
   Dans Odoo, `target` est un attribut des actions de fenêtre (`current`, `new`…), pas une option
   du many2one, qui navigue par défaut ; Skolastix ouvre la fiche en fenêtre par défaut pour ne pas
@@ -7757,6 +9218,13 @@ ressource, avec le `listConfig` de son écran, en lecture seule, chargée depuis
 accents ; `single` choisit d'un clic sur la ligne, `multiple` coche et « Ajouter (n) » ; « Créer… »
 en pied si la création est permise. Événements `select(ids)` et `create(saisie)`.
 
+**Supprimer depuis un module** — `AppHost.deleteRecords(resource, items)` reprend le parcours de la
+corbeille des listes (`App.vue::deleteRecords` : impacts annoncés par `deleteImpact`, boîte d'impact
+ou confirmation simple, suppression, rechargement), sur une liste à part qui ne touche ni la liste ni
+la fiche affichées. La promesse se résout à la fin du parcours : vrai si la suppression a eu lieu,
+faux si l'utilisateur a renoncé ou si elle a échoué (erreur déjà notifiée). Premier usage : la
+corbeille du pied de la Fiche T.
+
 **Fiche en fenêtre** — `AppHost.openRecordForm(resource, { id?, defaults?, readOnly? })`
 (`modules/registry.ts`, mis en œuvre dans `App.vue`) : `GenericForm` en mode fenêtre, empilable,
 avec les champs de `getFormFieldsConfig` et la mise en page ui.json de l'écran qui affiche la
@@ -7766,11 +9234,11 @@ l'enregistrement sauvegardé, ou `null` si l'utilisateur annule. Sert à « Ouvr
 
 **Affichage « liste » du many2many** (`Many2ManyOrderedList`) : une ligne par valeur ; ajout par
 l'autocomplétion commune (`SearchableSelect` avec `searchMoreMultiple`, qui émet `select-many`) ;
-**poignées** de réordonnancement quand l'ordre est enregistré (`widgetParams.orderColumn`) —
+**poignées** de réordonnancement quand l'ordre est enregistré (colonne `widget: "handle"`, composable `useRowReorder.ts`, partagé avec la liste intégrée d'un one2many) —
 bouton « Déplacer « Salle 101 » » : Espace saisit, flèches déplacent, Espace pose, Échap annule,
 position annoncée dans une région vivante ; glisser-déposer à la souris depuis la poignée. Retrait
-annulable par la notification. Le mode association (`pickResource`) et ses colonnes éditables sont
-conservés.
+annulable par la notification. Le mode association (`pickResource`) et ses colonnes éditables ont
+été retirés le 2026-12-28 : les tables de liaison passent par le widget `one2many`.
 
 **Notification avec action** : `showNotification(type, message, { action: { label, handler } })`
 (`stores/notifications.ts`) affiche un bouton (« Annuler ») ; la notification reste alors 10 s.
@@ -7789,10 +9257,25 @@ au seul survol.
 
 **Autres widgets** (lot 7) :
 
-- **One2many possédé** (`OwnedRelationField`) : `widgetParams.display` — `tags` (étiquettes et
-  fenêtre de liste) ou `list` (liste éditable dans la fiche, `ListPreviewField`, mêmes lignes en
-  brouillon que la fenêtre : la fiche reste seule à écrire). Sans `display`, rien ne change. Les
-  lignes du tableau en lecture s'ouvrent aussi au clavier.
+- **One2many possédé** (`OwnedRelationField`), deux widgets nommés (`widgets/registry.ts`) :
+  - **`one2many`**, le **défaut dans une fiche** depuis le 2026-12-28 (comme Odoo) : liste
+    générique éditable dans la fiche (`ListPreviewField`, prop `embedded`), « Ajouter une ligne… »,
+    mêmes lignes en brouillon que la fenêtre : la fiche reste seule à écrire, à son
+    enregistrement. Ni « Regrouper par » ni « Filtrer » (`listConfig.showGroupByWidget` /
+    `showFilterWidget` à `false`). Colonnes : `widgetParams.columns` (ordre, libellés ; une colonne
+    absente du schéma de création reste en lecture), `"optional": "hide"` pour une colonne masquée
+    au départ mais proposée dans le choix des colonnes ; à défaut, `listConfig.columns` (celui de la
+    fenêtre) ou tous les champs de la ressource enfant — ses relations multiples (one2many,
+    many2many) alors en `optional: "hide"` : éditées dans la cellule, elles déroulaient toute leur
+    liste et rendaient chaque ligne haute de centaines de pixels ;
+  - **`one2many_tags`** : étiquettes et crayon ouvrant la liste en fenêtre, pour les petites
+    relations empilées (volumes horaires annexes d'un enseignant).
+
+  En cellule de liste, la relation garde ses étiquettes, quel que soit le widget. Les deux widgets
+  passent par une enveloppe qui ne lit `OwnedRelationField` qu'au rendu : le registre est importé
+  par `GenericForm.vue`, qu'`OwnedRelationField` importe lui-même (import circulaire). Il n'y a
+  plus d'option `widgetParams.display` (ni pour le one2many, ni pour le many2many) : un autre
+  rendu est un autre widget, nommé (archive/proposition_widgets_relationnels.md).
 - **`RelationBrowserField`** : bouton résumé « 12 éléments » (ou `widgetParams.countLabel`, paire
   singulier/pluriel déjà traduite par le serveur), nommé « Gérer : … » / « Consulter : … » ; « — »
   quand la relation est vide en lecture seule. Colonne de liste de 120 px.
@@ -7809,9 +9292,9 @@ au seul survol.
   cachés `break_earliest/latest_start_minutes_after_midnight`, mêmes règles que
   `SystemSetting._validate_break_start`) ; les heures d'ouverture et de fermeture gardent la
   journée entière.
-- **Réglage secret** (`SystemSettingValueField`) : un œil dans le champ, présent pendant la seule
-  saisie d'une nouvelle valeur (`aria-pressed`) ; la valeur enregistrée n'est jamais renvoyée par
-  le serveur. Un réglage booléen utilise `BaseCheckbox`.
+- **Réglage secret** (widget `secret`, `SecretField.vue` ; jusqu'au 2026-12-28
+  `SystemSettingValueField`) : un œil dans le champ, présent pendant la seule saisie d'une nouvelle
+  valeur (`aria-pressed`) ; la valeur enregistrée n'est jamais renvoyée par le serveur.
 - **Photo** (`ImageField`) : visionneuse au clic (ou par le bouton « Agrandir la photo »), avec
   téléchargement ; actions visibles « Prendre une photo », « Ajouter une photo… » / « Remplacer… »,
   « Supprimer » (annulable). Webcam : erreur `role="alert"`, SVG masqué, id de masque unique
@@ -7827,7 +9310,7 @@ au seul survol.
   `SearchableMultiSelect.relation.test.ts`, `GenericListModal.selection.test.ts`,
   `Many2ManyOrderedList.test.ts`, `BaseCheckbox.test.ts`, `OwnedRelationField.test.ts`,
   `RelationBrowserField.test.ts`, `ListPreviewField.test.ts`, `ClockTimeField.test.ts`,
-  `TimeslotPickerField.test.ts`, `SystemSettingValueField.test.ts`, `ImageField.test.ts`,
+  `TimeslotPickerField.test.ts`, `SecretField.test.ts`, `ImageField.test.ts`,
   `WebcamCaptureModal.test.ts`, `BinaryFileField.test.ts`, `GenericList.relation.test.ts` ; côté serveur,
   `test_ui_menu_access.py::TestResourceAccess` et `test_grid_settings.py`.
 
@@ -7917,8 +9400,8 @@ Pour que l'application reste utilisable au doigt et sur petit écran :
   volet se replie en languette quel que soit le réglage, jusqu'à ce qu'on la touche ou qu'il ne
   reste plus rien à placer ; elle remplace l'ancien bouton « Masquer le volet » du mode « Jamais ».
 - **Cibles** : `--target-min` passe à 44 px sous `@media (pointer: coarse)` ; la barre du haut s'y
-  aligne (`max(32px, var(--target-min))`) et, sur téléphone, n'écrit plus le nom de l'utilisateur
-  (masqué à l'œil seulement).
+  aligne (`max(32px, var(--target-min))`) ; sur téléphone, elle garde trois boutons (assistant,
+  aide, compte) et la base se change en tête du tiroir (§ 15.AP, § 16.H).
 - **Emploi du temps** : `BaseGrid.vue` donne à chaque jour `minmax(var(--grid-day-min, 0px), 1fr)` ;
   sous 640 px, `main.css` pose `--grid-day-min: calc(100cqw - 60px)` (le `.grid-wrapper` devient
   conteneur, `container-type: inline-size`) et un défilement aimanté sur les en-têtes de jour. Les
@@ -8066,7 +9549,7 @@ porte un emploi du temps aménagé, et dates dans celles du projet ; date de dé
 projet. Une ligne créée depuis la fiche du projet reçoit l'élève du projet (`create`).
 
 Les lignes sont exposées sur l'élève et sur le projet (extensions `StudentTimetable`,
-`StudentAccompanimentProjectTimetable`, widget `many2many_ordered_list`), et à plat dans
+`StudentAccompanimentProjectTimetable`, widget `one2many` depuis le 2026-12-28), et à plat dans
 **Emploi du temps › Aménagements** (`ui.json`).
 
 ### B. Emploi du temps effectif (`timetable_base/models/student_timetable.py`)
@@ -8207,7 +9690,7 @@ Tests : `test_save_confirmations_api.py` (409, puis enregistrement avec les choi
   en page automatique posait `disabled: false` en dur ; elle suit désormais `readOnly`, comme une
   mise en page déclarée. Une liste intégrée qui porte des actions par ligne ne doit donc pas être
   `readOnly` (elle serait désactivée) ; une liste intégrée désactivée masque ses actions.
-- **Cellules modifiables de `many2many_ordered_list`** : toute colonne modifiable qui n'était pas une
+- **Cellules modifiables de `many2many_ordered_list`** (mode association, retiré le 2026-12-28 : ces cellules sont désormais celles de la liste intégrée `one2many`) : toute colonne modifiable qui n'était pas une
   relation était un champ numérique (les dates des projets d'accompagnement ou des parties de classe
   d'un élève s'y affichaient vides). Le type vient maintenant du schéma publié du modèle des lignes
   (`columnKind` : date, liste de choix d'une énumération, case à cocher, texte, nombre).
@@ -8215,3 +9698,101 @@ Tests : `test_save_confirmations_api.py` (409, puis enregistrement avec les choi
   à la durée maximale d'un cours (8 h) ; un champ peut déclarer `info={"max": …}` en minutes (heures
   hebdomadaires notifiées : 40 h).
 
+
+## 34. Jeu de démonstration : la cité scolaire Claude Bernard
+
+`python -m backend.app.demo.init_demo` (`backend/app/demo/`) crée une base réaliste, d'une taille
+d'établissement réel, **par les chemins de l'application elle-même** autant que possible : les
+assistants d'import STS-web et SIECLE, l'ORM pour les cours. Refondu le 2026-12-28 ; l'ancien jeu,
+écrit à la main en SQL brut, comptait 3 classes de collège et 36 élèves.
+
+### A. Le collège : les fichiers d'exemple « exemple2 »
+
+`data/college_0750001A/` (voir son `README.md`) : Collège Claude Bernard, RNE `0750001A`,
+2026-2027 — 20 classes dont une section sportive et une section musique par niveau, 60
+enseignants, 24 matières aux codes nationaux, 500 élèves et 1 000 responsables, 507 séances
+placées dont 36 groupes (barrettes de langues, groupes de section).
+- `sts_imports.py` appelle `WizardStsImport` puis `WizardElevesImport` comme le formulaire, et
+  tranche les deux points de l'étape « Correspondances » : niveau des MEF de section (quatre
+  premiers chiffres du code), discipline des matières qu'aucun enseignant ne porte.
+- `emp_sts_courses.py` lit le fichier montant `emp_sts` (que l'application exporte mais n'importe
+  pas) : une séance = un `Course` placé ; un groupe de barrette (`6LV1.ALL1`) prend dans chaque
+  classe une partie de la partition de sa barrette (`LV1`), les parties d'une partition étant
+  disjointes — les langues d'une barrette se tiennent au même moment ; un groupe d'une seule classe
+  (`6E2.HANDB`) a sa propre partition ; les élèves rejoignent la partie de leur langue (options
+  SIECLE) ou de leur MEF de section ; les enseignants sont aussi rattachés aux services.
+- Écarts avec exemple2 : `emp_sts` **régénéré** (copie adaptée de `generer_emp_sts.py`) pour
+  qu'une matière n'ait lieu qu'une fois par jour pour une classe — le placement d'origine violait
+  37 fois la règle par défaut ; **codes de groupe sans le point** (`6LV1ALL1`), l'application
+  limitant un nom de groupe STS à 8 caractères (`sts_naming.py`).
+- Résultat : emploi du temps faisable (0 au niveau dur hors les deux cours d'élèves détachés,
+  laissés à placer).
+
+### B. Le lycée : mêmes fichiers, construits
+
+`data/lycee_0750002B/` (voir son `README.md`) contient les mêmes quatre fichiers pour le Lycée
+Claude Bernard (`0750002B`), lus et importés comme ceux du collège. Ils sont construits par
+`generer_lycee.py`, rangé dans le même dossier : il clone les éléments des fichiers du collège, à
+graine fixe, et réécrit les mêmes fichiers à chaque lancement (`python3 generer_lycee.py`). 13 classes de la voie générale (5 secondes, 4 premières, 4 terminales, 35 élèves),
+455 élèves venus en majorité de 3e du collège, 29 enseignants aux services de 12 à 20 h,
+horaires officiels de la réforme du lycée :
+- tronc commun en classe entière, anglais (langue A) compris ; EMC une heure par quinzaine ;
+- langue B (espagnol, allemand, italien) en barrette par niveau ;
+- spécialités en barrettes, une par élève et par barrette, chacune offerte dans une seule
+  barrette : trois de 4 h en première, deux de 6 h en terminale ; maths expertes ou
+  complémentaires dans une barrette d'options de terminale ;
+- un groupe de barrette réunit les élèves de classes voisines, 36 au plus (nom de 8 caractères :
+  `1S1MATH1`) ;
+- **318 cours non placés** : son `emp_sts_0750002B_2026.xml` n'a ni `JOUR` ni `HEURE_DEBUT` —
+  extension propre à la démonstration. Le lycée est un vrai problème pour le
+  placement automatique.
+
+### C. Ce que les fichiers ne portent pas
+
+Ajouté par `init_demo.py` par-dessus les imports : réglages (année, récréations, demi-pension dans
+la pause méridienne), semestres, alternances et vacances, calendrier des semaines, couleurs et
+spécialités des matières, matières enseignées et préférée de chaque enseignant, budgets TRMD (heures
+des cours par discipline), personnels non enseignants, un vœu « Indisponible » par établissement
+(sur un créneau où l'enseignant n'a pas cours), deux élèves de 6e sans classe, salles et groupes de
+salles (ci-dessous), deux sites à 10 minutes,
+élèves détachés (ULIS en 6E1 avec AESH, UPE2A en 6E2), sept contraintes entre matières aux vrais
+codes, compte `demo@skolastix.app`.
+
+**Salles et groupes de salles.** Insérés en SQL brut : `add_room` écrit aussi la table d'arbre
+(`classroom_closure`) de chaque salle, sa ligne réflexive comprise, que l'ORM écrirait de lui-même.
+- **Collège** : « Salles banalisées » (22 salles), demandées par tous les cours sauf sciences,
+  technologie, arts, musique et EPS ; « Salles de sciences du collège », avec « Salles de physique-chimie » et
+  « Salles de SVT » (4 salles chacune), demandées par les cours de ces matières. Ces tailles suivent
+  l'emploi du temps placé du fichier `emp_sts` (jusqu'à 19 cours ordinaires, 4 de physique-chimie et 4
+  de SVT en même temps) : la capacité des groupes est respectée et l'attribution des salles du collège
+  se fait entièrement (372 besoins, vérifié le 2026-12-29). Technologie, arts, musique et EPS ont une
+  salle chacune, sans besoin déclaré : plusieurs de ces cours ont lieu en même temps.
+- **Lycée** : 15 salles banalisées sans besoin ; « Salles de sciences », avec « Labos de SVT »,
+  « Labos de physique-chimie » et « Salles informatique » (4 salles chacune), demandées par les cours
+  de ces matières (cours non placés : rien à respecter).
+
+Abandonnés faute d'équivalent dans les fichiers : le cours composé « Pôle Sciences »,
+l'alignement des maths de 6e, les seuils de l'assistant des groupes de spécialité (les groupes du
+lycée existent déjà).
+
+### D. Ce que la démonstration a révélé
+
+- **Un défaut de l'import SIECLE** : deux villes homonymes sans code postal (les arrondissements de
+  Paris, créés depuis le seul code INSEE de l'établissement d'origine) tombaient sous la règle
+  d'unicité nom + code postal et faisaient échouer l'import. La règle tient désormais compte du code
+  INSEE (`base_school_french/models/ref_city.py`).
+- **Un défaut de l'assistant des groupes de spécialité** : son volume par défaut était inversé
+  (6 h en première, 4 h en terminale au lieu de 4 h et 6 h).
+- **Une lenteur du solveur sur un lycée réel** : le placement des 318 cours du lycée calait vers 85
+  cours en 300 s. Mesuré en retirant une fonction à la fois, les règles de matière dominaient
+  (46 cours placés en 60 s avec elles, 215 sans) ; corrigé (§ 26.L, « Suite, avec des règles
+  saisies ») : le lycée est placé, faisable, en 75 s. La demi-pension, les sites, les liens entre
+  parties de classe et les besoins en labos pèsent peu chacun.
+- **Un trou du modèle de conflits** : un cours de classe entière et un cours de groupe de la même
+  classe n'étaient vus en conflit qu'à travers les liens entre parties de partitions différentes ;
+  une classe qui n'a qu'une partition (les seules langues de 6e) pouvait se voir placer un cours en
+  même temps que sa barrette sans alerte, et deux cours d'un même groupe aussi. Corrigé par la
+  règle « Conflit de partie de classe » (`class_part_conflict`, deux moteurs, spec.md BR-001) :
+  deux cours qui contiennent une même partie de classe ne se chevauchent pas — une paire qui
+  partage déjà une classe directe reste au seul conflit de classe. Test :
+  `test_class_part_conflict_class_course_against_its_own_barrette`.

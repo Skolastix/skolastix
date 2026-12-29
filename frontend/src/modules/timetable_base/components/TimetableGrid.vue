@@ -29,6 +29,9 @@
       @update:selectedDivisionIds="$emit('update:selectedDivisionIds', $event)"
       :selectedClassroomIds="selectedClassroomIds"
       @update:selectedClassroomIds="$emit('update:selectedClassroomIds', $event)"
+      :students="students"
+      :selectedStudentIds="selectedStudentIds"
+      @update:selectedStudentIds="$emit('update:selectedStudentIds', $event)"
       :weekType="weekType"
       @update:weekType="$emit('update:weekType', $event)"
       :autoTarget="autoTarget"
@@ -40,8 +43,17 @@
       :showPlacementAssistantToggle="!!fetchHeatmap"
       :hideResourceSelectors="false"
       :hideSchoolSelector="false"
+      :hideFilterBar="hideFilterBar"
       :activeResources="activeResources"
-      :dragOverCells="activeDragCells"
+      :resourceOptions="resourceOptions"
+      :resourceNeighbors="resourceNeighbors"
+      @replace-resource="(oldKey: string, newKey: string) => $emit('replaceResource', oldKey, newKey)"
+      @add-resource="(key: string) => $emit('addResource', key)"
+      @remove-resource="(key: string) => $emit('removeResource', key)"
+      @bring-resource="(hiddenKey: string, visibleKey: string) => $emit('bringResource', hiddenKey, visibleKey)"
+      :dragOverCells="gridShadowCells"
+      @cell-mousedown="onCellMouseDown"
+      @cell-mouseenter="onCellMouseEnter"
       :draggedCourseWeekType="draggedCourseWeekType"
       @cell-dragover="onDragOver"
       @cell-dragleave="onDragLeave"
@@ -62,13 +74,17 @@
       
       <template #sidebar>
         <Sidebar
-          :courses="courses"
+          :courses="panelCourses"
           :teachers="teachers"
           :divisions="divisions"
           :classrooms="classrooms"
           :subjects="subjects"
           :selectedCourseIds="selectedCourseIds"
           :currentStandardDuration="currentStandardDuration"
+          :canPlace="canPlace"
+          :draggedCourse="draggedCourse"
+          @place="(ids: number[]) => $emit('placeCourses', ids)"
+          @unassign="(id: number) => $emit('unassignToPanel', id)"
           @selectCourse="(id, ev) => $emit('selectCourse', id, ev)"
           @dragstart="onDragStart"
           @dragend="onDragEnd"
@@ -76,15 +92,28 @@
         />
       </template>
 
+      <!-- Vue d'un élève (archive/proposition_visualiseur_evolutions.md § 4) : date, élève et groupes, et le
+           rappel qu'un déplacement vaut pour tous les élèves du cours. -->
+      <template v-if="studentBanner.length" #banner>
+        <div class="student-banner" role="status">
+          <BaseIcon name="graduation-cap" />
+          <div>
+            <div v-for="line in studentBanner" :key="line">{{ line }}</div>
+            <div class="student-banner-hint">{{ $gettext('Emploi du temps effectif, comme à l\'impression. Déplacer un cours le déplace pour tous les élèves qui le suivent.') }}</div>
+          </div>
+        </div>
+      </template>
+
       <!-- Slot de contenu (Foreground) -->
       <template #cell-content="{ day, time, resource }">
         <CourseCard
           v-for="course in getCoursesAt(day, time, resource)"
-          :key="course.id"
+          :key="course.student_piece?.key ?? course.id"
           :course="course"
           :isPlaced="true"
-          :overlapIndex="getOverlapInfo(course.id).index"
-          :overlapCount="getOverlapInfo(course.id).count"
+          :partial="!!course.student_piece?.partial"
+          :overlapIndex="getOverlapInfo(course, resource).index"
+          :overlapCount="getOverlapInfo(course, resource).count"
           :isSelected="(selectedCourseIds || []).includes(course.id)"
           :subjects="subjects"
           :height="getCourseHeight(course)"
@@ -96,6 +125,10 @@
           @click="(id, ev) => $emit('selectCourse', id, ev)"
           @togglePin="$emit('togglePin', $event)"
           @unassign="$emit('unassign', $event)"
+          :resizable="isResizable(course)"
+          :stepMinutes="currentStandardDuration"
+          :startMinutes="courseStartMinutes(course)"
+          @resize="(id: number, edge: 'top' | 'bottom', delta: number) => $emit('resizeCourse', id, edge, delta)"
         />
       </template>
 
@@ -127,6 +160,7 @@
       </template>
     </GridContainer>
     <HeatmapTooltip :anchor="tooltipAnchor" :info="tooltipInfo" />
+    <div v-if="drawing && drawLabel" class="draw-label" :style="{ left: `${drawing.x + 14}px`, top: `${drawing.y + 14}px` }">{{ drawLabel }}</div>
   </div>
 </template>
 
@@ -138,8 +172,10 @@ import HeatmapTooltip, { type HeatmapTooltipInfo, type HeatmapTooltipReason } fr
 import { useGridStore } from '../../../stores/grid';
 import { groupsList } from '../timetable';
 import { dayOfWeekLabel } from '../../../utils/date';
-import { formatTime } from '../../../utils/format';
+import { formatDuration, formatTime } from '../../../utils/format';
+import { fetchResourceAccess } from '../../../services/access';
 import { Course, Timeslot, Teacher, NonTeachingStaff, Division, Classroom } from '../../../types';
+import type { StudentTimetable } from '../../../services/api';
 import BaseGrid from '../../../components/BaseGrid.vue';
 import BaseTooltip from '../../../components/BaseTooltip.vue';
 import BaseButton from '../../../components/BaseButton.vue';
@@ -161,6 +197,12 @@ const props = defineProps<{
   selectedNonTeachingStaffIds: number[];
   selectedDivisionIds: number[];
   selectedClassroomIds: number[];
+  // Filtre « Élèves » : liste, élèves choisis, morceaux de leur emploi du temps effectif
+  // (timetable.ts::studentCourses) et réponses du serveur (pour le bandeau).
+  students?: { id: number; label: string; division: string; school_id: number | null }[];
+  selectedStudentIds?: number[];
+  studentCourses?: Course[];
+  studentTimetables?: Record<number, StudentTimetable>;
   weekType?: 'W' | 'A' | 'B';
   loading: boolean;
   selectedCourseIds?: number[];
@@ -181,6 +223,16 @@ const props = defineProps<{
   // modules/timetable_solver/solver.ts) — absente sans lui : l'interrupteur « Placement assisté »
   // n'est alors pas proposé. Retourne `null` quand il n'y a rien à afficher.
   fetchHeatmap?: (courseId: number) => Promise<Record<string, any> | null>;
+  // Placement automatique fourni par un module (bouton « Placer les N » du volet).
+  canPlace?: boolean;
+  // Ordre des ressources affichées (clés « type:id », timetable.ts::resourceOrder).
+  resourceOrder?: string[];
+  // Grille d'une fiche (TimetableView.vue, spec.md « Grille temporelle » § 12) : un groupe (pas de
+  // filtre « Groupes » dans le visualiseur), pas de barre de filtres, et un volet réduit aux cours
+  // non placés de la ressource affichée.
+  selectedGroupIds?: number[];
+  hideFilterBar?: boolean;
+  limitPanelToSelection?: boolean;
 }>();
 
 // Cours composés compact/détaillé et volet des cours à placer : réglages mémorisés du store (le
@@ -194,10 +246,19 @@ const emit = defineEmits<{
   (e: 'togglePin', courseId: number): void;
   (e: 'selectCourse', courseId: number, event: MouseEvent): void;
   (e: 'clearSelection'): void;
+  (e: 'placeCourses', courseIds: number[]): void;
+  (e: 'unassignToPanel', courseId: number): void;
+  (e: 'resizeCourse', courseId: number, edge: 'top' | 'bottom', deltaMinutes: number): void;
+  (e: 'replaceResource', oldKey: string, newKey: string): void;
+  (e: 'createCourseAt', payload: { timeslotId: number; durationMinutes: number; resource?: { type: string; id: number } }): void;
+  (e: 'addResource', key: string): void;
+  (e: 'removeResource', key: string): void;
+  (e: 'bringResource', hiddenKey: string, visibleKey: string): void;
   (e: 'update:selectedTeacherIds', value: number[]): void;
   (e: 'update:selectedNonTeachingStaffIds', value: number[]): void;
   (e: 'update:selectedDivisionIds', value: number[]): void;
   (e: 'update:selectedClassroomIds', value: number[]): void;
+  (e: 'update:selectedStudentIds', value: number[]): void;
   (e: 'update:weekType', value: 'W' | 'A' | 'B'): void;
   (e: 'reset'): void;
   (e: 'update:periodTypeId', value: number | null): void;
@@ -227,7 +288,49 @@ const activeResources = computed(() => {
   props.selectedNonTeachingStaffIds.forEach(id => {
     res.push({ type: 'non_teaching_staff', id, display_name: _getNonTeachingStaffName(props.nonTeachingStaffs, id) });
   });
-  return res;
+  (props.selectedStudentIds || []).forEach(id => {
+    res.push({ type: 'student', id, display_name: studentName(id) });
+  });
+  // Ordre choisi par l'utilisateur (ou fixe en ciblage automatique, timetable.ts::resourceOrder) ;
+  // une ressource absente de l'ordre garde l'ordre des types, à la fin.
+  const order = props.resourceOrder || [];
+  const rank = (r: { type: string; id: number }) => {
+    const index = order.indexOf(`${r.type}:${r.id}`);
+    return index === -1 ? order.length : index;
+  };
+  return res.map((r, i) => ({ r, i })).sort((a, b) => rank(a.r) - rank(b.r) || a.i - b.i).map(({ r }) => r);
+});
+
+// --- En-têtes des grilles par ressource (archive/proposition_visualiseur_evolutions.md § 5) : toutes les
+// ressources, pour le sélecteur qui remplace celle d'une grille, et la précédente / suivante du
+// même type, dans l'ordre alphabétique des sélecteurs de la barre.
+const RESOURCE_TYPE_LABELS: Record<string, string> = {
+  teacher: $gettext('enseignant'), division: $gettext('classe'), classroom: $gettext('salle'), non_teaching_staff: $gettext('personnel'),
+  student: $gettext('élève'),
+};
+function studentName(id: number): string {
+  const student = (props.students || []).find(s => s.id === id);
+  return student ? `${student.label} (${student.division})` : String(id);
+}
+const resourcesByType = computed<Record<string, { key: string; label: string }[]>>(() => {
+  const byName = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label, undefined, { numeric: true });
+  return {
+    division: props.divisions.map(d => ({ key: `division:${d.id}`, label: _getDivisionName(props.divisions, d.id) })).sort(byName),
+    teacher: props.teachers.map(t => ({ key: `teacher:${t.id}`, label: _getTeacherName(props.teachers, t.id) })).sort(byName),
+    classroom: props.classrooms.map(c => ({ key: `classroom:${c.id}`, label: _getClassroomName(props.classrooms, c.id) })).sort(byName),
+    non_teaching_staff: props.nonTeachingStaffs.map(n => ({ key: `non_teaching_staff:${n.id}`, label: _getNonTeachingStaffName(props.nonTeachingStaffs, n.id) })).sort(byName),
+    // Déjà rangés par classe puis par nom : la voisine d'un élève est d'abord dans sa classe.
+    student: (props.students || []).map(st => ({ key: `student:${st.id}`, label: `${st.label} (${st.division})` })),
+  };
+});
+const resourceOptions = computed(() => Object.entries(resourcesByType.value).flatMap(([type, list]) =>
+  list.map(item => ({ value: item.key, label: `${item.label} · ${RESOURCE_TYPE_LABELS[type]}` }))));
+const resourceNeighbors = computed(() => {
+  const result: Record<string, { prev?: string; next?: string }> = {};
+  for (const list of Object.values(resourcesByType.value)) {
+    list.forEach((item, i) => { result[item.key] = { prev: list[i - 1]?.key, next: list[i + 1]?.key }; });
+  }
+  return result;
 });
 
 function getCourseHeight(course: Course) {
@@ -467,8 +570,12 @@ function onDocumentKeydown(event: KeyboardEvent) {
 onMounted(() => document.addEventListener('keydown', onDocumentKeydown));
 onUnmounted(() => document.removeEventListener('keydown', onDocumentKeydown));
 
-// --- Volet des cours à placer (réglage « Afficher le volet « Cours à planifier » », spec.md § 2).
-const unassignedCount = computed(() => props.courses.filter(c => c.timeslot_id === null && !c.parent_id).length);
+// --- Volet des cours à placer (réglage « Afficher le volet « Cours à placer » », spec.md § 2).
+// Cours du volet : tous, ou (grille d'une fiche) ceux de la ressource affichée.
+const panelCourses = computed(() => props.limitPanelToSelection
+  ? props.courses.filter(c => c.timeslot_id === null && !c.parent_id && matchesSelection(c))
+  : props.courses);
+const unassignedCount = computed(() => panelCourses.value.filter(c => c.timeslot_id === null && !c.parent_id).length);
 const sidebarTemporarilyOpen = ref(false);
 // Replié par sa croix : reste en languette jusqu'à ce qu'on la touche (ou qu'il n'y ait plus rien à placer).
 const sidebarClosed = ref(false);
@@ -517,6 +624,8 @@ function occupiedCellSuffixes(day: number, hour: number, weekHalf?: 'A' | 'B'): 
 }
 
 function onDragOver(day: number, hour: number, event: DragEvent, weekHalf?: 'A' | 'B') {
+  // Une ressource glissée depuis la fiche T (vers l'en-tête d'une grille) n'est pas un cours.
+  if (!draggedCourse.value) return;
   occupiedCellSuffixes(day, hour, weekHalf).forEach(key => { activeDragCells.value[key] = true; });
   // Infobulle de la case visée pendant le glisser (le title natif ne s'y affiche jamais).
   if (!tooltipCell.value || tooltipCell.value.day !== day || tooltipCell.value.hour !== hour) {
@@ -531,6 +640,100 @@ function onDragLeave(day: number, hour: number, event: DragEvent, weekHalf?: 'A'
 
 function getTimeslot(day: number, hour: number): Timeslot | undefined {
   return dataStore.getTimeslot(day, hour);
+}
+
+// Durée à la souris (archive/proposition_visualiseur_evolutions.md § 8) : réglage « Changer la durée à la
+// souris », cours placé, non verrouillé, simple (pas un cours composé parent, dont la durée se déduit
+// de ses enfants), et pointeur précis (pas sur écran tactile : appuyer-étirer y fait défiler).
+const finePointer = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+  ? window.matchMedia('(pointer: fine)').matches : true;
+// --- Créer un cours en dessinant une plage (archive/proposition_visualiseur_evolutions.md § 6) : appuyer dans
+// une case vide, étirer dans la même colonne de jour, relâcher. Un simple clic (sans changer de
+// case) garde son sens : il désélectionne. Réglage « Créer un cours en dessinant », droit de créer
+// des cours, pointeur précis.
+const canCreateCourses = ref(false);
+fetchResourceAccess('courses').then((access) => { canCreateCourses.value = access.create; });
+const drawing = ref<{ day: number; start: number; end: number; resource?: { type: string; id: number }; x: number; y: number } | null>(null);
+
+function onCellMouseDown(day: number, hour: number, event: MouseEvent, resource?: { type: string; id: number }) {
+  if (event.button !== 0 || !gridStore.drawToCreate || !finePointer || !canCreateCourses.value) return;
+  if ((event.target as HTMLElement | null)?.closest('.placed-course, button, input, select, a')) return;
+  if (!getTimeslot(day, hour)) return;
+  event.preventDefault(); // pas de sélection de texte pendant le geste
+  drawing.value = { day, start: hour, end: hour, resource, x: event.clientX, y: event.clientY };
+  document.addEventListener('mousemove', onDrawMove);
+  document.addEventListener('mouseup', onDrawEnd, { once: true });
+}
+
+function onCellMouseEnter(day: number, hour: number) {
+  const d = drawing.value;
+  if (d && day === d.day && getTimeslot(day, hour)) d.end = hour;
+}
+
+function onDrawMove(event: MouseEvent) {
+  if (drawing.value) { drawing.value.x = event.clientX; drawing.value.y = event.clientY; }
+}
+
+function drawRange(d: { start: number; end: number }) {
+  const step = currentStandardDuration.value / 60;
+  const from = Math.min(d.start, d.end);
+  return { from, to: Math.max(d.start, d.end) + step };
+}
+
+function onDrawEnd() {
+  document.removeEventListener('mousemove', onDrawMove);
+  const d = drawing.value;
+  drawing.value = null;
+  if (!d || d.start === d.end) return;
+  const { from, to } = drawRange(d);
+  const ts = getTimeslot(d.day, from);
+  if (!ts) return;
+  emit('createCourseAt', { timeslotId: ts.id, durationMinutes: Math.round((to - from) * 60), resource: d.resource });
+}
+
+onUnmounted(() => document.removeEventListener('mousemove', onDrawMove));
+
+// Cases de l'aperçu (même ombre que le glisser-déposer) et étiquette qui suit le pointeur.
+const drawCells = computed<Record<string, boolean>>(() => {
+  const d = drawing.value;
+  if (!d || d.start === d.end) return {};
+  const { from, to } = drawRange(d);
+  const step = currentStandardDuration.value / 60;
+  const cells: Record<string, boolean> = {};
+  for (let h = from; h < to - 0.001; h += step) cells[getCellKey(d.day, h)] = true;
+  return cells;
+});
+const gridShadowCells = computed(() => ({ ...activeDragCells.value, ...drawCells.value }));
+const drawLabel = computed(() => {
+  const d = drawing.value;
+  if (!d || d.start === d.end) return '';
+  const { from, to } = drawRange(d);
+  const start = Math.round(from * 60);
+  const end = Math.round(to * 60);
+  return `${dayOfWeekLabel(d.day)} ${formatTime(start, { padHour: false })} – ${formatTime(end, { padHour: false })} · ${formatDuration(end - start)}`;
+});
+
+function isResizable(course: Course): boolean {
+  // Pas sur un morceau d'élève : sa durée n'est pas celle du cours.
+  return gridStore.resizeGestures && finePointer && !!course.timeslot_id && !course.is_pinned && !parentIdsSet.value.has(course.id) && !course.student_piece;
+}
+function courseStartMinutes(course: Course): number | undefined {
+  const ts = course.timeslot_id ? timeslotMap.value.get(course.timeslot_id) : undefined;
+  return ts ? ts.minutes_from_midnight : undefined;
+}
+
+// Aucune ressource choisie : la grille montre tous les cours.
+const noSelection = computed(() => props.selectedTeacherIds.length === 0 && props.selectedDivisionIds.length === 0
+  && props.selectedClassroomIds.length === 0 && props.selectedNonTeachingStaffIds.length === 0
+  && !(props.selectedStudentIds || []).length && !(props.selectedGroupIds || []).length);
+// Cours entier d'une des ressources choisies (un élève n'a que des morceaux, voir displayedItems).
+function matchesSelection(course: Course): boolean {
+  const some = (ids: number[] | undefined, selected: number[] | undefined) => !!ids && !!selected && selected.length > 0 && ids.some(id => selected.includes(id));
+  return some(course.teacher_ids, props.selectedTeacherIds)
+    || some(course.division_ids, props.selectedDivisionIds)
+    || some(dataStore.courseClassroomIdsMap[course.id], props.selectedClassroomIds)
+    || some(course.non_teaching_staff_ids, props.selectedNonTeachingStaffIds)
+    || some(course.group_ids, props.selectedGroupIds);
 }
 
 const parentIdsSet = computed(() => {
@@ -555,17 +758,48 @@ const displayedCourses = computed(() => {
       if (courseWeek !== 'W' && courseWeek !== selectedWeek) return false;
     }
 
-    const noSelection = props.selectedTeacherIds.length === 0 && props.selectedDivisionIds.length === 0 && props.selectedClassroomIds.length === 0 && props.selectedNonTeachingStaffIds.length === 0;
-
-    const isTeacherMatch = props.selectedTeacherIds.length > 0 && course.teacher_ids && course.teacher_ids.some(id => props.selectedTeacherIds.includes(id));
-    const isDivisionMatch = props.selectedDivisionIds.length > 0 && course.division_ids && course.division_ids.some(id => props.selectedDivisionIds.includes(id));
-    const courseClassroomIds = dataStore.courseClassroomIdsMap[course.id] || [];
-    const isClassroomMatch = props.selectedClassroomIds.length > 0 && courseClassroomIds.some(id => props.selectedClassroomIds.includes(id));
-    const isNonTeachingMatch = props.selectedNonTeachingStaffIds.length > 0 && course.non_teaching_staff_ids && course.non_teaching_staff_ids.some(id => props.selectedNonTeachingStaffIds.includes(id));
-
-    return noSelection || isTeacherMatch || isDivisionMatch || isClassroomMatch || isNonTeachingMatch;
+    return noSelection.value || matchesSelection(course);
   });
 });
+
+// Cours affichés, morceaux des élèves compris (archive/proposition_visualiseur_evolutions.md § 4) : un
+// morceau ne passe pas par le filtre de granularité (le serveur part des cours simples) ; en vue
+// assemblée, il s'efface devant le cours entier déjà affiché par une autre ressource.
+const displayedItems = computed<Course[]>(() => {
+  const selectedWeek = props.weekType || 'W';
+  const pieces = (props.studentCourses || []).filter(c => selectedWeek === 'W' || c.week_type === 'W' || c.week_type === selectedWeek);
+  if (pieces.length === 0) return displayedCourses.value;
+  if (props.layoutMode !== 'merged') return [...displayedCourses.value, ...pieces];
+  const shown = new Set(displayedCourses.value.map(c => c.id));
+  const seen = new Set<string>();
+  return [...displayedCourses.value, ...pieces.filter(p => {
+    const slotKey = `${p.id}-${p.timeslot_id}-${p.week_type}`;
+    if (shown.has(p.id) || seen.has(slotKey)) return false;
+    seen.add(slotKey);
+    return true;
+  })];
+});
+
+// Un cours entier appartient aux grilles de ses ressources ; un morceau, à la grille de son élève.
+function belongsTo(c: Course, res: { type: string; id: number }): boolean {
+  if (c.student_piece) return res.type === 'student' && c.student_piece.student_id === res.id;
+  if (res.type === 'teacher') return !!c.teacher_ids && c.teacher_ids.includes(res.id);
+  if (res.type === 'division') return !!c.division_ids && c.division_ids.includes(res.id);
+  if (res.type === 'classroom') return (dataStore.courseClassroomIdsMap[c.id] || []).includes(res.id);
+  if (res.type === 'non_teaching_staff') return !!c.non_teaching_staff_ids && c.non_teaching_staff_ids.includes(res.id);
+  if (res.type === 'group') return !!c.group_ids && c.group_ids.includes(res.id);
+  return false;
+}
+const itemKey = (c: Course) => c.student_piece?.key ?? String(c.id);
+
+// Bandeau de la vue élève : « Paul Martin — 4e B · groupes : 4B G1 — au 27/12/2026 ».
+const studentBanner = computed(() => (props.selectedStudentIds || []).flatMap(id => {
+  const data = props.studentTimetables?.[id];
+  if (!data) return [];
+  const date = new Date(data.date + 'T00:00:00').toLocaleDateString();
+  const where = [data.student.division, ...data.student.groups].filter(Boolean).join(', ');
+  return [$gettext('%{name} (%{where}) — au %{date}', { name: data.student.name, where: where || $gettext('sans classe'), date })];
+}));
 
 const timeslotMap = computed(() => {
   const map = new Map<number, Timeslot>();
@@ -614,7 +848,7 @@ const overlapInfoMap = computed(() => {
         const count = columns.length;
         for (let i = 0; i < columns.length; i++) {
           for (const item of columns[i]) {
-            info.set(`${prefixKey}_${item.course.id}`, { index: i, count: count });
+            info.set(`${prefixKey}_${itemKey(item.course)}`, { index: i, count: count });
           }
         }
       };
@@ -639,43 +873,28 @@ const overlapInfoMap = computed(() => {
   };
 
   if (props.layoutMode === 'merged' || activeResources.value.length === 0) {
-    computeClusterInfo(displayedCourses.value, 'merged');
+    computeClusterInfo(displayedItems.value, 'merged');
   } else {
     // Mode dégroupé (ressource_grids ou ressource_columns) : on calcule les chevauchements colonne par colonne
     for (const res of activeResources.value) {
-      const subset = displayedCourses.value.filter(c => {
-        if (res.type === 'teacher') return c.teacher_ids && c.teacher_ids.includes(res.id);
-        if (res.type === 'division') return c.division_ids && c.division_ids.includes(res.id);
-        if (res.type === 'classroom') return (dataStore.courseClassroomIdsMap[c.id] || []).includes(res.id);
-        if (res.type === 'non_teaching_staff') return c.non_teaching_staff_ids && c.non_teaching_staff_ids.includes(res.id);
-        return false;
-      });
-      computeClusterInfo(subset, `${res.type}_${res.id}`);
+      computeClusterInfo(displayedItems.value.filter(c => belongsTo(c, res)), `${res.type}_${res.id}`);
     }
   }
   
   return info;
 });
 
-function getOverlapInfo(courseId: number, resource?: { type: string, id: number }) {
+function getOverlapInfo(course: Course, resource?: { type: string, id: number }) {
   const prefix = (props.layoutMode === 'merged' || !resource) ? 'merged' : `${resource.type}_${resource.id}`;
-  return overlapInfoMap.value.get(`${prefix}_${courseId}`) || { index: 0, count: 1 };
+  return overlapInfoMap.value.get(`${prefix}_${itemKey(course)}`) || { index: 0, count: 1 };
 }
 
 function getCoursesAt(day: number, hour: number, resource?: { type: string, id: number }): Course[] {
   const ts = getTimeslot(day, hour);
   if (!ts) return [];
   
-  let result = displayedCourses.value.filter(c => c.timeslot_id === ts.id);
-  
-  if (resource) {
-    if (resource.type === 'teacher') result = result.filter(c => c.teacher_ids && c.teacher_ids.includes(resource.id));
-    if (resource.type === 'division') result = result.filter(c => c.division_ids && c.division_ids.includes(resource.id));
-    if (resource.type === 'classroom') result = result.filter(c => (dataStore.courseClassroomIdsMap[c.id] || []).includes(resource.id));
-    if (resource.type === 'non_teaching_staff') result = result.filter(c => c.non_teaching_staff_ids && c.non_teaching_staff_ids.includes(resource.id));
-  }
-  
-  return result;
+  const result = displayedItems.value.filter(c => c.timeslot_id === ts.id);
+  return resource ? result.filter(c => belongsTo(c, resource)) : result;
 }
 
 import { getTeacherName as _getTeacherName, getDivisionName as _getDivisionName, getClassroomName as _getClassroomName, getNonTeachingStaffName as _getNonTeachingStaffName, onCourseDragStart } from '../../../utils/resourceFormatters';
@@ -738,6 +957,14 @@ function onDrop(day: number, hour: number, event: DragEvent, weekHalf?: 'A' | 'B
 </script>
 
 <style scoped>
+.student-banner { display: flex; gap: 10px; align-items: flex-start; margin: 0 16px 8px; padding: 8px 12px; border: 1px solid var(--color-border); border-left: 3px solid var(--color-accent); border-radius: var(--radius-control); background: var(--color-accent-subtle); font-size: var(--text-sm); color: var(--color-text); }
+.student-banner > :first-child { margin-top: 2px; color: var(--color-accent); flex: none; }
+.student-banner-hint { color: var(--color-text-secondary); }
+.draw-label {
+  position: fixed; z-index: 2000; pointer-events: none; white-space: nowrap;
+  background: var(--color-text); color: var(--color-surface); border-radius: var(--radius-control);
+  padding: 4px 8px; font-size: var(--text-xs); font-weight: 600; box-shadow: var(--shadow-md);
+}
 .unassign-btn {
   background: transparent;
   border: none;

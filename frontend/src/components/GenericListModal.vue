@@ -203,6 +203,12 @@ const fields = computed(() => {
       resource: resourceName,
       default: prop.default,
       durationIncludeZero: prop.durationIncludeZero === true,
+      // Texte long (colonne `Text`, generic.py) : zone sur plusieurs lignes.
+      multiline: prop.multiline === true,
+      // Capacités publiées par le modèle (generic.py::_publish_capabilities).
+      sortable: prop.sortable !== false,
+      filterable: prop.filterable !== false,
+      groupable: prop.groupable !== false,
     });
   }
   return result;
@@ -288,19 +294,26 @@ watch(() => props.draftItems, (val) => {
 
 async function loadItems() {
   if (isDraftMode.value) return;
+  // En sélection, `ids` restreint les choix au domaine du champ (useRelationAutocomplete.ts,
+  // `allowedIds`) ; une liste vide ne propose rien.
+  const allowed = props.selectMode && props.ids ? new Set(props.ids.map(String)) : null;
   if (props.selectMode) {
     // Les options de la relation sont déjà en cache, enregistrements complets compris (rawData) :
     // aucune requête quand elles sont là.
     const cached = fkOptions(props.resourceKey).map((o: any) => o.rawData).filter(Boolean);
     if (cached.length) {
-      items.value = cached;
+      items.value = allowed ? cached.filter((item: any) => allowed.has(String(item.id))) : cached;
+      return;
+    }
+    if (allowed && allowed.size === 0) {
+      items.value = [];
       return;
     }
   }
   loading.value = true;
   try {
     const filters = props.selectMode
-      ? undefined
+      ? (props.ids ? { ids: props.ids.join(',') } : undefined)
       : (props.ids ? { ids: props.ids.join(',') } : { [props.filterField as string]: props.filterValue });
     const res = await api.fetchAllGenericItems(props.resourceKey, undefined, filters);
     items.value = res.items || [];

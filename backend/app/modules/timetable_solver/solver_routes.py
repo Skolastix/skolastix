@@ -59,14 +59,31 @@ def _assert_half_board_ready(db: Session) -> None:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
-def _course_placement_problem(db: Session, school_id: Optional[int]) -> dict:
+def _course_placement_problem(
+    db: Session, school_id: Optional[int], course_ids: Optional[List[int]] = None,
+    max_no_progress_seconds: Optional[int] = None, soft_freeze: bool = False,
+) -> dict:
+    """`course_ids` : placement d'une sélection (même contrôle et mêmes réglages que l'assistant,
+    wizards/course_placement.py) — arrêt « sans amélioration » et gel souple éventuel."""
     _assert_half_board_ready(db)
-    problem = SOLVERFORGE_COURSE_PLACEMENT.build_problem(db, school_id)
+    unimproved = None
+    if course_ids is not None:
+        from backend.app.modules.timetable_solver.models.course_placement_common import movable_selected_course_ids
+        from backend.app.modules.timetable_solver.wizards.course_placement import check_selection_max_no_progress_seconds
+        try:
+            course_ids = movable_selected_course_ids(db, course_ids)
+            unimproved = check_selection_max_no_progress_seconds(max_no_progress_seconds)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+    soft_freeze = soft_freeze and course_ids is not None
+    problem = SOLVERFORGE_COURSE_PLACEMENT.build_problem(db, school_id, course_ids=course_ids, soft_freeze=soft_freeze)
     schedule = course_placement_problem_to_json(
         problem,
         spent_limit_seconds=solver_config.course_placement_ceiling_seconds,
-        best_score_feasible=True,
-        unimproved_spent_limit_seconds=None,
+        # Gel souple : pas d'arrêt à la 1re solution faisable (même règle que le chemin serveur,
+        # course_placement_solver.py::build_course_placement_phases).
+        best_score_feasible=not soft_freeze,
+        unimproved_spent_limit_seconds=unimproved,
     )
     return {"schedule": schedule, "id_by_index": problem.timeslot_id_by_index}
 
@@ -113,29 +130,43 @@ def _optimize_course_placement_problem(
 # `max_no_progress_seconds` ne concernent que OPTIMIZE_COURSE_PLACEMENT — la phase salles du
 # pipeline reste sur les valeurs par défaut serveur, voir wizard_optimize_timetable.py : ces 2
 # réglages avancés n'y sont volontairement PAS exposés).
-_PROBLEM_BUILDERS: Dict[str, Callable[[Session, Optional[int], str, Optional[int], Optional[int]], dict]] = {
-    "COURSE_PLACEMENT": lambda db, school_id, optimize_target, max_compute_seconds, max_no_progress_seconds:
-        _course_placement_problem(db, school_id),
-    "CLASSROOM_ASSIGNMENT": lambda db, school_id, optimize_target, max_compute_seconds, max_no_progress_seconds:
+# `course_ids`/`soft_freeze` (placement d'une sélection, PlacementScope) : COURSE_PLACEMENT seul
+# les lit, avec `max_no_progress_seconds` pour son arrêt « sans amélioration ».
+_PROBLEM_BUILDERS: Dict[str, Callable[..., dict]] = {
+    "COURSE_PLACEMENT": lambda db, school_id, optimize_target, max_compute_seconds, max_no_progress_seconds, course_ids, soft_freeze:
+        _course_placement_problem(db, school_id, course_ids, max_no_progress_seconds, soft_freeze),
+    "CLASSROOM_ASSIGNMENT": lambda db, school_id, optimize_target, max_compute_seconds, max_no_progress_seconds, course_ids, soft_freeze:
         _classroom_assignment_problem(db, school_id, optimize_target),
-    "OPTIMIZE_COURSE_PLACEMENT": lambda db, school_id, optimize_target, max_compute_seconds, max_no_progress_seconds:
+    "OPTIMIZE_COURSE_PLACEMENT": lambda db, school_id, optimize_target, max_compute_seconds, max_no_progress_seconds, course_ids, soft_freeze:
         _optimize_course_placement_problem(db, school_id, max_compute_seconds, max_no_progress_seconds),
-    "OPTIMIZE_CLASSROOM_ASSIGNMENT": lambda db, school_id, optimize_target, max_compute_seconds, max_no_progress_seconds:
+    "OPTIMIZE_CLASSROOM_ASSIGNMENT": lambda db, school_id, optimize_target, max_compute_seconds, max_no_progress_seconds, course_ids, soft_freeze:
         _classroom_assignment_problem(db, school_id, "TEACHER"),
 }
+
+
+def _parse_course_ids(raw: Optional[str]) -> Optional[List[int]]:
+    """`course_ids=4,9,12` (même forme compacte que le filtre `?ids=` de l'API générique) ; absent
+    ou vide : pas de restriction."""
+    if raw is None or not str(raw).strip():
+        return None
+    try:
+        return [int(part) for part in str(raw).split(",") if part.strip()]
+    except ValueError:
+        raise HTTPException(status_code=422, detail=_("Liste de cours illisible : {raw!r}.", raw=raw))
 
 
 @router.get("/{kind}/problem")
 def get_solver_problem(
     kind: str, school_id: Optional[int] = None, optimize_target: str = "TEACHER",
     max_compute_seconds: Optional[int] = None, max_no_progress_seconds: Optional[int] = None,
+    course_ids: Optional[str] = None, soft_freeze: bool = False,
     db: Session = Depends(get_db),
 ):
     _require_course_access(db, "read")
     builder = _PROBLEM_BUILDERS.get(kind)
     if builder is None:
         raise HTTPException(status_code=404, detail=_("Domaine solveur inconnu ou non WASM-portable : {kind!r}.", kind=kind))
-    return builder(db, school_id, optimize_target, max_compute_seconds, max_no_progress_seconds)
+    return builder(db, school_id, optimize_target, max_compute_seconds, max_no_progress_seconds, _parse_course_ids(course_ids), soft_freeze)
 
 
 # (write_back, parse_solution) par domaine — `write_back` est la fonction DÉJÀ mutualisée avec le
@@ -181,7 +212,14 @@ def post_solver_result(
     except KeyError as error:
         raise HTTPException(status_code=422, detail=_("Champ manquant dans le corps de la requête : {error}.", error=error))
     solution = parse_solution(schedule, id_by_index)
-    write_back(db, school_id, solution)
+    # `course_ids` : renvoyé par le navigateur avec le résultat, comme `id_by_index` — même
+    # périmètre qu'au `GET .../problem`, filet de sécurité de `write_back` (PlacementScope).
+    course_ids = body.get("course_ids")
+    if course_ids is not None and kind == "COURSE_PLACEMENT":
+        write_back(db, school_id, solution, course_ids=[int(course_id) for course_id in course_ids],
+                   soft_freeze=bool(body.get("soft_freeze")))
+    else:
+        write_back(db, school_id, solution)
     db.commit()
     response = {"status": "success", "hard_score": solution.hard_score, "soft_score": solution.soft_score}
     # COURSE_PLACEMENT/OPTIMIZE_COURSE_PLACEMENT seuls portent `medium_score` (HardMediumSoftScore,

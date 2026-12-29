@@ -38,6 +38,13 @@ CORE_I18N_DIR = Path(__file__).parent
 DISPLAY_KEYS = frozenset({
     "title", "label", "help", "placeholder", "placeholderText", "string", "overrideLabel",
     "description", "confirm", "confirmMessage", "subtitle", "emptyText", "buttonLabel", "tooltip",
+    # Résumé d'un groupe repliable et unité d'un champ nombre (GenericForm). Pas `unit` : les tuiles
+    # du tableau de bord l'emploient comme code (« minutes »), pas comme texte.
+    "summary", "unitLabel",
+    # Rubrique d'un champ dans une fiche générée (SingleRecordForm, page de réglages).
+    "formGroup",
+    # Texte du bouton d'ajout d'une liste intégrée (`create_text` d'Odoo, widgetParams.createText).
+    "createText",
 })
 
 

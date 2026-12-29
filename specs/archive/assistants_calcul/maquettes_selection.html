@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Maquettes — texte du placement d'une sélection</title>
+<!--
+  Maquettes du § 8 de specs/archive/proposition_assistants_calcul.md (2026-12-28) : alléger le texte du placement d'une sélection, non décidé.
+  Les « avant » sont des captures de l'écran réel (reel-*.jpg, base de démonstration, 1280 × 800) ;
+  les « après » sont dessinés à la même échelle (zoom 0,911 d'un écran de 1280 px). Le texte des
+  notes prime sur le dessin.
+  Gabarit commun repris de specs/archive/barre_du_haut/ : la page s'ouvre seule (la police Inter
+  locale est facultative). Capture : node specs/archive/assistants_calcul/capture.mjs maquettes_selection.html
+-->
+<style>
+@font-face {
+  font-family: 'InterLocal';
+  src: url('../../site/node_modules/vitepress/dist/client/theme-default/fonts/inter-roman-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: block;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #E9EAEC; padding: 24px; font-family: 'InterLocal', 'Inter', system-ui, sans-serif; color: #18181B; }
+
+/* ---------- Cadre ---------- */
+.cmp { background: #fff; border-radius: 12px; padding: 20px 22px 22px; margin-bottom: 32px; width: 1210px; }
+.fig-title { font: 600 17px/1.3 'InterLocal', 'Inter', system-ui, sans-serif; margin-bottom: 4px; }
+.fig-sub { font: 400 13px/1.45 'InterLocal', 'Inter', system-ui, sans-serif; color: #52525B; margin-bottom: 16px; }
+.col-label { font: 600 12px/1 'InterLocal', 'Inter', system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; margin: 16px 0 8px; display: flex; align-items: center; gap: 8px; }
+.col-label:first-of-type { margin-top: 0; }
+.col-label .dot { width: 8px; height: 8px; border-radius: 50%; }
+.col-label.b { color: #9F1239; } .col-label.b .dot { background: #E11D48; }
+.col-label.a { color: #0F766E; } .col-label.a .dot { background: #0F766E; }
+.notes { margin-top: 12px; font: 400 12.5px/1.5 'InterLocal', 'Inter', system-ui, sans-serif; color: #3F3F46; padding-left: 18px; }
+.notes li { margin-bottom: 3px; }
+.notes b { font-weight: 600; }
+.notes code, .fig-sub code { font: 11.5px ui-monospace, 'DejaVu Sans Mono', monospace; background: #F4F4F5; padding: 0 3px; border-radius: 3px; }
+.ic { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; vertical-align: middle; }
+.ic.s14 { width: 14px; height: 14px; }
+.pin { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font: 700 10.5px/1 'InterLocal', 'Inter', system-ui, sans-serif; color: #fff; background: #E11D48; flex: none; }
+.pin.g { background: #0F766E; }
+.pinned { position: relative; }
+.pinned > .pin { position: absolute; top: -9px; right: -9px; z-index: 6; }
+.pinned > .pin.l { right: auto; left: -9px; }
+.real { display: block; width: 1166px; border: 1px solid #D4D4D8; border-radius: 8px; }
+.realbox { position: relative; width: 1166px; }
+.realbox > .pin { position: absolute; z-index: 6; }
+.flex { display: flex; gap: 26px; align-items: flex-start; }
+
+/* ---------- Écran « après » : même échelle que la capture ---------- */
+.screen {
+  width: 1280px; zoom: 0.911; border: 1px solid #D4D4D8; border-radius: 8px; overflow: hidden;
+  background: repeating-linear-gradient(135deg, #8C9190 0 1px, #9A9F9E 1px 14px);
+  padding: 56px 0; display: flex; justify-content: center; gap: 40px; align-items: flex-start;
+}
+.screen.tight { padding: 40px 0; }
+
+/* ---------- Fenêtre (charte actuelle, tokens.css) ---------- */
+.m {
+  --accent: #0F766E; --sub: #E3F1EF; --onsub: #115E59; --accent-border: #A7D8D1;
+  --border: #E4E4E7; --strong: #D4D4D8; --muted: #68686F; --text: #18181B; --text2: #3F3F46;
+  --bgm: #F4F4F5; --bgs: #FAFAFA; --amber: #B45309; --amber-bg: #FFFBEB; --amber-border: #FDE68A;
+  font: 13px/1.45 'InterLocal', 'Inter', system-ui, sans-serif; color: var(--text);
+  background: #fff; border-radius: 12px; width: 620px; box-shadow: 0 18px 50px rgba(0,0,0,.28); position: relative;
+}
+.m-h { display: flex; align-items: center; justify-content: space-between; padding: 18px 24px; border-bottom: 1px solid var(--border); font-weight: 600; font-size: 16px; }
+.m-h .ic { color: var(--muted); width: 18px; height: 18px; }
+.m-b { padding: 20px 24px 6px; display: flex; flex-direction: column; gap: 14px; }
+.m-f { display: flex; justify-content: flex-end; gap: 10px; padding: 16px 24px 20px; }
+.btn { font: 600 13px/1 'InterLocal', 'Inter', system-ui, sans-serif; border: 1px solid var(--strong); background: #fff; color: var(--text); border-radius: 6px; padding: 10px 15px; }
+.btn.p { background: var(--accent); border-color: var(--accent); color: #fff; }
+.lead { font-size: 14px; color: var(--text); }
+.lead + .lead { margin-top: -6px; color: var(--text2); font-size: 13px; }
+.scope { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--accent-border); background: var(--sub); font-size: 13.5px; }
+.scope .ic { color: var(--accent); }
+
+.chk { display: flex; align-items: flex-start; gap: 10px; font-size: 13.5px; }
+.box { width: 16px; height: 16px; border: 1.5px solid #A1A1AA; border-radius: 4px; flex: none; margin-top: 2px; background: #fff; }
+.box.on { background: var(--accent); border-color: var(--accent); display: grid; place-items: center; }
+.chk .hint { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+
+/* Encart « Pris en compte par le calcul » */
+.ctx { border: 1px solid var(--border); background: var(--bgs); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.ctx-t { font-size: 11.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.ctx-r { display: flex; gap: 8px; align-items: flex-start; font-size: 12.8px; color: var(--text2); }
+.ctx-r .ic { width: 14px; height: 14px; margin-top: 2px; color: var(--muted); }
+.ctx-r.warn { color: #78350F; }
+.ctx-r.warn .ic { color: var(--amber); }
+.ctx a, .m a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+
+/* Ligne « Paramètres avancés » */
+.fold { border-top: 1px solid var(--border); margin: 4px -24px 0; padding: 12px 24px 0; }
+.fold-btn { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; color: var(--text2); }
+.fold-btn .ic { color: var(--muted); }
+.fold-sum { font-weight: 400; color: var(--muted); font-size: 12.8px; margin-left: 2px; }
+.fold-body { display: grid; grid-template-columns: max-content auto; gap: 12px 16px; align-items: center; padding: 14px 0 4px 24px; }
+.fold-body label { color: var(--text2); font-size: 13px; }
+.fold-body .help { grid-column: 2; margin-top: -8px; color: var(--muted); font-size: 12px; }
+.num { display: inline-flex; align-items: center; border: 1px solid var(--strong); border-radius: 6px; height: 34px; width: 150px; padding: 0 10px; font-size: 13.5px; justify-content: space-between; background: #fff; }
+.num .u { color: var(--muted); font-size: 12.5px; }
+.num.err { border-color: #DC2626; box-shadow: 0 0 0 3px #FEE2E2; }
+.errmsg { grid-column: 2; margin-top: -8px; color: #B91C1C; font-size: 12px; display: flex; gap: 6px; align-items: center; }
+.errmsg .ic { width: 13px; height: 13px; }
+
+/* Choix des salles en deux options visibles */
+.radios { display: flex; flex-direction: column; gap: 8px; }
+.rad { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+.rad.on { border-color: var(--accent); background: #F3FAF9; }
+.dotr { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid #A1A1AA; flex: none; margin-top: 1px; background: #fff; }
+.rad.on .dotr { border: 5px solid var(--accent); }
+.rad b { font-weight: 600; font-size: 13.5px; display: block; }
+.rad span { color: var(--muted); font-size: 12.5px; }
+.q { font-size: 13.5px; font-weight: 600; color: var(--text2); }
+.cap { position: absolute; top: -26px; left: 0; font: 600 12px/1 'InterLocal', 'Inter', system-ui, sans-serif; color: #fff; background: rgba(24,24,27,.7); padding: 5px 8px; border-radius: 4px; }
+
+/* --- Comparaison côte à côte, à l'échelle 0,9 --- */
+.pair { display: flex; gap: 26px; align-items: flex-start; }
+.pair > div { width: 576px; }
+.crop { width: 640px; height: 600px; overflow: hidden; zoom: .9; border: 1px solid #D4D4D8; border-radius: 12px; position: relative; }
+.crop img { position: absolute; left: -320px; top: -101px; width: 1280px; }
+.stage { zoom: .9; width: 640px; background: repeating-linear-gradient(135deg, #8C9190 0 1px, #9A9F9E 1px 14px); border: 1px solid #D4D4D8; border-radius: 12px; padding: 10px; }
+.stage .m { width: 620px; box-shadow: none; }
+.count { font: 600 11.5px/1 'InterLocal', 'Inter', system-ui, sans-serif; color: #3F3F46; background: #F4F4F5; border: 1px solid #E4E4E7; border-radius: 4px; padding: 3px 7px; margin-left: 8px; vertical-align: 2px; letter-spacing: 0; text-transform: none; }
+.tag-reco { display: inline-block; font: 700 11px/1 'InterLocal', 'Inter', system-ui, sans-serif; color: #fff; background: #0F766E; border-radius: 4px; padding: 4px 7px; margin-left: 8px; vertical-align: 2px; letter-spacing: .03em; text-transform: none; }
+/* Boutons radio du widget réel (RadioGroupField.vue) */
+.rg { display: flex; flex-direction: column; gap: 8px; }
+.rg-o { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; }
+.rg-c { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid #71717A; margin-top: 3px; flex: none; background: #fff; }
+.rg-o.on .rg-c { border: 4.5px solid var(--accent); }
+.rg-o span.h { display: block; color: var(--muted); font-size: 12.5px; }
+.foot { color: var(--muted); font-size: 12.5px; }
+.lst { display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; }
+.lst div { display: flex; gap: 8px; align-items: flex-start; }
+.lst .ic { width: 15px; height: 15px; margin-top: 2px; }
+.lst .yes .ic { color: var(--accent); } .lst .no .ic { color: #A1A1AA; }
+.ctx-r .ic { width: 14px; height: 14px; margin-top: 2px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- Icônes (style Lucide, comme BaseIcon) -->
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-chev-r" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-chev-d" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+  <symbol id="i-utensils" viewBox="0 0 24 24"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></symbol>
+  <symbol id="i-scale" viewBox="0 0 24 24"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1ZM2 16l3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1ZM7 21h10M12 3v18M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3ZM12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-circle-x" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></symbol>
+</svg>
+
+<figure class="cmp" id="s1-condense">
+  <div class="fig-title">A. Condenser le texte, garder la case</div>
+  <div class="fig-sub">Le plus simple : mêmes éléments, deux fois moins de mots.</div>
+  <div class="pair">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Aujourd'hui — écran réel<span class="count">≈ 85 mots</span></div>
+      <div class="crop"><img src="livraison-2-placement-selection.jpg" alt="Assistant de placement d'une sélection, écran actuel"></div>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Après — variante A<span class="count">≈ 35 mots</span></div>
+      <div class="stage"><div class="m">
+      <div class="m-h">Placement automatique <svg class="ic"><use href="#i-x"/></svg></div>
+      <div class="m-b">
+        <div class="scope"><svg class="ic"><use href="#i-list"/></svg>Porte sur la ligne sélectionnée.</div>
+        <div class="lead">Les cours sélectionnés peuvent changer de place, même s'ils sont déjà placés. Les autres cours ne bougent pas.</div>
+        <div class="chk"><span class="box"></span><div>Déplacer d'autres cours si c'est nécessaire
+          <span class="hint">Seulement pour placer un cours de plus. Les cours épinglés ne bougent jamais.</span></div></div>
+        <div class="ctx">
+          <div class="ctx-t">Pris en compte par le calcul</div>
+          <div class="ctx-r"><svg class="ic"><use href="#i-utensils"/></svg><div>Demi-pension et trajets entre sites : classes évaluées <b>par élèves</b> pour Collège Jean Jaurès, Lycée Jean Jaurès (tous les élèves ont une classe)</div></div>
+          <div class="ctx-r"><svg class="ic"><use href="#i-scale"/></svg><div>Équilibrage des services : activé. <a>Régler ces paramètres</a></div></div>
+          <div class="ctx-r warn"><svg class="ic"><use href="#i-alert"/></svg><div>48 cours n'ont pas de site connu : ils ne sont pas soumis aux temps de trajet. <a>Voir les cours</a></div></div>
+        </div>
+        <div class="fold"><div class="fold-btn"><svg class="ic"><use href="#i-chev-r"/></svg>Paramètres avancés <span class="fold-sum">— arrêt après 30 s sans amélioration</span></div></div>
+      </div>
+      <div class="m-f"><span class="btn">Annuler</span><span class="btn p">Lancer le placement</span></div>
+    </div></div>
+    </div>
+  </div>
+  <ul class="notes"><li><b>Plus de question</b> « Voulez-vous placer… ? » : le bouton « Lancer le placement » la pose déjà, et le bandeau dit sur quoi porte l'assistant.</li>
+<li><b>Une seule phrase</b> pour ce qui bouge et ce qui ne bouge pas, au lieu de trois propositions enchaînées et d'un renvoi « ci-dessous ».</li>
+<li><b>Les cours épinglés</b> ne sont cités qu'une fois (ils l'étaient deux fois). Libellé de la case raccourci : « pour placer la sélection » allait de soi.</li>
+<li>Rien de nouveau à construire : seulement des textes.</li></ul>
+</figure>
+<figure class="cmp" id="s2-choix-radio">
+  <div class="fig-title">B. Faire du choix la question : deux boutons radio <span class="tag-reco">RECOMMANDÉ</span></div>
+  <div class="fig-sub">La longue phrase existait pour expliquer une case ; avec deux options écrites, il n'y a plus rien à expliquer.</div>
+  <div class="pair">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Aujourd'hui — écran réel<span class="count">≈ 85 mots</span></div>
+      <div class="crop"><img src="livraison-2-placement-selection.jpg" alt="Assistant de placement d'une sélection, écran actuel"></div>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Après — variante B<span class="count">≈ 40 mots</span></div>
+      <div class="stage"><div class="m">
+      <div class="m-h">Placement automatique <svg class="ic"><use href="#i-x"/></svg></div>
+      <div class="m-b">
+        <div class="scope"><svg class="ic"><use href="#i-list"/></svg>Porte sur la ligne sélectionnée.</div>
+        <div class="lead">Les cours sélectionnés peuvent changer de place, même s'ils sont déjà placés.</div>
+        <div class="q">Les autres cours de l'emploi du temps…</div>
+        <div class="rg">
+          <div class="rg-o on"><span class="rg-c"></span><div>restent à leur place<span class="h">Un cours sélectionné qui ne trouve pas de place reste non placé.</span></div></div>
+          <div class="rg-o"><span class="rg-c"></span><div>peuvent être déplacés si c'est nécessaire<span class="h">Seulement pour placer un cours de plus, jamais pour améliorer l'emploi du temps.</span></div></div>
+        </div>
+        <div class="foot">Les cours épinglés ne bougent jamais.</div>
+        <div class="ctx">
+          <div class="ctx-t">Pris en compte par le calcul</div>
+          <div class="ctx-r"><svg class="ic"><use href="#i-utensils"/></svg><div>Demi-pension et trajets entre sites : classes évaluées <b>par élèves</b> pour Collège Jean Jaurès, Lycée Jean Jaurès (tous les élèves ont une classe)</div></div>
+          <div class="ctx-r"><svg class="ic"><use href="#i-scale"/></svg><div>Équilibrage des services : activé. <a>Régler ces paramètres</a></div></div>
+          <div class="ctx-r warn"><svg class="ic"><use href="#i-alert"/></svg><div>48 cours n'ont pas de site connu : ils ne sont pas soumis aux temps de trajet. <a>Voir les cours</a></div></div>
+        </div>
+        <div class="fold"><div class="fold-btn"><svg class="ic"><use href="#i-chev-r"/></svg>Paramètres avancés <span class="fold-sum">— arrêt après 30 s sans amélioration</span></div></div>
+      </div>
+      <div class="m-f"><span class="btn">Annuler</span><span class="btn p">Lancer le placement</span></div>
+    </div></div>
+    </div>
+  </div>
+  <ul class="notes"><li><b>Le choix devient la question</b> : les deux comportements sont écrits côte à côte, celui par défaut est coché. Avec une case, l'utilisateur doit déduire ce qui se passe quand elle est décochée — c'était le rôle de la longue phrase d'introduction.</li>
+<li>On y gagne aussi ce que la case ne disait pas : <b>ce qui arrive sans elle</b> (« un cours qui ne trouve pas de place reste non placé »).</li>
+<li><b>Générique</b> : le widget radio d'« Attribuer les salles » sur le booléen <code>soft_freeze</code> (<code>widget: "radio"</code>, options <code>false</code> / <code>true</code> avec leur aide). Aucun changement du serveur de calcul ni du RPC.</li>
+<li>Même traitement pour l'ouverture depuis le volet des cours à placer (« les cours du volet » au lieu de « les cours sélectionnés »).</li></ul>
+</figure>
+<figure class="cmp" id="s3-liste">
+  <div class="fig-title">C. Ce qui bouge et ce qui ne bouge pas, en liste</div>
+  <div class="fig-sub">Le plus lisible au premier regard, mais la liste dépend de la case.</div>
+  <div class="pair">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Aujourd'hui — écran réel<span class="count">≈ 85 mots</span></div>
+      <div class="crop"><img src="livraison-2-placement-selection.jpg" alt="Assistant de placement d'une sélection, écran actuel"></div>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Après — variante C<span class="count">≈ 35 mots</span></div>
+      <div class="stage"><div class="m">
+      <div class="m-h">Placement automatique <svg class="ic"><use href="#i-x"/></svg></div>
+      <div class="m-b">
+        <div class="scope"><svg class="ic"><use href="#i-list"/></svg>Porte sur la ligne sélectionnée.</div>
+        <div class="lst">
+          <div class="yes"><svg class="ic"><use href="#i-check"/></svg><span>Les cours sélectionnés, même s'ils sont déjà placés</span></div>
+          <div class="no"><svg class="ic"><use href="#i-x"/></svg><span>Les cours épinglés</span></div>
+          <div class="no"><svg class="ic"><use href="#i-x"/></svg><span>Les autres cours, sauf si vous cochez la case</span></div>
+        </div>
+        <div class="chk"><span class="box"></span><div>Déplacer d'autres cours si c'est nécessaire
+          <span class="hint">Seulement pour placer un cours de plus.</span></div></div>
+        <div class="ctx">
+          <div class="ctx-t">Pris en compte par le calcul</div>
+          <div class="ctx-r"><svg class="ic"><use href="#i-utensils"/></svg><div>Demi-pension et trajets entre sites : classes évaluées <b>par élèves</b> pour Collège Jean Jaurès, Lycée Jean Jaurès (tous les élèves ont une classe)</div></div>
+          <div class="ctx-r"><svg class="ic"><use href="#i-scale"/></svg><div>Équilibrage des services : activé. <a>Régler ces paramètres</a></div></div>
+          <div class="ctx-r warn"><svg class="ic"><use href="#i-alert"/></svg><div>48 cours n'ont pas de site connu : ils ne sont pas soumis aux temps de trajet. <a>Voir les cours</a></div></div>
+        </div>
+        <div class="fold"><div class="fold-btn"><svg class="ic"><use href="#i-chev-r"/></svg>Paramètres avancés <span class="fold-sum">— arrêt après 30 s sans amélioration</span></div></div>
+      </div>
+      <div class="m-f"><span class="btn">Annuler</span><span class="btn p">Lancer le placement</span></div>
+    </div></div>
+    </div>
+  </div>
+  <ul class="notes"><li><b>Ce qui peut bouger, en liste</b> : se lit d'un coup d'œil, avec les icônes <code>data-icon</code> (coche, croix) d'un champ html.</li>
+<li>Mais la troisième ligne renvoie encore à la case (« sauf si vous cochez la case ») : on garde, en plus court, le détour de la phrase actuelle. Une liste qui changerait selon la case demanderait de la recalculer à chaque clic, ce qu'un texte du serveur ne sait pas faire.</li>
+<li>Plus visuelle, mais plus haute que A pour le même contenu.</li></ul>
+</figure>
+
+</body>
+</html>

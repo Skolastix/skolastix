@@ -67,6 +67,36 @@ describe('apiFetch', () => {
     expect((init.headers as Headers).get('X-Skolastix-Database')).toBe('timetable');
   });
 
+  it("garde la base de l'onglet dans l'en-tête quand un autre onglet change le cookie", async () => {
+    document.cookie = 'skolastix_db=college-a; path=/; SameSite=Lax';
+    const fetchMock = vi.fn().mockResolvedValue(mockResponse({ headers: { 'X-Skolastix-Database': 'college-a' } }));
+    vi.stubGlobal('fetch', fetchMock);
+    const apiFetch = await freshApiFetch();
+    await apiFetch('/api/a');
+    document.cookie = 'skolastix_db=college-b; path=/; SameSite=Lax'; // un autre onglet
+    await apiFetch('/api/b');
+    expect(new Headers(fetchMock.mock.calls[1][1].headers).get('X-Skolastix-Database')).toBe('college-a');
+  });
+
+  it("refuse une écriture quand un autre onglet a ouvert une autre base, sans rien envoyer", async () => {
+    document.cookie = 'skolastix_db=college-a; path=/; SameSite=Lax';
+    const fetchMock = vi.fn().mockResolvedValue(mockResponse({ headers: { 'X-Skolastix-Database': 'college-a' } }));
+    vi.stubGlobal('fetch', fetchMock);
+    const apiFetch = await freshApiFetch();
+    await apiFetch('/api/a');
+    document.cookie = 'skolastix_db=college-b; path=/; SameSite=Lax';
+    const signalled = vi.fn();
+    window.addEventListener('database:changed-elsewhere', signalled);
+
+    const response = await apiFetch('/api/generic/teachers', { method: 'POST', body: '{}' });
+
+    window.removeEventListener('database:changed-elsewhere', signalled);
+    expect(response.status).toBe(409);
+    expect(typeof (await response.json()).detail).toBe('string');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(signalled).toHaveBeenCalledTimes(1);
+  });
+
   it("n'attache aucun en-tête de base sans cookie skolastix_db", async () => {
     const fetchMock = vi.fn().mockResolvedValue(mockResponse());
     vi.stubGlobal('fetch', fetchMock);

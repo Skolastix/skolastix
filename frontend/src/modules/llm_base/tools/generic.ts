@@ -4,6 +4,7 @@
 import type { LlmTool, LlmToolContext } from '../../registry';
 import { DOMAIN_OPERATORS, evaluateDomain, type DomainNode } from '../../../utils/domain';
 import { labelOf, loadSchema } from '../context';
+import { richTextToPlain } from '../../../utils/richText';
 import { loadScreens, screenForResource } from '../screens';
 
 /** Objets jamais proposés à l'assistant : comptes, droits, filtres personnels, assistants (spec §6.E). */
@@ -35,6 +36,8 @@ export interface FieldInfo {
   name: string;
   label: string;
   type: string;
+  /** Texte mis en forme : valeur présentée en texte brut (richTextToPlain). */
+  richText?: boolean;
   resource?: string;
   values?: unknown[];
   options?: { value: unknown; label: string }[];
@@ -77,6 +80,8 @@ export async function describeFields(resource: string): Promise<FieldInfo[]> {
       const type = isDuration ? 'duration' : values ? 'enum' : base?.type === 'array' ? 'array' : base?.type || 'string';
       const info: FieldInfo = { name, label: prop.title || name, type };
       if (isDuration) info.unit = 'heures';
+      // Texte mis en forme (ui_type « richtext ») : un texte pour les filtres, lu sans balises.
+      if ((prop.ui_type || base?.ui_type) === 'richtext') info.richText = true;
       if (prop.resource || base?.resource) info.resource = prop.resource || base.resource;
       if (values) info.values = values;
       if (prop.help) info.help = prop.help;
@@ -142,6 +147,9 @@ async function project(records: any[], fieldNames: string[], fields: Map<string,
         out[name] = { id: value, name: names.get(value) || `#${value}` };
       } else if (fields.get(name)?.type === 'duration') {
         out[name] = minutesToHours(value);
+      } else if (fields.get(name)?.richText && typeof value === 'string') {
+        // Texte mis en forme : le texte brut, sans balises (utils/richText.ts).
+        out[name] = richTextToPlain(value);
       } else {
         out[name] = value;
       }

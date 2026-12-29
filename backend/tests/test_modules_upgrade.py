@@ -427,6 +427,102 @@ class TestRelaxNotNull:
 
 
 
+class TestWidenToText:
+    """Texte court devenu texte long sur une base existante (timetable_base 1.10.0, commentaire d'un aménagement)."""
+
+    def _check(self, engine, expect_change):
+        from sqlalchemy import inspect, text
+        from backend.app.core.modules.schema import widen_to_text
+
+        with engine.begin() as c:
+            c.execute(text('CREATE TABLE "demo_widen" (id INTEGER PRIMARY KEY, comment VARCHAR(5))'))
+            c.execute(text("INSERT INTO demo_widen (id, comment) VALUES (1, 'court')"))
+        with engine.begin() as c:
+            assert widen_to_text(c, "demo_widen", "comment") is expect_change
+            assert widen_to_text(c, "demo_widen", "comment") is False
+        with engine.begin() as c:
+            c.execute(text("INSERT INTO demo_widen (id, comment) VALUES (2, :long)"), {"long": "ligne 1\n" + "x" * 400})
+            assert c.execute(text("SELECT comment FROM demo_widen WHERE id = 1")).scalar() == "court"
+            if expect_change:
+                column = {col["name"]: col for col in inspect(c).get_columns("demo_widen")}["comment"]
+                assert str(column["type"]).upper() == "TEXT"
+
+    def test_sqlite_has_nothing_to_do(self, tmp_path):
+        # SQLite ne fait pas respecter la longueur d'un VARCHAR : le texte long passe déjà.
+        from sqlalchemy import create_engine
+        self._check(create_engine(f"sqlite:///{tmp_path / 'widen.db'}"), expect_change=False)
+
+    def test_postgresql(self):
+        if not _postgres_available():
+            pytest.skip("PostgreSQL local indisponible")
+        from sqlalchemy import create_engine, text
+        name = f"klepsydrix_widen_{uuid.uuid4().hex[:8]}"
+        admin = create_engine("postgresql+psycopg://@/postgres?host=/var/run/postgresql", isolation_level="AUTOCOMMIT")
+        with admin.connect() as c:
+            c.execute(text(f'CREATE DATABASE "{name}"'))
+        try:
+            engine = create_engine(f"postgresql+psycopg://@/{name}?host=/var/run/postgresql")
+            self._check(engine, expect_change=True)
+            engine.dispose()
+        finally:
+            with admin.connect() as c:
+                c.execute(text(f'DROP DATABASE IF EXISTS "{name}"'))
+            admin.dispose()
+
+
+class TestHalfBoardSettingsMigration:
+    """timetable_base 1.8.0 : le mode de demi-pension passe de l'établissement à un paramètre système."""
+
+    def _check(self, engine):
+        from sqlalchemy import inspect, text
+        from sqlalchemy.orm import Session
+        from backend.app.modules.timetable_base.migrations.v1_8_0.pre_half_board_settings import migrate
+
+        def run(modes):
+            with engine.begin() as c:
+                c.execute(text('DROP TABLE IF EXISTS "schools"'))
+                c.execute(text('DROP TABLE IF EXISTS "system_settings"'))
+                c.execute(text('CREATE TABLE "schools" (id INTEGER PRIMARY KEY, name VARCHAR(20), half_board_evaluation_mode VARCHAR(10) NOT NULL)'))
+                c.execute(text('CREATE TABLE "system_settings" (id SERIAL PRIMARY KEY, key VARCHAR(49) NOT NULL UNIQUE, value TEXT NOT NULL)'
+                               if engine.dialect.name != "sqlite" else
+                               'CREATE TABLE "system_settings" (id INTEGER PRIMARY KEY, key VARCHAR(49) NOT NULL UNIQUE, value TEXT NOT NULL)'))
+                for i, mode in enumerate(modes, start=1):
+                    c.execute(text("INSERT INTO schools (id, name, half_board_evaluation_mode) VALUES (:i, 'E', :m)"), {"i": i, "m": mode})
+            with Session(engine) as db:
+                migrate(db, "1.7.0")
+                db.commit()
+            with engine.begin() as c:
+                assert "half_board_evaluation_mode" not in {col["name"] for col in inspect(c).get_columns("schools")}
+                assert c.execute(text("SELECT count(*) FROM schools")).scalar() == len(modes)
+                return dict(c.execute(text("SELECT key, value FROM system_settings")).all())
+
+        # Même mode partout : recopié ; modes différents : « Automatique » ; équilibrage activé.
+        assert run(["division", "division"]) == {"HALF_BOARD_EVALUATION_MODE": "division", "HALF_BOARD_BALANCE": "true"}
+        assert run(["division", "students"])["HALF_BOARD_EVALUATION_MODE"] == "auto"
+        assert run([])["HALF_BOARD_EVALUATION_MODE"] == "auto"
+
+    def test_sqlite(self, tmp_path):
+        from sqlalchemy import create_engine
+        self._check(create_engine(f"sqlite:///{tmp_path / 'half_board.db'}"))
+
+    def test_postgresql(self):
+        if not _postgres_available():
+            pytest.skip("PostgreSQL local indisponible")
+        from sqlalchemy import create_engine, text
+        name = f"klepsydrix_hb_{uuid.uuid4().hex[:8]}"
+        admin = create_engine("postgresql+psycopg://@/postgres?host=/var/run/postgresql", isolation_level="AUTOCOMMIT")
+        with admin.connect() as c:
+            c.execute(text(f'CREATE DATABASE "{name}"'))
+        try:
+            engine = create_engine(f"postgresql+psycopg://@/{name}?host=/var/run/postgresql")
+            self._check(engine)
+            engine.dispose()
+        finally:
+            with admin.connect() as c:
+                c.execute(text(f'DROP DATABASE IF EXISTS "{name}"'))
+            admin.dispose()
+
+
 class TestSetForeignKeyOndelete:
     """Règle ON DELETE d'une clé étrangère changée sur une base existante (élève sans classe)."""
 
@@ -479,6 +575,56 @@ class TestSetForeignKeyOndelete:
             c.execute(text("DELETE FROM parents_demo WHERE id = 1"))
             assert c.execute(text("SELECT count(*) FROM children_demo")).scalar() == 0  # other_id : CASCADE
 
+
+
+class TestDropForeignKeyColumn:
+    """Colonne clé étrangère supprimée (`schools.academie_id`, devenue un champ lié) : SQLite refuse
+    `DROP COLUMN` sur une telle colonne, la table est recréée sans elle."""
+
+    def test_sqlite(self, tmp_path):
+        from sqlalchemy import create_engine
+        self._check(create_engine(f"sqlite:///{tmp_path / 'drop.db'}"))
+
+    def test_postgresql(self):
+        if not _postgres_available():
+            pytest.skip("PostgreSQL local indisponible")
+        from sqlalchemy import create_engine, text
+        name = f"klepsydrix_drop_{uuid.uuid4().hex[:8]}"
+        admin = create_engine("postgresql+psycopg://@/postgres?host=/var/run/postgresql", isolation_level="AUTOCOMMIT")
+        with admin.connect() as c:
+            c.execute(text(f'CREATE DATABASE "{name}"'))
+        try:
+            engine = create_engine(f"postgresql+psycopg://@/{name}?host=/var/run/postgresql")
+            self._check(engine)
+            engine.dispose()
+        finally:
+            with admin.connect() as c:
+                c.execute(text(f'DROP DATABASE IF EXISTS "{name}"'))
+            admin.dispose()
+
+    def _check(self, engine):
+        from sqlalchemy import inspect, text
+        from backend.app.core.modules.schema import drop_column
+
+        with engine.begin() as c:
+            c.execute(text('CREATE TABLE "parents_demo" (id INTEGER PRIMARY KEY)'))
+            c.execute(text(
+                'CREATE TABLE "children_demo" (\n\tid INTEGER NOT NULL, \n\tparent_id INTEGER, \n\tother_id INTEGER, '
+                '\n\tname VARCHAR(20), \n\tPRIMARY KEY (id), \n\tFOREIGN KEY(parent_id) REFERENCES parents_demo (id) ON DELETE RESTRICT, '
+                '\n\tFOREIGN KEY(other_id) REFERENCES parents_demo (id) ON DELETE CASCADE\n)'
+            ))
+            c.execute(text("CREATE INDEX ix_children_demo_parent ON children_demo (parent_id)"))
+            c.execute(text("CREATE INDEX ix_children_demo_name ON children_demo (name)"))
+            c.execute(text("INSERT INTO parents_demo (id) VALUES (1)"))
+            c.execute(text("INSERT INTO children_demo (id, parent_id, other_id, name) VALUES (1, 1, 1, 'a')"))
+        with engine.begin() as c:
+            assert drop_column(c, "children_demo", "parent_id") is True
+            assert drop_column(c, "children_demo", "parent_id") is False
+        with engine.begin() as c:
+            assert [col["name"] for col in inspect(c).get_columns("children_demo")] == ["id", "other_id", "name"]
+            assert [fk["constrained_columns"] for fk in inspect(c).get_foreign_keys("children_demo")] == [["other_id"]]
+            assert {i["name"] for i in inspect(c).get_indexes("children_demo")} == {"ix_children_demo_name"}
+            assert c.execute(text("SELECT id, other_id, name FROM children_demo")).all() == [(1, 1, "a")]
 
 COMBINATION_SCRIPT = r'''
 import json

@@ -1,12 +1,41 @@
 import logging
+import sqlite3
+import threading
+import unicodedata
 from typing import Optional
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, declared_attr, mapped_column
-from sqlalchemy import DateTime, ForeignKey, String, select, func
+from sqlalchemy import DateTime, ForeignKey, String, event, select, func
+from sqlalchemy.engine import Engine
 from sqlalchemy.ext.hybrid import hybrid_property
 from datetime import date, datetime, timezone
 from backend.app.core.i18n import _, N_
 
 logger = logging.getLogger(__name__)
+
+
+# Collation du tri du texte (CRUDMixin.order_clauses) : accents et casse ignorés, comme un
+# dictionnaire. Sous PostgreSQL, la collation ICU racine (« und-x-icu »), présente dès que le
+# serveur est compilé avec ICU (paquets Debian/Ubuntu, images Docker officielles) — explicite,
+# parce qu'une base créée en locale C trierait sinon octet par octet. Sous SQLite, une collation du
+# même nom est déclarée à chaque connexion (ci-dessous), pour que la même requête marche partout.
+UNACCENTED_COLLATION = "und-x-icu"
+
+
+def _unaccented_key(text: str) -> tuple[str, str]:
+    """Clé de tri sans accents ni casse ; le texte exact départage (« eswatini » / « Eswatini »)."""
+    unaccented = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+    return unaccented.casefold(), text
+
+
+def _unaccented_compare(a: str, b: str) -> int:
+    key_a, key_b = _unaccented_key(a), _unaccented_key(b)
+    return (key_a > key_b) - (key_a < key_b)
+
+
+@event.listens_for(Engine, "connect")
+def _register_sqlite_collation(dbapi_connection, _connection_record):
+    if isinstance(dbapi_connection, sqlite3.Connection):
+        dbapi_connection.create_collation(UNACCENTED_COLLATION, _unaccented_compare)
 
 
 class UnsupportedOperationError(Exception):
@@ -93,9 +122,69 @@ class CRUDMixin:
 
     @property
     def display_name(self) -> str:
+        """
+        Nom d'usage d'un enregistrement (listes, sélecteurs, messages, confirmations) : son champ
+        `name` ; à défaut, les noms des enregistrements auxquels il est **obligatoirement** rattaché,
+        dans l'ordre des champs (« Prof Dupont — Mathématiques » pour une discipline d'enseignant,
+        « Principal — Annexe » pour un temps de trajet) ; à défaut, son numéro. Un modèle peut le
+        redéfinir pour un nom plus juste (voir architecture.md § 15.AN).
+        """
         if hasattr(self, "name") and getattr(self, "name") is not None:
             return str(self.name)
+        parts = self._required_relation_names()
+        if parts:
+            return " — ".join(parts)
         return str(getattr(self, "id", "")) if getattr(self, "id", None) is not None else ""
+
+    # Profondeur de calcul des noms d'usage imbriqués (un nom fait de noms d'autres
+    # enregistrements, eux-mêmes faits de noms…) : bornée, pour ne jamais tourner en rond.
+    _display_name_depth = threading.local()
+
+    @classmethod
+    def _required_relation_keys(cls) -> list:
+        """Relations many2one obligatoires (clé étrangère non nulle), dans l'ordre des colonnes, hors
+        traçabilité (auteur, dernier modificateur). Calculé une fois par modèle."""
+        cached = cls.__dict__.get("_required_relation_keys_cache")
+        if cached is not None:
+            return cached
+        keys = []
+        try:
+            from sqlalchemy import inspect as sa_inspect
+            mapper = sa_inspect(cls)
+            table = cls.__table__
+            column_order = list(table.columns.keys())
+            found = []
+            for rel in mapper.relationships:
+                if rel.uselist:
+                    continue
+                local = [column.key for column in rel.local_columns]
+                if not local or any(name not in table.columns for name in local):
+                    continue
+                if any(name in ("create_user_id", "write_user_id") for name in local):
+                    continue
+                if all(not table.columns[name].nullable for name in local):
+                    found.append((column_order.index(local[0]), rel.key))
+            keys = [key for _, key in sorted(found)]
+        except Exception:
+            keys = []
+        cls._required_relation_keys_cache = keys
+        return keys
+
+    def _required_relation_names(self) -> list:
+        depth = getattr(CRUDMixin._display_name_depth, "value", 0)
+        if depth >= 2:
+            return []
+        CRUDMixin._display_name_depth.value = depth + 1
+        try:
+            parts = []
+            for key in type(self)._required_relation_keys():
+                related = getattr(self, key, None)
+                label = related.display_name if related is not None else ""
+                if label and label not in parts:  # « Mathématiques — Mathématiques » : une fois
+                    parts.append(label)
+            return parts
+        finally:
+            CRUDMixin._display_name_depth.value = depth
 
     @requires_access("read")
     def ensure_related_record(self, relation_name: str):
@@ -245,11 +334,7 @@ class CRUDMixin:
         doublon vide).
         """
         target_cls = rel.mapper.class_
-        fk_attr = None
-        for local_col, remote_col in rel.local_remote_pairs:
-            if remote_col.table is target_cls.__table__:
-                fk_attr = target_cls.__mapper__.get_property_by_column(remote_col).key
-                break
+        fk_attr = CRUDMixin._owned_fk_attr(rel)
 
         real_ids = list({cmd.get("id") if isinstance(cmd, dict) else cmd for cmd in raw_items
                           if (cmd.get("id") if isinstance(cmd, dict) else cmd) is not None})
@@ -266,8 +351,14 @@ class CRUDMixin:
             if not isinstance(cmd, dict):
                 cmd = {"id": cmd}
             cmd_id = cmd.get("id")
-            child_vals = {k: v for k, v in cmd.items() if k != "id"}
-            if isinstance(cmd_id, int) and cmd_id in items_by_id:
+            is_existing = isinstance(cmd_id, int) and cmd_id in items_by_id
+            # Une ligne renvoyée par la liste intégrée (widget one2many) porte aussi ses champs
+            # calculés en lecture seule (ex: MefDivision.computed_student_count, @exposed sans
+            # setter : le constructeur planterait). Écartés ici, et eux seuls : les commandes
+            # imbriquées de copy_data() (`<relation>_ids` d'un enfant) doivent passer telles quelles.
+            child_vals = {k: v for k, v in cmd.items()
+                          if k != "id" and not CRUDMixin._is_read_only_computed(target_cls, k)}
+            if is_existing:
                 child = items_by_id[cmd_id]
                 kept_ids.add(cmd_id)
                 if fk_attr and getattr(child, fk_attr, None) != obj.id:
@@ -298,6 +389,105 @@ class CRUDMixin:
                 item.delete(db)
 
         setattr(obj, rel.key, ordered_items)
+
+    # Duplication (architecture.md § 15.AM, spec FR-023), comme le « Dupliquer » d'Odoo. Un modèle
+    # pose `__copyable__ = False` pour qu'on ne puisse jamais le dupliquer SEUL (l'API refuse,
+    # l'interface ne propose pas l'action) ; il peut toujours être recopié comme ligne possédée d'un
+    # parent qui le déclare (relationship(..., info={"copy": True})).
+    __copyable__: bool = True
+
+    @staticmethod
+    def _owned_fk_attr(rel) -> Optional[str]:
+        """Attribut de l'enfant qui pointe vers le parent, pour une relation possédée (one2many)."""
+        target_cls = rel.mapper.class_
+        for _local_col, remote_col in rel.local_remote_pairs:
+            if remote_col.table is target_cls.__table__:
+                return target_cls.__mapper__.get_property_by_column(remote_col).key
+        return None
+
+    @staticmethod
+    def _is_read_only_computed(cls, key: str) -> bool:
+        """Champ calculé exposé (`@exposed`, cls._extra_fields) sans setter : jamais écrivable."""
+        if key not in getattr(cls, "_extra_fields", []):
+            return False
+        import inspect as py_inspect
+        attr = py_inspect.getattr_static(cls, key, None)
+        return attr is None or (isinstance(attr, property) and attr.fset is None)
+
+    def copy_data(self, db: Session, default: Optional[dict] = None) -> dict:
+        """
+        Valeurs de création d'une copie de `self` (pendant de `copy_data()` d'Odoo) — voir
+        architecture.md § 15.AM pour les règles. En bref :
+
+        - colonne : recopiée sauf `info={"copy": False}` ; une fonction `info={"copy": f}` reçoit
+          `(record, db, field_name)` et rend la valeur (ex. `mark_as_copy`) ; jamais `id`,
+          `external_id`, les champs d'audit ni les colonnes `private` ;
+        - many2many : mêmes liens, sauf `info={"copy": False}` sur la relation ;
+        - one2many possédé : seulement avec `info={"copy": True}`, en commandes de création
+          (§ 15.J) issues du `copy_data()` de chaque enfant — donc récursif ;
+        - champs calculés et champs liés (`related_field`) : jamais, le modèle les recalcule — et
+          un champ lié écrirait dans l'enregistrement cible, c'est-à-dire dans l'original.
+
+        `default` impose des valeurs (clés de colonnes ou `<relation>_ids`) ; la fonction `copy`
+        d'un champ fourni ainsi n'est pas appelée.
+        """
+        import copy as copy_module
+        from sqlalchemy import inspect
+
+        default = dict(default or {})
+        cls = type(self)
+        mapper = inspect(cls)
+        vals: dict = {}
+        never_copied = {"id", EXTERNAL_ID_COLUMN, *AUDIT_COLUMNS}
+        for column in cls.__table__.columns:
+            info = column.info or {}
+            if column.name in never_copied or info.get("private"):
+                continue
+            policy = info.get("copy", True)
+            if policy is False:
+                continue
+            key = mapper.get_property_by_column(column).key
+            if key in default:
+                continue
+            if callable(policy):
+                vals[key] = policy(self, db, key)
+            else:
+                vals[key] = copy_module.deepcopy(getattr(self, key))
+
+        for rel in mapper.relationships:
+            if not rel.uselist or rel.viewonly:
+                continue
+            field_name = f"{rel.key}_ids"
+            if field_name in default:
+                continue
+            owned = rel.secondary is None
+            if not (rel.info or {}).get("copy", not owned):
+                continue
+            children = getattr(self, rel.key, None) or []
+            if owned:
+                fk_attr = self._owned_fk_attr(rel)
+                commands = []
+                for child in children:
+                    child_vals = child.copy_data(db)
+                    child_vals.pop(fk_attr, None)
+                    commands.append(child_vals)
+                vals[field_name] = commands
+            else:
+                vals[field_name] = [child.id for child in children]
+
+        vals.update(default)
+        return vals
+
+    def copy(self, db: Session, default: Optional[dict] = None):
+        """
+        Crée une copie de `self` et la renvoie (pendant de `copy()` d'Odoo). Passe par `create()` :
+        droit de création, `@constrains`, cascades et `create()` surchargés s'appliquent à la copie
+        comme à une saisie. Refusée pour un modèle `__copyable__ = False`.
+        """
+        cls = type(self)
+        if not getattr(cls, "__copyable__", True):
+            raise UnsupportedOperationError(_("Les éléments de « {tablename} » ne peuvent pas être dupliqués.", tablename=cls.__tablename__))
+        return cls.create(db, self.copy_data(db, default))
 
     @classmethod
     def default_get(cls, db: Session, context: dict) -> dict:
@@ -492,25 +682,80 @@ class CRUDMixin:
         return query
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
+    def parse_order(cls, order: Optional[str]) -> list[tuple[str, bool]]:
+        """
+        Clés d'un ordre de tri écrit comme le `_order` d'Odoo (`"name, start_date desc"`) :
+        liste de couples (colonne, décroissant). Chaque clé doit être une colonne du modèle (les
+        champs dérivés et les chemins `relation.champ` ne se trient pas en SQL) ; un sens autre que
+        `asc`/`desc` ou une clé inconnue lève ValueError (400 à travers l'API).
+        """
+        if not order or not order.strip():
+            return []
+        from sqlalchemy import inspect as sa_inspect
+        columns = set(sa_inspect(cls).column_attrs.keys())
+        keys: list[tuple[str, bool]] = []
+        for part in order.split(","):
+            words = part.split()
+            if not words:
+                raise ValueError(_("Ordre de tri invalide : « {order} ».", order=order))
+            key, direction = words[0], (words[1].lower() if len(words) > 1 else "asc")
+            if len(words) > 2 or direction not in ("asc", "desc"):
+                raise ValueError(_("Ordre de tri invalide : « {order} ».", order=order))
+            if key not in columns:
+                raise ValueError(_("Tri impossible sur « {key} » : ce n'est pas une colonne de {tablename}.", key=key, tablename=cls.__tablename__))
+            keys.append((key, direction == "desc"))
+        return keys
+
+    @classmethod
+    def order_clauses(cls, order: Optional[str] = None) -> list:
+        """
+        Clauses ORDER BY de `order`, ou à défaut de `__default_order__`, l'ordre naturel du modèle
+        (le `_order` d'Odoo, ex. `__default_order__ = "name"`), ou à défaut de l'id.
+
+        - Le texte se trie sans tenir compte des accents ni de la casse (collation
+          `UNACCENTED_COLLATION`) : « Égypte » avant « Espagne », pas après « Zimbabwe ».
+        - Les valeurs vides vont en dernier, dans les deux sens, comme dans les listes de
+          l'interface (`utils/fieldExpressions.ts::compareValues`).
+        - L'id départage toujours en dernier : sans lui, deux lignes de même nom pourraient
+          changer de place d'une page à l'autre, et un chargement par paquets (`skip`/`limit`)
+          sauter ou répéter une ligne.
+        """
+        keys = cls.parse_order(order) or cls.parse_order(getattr(cls, "__default_order__", None))
+        if not any(key == "id" for key, _desc in keys) and "id" in cls.__table__.columns:
+            keys.append(("id", False))
+        clauses = []
+        for key, desc in keys:
+            column = getattr(cls, key)
+            if isinstance(column.type, String):
+                column = column.collate(UNACCENTED_COLLATION)
+            clauses.append((column.desc() if desc else column.asc()).nulls_last())
+        return clauses
+
+    @classmethod
+    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None, order: Optional[str] = None,
+             options: tuple = ()):
         """
         Lit des enregistrements à partir de la base de données.
         Retourne une liste d'instances Python du modèle.
+
+        `order` : ordre demandé (`"name desc, id"`), à la place de l'ordre du modèle — voir
+        order_clauses().
+
+        `options` : options de chargement de SQLAlchemy ajoutées à la requête (`selectinload`…),
+        ex. les collections que la liste générique va sérialiser.
         """
         query = select(cls)
+        if options:
+            query = query.options(*options)
         if domain:
             query = cls._apply_domain(query, domain)
         query = cls._apply_access_read_filter(db, query)
-        # Tri par défaut explicite : sans lui, l'ordre de retour n'est garanti par aucun SGBD (il
+        # Tri toujours explicite : sans lui, l'ordre de retour n'est garanti par aucun SGBD (il
         # « semble » suivre l'ordre d'insertion sur SQLite, mais c'est un hasard d'implémentation,
-        # pas une garantie — non déterministe sur PostgreSQL). Surchargeable par modèle via
-        # `__default_order__` (ex: un tri par nom plutôt que par id) ; silencieusement absent pour
-        # un modèle sans colonne `id` (aucun cas dans ce projet à ce jour).
-        order_by = getattr(cls, "__default_order__", None)
-        if order_by is None and hasattr(cls, "id"):
-            order_by = cls.id
-        if order_by is not None:
-            query = query.order_by(order_by)
+        # pas une garantie — non déterministe sur PostgreSQL).
+        order_by = cls.order_clauses(order)
+        if order_by:
+            query = query.order_by(*order_by)
         if offset is not None:
             query = query.offset(offset)
         if limit is not None:
@@ -912,6 +1157,44 @@ AUDIT_COLUMNS = ("create_user_id", "write_user_id", "create_date", "write_date")
 # Identifiant externe (voir Base.external_id) : même statut que les champs d'audit pour l'API générique
 # (lisible, jamais accepté en entrée, masqué d'office dans les écrans).
 EXTERNAL_ID_COLUMN = "external_id"
+
+
+def mark_as_copy(record, db: Session, field_name: str):
+    """
+    Valeur d'un code ou d'un nom unique pour une copie (`info={"copy": mark_as_copy}`, pendant de
+    `copy=mark_as_copy(...)` d'Odoo, architecture.md § 15.AM) : « X (copie) », puis « X (copie 2) »,
+    « X (copie 3) »… — la première valeur libre. Cherchée en mode système : un doublon avec une
+    ligne que l'utilisateur ne voit pas serait refusé quand même par la contrainte d'unicité.
+    Raccourcie pour tenir dans la longueur de la colonne (PostgreSQL refuse un dépassement) ; une
+    colonne de moins de 16 caractères prend le suffixe compact « -2 », « -3 »…
+    """
+    from backend.app.core.system_mode import sudo
+
+    value = getattr(record, field_name)
+    if value is None or value == "":
+        return value
+    cls = type(record)
+    column = cls.__mapper__.attrs[field_name].columns[0]
+    max_length = getattr(column.type, "length", None)
+    compact = bool(max_length and max_length < 16)
+    base = str(value)
+    # Mode système délibéré et étroit : savoir si une valeur est déjà prise, toutes lignes
+    # confondues (la contrainte d'unicité, elle, voit tout) ; seul un booléen en sort.
+    with sudo(db) as sdb:
+        for number in range(1, 1000):
+            if compact:
+                suffix = f"-{number + 1}"
+            elif number == 1:
+                # Espace hors du texte traduisible : le relevé des catalogues écarte un texte qui
+                # commence ou finit par une espace (core/i18n/extract.py).
+                suffix = " " + _("(copie)")
+            else:
+                suffix = " " + _("(copie {number})", number=number)
+            stem = base[: max(0, max_length - len(suffix))] if max_length else base
+            candidate = f"{stem}{suffix}"
+            if sdb.query(column).filter(column == candidate).first() is None:
+                return candidate
+    raise ValueError(_("Impossible de trouver une valeur libre pour la copie de « {value} ».", value=base))
 AUTO_EXTERNAL_ID_PREFIX = "__auto__."
 
 
@@ -1131,10 +1414,18 @@ class related_field(property):
         return next((c for c in candidates if isinstance(c, type) and c in mapped.values()), None)
 
     def target_column(self, owner):
-        """Colonne SQL recopiée par ce champ (voir target_model), ou None si elle n'en est pas une."""
+        """Colonne SQL recopiée par ce champ (voir target_model), ou None si elle n'en est pas une.
+        Un champ lié qui recopie lui-même un champ lié (`School.academie_id` → `RefCity.academie_id`
+        → `RefDepartement.academie_id`) remonte la chaîne jusqu'à la colonne."""
         model = self.target_model(owner)
         table = getattr(model, "__table__", None)
-        return table.columns.get(self.target_field) if table is not None else None
+        if table is None:
+            return None
+        column = table.columns.get(self.target_field)
+        target = getattr(model, self.target_field, None)
+        if column is None and isinstance(target, related_field) and target is not self:
+            return target.target_column(model)
+        return column
 
 class TransientModel:
     """
@@ -1144,6 +1435,8 @@ class TransientModel:
     """
     __tablename__ = None
     _fields = []
+    # Une ressource transitoire n'a rien à recopier (architecture.md § 15.AM).
+    __copyable__ = False
     # Métadonnées par champ (label/type/readOnly/...), pendant de column.info pour un modèle SQL
     # réel — lu par make_pydantic_model (generic.py) pour exposer ui_type/title au frontend, ex:
     # {"info_html": {"type": "html", "label": "", "readOnly": True}}. Vide par défaut : aucun

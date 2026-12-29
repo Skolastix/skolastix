@@ -43,7 +43,10 @@ test('une fois connecté, le sélecteur ne propose que la base de l\'utilisateur
   const response = await page.request.get('/api/instance/my-databases');
 
   expect(response.ok()).toBeTruthy();
-  expect((await response.json()).databases).toEqual(['timetable']);
+  const body = await response.json();
+  expect(body.databases.map((database: { slug: string }) => database.slug)).toEqual(['timetable']);
+  // Compte local : son mot de passe ne vaut que pour cette base (le sélecteur le dit).
+  expect(body.local_identity).toBe(true);
 });
 
 test('changer de base depuis la barre latérale ramène au sélecteur puis à l\'application', async ({ page }) => {

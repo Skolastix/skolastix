@@ -6,24 +6,29 @@ from urllib.parse import urlparse
 
 from backend.app.core.i18n import _, N_
 from backend.app.core.modules import ModelExtension
-from backend.app.core.models.system_setting import SystemSetting, declare_setting
+from backend.app.core.models.system_setting import SystemSetting, declare_setting, declare_setting_section
 
 # En fin de liste de l'écran des paramètres : après le dernier paramètre des modules présents (ancres
 # de repli, même mécanisme que les autres modules, voir core/modules/extension.py::ordered_names).
-LLM_ENDPOINT = declare_setting("LLM_ENDPOINT", N_("[Assistant] : adresse du fournisseur (jusqu'à /v1)"),
-                               after=["SIECLE_GROUP_EXPORT_SEQ", "SCHOOL_YEAR"])
-LLM_API_KEY = declare_setting("LLM_API_KEY", N_("[Assistant] : clé d'accès"), secret=True, after="LLM_ENDPOINT")
-LLM_MODEL = declare_setting("LLM_MODEL", N_("[Assistant] : modèle"), after="LLM_API_KEY")
-# Plafond de jetons (question et réponse) par compte et par jour ; 0 = sans plafond (models/usage.py).
-LLM_DAILY_TOKEN_QUOTA = declare_setting("LLM_DAILY_TOKEN_QUOTA", N_("[Assistant] : jetons par compte et par jour (0 = sans plafond)"),
-                                        after="LLM_MODEL")
-
 # Valeurs d'une base neuve : Albert, la plateforme de la DINUM, fournisseur de la première version.
 ALBERT_ENDPOINT = "https://albert.api.etalab.gouv.fr/v1"
 ALBERT_DEFAULT_MODEL = "openweight-large"
 # Deux millions de jetons : de l'ordre de vingt à quarante questions par jour, chacune pouvant
 # demander plusieurs allers-retours avec les outils (l'historique est renvoyé à chaque fois).
 DEFAULT_DAILY_TOKEN_QUOTA = "2000000"
+
+SETTINGS_SECTION_ASSISTANT = declare_setting_section("assistant", N_("Assistant IA"), sequence=90)
+LLM_ENDPOINT = declare_setting("LLM_ENDPOINT", N_("Adresse du fournisseur"),
+                               after=["SIECLE_GROUP_EXPORT_SEQ", "SCHOOL_YEAR"], section=SETTINGS_SECTION_ASSISTANT,
+                               default=ALBERT_ENDPOINT, help=N_("Adresse de l'API du fournisseur, jusqu'à /v1."))
+LLM_API_KEY = declare_setting("LLM_API_KEY", N_("Clé d'accès"), secret=True, after="LLM_ENDPOINT", section=SETTINGS_SECTION_ASSISTANT)
+LLM_MODEL = declare_setting("LLM_MODEL", N_("Modèle"), after="LLM_API_KEY", section=SETTINGS_SECTION_ASSISTANT,
+                            default=ALBERT_DEFAULT_MODEL)
+# Plafond de jetons (question et réponse) par compte et par jour ; 0 = sans plafond (models/usage.py).
+LLM_DAILY_TOKEN_QUOTA = declare_setting("LLM_DAILY_TOKEN_QUOTA", N_("Jetons par compte et par jour"),
+                                        after="LLM_MODEL", section=SETTINGS_SECTION_ASSISTANT, value_type="number",
+                                        unit=N_("jetons / jour"), default=DEFAULT_DAILY_TOKEN_QUOTA,
+                                        help=N_("Plafond de jetons (question et réponse) par compte et par jour. 0 : sans plafond."))
 DEFAULTS = [(LLM_ENDPOINT, ALBERT_ENDPOINT), (LLM_API_KEY, ""), (LLM_MODEL, ALBERT_DEFAULT_MODEL),
             (LLM_DAILY_TOKEN_QUOTA, DEFAULT_DAILY_TOKEN_QUOTA)]
 

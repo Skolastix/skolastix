@@ -36,11 +36,34 @@ class CourseToCourseConstraintScope(str, enum.Enum):
     QUINZAINE = 'QUINZAINE'
     CUSTOM_HALF_DAYS = 'CUSTOM_HALF_DAYS'
 
+# Libellé et aide de la case « Pause déjeuner non exigée » (spec.md BR-006), partagés par la colonne
+# ci-dessous et par les champs liés qui l'exposent sur l'enseignant et la classe (teacher.py,
+# division.py) : un champ lié ne reprend pas le libellé de sa cible.
+HALF_BOARD_EXEMPT_INFO = {
+    "label": N_("Pause déjeuner non exigée"),
+    "help": N_("Si coché, le calcul ne garantit plus à cette ressource une pause déjeuner : elle peut avoir cours pendant tous les services de demi-pension d'une même journée. Exemple : un enseignant qui ne travaille que le matin.\n- **Impact** : lève une règle stricte du calcul ; sans effet si aucun service de demi-pension n'est paramétré."),
+}
+
+# Libellés et aides des maximums de changements de site (spec.md BR-007), partagés comme
+# HALF_BOARD_EXEMPT_INFO avec les champs liés de l'enseignant et de la classe.
+SITE_CHANGES_PER_DAY_INFO = {
+    "label": N_("Changements de site max par jour"),
+    "help": N_("Nombre maximum de changements de site dans une journée : passer d'un cours sur un site à un cours sur un autre site. Vide : pas de limite ; 0 : aucun changement. Le temps de trajet entre deux sites s'applique dans tous les cas."),
+    "min": 0, "max": 20,
+}
+SITE_CHANGES_PER_WEEK_INFO = {
+    "label": N_("Changements de site max par semaine"),
+    "help": N_("Nombre maximum de changements de site sur toute la semaine. Vide : pas de limite."),
+    "min": 0, "max": 100,
+}
+
 class ResourceConstraint(Base):
     __tablename__ = "resource_constraints"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : une ligne de contraintes par ressource.
+    __copyable__ = False
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    resource_type: Mapped[str] = mapped_column(String(30), nullable=False) # 'Teacher', 'Division', 'Classroom', 'Site'
+    resource_type: Mapped[str] = mapped_column(String(30), nullable=False) # 'Teacher', 'Division', 'Classroom'
     resource_id: Mapped[int] = mapped_column(Integer, nullable=False, info={"label": N_("ID ressource")})
 
     # Attributs Profs et Classes (Teacher / Division)
@@ -62,10 +85,20 @@ class ResourceConstraint(Base):
 
     # Demi-pension (spec.md BR-006) : dispense la ressource de la règle « un service libre » (un
     # enseignant qui ne travaille que le matin, une classe d'externes). Sans service, sans effet.
-    half_board_exempt: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": N_("Dispensé de demi-pension"), "help": N_("Si coché, aucun service de demi-pension libre n'est exigé pour cette ressource.")})
+    half_board_exempt: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info=dict(HALF_BOARD_EXEMPT_INFO))
 
-    # Attributs Site
-    max_travel_trips_per_day: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, info={"min": 0, "label": N_("Déplacements inter-sites max"), "help": N_("Nombre maximum de changements de site autorisés par jour.")})
+    # Sites distants (spec.md BR-007, règle 2) : nombre maximal de changements de site, propre à
+    # chaque enseignant et à chaque classe (pas de valeur par défaut globale). Vide : pas de limite.
+    max_site_changes_per_day: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, info=dict(SITE_CHANGES_PER_DAY_INFO))
+    max_site_changes_per_week: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, info=dict(SITE_CHANGES_PER_WEEK_INFO))
+
+    @property
+    def display_name(self) -> str:
+        """Nom calculé (architecture.md § 15.AN) : « Contraintes de Prof Dupont » — la ressource
+        visée par le couple (type, identifiant)."""
+        from backend.app.modules.timetable_base.models.resource_names import resource_display_name
+        resource = resource_display_name(self, self.resource_type, self.resource_id)
+        return _("Contraintes de {resource}", resource=resource) if resource else str(self.id or "")
 
 
 from sqlalchemy import Table
@@ -78,6 +111,8 @@ subject_constraint_division_associations = Table(
 
 class SubjectToSubjectConstraint(Base):
     __tablename__ = "subject_to_subject_constraints"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : l'unicité porte sur le couple de matières.
+    __copyable__ = False
     __table_args__ = (UniqueConstraint('target_subject_a_id', 'target_subject_b_id', name='uix_subject_a_b'),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)

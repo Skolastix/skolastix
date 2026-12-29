@@ -32,6 +32,11 @@ class Service(Base):
     (propagation à sens unique). is_synced_with_mef_service permet de détecter la dérive.
     """
     __tablename__ = "services"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : générés automatiquement par couple service MEF/classe.
+    __copyable__ = False
+    # Recherche par nom dans un filtre (access_control._name_search_clause, architecture.md § 15.AO),
+    # sur les parties du nom calculé : la matière, le groupe, la classe, le MEF.
+    _rec_names_search = ["subject.name", "group.name", "mef_division.division.name", "mef_service.mef.name"]
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
 
@@ -67,7 +72,22 @@ class Service(Base):
     group: Mapped[Optional["Group"]] = relationship("Group")
     subject: Mapped[Optional["Subject"]] = relationship("Subject")
     discipline: Mapped[Optional["Discipline"]] = relationship("Discipline")
-    teachers: Mapped[list["Teacher"]] = relationship("Teacher", secondary=service_teachers, info={"label": N_("Enseignants")})
+    teachers: Mapped[list["Teacher"]] = relationship("Teacher", secondary=service_teachers, info={"label": N_("Enseignants"), "widget": "many2many_tags_avatar"})
+
+    @property
+    def display_name(self) -> str:
+        """Nom calculé (architecture.md § 15.AN) : la matière et le public — le groupe, sinon la
+        classe, sinon le MEF —, « Mathématiques — 6A »."""
+        subject = self.subject.name if self.subject else ""
+        if self.group is not None:
+            audience = self.group.name
+        elif self.mef_division is not None and self.mef_division.division is not None:
+            audience = self.mef_division.division.name
+        elif self.mef_service is not None and self.mef_service.mef is not None:
+            audience = self.mef_service.mef.name
+        else:
+            audience = ""
+        return " — ".join(part for part in (subject, audience) if part) or str(self.id or "")
 
     @constrains()
     def _check_structure_exclusivity(self, db: Session):

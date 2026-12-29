@@ -23,3 +23,31 @@ describe('stopTimetable', () => {
     await expect(api.stopTimetable()).rejects.toThrow("Erreur lors de l'interruption du solveur");
   });
 });
+
+describe('placement d\'une sélection : course_ids', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('envoie la sélection au problème (forme compacte) et la renvoie avec le résultat', async () => {
+    vi.resetModules();
+    const api = await import('./api');
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(mockResponse(200, { schedule: {}, id_by_index: [] }))
+      .mockResolvedValueOnce(mockResponse(200, { status: 'success', hard_score: 0, soft_score: 0 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await api.fetchSolverProblem('COURSE_PLACEMENT', null, undefined, undefined, undefined, [4, 9, 12]);
+    expect(String(fetchMock.mock.calls[0][0])).toContain('/api/solver/COURSE_PLACEMENT/problem?course_ids=4%2C9%2C12');
+
+    await api.postSolverResult('COURSE_PLACEMENT', { schedule: {}, id_by_index: [], course_ids: [4, 9, 12] });
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ schedule: {}, id_by_index: [], course_ids: [4, 9, 12] });
+  });
+
+  it('sans sélection : aucun paramètre course_ids', async () => {
+    vi.resetModules();
+    const api = await import('./api');
+    const fetchMock = vi.fn().mockResolvedValue(mockResponse(200, { schedule: {}, id_by_index: [] }));
+    vi.stubGlobal('fetch', fetchMock);
+    await api.fetchSolverProblem('COURSE_PLACEMENT', null);
+    expect(String(fetchMock.mock.calls[0][0])).not.toContain('course_ids');
+  });
+});

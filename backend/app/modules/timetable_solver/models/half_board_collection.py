@@ -10,7 +10,9 @@ Le moteur ne voit jamais les élèves. Il reçoit :
   `CourseData.half_board_profile_ids`) et le nombre de places qu'ils occupent chaque jour.
 
 Deux modes, résolus par établissement (`resolve_half_board_mode`, une seule fonction pour le calcul,
-le score, l'aide au placement et le tableau de bord) :
+le score, l'aide au placement et le tableau de bord) à partir du paramètre système
+CLASS_EVALUATION_MODE, commun à la base ; en position « Automatique », chaque établissement est
+évalué selon ses propres élèves :
 - « par classe » : un profil par classe, tous ses cours (classe entière, parties, groupes), son
   effectif prévisionnel tous les jours ;
 - « par élèves » : les profils réels du tableau de bord (`timetable_quality.student_profiles`),
@@ -26,6 +28,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.modules.timetable_base.models.half_board import (
     EVALUATION_MODE_AUTO, EVALUATION_MODE_DIVISION, EVALUATION_MODE_STUDENTS, HalfBoardService,
+    half_board_balance_enabled, class_evaluation_setting,
 )
 
 # Régimes qui déjeunent sur place (SIECLE `CODE_REGIME`) : demi-pensionnaires et internes, codes
@@ -43,6 +46,7 @@ class HalfBoardServiceData:
     for_divisions: bool = True
     for_teachers: bool = True
     capacity: Optional[int] = None
+    name: str = ""
 
 
 @dataclass
@@ -60,9 +64,15 @@ class HalfBoardData:
     services: List[HalfBoardServiceData] = field(default_factory=list)
     profiles: List[HalfBoardProfileData] = field(default_factory=list)
     exempt_teacher_ids: List[int] = field(default_factory=list)
+    exempt_division_ids: List[int] = field(default_factory=list)
+    # Pas horaire de la grille : unité de la pénalité « aucun service libre » (1000 points par pas).
+    step_minutes: int = 30
     # course_id -> ids des profils concernés (recopiés sur CourseData.half_board_profile_ids)
     profile_ids_by_course: dict = field(default_factory=dict)
     mode_by_school: dict = field(default_factory=dict)
+    # Paramètre HALF_BOARD_BALANCE : répartir les élèves également entre les services de chaque jour
+    # (préférence souple, contrainte « Half board balance »).
+    balance: bool = False
 
 
 def eats_at_school(student) -> bool:
@@ -94,12 +104,13 @@ def school_students_query(db: Session, school_id: int):
 
 def resolve_half_board_mode(db: Session, school) -> str:
     """
-    Mode effectif d'un établissement (spec.md BR-006, « Choix du mode ») : le réglage forcé, ou,
-    en « Automatique », « par élèves » quand l'établissement compte au moins un élève et aucun
-    élève sans classe, « par classe » sinon.
+    Mode effectif d'un établissement (spec.md BR-006, « Choix du mode ») : le paramètre système
+    s'il est forcé (il vaut alors pour tous les établissements), ou, en « Automatique », « par
+    élèves » quand l'établissement compte au moins un élève et aucun élève sans classe, « par
+    classe » sinon.
     """
     from backend.app.modules.base_school.models.student import Student
-    setting = getattr(school, "half_board_evaluation_mode", None) or EVALUATION_MODE_AUTO
+    setting = class_evaluation_setting(db)
     if setting in (EVALUATION_MODE_DIVISION, EVALUATION_MODE_STUDENTS):
         return setting
     students = school_students_query(db, school.id)
@@ -132,13 +143,18 @@ def gather_half_board_data(db: Session, courses: list, divisions: list) -> HalfB
         HalfBoardServiceData(
             id=s.id, start_minutes=s.start_minutes_after_midnight, end_minutes=s.end_minutes_after_midnight,
             days=sorted(int(d) for d in (s.days_of_week or [])), for_divisions=bool(s.for_divisions),
-            for_teachers=bool(s.for_teachers), capacity=s.capacity,
+            for_teachers=bool(s.for_teachers), capacity=s.capacity, name=s.name,
         )
         for s in services
     ]
     exempt = db.execute(select(ResourceConstraint).filter(ResourceConstraint.half_board_exempt.is_(True))).scalars().all()
     data.exempt_teacher_ids = sorted({rc.resource_id for rc in exempt if rc.resource_type == "Teacher"})
     exempt_division_ids = {rc.resource_id for rc in exempt if rc.resource_type == "Division"}
+    data.exempt_division_ids = sorted(exempt_division_ids)
+    from backend.app.core.models.system_setting import SystemSetting
+    raw_step = SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION")
+    data.step_minutes = int(raw_step) if raw_step else 30
+    data.balance = half_board_balance_enabled(db)
 
     schools = {s.id: s for s in db.execute(select(School)).scalars().all()}
     data.mode_by_school = {school_id: resolve_half_board_mode(db, school) for school_id, school in schools.items()}
@@ -194,3 +210,49 @@ def gather_half_board_data(db: Session, courses: list, divisions: list) -> HalfB
             for course_id in attended:
                 data.profile_ids_by_course.setdefault(course_id, []).append(profile_id)
     return data
+
+
+def resolve_half_board_mode_with_reason(db: Session, school) -> tuple[str, str]:
+    """Mode effectif et sa raison, en clair, pour l'affichage dans les assistants de calcul."""
+    from backend.app.core.i18n import _, ngettext
+    from backend.app.modules.base_school.models.student import Student
+    setting = class_evaluation_setting(db)
+    mode = resolve_half_board_mode(db, school)
+    if setting != EVALUATION_MODE_AUTO:
+        return mode, _("réglage forcé")
+    students = school_students_query(db, school.id)
+    if mode == EVALUATION_MODE_STUDENTS:
+        return mode, _("tous les élèves ont une classe")
+    without = students.filter(Student.division_id.is_(None)).count()
+    if without:
+        return mode, ngettext("{count} élève n'a pas encore de classe", "{count} élèves n'ont pas encore de classe", without, count=without)
+    return mode, _("aucun élève n'est encore saisi")
+
+
+def half_board_rules_triggered(db: Session) -> bool:
+    """La demi-pension compte-t-elle dans le calcul ? (au moins un service, spec.md BR-006)"""
+    return db.query(HalfBoardService).count() > 0
+
+
+def students_without_regime_warning(db: Session, school, mode: str) -> Optional[str]:
+    """
+    Avertissement non bloquant (BR-006) pour un établissement évalué « par élèves » : un élève sans
+    régime n'est pas compté dans la capacité ni dans l'équilibrage, et une base dont les régimes
+    n'ont pas été importés les rendrait muets. Seulement si ces élèves comptés servent (capacité ou
+    équilibrage). Texte non échappé, ou None.
+    """
+    from backend.app.core.i18n import ngettext
+    from backend.app.modules.base_school.models.student import Student
+    if mode != EVALUATION_MODE_STUDENTS:
+        return None
+    counted = half_board_balance_enabled(db) or db.query(HalfBoardService).filter(HalfBoardService.capacity.isnot(None)).count() > 0
+    if not counted:
+        return None
+    without_regime = school_students_query(db, school.id).filter(Student.regime_id.is_(None)).count()
+    if not without_regime:
+        return None
+    return ngettext(
+        "{count} élève sans régime renseigné n'est pas compté pour la demi-pension",
+        "{count} élèves sans régime renseigné ne sont pas comptés pour la demi-pension",
+        without_regime, count=without_regime,
+    )

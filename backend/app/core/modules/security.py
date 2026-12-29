@@ -61,7 +61,7 @@ CORE_SECURITY_FILE = Path(__file__).resolve().parents[1] / "security.json"
 # Objets du socle (plan § 6.2) : leurs droits par défaut appartiennent au socle, toujours chargé.
 CORE_TABLES = {
     "users", "user_identity_providers", "password_reset_tokens", "res_groups", "ir_model_access",
-    "custom_filters", "system_settings",
+    "custom_filters", "system_settings", "system_settings_form",
 }
 
 PERMS = ("read", "write", "create", "unlink")

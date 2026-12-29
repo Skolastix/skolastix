@@ -131,21 +131,21 @@ class TeacherPlanning(ModelExtension):
     # relations 1-N possédées : détectées automatiquement par le moteur générique (parentField,
     # voir architecture.md §15.J) et exposées en popin CRUD via OwnedRelationField, sans widget
     # dédié à écrire.
-    ara_lines = relationship("TeacherAra", back_populates="teacher", passive_deletes="all", info={"after": "subject_ids", "label": N_("Lignes ARA")})
-    are_lines = relationship("TeacherAre", back_populates="teacher", passive_deletes="all", info={"after": "ara_line_ids", "label": N_("Lignes ARE")})
-    particular_mission_lines = relationship("TeacherParticularMission", back_populates="teacher", passive_deletes="all", info={"after": "discipline_line_ids", "label": N_("Lignes Missions particulières")})
-    pacte_mission_lines = relationship("TeacherPacteMission", back_populates="teacher", passive_deletes="all", info={"after": "particular_mission_line_ids", "label": N_("Lignes Missions Pacte")})
-    other_school_lines = relationship("TeacherOtherSchool", back_populates="teacher", passive_deletes="all", info={"after": "pacte_mission_line_ids", "label": N_("Lignes Autres établissements")})
+    ara_lines = relationship("TeacherAra", back_populates="teacher", passive_deletes="all", info={"copy": True, "after": "subject_ids", "label": N_("Lignes ARA")})
+    are_lines = relationship("TeacherAre", back_populates="teacher", passive_deletes="all", info={"copy": True, "after": "ara_line_ids", "label": N_("Lignes ARE")})
+    particular_mission_lines = relationship("TeacherParticularMission", back_populates="teacher", passive_deletes="all", info={"copy": True, "after": "discipline_line_ids", "label": N_("Lignes Missions particulières")})
+    pacte_mission_lines = relationship("TeacherPacteMission", back_populates="teacher", passive_deletes="all", info={"copy": True, "after": "particular_mission_line_ids", "label": N_("Lignes Missions Pacte")})
+    other_school_lines = relationship("TeacherOtherSchool", back_populates="teacher", passive_deletes="all", info={"copy": True, "after": "pacte_mission_line_ids", "label": N_("Lignes Autres établissements")})
     # Relation possédée (voir architecture.md §15.J) : une ligne par RefGrade existant, générée
     # automatiquement à la création (voir Teacher.create()/RefGrade.create() ci-dessous).
-    grade_preference_lines = relationship("TeacherGradePreference", back_populates="teacher", passive_deletes="all", info={"after": "other_school_line_ids", "label": N_("Préférences par niveau")})
+    grade_preference_lines = relationship("TeacherGradePreference", back_populates="teacher", passive_deletes="all", info={"copy": True, "after": "other_school_line_ids", "label": N_("Préférences par niveau")})
     # Relation indépendante many2many (widget relation_browser, voir architecture.md §15.J.1) —
     # symétrique par construction (voir _mirror_incompatibilities ci-dessous), jamais many2one.
     incompatible_teachers = relationship(
         "Teacher", secondary=teacher_incompatibilities,
         primaryjoin="Teacher.id == teacher_incompatibilities.c.teacher_id",
         secondaryjoin="Teacher.id == teacher_incompatibilities.c.incompatible_teacher_id",
-        info={"after": "grade_preference_line_ids", "label": N_("Incompatibilités (équipe pédagogique)"), "resource": "teachers"},
+        info={"after": "grade_preference_line_ids", "label": N_("Incompatibilités (équipe pédagogique)"), "resource": "teachers", "widget": "many2many_tags_avatar"},
     )
 
     @constrains("incompatible_teacher_ids")
@@ -265,14 +265,19 @@ class TeacherPlanning(ModelExtension):
     @exposed(info={"after": "other_school_duration_minutes", "label": N_("Heures enseignées (brutes)"), "type": "duration", "readOnly": True})
     @property
     def taught_raw_duration_minutes(self) -> int:
-        """Cours réels (placés ou non) rattachés au professeur, hors cours composés parents (voir
-        Course.children) : seuls les cours SANS enfant portent une durée réelle."""
-        return sum(c.duration_minutes for c in self.courses if not c.children)
+        """Moyenne hebdomadaire des cours réels (placés ou non) rattachés au professeur, hors cours
+        composés parents (voir Course.children) : seuls les cours SANS enfant portent une durée
+        réelle. Un cours une semaine sur deux compte pour moitié, un cours d'une partie de l'année
+        pour sa part de l'année (Course.week_fraction) — comme le besoin, qui compte une
+        répartition « une semaine sur deux » pour moitié. Arrondi une seule fois, sur la somme."""
+        return round(sum(c.duration_minutes * c.week_fraction() for c in self.courses if not c.children))
 
     @exposed(info={"after": "taught_raw_duration_minutes", "label": N_("Heures enseignées (pondérées)"), "type": "duration", "readOnly": True})
     @property
     def taught_weighted_duration_minutes(self) -> int:
-        return sum(c.weighted_duration_minutes for c in self.courses if not c.children)
+        def coefficient(course) -> float:
+            return course.weighting_coefficient_ref.weighting_coefficient if course.weighting_coefficient_ref else 1.0
+        return round(sum(c.duration_minutes * c.week_fraction() * coefficient(c) for c in self.courses if not c.children))
 
     @exposed(info={"after": "taught_weighted_duration_minutes", "label": N_("HSA (surservice, si > 0) / Sous-service (si < 0)"), "type": "duration", "readOnly": True})
     @property

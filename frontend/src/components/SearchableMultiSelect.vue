@@ -9,10 +9,14 @@
         v-for="val in selectedOptions"
         :key="val.value"
         class="tag-badge"
-        :class="{ 'tag-badge-highlight': isHighlighted(val.value), 'is-out-of-list': val.outOfList, 'is-colored': !!val.color }"
+        :class="{ 'tag-badge-highlight': isHighlighted(val.value), 'is-out-of-list': val.outOfList, 'is-colored': !!val.color, 'is-draggable': !!dragType }"
+        :draggable="dragType ? 'true' : undefined"
+        @dragstart="onTagDragStart(val.value, $event)"
         :style="val.color && !isHighlighted(val.value) ? { '--tag-bg': val.color, '--tag-fg': readableTextOn(val.color) } : undefined"
         :title="val.outOfList ? $gettext('Valeur hors de la liste proposée') : undefined"
       >
+        <!-- Widget « many2many_tags_avatar » : la photo (ou les initiales) devant le nom. -->
+        <RecordAvatar v-if="avatarField" class="tag-avatar" :image="(val as any).rawData?.[avatarField]" :name="val.label" />
         <!-- openOnClick (§ 3.1) : l'étiquette ouvre la fiche liée. -->
         <button
           v-if="canOpenTags"
@@ -114,6 +118,7 @@
             @mousedown.prevent="toggleOption(option)"
           >
             <span v-if="!relation" class="checkbox-indicator"><BaseIcon v-if="isSelected(option.value)" name="check" /></span>
+            <RecordAvatar v-if="avatarField" :image="(option as any).rawData?.[avatarField]" :name="option.label" :size="20" />
             <span class="option-label">{{ option.label }}</span>
           </div>
         </div>
@@ -142,6 +147,7 @@
       :title="$gettext('Rechercher : %{label}', { label: relation.label || ariaLabel || relation.resource })"
       selectMode="multiple"
       :initialSearch="searchMoreQuery"
+      :ids="relation.allowedIds"
       :excludeIds="currentValues"
       :listConfig="searchMoreListConfig"
       :allowCreate="relationApi.canCreate.value"
@@ -153,12 +159,14 @@
 </template>
 
 <script setup lang="ts">
+import { startResourceDrag } from '../utils/resourceFormatters';
 import BaseIcon from './BaseIcon.vue';
 import { ref, computed, watch, onMounted, onUnmounted, useId } from 'vue';
 import { fetchGenericList } from '../services/api';
 import { useFloatingDropdown } from '../composables/useFloatingDropdown';
 import { MAX_RESULTS, filterRelationOptions, useRelationAutocomplete, type RelationConfig } from '../composables/useRelationAutocomplete';
 import GenericListModal from './GenericListModal.vue';
+import RecordAvatar from './RecordAvatar.vue';
 import { readableTextOn, HEX_COLOR_PATTERN } from '../utils/recordColors';
 import { $gettext } from '../i18n';
 
@@ -201,7 +209,18 @@ const props = defineProps<{
   // choisies, sélection fermante, « Rechercher plus… », création, étiquettes colorées et valeurs
   // hors liste (architecture.md § 31.E). Absent : liste de valeurs fixes, comportement d'origine.
   relation?: RelationConfig;
+  // Étiquettes glissables vers une zone qui accepte ce type de ressource : le glisser porte
+  // `application/x-skolastix-resource` = « dragType:valeur » (ex. une ressource de la fiche T
+  // glissée sur une grille par ressource). Jamais `text/plain`, que d'autres zones lisent.
+  dragType?: string;
+  // Widget « many2many_tags_avatar » : champ image des enregistrements liés (ex. `photo`), montré
+  // devant le nom de chaque étiquette et de chaque option (RecordAvatar.vue).
+  avatarField?: string;
 }>();
+
+function onTagDragStart(value: any, event: DragEvent) {
+  if (props.dragType) startResourceDrag(event, props.dragType, value);
+}
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: any[]): void;
@@ -618,6 +637,21 @@ onUnmounted(() => {
 
 .search-input::placeholder {
   color: var(--color-text-muted);
+}
+
+.tag-badge.is-draggable { cursor: grab; }
+/* Étiquette avec avatar (many2many_tags_avatar), comme Odoo : la photo et le nom, sans fond de
+   pastille — l'avatar suffit à détacher chaque personne. */
+.tag-badge:has(.tag-avatar) {
+  background-color: transparent;
+  border-color: transparent;
+  padding-left: 0;
+}
+.tag-avatar {
+  margin-right: 6px;
+}
+.option-item .record-avatar {
+  margin-right: 6px;
 }
 
 .tag-badge {

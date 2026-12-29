@@ -43,15 +43,55 @@ def list_my_databases(session: InstanceSession = Depends(require_instance_sessio
     liste ; le formulaire de connexion locale n'en a jamais eu besoin, la base y est un champ saisi
     (voir core/instance_admin.py::databases_for_identity et architecture.md §16.D).
     """
-    return {"databases": databases_for_identity(session)}
+    from backend.app.core.database_summary import database_summary
+
+    summaries = []
+    for slug in databases_for_identity(session):
+        summary = database_summary(slug)
+        summary["schools"] = [{"name": school["name"], "uai": school.get("uai")} for school in summary["schools"]]
+        summaries.append(summary)
+    # Une identité locale n'a accès qu'à la base où son mot de passe a été vérifié (voir
+    # InstanceSession.db_slug) : le sélecteur le dit, au lieu de paraître vide (spec.md, « Choisir
+    # sa base »).
+    return {"databases": summaries, "local_identity": session.provider_key == "local"}
 
 
 @router.get("/admin/databases")
 def list_administrable_databases(session: InstanceSession = Depends(require_instance_session)):
+    databases = administrable_databases(session)
     return {
-        "databases": administrable_databases(session),
+        "databases": databases,
+        # Nom de chaque base (paramètre DATABASE_LABEL), affiché et modifié dans la console.
+        "labels": {slug: _database_label(slug) for slug in databases},
         "is_super_admin": is_super_admin(session),
     }
+
+
+def _database_label(slug: str) -> Optional[str]:
+    from backend.app.core.database_summary import read_database_label
+
+    # MODE SYSTÈME assumé : lecture d'un seul paramètre, pour une console réservée aux admins.
+    db = db_registry.sessionmaker_for(slug)()
+    try:
+        return read_database_label(db)
+    except Exception:
+        logger.exception("Nom de la base %s illisible", slug)
+        return None
+    finally:
+        db.close()
+
+
+def _write_database_label(slug: str, label: Optional[str]) -> None:
+    from backend.app.core.database_summary import set_database_label
+
+    # Mode système assumé : écriture du seul paramètre DATABASE_LABEL par la console, réservée au
+    # super-administrateur (routes appelantes), sans utilisateur de la base.
+    db = db_registry.sessionmaker_for(slug)()
+    try:
+        set_database_label(db, label)
+        db.commit()
+    finally:
+        db.close()
 
 
 from pydantic import BaseModel
@@ -69,6 +109,9 @@ class CreateDatabasePayload(BaseModel):
     # UserIdentityProvider.verify_local_password : un compte local sans mot de passe ne peut jamais
     # authentifier personne).
     send_password_reset: bool = False
+    # Nom de la base, affiché dans le sélecteur de base (ex. « Emploi du temps », « Essai
+    # demi-groupes ») : saisi par celui qui crée la base (voir core/database_summary.py).
+    label: Optional[str] = None
 
 
 @router.post("/admin/databases")
@@ -99,6 +142,8 @@ async def create_database(payload: CreateDatabasePayload, session: InstanceSessi
     db = db_registry.sessionmaker_for(physical_slug)()
     password_reset_email_sent = False
     try:
+        from backend.app.core.database_summary import set_database_label
+        set_database_label(db, payload.label)
         user = User.create(db, {"first_name": "En attente", "last_name": "de première connexion", "email": payload.admin_email})
         if payload.send_password_reset:
             idp = UserIdentityProvider.create(db, {"user_id": user.id, "provider_key": "local", "external_subject": payload.admin_email})
@@ -132,6 +177,8 @@ async def create_database(payload: CreateDatabasePayload, session: InstanceSessi
 
 class DuplicateDatabasePayload(BaseModel):
     new_slug: str
+    # Nom de la nouvelle base ; absent, elle garde celui de la base copiée.
+    label: Optional[str] = None
 
 
 @router.post("/admin/databases/{slug}/duplicate")
@@ -144,7 +191,25 @@ def duplicate_database(slug: str, payload: DuplicateDatabasePayload, session: In
     if db_registry.is_known_slug(physical_new_slug):
         raise HTTPException(status_code=409, detail=_("Cette base existe déjà."))
     db_admin_ops.duplicate_database(slug, physical_new_slug)
+    if payload.label is not None:
+        _write_database_label(physical_new_slug, payload.label)
     return {"status": "success", "slug": physical_new_slug}
+
+
+class DatabaseLabelPayload(BaseModel):
+    label: Optional[str] = None
+
+
+@router.put("/admin/databases/{slug}/label")
+def update_database_label(slug: str, payload: DatabaseLabelPayload, session: InstanceSession = Depends(require_super_admin)):
+    """
+    Nom de la base, modifiable par qui a le droit de la créer — aujourd'hui le super-administrateur
+    (voir create_database). Vide : la base n'a plus de nom, le sélecteur affiche son nom technique.
+    """
+    if not db_registry.is_known_slug(slug):
+        raise HTTPException(status_code=404, detail=_("Base introuvable."))
+    _write_database_label(slug, payload.label)
+    return {"status": "success", "label": _database_label(slug)}
 
 
 @router.get("/admin/databases/{slug}/backup")

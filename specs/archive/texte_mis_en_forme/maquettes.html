@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Maquettes — texte mis en forme</title>
+<!--
+  Maquettes de la proposition specs/archive/proposition_texte_mis_en_forme.md (2026-12-28), non décidée.
+  L'« avant » est une capture de l'écran réel (reel-1-fiche-amenagement.jpg, base de démonstration,
+  1280 × 800, capture_reel.mjs) ; les « après » sont dessinés à la même échelle. Le texte de la
+  proposition prime sur le dessin. Gabarit repris de specs/archive/parametres_systeme/.
+  Capture : node specs/archive/texte_mis_en_forme/capture.mjs
+-->
+<style>
+@font-face {
+  font-family: 'InterLocal';
+  src: url('../../site/node_modules/vitepress/dist/client/theme-default/fonts/inter-roman-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: block;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #E9EAEC; padding: 24px; font-family: 'InterLocal', 'Inter', system-ui, sans-serif; color: #11201E; }
+.cmp { background: #fff; border-radius: 12px; padding: 20px 22px 22px; margin-bottom: 32px; width: 1330px; }
+.fig-title { font: 600 17px/1.3 'InterLocal', 'Inter', system-ui, sans-serif; margin-bottom: 4px; }
+.fig-sub { font-size: 13px; line-height: 1.45; color: #52525B; margin-bottom: 16px; }
+.cols { display: grid; grid-template-columns: 620px 620px; gap: 46px; align-items: start; }
+.cols3 { display: grid; grid-template-columns: repeat(3, 408px); gap: 25px; align-items: start; }
+.col-label { font: 600 12px/1 'InterLocal', 'Inter', system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+.col-label .dot { width: 8px; height: 8px; border-radius: 50%; }
+.col-label.b { color: #9F1239; } .col-label.b .dot { background: #E11D48; }
+.col-label.a { color: #0F766E; } .col-label.a .dot { background: #0F766E; }
+.col-label.n { color: #52525B; } .col-label.n .dot { background: #A1A1AA; }
+.crop { border: 1px solid #D4D4D8; border-radius: 8px; overflow: hidden; position: relative; }
+.crop img { position: absolute; display: block; }
+.notes { margin-top: 14px; font-size: 12.5px; line-height: 1.5; color: #3F3F46; padding-left: 18px; }
+.notes li { margin-bottom: 3px; }
+.notes b { font-weight: 600; }
+code { font: 11.5px ui-monospace, 'DejaVu Sans Mono', monospace; background: #F4F4F5; padding: 0 3px; border-radius: 3px; }
+.ic { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; vertical-align: middle; }
+.ic.s { width: 13px; height: 13px; }
+
+/* ---------- Application (charte actuelle, tokens.css) ---------- */
+.app { --accent: #0F766E; --accent-sub: #E3F1EF; --on-sub: #115E59; --canvas: #F2F6F5; --subtle: #F6F9F8; --muted-bg: #EAF1EF;
+  --border: #E1EAE8; --strong: #CBD8D5; --control: #7A8B86; --text: #11201E; --text2: #34474A; --muted: #5B6E6B; --th: #334155;
+  --focus: #0F766E; font-size: 13px; color: var(--text); }
+.panel { background: #fff; border: 1px solid #D4D4D8; border-radius: 12px; overflow: hidden; }
+.fhead { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.fhead h2 { font: 600 15px 'InterLocal', 'Inter', sans-serif; }
+.fhead .sp { flex: 1; }
+.iconbtn { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--strong); display: grid; place-items: center; color: var(--text2); background: #fff; }
+.iconbtn.ok { background: var(--accent); border-color: var(--accent); color: #fff; }
+.fbody { padding: 4px 16px 16px; }
+.fgrp { padding: 12px 0 10px; border-bottom: 1px solid var(--border); }
+.fgrp:last-child { border-bottom: 0; }
+.fgrp h3 { font: 600 14px 'InterLocal', 'Inter', sans-serif; margin-bottom: 10px; }
+.frow { display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: center; min-height: 40px; }
+.frow .fl { display: flex; align-items: center; gap: 5px; }
+.req { color: #DC2626; }
+.inp { border: 1px solid var(--control); border-radius: 6px; height: 34px; display: flex; align-items: center; gap: 6px; padding: 0 10px; background: #fff; width: 100%; font-size: 13.5px; }
+.inp .sp { flex: 1; }
+.help { width: 15px; height: 15px; color: var(--muted); }
+
+/* ---------- Zone de texte mis en forme ---------- */
+.rt { border: 1px solid var(--control); border-radius: 6px; background: #fff; font-size: 13.5px; line-height: 1.5; position: relative; }
+.rt.focus { border-color: var(--focus); outline: 2px solid var(--focus); outline-offset: 1px; }
+.rt .doc { padding: 9px 12px 11px; min-height: 92px; }
+.rt .doc p { margin: 0 0 6px; }
+.rt .doc ul, .rt .doc ol { margin: 0 0 6px 20px; }
+.rt .doc li { margin-bottom: 2px; }
+.rt .doc a { color: var(--accent); text-decoration: underline; }
+.rt .doc .sel { background: #B4D9D3; }
+.rt .doc .caret { display: inline-block; width: 1.5px; height: 16px; background: var(--text); vertical-align: -3px; }
+.tb { display: flex; align-items: center; gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--border); background: var(--subtle); border-radius: 6px 6px 0 0; }
+.tb .b { width: 28px; height: 28px; border-radius: 5px; display: grid; place-items: center; color: var(--text2); font: 600 14px 'InterLocal', sans-serif; }
+.tb .b.on { background: var(--accent-sub); color: var(--on-sub); box-shadow: inset 0 0 0 1px #9CCFC7; }
+.tb .b.fv { outline: 2px solid var(--focus); outline-offset: -2px; }
+.tb .sepv { width: 1px; height: 18px; background: var(--strong); margin: 0 4px; }
+.tb .tab { padding: 4px 10px; border-radius: 5px; font-size: 12.5px; color: var(--text2); }
+.tb .tab.on { background: #fff; box-shadow: 0 0 0 1px var(--strong); color: var(--text); font-weight: 600; }
+.tb .sp { flex: 1; }
+.u { text-decoration: underline; }
+.md { font-family: ui-monospace, 'DejaVu Sans Mono', monospace; font-size: 12.5px; white-space: pre-wrap; color: var(--text); }
+.md .m { color: #7C3AED; }
+.float { position: absolute; display: flex; gap: 2px; padding: 4px; background: #1E293B; border-radius: 8px; box-shadow: 0 8px 20px rgba(0,0,0,.22); z-index: 3; }
+.float .b { width: 28px; height: 28px; border-radius: 5px; display: grid; place-items: center; color: #fff; font: 600 14px 'InterLocal', sans-serif; }
+.float .b.on { background: #334155; }
+.float .sepv { width: 1px; height: 18px; background: #475569; margin: 5px 3px; }
+.slash { position: absolute; background: #fff; border: 1px solid var(--strong); border-radius: 10px; box-shadow: 0 12px 30px rgba(17,32,30,.16); padding: 6px; width: 230px; z-index: 4; font-size: 13px; }
+.slash .ttl { font-size: 11px; color: var(--muted); padding: 3px 8px; text-transform: uppercase; letter-spacing: .04em; }
+.slash .it { display: flex; gap: 9px; align-items: center; padding: 6px 8px; border-radius: 6px; }
+.slash .it.hi { background: var(--accent-sub); color: var(--on-sub); font-weight: 600; }
+.slash .it .k { margin-left: auto; font-size: 11px; color: var(--muted); }
+.kbd { font: 11px ui-monospace, monospace; border: 1px solid var(--strong); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: #fff; color: var(--text2); }
+.dialog { position: absolute; background: #fff; border: 1px solid var(--strong); border-radius: 10px; box-shadow: 0 12px 30px rgba(17,32,30,.18); padding: 12px; width: 330px; z-index: 5; }
+.dialog h4 { font: 600 13.5px 'InterLocal', sans-serif; margin-bottom: 8px; }
+.dialog .lbl { font-size: 12px; color: var(--text2); margin: 6px 0 4px; }
+.dialog .acts { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; }
+.btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--strong); border-radius: 8px; padding: 5px 11px; font-size: 12.5px; background: #fff; color: var(--text); }
+.btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.ro { font-size: 13.5px; line-height: 1.5; padding: 2px 0; }
+.ro p { margin: 0 0 6px; } .ro ul { margin: 0 0 6px 20px; } .ro a { color: var(--accent); text-decoration: underline; }
+table.l { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.l th { text-align: left; font-weight: 600; font-size: 12.5px; color: var(--th); padding: 9px 10px; border-bottom: 1px solid var(--border); }
+table.l td { padding: 0 10px; border-bottom: 1px solid var(--border); height: 37px; vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 0; }
+.tip { position: absolute; background: #1E293B; color: #fff; font-size: 12px; line-height: 1.45; padding: 7px 10px; border-radius: 6px; width: 300px; z-index: 5; box-shadow: 0 8px 20px rgba(0,0,0,.2); white-space: normal; }
+.sheet { border: 1px solid #D4D4D8; border-radius: 6px; font: 12px/1.45 'DejaVu Sans Mono', ui-monospace, monospace; background: #fff; overflow: hidden; }
+.sheet .r { display: grid; grid-template-columns: 110px 1fr; border-bottom: 1px solid #E4E4E7; }
+.sheet .r > div { padding: 5px 8px; border-right: 1px solid #E4E4E7; white-space: pre-wrap; }
+.sheet .r.h > div { background: #F4F4F5; font-weight: 700; }
+.paste { border: 1px dashed var(--strong); border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 1.5; background: #FFFBEB; }
+.paste .w { font-family: 'Times New Roman', serif; font-size: 15px; color: #1D4ED8; }
+.tag { display: inline-block; font-size: 11px; font-weight: 600; border-radius: 99px; padding: 1px 8px; background: #FEE2E2; color: #991B1B; }
+.tag.ok { background: var(--accent-sub); color: var(--on-sub); }
+.pos { position: relative; }
+.small { font-size: 12px; color: var(--muted); line-height: 1.45; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-chev-d" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></symbol>
+  <symbol id="i-ul" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r="1.2"/><circle cx="4" cy="12" r="1.2"/><circle cx="4" cy="18" r="1.2"/></symbol>
+  <symbol id="i-ol" viewBox="0 0 24 24"><path d="M10 6h11M10 12h11M10 18h11M4 4v4M3 18h3l-3 3h3M3 11.5c.6-1 2.6-1 2.6.3 0 1-2.6 1.4-2.6 2.7h2.6"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></symbol>
+  <symbol id="i-clear" viewBox="0 0 24 24"><path d="M4 7V4h16v3M9 20h6M12 4v16"/><path d="m3 21 18-18"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+</svg>
+
+<!-- Barre de la proposition B (et contenu commun), réutilisée par plusieurs figures. -->
+<template id="tb-b">
+  <div class="tb" role="toolbar" aria-label="Mise en forme">
+    <span class="b on" title="Gras (Ctrl+B)">B</span><span class="b" style="font-style:italic;font-family:serif" title="Italique (Ctrl+I)">I</span><span class="b u" title="Souligné (Ctrl+U)">U</span>
+    <span class="sepv"></span>
+    <span class="b" title="Liste à puces"><svg class="ic"><use href="#i-ul"/></svg></span><span class="b" title="Liste numérotée"><svg class="ic"><use href="#i-ol"/></svg></span>
+    <span class="sepv"></span>
+    <span class="b" title="Lien (Ctrl+K)"><svg class="ic"><use href="#i-link"/></svg></span><span class="b" title="Effacer la mise en forme"><svg class="ic"><use href="#i-clear"/></svg></span>
+  </div>
+</template>
+
+<!-- ===================================================================================== -->
+<figure class="cmp app" id="t1-fiche">
+  <div class="fig-title">1. La fiche d'un aménagement : le commentaire mis en forme (proposition B, recommandée)</div>
+  <div class="fig-sub">Le commentaire est aujourd'hui une zone de texte sur plusieurs lignes, sans aucune mise en forme. Avec B, une barre fixe au-dessus de la zone propose un petit jeu de formats : gras, italique, souligné, listes, lien, et « effacer la mise en forme ». Le reste de la fiche ne change pas.</div>
+  <div class="cols">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Avant — capture de l'écran réel (volet droit)</div>
+      <div class="crop" style="width:620px;height:560px"><img src="reel-1-fiche-amenagement.jpg" style="left:-654px;top:-62px;width:1280px" alt="Fiche réelle d'un aménagement"></div>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Après — barre fixe, texte mis en forme</div>
+      <div class="panel" style="height:560px">
+        <div class="fhead"><h2>Léa Bernard_6A — Anglais</h2><span class="sp"></span><span class="iconbtn"><svg class="ic"><use href="#i-x"/></svg></span><span class="iconbtn ok"><svg class="ic"><use href="#i-check"/></svg></span></div>
+        <div class="fbody">
+          <div class="fgrp"><h3>Aménagement</h3>
+            <div class="frow"><span class="fl">Élève <span class="req">*</span></span><span class="inp"><span class="sp">Léa Bernard_6A</span><svg class="ic s"><use href="#i-chev-d"/></svg></span></div>
+            <div class="frow"><span class="fl">Cours <span class="req">*</span></span><span class="inp"><span class="sp">Anglais — 6A</span><svg class="ic s"><use href="#i-chev-d"/></svg></span></div>
+            <div class="frow"><span class="fl">Mode <svg class="help ic"><use href="#i-help"/></svg></span><span class="inp"><span class="sp">Détaché</span><svg class="ic s"><use href="#i-chev-d"/></svg></span></div>
+          </div>
+          <div class="fgrp"><h3>Commentaire</h3>
+            <div class="rt focus">
+              <div data-tb="tb-b"></div>
+              <div class="doc">
+                <p><b>PPS val<span class="caret"></span>idé</b> en équipe de suivi le 12/11.</p>
+                <ul>
+                  <li>Sortie de cours d'anglais pour la séance d'orthophonie, <i>jeudi 10 h</i>.</li>
+                  <li>À revoir au <span class="u">conseil de classe du 2e trimestre</span> : maintien ou retour en classe.</li>
+                </ul>
+                <p>Pièce : <a>notification MDPH (ENT)</a></p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <ul class="notes">
+    <li><b>Un seul petit jeu de formats</b>, le même pour tous les champs : pas de couleur, de taille, de titre, d'image ni de tableau. Ce qui sort de ce jeu, à la saisie comme au collage, est retiré.</li>
+    <li><b>Raccourcis habituels</b> : <span class="kbd">Ctrl</span>+<span class="kbd">B</span>, <span class="kbd">I</span>, <span class="kbd">U</span>, <span class="kbd">K</span> (lien) ; « - » puis espace commence une liste à puces, « 1. » puis espace une liste numérotée.</li>
+    <li>Le bouton du format actif (ici <b>Gras</b> : le curseur est dans « PPS validé ») est marqué, et annoncé « enfoncé » (<code>aria-pressed</code>).</li>
+  </ul>
+</figure>
+
+<!-- ===================================================================================== -->
+<figure class="cmp app" id="t2-trois-propositions">
+  <div class="fig-title">2. Trois façons de saisir le même commentaire : A (Markdown), B (barre fixe), C (barre au besoin)</div>
+  <div class="fig-sub">Même texte, même champ, même rendu en lecture. A stocke du texte avec des signes (Markdown) ; B et C stockent du HTML nettoyé, avec le même éditeur visuel — seule la place de la barre change.</div>
+  <div class="cols3">
+    <div>
+      <div class="col-label n"><span class="dot"></span>A — Markdown : barre qui écrit les signes</div>
+      <div class="rt focus">
+        <div class="tb">
+          <span class="tab on">Écrire</span><span class="tab"><svg class="ic s"><use href="#i-eye"/></svg> Aperçu</span><span class="sp"></span>
+          <span class="b">B</span><span class="b" style="font-style:italic;font-family:serif">I</span><span class="b"><svg class="ic"><use href="#i-ul"/></svg></span><span class="b"><svg class="ic"><use href="#i-link"/></svg></span>
+        </div>
+        <div class="doc md"><span class="m">**</span>PPS validé<span class="m">**</span> en équipe de suivi le 12/11.
+
+<span class="m">- </span>Sortie de cours d'anglais pour la séance d'orthophonie, <span class="m">*</span>jeudi 10 h<span class="m">*</span>.
+<span class="m">- </span>À revoir au conseil de classe du 2e trimestre : maintien ou retour en classe.
+
+Pièce : <span class="m">[</span>notification MDPH<span class="m">](https://ent.example/mdph)</span></div>
+      </div>
+      <ul class="notes">
+        <li>On voit les signes en écrivant ; le rendu, dans « Aperçu » et en lecture.</li>
+        <li>Pas de souligné (Markdown n'en a pas).</li>
+        <li>Texte lisible tel quel partout : liste, export, assistant IA.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>B — barre fixe au-dessus de la zone</div>
+      <div class="rt focus">
+        <div data-tb="tb-b"></div>
+        <div class="doc">
+          <p><b>PPS validé</b> en équipe de suivi le 12/11.</p>
+          <ul>
+            <li>Sortie de cours d'anglais pour la séance d'orthophonie, <i>jeudi 10 h</i>.</li>
+            <li>À revoir au conseil de classe du 2e trimestre : maintien ou retour en classe.</li>
+          </ul>
+          <p>Pièce : <a>notification MDPH</a></p>
+        </div>
+      </div>
+      <ul class="notes">
+        <li>Ce que l'on voit est ce qui sera lu (« WYSIWYG »).</li>
+        <li>Barre toujours visible quand le champ est modifiable : tout se découvre sans raccourci.</li>
+        <li>Barre atteinte au clavier par <span class="kbd">Maj</span>+<span class="kbd">Tab</span> depuis la zone, flèches pour passer d'un bouton à l'autre.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="col-label n"><span class="dot"></span>C — barre sur la sélection, menu « / »</div>
+      <div class="rt focus pos" style="margin-top:38px">
+        <div class="float" style="left:44px;top:-36px"><span class="b on">B</span><span class="b" style="font-style:italic;font-family:serif">I</span><span class="b u">U</span><span class="sepv"></span><span class="b"><svg class="ic"><use href="#i-link"/></svg></span><span class="b"><svg class="ic"><use href="#i-clear"/></svg></span></div>
+        <div class="doc">
+          <p><b><span class="sel">PPS validé</span></b> en équipe de suivi le 12/11.</p>
+          <ul>
+            <li>Sortie de cours d'anglais pour la séance d'orthophonie, <i>jeudi 10 h</i>.</li>
+            <li>À revoir au conseil de classe du 2e trimestre : maintien ou retour en classe.</li>
+          </ul>
+          <p>/<span class="caret"></span></p>
+        </div>
+        <div class="slash" style="left:14px;top:142px">
+          <div class="ttl">Insérer</div>
+          <div class="it hi"><svg class="ic"><use href="#i-ul"/></svg>Liste à puces<span class="k">- espace</span></div>
+          <div class="it"><svg class="ic"><use href="#i-ol"/></svg>Liste numérotée<span class="k">1. espace</span></div>
+          <div class="it"><svg class="ic"><use href="#i-link"/></svg>Lien<span class="k">Ctrl+K</span></div>
+        </div>
+      </div>
+      <ul class="notes" style="margin-top:126px">
+        <li>Zone nue tant qu'on ne sélectionne rien : la fiche reste sobre (choix d'Odoo).</li>
+        <li>Moins découvrable ; barre flottante et menu « / » plus délicats au clavier et au lecteur d'écran (RGAA).</li>
+      </ul>
+    </div>
+  </div>
+</figure>
+
+<!-- ===================================================================================== -->
+<figure class="cmp app" id="t3-lecture-liste-export">
+  <div class="fig-title">3. Hors de la zone de saisie : lecture seule, cellule de liste, export (communs à A, B et C)</div>
+  <div class="fig-sub">Le texte mis en forme ne s'affiche avec sa forme que dans la fiche. Ailleurs, on montre son <b>texte brut</b> : une cellule de liste ne doit jamais grandir, et un fichier exporté ne doit pas contenir de balises.</div>
+  <div class="cols">
+    <div>
+      <div class="col-label a"><span class="dot"></span>Fiche en lecture seule (droit de lecture, ou fiche verrouillée)</div>
+      <div class="panel"><div class="fbody"><div class="fgrp"><h3>Commentaire</h3>
+        <div class="ro">
+          <p><b>PPS validé</b> en équipe de suivi le 12/11.</p>
+          <ul><li>Sortie de cours d'anglais pour la séance d'orthophonie, <i>jeudi 10 h</i>.</li><li>À revoir au conseil de classe du 2e trimestre : maintien ou retour en classe.</li></ul>
+          <p>Pièce : <a>notification MDPH</a></p>
+        </div>
+      </div></div></div>
+      <div class="col-label a" style="margin-top:22px"><span class="dot"></span>Cellule de liste : texte brut, sur une ligne, entier au survol</div>
+      <div class="panel pos" style="height:262px">
+        <table class="l">
+          <tr><th style="width:150px">Élève</th><th style="width:120px">Cours</th><th style="width:90px">Mode</th><th>Commentaire</th></tr>
+          <tr><td>Léa Bernard_6A</td><td>Anglais — 6A</td><td>Détaché</td><td>PPS validé en équipe de suivi le 12/11. • Sortie de cours d'anglais pour la séance d'orthophonie…</td></tr>
+          <tr><td>Hugo Martin_6B</td><td>EPS — 6B</td><td>Non suivi</td><td>Dispense annuelle (certificat du 03/09).</td></tr>
+        </table>
+        <div class="tip" style="left:290px;top:84px">PPS validé en équipe de suivi le 12/11.<br>• Sortie de cours d'anglais pour la séance d'orthophonie, jeudi 10 h.<br>• À revoir au conseil de classe du 2e trimestre : maintien ou retour en classe.<br>Pièce : notification MDPH</div>
+      </div>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Export (tableur) : texte brut par défaut</div>
+      <div class="sheet">
+        <div class="r h"><div>Élève</div><div>Commentaire</div></div>
+        <div class="r"><div>Léa Bernard_6A</div><div>PPS validé en équipe de suivi le 12/11.
+- Sortie de cours d'anglais pour la séance d'orthophonie, jeudi 10 h.
+- À revoir au conseil de classe du 2e trimestre : maintien ou retour en classe.
+Pièce : notification MDPH (https://ent.example/mdph)</div></div>
+      </div>
+      <p class="small" style="margin-top:8px">L'export « compatible import » garde la valeur stockée (HTML nettoyé pour B et C, Markdown pour A), pour qu'un réimport ne perde rien.</p>
+      <div class="col-label a" style="margin-top:22px"><span class="dot"></span>Coller depuis un traitement de texte (B et C)</div>
+      <div class="paste"><span class="tag">Collé</span> <span class="w"><b>PPS validé</b> en équipe de suivi</span> <span style="font-size:20px;color:#B91C1C;font-family:Georgia">le 12/11</span>, avec polices, couleurs et tailles d'origine.</div>
+      <div style="height:8px"></div>
+      <div class="rt"><div class="doc" style="min-height:0"><p><span class="tag ok">Gardé</span> <b>PPS validé</b> en équipe de suivi le 12/11, avec polices, couleurs et tailles d'origine.</p></div></div>
+      <p class="small" style="margin-top:8px">Seuls les formats du jeu restent (ici le gras) ; police, couleur et taille disparaissent à la saisie, puis le serveur nettoie de nouveau à l'enregistrement.</p>
+    </div>
+  </div>
+</figure>
+
+<!-- ===================================================================================== -->
+<figure class="cmp app" id="t4-lien-clavier">
+  <div class="fig-title">4. Détail de B : lien, clavier, champ désactivé</div>
+  <div class="fig-sub">Un lien se pose sur le texte sélectionné (bouton ou <span class="kbd">Ctrl</span>+<span class="kbd">K</span>) dans une petite fenêtre. Seules les adresses <code>https:</code>, <code>http:</code> et <code>mailto:</code> sont acceptées ; un lien s'ouvre dans un nouvel onglet.</div>
+  <div class="cols">
+    <div>
+      <div class="col-label a"><span class="dot"></span>Poser un lien sur « notification MDPH »</div>
+      <div class="rt focus pos" style="height:236px">
+        <div data-tb="tb-b" data-on="link"></div>
+        <div class="doc"><p><b>PPS validé</b> en équipe de suivi le 12/11.</p><p>Pièce : <span class="sel">notification MDPH</span></p></div>
+        <div class="dialog" style="left:120px;top:92px">
+          <h4>Lien</h4>
+          <div class="lbl">Adresse</div>
+          <div class="inp">https://ent.example/mdph</div>
+          <div class="acts"><span class="btn">Retirer le lien</span><span class="btn">Annuler</span><span class="btn pri">Appliquer</span></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Au clavier</div>
+      <table class="l" style="border:1px solid #E4E4E7;border-radius:8px">
+        <tr><th style="width:230px">Touches</th><th>Effet</th></tr>
+        <tr><td><span class="kbd">Ctrl</span>+<span class="kbd">B</span> / <span class="kbd">I</span> / <span class="kbd">U</span></td><td>Gras, italique, souligné</td></tr>
+        <tr><td><span class="kbd">Ctrl</span>+<span class="kbd">K</span></td><td>Lien sur la sélection</td></tr>
+        <tr><td>« - » ou « 1. » puis <span class="kbd">Espace</span></td><td>Liste à puces, liste numérotée</td></tr>
+        <tr><td><span class="kbd">Tab</span> / <span class="kbd">Maj</span>+<span class="kbd">Tab</span> dans une liste</td><td>Décaler, ramener un élément</td></tr>
+        <tr><td><span class="kbd">Maj</span>+<span class="kbd">Tab</span> depuis la zone</td><td>Barre de mise en forme, puis flèches</td></tr>
+        <tr><td><span class="kbd">Ctrl</span>+<span class="kbd">S</span></td><td>Enregistrer la fiche (inchangé)</td></tr>
+      </table>
+      <div class="col-label n" style="margin-top:22px"><span class="dot"></span>Champ non modifiable : pas de barre</div>
+      <div class="rt" style="background:var(--muted-bg);border-color:var(--muted-bg)"><div class="doc" style="min-height:0"><p><b>PPS validé</b> en équipe de suivi le 12/11.</p><ul style="margin-bottom:0"><li>Sortie de cours d'anglais, <i>jeudi 10 h</i>.</li></ul></div></div>
+    </div>
+  </div>
+</figure>
+
+<script>
+// Barre de B : un seul modèle, recopié dans chaque emplacement data-tb (le dessin reste identique
+// d'une figure à l'autre).
+document.querySelectorAll('[data-tb]').forEach((slot) => {
+  const bar = document.getElementById(slot.dataset.tb).content.cloneNode(true);
+  // data-on="link" : le bouton Lien est celui qui est actif (fenêtre de lien ouverte), pas le gras.
+  if (slot.dataset.on === 'link') {
+    bar.querySelector('.b.on').classList.remove('on');
+    bar.querySelector('[title^="Lien"]').classList.add('on');
+  }
+  slot.replaceWith(bar);
+});
+</script>
+</body>
+</html>

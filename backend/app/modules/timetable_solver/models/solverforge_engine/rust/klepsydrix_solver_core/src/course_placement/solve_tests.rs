@@ -36,10 +36,11 @@ fn minimal_course(id: usize, timeslot_idx: Option<usize>) -> Course {
         // Plage à une seule valeur ("W") — rien à résoudre ici, ce test porte sur `timeslot_idx`
         // (voir `domain.rs::Course::week_type_range` pour la convention complète).
         week_type_range: vec!["W".to_string()], week_type_choices: vec![0], week_type_choice_idx: Some(0),
-        teacher_ids: vec![], non_teaching_staff_ids: vec![], detached_students: vec![],
+        teacher_ids: vec![], non_teaching_staff_ids: vec![], detached_students: vec![], half_board_profile_ids: vec![], site_segments: vec![],
         division_ids: vec![], all_division_ids: vec![], leaf_classroom_ids: vec![],
         class_part_ids: vec![], is_full_class: false, forbid_break_overlap: false,
         pedagogic_weight_total_x10: 0, original_timeslot_idx: timeslot_idx, is_pinned: false,
+        move_penalized: false, original_week_type_choice_idx: Some(0),
         timeslot_idx,
     }
 }
@@ -60,7 +61,12 @@ fn solve_assigns_an_unplaced_course_to_a_feasible_timeslot() {
         resource_constraints: vec![],
         course_to_course_constraints: vec![],
         group_demands: vec![],
+        half_board_profiles: vec![],
+        site_resources: vec![],
         courses: vec![minimal_course(1, None)],
+        half_board_step_minutes: 0,
+        half_board_days: vec![],
+        quality_profiles: vec![],
         spent_limit_seconds: 5,
         best_score_feasible: true,
         unimproved_spent_limit_seconds: None,
@@ -115,7 +121,12 @@ fn solve_resolves_a_quinzaine_course_to_avoid_a_teacher_conflict() {
         resource_constraints: vec![],
         course_to_course_constraints: vec![],
         group_demands: vec![],
+        half_board_profiles: vec![],
+        site_resources: vec![],
         courses: vec![fixed_on_a, quinzaine],
+        half_board_step_minutes: 0,
+        half_board_days: vec![],
+        quality_profiles: vec![],
         spent_limit_seconds: 5,
         best_score_feasible: true,
         unimproved_spent_limit_seconds: None,
@@ -163,7 +174,7 @@ fn solve_resolves_a_quinzaine_course_to_avoid_a_teacher_conflict() {
 fn solve_with_a_teacher_fact_and_unrelated_course_does_not_crash_with_a_larger_rayon_stack() {
     crate::ensure_large_stack_rayon_pool();
 
-    let teacher_fact = Teacher { id: 1 };
+    let teacher_fact = Teacher { id: 1, half_board_windows: vec![], half_board_step_minutes: 0 };
     let unrelated_course = minimal_course(1, None); // `teacher_ids: vec![]` par défaut, voir plus haut.
 
     let schedule = Schedule {
@@ -175,7 +186,12 @@ fn solve_with_a_teacher_fact_and_unrelated_course_does_not_crash_with_a_larger_r
         resource_constraints: vec![],
         course_to_course_constraints: vec![],
         group_demands: vec![],
+        half_board_profiles: vec![],
+        site_resources: vec![],
         courses: vec![unrelated_course],
+        half_board_step_minutes: 0,
+        half_board_days: vec![],
+        quality_profiles: vec![],
         spent_limit_seconds: 5,
         best_score_feasible: true,
         unimproved_spent_limit_seconds: None,
@@ -223,7 +239,12 @@ fn solve_resolves_an_unconflicted_quinzaine_course_without_crashing() {
         resource_constraints: vec![],
         course_to_course_constraints: vec![],
         group_demands: vec![],
+        half_board_profiles: vec![],
+        site_resources: vec![],
         courses: vec![lone_quinzaine],
+        half_board_step_minutes: 0,
+        half_board_days: vec![],
+        quality_profiles: vec![],
         spent_limit_seconds: 5,
         best_score_feasible: true,
         unimproved_spent_limit_seconds: None,
@@ -269,7 +290,12 @@ fn solve_stops_early_on_unimproved_time_limit_for_course_placement() {
         resource_constraints: vec![],
         course_to_course_constraints: vec![],
         group_demands: vec![],
+        half_board_profiles: vec![],
+        site_resources: vec![],
         courses: vec![minimal_course(1, None)],
+        half_board_step_minutes: 0,
+        half_board_days: vec![],
+        quality_profiles: vec![],
         spent_limit_seconds: 20,
         best_score_feasible: false,
         unimproved_spent_limit_seconds: Some(1),
@@ -299,4 +325,52 @@ fn solve_stops_early_on_unimproved_time_limit_for_course_placement() {
          de 20s (régression : les phases explicites de course_placement_solver_config n'honorent \
          plus cette limite) — temps mesuré : {elapsed:?}"
     );
+}
+
+fn schedule_with(timeslots: Vec<Timeslot>, courses: Vec<Course>, quality_profiles: Vec<crate::course_placement::quality::QualityProfile>) -> Schedule {
+    Schedule {
+        timeslots, preferences: vec![], class_part_links: vec![], teachers: vec![], divisions: vec![],
+        resource_constraints: vec![], course_to_course_constraints: vec![], group_demands: vec![],
+        half_board_profiles: vec![], site_resources: vec![], courses, half_board_step_minutes: 0,
+        half_board_days: vec![], quality_profiles, spent_limit_seconds: 5, best_score_feasible: true,
+        unimproved_spent_limit_seconds: None, score: None,
+    }
+}
+
+/// Suivi d'un calcul (architecture.md § 26.N) : comptes de cours, un conflit d'enseignant compté
+/// pour ses deux cours, un cours épinglé à part (figé, hors des comptes).
+#[test]
+fn progress_metrics_counts_placed_conflicting_unplaced_and_pinned_courses() {
+    use crate::course_placement::quality::progress_metrics;
+    let with_teacher = |id, ts, teacher| Course { teacher_ids: vec![teacher], ..minimal_course(id, ts) };
+    let pinned = Course { is_pinned: true, ..with_teacher(4, Some(1), 7) };
+    let schedule = schedule_with(
+        vec![minimal_timeslot(0, 1, 480), minimal_timeslot(1, 2, 480)],
+        vec![with_teacher(1, Some(0), 42), with_teacher(2, Some(0), 42), with_teacher(3, None, 42), pinned],
+        vec![],
+    );
+    let metrics = progress_metrics(&schedule);
+    assert_eq!((metrics.to_place, metrics.pinned, metrics.placed, metrics.conflicting), (3, 1, 2, 2));
+    assert_eq!(metrics.teacher_gap_minutes, Some(0));
+    assert_eq!(metrics.student_gap_minutes, None, "sans profil, pas de moyenne par élève");
+}
+
+/// Trous : moyenne par élève pondérée par l'effectif des profils, comme le tableau de bord.
+#[test]
+fn progress_metrics_weights_student_gaps_by_profile_size() {
+    use crate::course_placement::quality::{progress_metrics, QualityProfile};
+    let for_division = |id, ts| Course { division_ids: vec![5], all_division_ids: vec![5], ..minimal_course(id, ts) };
+    let profile = |id, division_id, student_count| QualityProfile {
+        id, division_id, class_part_ids: vec![], added_course_ids: vec![], removed_course_ids: vec![], student_count,
+    };
+    // 8 h-9 h puis 10 h-11 h le même jour : une heure de trou pour la classe 5 (2 élèves) ; la
+    // classe 6 (1 élève) n'a pas cours. Moyenne : (60 × 2 + 0) / 3 = 40 min.
+    let schedule = schedule_with(
+        vec![minimal_timeslot(0, 1, 480), minimal_timeslot(1, 1, 600)],
+        vec![for_division(1, Some(0)), for_division(2, Some(1))],
+        vec![profile(1, 5, 2), profile(2, 6, 1)],
+    );
+    let metrics = progress_metrics(&schedule);
+    assert_eq!(metrics.student_gap_minutes, Some(40));
+    assert_eq!(metrics.conflicting, 0);
 }

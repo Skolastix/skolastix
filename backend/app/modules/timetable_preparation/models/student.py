@@ -35,7 +35,9 @@ class StudentPlanning(ModelExtension):
             if value is not None and not (1 <= value <= 10):
                 raise ValueError(_("Le score « {label} » doit être compris entre 1 et 10 (ou vide si non évalué).", label=label))
 
-    @exposed(info={"after": "display_name"})
+    # Masqué : un identifiant de ville sans ressource liée n'a rien à faire dans une fiche ou une
+    # liste — il n'apparaissait que faute de libellé (« Criterion City Id »).
+    @exposed(info={"after": "display_name", "label": N_("Ville (critère de répartition)"), "hidden": True})
     @property
     def criterion_city_id(self) -> Optional[int]:
         """

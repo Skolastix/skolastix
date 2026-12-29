@@ -32,7 +32,7 @@ class CoursePlanning(ModelExtension):
     weighting_coefficient_ref = relationship("RefWeightingCoefficient", info={"after": None})
     teacher_weightings = relationship(
         "CourseTeacherWeighting", back_populates="course", passive_deletes="all",
-        info={"after": "children_ids", "label": N_("Pondérations par intervenant"), "help": N_("À ne renseigner que pour les intervenants dont la pondération diffère de celle du cours.")},
+        info={"copy": True, "after": "children_ids", "label": N_("Pondérations par intervenant"), "help": N_("À ne renseigner que pour les intervenants dont la pondération diffère de celle du cours.")},
     )
 
     @exposed(info={"after": "display_name", "label": N_("Durée pondérée"), "type": "duration", "readOnly": True})
@@ -40,6 +40,38 @@ class CoursePlanning(ModelExtension):
     def weighted_duration_minutes(self) -> int:
         coefficient = self.weighting_coefficient_ref.weighting_coefficient if self.weighting_coefficient_ref else 1.0
         return round(self.duration_minutes * coefficient)
+
+    def week_fraction(self) -> float:
+        """
+        Part des semaines de l'année où le cours a lieu, en moyenne : la base de son poids dans le
+        service de l'enseignant (spec.md, « Champs calculés HSA/sous-service réels »).
+
+        Forfaitaire, comme le besoin (`ServiceRepartition` « une semaine sur deux » compte 0,5) :
+        - semaine `A`, `B` ou `Q` (quinzaine à déterminer) : ½ ; hebdomadaire `W` : 1 ;
+        - multipliée, si le cours n'a lieu que sur certaines périodes, par leur part de l'année :
+          jours de ses périodes / jours de toutes les périodes de son type (T1 sur trois
+          trimestres ≈ ⅓).
+
+        Pas l'objet `Alternation`, qui donne le calendrier exact pour STS-web : un cours `Q` n'en a
+        pas, les cours non placés comptent aussi, et le besoin reste forfaitaire — comparer un
+        besoin forfaitaire à un service compté au calendrier ferait apparaître des écarts fictifs.
+        """
+        week_type = self.week_type.value if hasattr(self.week_type, "value") else self.week_type
+        fraction = 1.0 if (week_type or "W") == "W" else 0.5
+        periods = list(self.periods or [])
+        if periods and self.period_type is not None:
+            def days(items) -> int:
+                return sum((p.end_date - p.start_date).days + 1 for p in items if p.start_date and p.end_date)
+            year_days = days(self.period_type.periods)
+            if year_days > 0:
+                fraction *= min(1.0, days(periods) / year_days)
+        return fraction
+
+    @exposed(info={"after": "weighted_duration_minutes", "label": N_("Durée hebdomadaire moyenne"), "type": "duration", "readOnly": True,
+                   "help": N_("Durée comptée dans le service de l'enseignant : la moitié pour un cours une semaine sur deux (A, B ou quinzaine), et la part de l'année couverte par ses périodes s'il n'a pas lieu toute l'année.")})
+    @property
+    def weekly_average_duration_minutes(self) -> int:
+        return round(self.duration_minutes * self.week_fraction())
 
     def weighting_for(self, teacher_id: int) -> float:
         """

@@ -1,7 +1,7 @@
 import { $gettext } from '../i18n';
 import { askSaveConfirmation } from '../composables/useSaveConfirmation';
 import { Course } from '../types';
-import { getSelectedDatabase, clearSelectedDatabase } from './dbSession';
+import { getSelectedDatabase, clearSelectedDatabase, databaseChangedElsewhere } from './dbSession';
 
 // ==========================================
 // JETON D'ÉCRITURE (voir architecture.md, "mode exclusif") — apiFetch()
@@ -26,7 +26,8 @@ export function getWriteToken(): string | null {
 // BASE COURANTE (voir architecture.md, multi-base) — même wrapper apiFetch()
 // ==========================================
 // Extension directe du mécanisme ci-dessus, pas un nouveau pattern : l'en-tête
-// X-Skolastix-Database est posé depuis le cookie sur CHAQUE requête, et l'écho de cet en-tête en
+// X-Skolastix-Database est posé sur CHAQUE requête, depuis la base DE CET ONGLET (dbSession.ts —
+// celle du cookie au chargement de la page), et l'écho de cet en-tête en
 // réponse est comparé à ce qui a été envoyé. Deux anomalies distinctes, deux réactions distinctes :
 // - Le backend rejette explicitement la base (428/404, code DATABASE_REQUIRED/DATABASE_UNKNOWN) :
 //   le cookie est invalide/périmé, on redirige vers le sélecteur de base plutôt que de laisser
@@ -70,7 +71,22 @@ async function errorCode(response: Response): Promise<string | undefined> {
   }
 }
 
+// Un autre onglet a ouvert une autre base (le cookie ne désigne plus celle de cet onglet) : aucune
+// écriture ne part tant que l'utilisateur n'est pas revenu à sa base par le bandeau
+// (DatabaseChangedBanner.vue, qui écoute l'évènement). Réponse 409 fabriquée sur place, dont le
+// `detail` texte est affiché tel quel par les écrans, comme toute erreur du serveur.
+export const DATABASE_CHANGED_ELSEWHERE_EVENT = 'database:changed-elsewhere';
+
+function refuseWriteInChangedDatabase(): Response {
+  window.dispatchEvent(new CustomEvent(DATABASE_CHANGED_ELSEWHERE_EVENT));
+  const detail = $gettext('Un autre onglet a ouvert une autre base : revenez à la base de cet onglet pour enregistrer.');
+  return new Response(JSON.stringify({ detail }), { status: 409, headers: { 'Content-Type': 'application/json' } });
+}
+
 export async function apiFetch(input: string, init: RequestInit = {}): Promise<Response> {
+  if (WRITE_METHODS.has((init.method || 'GET').toUpperCase()) && databaseChangedElsewhere()) {
+    return refuseWriteInChangedDatabase();
+  }
   const headers = new Headers(init.headers || {});
   if (currentWriteToken) {
     headers.set('X-Write-Token', currentWriteToken);
@@ -254,11 +270,108 @@ export async function updateCourse(
       week_type: weekType,
     }),
   });
+  return readPlacementResponse(response);
+}
+
+/** Cours qui empêche un placement (réponse 409 des routes de placement de la grille). */
+export interface PlacementConflict {
+  course_id: number;
+  name: string;
+  pinned: boolean;
+  timeslot_id: number | null;
+  week_type: string;
+  duration_minutes: number;
+  resources: { type: 'teacher' | 'non_teaching_staff' | 'classroom' | 'division' | 'detached_student'; id: number | null; name: string }[];
+}
+
+/** Placement refusé pour chevauchement strict : le message du premier conflit, et la liste de tous
+ *  les cours qui gênent (fenêtre de conflit de la grille). */
+export class PlacementConflictError extends Error {
+  constructor(message: string, public conflicts: PlacementConflict[]) {
+    super(message);
+    this.name = 'PlacementConflictError';
+  }
+}
+
+async function readPlacementResponse(response: Response): Promise<{ status: string; courses: Course[] }> {
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.detail || $gettext('Conflit de planification détecté'));
+    const message = errorData.detail || $gettext('Conflit de planification détecté');
+    if (response.status === 409 && Array.isArray(errorData.conflicts)) throw new PlacementConflictError(message, errorData.conflicts);
+    throw new Error(message);
   }
   return response.json();
+}
+
+/** Retire les cours gênants puis place le cours, en une seule transaction (tout ou rien) — avec
+ *  sa nouvelle durée s'il s'agit d'un changement de durée à la souris. */
+export async function placeCourseDisplacing(courseId: number, timeslotId: number, displaceIds: number[], weekType?: 'A' | 'B', durationMinutes?: number) {
+  const response = await apiFetch(`/api/timetable/courses/${courseId}/place-displacing`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ timeslot_id: timeslotId, week_type: weekType, duration_minutes: durationMinutes, displace_ids: displaceIds }),
+  });
+  return readPlacementResponse(response);
+}
+
+/** Change la durée d'un cours placé (bord bas), et son créneau pour le bord haut. */
+export async function resizeCourse(courseId: number, durationMinutes: number, timeslotId?: number) {
+  const response = await apiFetch(`/api/timetable/courses/${courseId}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(timeslotId !== undefined ? { timeslot_id: timeslotId, duration_minutes: durationMinutes } : { duration_minutes: durationMinutes }),
+  });
+  return readPlacementResponse(response);
+}
+
+export interface StudentTimetable {
+  date: string;
+  student: { id: number; name: string; division: string | null; groups: string[] };
+  fragments: { course_id: number; timeslot_id: number; duration_minutes: number; week_type: 'W' | 'A' | 'B'; kind: string; partial: boolean }[];
+}
+
+/** Emploi du temps effectif d'un élève (filtre « Élèves » du visualiseur), règles de l'impression. */
+export async function fetchStudentTimetable(studentId: number): Promise<StudentTimetable> {
+  const response = await apiFetch(`/api/timetable/students/${studentId}/timetable`);
+  if (!response.ok) throw new Error((await response.json().catch(() => ({}))).detail || response.statusText);
+  return response.json();
+}
+
+export interface CoursePlace {
+  id: number;
+  timeslot_id: number | null;
+  week_type: string;
+  duration_minutes: number;
+}
+
+/** « Annuler » d'un geste de la grille : remet les cours à leur place d'avant, en une transaction. */
+export async function restoreCoursePlaces(places: CoursePlace[]) {
+  const response = await apiFetch('/api/timetable/courses/restore-places', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ places }),
+  });
+  return readPlacementResponse(response);
+}
+
+/** « Inverser A et B » : les cours en semaine A passent en B et inversement, en une transaction. */
+export async function swapCourseWeeks(courseIds: number[]) {
+  const response = await apiFetch('/api/timetable/courses/swap-weeks', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ course_ids: courseIds }),
+  });
+  return readPlacementResponse(response);
+}
+
+/** Échange deux cours : celui-ci prend la place visée, l'autre l'ancienne place de celui-ci. */
+export async function swapCourses(courseId: number, otherId: number, timeslotId: number, weekType?: 'A' | 'B') {
+  const response = await apiFetch(`/api/timetable/courses/${courseId}/swap`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ other_id: otherId, timeslot_id: timeslotId, week_type: weekType }),
+  });
+  return readPlacementResponse(response);
 }
 
 // ==========================================
@@ -321,6 +434,16 @@ export async function fetchAllGenericItems(
     if (res.items.length === 0) break; // Garde-fou anti-boucle infinie si total est incohérent.
   }
   return { total, items };
+}
+
+/** Un enregistrement par son id (GET /api/generic/{ressource}/{id}), ex. la page de réglages. */
+export async function fetchGenericItem(resourceName: string, id: number): Promise<any> {
+  const response = await apiFetch(`/api/generic/${resourceName}/${id}`);
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData?.detail || $gettext('Impossible de charger la ressource %{name}', { name: resourceName }));
+  }
+  return response.json();
 }
 
 export async function createGenericItem(resourceName: string, payload: any): Promise<any> {
@@ -414,6 +537,27 @@ export async function deleteGenericItem(resourceName: string, id: number): Promi
     throw new Error(msg);
   }
   return response.json();
+}
+
+// Duplication d'une sélection, tout ou rien (voir architecture.md § 15.AM) : une seule requête,
+// une seule transaction côté serveur. Renvoie les copies, lues comme par getGenericItem.
+export async function copyGenericItems(resourceName: string, ids: number[], defaults?: Record<string, any>): Promise<any[]> {
+  const response = await apiFetch(`/api/generic/${resourceName}/copy`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(defaults ? { ids, default: defaults } : { ids }),
+  });
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    let msg = $gettext('Erreur de duplication de la ressource %{name}', { name: resourceName });
+    if (errorData.detail) {
+      msg = Array.isArray(errorData.detail)
+        ? errorData.detail.map((e: any) => `${e.loc?.join('.')} : ${e.msg}`).join('\n')
+        : errorData.detail;
+    }
+    throw new Error(msg);
+  }
+  return (await response.json()).items;
 }
 
 // Suppression d'une sélection, tout ou rien (voir architecture.md § 15.AJ) : une seule requête,

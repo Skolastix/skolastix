@@ -4,7 +4,8 @@ colonnes, clés étrangères et index que décrivent les modèles mais que la ba
 
 La colonne est déjà décrite dans le modèle : la redécrire dans un script serait une seconde version
 à tenir à jour. Comme Odoo, le mécanisme crée seul ce qui manque, et réserve les scripts à ce qu'il
-ne peut pas deviner — renommer, supprimer ou changer un type reste toujours écrit à la main. Un
+ne peut pas deviner — renommer, supprimer (`drop_column`) ou changer un type reste toujours écrit
+à la main. Un
 second passage ne fait rien.
 
 Deux limites de SQLite, gérées ici :
@@ -16,6 +17,8 @@ Deux limites de SQLite, gérées ici :
   scripts de migration qui en ont besoin.
 """
 from __future__ import annotations
+
+from typing import Optional
 
 from sqlalchemy import Index, inspect, text
 from sqlalchemy.engine import Connection
@@ -180,8 +183,9 @@ def set_server_default(connection: Connection, table_name: str, column_name: str
     return True
 
 
-def _rebuild_sqlite_from_master(connection: Connection, table_name: str, edit) -> None:
-    """Recrée une table SQLite à partir de sa définition (sqlite_master) modifiée par `edit`."""
+def _rebuild_sqlite_from_master(connection: Connection, table_name: str, edit, dropped: Optional[str] = None) -> None:
+    """Recrée une table SQLite à partir de sa définition (sqlite_master) modifiée par `edit` ; la
+    colonne `dropped`, retirée par `edit`, n'est pas recopiée, ni ses index recréés."""
     import re
     create_sql = connection.execute(
         text("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = :name"), {"name": table_name}
@@ -192,7 +196,9 @@ def _rebuild_sqlite_from_master(connection: Connection, table_name: str, edit) -
     new_sql, count = edit(create_sql)
     if count != 1:
         raise RuntimeError(f"Définition de colonne introuvable dans le schéma SQLite de {table_name}.")
-    columns = [column["name"] for column in inspect(connection).get_columns(table_name)]
+    columns = [column["name"] for column in inspect(connection).get_columns(table_name) if column["name"] != dropped]
+    if dropped:
+        index_sqls = [sql for sql in index_sqls if not re.search(rf'\(\s*[^)]*\b"?{re.escape(dropped)}"?\b', sql)]
     temporary = f"_rebuild_{table_name}"
     new_sql = re.sub(rf'^CREATE TABLE\s+"?{re.escape(table_name)}"?', f'CREATE TABLE "{temporary}"', new_sql, count=1)
     names = ", ".join(f'"{name}"' for name in columns)
@@ -237,4 +243,53 @@ def set_foreign_key_ondelete(connection: Connection, table_name: str, column_nam
     return True
 
 
-__all__ = ["add_missing_schema", "rebuild_sqlite_table", "relax_not_null", "set_foreign_key_ondelete", "set_server_default", "Index"]
+def drop_column(connection: Connection, table_name: str, column_name: str) -> bool:
+    """
+    Supprime une colonne devenue inutile (ex. un réglage passé en paramètre système) ; retourne True
+    si elle existait. `ALTER TABLE … DROP COLUMN` sur PostgreSQL (qui retire avec elle sa clé
+    étrangère et ses index) et sur SQLite (≥ 3.35) pour une colonne simple. SQLite refuse de
+    supprimer une colonne clé étrangère (ex. `schools.academie_id`, devenue un champ lié) : la table
+    est alors recréée d'après sa propre définition, sans la colonne ni sa clause `FOREIGN KEY`.
+    """
+    import re
+    columns = {column["name"] for column in inspect(connection).get_columns(table_name)}
+    if column_name not in columns:
+        return False
+    foreign = [fk for fk in inspect(connection).get_foreign_keys(table_name) if column_name in fk["constrained_columns"]]
+    if connection.dialect.name != "sqlite" or not foreign:
+        connection.execute(text(f'ALTER TABLE "{table_name}" DROP COLUMN "{column_name}"'))
+        return True
+    name = re.escape(column_name)
+    definition = re.compile(rf'\n\s*"?{name}"?\s+[A-Za-z][^,\n]*,[ \t]*')
+    constraint = re.compile(
+        rf',\s*FOREIGN KEY\s*\(\s*"?{name}"?\s*\)\s*REFERENCES\s*"?\w+"?\s*\([^)]*\)'
+        rf'(?:\s+ON\s+(?:DELETE|UPDATE)\s+(?:SET NULL|SET DEFAULT|CASCADE|RESTRICT|NO ACTION))*',
+        re.IGNORECASE,
+    )
+
+    def edit(sql):
+        sql, found = definition.subn("", sql, count=1)
+        sql, removed = constraint.subn("", sql, count=1)
+        return sql, found if removed == 1 else 0
+
+    _rebuild_sqlite_from_master(connection, table_name, edit, dropped=column_name)
+    return True
+
+
+__all__ = ["add_missing_schema", "drop_column", "rebuild_sqlite_table", "relax_not_null", "set_foreign_key_ondelete", "set_server_default", "Index"]
+
+
+def widen_to_text(connection: Connection, table_name: str, column_name: str) -> bool:
+    """
+    Passe une colonne de texte court (`VARCHAR(n)`) en texte long (`TEXT`) dans une base existante ;
+    retourne True si son type a changé. PostgreSQL : `ALTER COLUMN … TYPE TEXT`, sans perte (tout
+    texte court tient dans un texte long). SQLite ne fait pas respecter la longueur d'un `VARCHAR` :
+    la colonne accepte déjà un texte long, rien à faire.
+    """
+    if connection.dialect.name == "sqlite":
+        return False
+    columns = {column["name"]: column for column in inspect(connection).get_columns(table_name)}
+    if column_name not in columns or str(columns[column_name]["type"]).upper().startswith("TEXT"):
+        return False
+    connection.execute(text(f'ALTER TABLE "{table_name}" ALTER COLUMN "{column_name}" TYPE TEXT'))
+    return True

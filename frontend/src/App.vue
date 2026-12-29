@@ -11,7 +11,7 @@
             <div class="spinner"></div>
             <span>{{ $gettext('Chargement en cours...') }}</span>
           </div>
-          <div v-else-if="selectedParentIds.length !== 1" class="pref-placeholder">
+          <div v-else-if="!isUnfilteredDetail(panel) && selectedParentIds.length !== 1" class="pref-placeholder">
             <BaseIcon name="arrow-left" class="placeholder-icon" />
             <div class="placeholder-title">{{ $gettext('Sélectionnez un élément') }}</div>
             <div class="placeholder-subtitle">
@@ -27,6 +27,7 @@
             :listConfig="accessAwareListConfig(panel)"
             @add="onAddDetailGeneric"
             @update-item="onUpdateDetailGenericInline"
+            @delete="onDeleteDetailGeneric"
           />
         </section>
 
@@ -47,7 +48,9 @@
             :initial-list-state="urlListState"
             :before-selection-change="confirmLeave"
             bulk-delete
+            :duplicable="isDuplicable(activeAdminModel, panel)"
             @delete-many="onDeleteManyGeneric"
+            @duplicate="duplicateRecords"
             @add="onAddGeneric"
             @edit="onEditGeneric"
             @delete="onDeleteGeneric"
@@ -55,7 +58,7 @@
             @row-click="onRowClickGeneric"
             @selection-change="onSelectionChangeGeneric"
             @initial-selection-applied="urlSelectedIds = []"
-            @initial-list-state-applied="urlListState = undefined"
+            @initial-list-state-applied="onInitialListStateApplied"
             @list-state-change="onListStateChange"
           />
         </section>
@@ -101,9 +104,20 @@
             :selectedRecords="selectedRelatedRecords"
             :resourceKey="panel.resourceKey || activeAdminModel"
             :saveHandler="onSubmitGeneric"
+            :duplicable="isFormPanelDuplicable(panel)"
             @delete="onDeleteGeneric"
             @delete-many="onDeleteManyGeneric"
+            @duplicate="duplicateRecords"
             @cancel="isAddingInline = false"
+          />
+        </div>
+
+        <!-- 4 bis. Fiche d'un enregistrement unique, sans liste (ex. la page de réglages). -->
+        <div v-else-if="panel.component === 'SingleRecordForm'" class="panel-content-wrapper inline-form-panel">
+          <SingleRecordForm
+            :panel="panel"
+            :fields="getFormFieldsConfig(panel.resourceKey, panel)"
+            :formConfig="accessAwareFormConfig(panel)"
           />
         </div>
 
@@ -144,9 +158,11 @@
       :selectedRecords="selectedRelatedRecords"
       :resourceKey="activeAdminModel"
       :saveHandler="onSubmitGeneric"
+      :duplicable="isDuplicable(activeAdminModel, activeListPanel)"
       @cancel="showFormModal = false"
       @delete="onDeleteGeneric"
       @delete-many="onDeleteManyGeneric"
+      @duplicate="duplicateRecords"
       @wizard-success="onWizardJobStarted"
     />
 
@@ -177,7 +193,7 @@
       :impactedCount="impactedSessionsCount"
       :impactedSessions="impactedSessions"
       @confirm="onConfirmPendingDelete"
-      @cancel="showImpactModal = false"
+      @cancel="onCancelPendingDelete"
     />
 
     <!-- Confirmation de suppression générique (voir onDeleteGeneric) — remplace window.confirm(),
@@ -190,7 +206,7 @@
       :confirm-label="$gettext('Supprimer')"
       variant="danger"
       @confirm="onConfirmPendingDelete"
-      @cancel="showDeleteConfirmModal = false; pendingDeleteCallback = null"
+      @cancel="onCancelPendingDelete"
     />
 
     <!-- Système de notifications -->
@@ -229,7 +245,9 @@ import type { Component, Ref } from 'vue';
 import NotebooksTree from './components/NotebooksTree.vue';
 import ModulePanel from './components/ModulePanel.vue';
 import { activateModules, getModuleHooks, getModuleOverlays, isModulePage, missingFrontendModules, setAppHost } from './modules/registry';
+import type { TriggerActionRequest } from './modules/registry';
 import * as api from './services/api';
+import { isDraftRecord } from './utils/draftRecords';
 import { loadScreens, screenForResource } from './services/screens';
 import { genericCacheKey } from './composables/useGenericCache';
 import { useNotificationStore } from './stores/notifications';
@@ -245,6 +263,7 @@ const GenericForm = defineAsyncComponent(() => import('./components/GenericForm.
 const PeriodTransitionManager = defineAsyncComponent(() => import('./components/PeriodTransitionManager.vue'));
 const GenericPivot = defineAsyncComponent(() => import('./components/GenericPivot.vue'));
 const GenericDashboard = defineAsyncComponent(() => import('./components/GenericDashboard.vue'));
+const SingleRecordForm = defineAsyncComponent(() => import('./components/SingleRecordForm.vue'));
 const ImpactConfirmDialog = defineAsyncComponent(() => import('./components/ImpactConfirmDialog.vue'));
 const ConfirmModal = defineAsyncComponent(() => import('./components/ConfirmModal.vue'));
 
@@ -313,7 +332,7 @@ const urlPathIds = ref<string[]>(parseLocationPath());
 const urlSelectedIds = ref<Array<string | number>>(initialUrlListState.ids);
 // Reste de l'état d'URL (domaine de filtre, regroupement, tri, pagination) restauré au premier
 // chargement d'une generic list view — voir GenericList.vue::initialListState. Vidé (undefined)
-// après application (même principe que urlSelectedIds/initial-selection-applied) pour qu'un
+// quand on quitte l'écran où il a été appliqué (voir onInitialListStateApplied), pour qu'un
 // changement de ressource suivant dans le même panneau reparte sur un état par défaut plutôt que de
 // réappliquer à tort un état périmé.
 const urlListState = ref<Omit<UrlListState, 'ids'> | undefined>({
@@ -372,6 +391,18 @@ async function onLeafChange(leaf: any, pathIds: string[] = []) {
   for (const hook of getModuleHooks('leafChanged')) hook();
   activeLeaf.value = leaf;
   currentPathIds.value = pathIds;
+  // L'état de liste reflété dans l'URL est celui du nouvel écran, jamais celui du précédent : seule
+  // une GenericList le réémet (@list-state-change), et un écran sans liste (tableau de bord, grille)
+  // gardait sinon le filtre de la liste quittée (`/dashboard?domain=…`). État à restaurer depuis
+  // l'URL pas encore appliqué (lien profond, retour navigateur) : on part de lui ; sinon des défauts.
+  const pending = urlListStateScreen === null ? urlListState.value : undefined;
+  liveListState.value = {
+    domain: pending?.domain ?? [],
+    groupBy: pending?.groupBy ?? [],
+    sort: pending?.sort ?? null,
+    perPage: pending?.perPage ?? 30,
+    page: pending?.page ?? 1,
+  };
 
   // Feuille d'une page de module (ex. : la grille d'emploi du temps) ou écran générique : décidé
   // par le panneau affiché, jamais par l'id de la feuille ou de sa rubrique.
@@ -422,7 +453,9 @@ const actionWizardModel = ref<any>(null);
 const actionWizardNonce = ref(0);
 
 
-async function onTriggerAction(action: { resourceKey: string; actionId: string }) {
+// `context` (action `bulk_wizard` d'une liste, architecture.md § 15.AK) : versé par-dessus
+// l'enregistrement de l'assistant, donc dans son brouillon (`active_ids`, lu par `rpcParams`).
+async function onTriggerAction(action: TriggerActionRequest) {
   try {
     // loadFkOptionsForModel : contrairement aux autres points d'entrée d'un GenericForm (onglet,
     // panneau détail — voir les appels équivalents plus bas dans ce fichier), une action de menu
@@ -440,7 +473,7 @@ async function onTriggerAction(action: { resourceKey: string; actionId: string }
       console.error(`Aucun enregistrement pour la ressource singleton ${action.resourceKey}`);
       return;
     }
-    actionWizardModel.value = { ...record };
+    actionWizardModel.value = { ...record, ...(action.context || {}) };
     actionWizardResourceKey.value = action.resourceKey;
     actionWizardActionId.value = action.actionId;
     // Force le remontage de l'instance headless à chaque déclenchement (même resourceKey/actionId
@@ -520,13 +553,16 @@ const genericListQuery = useQuery({
 watch(() => genericListQuery.data.value, (val) => {
   genericItems.value = val?.items || [];
 }, { flush: 'sync' });
-// isLoading (pas isFetching) : vrai seulement tant qu'aucune donnée n'est encore en cache pour
-// cette clé — un rafraîchissement en arrière-plan (données déjà affichées, requête déjà en cache)
-// ne doit pas faire disparaître la liste sous un spinner, seulement le tout premier chargement
-// d'une ressource jamais visitée.
-watch(() => genericListQuery.isLoading.value, (val) => {
+// Spinner tant qu'aucune donnée n'est en cache pour cette clé (`isPending`, pas `isFetching`) : un
+// rafraîchissement en arrière-plan (données déjà affichées) ne doit pas faire disparaître la liste,
+// seulement le tout premier chargement d'une ressource jamais visitée.
+// Pas `isLoading` (= isPending ET isFetching) : la requête n'est activée qu'avec l'onglet admin et
+// ne démarre qu'au tick suivant. Entre les deux, isLoading valait faux, si bien que GenericList était
+// montée une première fois, vide, puis démontée sous le spinner et remontée à l'arrivée des données :
+// deux montages (actions et filtres de la liste chargés deux fois) pour un seul affichage.
+watch(() => activeTab.value === 'admin' && genericListQuery.isPending.value, (val) => {
   genericLoading.value = val;
-});
+}, { immediate: true });
 
 const schoolsList = ref<any[]>([]);
 const periodTypesList = ref<any[]>([]);
@@ -543,6 +579,14 @@ const impactedSessions = ref<any[]>([]);
 // simple — voir onDeleteGeneric) : un seul point d'exécution, deux présentations visuelles.
 const pendingDeleteCallback = ref<(() => Promise<void>) | null>(null);
 const showDeleteConfirmModal = ref(false);
+// Suppression demandée par un module (AppHost.deleteRecords) : la promesse rendue au module se
+// résout à la fin du parcours de confirmation — vrai si la suppression a eu lieu.
+let pendingDeleteResolve: ((deleted: boolean) => void) | null = null;
+function settlePendingDelete(deleted: boolean) {
+  const resolve = pendingDeleteResolve;
+  pendingDeleteResolve = null;
+  resolve?.(deleted);
+}
 const deleteConfirmMessage = ref('');
 
 // Notifications — état déplacé dans stores/notifications.ts (voir plus haut) pour qu'un composant
@@ -629,6 +673,27 @@ const fkOptionsCache = ref<Record<string, { items: Array<{ value: any; label: st
 
 provide('fkOptionsCache', fkOptionsCache);
 
+// Filtre d'une liste multiple (architecture.md § 15.AO) : champs d'une autre ressource, pour le
+// sous-filtre « correspond à » (`any`) et son évaluation, et chargement unique des options de ses
+// relations (les listes déroulantes du sous-filtre). Fonctions hissées, définies plus bas.
+provide('resolveResourceFields', (resource: string) => getFormFieldsConfig(resource));
+const ensuredFilterResources = new Set<string>();
+provide('ensureResourceOptions', (resource: string) => {
+  if (ensuredFilterResources.has(resource) || !openApiSpec.value) return;
+  ensuredFilterResources.add(resource);
+  const schemas = openApiSpec.value.components?.schemas || {};
+  // Relations saisissables (schéma de création) et auteurs de création et de modification, champs
+  // d'audit du seul schéma de lecture (« Créé par » : la liste des utilisateurs).
+  const props = [
+    ...Object.values<any>(schemas[`${resource}_CreatePayload`]?.properties || {}),
+    ...AUDIT_FIELD_KEYS.map(key => schemas[`${resource}_ReadPayload`]?.properties?.[key]).filter(Boolean),
+  ];
+  for (const prop of props) {
+    const target = prop.resource || (prop.anyOf || []).find((o: any) => o.resource)?.resource;
+    if (target && !fkOptionsCache.value[target]) void refreshFkOptionsForResource(target);
+  }
+});
+
 function toFkOptions(items: any[]) {
   return (items || []).map((item: any) => ({
     value: item.id,
@@ -697,6 +762,9 @@ async function invalidateFkCache(resourceName: string) {
 // configuration d'une vue ne produisait rien, en silence.
 // `external_id` : identifiant externe (import et export génériques, architecture.md § 29.H).
 const TECHNICAL_FIELD_KEYS = new Set(['id', 'create_user_id', 'write_user_id', 'create_date', 'write_date', 'external_id']);
+// Champs d'audit (models/base.py::AUDIT_COLUMNS) : toujours dans les champs du modèle — triables,
+// filtrables, regroupables —, jamais affichés d'office (voir getFormFieldsConfig).
+const AUDIT_FIELD_KEYS = ['create_date', 'write_date', 'create_user_id', 'write_user_id'];
 
 // Clés réellement demandées par la configuration d'une vue. Les colonnes sont un objet
 // {clé: config} ; les champs de formulaire, un arbre (groupes, onglets, pages) dont les feuilles
@@ -867,7 +935,37 @@ watch([currentPathIds, selectedParentIds, liveListState], ([pathIds, ids, listSt
 // initiale et ne doit jamais être réécrit ici (voir @initial-list-state-applied côté template).
 function onListStateChange(state: Omit<UrlListState, 'ids'>) {
   liveListState.value = state;
+  // Regroupement par une relation dont les options ne sont pas chargées (« Créé par » : la liste
+  // des utilisateurs n'est chargée qu'à ce moment) : de quoi nommer les groupes.
+  for (const entry of state.groupBy || []) {
+    const field: any = formFieldsConfig.value.find((f: any) => f.key === entry.split(':')[0]);
+    if (field?.resource && !fkOptionsCache.value[field.resource]) refreshFkOptionsForResource(field.resource);
+  }
+  // Restauration déjà appliquée sur cet écran : l'état à restaurer suit la saisie, pour qu'une liste
+  // remontée (voir onInitialListStateApplied) reprenne l'état courant, pas celui de l'URL d'origine.
+  if (urlListStateScreen !== null && urlListState.value) urlListState.value = state;
 }
+
+// Écran (feuille + ressource) sur lequel urlListState a été appliqué ; null tant qu'il ne l'a pas
+// été. L'état n'est PAS vidé dès son application : toute liste remontée sur le même écran (sous le
+// spinner de genericLoading, par exemple) doit le retrouver. Vidé à l'application, il était consommé
+// par une première instance aussitôt démontée, et un lien profond `?domain=…` (ex. « Voir les
+// cours » d'un assistant) n'était pas appliqué — voir aussi genericLoading, qui évite désormais ce
+// double montage au premier chargement. Il est vidé quand on change d'écran : une autre ressource
+// du même panneau repart bien sur un état par défaut.
+let urlListStateScreen: string | null = null;
+function currentScreenKey(): string {
+  return `${activeLeaf.value?.id ?? ''}|${activeAdminModel.value ?? ''}`;
+}
+function onInitialListStateApplied() {
+  urlListStateScreen = currentScreenKey();
+}
+watch([() => activeLeaf.value?.id, () => activeAdminModel.value], () => {
+  if (urlListStateScreen !== null && currentScreenKey() !== urlListStateScreen) {
+    urlListState.value = undefined;
+    urlListStateScreen = null;
+  }
+});
 
 async function onAddGeneric() {
   // Une fiche modifiée est affichée : la quitter pour une création se confirme (§ 15.AI).
@@ -1181,6 +1279,14 @@ async function onUpdateGenericInline(item: any) {
   }
 }
 
+// Panneau détail : même chemin que la liste principale (annulation d'une ligne provisoire,
+// confirmation, impacts annoncés par les modules), sur la ressource du panneau détail.
+async function onDeleteDetailGeneric(item: any) {
+  const detailPanel = getDetailPanel();
+  if (!detailPanel?.resourceKey) return;
+  await deleteRecords([item], { resource: detailPanel.resourceKey, list: detailListItems, isMain: false });
+}
+
 async function onDeleteGeneric(item: any) {
   await deleteRecords([item]);
 }
@@ -1198,8 +1304,17 @@ function recordLabel(item: any): string {
 // Un seul chemin pour supprimer un ou plusieurs enregistrements de la ressource affichée :
 // confirmation (avec l'impact annoncé par les modules, cumulé sur tous les enregistrements), puis
 // suppression — DELETE /{id} pour un seul, une requête unique tout-ou-rien pour plusieurs.
-async function deleteRecords(items: any[]) {
-  const resource = activeAdminModel.value;
+// Liste visée par une suppression : la liste principale (ressource affichée, fiche associée), ou
+// celle du panneau détail (`isMain` faux : ni la fiche ni la liste principale ne sont touchées).
+interface DeleteTarget { resource: string; list: Ref<any[]>; isMain: boolean }
+
+async function deleteRecords(items: any[], target: DeleteTarget = { resource: activeAdminModel.value, list: genericItems, isMain: true }) {
+  // Lignes pas encore enregistrées (id provisoire « new_… », saisie directe) : leur ajout est
+  // annulé — retirées de la page, sans confirmation ni appel au serveur. Sans ce tri, la corbeille
+  // (devenue « Annuler l'ajout », GenericListRow.vue) d'une telle ligne ne faisait rien.
+  const drafts = new Set(items.filter(isDraftRecord).map(item => item.id));
+  if (drafts.size) target.list.value = target.list.value.filter(item => !drafts.has(item.id));
+  const resource = target.resource;
   const ids: number[] = items.map(item => item.id).filter((id: any) => typeof id === 'number');
   if (!ids.length) return;
   const many = ids.length > 1;
@@ -1220,8 +1335,21 @@ async function deleteRecords(items: any[]) {
     if (many) await api.deleteGenericItems(resource, ids);
     else await api.deleteGenericItem(resource, ids[0]);
     // La saisie en cours portait sur un enregistrement supprimé : plus rien à enregistrer (sans
-    // quoi la sélection qui change ensuite dans la liste demanderait confirmation).
-    discardUnsavedChanges();
+    // quoi la sélection qui change ensuite dans la liste demanderait confirmation). Pas pour le
+    // panneau détail : la fiche ouverte est celle de la liste principale.
+    if (target.isMain) discardUnsavedChanges();
+  };
+  // Après la suppression : la liste principale et sa fiche se rechargent ; le panneau détail retire
+  // simplement les lignes supprimées (le maître et sa sélection restent tels quels).
+  const refreshAfterDelete = async () => {
+    if (target.isMain) {
+      showFormModal.value = false;
+      formModel.value = {};
+      await loadGenericItems();
+    } else {
+      const deleted = new Set<any>(ids);
+      target.list.value = target.list.value.filter(item => !deleted.has(item.id));
+    }
   };
 
   if (impacts.length) {
@@ -1249,9 +1377,7 @@ async function deleteRecords(items: any[]) {
       showNotification('success', many
         ? $gettext('%{count} éléments supprimés et séances dépositionnées avec succès !', { count: ids.length })
         : $gettext('Ressource supprimée et séances dépositionnées avec succès !'));
-      showFormModal.value = false;
-      formModel.value = {};
-      await loadGenericItems();
+      await refreshAfterDelete();
       await reloadModuleData();
     };
     return;
@@ -1269,14 +1395,62 @@ async function deleteRecords(items: any[]) {
     showNotification('success', many
       ? $gettext('%{count} éléments supprimés avec succès !', { count: ids.length })
       : $gettext('Ressource supprimée avec succès !'));
-    showFormModal.value = false;
-    formModel.value = {};
-    loadGenericItems();
+    refreshAfterDelete();
     window.dispatchEvent(new CustomEvent('resource:mutated', {
       detail: { resource_name: resource }
     }));
   };
   showDeleteConfirmModal.value = true;
+}
+
+// Duplication (voir architecture.md § 15.AM). « Dupliquer » n'est proposé que si le modèle le
+// permet (schéma : `copyable: false` pour un modèle non duplicable) et que l'utilisateur a le droit
+// de création sur la ressource (`panel.access.create`, posé par /api/ui/tree). Simple affichage :
+// le serveur revérifie tout à l'appel.
+function isDuplicable(resource: string | undefined, panel?: any): boolean {
+  if (!resource) return false;
+  if (panel?.access && panel.access.create === false) return false;
+  return openApiSpec.value?.components?.schemas?.[`${resource}_CreatePayload`]?.copyable !== false;
+}
+
+// Fiche en panneau : seulement quand elle montre un enregistrement de la ressource affichée — pas
+// une fiche liée (`relationName`, ex. les vœux d'un enseignant), que duplicateRecords ne vise pas.
+function isFormPanelDuplicable(panel: any): boolean {
+  if (panel?.relationName) return false;
+  if (panel?.resourceKey && panel.resourceKey !== activeAdminModel.value) return false;
+  return isDuplicable(activeAdminModel.value, panel);
+}
+
+// Panneau liste de la feuille affichée : ses droits valent pour la popin de repli de la même ressource.
+const activeListPanel = computed(() => activeLeaf.value?.panels?.find((p: any) => p.component === 'GenericList'));
+
+// Un seul chemin pour dupliquer un ou plusieurs enregistrements de la ressource affichée (menu
+// « Actions » de la liste ou de la fiche) : une seule requête, tout ou rien, puis sélection des
+// copies — une copie s'ouvre dans la fiche, plusieurs passent en édition groupée.
+async function duplicateRecords(items: any[]) {
+  const resource = activeAdminModel.value;
+  const ids: number[] = items.map(item => item.id).filter((id: any) => typeof id === 'number');
+  if (!ids.length) return;
+  // On duplique ce qui est enregistré : une saisie en cours se décide d'abord (§ 15.AI).
+  if (!(await confirmLeave())) return;
+  try {
+    const copies = await api.copyGenericItems(resource, ids);
+    showNotification('success', copies.length > 1
+      ? $gettext('%{count} éléments dupliqués.', { count: copies.length })
+      : $gettext('Élément dupliqué.'));
+    showFormModal.value = false;
+    await loadGenericItems();
+    window.dispatchEvent(new CustomEvent('resource:mutated', { detail: { resource_name: resource } }));
+    if (isInlineMode.value) {
+      // GenericList applique cette sélection (voir son watch sur initialSelectedIds), puis
+      // `selection-change` charge la fiche par le chemin ordinaire.
+      urlSelectedIds.value = copies.map(copy => copy.id);
+    } else if (copies.length === 1) {
+      onEditGeneric(copies[0]);
+    }
+  } catch (err: any) {
+    showNotification('error', err.message || $gettext('Impossible de dupliquer.'));
+  }
 }
 
 // Partagé par ImpactConfirmDialog ET ConfirmModal (voir onDeleteGeneric ci-dessus) : les deux ne
@@ -1285,15 +1459,25 @@ async function deleteRecords(items: any[]) {
 async function onConfirmPendingDelete() {
   showImpactModal.value = false;
   showDeleteConfirmModal.value = false;
+  let deleted = false;
   if (pendingDeleteCallback.value) {
     try {
       await pendingDeleteCallback.value();
+      deleted = true;
     } catch (err: any) {
       showNotification('error', err.message || $gettext('Échec de l\'opération de suppression.'));
     } finally {
       pendingDeleteCallback.value = null;
     }
   }
+  settlePendingDelete(deleted);
+}
+
+function onCancelPendingDelete() {
+  showImpactModal.value = false;
+  showDeleteConfirmModal.value = false;
+  pendingDeleteCallback.value = null;
+  settlePendingDelete(false);
 }
 
 // Mesure réelle (canvas) de la largeur d'un texte, plutôt qu'une estimation par nombre de
@@ -1425,6 +1609,13 @@ function getDetailPanel() {
   return activeLeaf.value?.panels?.find((p: any) => p.component === 'GenericList' && p.role === 'detail');
 }
 
+// Panneau détail sans champ de filtre (ni `filterFromMasterField` ni `filterByField`) : liste
+// annexe qui montre TOUTE sa ressource, quelle que soit la sélection de la liste principale — ex.
+// les temps de trajet sous la liste des sites (architecture.md § 15.E, « Liste annexe »).
+function isUnfilteredDetail(panel: any): boolean {
+  return !!panel && !panel.listConfig?.filterFromMasterField && !panel.listConfig?.filterByField;
+}
+
 const detailColumnsConfig = computed(() => {
   const detailPanel = getDetailPanel();
   if (!detailPanel) return [];
@@ -1435,6 +1626,20 @@ async function loadDetailListItems() {
   const detailPanel = getDetailPanel();
   if (!detailPanel) {
     detailListItems.value = [];
+    return;
+  }
+  if (isUnfilteredDetail(detailPanel)) {
+    // Spinner au premier chargement seulement : recharger après une modification de la liste
+    // principale (suppression en cascade…) ne fait pas clignoter la liste annexe.
+    detailListLoading.value = detailListItems.value.length === 0;
+    try {
+      detailListItems.value = (await api.fetchAllGenericItems(detailPanel.resourceKey)).items;
+    } catch (err: any) {
+      showNotification('error', err.message || $gettext('Erreur lors du chargement de la liste détaillée'));
+      detailListItems.value = [];
+    } finally {
+      detailListLoading.value = false;
+    }
     return;
   }
   if (selectedParentIds.value.length !== 1) {
@@ -1472,7 +1677,12 @@ async function loadDetailListItems() {
   }
 }
 
-watch([selectedParentIds, genericItems, activeLeaf], loadDetailListItems);
+watch(activeLeaf, () => { detailListItems.value = []; });
+watch([genericItems, activeLeaf], loadDetailListItems);
+// La sélection ne filtre pas une liste annexe : inutile de la recharger.
+watch(selectedParentIds, () => {
+  if (!isUnfilteredDetail(getDetailPanel())) loadDetailListItems();
+});
 
 watch(activeLeaf, () => {
   const detailPanel = getDetailPanel();
@@ -1489,7 +1699,7 @@ watch(activeLeaf, () => {
 // première édition inline (voir onUpdateDetailGenericInline).
 async function onAddDetailGeneric() {
   const detailPanel = getDetailPanel();
-  if (!detailPanel || selectedParentIds.value.length !== 1) return;
+  if (!detailPanel || (!isUnfilteredDetail(detailPanel) && selectedParentIds.value.length !== 1)) return;
 
   const masterPanel = activeLeaf.value?.panels?.find((p: any) => p.component === 'GenericList' && p.role !== 'detail');
   const masterItem = genericItems.value.find(x => x.id === selectedParentIds.value[0]);
@@ -1633,7 +1843,9 @@ function getFormFieldsConfig(resourceKey?: string, panel?: any) {
           }
           options = fkOptions(resourceName);
         }
-        else if (options) { fieldType = 'select'; }
+        // Options fixes : liste déroulante simple, sauf choix multiple déclaré (ui_type = 'multiselect',
+        // ex. les jours d'un service de demi-pension), qui garde son widget à cases à cocher.
+        else if (options && fieldType !== 'multiselect') { fieldType = 'select'; }
         
         dynamicFields.push({
           key: key,
@@ -1672,47 +1884,39 @@ function getFormFieldsConfig(resourceKey?: string, panel?: any) {
           help: prop.help,
           widget: prop.widget,
           widgetParams: prop.widgetParams,
-          // false uniquement si déclaré explicitement (info={"sortable": False} côté backend) —
-          // même convention que nullable ci-dessus, triable par défaut.
+          // Unité d'un nombre (GenericForm, `unitLabel` / `unitFactor`) et groupe de la fiche
+          // générée par SingleRecordForm (`formGroup`, ex. rubrique de la page de réglages).
+          unitLabel: prop.unitLabel,
+          unitFactor: prop.unitFactor,
+          formGroup: prop.formGroup,
+          // Texte long (colonne `Text`, generic.py) : zone sur plusieurs lignes, en fiche
+          // (GenericForm) comme en cellule de liste (InlineTextArea).
+          multiline: prop.multiline === true,
+          // Capacités publiées par le modèle pour chaque champ, comme `fields_get` d'Odoo
+          // (generic.py::_publish_capabilities) : triable, filtrable, regroupable.
           sortable: prop.sortable !== false,
-          // Même principe pour la zone de saisie de la ligne de filtrage (info={"filterable": False}).
           filterable: prop.filterable !== false,
+          groupable: prop.groupable !== false,
           // Pour un champ "type": "duration" dont 0 minute est une valeur valide ("modalité non
           // utilisée", voir Service/MefService.weekly_duration_*_minutes) — insère l'option
           // "Aucune" dans la liste déroulante (voir DurationInput.vue::getDurationOptions).
           durationIncludeZero: prop.durationIncludeZero === true
         });
       }
-      // Champs techniques explicitement demandés (voir TECHNICAL_FIELD_KEYS) : lus dans le schéma
-      // de LECTURE, le seul qui les porte — l'API n'accepte de les recevoir ni en création ni en
-      // mise à jour (voir generic.py::make_pydantic_model), et ils sont donc absents du schéma
-      // utilisé ci-dessus. Toujours en lecture seule : ce sont des traces, pas des saisies.
+      // Champs techniques (voir TECHNICAL_FIELD_KEYS) : lus dans le schéma de LECTURE, le seul qui
+      // les porte — l'API n'accepte de les recevoir ni en création ni en mise à jour (voir
+      // generic.py::make_pydantic_model), et ils sont donc absents du schéma utilisé ci-dessus.
+      // Toujours en lecture seule : ce sont des traces, pas des saisies. Les champs d'audit sont
+      // des champs du modèle comme les autres (triables, filtrables, regroupables : leurs
+      // capacités publiées) ; `technical` les retire seulement de la fiche générée sans mise en
+      // page (GenericForm.vue) — les colonnes, elles, ne les montrent que demandés
+      // (buildColumnsConfig). `id` et `external_id` n'y entrent que nommés par la vue.
       const readSchema = openApiSpec.value.components.schemas[`${model}_ReadPayload`];
-      requestedKeys.forEach(key => {
+      [...AUDIT_FIELD_KEYS, ...requestedKeys].forEach(key => {
         if (!TECHNICAL_FIELD_KEYS.has(key)) return;
         if (dynamicFields.some((f: any) => f.key === key)) return;
-        const prop = readSchema?.properties?.[key];
-        if (!prop) return;
-        const isDate = prop.format === 'date-time'
-          || (prop.anyOf || []).some((o: any) => o.format === 'date-time');
-        const technicalResource = prop.resource || (prop.anyOf || []).find((o: any) => o.resource)?.resource;
-        dynamicFields.push({
-          key,
-          label: prop.title || key,
-          // Une date-heure s'affiche telle quelle (type 'text') : c'est déjà la convention des
-          // autres horodatages du produit (ex. last_login_at) — aucun widget « datetime » n'existe,
-          // et en inventer un pour un champ en lecture seule serait disproportionné.
-          // Une clé étrangère est un 'select' alimenté par fkOptions(), exactement comme n'importe
-          // quelle autre relation de la boucle ci-dessus : sans ses options, le widget afficherait
-          // « Aucun » alors que la valeur existe.
-          type: technicalResource ? 'select' : (isDate ? 'text' : 'number'),
-          resource: technicalResource,
-          options: technicalResource ? fkOptions(technicalResource) : undefined,
-          readOnly: true,
-          nullable: true,
-          sortable: true,
-          filterable: true,
-        });
+        const field = technicalFieldDef(readSchema, key);
+        if (field) dynamicFields.push(field);
       });
       return dynamicFields;
     }
@@ -1726,6 +1930,37 @@ const formFieldsConfig = computed(() => {
   // Tous les panneaux de l'onglet : la liste et le formulaire partagent ces métadonnées de champ.
   return getFormFieldsConfig(undefined, activeLeaf.value?.panels);
 });
+
+// Description d'un champ technique (voir TECHNICAL_FIELD_KEYS), lue dans le schéma de LECTURE.
+function technicalFieldDef(readSchema: any, key: string): any | null {
+  const prop = readSchema?.properties?.[key];
+  if (!prop) return null;
+  const isDate = prop.format === 'date-time'
+    || (prop.anyOf || []).some((o: any) => o.format === 'date-time');
+  const technicalResource = prop.resource || (prop.anyOf || []).find((o: any) => o.resource)?.resource;
+  return {
+    key,
+    label: prop.title || key,
+    // Une date-heure s'affiche telle quelle (type 'text') : c'est déjà la convention des
+    // autres horodatages du produit (ex. last_login_at) — aucun widget « datetime » n'existe,
+    // et en inventer un pour un champ en lecture seule serait disproportionné. `dateTime` la
+    // signale au regroupement, qui la découpe par jour, semaine, mois… (GenericList.vue).
+    // Une clé étrangère est un 'select' alimenté par fkOptions(), exactement comme n'importe
+    // quelle autre relation de getFormFieldsConfig : sans ses options, le widget afficherait
+    // « Aucun » alors que la valeur existe.
+    type: technicalResource ? 'select' : (isDate ? 'text' : 'number'),
+    dateTime: isDate,
+    technical: true,
+    resource: technicalResource,
+    options: technicalResource ? fkOptions(technicalResource) : undefined,
+    readOnly: true,
+    nullable: true,
+    sortable: prop.sortable !== false,
+    filterable: prop.filterable !== false,
+    groupable: prop.groupable !== false,
+  };
+}
+
 
 // Déclenché par GenericForm.vue (voir wizard-success) quand l'assistant soumis vient de lancer un
 // traitement asynchrone en arrière-plan (voir startsBackgroundJob dans GenericWizard.vue) — générique :
@@ -1892,7 +2127,8 @@ async function saveRecordDialog(dialog: RecordDialog, value: Record<string, any>
 setAppHost({
   loading,
   reloadData: () => { reloadModuleData(); },
-  notify: (type, message) => showNotification(type, message),
+  notify: (type, message, options) => notificationStore.showNotification(type, message, options),
+  dismissNotification: (id) => notificationStore.removeNotification(id),
   queryClient,
   invalidateResource: (resourceName) => invalidateFkCache(resourceName),
   schools: schoolsList,
@@ -1916,6 +2152,22 @@ setAppHost({
     document.documentElement.style.setProperty('--module-side-panel-width', `${Math.max(0, Math.round(px))}px`);
   },
   openRecordForm,
+  triggerAction: onTriggerAction,
+  // Même parcours que la corbeille d'une liste (deleteRecords), sur une liste à part : ni la liste
+  // ni la fiche affichées ne sont touchées. Une demande encore ouverte est abandonnée.
+  deleteRecords: (resource, items) => new Promise<boolean>((resolve) => {
+    settlePendingDelete(false);
+    pendingDeleteResolve = resolve;
+    deleteRecords(items, { resource, list: ref<any[]>([...items]), isMain: false })
+      .then(() => {
+        // Rien à confirmer (aucun identifiant enregistré) : la promesse ne resterait jamais tranchée.
+        if (!showImpactModal.value && !showDeleteConfirmModal.value) settlePendingDelete(false);
+      })
+      .catch((err: any) => {
+        showNotification('error', err?.message || $gettext('Échec de l\'opération de suppression.'));
+        settlePendingDelete(false);
+      });
+  }),
 });
 
 // Modules chargés par le serveur (/api/ui/modules, voir core/modules/) : leurs composants graphiques sont
@@ -2027,6 +2279,7 @@ function restoreFromLocation() {
   const restored = readInitialUrlListState();
   urlSelectedIds.value = restored.ids;
   urlListState.value = { domain: restored.domain, groupBy: restored.groupBy, sort: restored.sort, perPage: restored.perPage, page: restored.page };
+  urlListStateScreen = null;
   awaitingSelectionRestore = urlSelectedIds.value.length > 0;
 }
 </script>

@@ -3,10 +3,12 @@
     :data-course-id="course.id"
     :data-placed="isPlaced ? 'true' : 'false'"
     class="placed-course"
-    :class="{ 'is-pinned-card': course.is_pinned, 'is-selected-card': isSelected, 'is-sidebar': !isPlaced }"
+    ref="cardRef"
+    :class="{ 'is-pinned-card': course.is_pinned, 'is-selected-card': isSelected, 'is-sidebar': !isPlaced, 'is-resizing': resize !== null }"
     :style="{
       backgroundColor: resolvedColor || 'var(--color-surface)',
-      height: height || 'auto',
+      height: previewHeight || height || 'auto',
+      top: previewTop,
       bottom: isPlaced ? 'auto' : undefined,
       zIndex: isPlaced ? 10 : undefined,
       position: isPlaced ? 'absolute' : 'relative',
@@ -51,21 +53,34 @@
           <span v-if="divisionsText" class="text-truncate">👥 {{ divisionsText }}</span>
           <span v-if="classroomsText" class="text-truncate">📍 {{ classroomsText }}</span>
         </div>
+        <div v-if="siteLabel" class="text-truncate placed-site">🏢 {{ siteLabel }}</div>
       </div>
 
+      <span v-if="partial" class="partial-badge" :title="$gettext('Cours suivi en partie : l\'élève est détaché sur le reste')">{{ $gettext('partiel') }}</span>
       <div v-if="course.week_type === 'A' || course.week_type === 'B'" class="week-indicator" :class="'week-' + course.week_type">
         {{ course.week_type }}
       </div>
     </div>
+
+    <!-- Durée à la souris (archive/proposition_visualiseur_evolutions.md § 8) : tirer le bord haut
+         (début) ou bas (fin), au pas de la grille. Les poignées n'apparaissent qu'au survol, sur
+         un cours redimensionnable (placé, non verrouillé, simple, souris). -->
+    <template v-if="resizable">
+      <span class="resize-handle is-top" :title="$gettext('Tirer pour changer le début')" @mousedown.stop.prevent="startResize('top', $event)" @click.stop></span>
+      <span class="resize-handle is-bottom" :title="$gettext('Tirer pour changer la fin')" @mousedown.stop.prevent="startResize('bottom', $event)" @click.stop></span>
+    </template>
+    <span v-if="resize && resizeLabel" class="resize-label">{{ resizeLabel }}</span>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, ref } from 'vue';
 import BaseIcon from '../../../components/BaseIcon.vue';
 import { Course } from '../../../types';
 import { $gettext } from '../../../i18n';
-import { formatDuration } from '../../../utils/format';
+import { formatDuration, formatTime } from '../../../utils/format';
+import { useDataStore } from '../../../stores/data';
+import { useGridStore } from '../../../stores/grid';
 
 const props = defineProps<{
   course: Course;
@@ -78,15 +93,78 @@ const props = defineProps<{
   classroomsText?: string;
   overlapIndex?: number;
   overlapCount?: number;
+  // Durée à la souris : poignées actives, pas de la grille et heure de début (pour l'étiquette).
+  resizable?: boolean;
+  stepMinutes?: number;
+  startMinutes?: number;
+  // Morceau d'un cours partiellement remplacé, dans la vue d'un élève (mention « partiel »).
+  partial?: boolean;
 }>();
 
-defineEmits<{
+const emit = defineEmits<{
   (e: 'dragstart', event: DragEvent, id: number): void;
   (e: 'dragend'): void;
   (e: 'click', id: number, event: MouseEvent): void;
   (e: 'togglePin', id: number): void;
   (e: 'unassign', id: number): void;
+  (e: 'resize', id: number, edge: 'top' | 'bottom', deltaMinutes: number): void;
 }>();
+
+// --- Durée à la souris. Le déplacement est arrondi au pas de la grille ; un pas mesure la hauteur
+// de la carte divisée par son nombre de pas. La carte se redessine pendant le geste ; au
+// relâchement, la grille décide (conflit : fenêtre « Ce créneau est occupé »).
+const cardRef = ref<HTMLElement | null>(null);
+const resize = ref<{ edge: 'top' | 'bottom'; originY: number; pxPerStep: number; steps: number; delta: number } | null>(null);
+const courseSteps = computed(() => Math.max(1, Math.round((props.course.duration_minutes || 0) / (props.stepMinutes || 60))));
+
+function startResize(edge: 'top' | 'bottom', event: MouseEvent) {
+  const el = cardRef.value;
+  if (!el || !props.stepMinutes) return;
+  resize.value = { edge, originY: event.clientY, pxPerStep: el.offsetHeight / courseSteps.value, steps: courseSteps.value, delta: 0 };
+  document.addEventListener('mousemove', onResizeMove);
+  document.addEventListener('mouseup', onResizeEnd, { once: true });
+}
+
+function onResizeMove(event: MouseEvent) {
+  const r = resize.value;
+  if (!r || r.pxPerStep <= 0) return;
+  let delta = Math.round((event.clientY - r.originY) / r.pxPerStep);
+  // Au moins un pas de durée.
+  if (r.edge === 'bottom') delta = Math.max(delta, 1 - r.steps);
+  else delta = Math.min(delta, r.steps - 1);
+  r.delta = delta;
+}
+
+function onResizeEnd() {
+  document.removeEventListener('mousemove', onResizeMove);
+  const r = resize.value;
+  resize.value = null;
+  if (r && r.delta !== 0) emit('resize', props.course.id, r.edge, r.delta * (props.stepMinutes || 0));
+}
+
+onBeforeUnmount(() => document.removeEventListener('mousemove', onResizeMove));
+
+const previewHeight = computed(() => {
+  const r = resize.value;
+  if (!r || r.delta === 0) return undefined;
+  const px = (r.edge === 'bottom' ? r.delta : -r.delta) * r.pxPerStep;
+  return `calc(${props.height || 'auto'} + ${px}px)`;
+});
+const previewTop = computed(() => {
+  const r = resize.value;
+  return r && r.edge === 'top' && r.delta !== 0 ? `calc(4px + ${r.delta * r.pxPerStep}px)` : undefined;
+});
+const resizeLabel = computed(() => {
+  const r = resize.value;
+  if (!r || props.startMinutes === undefined || !props.stepMinutes) return '';
+  const step = props.stepMinutes;
+  const start = props.startMinutes + (r.edge === 'top' ? r.delta * step : 0);
+  const duration = (props.course.duration_minutes || 0) + (r.edge === 'top' ? -r.delta : r.delta) * step;
+  const change = duration - (props.course.duration_minutes || 0);
+  const sign = change > 0 ? '+' : change < 0 ? '−' : '';
+  const changeLabel = change ? ` (${sign}${formatDuration(Math.abs(change))})` : '';
+  return `${formatTime(start, { padHour: false })} – ${formatTime(start + duration, { padHour: false })} · ${formatDuration(duration)}${changeLabel}`;
+});
 
 const formattedDuration = computed(() => {
   return formatDuration(props.course.duration_minutes || 0, { showZeroMinutes: true });
@@ -98,11 +176,45 @@ const formattedDuration = computed(() => {
 // repris tels quels des usages existants avant cette conversion (Sidebar.vue/TimetableGrid.vue
 // pour la couleur, CoursePopin.vue pour le libellé).
 const resolvedSubject = computed(() => props.subjects?.find((s: any) => s.id === props.course.subject_id));
-const resolvedColor = computed(() => resolvedSubject.value?.color || '#cbd5e1');
+
+// Sites distants (spec.md BR-007, lot 5) : réglages de la grille « Couleur des cours » et « Afficher
+// le site sur les cours », actifs seulement s'il existe au moins deux sites. Le site d'un cours est
+// celui de ses salles (dataStore.courseSiteId) ; sans site connu ou sans couleur de site, gris neutre.
+const dataStore = useDataStore();
+const gridStore = useGridStore();
+const severalSites = computed(() => dataStore.sites.length >= 2);
+const courseSite = computed(() => {
+  const siteId = dataStore.courseSiteId(props.course.id);
+  return siteId !== null ? dataStore.siteMap[siteId] : undefined;
+});
+const NEUTRAL_COLOR = '#cbd5e1';
+const resolvedColor = computed(() => {
+  if (severalSites.value && gridStore.courseColorMode === 'site') return courseSite.value?.color || NEUTRAL_COLOR;
+  return resolvedSubject.value?.color || NEUTRAL_COLOR;
+});
+const siteLabel = computed(() => (severalSites.value && gridStore.showSiteOnCards ? courseSite.value?.name || '' : ''));
 const resolvedSubjectLabel = computed(() => resolvedSubject.value?.short_name || $gettext('Aucune Matière'));
 </script>
 
 <style scoped>
+.resize-handle {
+  position: absolute; left: 25%; right: 25%; height: 7px; z-index: 3;
+  cursor: ns-resize; opacity: 0; transition: opacity var(--transition-fast);
+}
+.resize-handle::after {
+  content: ''; position: absolute; left: 30%; right: 30%; top: 2px; height: 3px; border-radius: 2px;
+  background: rgba(15, 23, 42, 0.45);
+}
+.resize-handle.is-top { top: 0; }
+.resize-handle.is-bottom { bottom: 0; }
+.placed-course:hover .resize-handle, .placed-course.is-resizing .resize-handle { opacity: 1; }
+.placed-course.is-resizing { z-index: 30 !important; box-shadow: var(--shadow-lg); outline: 2px dashed var(--color-accent); }
+.resize-label {
+  position: absolute; left: 50%; top: 100%; transform: translate(-50%, 6px); z-index: 40;
+  background: var(--color-text); color: var(--color-surface); border-radius: var(--radius-control);
+  padding: 3px 7px; font-size: 11px; font-weight: 600; white-space: nowrap; pointer-events: none;
+}
+
 .placed-course {
   position: absolute;
   top: 4px;
@@ -224,6 +336,16 @@ const resolvedSubjectLabel = computed(() => resolvedSubject.value?.short_name ||
   font-family: monospace;
 }
 
+.partial-badge {
+  flex: none;
+  font-size: 10px;
+  font-weight: 600;
+  font-style: italic;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.7);
+  color: #334155;
+}
 .week-indicator {
   font-size: 11px;
   font-weight: 800;

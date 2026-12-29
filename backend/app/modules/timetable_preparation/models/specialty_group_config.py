@@ -13,6 +13,8 @@ class SpecialtyGroupConfig(Base):
     Même frontière que RefGrade.specialty_choice_limit/Service._reduced_pool_services.
     """
     __tablename__ = "specialty_group_configs"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : un seul seuil par couple spécialité/niveau.
+    __copyable__ = False
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     subject_id: Mapped[int] = mapped_column(Integer, ForeignKey("subjects.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Spécialité")})

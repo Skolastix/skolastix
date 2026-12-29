@@ -2105,15 +2105,14 @@ def test_calculate_heatmap_java_propagates_errors_instead_of_swallowing_them(db_
     assert "traceback" in result
 
 
-def test_solver_force_pins_unplaced_foreign_school_course(db_session: Session):
+def test_solver_leaves_out_unplaced_foreign_school_course(db_session: Session):
     """
-    Le forçage multi-établissement pince désormais TOUS les cours d'une autre école,
-    y compris non placés (exclusion structurelle de CH/LS, pour éviter de gaspiller du temps de
-    recherche sur des cours jamais réécrits en base) — voir _build_course_placement_problem. Un
-    cours non placé étant potentiellement encore en Q (rien ne l'interdit pour un cours étranger :
-    la règle Course.validate_pinned_requires_timeslot ne s'applique qu'à SA PROPRE école, pas au
-    forçage du solveur), week_type doit recevoir une valeur légale (A ou B, membre de son propre
-    range) plutôt que None pour rester épinglable sans planter.
+    Périmètre multi-établissement (PlacementScope, course_placement_common.py) : un cours d'une
+    autre école NON placé est laissé hors du problème. Il était auparavant épinglé « à vide »
+    (avec une semaine A ou B forcée quand il était encore en Q) — mais la contrainte dure des
+    cours non placés, qui ne regarde pas l'épinglage, le comptait alors : aucune solution
+    faisable, calcul jusqu'au plafond. Un cours étranger placé reste, lui, présent et épinglé
+    (voir test_placement_scope.py pour le même périmètre appliqué à une sélection de cours).
     """
     from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import _build_course_placement_problem
 
@@ -2128,11 +2127,8 @@ def test_solver_force_pins_unplaced_foreign_school_course(db_session: Session):
     assert foreign_course.timeslot_id is None  # non placé, comme toute Q (règle existante)
 
     problem = _build_course_placement_problem(db_session, school.id)  # ne doit pas lever d'exception
-    pc_foreign = next(c for c in problem.courses if c.id == foreign_course.id)
 
-    assert pc_foreign.is_pinned is True
-    assert pc_foreign.week_type in ("A", "B")  # jamais None malgré Q en base
-    assert pc_foreign.week_type_range == ["A", "B"]
+    assert foreign_course.id not in {c.id for c in problem.courses}
 
 
 def test_get_solver_factory_is_cached_across_calls(db_session: Session):
@@ -2384,7 +2380,7 @@ def _rust_ts(index, day_of_week, minutes_from_midnight, absolute_end_of_day=1440
     )
 
 
-def _rust_course(id, timeslot_idx, duration_minutes=60, parent_id=None, subject_id=None, period_mask=0, week_type="W", week_type_range=None, teacher_ids=(), non_teaching_staff_ids=(), division_ids=(), all_division_ids=(), leaf_classroom_ids=(), class_part_ids=(), forbid_break_overlap=False, original_timeslot_idx=None, is_pinned=False, pedagogic_weight_total=0.0, is_full_class=False, detached_students=()):
+def _rust_course(id, timeslot_idx, duration_minutes=60, parent_id=None, subject_id=None, period_mask=0, week_type="W", week_type_range=None, teacher_ids=(), non_teaching_staff_ids=(), division_ids=(), all_division_ids=(), leaf_classroom_ids=(), class_part_ids=(), forbid_break_overlap=False, original_timeslot_idx=None, is_pinned=False, pedagogic_weight_total=0.0, is_full_class=False, detached_students=(), move_penalized=False):
     """Construit un objet Course pour `klepsydrix_solver_py.score_course_placement`/
     `solve_course_placement` (voir `_rust_ts` ci-dessus pour pourquoi un `SimpleNamespace` plutôt
     qu'un tuple).
@@ -2408,6 +2404,8 @@ def _rust_course(id, timeslot_idx, duration_minutes=60, parent_id=None, subject_
         forbid_break_overlap=forbid_break_overlap,
         original_timeslot_idx=original_timeslot_idx, is_pinned=is_pinned, timeslot_idx=timeslot_idx,
         pedagogic_weight_total=pedagogic_weight_total,
+        # Gel souple (placement d'une sélection) — même défaut explicite que is_pinned (PyO3, sans défaut).
+        move_penalized=move_penalized,
         # [(student_id, begin_day, end_day)] — même défaut explicite que is_pinned (PyO3, sans défaut).
         detached_students=list(detached_students),
     )
@@ -3176,6 +3174,58 @@ def test_time_efficiency_and_variety_matches_rust_port(db_session: Session):
     assert breakdown_not_adjacent.get("Student group subject variety", (0, 0, 0))[:3] == (0, 0, 0)
 
 
+def test_back_to_back_courses_of_different_durations(db_session: Session):
+    """Deux cours sont bout à bout quand l'un finit quand l'autre commence, quel que soit l'ordre de
+    la paire : le cours créé en premier (1 h à 10 h) suit ici un cours de 1 h 30 à 8 h 30 (bug
+    signalé : allonger le français de la 6A vers 8 h 30 annonçait un « trou » qui n'existait pas).
+    À l'inverse, 8 h 30 – 9 h 30 puis 10 h ne sont pas bout à bout (l'ancienne règle, qui comparait
+    l'écart des débuts à la durée du premier cours de la paire, les comptait). Les deux moteurs."""
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
+    from klepsydrix_solver_py import score_course_placement
+
+    school = db_session.query(School).first()
+    subject = db_session.query(Subject).first()
+    teacher = Teacher.create(db_session, {"code": "T_B2B", "first_name": "Prof", "last_name": "B2B", "school_id": school.id})
+    division = Division.create(db_session, {"code": "DIV_B2B", "name": "Div B2B", "student_count": 25, "color": "#CCCCCC", "school_id": school.id})
+    db_session.commit()
+    ts_830 = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 510})
+    ts_1000 = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 600})
+    later = Course.create(db_session, {
+        "subject_id": subject.id, "school_id": school.id, "duration_minutes": 60,
+        "teacher_ids": [teacher.id], "division_ids": [division.id], "timeslot_id": ts_1000.id, "is_pinned": True,
+    })
+    earlier = Course.create(db_session, {
+        "subject_id": subject.id, "school_id": school.id, "duration_minutes": 90,
+        "teacher_ids": [teacher.id], "division_ids": [division.id], "timeslot_id": ts_830.id, "is_pinned": True,
+    })
+    db_session.commit()
+
+    def rust_breakdown(later_duration: int, earlier_duration: int):
+        _, _, _, breakdown = score_course_placement(
+            [_rust_ts(0, 1, 510), _rust_ts(1, 1, 600)],
+            [
+                _rust_course(later.id, 1, duration_minutes=later_duration, subject_id=subject.id, teacher_ids=[teacher.id], division_ids=[division.id], all_division_ids=[division.id]),
+                _rust_course(earlier.id, 0, duration_minutes=earlier_duration, subject_id=subject.id, teacher_ids=[teacher.id], division_ids=[division.id], all_division_ids=[division.id]),
+            ],
+        )
+        return tuple(breakdown.get(name, (0, 0, 0))[1] for name in ("Teacher time efficiency", "Division time efficiency", "Student group subject variety"))
+
+    # 8 h 30 – 10 h, puis 10 h – 11 h : bout à bout.
+    matches = explain_timetable_score(db_session, school.id)["matches"]
+    python = tuple(matches.get(name, {}).get("medium", 0) for name in ("Teacher time efficiency", "Division time efficiency", "Student group subject variety"))
+    assert python == (1, 1, -1)
+    assert rust_breakdown(60, 90) == python
+
+    # 8 h 30 – 9 h 30, puis 10 h – 11 h 30 : une demi-heure d'écart, pas bout à bout.
+    earlier.update(db_session, {"duration_minutes": 60})
+    later.update(db_session, {"duration_minutes": 90})
+    db_session.commit()
+    matches = explain_timetable_score(db_session, school.id)["matches"]
+    python = tuple(matches.get(name, {}).get("medium", 0) for name in ("Teacher time efficiency", "Division time efficiency", "Student group subject variety"))
+    assert python == (0, 0, 0)
+    assert rust_breakdown(90, 60) == python
+
+
 def test_resource_preference_hard_matches_rust_port(db_session: Session):
     """`resource_preference_hard` : même fixture que `test_course_heatmap_with_indisponibility`
     plus haut (préférence "Indisponible" (Unsuited) sur le professeur, pour un créneau précis)."""
@@ -3357,6 +3407,59 @@ def test_group_link_conflict_matches_rust_port(db_session: Session):
         [_rust_link(0, min(cp1.id, cp2.id), max(cp1.id, cp2.id))],
     )
     assert breakdown_unplaced.get("Group link conflict", (0, 0, 0))[:3] == (0, 0, 0)
+
+
+def test_class_part_conflict_class_course_against_its_own_barrette(db_session: Session):
+    """Trou du modèle révélé par le jeu de démonstration (architecture.md § 34.D) : une classe qui
+    n'a qu'une partition (ses seules langues, `LV1` = allemand + anglais) n'a aucun lien entre
+    parties de classe — un cours de classe entière et un cours de sa barrette au même créneau
+    n'étaient vus en conflit par aucune règle. `class_part_conflict` les voit, dans les deux
+    moteurs ; deux cours d'un même groupe aussi. Les deux langues d'une barrette, parties
+    disjointes d'une même partition, restent compatibles."""
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT
+    from klepsydrix_solver_py import score_course_placement
+
+    school = db_session.query(School).first()
+    subject = db_session.query(Subject).first()
+    teachers = [Teacher.create(db_session, {"code": f"T_CPC{i}", "first_name": "Prof", "last_name": f"Cpc{i}", "school_id": school.id}) for i in range(3)]
+    division = Division.create(db_session, {"code": "DIV_CPC", "name": "Div Cpc", "student_count": 25, "color": "#CCCCCC", "school_id": school.id})
+    ts1 = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 480})
+    partition = Partition.create(db_session, {"code": "DIV_CPC-LV1", "name": "LV1", "division_id": division.id})
+    german = ClassPart.create(db_session, {"division_id": division.id, "partition_id": partition.id, "name": "ALL1"})
+    english = ClassPart.create(db_session, {"division_id": division.id, "partition_id": partition.id, "name": "AGL1"})
+    group_de = Group.create(db_session, {"name": "CPCALL1", "class_part_ids": [german.id]})
+    group_en = Group.create(db_session, {"name": "CPCAGL1", "class_part_ids": [english.id]})
+    assert db_session.query(ClassPartLink).count() == 0
+
+    def course(teacher, **links):
+        return Course.create(db_session, {"subject_id": subject.id, "school_id": school.id, "duration_minutes": 30,
+                                          "teacher_ids": [teacher.id], "timeslot_id": ts1.id, "is_pinned": True, **links})
+
+    def hard_scores() -> tuple:
+        db_session.commit()
+        python = explain_timetable_score(db_session, school.id)["matches"].get("Class part conflict", {}).get("hard", 0)
+        p = SOLVERFORGE_COURSE_PLACEMENT.build_problem(db_session, school.id)
+        _, _, _, breakdown = score_course_placement(
+            p.timeslots, p.courses, preferences=p.preferences, class_part_links=p.class_part_links, teacher_ids=p.teacher_ids,
+            resource_constraints=p.resource_constraints, divisions=p.divisions, course_to_course_constraints=p.course_to_course_constraints,
+            group_demands=p.group_demands, half_board=p.half_board, sites=p.sites,
+        )
+        return python, breakdown.get("Class part conflict", (0, 0, 0))[0]
+
+    # Barrette : allemand et anglais en même temps, parties disjointes — compatible.
+    course(teachers[0], group_ids=[group_de.id])
+    second = course(teachers[1], group_ids=[group_en.id])
+    assert hard_scores() == (0, 0)
+
+    # Un cours de classe entière au même créneau : il contient les deux parties de la classe.
+    whole = course(teachers[2], division_ids=[division.id])
+    assert hard_scores() == (-2000, -2000)
+
+    # Deux cours du même groupe au même créneau (enseignants différents).
+    whole.delete(db_session)
+    second.update(db_session, {"group_ids": [group_de.id]})
+    assert hard_scores() == (-1000, -1000)
 
 
 def test_resource_constraint_float_max_hours_per_day_does_not_crash_real_adapter(db_session: Session):
@@ -8372,6 +8475,48 @@ def test_solverforge_never_moves_a_pinned_course_under_conflict_pressure(db_sess
 
     assert pinned.timeslot_id == ts1.id  # jamais bougé, quelle que soit la pression du conflit.
     assert movable.timeslot_id == ts2.id
+
+
+def test_solverforge_optimisation_improves_a_placed_timetable(db_session: Session):
+    """Régression (architecture.md § 26.M) : la recherche locale de SolverForge n'améliorait RIEN —
+    sa recherche par défaut passait ses pas à faire basculer la semaine des cours hebdomadaires
+    entre « W » et « non choisie », deux états de même score acceptés comme pas neutres. Ici,
+    conditions du menu « Optimisation » : tout est déjà placé (aucune construction à faire), trois
+    cours d'un même enseignant séparés par des trous évitables. L'optimisation doit les rapprocher
+    et rendre la semaine « W » intacte."""
+    from backend.app.modules.timetable_solver.models.engine_protocol import TerminationPolicy
+    from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT
+
+    school = db_session.query(School).first()
+    subject = db_session.query(Subject).first()
+    teacher = Teacher.create(db_session, {"code": "T_SFOPT", "first_name": "Prof", "last_name": "SfOpt", "school_id": school.id})
+    slots = [Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 480 + 30 * i}) for i in range(6)]
+    courses = [
+        Course.create(db_session, {
+            "subject_id": subject.id, "school_id": school.id, "duration_minutes": 30,
+            "teacher_ids": [teacher.id], "timeslot_id": slots[i].id,
+        })
+        for i in (0, 3, 5)
+    ]
+    db_session.commit()
+
+    problem = SOLVERFORGE_COURSE_PLACEMENT.build_problem(db_session, school.id)
+    policy = TerminationPolicy(spent_limit_seconds=20, best_score_feasible=False, unimproved_spent_limit_seconds=2)
+    solution = SOLVERFORGE_COURSE_PLACEMENT.run_solve(
+        problem, policy, on_progress=lambda h, m, s: None, on_started=lambda handle: None,
+    )
+    SOLVERFORGE_COURSE_PLACEMENT.write_back(db_session, school.id, solution)
+    db_session.commit()
+
+    minutes_by_slot = {slot.id: slot.minutes_from_midnight for slot in slots}
+    starts = []
+    for course in courses:
+        db_session.refresh(course)
+        starts.append(minutes_by_slot[course.timeslot_id])
+        assert course.week_type == "W"
+    starts.sort()
+    assert solution.hard_score == 0
+    assert starts[2] - starts[0] == 60  # trois cours de 30 min bout à bout : plus aucun trou.
 
 
 

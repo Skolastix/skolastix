@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import poCatalogs from './vite-plugin-po'
+import { buildConstants } from './build-constants'
 
 // Ports du développement : configurables (start_services.sh transmet ses propres valeurs), par
 // exemple quand un autre programme occupe déjà 8000 sur la machine.
@@ -12,12 +13,8 @@ const frontendPort = Number(process.env.SKOLASTIX_FRONTEND_PORT || process.env.K
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [vue(), poCatalogs()],
-  // Identifiant de la compilation (architecture.md § 32.D) : porté par l'adresse du service worker
-  // (`/sw.js?build=…`), il fait installer un nouveau service worker à chaque version, qui vide les
-  // caches de la précédente.
-  define: {
-    __SKOLASTIX_BUILD_ID__: JSON.stringify(Date.now().toString(36)),
-  },
+  // Identifiant de la compilation, version de l'application et du guide : voir build-constants.ts.
+  define: buildConstants(),
   // Pré-regroupement des dépendances (développement seulement) : au démarrage, Vite ne parcourt
   // que les imports atteignables depuis index.html sans passer par un import() dynamique. Une
   // bibliothèque importée uniquement depuis un écran ou un widget chargé à la demande est alors

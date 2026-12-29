@@ -40,17 +40,14 @@
               :key="item.tile.id"
               :tile="item.tile"
               :records="recordsOf(item.tile)"
-              :context="{ count: item.count, clickable: isClickable(item.tile) }"
+              :context="{ count: item.count, pending: item.pending, clickable: isClickable(item.tile) }"
               :error="tileError(item.tile)"
               @open="(domain: any[]) => open(item.tile, domain)"
             />
             <p v-for="tile in failedCounters" :key="tile.id" class="tile-error">
               {{ $gettext('« %{title} » : chargement impossible.', { title: tile.title || tile.id }) }}
             </p>
-            <p v-for="tile in pendingCounters" :key="tile.id" class="tile-pending">
-              {{ $gettext('« %{title} » : calcul en cours…', { title: tile.title || tile.id }) }}
-            </p>
-            <p v-if="!visibleCounters.length && !failedCounters.length && !pendingCounters.length" class="todo-empty">{{ $gettext('Rien à traiter.') }}</p>
+            <p v-if="!visibleCounters.some(isOpen) && !anyCounterPending && !failedCounters.length" class="todo-empty">{{ $gettext('Rien à traiter.') }}</p>
             <p v-if="hiddenByFilter > 0" class="todo-hidden">
               {{ $ngettext('+ %{count} point dans les autres étapes', '+ %{count} points dans les autres étapes', hiddenByFilter, { count: hiddenByFilter }) }}
             </p>
@@ -138,7 +135,9 @@ const TileHost = defineComponent({
   },
 });
 
-const ordered = computed(() => [...(props.tiles || [])].sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0)));
+// Tuiles déjà rangées par `sequence` à l'assemblage des ui.json (core/modules/ui.py::UiAssembler.order),
+// comme les menus : l'ordre reçu est l'ordre d'affichage.
+const ordered = computed(() => props.tiles || []);
 const steps = computed(() => ordered.value.filter((tile) => tile.type === 'step'));
 const counterTiles = computed(() => ordered.value.filter((tile) => tile.type === 'counter'));
 const side = computed(() => ordered.value.filter((tile) => tile.type !== 'step' && tile.type !== 'counter'));
@@ -160,15 +159,23 @@ function tileError(tile: TileConfig): string {
   return tileResources(tile).some((key) => failed[key]) ? $gettext('chargement impossible.') : '';
 }
 
-const pendingCounters = computed(() => counterTiles.value.filter((tile) => !isReady(tile)
-  && (!stepFilter.value || tile.step === stepFilter.value)));
+// Points à traiter : un point encore en calcul est rangé à sa place dès le départ (son rang ne
+// dépend que de sa gravité et de son étape, voir sortCounters), avec « … » et sans lien ; tant qu'il
+// en reste un, les points à zéro restent affichés, grisés. Ainsi la liste ne bouge pas sous le
+// pointeur pendant le chargement : elle ne se resserre qu'une fois, quand tout est arrivé.
 const counterResults = computed<CounterResult[]>(() => counterTiles.value
-  .filter((tile) => isReady(tile) && !tileError(tile))
-  .map((tile) => ({ tile, count: countMatching(recordsOf(tile), tile.domain) })));
+  .filter((tile) => !tileError(tile))
+  .map((tile) => (isReady(tile)
+    ? { tile, count: countMatching(recordsOf(tile), tile.domain) }
+    : { tile, count: 0, pending: true })));
+const anyCounterPending = computed(() => counterResults.value.some((item) => item.pending));
 const failedCounters = computed(() => counterTiles.value.filter((tile) => tileError(tile)));
-const sortedCounters = computed(() => sortCounters(counterResults.value, steps.value.map((step) => step.id)));
+const sortedCounters = computed(() => sortCounters(counterResults.value, steps.value.map((step) => step.id), { keepZero: anyCounterPending.value }));
 const visibleCounters = computed(() => sortedCounters.value.filter((item) => !stepFilter.value || item.tile.step === stepFilter.value));
-const hiddenByFilter = computed(() => sortedCounters.value.length - visibleCounters.value.length);
+function isOpen(item: CounterResult): boolean {
+  return !item.pending && item.count > 0;
+}
+const hiddenByFilter = computed(() => sortedCounters.value.filter(isOpen).length - visibleCounters.value.filter(isOpen).length);
 
 const stepStates = computed<Record<string, string>>(() => Object.fromEntries(steps.value.map((step) => [
   step.id, isReady(step) ? stepState(step, recordsOf(step), counterResults.value) : 'todo',
@@ -297,7 +304,6 @@ watch(allResources, (now, before) => {
 .card-link { border: none; background: transparent; color: var(--color-accent); font: inherit; font-size: var(--text-sm); cursor: pointer; }
 .todo-filter, .todo-hidden, .todo-empty { margin: var(--spacing-xs) 0; font-size: var(--text-sm); color: var(--color-text-muted); }
 .todo-empty { padding: var(--spacing-md) 0; color: var(--color-success); font-size: var(--text-lg); }
-.tile-pending { margin: var(--spacing-xs) 0; font-size: var(--text-sm); color: var(--color-text-muted); font-style: italic; }
 .tile-loading { display: flex; flex-direction: column; gap: 4px; font-size: var(--text-md); color: var(--color-text-muted); }
 :deep(.tile-error) { margin: var(--spacing-xs) 0; font-size: var(--text-sm); color: var(--color-danger); }
 @media (max-width: 900px) {

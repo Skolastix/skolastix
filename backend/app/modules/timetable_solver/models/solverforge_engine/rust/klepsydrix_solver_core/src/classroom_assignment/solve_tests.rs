@@ -162,3 +162,24 @@ fn solve_stops_early_on_unimproved_time_limit_instead_of_running_the_full_budget
          test) — temps mesuré : {elapsed:?}"
     );
 }
+
+/// Suivi d'un calcul (architecture.md § 26.N) : deux cours dans la même salle au même moment sont
+/// comptés en conflit, un troisième sans salle.
+#[test]
+fn progress_metrics_counts_rooms_in_conflict_and_missing() {
+    use crate::classroom_assignment::progress::progress_metrics;
+    let in_room = |id| RoomAssignment { classroom_idx: Some(0), ..minimal_unplaced_assignment(id, vec![0]) };
+    let schedule = Schedule {
+        classrooms: vec![minimal_classroom(0)],
+        fixed_bookings: vec![],
+        preferences: vec![],
+        optimization_settings: vec![],
+        assignments: vec![in_room(1), in_room(2), minimal_unplaced_assignment(3, vec![0])],
+        spent_limit_seconds: 5,
+        best_score_feasible: true,
+        unimproved_spent_limit_seconds: None,
+        score: None,
+    };
+    let metrics = progress_metrics(&schedule);
+    assert_eq!((metrics.to_place, metrics.placed, metrics.conflicting), (3, 2, 2));
+}

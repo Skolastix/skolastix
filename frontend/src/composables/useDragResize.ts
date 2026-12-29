@@ -14,19 +14,24 @@ import { onBeforeUnmount, ref, type Ref } from 'vue';
 export interface DragResizeHandlers {
   /** Début du glissement : l'appelant mémorise ses largeurs de départ. `false` annule. */
   onStart?: (event: MouseEvent) => boolean | void;
-  /** Déplacement horizontal depuis le début du glissement, en pixels (au plus une fois par image). */
-  onMove: (deltaX: number) => void;
+  /** Déplacement depuis le début du glissement, en pixels (au plus une fois par image), le long
+   *  de `axis` : horizontal par défaut, vertical pour des panneaux empilés (SplitPanel.vue). */
+  onMove: (delta: number) => void;
   onEnd?: () => void;
+  /** Axe suivi : `x` (défaut, curseur `col-resize`) ou `y` (curseur `row-resize`). */
+  axis?: 'x' | 'y';
 }
 
 export function useDragResize(handlers: DragResizeHandlers) {
   const dragging = ref(false);
+  const vertical = handlers.axis === 'y';
+  const position = (event: MouseEvent) => (vertical ? event.clientY : event.clientX);
   let startX = 0;
   let lastX = 0;
   let frame: number | null = null;
 
   function onMouseMove(event: MouseEvent) {
-    lastX = event.clientX;
+    lastX = position(event);
     if (frame !== null) return;
     frame = requestAnimationFrame(() => {
       frame = null;
@@ -51,12 +56,12 @@ export function useDragResize(handlers: DragResizeHandlers) {
   function start(event: MouseEvent) {
     if (event.button !== 0) return;
     if (handlers.onStart?.(event) === false) return;
-    startX = event.clientX;
+    startX = position(event);
     lastX = startX;
     dragging.value = true;
     window.addEventListener('mousemove', onMouseMove);
     window.addEventListener('mouseup', stop);
-    document.body.style.cursor = 'col-resize';
+    document.body.style.cursor = vertical ? 'row-resize' : 'col-resize';
     document.body.style.userSelect = 'none';
   }
 

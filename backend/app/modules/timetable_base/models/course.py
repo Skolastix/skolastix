@@ -2,11 +2,12 @@ from datetime import date, datetime, time
 from typing import Optional, Any
 import enum
 from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import Column, Integer, Float, String, ForeignKey, Boolean, Text, select, Enum, Table, event, JSON, false as sa_false
+from sqlalchemy import Column, Integer, Float, String, ForeignKey, Boolean, select, Enum, Table, event, JSON, false as sa_false
 from sqlalchemy.orm import relationship, Session
 from sqlalchemy.ext.hybrid import hybrid_property
 from backend.app.core.models.base import Base, exposed, constrains, onchange, requires_access
 from backend.app.core.i18n import _, N_
+from backend.app.core.richtext import RichText
 
 
 class CourseWeekType(str, enum.Enum):
@@ -111,6 +112,19 @@ def _detached_students_join():
         or_(StudentCourseAdjustment.end_date.is_(None), StudentCourseAdjustment.end_date >= today),
     )
 
+
+
+class PlacementConflictError(ValueError):
+    """
+    Placement refusé pour chevauchement strict d'une ou plusieurs ressources. Reste une
+    `ValueError` (message du premier conflit, comme avant) ; porte en plus la liste de TOUS les
+    cours gênants (`conflicts`), que la route de déplacement renvoie dans sa réponse 409 pour la
+    fenêtre de conflit de la grille.
+    """
+
+    def __init__(self, message: str, conflicts: list):
+        super().__init__(message)
+        self.conflicts = conflicts
 
 class Course(Base):
     __tablename__ = "courses"
@@ -268,8 +282,8 @@ class Course(Base):
     subject_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("subjects.id", ondelete="RESTRICT"), nullable=True, info={"label": N_("Matière")})
     
     # Placements et attributs directs
-    timeslot_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("timeslots.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Créneau de placement")})
-    is_pinned: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": N_("Épinglé"), "help": N_("Un cours épinglé n'est jamais déplacé par un calcul automatique (placement, optimisation).")})
+    timeslot_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("timeslots.id", ondelete="SET NULL"), nullable=True, info={"copy": False, "label": N_("Créneau de placement")})
+    is_pinned: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"copy": False, "label": N_("Épinglé"), "help": N_("Un cours épinglé n'est jamais déplacé par un calcul automatique (placement, optimisation).")})
     
     # Offset pour les enfants de cours complexes (nombre de créneaux de décalage par rapport au
     # parent) — hidden : détail interne du wizard de décomposition (rpc_save_composition), jamais
@@ -291,11 +305,12 @@ class Course(Base):
     
     duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=60, info={"label": N_("Durée"), "type": "duration"})
     name: Mapped[Optional[str]] = mapped_column(String(100), nullable=True, info={"label": N_("Nom / Libellé"), "placeholder": N_("ex: Cours de maths avancé")})
-    memo: Mapped[Optional[str]] = mapped_column(Text, nullable=True, info={"label": N_("Mémo / Note interne")})
+    # Texte mis en forme (RichText, migration timetable_base 1.11.0).
+    memo: Mapped[Optional[str]] = mapped_column(RichText, nullable=True, info={"label": N_("Mémo / Note interne")})
     is_composed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": N_("Cours composé"), "help": N_("Cours réunissant plusieurs parties qui ont lieu en même temps (ex. des groupes de langue) : il se place d'un bloc, ses parties avec lui.")})
     lock_structure: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": N_("Structure verrouillée")})
     forbid_break_overlap: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": N_("Ne pas chevaucher les récréations"), "help": N_("Le cours ne peut pas contenir l'heure de début d'une récréation ; commencer ou finir exactement à cette heure est permis.")})
-    status: Mapped[Any] = mapped_column(Enum(CourseStatus, name="course_status_enum"), nullable=False, default=CourseStatus.UNPLACED, server_default="UNPLACED", info={
+    status: Mapped[Any] = mapped_column(Enum(CourseStatus, name="course_status_enum"), nullable=False, default=CourseStatus.UNPLACED, server_default="UNPLACED", info={"copy": False,
         "label": N_("Statut de placement"), "type": "select", "readOnly": True,
         "help": N_("Calculé : placé dès que le cours a un créneau sur la grille."),
         "options": [
@@ -347,7 +362,7 @@ class Course(Base):
     # Pas de cascade="delete-orphan" ici : la suppression en cascade des Course enfants est
     # désormais pilotée par CRUDMixin._cascade_delete_dependents() à partir du ondelete=CASCADE
     # de Course.parent_id (voir base.py) — déclarer aussi une cascade ORM ferait doublon.
-    children: Mapped[list["Course"]] = relationship("Course", back_populates="parent", info={"label": N_("Cours enfants")})
+    children: Mapped[list["Course"]] = relationship("Course", back_populates="parent", info={"copy": True, "label": N_("Cours enfants")})
 
     # Relations de navigation Mto1
     subject_relation: Mapped[Optional["Subject"]] = relationship("Subject", back_populates="courses")
@@ -359,16 +374,21 @@ class Course(Base):
     school: Mapped[Optional["School"]] = relationship("School")
     
     # Ressources N..N pures
-    teachers: Mapped[list["Teacher"]] = relationship("Teacher", secondary=course_teachers, back_populates="courses", info={"label": N_("Enseignants")})
-    non_teaching_staffs: Mapped[list["NonTeachingStaff"]] = relationship("NonTeachingStaff", secondary=course_non_teaching_staffs, back_populates="courses", info={"label": N_("Personnels non-enseignants")})
+    teachers: Mapped[list["Teacher"]] = relationship("Teacher", secondary=course_teachers, back_populates="courses", info={"label": N_("Enseignants"), "widget": "many2many_tags_avatar"})
+    non_teaching_staffs: Mapped[list["NonTeachingStaff"]] = relationship("NonTeachingStaff", secondary=course_non_teaching_staffs, back_populates="courses", info={"label": N_("Personnels non-enseignants"), "widget": "many2many_tags_avatar"})
     classroom_requirements: Mapped[list["CourseClassroomRequirement"]] = relationship(
         "CourseClassroomRequirement", back_populates="course",
         cascade="all, delete-orphan", passive_deletes=True,
-        info={"label": N_("Salles requises")}
+        info={"copy": True, "label": N_("Salles requises")}
     )
     materials: Mapped[list["Material"]] = relationship("Material", secondary=course_materials, back_populates="courses", info={"label": N_("Matériels")})
     divisions: Mapped[list["Division"]] = relationship("Division", secondary=course_divisions, back_populates="courses", info={"label": N_("Classes / Divisions")})
-    periods: Mapped[list["Period"]] = relationship("Period", secondary=course_periods, info={"label": N_("Périodes")})
+    # Une case par période, seulement celles du type de période du cours (`domain` d'Odoo,
+    # utils/fieldExpressions.ts ; le serveur le vérifie aussi, validate_periods_coherence plus bas).
+    periods: Mapped[list["Period"]] = relationship("Period", secondary=course_periods, info={
+        "label": N_("Périodes"), "widget": "many2many_checkboxes",
+        "widgetParams": {"domain": [["period_type_id", "=", {"expr": "model.period_type_id"}]]},
+    })
     class_parts: Mapped[list["ClassPart"]] = relationship("ClassPart", secondary=course_class_parts, info={"label": N_("Parties de classe")})
     groups: Mapped[list["Group"]] = relationship("Group", secondary=course_groups, back_populates="courses", info={"label": N_("Groupes")})
     # Lignes d'emploi du temps aménagé visant ce cours (élèves détachés, cours non suivi), voir
@@ -389,7 +409,7 @@ class Course(Base):
         secondaryjoin="StudentCourseAdjustment.student_id == Student.id",
         viewonly=True,
         info={
-            "label": N_("Élèves détachés"),
+            "label": N_("Élèves détachés"), "widget": "many2many_tags_avatar",
             "help": N_("Élèves qui suivent ce cours hors de leur classe (ULIS, UPE2A, inclusion…). Il remplace leurs cours de classe sur la plage commune. Dates et dispositif se précisent sur la fiche de l'élève."),
         },
     )
@@ -1034,38 +1054,78 @@ class Course(Base):
                         raise ValueError(_("Le cours chevauche la {label} (option « Ne pas chevaucher les récréations » activée).", label=label))
 
         get_conflict_query = self._conflict_query_builder(db, target_ts, target_start, target_end)
+        message, conflicts = self._resource_conflicts(db, get_conflict_query)
+        if conflicts:
+            raise PlacementConflictError(message, conflicts)
 
-        t_ids = [t.id for t in self.teachers]
-        if t_ids:
-            if get_conflict_query(Course.teachers.any(Teacher.id.in_(t_ids))).first():
-                raise ValueError(_("Conflit : L'enseignant est déjà occupé sur ce créneau (chevauchement)"))
+    def _resource_conflicts(self, db, get_conflict_query):
+        """
+        TOUS les cours qui empêchent ce placement (chevauchement strict d'une ressource), et non le
+        premier trouvé : la grille les liste dans sa fenêtre de conflit et propose de les retirer
+        (spec.md, « Déposer un cours sur un créneau occupé »). Rend `(message, conflits)` : le
+        message du premier type de ressource en conflit, dans l'ordre historique des contrôles
+        (enseignant, personnel, salle, division, élève détaché), et une entrée par cours gênant avec
+        les ressources partagées.
+        """
+        from backend.app.modules.base_school.models.teacher import Teacher
+        from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
+        from backend.app.modules.base_school.models.division import Division
+        from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
 
-        s_ids = [s.id for s in self.non_teaching_staffs]
-        if s_ids:
-            if get_conflict_query(Course.non_teaching_staffs.any(NonTeachingStaff.id.in_(s_ids))).first():
-                raise ValueError(_("Conflit : Le membre du personnel est déjà occupé sur ce créneau (chevauchement)"))
+        conflicts: dict = {}
+        messages: list = []
+
+        def collect(kind: str, message: str, resource_filter, shared_of, names: dict):
+            found = get_conflict_query(resource_filter).all()
+            if not found:
+                return
+            messages.append(message)
+            for other in found:
+                entry = conflicts.setdefault(other.id, {
+                    "course_id": other.id,
+                    "name": other.display_name,
+                    "pinned": bool(other.is_pinned),
+                    "timeslot_id": other.timeslot_id,
+                    "week_type": getattr(other.week_type, "value", other.week_type),
+                    "duration_minutes": other.duration_minutes,
+                    "resources": [],
+                })
+                for resource_id in sorted(shared_of(other) & set(names)):
+                    entry["resources"].append({"type": kind, "id": resource_id, "name": names[resource_id]})
+
+        teachers = {t.id: t.display_name for t in self.teachers}
+        if teachers:
+            collect("teacher", _("Conflit : L'enseignant est déjà occupé sur ce créneau (chevauchement)"),
+                    Course.teachers.any(Teacher.id.in_(list(teachers))), lambda c: {t.id for t in c.teachers}, teachers)
+
+        staffs = {s.id: s.display_name for s in self.non_teaching_staffs}
+        if staffs:
+            collect("non_teaching_staff", _("Conflit : Le membre du personnel est déjà occupé sur ce créneau (chevauchement)"),
+                    Course.non_teaching_staffs.any(NonTeachingStaff.id.in_(list(staffs))), lambda c: {s.id for s in c.non_teaching_staffs}, staffs)
 
         # Uniquement les exigences sur salle-feuille précise (pas d'enfant dans l'arbre) : une
         # exigence de groupe n'a pas d'équivalent « conflit immédiat » à la saisie manuelle, sa
         # faisabilité relève du solveur (COURSE_PLACEMENT/CLASSROOM_ASSIGNMENT), pas de ce contrôle.
-        cr_ids = [r.classroom_id for r in self.classroom_requirements if not r.classroom.children_classrooms]
-        if cr_ids:
-            if get_conflict_query(Course.classroom_requirements.any(CourseClassroomRequirement.classroom_id.in_(cr_ids))).first():
-                raise ValueError(_("Conflit : La salle est déjà occupée sur ce créneau (chevauchement)"))
+        rooms = {r.classroom_id: r.classroom.display_name for r in self.classroom_requirements if not r.classroom.children_classrooms}
+        if rooms:
+            collect("classroom", _("Conflit : La salle est déjà occupée sur ce créneau (chevauchement)"),
+                    Course.classroom_requirements.any(CourseClassroomRequirement.classroom_id.in_(list(rooms))),
+                    lambda c: {r.classroom_id for r in c.classroom_requirements}, rooms)
 
-        d_ids = [d.id for d in self.divisions]
-        if d_ids:
-            if get_conflict_query(Course.divisions.any(Division.id.in_(d_ids))).first():
-                raise ValueError(_("Conflit : La division est déjà occupée sur ce créneau (chevauchement)"))
+        divisions = {d.id: d.display_name for d in self.divisions}
+        if divisions:
+            collect("division", _("Conflit : La division est déjà occupée sur ce créneau (chevauchement)"),
+                    Course.divisions.any(Division.id.in_(list(divisions))), lambda c: {d.id for d in c.divisions}, divisions)
 
-        self._check_detached_student_conflicts(db, get_conflict_query)
+        self._collect_detached_student_conflicts(db, get_conflict_query, conflicts, messages)
+        return (messages[0] if messages else None), list(conflicts.values())
 
     def _conflict_query_builder(self, db, target_ts, target_start: int, target_end: int):
         """
         Requête des cours qui chevauchent CE cours placé sur `target_ts` (BR-001 : même jour,
         heures qui se recouvrent, hiérarchie, alternance, périodes), à restreindre par un filtre
         de ressource. Partagée entre validate_placement_conflicts et le contrôle des élèves
-        détachés (_check_detached_student_conflicts) : une seule définition du chevauchement.
+        détachés (_collect_detached_student_conflicts) : une seule définition du chevauchement.
         """
         from backend.app.modules.timetable_base.models.timeslot import Timeslot
 
@@ -1136,7 +1196,7 @@ class Course(Base):
         start = target_ts.minutes_from_midnight
         return self._conflict_query_builder(db, target_ts, start, start + self.duration_minutes)
 
-    def _check_detached_student_conflicts(self, db, get_conflict_query) -> None:
+    def _collect_detached_student_conflicts(self, db, get_conflict_query, conflicts: dict, messages: list) -> None:
         """
         Un élève détaché est une ressource comme une autre (spec.md, « Élèves détachés ») : il ne
         peut pas être dans deux cours qui se chevauchent, pendant les jours où ses deux lignes sont
@@ -1163,10 +1223,18 @@ class Course(Base):
                     candidates.setdefault(other.course_id, line.student)
         if not candidates:
             return
-        conflicting = get_conflict_query(Course.id.in_(list(candidates))).first()
-        if conflicting is not None:
-            student = candidates[conflicting.id]
-            raise ValueError(_("Conflit : l'élève détaché {name} est déjà dans un autre cours sur ce créneau (chevauchement)", name=student.display_name if student else "?"))
+        found = get_conflict_query(Course.id.in_(list(candidates))).all()
+        for index, other in enumerate(found):
+            student = candidates[other.id]
+            name = student.display_name if student else "?"
+            if index == 0:
+                messages.append(_("Conflit : l'élève détaché {name} est déjà dans un autre cours sur ce créneau (chevauchement)", name=name))
+            entry = conflicts.setdefault(other.id, {
+                "course_id": other.id, "name": other.display_name, "pinned": bool(other.is_pinned),
+                "timeslot_id": other.timeslot_id, "week_type": getattr(other.week_type, "value", other.week_type),
+                "duration_minutes": other.duration_minutes, "resources": [],
+            })
+            entry["resources"].append({"type": "detached_student", "id": student.id if student else None, "name": name})
 
     @classmethod
     def _sync_vals_from_parent(cls, db, vals: dict, instance=None):
@@ -1335,6 +1403,35 @@ class Course(Base):
 
         vals['group_ids'] = list(final_group_ids)
         vals['class_part_ids'] = list(final_class_part_ids)
+
+    def copy(self, db: Session, default: Optional[dict] = None):
+        """
+        Duplication d'un cours composé (architecture.md § 15.AM). Créer la salle précise d'un
+        sous-cours la recopie sur son parent et décrémente la ligne de groupe du parent qui la
+        couvre (`CourseClassroomRequirement._cascade_decrement_parent_group_line`). Recopiées avec
+        le parent par le chemin générique, ses salles seraient donc soit en double (salle précise
+        déjà posée par la cascade : refusée par l'unicité cours/salle), soit retirées (les
+        commandes d'une relation possédée suppriment ce qui ne figure pas dans la liste soumise).
+
+        D'où l'ordre : le cours et ses sous-cours d'abord (la cascade pose sur la copie les salles
+        précises héritées), puis les salles du parent encore absentes. Ses lignes de groupe, créées
+        après les sous-cours, ne sont décrémentées par personne : elles gardent la quantité de
+        l'original, déjà décrémentée. Un sous-cours n'a jamais d'enfant (voir validate_child_constraints), un
+        seul niveau suffit.
+        """
+        if not self.children:
+            return super().copy(db, default)
+        from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
+        vals = self.copy_data(db, default)
+        own_lines = vals.pop("classroom_requirements_ids", None) or []
+        new = type(self).create(db, vals)
+        present = {line.classroom_id for line in new.classroom_requirements}
+        for line in own_lines:
+            if isinstance(line, dict) and line.get("classroom_id") not in present:
+                CourseClassroomRequirement.create(db, {**line, "course_id": new.id})
+        db.flush()
+        db.refresh(new)
+        return new
 
     @classmethod
     def create(cls, db: Session, vals: dict):

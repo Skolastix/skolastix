@@ -26,13 +26,16 @@
           <thead>
             <tr>
               <th>{{ $gettext('Base') }}</th>
+              <th>{{ $gettext('Nom') }}</th>
               <th>{{ $gettext('Actions') }}</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="slug in databases" :key="slug">
               <td class="db-name">{{ slug }}</td>
+              <td class="db-label">{{ labels[slug] || '—' }}</td>
               <td class="db-actions">
+                <button v-if="isSuperAdmin" class="link-button" @click="openRename(slug)">{{ $gettext('Renommer') }}</button>
                 <button class="link-button" @click="openModules(slug)">{{ $gettext('Modules') }}</button>
                 <button class="link-button" @click="downloadBackup(slug)">{{ $gettext('Sauvegarder') }}</button>
                 <button v-if="isSuperAdmin" class="link-button" @click="openDuplicate(slug)">{{ $gettext('Dupliquer') }}</button>
@@ -48,7 +51,9 @@
     <!-- Créer une base (super-admin) -->
     <BaseModal v-model="showCreateModal" :title="$gettext('Créer une base')" width="420px">
       <form class="modal-form" @submit.prevent="submitCreate">
-        <BaseInput v-model="createSlug" :label="$gettext('Nom de la base')" :placeholder="$gettext('ex: college-jean-jaures')" required />
+        <BaseInput v-model="createSlug" :label="$gettext('Nom technique de la base')" :placeholder="$gettext('ex: college-jean-jaures')" required />
+        <BaseInput v-model="createLabel" :label="$gettext('Nom affiché')" :placeholder="$gettext('ex: Emploi du temps')" />
+        <p class="hint">{{ $gettext('Nom affiché dans le sélecteur de base, avec l\'établissement et l\'année scolaire (ex. « Emploi du temps », « Essai demi-groupes »).') }}</p>
         <BaseInput v-model="createAdminEmail" type="email" :label="$gettext('Email de l\'administrateur désigné')" :placeholder="$gettext('ex: proviseur@ac-exemple.fr')" required />
         <p class="hint">
           {{ $gettext('L\'administrateur désigné n\'a pas besoin d\'avoir déjà un compte : sa ligne d\'identité sera rapprochée automatiquement lors de sa première connexion (email correspondant).') }}
@@ -66,11 +71,26 @@
       </form>
     </BaseModal>
 
+    <!-- Renommer une base (super-admin : même droit que la création) -->
+    <BaseModal v-model="showRenameModal" :title="$gettext('Renommer une base')" width="420px">
+      <form class="modal-form" @submit.prevent="submitRename">
+        <p class="hint">{{ $gettext('Base :') }} <strong>{{ targetSlug }}</strong></p>
+        <BaseInput v-model="renameLabel" :label="$gettext('Nom affiché')" :placeholder="$gettext('ex: Emploi du temps')" />
+        <p class="hint">{{ $gettext('Vide : le sélecteur de base affiche le nom technique.') }}</p>
+        <div v-if="renameError" class="state-message error">{{ renameError }}</div>
+        <div class="modal-actions">
+          <BaseButton type="submit" :loading="submitting">{{ $gettext('Enregistrer') }}</BaseButton>
+        </div>
+      </form>
+    </BaseModal>
+
     <!-- Dupliquer une base (super-admin) -->
     <BaseModal v-model="showDuplicateModal" :title="$gettext('Dupliquer une base')" width="420px">
       <form class="modal-form" @submit.prevent="submitDuplicate">
         <p class="hint">{{ $gettext('Source :') }} <strong>{{ targetSlug }}</strong></p>
-        <BaseInput v-model="duplicateNewSlug" :label="$gettext('Nom de la nouvelle base')" :placeholder="$gettext('ex: college-jean-jaures-test')" required />
+        <BaseInput v-model="duplicateNewSlug" :label="$gettext('Nom technique de la nouvelle base')" :placeholder="$gettext('ex: college-jean-jaures-test')" required />
+        <BaseInput v-model="duplicateLabel" :label="$gettext('Nom affiché')" :placeholder="labels[targetSlug] || $gettext('ex: Essai demi-groupes')" />
+        <p class="hint">{{ $gettext('Laissé vide, la nouvelle base garde le nom affiché de la base copiée.') }}</p>
         <div v-if="duplicateError" class="state-message error">{{ duplicateError }}</div>
         <div class="modal-actions">
           <BaseButton type="submit" :loading="submitting">{{ $gettext('Dupliquer') }}</BaseButton>
@@ -168,6 +188,8 @@ import { $gettext } from '../i18n';
 setPageScreen($gettext('Console d\'administration'));
 
 const databases = ref<string[]>([]);
+// Nom affiché de chaque base (paramètre DATABASE_LABEL, voir core/database_summary.py).
+const labels = ref<Record<string, string | null>>({});
 const isSuperAdmin = ref(false);
 const loading = ref(true);
 const loadError = ref('');
@@ -193,10 +215,16 @@ const showCreateModal = ref(false);
 const createSlug = ref('');
 const createAdminEmail = ref('');
 const createSendPasswordReset = ref(false);
+const createLabel = ref('');
 const createError = ref('');
 
 const showDuplicateModal = ref(false);
 const duplicateNewSlug = ref('');
+const duplicateLabel = ref('');
+
+const showRenameModal = ref(false);
+const renameLabel = ref('');
+const renameError = ref('');
 const duplicateError = ref('');
 
 const showRestoreModal = ref(false);
@@ -236,6 +264,7 @@ async function loadDatabases() {
     }
     const data = await response.json();
     databases.value = data.databases || [];
+    labels.value = data.labels || {};
     isSuperAdmin.value = !!data.is_super_admin;
   } catch (e) {
     loadError.value = e instanceof Error ? e.message : $gettext('Erreur inconnue.');
@@ -261,6 +290,7 @@ async function submitCreate() {
         slug: createSlug.value,
         admin_email: createAdminEmail.value,
         send_password_reset: createSendPasswordReset.value,
+        label: createLabel.value.trim() || null,
       }),
     });
     if (!response.ok) {
@@ -271,6 +301,7 @@ async function submitCreate() {
     showCreateModal.value = false;
     createSlug.value = '';
     createAdminEmail.value = '';
+    createLabel.value = '';
     const requestedReset = createSendPasswordReset.value;
     createSendPasswordReset.value = false;
     flashSuccess(
@@ -289,6 +320,7 @@ async function submitCreate() {
 function openDuplicate(slug: string) {
   targetSlug.value = slug;
   duplicateNewSlug.value = '';
+  duplicateLabel.value = '';
   duplicateError.value = '';
   showDuplicateModal.value = true;
 }
@@ -300,7 +332,7 @@ async function submitDuplicate() {
     const response = await apiFetch(`/api/instance/admin/databases/${encodeURIComponent(targetSlug.value)}/duplicate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ new_slug: duplicateNewSlug.value }),
+      body: JSON.stringify({ new_slug: duplicateNewSlug.value, label: duplicateLabel.value.trim() || null }),
     });
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
@@ -311,6 +343,37 @@ async function submitDuplicate() {
     await loadDatabases();
   } catch (e) {
     duplicateError.value = e instanceof Error ? e.message : $gettext('Erreur inconnue.');
+  } finally {
+    submitting.value = false;
+  }
+}
+
+function openRename(slug: string) {
+  targetSlug.value = slug;
+  renameLabel.value = labels.value[slug] || '';
+  renameError.value = '';
+  showRenameModal.value = true;
+}
+
+async function submitRename() {
+  submitting.value = true;
+  renameError.value = '';
+  try {
+    const response = await apiFetch(`/api/instance/admin/databases/${encodeURIComponent(targetSlug.value)}/label`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ label: renameLabel.value.trim() || null }),
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(typeof data.detail === 'string' ? data.detail : $gettext('Erreur lors du changement de nom.'));
+    }
+    const data = await response.json();
+    labels.value = { ...labels.value, [targetSlug.value]: data.label };
+    showRenameModal.value = false;
+    flashSuccess($gettext('Base « %{name} » renommée.', { name: targetSlug.value }));
+  } catch (e) {
+    renameError.value = e instanceof Error ? e.message : $gettext('Erreur inconnue.');
   } finally {
     submitting.value = false;
   }
@@ -564,6 +627,9 @@ onMounted(() => {
 .db-name {
   font-weight: 500;
   color: var(--color-text);
+}
+.db-label {
+  color: var(--color-text-secondary);
 }
 .db-actions {
   display: flex;

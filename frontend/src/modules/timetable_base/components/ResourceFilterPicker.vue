@@ -131,6 +131,8 @@ import { $gettext, $ngettext } from '../../../i18n';
 interface ResourceOption {
   id: number;
   label: string;
+  /** Groupe dans le menu (classe d'un élève) : les options non cochées sont rangées par groupe. */
+  group?: string;
 }
 
 const props = withDefaults(defineProps<{
@@ -179,7 +181,7 @@ const summary = computed(() => {
 // Recherche : casse et accents ignorés (« therese » trouve « Thérèse »).
 const matching = computed(() => {
   const q = normalizeForSearch(query.value);
-  return q ? props.options.filter(o => normalizeForSearch(o.label).includes(q)) : props.options;
+  return q ? props.options.filter(o => normalizeForSearch(o.label).includes(q) || (o.group && normalizeForSearch(o.group).includes(q))) : props.options;
 });
 
 // Lignes du menu : la sélection épinglée en tête, puis les résultats non cochés. `navIndex` numérote
@@ -195,8 +197,16 @@ const rows = computed<Row[]>(() => {
     for (const option of pinned) out.push({ kind: 'option', option, navIndex: nav++ });
   }
   if (rest.length) {
-    if (pinned.length) out.push({ kind: 'header', title: query.value ? $gettext('Résultats') : $gettext('Autres') });
-    for (const option of rest) out.push({ kind: 'option', option, navIndex: nav++ });
+    if (rest.some(o => o.group)) {
+      let group: string | undefined;
+      for (const option of rest) {
+        if (option.group !== group) { group = option.group; out.push({ kind: 'header', title: group || '' }); }
+        out.push({ kind: 'option', option, navIndex: nav++ });
+      }
+    } else {
+      if (pinned.length) out.push({ kind: 'header', title: query.value ? $gettext('Résultats') : $gettext('Autres') });
+      for (const option of rest) out.push({ kind: 'option', option, navIndex: nav++ });
+    }
   }
   return out;
 });

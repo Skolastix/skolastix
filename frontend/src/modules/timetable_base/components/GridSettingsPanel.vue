@@ -112,8 +112,25 @@
                 </button>
               </div>
             </div>
+            <!-- Sites distants (spec.md BR-007, lot 5) : seulement s'il existe au moins deux sites. -->
+            <template v-if="hasSeveralSites">
+              <div class="gs-line gs-line-top">
+                <span class="gs-label" :id="`${panelId}-color`">{{ $gettext('Couleur des cours') }}</span>
+                <div class="gs-radios" role="radiogroup" :aria-labelledby="`${panelId}-color`">
+                  <label v-for="choice in colorChoices" :key="choice.value" class="gs-check">
+                    <input type="radio" :name="`${panelId}-color`" :value="choice.value" :checked="courseColorMode === choice.value" @change="courseColorMode = choice.value" />
+                    <span>{{ choice.label }}</span>
+                  </label>
+                </div>
+                <span class="gs-help">{{ $gettext('Par site : un cours sans site connu (sans salle, ou salle sans site) reste gris.') }}</span>
+              </div>
+              <div class="gs-line">
+                <span class="gs-label" :id="`${panelId}-site`">{{ $gettext('Afficher le site sur les cours') }}</span>
+                <BaseToggle v-model="showSiteOnCards" :labelId="`${panelId}-site`" :ariaLabel="$gettext('Afficher le site sur les cours')" />
+              </div>
+            </template>
             <div class="gs-line gs-line-top">
-              <span class="gs-label" :id="`${panelId}-unplaced`">{{ $gettext('Afficher le volet « Cours à planifier »') }}</span>
+              <span class="gs-label" :id="`${panelId}-unplaced`">{{ $gettext('Afficher le volet « Cours à placer »') }}</span>
               <div class="gs-radios" role="radiogroup" :aria-labelledby="`${panelId}-unplaced`">
                 <label v-for="choice in unplacedChoices" :key="choice.value" class="gs-check">
                   <input type="radio" :name="`${panelId}-unplaced`" :value="choice.value" :checked="unplacedPanel === choice.value" @change="unplacedPanel = choice.value" />
@@ -134,6 +151,22 @@
               <span class="gs-label" :id="`${panelId}-target`">{{ $gettext('Ciblage auto') }}</span>
               <BaseToggle v-model="autoTarget" :labelId="`${panelId}-target`" :ariaLabel="$gettext('Ciblage auto')" />
               <span class="gs-help">{{ $gettext('Filtre la vue sur les ressources du cours cliqué.') }}</span>
+            </div>
+          </section>
+
+          <!-- Gestes à la souris sur la grille (archive/proposition_visualiseur_evolutions.md § 6 et § 8),
+               désactivables pour qui ne veut que le glisser-déposer. -->
+          <section v-if="showAutoTargetToggle" class="gs-section">
+            <h3 class="gs-section-title">{{ $gettext('Gestes sur la grille') }}</h3>
+            <div class="gs-line gs-line-help">
+              <span class="gs-label" :id="`${panelId}-draw`">{{ $gettext('Créer un cours en dessinant') }}</span>
+              <BaseToggle v-model="drawToCreate" :labelId="`${panelId}-draw`" :ariaLabel="$gettext('Créer un cours en dessinant')" />
+              <span class="gs-help">{{ $gettext('Appuyer dans une case vide et étirer ouvre la création d\'un cours sur cette plage.') }}</span>
+            </div>
+            <div class="gs-line gs-line-help">
+              <span class="gs-label" :id="`${panelId}-resize`">{{ $gettext('Changer la durée à la souris') }}</span>
+              <BaseToggle v-model="resizeGestures" :labelId="`${panelId}-resize`" :ariaLabel="$gettext('Changer la durée à la souris')" />
+              <span class="gs-help">{{ $gettext('Tirer le bord haut ou bas d\'un cours change sa durée.') }}</span>
             </div>
           </section>
 
@@ -158,7 +191,8 @@ import { storeToRefs } from 'pinia';
 import BaseIcon from '../../../components/BaseIcon.vue';
 import BaseToggle from '../../../components/BaseToggle.vue';
 import { useFloatingDropdown } from '../../../composables/useFloatingDropdown';
-import { useGridStore, GRID_PREFERENCE_DEFAULTS, type GridLayoutMode, type UnplacedPanelMode } from '../../../stores/grid';
+import { useGridStore, GRID_PREFERENCE_DEFAULTS, type CourseColorMode, type GridLayoutMode, type UnplacedPanelMode } from '../../../stores/grid';
+import { useDataStore } from '../../../stores/data';
 import { $gettext } from '../../../i18n';
 
 const props = withDefaults(defineProps<{
@@ -187,7 +221,13 @@ const emit = defineEmits<{
 }>();
 
 const gridStore = useGridStore();
-const { autoTarget, layoutMode, placementAssistantActive, isDetailedView, unplacedPanel } = storeToRefs(gridStore);
+const { autoTarget, layoutMode, placementAssistantActive, isDetailedView, unplacedPanel, courseColorMode, showSiteOnCards, drawToCreate, resizeGestures } = storeToRefs(gridStore);
+const dataStore = useDataStore();
+const hasSeveralSites = computed(() => dataStore.sites.length >= 2);
+const colorChoices = computed<{ value: CourseColorMode; label: string }[]>(() => [
+  { value: 'subject', label: $gettext('Matière') },
+  { value: 'site', label: $gettext('Site') },
+]);
 
 const panelId = `grid-settings-${useId()}`;
 const isOpen = ref(false);
@@ -317,7 +357,11 @@ const hasNonDefault = computed(() =>
   || layoutMode.value !== GRID_PREFERENCE_DEFAULTS.layoutMode
   || placementAssistantActive.value !== GRID_PREFERENCE_DEFAULTS.placementAssistantActive
   || isDetailedView.value !== GRID_PREFERENCE_DEFAULTS.isDetailedView
-  || unplacedPanel.value !== GRID_PREFERENCE_DEFAULTS.unplacedPanel,
+  || unplacedPanel.value !== GRID_PREFERENCE_DEFAULTS.unplacedPanel
+  || (hasSeveralSites.value && courseColorMode.value !== GRID_PREFERENCE_DEFAULTS.courseColorMode)
+  || (hasSeveralSites.value && showSiteOnCards.value !== GRID_PREFERENCE_DEFAULTS.showSiteOnCards)
+  || drawToCreate.value !== GRID_PREFERENCE_DEFAULTS.drawToCreate
+  || resizeGestures.value !== GRID_PREFERENCE_DEFAULTS.resizeGestures,
 );
 
 function resetDefaults() {

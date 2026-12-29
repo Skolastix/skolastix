@@ -16,7 +16,10 @@ solverforge::planning_model! {
         course_to_course_forbid_consecutive_optional, course_to_course_forbid_same_scope_mandatory,
         course_to_course_forbid_same_scope_optional, course_to_course_force_same_scope_mandatory,
         course_to_course_force_same_scope_optional, course_to_course_order_mandatory,
-        course_to_course_order_optional, courses_overlap_in_time, detached_student_conflict, division_conflict,
+        course_to_course_order_optional, courses_overlap_in_time, class_part_conflict, detached_student_conflict, division_conflict,
+        division_half_board, half_board_balance, half_board_balance_penalty, half_board_capacity, half_board_capacity_penalty,
+        half_board_penalty, teacher_half_board, HALF_BOARD_BALANCE_WEIGHT,
+        site_chain_penalties, site_change_moment, site_max_changes, site_max_changes_penalty, site_travel_time, SiteRow,
         division_max_hours_per_am, division_max_hours_per_day, division_max_hours_per_pm,
         division_max_pedagogic_weight_per_am, division_max_pedagogic_weight_per_day,
         division_max_pedagogic_weight_per_pm, division_time_efficiency, group_link_conflict,
@@ -50,11 +53,12 @@ solverforge::planning_model! {
     };
     pub use domain::{
         course_placement_solver_config, ClassPartLink, Course, CourseToCourseConstraint, DetachedStudent, Division,
-        GroupDemand, Preference, ResourceConstraint, Schedule, Teacher, Timeslot,
+        GroupDemand, HalfBoardDay, HalfBoardProfile, HalfBoardWindow, Preference, ResourceConstraint, Schedule, SiteResource, SiteSegment, SiteTravel, Teacher, Timeslot,
         // Frontière JSON/serde (plan_migration_multi_solver.md §5.2, annexe) — voir le
         // commentaire de module dans domain.rs juste avant `TimeslotInput`.
         ClassPartLinkInput, CourseInput, CourseToCourseConstraintInput, DivisionInput,
-        GroupDemandInput, PreferenceInput, ResourceConstraintInput, ScheduleInput, TimeslotInput,
+        GroupDemandInput, HalfBoardInput, HalfBoardProfileInput, HalfBoardServiceInput, PreferenceInput,
+        ResourceConstraintInput, ScheduleInput, SiteResourceInput, SiteSegmentInput, SiteTravelInput, SitesInput, TimeslotInput,
     };
 }
 

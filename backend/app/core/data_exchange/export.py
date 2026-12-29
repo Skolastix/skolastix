@@ -23,6 +23,7 @@ from backend.app.core.data_exchange.fields import ExchangeField, FieldPath, reso
 from backend.app.core.data_exchange.formats import Table
 from backend.app.core.i18n import _
 from backend.app.core.models.base import AccessDeniedError
+from backend.app.core.richtext import RichText, html_to_text
 
 LIST_SEPARATOR = ", "
 
@@ -110,6 +111,12 @@ def _option_label(exchange_field: ExchangeField, value: Any) -> Any:
     return raw
 
 
+def _is_richtext(leaf: ExchangeField) -> bool:
+    table = getattr(leaf.model, "__table__", None)
+    column = table.columns.get(leaf.name) if table is not None and leaf.kind == "column" else None
+    return column is not None and isinstance(column.type, RichText)
+
+
 def _leaf_values(db, objects: list, field_path: FieldPath, names: _Names, import_compatible: bool) -> list:
     leaf = field_path.leaf
     if field_path.external_id:
@@ -150,6 +157,10 @@ def _leaf_values(db, objects: list, field_path: FieldPath, names: _Names, import
                 elif isinstance(value, enum.Enum) or leaf.options:
                     value = (value.value if isinstance(value, enum.Enum) else value) if import_compatible \
                         else _option_label(leaf, value)
+                elif not import_compatible and _is_richtext(leaf):
+                    # Texte mis en forme : le texte brut, sans balises (core/richtext.py) ; un export
+                    # compatible import garde la valeur stockée, pour qu'un réimport ne perde rien.
+                    value = html_to_text(value) or None
                 values.append(value)
         except AccessDeniedError:
             values.append(None)

@@ -19,12 +19,18 @@ def to_timefold_termination_config(policy: TerminationPolicy) -> TerminationConf
     arrêt venu), juste une durée max et une durée sans amélioration.
     """
     if policy.best_score_feasible:
+        # Placement d'une sélection : arrêt aussi « sans amélioration » (unimproved_spent_limit_
+        # seconds), le premier des trois atteint — une sélection qui ne peut pas tout placer
+        # n'atteint jamais la 1ère solution faisable.
+        terminations = [
+            TerminationConfig(best_score_feasible=True),
+            TerminationConfig(spent_limit=Duration(seconds=policy.spent_limit_seconds)),
+        ]
+        if policy.unimproved_spent_limit_seconds:
+            terminations.append(TerminationConfig(unimproved_spent_limit=Duration(seconds=policy.unimproved_spent_limit_seconds)))
         return TerminationConfig(
             best_score_feasible=True,
-            termination_config_list=[
-                TerminationConfig(best_score_feasible=True),
-                TerminationConfig(spent_limit=Duration(seconds=policy.spent_limit_seconds)),
-            ],
+            termination_config_list=terminations,
             termination_composition_style=TerminationCompositionStyle.OR,
         )
     return TerminationConfig(

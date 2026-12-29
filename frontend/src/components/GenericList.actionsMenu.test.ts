@@ -1,6 +1,6 @@
 /**
  * Menu « Actions » unique de la barre de la liste (voir architecture.md § AK) : actions groupées
- * métier (`bulk_api`) sur la sélection, puis les rapports (section « Imprimer »), puis export /
+ * métier (`bulk_api`, `bulk_wizard`) sur la sélection, puis les rapports (section « Imprimer »), puis export /
  * import, et Supprimer la sélection en dernière entrée.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -9,6 +9,12 @@ import { createPinia, setActivePinia } from 'pinia';
 
 const callClassMethod = vi.fn();
 const downloadReport = vi.fn();
+const triggerAction = vi.fn();
+
+vi.mock('../modules/registry', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
+  getAppHost: () => ({ triggerAction }),
+}));
 
 vi.mock('../services/api', async (importOriginal) => ({
   ...(await importOriginal<any>()),
@@ -16,6 +22,10 @@ vi.mock('../services/api', async (importOriginal) => ({
   fetchGenericActions: async () => [
     { id: 'align_bulk', type: 'bulk_api', label: 'Aligner', condition: 'records.length >= 2' },
     { id: 'archive_bulk', type: 'bulk_api', label: 'Archiver' },
+    {
+      id: 'plan_rooms', type: 'bulk_wizard', label: 'Planifier', condition: 'records.every(r => r.id !== 2)',
+      resourceKey: 'wizard_room_plannings', actionId: 'start_room_planning',
+    },
     { id: 'roster', type: 'report', report: 'room_roster', label: 'Fiche de salle' },
     { id: 'single', type: 'api', label: 'Action unitaire' },
   ],
@@ -71,6 +81,7 @@ function entree(label: string): HTMLButtonElement {
 beforeEach(() => {
   callClassMethod.mockReset();
   downloadReport.mockReset();
+  triggerAction.mockReset();
   document.body.innerHTML = '';
 });
 
@@ -90,7 +101,7 @@ describe('GenericList — menu « Actions »', () => {
     const w = await monter();
     await selectionner(w, [0, 2]);
     const lignes = await ouvrir(w);
-    expect(lignes.slice(0, 4)).toEqual(['Aligner', 'Archiver', 'Imprimer (2)', 'Fiche de salle']);
+    expect(lignes.slice(0, 5)).toEqual(['Aligner', 'Archiver', 'Planifier', 'Imprimer (2)', 'Fiche de salle']);
     expect(lignes).toContain('Exporter (2)');
     expect(lignes).not.toContain('Action unitaire');
     expect(lignes[lignes.length - 1]).toBe('Supprimer les 2 lignes sélectionnées');
@@ -102,6 +113,8 @@ describe('GenericList — menu « Actions »', () => {
     await selectionner(seule, [1]);
     const lignesSeule = await ouvrir(seule);
     expect(lignesSeule).not.toContain('Aligner');
+    // La ligne 2 est sélectionnée : la condition de « Planifier » l'écarte aussi.
+    expect(lignesSeule).not.toContain('Planifier');
     expect(lignesSeule[0]).toBe('Archiver');
     seule.unmount();
   });
@@ -118,6 +131,21 @@ describe('GenericList — menu « Actions »', () => {
     entree('Fiche de salle').click();
     await flushPromises();
     expect(downloadReport).toHaveBeenCalledWith('room_roster', [1, 3]);
+    w.unmount();
+  });
+
+  it("ouvre l'assistant d'une action bulk_wizard avec la sélection en contexte, sans appel serveur", async () => {
+    const w = await monter();
+    await selectionner(w, [0, 2]);
+    await ouvrir(w);
+    entree('Planifier').click();
+    await flushPromises();
+    expect(triggerAction).toHaveBeenCalledWith({
+      resourceKey: 'wizard_room_plannings',
+      actionId: 'start_room_planning',
+      context: { active_model: 'classrooms', active_ids: [1, 3] },
+    });
+    expect(callClassMethod).not.toHaveBeenCalled();
     w.unmount();
   });
 });

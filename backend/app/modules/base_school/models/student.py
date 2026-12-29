@@ -1,17 +1,21 @@
 from datetime import date
 from typing import Optional
-from sqlalchemy import Integer, String, Boolean, Date, ForeignKey, Enum, false as sa_false
+from sqlalchemy import JSON, Integer, String, Boolean, Date, ForeignKey, Enum, false as sa_false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.orm import Session
 from backend.app.modules.base_school.models.gender import Gender, gender_field_info
 from backend.app.core.models.base import Base, constrains, exposed
 from backend.app.core.models.user import HasUserAccount
 from backend.app.core.i18n import _, N_
+from backend.app.core.richtext import RichText
 from backend.app.modules.base_school.models.document_language import HasDocumentLanguage, document_language_column
 
 
 class Student(HasUserAccount, HasDocumentLanguage, Base):
     __tablename__ = "students"
+    # Recherche par nom dans un filtre (access_control._name_search_clause, architecture.md § 15.AO) :
+    # pas de colonne `name`, le nom d'usage est calculé.
+    _rec_names_search = ["last_name", "first_name"]
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     first_name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Prénom")})
@@ -23,17 +27,36 @@ class Student(HasUserAccount, HasDocumentLanguage, Base):
     # lieu de les supprimer avec elle.
     division_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("divisions.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Division")})
     mef_id: Mapped[int] = mapped_column(Integer, ForeignKey("mefs.id", ondelete="CASCADE"), nullable=False, info={"label": N_("MEF")})
-    tutor_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Tuteur")})
-    user_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, unique=True, info={"label": N_("Compte utilisateur")})
+    # many2one_avatar : la photo du tuteur devant son nom (widgets/registry.ts).
+    tutor_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Tuteur"), "widget": "many2one_avatar"})
+    user_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, unique=True, info={"copy": False, "label": N_("Compte utilisateur")})
 
 
     # État civil, même patron que Teacher (NOM_USAGE -> last_name, NOM_DE_FAMILLE -> birth_last_name)
     birth_last_name: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, info={"label": N_("Nom de naissance")})
     birth_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": N_("Date de naissance")})
     birth_city_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_cities.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Ville de naissance")})
+    # Photo d'identité, comme celle de l'enseignant (teacher.py::photo) : valeur générique
+    # {filename, mime_type, data_base64}, aperçu et prise de vue par le widget « image » ; montrée
+    # en avatar par le widget many2one_avatar (ex. Parent.student_links). Pas copiée avec la fiche.
+    photo: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True, info={"copy": False, "label": N_("Photo"), "type": "binary", "widget": "image"})
+    photo_diffusion_authorized: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=sa_false(),
+        info={"copy": False, "label": N_("Autorisation de diffuser la photo")},
+    )
 
     doublement: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": N_("Redoublant")})
     regime_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_regimes.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Régime")})
+    # Jours où l'élève déjeune habituellement à la cantine (spec.md §6ter, BR-006 règle 2) : vide =
+    # tous les jours où un service est ouvert (forfait « toutes journées »). SIECLE ne les exporte
+    # pas : saisis ici, au besoin en modification groupée.
+    half_board_days: Mapped[Optional[list]] = mapped_column(JSON, nullable=True, info={
+        "label": N_("Jours de demi-pension"), "type": "multiselect", "python_type": lambda: Optional[list[int]],
+        "options": [{"value": d, "label": label} for d, label in (
+            (1, N_("Lundi")), (2, N_("Mardi")), (3, N_("Mercredi")), (4, N_("Jeudi")),
+            (5, N_("Vendredi")), (6, N_("Samedi")), (7, N_("Dimanche")))],
+        "help": N_("Vide : tous les jours où un service de demi-pension est ouvert. Sans effet pour un externe."),
+    })
 
 
     # Scolarité : DATE_ENTREE/DATE_SORTIE/CODE_MOTIF_SORTIE. `exit_reason_id` n'a de sens que si une
@@ -81,17 +104,13 @@ class Student(HasUserAccount, HasDocumentLanguage, Base):
     # le même ClassPart, un élève pouvant le quitter puis y revenir.
     class_part_links: Mapped[list["StudentClassPartLink"]] = relationship(
         "StudentClassPartLink", back_populates="student", passive_deletes="all", order_by="StudentClassPartLink.begin_date",
-        info={
+        info={"copy": True,
             "label": N_("Parties de classe"),
-            "widget": "many2many_ordered_list",
             "widgetParams": {
-                "pickResource": "class_parts",
-                "pickField": "class_part_id",
-                "parentField": "student_id",
                 "columns": [
-                    {"key": "class_part_id", "label": N_("Partie de classe"), "editable": True},
-                    {"key": "begin_date", "label": N_("Date de début"), "editable": True},
-                    {"key": "end_date", "label": N_("Date de fin"), "editable": True},
+                    {"key": "class_part_id", "label": N_("Partie de classe")},
+                    {"key": "begin_date", "label": N_("Date de début")},
+                    {"key": "end_date", "label": N_("Date de fin")},
                 ],
             },
         },
@@ -100,13 +119,14 @@ class Student(HasUserAccount, HasDocumentLanguage, Base):
         "StudentSpecialtyChoice", back_populates="student", passive_deletes="all", order_by="StudentSpecialtyChoice.rank",
         info={
             "label": N_("Vœux de spécialité et options"),
-            "widget": "many2many_ordered_list",
             "widgetParams": {
-                "pickResource": "subjects",
-                "pickField": "subject_id",
-                "parentField": "student_id",
+                # Le rang (ordre de préférence, NUM_OPTION de SIECLE) est une donnée : la poignée
+                # range les vœux, leur position écrit le rang (archive/proposition_widgets_relationnels.md,
+                # § 3.6).
+                "createText": N_("Ajouter un vœu"),
                 "columns": [
-                    {"key": "subject_id", "label": N_("Matière"), "editable": True},
+                    {"key": "rank", "label": N_("Rang"), "widget": "handle"},
+                    {"key": "subject_id", "label": N_("Matière")},
                 ],
             },
         },
@@ -115,16 +135,15 @@ class Student(HasUserAccount, HasDocumentLanguage, Base):
         "StudentAccompanimentProject", back_populates="student", passive_deletes="all", order_by="StudentAccompanimentProject.start_date",
         info={
             "label": N_("Projets d'accompagnement"),
-            "widget": "many2many_ordered_list",
             "widgetParams": {
-                "pickResource": "ref_accompaniment_project_types",
-                "pickField": "project_type_id",
-                "parentField": "student_id",
+                # Le projet le plus récent en tête (`default_order` d'Odoo).
+                "defaultOrder": "start_date desc",
+                "createText": N_("Ajouter un projet"),
                 "columns": [
-                    {"key": "project_type_id", "label": N_("Dispositif"), "editable": True},
-                    {"key": "start_date", "label": N_("Date de début"), "editable": True},
-                    {"key": "end_date", "label": N_("Date de fin"), "editable": True},
-                    {"key": "notes", "label": N_("Notes"), "editable": True},
+                    {"key": "project_type_id", "label": N_("Dispositif")},
+                    {"key": "start_date", "label": N_("Date de début")},
+                    {"key": "end_date", "label": N_("Date de fin")},
+                    {"key": "notes", "label": N_("Notes")},
                 ],
             },
         },
@@ -135,22 +154,22 @@ class Student(HasUserAccount, HasDocumentLanguage, Base):
     # élève depuis sa propre fiche.
     parent_links: Mapped[list["StudentParentLink"]] = relationship(
         "StudentParentLink", back_populates="student", passive_deletes="all",
-        info={
+        info={"copy": True,
             "label": N_("Responsables"),
-            "widget": "many2many_ordered_list",
             "widgetParams": {
-                "pickResource": "parents",
-                "pickField": "parent_id",
-                "parentField": "student_id",
+                "createText": N_("Ajouter un responsable"),
                 "columns": [
-                    {"key": "parent_id", "label": N_("Responsable"), "editable": True},
-                    {"key": "relative_link_id", "label": N_("Lien de parenté"), "resource": "ref_relative_links", "editable": True},
-                    {"key": "legal_guardian_id", "label": N_("Responsabilité légale"), "resource": "ref_legal_guardians", "editable": True},
-                    {"key": "responsibility_level", "label": N_("Niveau de responsabilité"), "editable": True},
-                    {"key": "pays_school_fees", "label": N_("Paie les frais scolaires"), "editable": True},
-                    {"key": "is_financially_responsible", "label": N_("Responsable financier"), "editable": True},
-                    {"key": "receives_financial_aid", "label": N_("Perçoit les aides financières"), "editable": True},
-                    {"key": "is_contact", "label": N_("Contact"), "editable": True},
+                    # Un responsable créé depuis la fiche de l'élève (« Créer et modifier… ») prend
+                    # son nom de famille (`context` d'Odoo, utils/fieldExpressions.ts).
+                    {"key": "parent_id", "label": N_("Responsable"), "context": {"default_last_name": {"expr": "parent.last_name"}}},
+                    {"key": "relative_link_id", "label": N_("Lien de parenté"), "resource": "ref_relative_links"},
+                    {"key": "legal_guardian_id", "label": N_("Responsabilité légale"), "resource": "ref_legal_guardians"},
+                    {"key": "is_contact", "label": N_("Contact")},
+                    # Proposées dans le choix des colonnes, masquées au départ.
+                    {"key": "responsibility_level", "label": N_("Niveau de responsabilité"), "optional": "hide"},
+                    {"key": "pays_school_fees", "label": N_("Paie les frais scolaires"), "optional": "hide"},
+                    {"key": "is_financially_responsible", "label": N_("Responsable financier"), "optional": "hide"},
+                    {"key": "receives_financial_aid", "label": N_("Perçoit les aides financières"), "optional": "hide"},
                 ],
             },
         },
@@ -218,9 +237,11 @@ class StudentSpecialtyChoice(Base):
     ce quota.
     """
     __tablename__ = "student_specialty_choices"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : un seul vœu par spécialité et par élève.
+    __copyable__ = False
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Élève")})
+    student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Élève"), "widget": "many2one_avatar"})
     subject_id: Mapped[int] = mapped_column(Integer, ForeignKey("subjects.id", ondelete="RESTRICT"), nullable=False, info={"label": N_("Matière")})
     rank: Mapped[int] = mapped_column(Integer, nullable=False, default=1, info={"label": N_("Rang"), "min": 1, "max": 10})
 
@@ -266,11 +287,12 @@ class StudentAccompanimentProject(Base):
     __tablename__ = "student_accompaniment_projects"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Élève")})
+    student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Élève"), "widget": "many2one_avatar"})
     project_type_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_accompaniment_project_types.id", ondelete="RESTRICT"), nullable=False, info={"label": N_("Dispositif")})
     start_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": N_("Date de début")})
     end_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": N_("Date de fin")})
-    notes: Mapped[Optional[str]] = mapped_column(String(255), nullable=True, info={"label": N_("Notes")})
+    # Texte mis en forme (RichText, migration base_school 1.10.0 ; texte court de 255 caractères avant).
+    notes: Mapped[Optional[str]] = mapped_column(RichText, nullable=True, info={"label": N_("Notes")})
     # Durée hebdomadaire d'accompagnement humain notifiée par la MDPH (AESH) — comparée aux heures
     # réellement accompagnées par le module emploi du temps (spec.md, « Accompagnants (AESH) »).
     notified_accompaniment_minutes: Mapped[Optional[int]] = mapped_column(
@@ -285,18 +307,14 @@ class StudentAccompanimentProject(Base):
     staff_links: Mapped[list["StudentAccompanimentStaffLink"]] = relationship(
         "StudentAccompanimentStaffLink", back_populates="project", passive_deletes="all",
         order_by="StudentAccompanimentStaffLink.begin_date",
-        info={
+        info={"copy": True,
             "label": N_("Accompagnants"),
             "help": N_("Dates vides : celles du projet. Plusieurs accompagnants peuvent être actifs en même temps."),
-            "widget": "many2many_ordered_list",
             "widgetParams": {
-                "pickResource": "non_teaching_staffs",
-                "pickField": "non_teaching_staff_id",
-                "parentField": "project_id",
                 "columns": [
-                    {"key": "non_teaching_staff_id", "label": N_("Accompagnant"), "editable": True},
-                    {"key": "begin_date", "label": N_("Date de début"), "editable": True},
-                    {"key": "end_date", "label": N_("Date de fin"), "editable": True},
+                    {"key": "non_teaching_staff_id", "label": N_("Accompagnant"), "widget": "many2one_avatar"},
+                    {"key": "begin_date", "label": N_("Date de début")},
+                    {"key": "end_date", "label": N_("Date de fin")},
                 ],
             },
         },
@@ -433,9 +451,11 @@ class StudentParentLink(Base):
     lien de parenté et ses propres droits.
     """
     __tablename__ = "student_parent_links"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : un responsable n'est rattaché qu'une fois à un élève (recopié avec son élève).
+    __copyable__ = False
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Élève")})
+    student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Élève"), "widget": "many2one_avatar"})
     parent_id: Mapped[int] = mapped_column(Integer, ForeignKey("parents.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Responsable")})
     # SIECLE CODE_PARENTE : nomenclature non fermée, complétée dynamiquement à l'import.
     relative_link_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_relative_links.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Lien de parenté")})
@@ -479,10 +499,12 @@ class StudentClassPartLink(Base):
     Student.class_parts, viewonly filtré sur ce critère), pas la présence de la ligne elle-même.
     """
     __tablename__ = "student_class_part_links"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : un rattachement par élève, partie de classe et date (recopié avec son élève).
+    __copyable__ = False
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     class_part_id: Mapped[int] = mapped_column(Integer, ForeignKey("class_parts.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Partie de classe")})
-    student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Élève")})
+    student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Élève"), "widget": "many2one_avatar"})
     begin_date: Mapped[date] = mapped_column(Date, nullable=False, info={"label": N_("Date de début")})
     end_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": N_("Date de fin")})
 

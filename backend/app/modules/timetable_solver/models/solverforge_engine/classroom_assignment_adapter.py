@@ -168,7 +168,8 @@ def parse_classroom_assignment_solution(schedule: dict, classroom_id_by_index: L
     )
 
 
-def _run_solve(problem: SolverForgeClassroomAssignmentProblem, policy: TerminationPolicy, on_progress, on_started):
+def _run_solve(problem: SolverForgeClassroomAssignmentProblem, policy: TerminationPolicy, on_progress, on_started,
+               on_metrics=None):
     """Implémentation SolverForge de `SolverEngine.run_solve` (engine_protocol.py) — même contrat
     que `course_placement_adapter._run_solve` (`handle` remonté à `on_started` expose déjà
     `.terminate_early()`)."""
@@ -177,7 +178,7 @@ def _run_solve(problem: SolverForgeClassroomAssignmentProblem, policy: Terminati
         policy.spent_limit_seconds, policy.best_score_feasible, policy.unimproved_spent_limit_seconds,
         classrooms=problem.classrooms, fixed_bookings=problem.fixed_bookings,
         preferences=problem.preferences, optimization_settings=problem.optimization_settings,
-        on_progress=on_progress, on_started=on_started,
+        on_progress=on_progress, on_started=on_started, on_metrics=on_metrics,
     )
     return SolverForgeClassroomAssignmentSolution(
         assignments=assignments, classroom_id_by_index=problem.classroom_id_by_index,

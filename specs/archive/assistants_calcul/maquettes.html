@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Maquettes — assistants de calcul : paramètres avancés repliés</title>
+<!--
+  Maquettes de la proposition specs/archive/proposition_assistants_calcul.md (2026-12-28), non décidée.
+  Les « avant » sont des captures de l'écran réel (reel-*.jpg, base de démonstration, 1280 × 800) ;
+  les « après » sont dessinés à la même échelle (zoom 0,911 d'un écran de 1280 px). Le texte des
+  notes prime sur le dessin.
+  Gabarit commun repris de specs/archive/barre_du_haut/ : la page s'ouvre seule (la police Inter
+  locale est facultative). Capture : node specs/archive/assistants_calcul/capture.mjs
+-->
+<style>
+@font-face {
+  font-family: 'InterLocal';
+  src: url('../../site/node_modules/vitepress/dist/client/theme-default/fonts/inter-roman-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: block;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #E9EAEC; padding: 24px; font-family: 'InterLocal', 'Inter', system-ui, sans-serif; color: #18181B; }
+
+/* ---------- Cadre ---------- */
+.cmp { background: #fff; border-radius: 12px; padding: 20px 22px 22px; margin-bottom: 32px; width: 1210px; }
+.fig-title { font: 600 17px/1.3 'InterLocal', 'Inter', system-ui, sans-serif; margin-bottom: 4px; }
+.fig-sub { font: 400 13px/1.45 'InterLocal', 'Inter', system-ui, sans-serif; color: #52525B; margin-bottom: 16px; }
+.col-label { font: 600 12px/1 'InterLocal', 'Inter', system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; margin: 16px 0 8px; display: flex; align-items: center; gap: 8px; }
+.col-label:first-of-type { margin-top: 0; }
+.col-label .dot { width: 8px; height: 8px; border-radius: 50%; }
+.col-label.b { color: #9F1239; } .col-label.b .dot { background: #E11D48; }
+.col-label.a { color: #0F766E; } .col-label.a .dot { background: #0F766E; }
+.notes { margin-top: 12px; font: 400 12.5px/1.5 'InterLocal', 'Inter', system-ui, sans-serif; color: #3F3F46; padding-left: 18px; }
+.notes li { margin-bottom: 3px; }
+.notes b { font-weight: 600; }
+.notes code, .fig-sub code { font: 11.5px ui-monospace, 'DejaVu Sans Mono', monospace; background: #F4F4F5; padding: 0 3px; border-radius: 3px; }
+.ic { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; vertical-align: middle; }
+.ic.s14 { width: 14px; height: 14px; }
+.pin { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font: 700 10.5px/1 'InterLocal', 'Inter', system-ui, sans-serif; color: #fff; background: #E11D48; flex: none; }
+.pin.g { background: #0F766E; }
+.pinned { position: relative; }
+.pinned > .pin { position: absolute; top: -9px; right: -9px; z-index: 6; }
+.pinned > .pin.l { right: auto; left: -9px; }
+.real { display: block; width: 1166px; border: 1px solid #D4D4D8; border-radius: 8px; }
+.realbox { position: relative; width: 1166px; }
+.realbox > .pin { position: absolute; z-index: 6; }
+.flex { display: flex; gap: 26px; align-items: flex-start; }
+
+/* ---------- Écran « après » : même échelle que la capture ---------- */
+.screen {
+  width: 1280px; zoom: 0.911; border: 1px solid #D4D4D8; border-radius: 8px; overflow: hidden;
+  background: repeating-linear-gradient(135deg, #8C9190 0 1px, #9A9F9E 1px 14px);
+  padding: 56px 0; display: flex; justify-content: center; gap: 40px; align-items: flex-start;
+}
+.screen.tight { padding: 40px 0; }
+
+/* ---------- Fenêtre (charte actuelle, tokens.css) ---------- */
+.m {
+  --accent: #0F766E; --sub: #E3F1EF; --onsub: #115E59; --accent-border: #A7D8D1;
+  --border: #E4E4E7; --strong: #D4D4D8; --muted: #68686F; --text: #18181B; --text2: #3F3F46;
+  --bgm: #F4F4F5; --bgs: #FAFAFA; --amber: #B45309; --amber-bg: #FFFBEB; --amber-border: #FDE68A;
+  font: 13px/1.45 'InterLocal', 'Inter', system-ui, sans-serif; color: var(--text);
+  background: #fff; border-radius: 12px; width: 620px; box-shadow: 0 18px 50px rgba(0,0,0,.28); position: relative;
+}
+.m-h { display: flex; align-items: center; justify-content: space-between; padding: 18px 24px; border-bottom: 1px solid var(--border); font-weight: 600; font-size: 16px; }
+.m-h .ic { color: var(--muted); width: 18px; height: 18px; }
+.m-b { padding: 20px 24px 6px; display: flex; flex-direction: column; gap: 14px; }
+.m-f { display: flex; justify-content: flex-end; gap: 10px; padding: 16px 24px 20px; }
+.btn { font: 600 13px/1 'InterLocal', 'Inter', system-ui, sans-serif; border: 1px solid var(--strong); background: #fff; color: var(--text); border-radius: 6px; padding: 10px 15px; }
+.btn.p { background: var(--accent); border-color: var(--accent); color: #fff; }
+.lead { font-size: 14px; color: var(--text); }
+.lead + .lead { margin-top: -6px; color: var(--text2); font-size: 13px; }
+.scope { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--accent-border); background: var(--sub); font-size: 13.5px; }
+.scope .ic { color: var(--accent); }
+
+.chk { display: flex; align-items: flex-start; gap: 10px; font-size: 13.5px; }
+.box { width: 16px; height: 16px; border: 1.5px solid #A1A1AA; border-radius: 4px; flex: none; margin-top: 2px; background: #fff; }
+.box.on { background: var(--accent); border-color: var(--accent); display: grid; place-items: center; }
+.chk .hint { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+
+/* Encart « Pris en compte par le calcul » */
+.ctx { border: 1px solid var(--border); background: var(--bgs); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.ctx-t { font-size: 11.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.ctx-r { display: flex; gap: 8px; align-items: flex-start; font-size: 12.8px; color: var(--text2); }
+.ctx-r .ic { width: 14px; height: 14px; margin-top: 2px; color: var(--muted); }
+.ctx-r.warn { color: #78350F; }
+.ctx-r.warn .ic { color: var(--amber); }
+.ctx a, .m a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+
+/* Ligne « Paramètres avancés » */
+.fold { border-top: 1px solid var(--border); margin: 4px -24px 0; padding: 12px 24px 0; }
+.fold-btn { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; color: var(--text2); }
+.fold-btn .ic { color: var(--muted); }
+.fold-sum { font-weight: 400; color: var(--muted); font-size: 12.8px; margin-left: 2px; }
+.fold-body { display: grid; grid-template-columns: max-content auto; gap: 12px 16px; align-items: center; padding: 14px 0 4px 24px; }
+.fold-body label { color: var(--text2); font-size: 13px; }
+.fold-body .help { grid-column: 2; margin-top: -8px; color: var(--muted); font-size: 12px; }
+.num { display: inline-flex; align-items: center; border: 1px solid var(--strong); border-radius: 6px; height: 34px; width: 150px; padding: 0 10px; font-size: 13.5px; justify-content: space-between; background: #fff; }
+.num .u { color: var(--muted); font-size: 12.5px; }
+.num.err { border-color: #DC2626; box-shadow: 0 0 0 3px #FEE2E2; }
+.errmsg { grid-column: 2; margin-top: -8px; color: #B91C1C; font-size: 12px; display: flex; gap: 6px; align-items: center; }
+.errmsg .ic { width: 13px; height: 13px; }
+
+/* Choix des salles en deux options visibles */
+.radios { display: flex; flex-direction: column; gap: 8px; }
+.rad { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+.rad.on { border-color: var(--accent); background: #F3FAF9; }
+.dotr { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid #A1A1AA; flex: none; margin-top: 1px; background: #fff; }
+.rad.on .dotr { border: 5px solid var(--accent); }
+.rad b { font-weight: 600; font-size: 13.5px; display: block; }
+.rad span { color: var(--muted); font-size: 12.5px; }
+.q { font-size: 13.5px; font-weight: 600; color: var(--text2); }
+.cap { position: absolute; top: -26px; left: 0; font: 600 12px/1 'InterLocal', 'Inter', system-ui, sans-serif; color: #fff; background: rgba(24,24,27,.7); padding: 5px 8px; border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<!-- Icônes (style Lucide, comme BaseIcon) -->
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-chev-r" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-chev-d" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+  <symbol id="i-utensils" viewBox="0 0 24 24"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></symbol>
+  <symbol id="i-scale" viewBox="0 0 24 24"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1ZM2 16l3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1ZM7 21h10M12 3v18M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3ZM12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-circle-x" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></symbol>
+</svg>
+
+<!-- ===================================================================================== -->
+<figure class="cmp" id="a1-optimiser">
+  <div class="fig-title">1. « Optimiser l'emploi du temps » : les deux durées repliées, le choix des salles visible</div>
+  <div class="fig-sub">Le seul assistant où la demande s'applique pleinement. Deux réglages sur trois sont techniques ; le troisième est une vraie décision.</div>
+
+  <div class="col-label b"><span class="dot"></span>Avant — écran réel</div>
+  <div class="realbox">
+    <img class="real" src="reel-3-optimiser.jpg" alt="Assistant Optimiser réel">
+    <span class="pin" style="left:1125px;top:237px">1</span>
+    <span class="pin" style="left:250px;top:249px">2</span>
+    <span class="pin" style="left:418px;top:372px">3</span>
+    <span class="pin" style="left:0;top:110px">4</span>
+  </div>
+
+  <div class="col-label a"><span class="dot"></span>Après — replié (état à l'ouverture)</div>
+  <div class="screen">
+    <div class="m pinned">
+      <span class="pin g l" style="top:70px">4</span>
+      <div class="m-h">Optimiser l'emploi du temps <svg class="ic"><use href="#i-x"/></svg></div>
+      <div class="m-b">
+        <div class="lead">Le calcul repart de l'emploi du temps actuel et cherche à mieux respecter les vœux et à réduire les trous.</div>
+        <div class="chk pinned"><span class="pin g" style="right:auto;left:-30px;top:0">3</span><span class="box"></span>
+          <div>Réattribuer aussi les salles déjà attribuées
+            <span class="hint">Les salles redeviennent des groupes de salles, puis une seconde passe choisit une salle pour chaque cours.</span></div></div>
+        <div class="ctx pinned"><span class="pin g" style="top:-9px">5</span>
+          <div class="ctx-t">Pris en compte par le calcul</div>
+          <div class="ctx-r"><div>Demi-pension et trajets : classes évaluées <b>par élèves</b> (Collège et Lycée Jean Jaurès, tous les élèves ont une classe)</div></div>
+          <div class="ctx-r"><div>Équilibrage des services : activé · <a>Régler</a></div></div>
+          <div class="ctx-r warn"><svg class="ic"><use href="#i-alert"/></svg><div>48 cours sans site connu ne sont pas soumis aux temps de trajet · <a>Voir les cours</a></div></div>
+        </div>
+        <div class="fold pinned"><span class="pin g" style="top:3px;right:-12px">1</span>
+          <div class="fold-btn"><svg class="ic"><use href="#i-chev-r"/></svg>Paramètres avancés
+            <span class="fold-sum">— jusqu'à 1 h, arrêt après 15 min sans amélioration</span></div>
+        </div>
+      </div>
+      <div class="m-f"><span class="btn">Annuler</span><span class="btn p">Lancer l'optimisation</span></div>
+    </div>
+  </div>
+  <ol class="notes">
+    <li><b>Les deux durées sont repliées</b> sous « Paramètres avancés ». La ligne repliée <b>résume leurs valeurs</b> (« jusqu'à 1 h, arrêt après 15 min sans amélioration ») : on sait combien de temps le calcul peut durer sans rien déplier. Ce plafond est d'ailleurs moins important qu'il n'y paraît : « Arrêter le calcul » enregistre à tout moment la meilleure solution trouvée.</li>
+    <li><b>Durées en secondes</b> (3600, 900) : illisibles. Dans le dépli, elles passent en minutes (voir figure 1 bis).</li>
+    <li><b>« Remettre les salles déjà attribuées à l'état groupe… » reste visible</b> : c'est une décision (elle déclenche une seconde passe sur les salles), pas un réglage du moteur. Libellé reformulé, avec une ligne d'explication.</li>
+    <li><b>Fenêtre de 1280 px</b> (la modale des assistants a <code>maxWidth="1600px"</code>, en dur dans <code>GenericForm.vue</code>) et sous-titre d'étape « Paramètres de l'optimisation » qui répète le titre : fenêtre étroite (≈ 620 px) et pas de sous-titre pour un assistant à une seule étape.</li>
+    <li><b>L'encart d'information</b> (demi-pension, équilibrage, sites) occupait 8 lignes sans titre, dont la liste des établissements répétée deux fois : il devient un encart titré de 3 lignes, l'avertissement en ambre. Il n'est <b>pas</b> replié : il porte un avertissement.</li>
+  </ol>
+</figure>
+
+<!-- ===================================================================================== -->
+<figure class="cmp" id="a1b-optimiser-deplie">
+  <div class="fig-title">1 bis. Dépli, et ce qui se passe quand une valeur repliée est refusée</div>
+  <div class="fig-sub">Le pli se rouvre de lui-même dès qu'un champ qu'il contient est en erreur : sinon le navigateur bloque l'envoi sans rien montrer.</div>
+  <div class="screen tight">
+    <div class="m">
+      <span class="cap">Déplié (clic ou Entrée sur la ligne)</span>
+      <div class="m-h">Optimiser l'emploi du temps <svg class="ic"><use href="#i-x"/></svg></div>
+      <div class="m-b">
+        <div class="lead">Le calcul repart de l'emploi du temps actuel et cherche à mieux respecter les vœux et à réduire les trous.</div>
+        <div class="chk"><span class="box"></span><div>Réattribuer aussi les salles déjà attribuées</div></div>
+        <div class="fold">
+          <div class="fold-btn"><svg class="ic"><use href="#i-chev-d"/></svg>Paramètres avancés</div>
+          <div class="fold-body">
+            <label>Durée de calcul maximale</label><span class="num">60<span class="u">min</span></span>
+            <label>Arrêt si aucune amélioration pendant</label><span class="num">15<span class="u">min</span></span>
+            <span class="help">Plafond : 12 h. « Arrêter le calcul » garde la meilleure solution trouvée.</span>
+          </div>
+        </div>
+      </div>
+      <div class="m-f"><span class="btn">Annuler</span><span class="btn p">Lancer l'optimisation</span></div>
+    </div>
+    <div class="m">
+      <span class="cap">Valeur refusée : le pli se rouvre</span>
+      <div class="m-h">Optimiser l'emploi du temps <svg class="ic"><use href="#i-x"/></svg></div>
+      <div class="m-b">
+        <div class="lead">Le calcul repart de l'emploi du temps actuel et cherche à mieux respecter les vœux et à réduire les trous.</div>
+        <div class="chk"><span class="box"></span><div>Réattribuer aussi les salles déjà attribuées</div></div>
+        <div class="fold">
+          <div class="fold-btn"><svg class="ic"><use href="#i-chev-d"/></svg>Paramètres avancés</div>
+          <div class="fold-body">
+            <label>Durée de calcul maximale</label><span class="num">20<span class="u">min</span></span>
+            <label>Arrêt si aucune amélioration pendant</label><span class="num err">30<span class="u">min</span></span>
+            <span class="errmsg"><svg class="ic"><use href="#i-circle-x"/></svg>Ne peut pas dépasser la durée maximale (20 min).</span>
+          </div>
+        </div>
+      </div>
+      <div class="m-f"><span class="btn">Annuler</span><span class="btn p">Lancer l'optimisation</span></div>
+    </div>
+  </div>
+  <ul class="notes">
+    <li><b>Un vrai bouton</b> (<code>&lt;button aria-expanded aria-controls&gt;</code>), donc au clavier ; le chevron tourne d'un quart de tour (transition native). Le résumé disparaît une fois déplié : les valeurs sont sous les yeux.</li>
+    <li><b>Replié à chaque ouverture.</b> Les valeurs ne sont de toute façon pas mémorisées : l'assistant repart des valeurs par défaut à chaque fois (<code>read()</code>). Rien à retenir d'une fois sur l'autre.</li>
+    <li><b>Erreur dans un champ replié</b> : le pli se rouvre et le champ prend le focus. Deux pièges techniques : un champ masqué par <code>display:none</code> et invalide (min/max) fait échouer l'envoi <i>sans message</i> (« An invalid form control is not focusable ») ; un champ non rendu (<code>v-if</code>) échappe au mécanisme d'erreurs de <code>GenericForm</code> (<code>fieldErrors</code>, <code>focusField</code>). D'où : champs rendus mais masqués, pli rouvert sur l'événement <code>invalid</code> et sur toute erreur de champ.</li>
+    <li><b>Focus initial</b> : aujourd'hui il tombe sur « 3600 ». Il ne doit jamais aller dans un pli fermé.</li>
+  </ul>
+</figure>
+
+<!-- ===================================================================================== -->
+<figure class="cmp" id="a2-placement-selection">
+  <div class="fig-title">2. Placement d'une sélection : l'arrêt replié, le placement souple visible</div>
+  <div class="fig-sub">Même assistant ouvert depuis « Actions › Placer automatiquement la sélection » (liste des cours) ou le volet des cours à placer.</div>
+  <div class="col-label b"><span class="dot"></span>Avant — écran réel</div>
+  <div class="realbox">
+    <img class="real" src="reel-2-placement-selection.jpg" alt="Assistant de placement réel, sur une sélection">
+    <span class="pin" style="left:1125px;top:324px">1</span>
+    <span class="pin" style="left:466px;top:368px">2</span>
+    <span class="pin" style="left:4px;top:405px">3</span>
+  </div>
+  <div class="col-label a"><span class="dot"></span>Après — replié</div>
+  <div class="screen">
+    <div class="m">
+      <div class="m-h">Placement automatique <svg class="ic"><use href="#i-x"/></svg></div>
+      <div class="m-b">
+        <div class="scope"><svg class="ic"><use href="#i-list"/></svg>Porte sur les 3 lignes sélectionnées.</div>
+        <div class="lead">Voulez-vous placer automatiquement les cours sélectionnés ?</div>
+        <div class="lead">Seuls ces cours peuvent être déplacés, y compris ceux déjà placés. Les cours épinglés restent à leur place, et tous les autres sont gelés, sauf si vous autorisez ci-dessous à les déplacer.</div>
+        <div class="chk pinned"><span class="pin g" style="right:auto;left:-30px;top:0">2</span><span class="box"></span>
+          <div>Déplacer d'autres cours si c'est nécessaire pour placer la sélection
+            <span class="hint">Seulement pour placer un cours de plus, jamais pour améliorer l'emploi du temps. Les cours épinglés ne bougent jamais.</span></div></div>
+        <div class="ctx pinned"><span class="pin g" style="top:-9px">3</span>
+          <div class="ctx-t">Pris en compte par le calcul</div>
+          <div class="ctx-r"><div>Demi-pension et trajets : classes évaluées <b>par élèves</b> (Collège et Lycée Jean Jaurès, tous les élèves ont une classe)</div></div>
+          <div class="ctx-r"><div>Équilibrage des services : activé · <a>Régler</a></div></div>
+          <div class="ctx-r warn"><svg class="ic"><use href="#i-alert"/></svg><div>48 cours sans site connu ne sont pas soumis aux temps de trajet · <a>Voir les cours</a></div></div>
+        </div>
+        <div class="fold pinned"><span class="pin g" style="top:3px;right:-12px">1</span>
+          <div class="fold-btn"><svg class="ic"><use href="#i-chev-r"/></svg>Paramètres avancés
+            <span class="fold-sum">— arrêt après 30 s sans amélioration</span></div>
+        </div>
+      </div>
+      <div class="m-f"><span class="btn">Annuler</span><span class="btn p">Lancer le placement</span></div>
+    </div>
+  </div>
+  <ol class="notes">
+    <li><b>« Arrêt si aucune amélioration pendant (secondes) » est replié</b>, avec son résumé. C'est un garde-fou pour une sélection impossible à placer entièrement ; la valeur par défaut (30 s) convient presque toujours. Ici les secondes restent l'unité naturelle.</li>
+    <li><b>« Déplacer d'autres cours… » reste visible</b> : c'est le vrai choix de cet assistant, et le texte d'introduction y renvoie (« sauf si vous autorisez <i>ci-dessous</i> »). L'aide, aujourd'hui derrière l'icône « ? », passe en clair sous la case.</li>
+    <li><b>Même encart condensé</b> que pour l'optimisation : la liste des établissements n'apparaît plus qu'une fois.</li>
+  </ol>
+</figure>
+
+<!-- ===================================================================================== -->
+<figure class="cmp" id="a3-placement-tout">
+  <div class="fig-title">3. Placement complet (depuis le menu) : rien à replier</div>
+  <div class="fig-sub">Ouvert depuis le menu, l'assistant n'a <b>aucun</b> paramètre : la demande ne s'y applique pas. Il gagne seulement l'encart condensé et la fenêtre étroite.</div>
+  <div class="col-label b"><span class="dot"></span>Avant — écran réel</div>
+  <div class="realbox">
+    <img class="real" src="reel-1-placement.jpg" alt="Assistant de placement réel, ouvert depuis le menu">
+    <span class="pin" style="left:216px;top:250px">1</span>
+    <span class="pin" style="left:4px;top:322px">2</span>
+  </div>
+  <div class="col-label a"><span class="dot"></span>Après</div>
+  <div class="screen">
+    <div class="m">
+      <div class="m-h">Placement automatique <svg class="ic"><use href="#i-x"/></svg></div>
+      <div class="m-b">
+        <div class="lead">Voulez-vous placer automatiquement l'ensemble des cours non placés ?</div>
+        <div class="lead">Le calcul s'arrête à la première solution qui place tous les cours, en 5 minutes au plus.</div>
+        <div class="ctx">
+          <div class="ctx-t">Pris en compte par le calcul</div>
+          <div class="ctx-r"><div>Demi-pension et trajets : classes évaluées <b>par élèves</b> (Collège et Lycée Jean Jaurès, tous les élèves ont une classe)</div></div>
+          <div class="ctx-r"><div>Équilibrage des services : activé · <a>Régler</a></div></div>
+          <div class="ctx-r warn"><svg class="ic"><use href="#i-alert"/></svg><div>48 cours sans site connu ne sont pas soumis aux temps de trajet · <a>Voir les cours</a></div></div>
+        </div>
+      </div>
+      <div class="m-f" style="margin-top:8px"><span class="btn">Annuler</span><span class="btn p">Lancer le placement</span></div>
+    </div>
+  </div>
+  <ol class="notes">
+    <li><b>Titre en double</b> (« Placement automatique » en titre de fenêtre et en sous-titre d'étape) : le sous-titre disparaît.</li>
+    <li><b>Encart</b> : 8 lignes → 3, titré. La seconde phrase d'introduction (à vérifier avec le comportement réel, <code>chef_etablissement_doc.md</code> § 8.1) dit ce que fait le calcul, ce qui manquait.</li>
+    <li>Pas de ligne « Paramètres avancés » vide : <b>la ligne n'apparaît que si le pli contient au moins un champ visible</b> (ici, le champ d'arrêt n'est visible que sur une sélection).</li>
+  </ol>
+</figure>
+
+<!-- ===================================================================================== -->
+<figure class="cmp" id="a4-salles">
+  <div class="fig-title">4. « Attribuer les salles » : ne rien replier, montrer les deux options</div>
+  <div class="fig-sub">Le seul champ est <b>le</b> choix de l'assistant. Le replier laisserait une fenêtre vide avec un bouton. En revanche, la liste déroulante cache l'alternative, et le libellé apparaît trois fois.</div>
+  <div class="col-label b"><span class="dot"></span>Avant — écran réel</div>
+  <div class="realbox">
+    <img class="real" src="reel-4-salles.jpg" alt="Assistant Attribuer les salles réel">
+    <span class="pin" style="left:268px;top:326px">1</span>
+    <span class="pin" style="left:1125px;top:374px">2</span>
+  </div>
+  <div class="col-label a"><span class="dot"></span>Après (variante facultative)</div>
+  <div class="screen">
+    <div class="m">
+      <div class="m-h">Attribuer les salles <svg class="ic"><use href="#i-x"/></svg></div>
+      <div class="m-b">
+        <div class="lead">Une salle précise est choisie pour chaque cours placé qui demande encore un groupe de salles. Les créneaux ne changent pas.</div>
+        <div class="q">Quand deux cours se suivent, garder la même salle en priorité pour…</div>
+        <div class="radios">
+          <div class="rad on"><span class="dotr"></span><div><b>les professeurs</b><span>Un professeur change le moins possible de salle dans sa journée.</span></div></div>
+          <div class="rad"><span class="dotr"></span><div><b>les classes</b><span>Une classe change le moins possible de salle dans sa journée.</span></div></div>
+        </div>
+      </div>
+      <div class="m-f" style="margin-top:8px"><span class="btn">Annuler</span><span class="btn p">Attribuer les salles</span></div>
+    </div>
+  </div>
+  <ol class="notes">
+    <li><b>« Priorité de continuité des salles »</b> trois fois (onglet du navigateur, sous-titre, libellé) et jamais expliqué : une question en clair à la place.</li>
+    <li><b>Deux options, donc deux boutons radio visibles</b> au lieu d'une liste déroulante qui en cache une. Il n'existe pas de widget radio dans <code>widgets/registry.ts</code> : c'est un petit widget générique à créer (réutilisable par tout <code>select</code> de 2 à 4 options). Variante facultative, indépendante du pli.</li>
+  </ol>
+</figure>
+
+</body>
+</html>

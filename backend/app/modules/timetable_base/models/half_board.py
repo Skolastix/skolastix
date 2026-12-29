@@ -1,6 +1,7 @@
 """
 Demi-pension (spec.md BR-006 et §0ter) : les services de repas de l'établissement, à heures fixes,
-et le mode d'évaluation des classes de chaque établissement.
+et ses deux paramètres système : le mode d'évaluation des classes (commun avec les sites
+distants, BR-007) et l'équilibrage des services.
 
 Un service ne référence pas de créneau (`Timeslot`) : un créneau est un couple (jour, heure), alors
 qu'un service est ouvert plusieurs jours. Il se décrit donc comme un cours, par un début et une durée
@@ -15,6 +16,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from backend.app.core.i18n import _, N_
 from backend.app.core.models.base import Base, constrains, exposed
+from backend.app.core.models.system_setting import SystemSetting, declare_setting, declare_setting_section
 from backend.app.modules.timetable_base.models.time_utils import day_of_week_label
 
 
@@ -33,6 +35,38 @@ EVALUATION_MODE_OPTIONS = [
     {"value": EVALUATION_MODE_DIVISION, "label": N_("Par classe")},
     {"value": EVALUATION_MODE_STUDENTS, "label": N_("Par élèves")},
 ]
+
+# Paramètres système de la demi-pension (spec.md §0ter), communs à toute la base : les services
+# n'appartiennent à aucun établissement. En position « Automatique », le mode s'évalue pourtant
+# établissement par établissement (voir timetable_solver, half_board_collection.py).
+# Commun à la demi-pension (BR-006) et aux sites distants (BR-007), qui posent la même question
+# (les élèves sont-ils répartis dans les groupes ?) : nommé CLASS_EVALUATION_MODE jusqu'à la
+# version 1.9.0 de timetable_base (migration v1_9_0).
+SETTINGS_SECTION_HALF_BOARD_SITES = declare_setting_section("half_board_sites", N_("Demi-pension et sites"), sequence=50)
+CLASS_EVALUATION_MODE = declare_setting(
+    "CLASS_EVALUATION_MODE", N_("Mode d'évaluation des classes"),
+    required=True, value_type="select", options=EVALUATION_MODE_OPTIONS, after=["PUBLIC_DISPLAY_HOURS_BY_SEQUENCE"],
+    section=SETTINGS_SECTION_HALF_BOARD_SITES, default=EVALUATION_MODE_AUTO,
+    help=N_("Pour la demi-pension et les sites distants : raisonner sur la classe entière, ou sur les élèves de chaque groupe. Automatique : décidé établissement par établissement."),
+)
+HALF_BOARD_BALANCE = declare_setting(
+    "HALF_BOARD_BALANCE", N_("Équilibrer automatiquement les services"),
+    required=True, value_type="boolean", after="CLASS_EVALUATION_MODE",
+    section=SETTINGS_SECTION_HALF_BOARD_SITES, default="true",
+)
+# Valeurs d'une base neuve (hooks.py) et de la migration 1.8.0 ; aussi le repli d'une lecture sans ligne.
+HALF_BOARD_SETTING_DEFAULTS = [(CLASS_EVALUATION_MODE, EVALUATION_MODE_AUTO), (HALF_BOARD_BALANCE, "true")]
+
+
+def class_evaluation_setting(db: Session) -> str:
+    """Position du réglage « mode d'évaluation des classes » : auto, division ou students."""
+    value = SystemSetting.get_system_setting_value(db, CLASS_EVALUATION_MODE)
+    return value if value in (EVALUATION_MODE_AUTO, EVALUATION_MODE_DIVISION, EVALUATION_MODE_STUDENTS) else EVALUATION_MODE_AUTO
+
+
+def half_board_balance_enabled(db: Session) -> bool:
+    """Réglage « équilibrer automatiquement les services » (activé sans valeur enregistrée)."""
+    return SystemSetting.get_system_setting_value(db, HALF_BOARD_BALANCE) != "false"
 
 
 class HalfBoardService(Base):
@@ -61,7 +95,7 @@ class HalfBoardService(Base):
         "help": N_("Nombre maximal d'élèves accueillis par ce service. Vide : pas de limite."),
     })
 
-    __default_order__ = start_minutes_after_midnight
+    __default_order__ = "start_minutes_after_midnight"
 
     @exposed
     @property

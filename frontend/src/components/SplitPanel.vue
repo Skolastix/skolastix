@@ -1,5 +1,5 @@
 <template>
-  <div class="split-panel-container" :class="{ 'has-bare': panels.some(isBare), 'is-stacked': stacked }" ref="containerRef">
+  <div class="split-panel-container" :class="{ 'has-bare': panels.some(isBare), 'is-stacked': stacked, 'is-horizontal': horizontal }" ref="containerRef">
     <!-- Téléphone (usePanelFocus.ts) : un panneau à la fois ; retour au panneau précédent. -->
     <div v-if="stacked && activeIndex > 0" class="split-panel-back">
       <button type="button" class="split-panel-back-btn" @click="shownIndex = activeIndex - 1">
@@ -16,8 +16,11 @@
         v-show="!stacked || index === activeIndex"
         class="split-panel-item"
         :class="{ 'is-card': !isBare(panel) }"
-        :style="{ width: stacked ? '100%' : (widths[index] || panel.width) }"
+        :style="itemStyle(panel, index)"
       >
+        <!-- Titre facultatif du panneau (ui.json, `title`) : nomme chaque liste quand un écran en
+             superpose plusieurs (ex. Sites, puis Temps de trajet). -->
+        <h2 v-if="panel.title" class="split-panel-title">{{ panel.title }}</h2>
         <SplitPanelSlot :reveal="() => { shownIndex = index; }">
           <slot :panel="panel" :index="index"></slot>
         </SplitPanelSlot>
@@ -26,7 +29,7 @@
       <!-- Séparateur de 1 px, portant la poignée unifiée (components/ResizeHandle.vue) : il ne prend
            aucune autre place dans la mise en page. -->
       <div v-if="!stacked && index < panels.length - 1" class="split-panel-divider">
-        <ResizeHandle edge="center" :dragging="activeResizerIndex === index" @start="startDrag($event, index)" />
+        <ResizeHandle edge="center" :orientation="horizontal ? 'horizontal' : 'vertical'" :dragging="activeResizerIndex === index" @start="startDrag($event, index)" />
       </div>
     </template>
   </div>
@@ -43,7 +46,13 @@ import SplitPanelSlot from './SplitPanelSlot.vue';
 
 const props = defineProps<{
   panels: Panel[];
+  // Disposition de l'écran (ui.json, `layout`) : `VERTICAL` (défaut) pose les panneaux côte à
+  // côte, séparés par des bordures verticales ; `HORIZONTAL` les empile, séparés par des bordures
+  // horizontales — chaque panneau prend alors sa `height` (sinon une part égale de la hauteur).
+  layout?: 'VERTICAL' | 'HORIZONTAL';
 }>();
+
+const horizontal = computed(() => props.layout === 'HORIZONTAL');
 
 const containerRef = ref<HTMLElement | null>(null);
 
@@ -54,19 +63,31 @@ const BARE_COMPONENTS = new Set(['GenericDashboard']);
 function isBare(panel: Panel): boolean {
   return panel.bare === true || BARE_COMPONENTS.has(panel.component);
 }
-const widths = ref<string[]>([]);
+// Taille de chaque panneau le long de l'axe de la disposition : largeur côte à côte, hauteur
+// empilés. Exprimée en pourcentage du conteneur.
+const widths = ref<(string | undefined)[]>([]);
 const activeResizerIndex = ref<number | null>(null);
 
-// Initialiser les largeurs par défaut depuis les propriétés des panels
+// Initialiser les tailles par défaut depuis les propriétés des panels
 function initWidths() {
-  widths.value = props.panels.map(p => p.width);
+  widths.value = props.panels.map(p => (horizontal.value ? p.height : p.width));
+}
+
+function itemStyle(panel: Panel, index: number): Record<string, string> {
+  if (stacked.value) return { width: '100%' };
+  if (!horizontal.value) return { width: widths.value[index] || panel.width };
+  const height = widths.value[index];
+  // Le dernier panneau prend toujours le reste (aucun vide sous lui, quelle que soit la marge du
+  // conteneur) ; sans hauteur déclarée ni glissée, les panneaux se partagent la place.
+  const isLast = index === props.panels.length - 1;
+  return height && !isLast ? { width: '100%', height, flex: '0 1 auto' } : { width: '100%', flex: '1 1 0' };
 }
 
 onMounted(() => {
   initWidths();
 });
 
-watch(() => props.panels, () => {
+watch([() => props.panels, horizontal], () => {
   initWidths();
 }, { deep: true });
 
@@ -78,8 +99,9 @@ const shownIndex = ref(0);
 const activeIndex = computed(() => Math.min(shownIndex.value, props.panels.length - 1));
 watch(() => props.panels.map((p) => p.id).join('|'), () => { shownIndex.value = 0; });
 
-// Largeur minimale de chaque panneau, de part et d'autre du séparateur.
+// Taille minimale de chaque panneau, de part et d'autre du séparateur.
 const MIN_PANEL_WIDTH_PX = 150;
+const MIN_PANEL_HEIGHT_PX = 120;
 
 // Glissement d'un séparateur : il déplace la largeur d'un panneau vers son voisin (geste commun,
 // composables/useDragResize.ts). Les largeurs restent exprimées en pourcentage du conteneur.
@@ -87,31 +109,40 @@ let pendingIndex = 0;
 let initialLeftWidth = 0;
 let initialRightWidth = 0;
 
-const { start } = useDragResize({
+// Un geste par axe : la disposition peut changer d'un écran à l'autre sans recréer le composant.
+const size = (element: Element) => {
+  const rect = element.getBoundingClientRect();
+  return horizontal.value ? rect.height : rect.width;
+};
+
+const dragHandlers = {
   onStart: () => {
     const items = containerRef.value?.querySelectorAll('.split-panel-item');
     if (!items) return false;
-    initialLeftWidth = (items[pendingIndex] as HTMLElement).getBoundingClientRect().width;
-    initialRightWidth = (items[pendingIndex + 1] as HTMLElement).getBoundingClientRect().width;
+    initialLeftWidth = size(items[pendingIndex]);
+    initialRightWidth = size(items[pendingIndex + 1]);
     activeResizerIndex.value = pendingIndex;
   },
-  onMove: (deltaX) => {
+  onMove: (deltaX: number) => {
     if (activeResizerIndex.value === null || !containerRef.value) return;
-    // Bornes : chaque panneau garde au moins MIN_PANEL_WIDTH_PX.
-    const delta = Math.min(initialRightWidth - MIN_PANEL_WIDTH_PX, Math.max(MIN_PANEL_WIDTH_PX - initialLeftWidth, deltaX));
-    const totalContainerWidth = containerRef.value.getBoundingClientRect().width;
+    // Bornes : chaque panneau garde au moins sa taille minimale.
+    const min = horizontal.value ? MIN_PANEL_HEIGHT_PX : MIN_PANEL_WIDTH_PX;
+    const delta = Math.min(initialRightWidth - min, Math.max(min - initialLeftWidth, deltaX));
+    const total = size(containerRef.value);
     const index = activeResizerIndex.value;
-    widths.value[index] = `${((initialLeftWidth + delta) / totalContainerWidth) * 100}%`;
-    widths.value[index + 1] = `${((initialRightWidth - delta) / totalContainerWidth) * 100}%`;
+    widths.value[index] = `${((initialLeftWidth + delta) / total) * 100}%`;
+    widths.value[index + 1] = `${((initialRightWidth - delta) / total) * 100}%`;
   },
   onEnd: () => {
     activeResizerIndex.value = null;
   },
-});
+};
+const { start: startX } = useDragResize(dragHandlers);
+const { start: startY } = useDragResize({ ...dragHandlers, axis: 'y' });
 
 function startDrag(event: MouseEvent, index: number) {
   pendingIndex = index;
-  start(event);
+  (horizontal.value ? startY : startX)(event);
 }
 </script>
 
@@ -166,6 +197,25 @@ function startDrag(event: MouseEvent, index: number) {
 .split-panel-back-btn:hover { background: var(--color-hover); }
 @media (max-width: 639px) {
   .split-panel-container { padding: var(--spacing-sm); }
+}
+
+/* Titre de panneau : même registre que l'en-tête d'une fiche, au-dessus de la barre d'outils. */
+.split-panel-title {
+  flex-shrink: 0;
+  margin: 0;
+  padding: var(--spacing-sm) var(--spacing-md) 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+/* Panneaux empilés (`layout: HORIZONTAL`) : l'un sous l'autre, chacun défile seul. */
+.split-panel-container.is-horizontal { flex-direction: column; }
+.split-panel-container.is-horizontal > .split-panel-item { min-height: 0; }
+.split-panel-container.is-horizontal > .split-panel-divider {
+  flex: 0 0 var(--spacing-md);
+  width: 100%;
+  height: var(--spacing-md);
 }
 
 /* Espace entre deux cartes, qui porte la poignée de redimensionnement. */

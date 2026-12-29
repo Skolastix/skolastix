@@ -34,6 +34,7 @@
           @update:modelValue="internalGroupBy = $event"
         />
         <GenericListFilterPicker
+          v-if="listConfig?.showFilterWidget !== false"
           :predefined-filters="listConfig?.predefinedFilters || []"
           :custom-filters="customFilters"
           :active-predefined-names="activePredefinedNames"
@@ -42,7 +43,7 @@
           :has-custom-domain="adhocCustomDomain.length > 0"
           @toggle-predefined="togglePredefinedFilter"
           @toggle-custom="toggleCustomFilter"
-          @open-custom-builder="showCustomFilterModal = true"
+          @open-custom-builder="openCustomFilterModal(null)"
           @delete-custom-filter="deleteCustomFilter"
           @clear-custom-domain="adhocCustomDomain = []"
         />
@@ -185,6 +186,22 @@
                       <BaseIcon name="arrow-up" />
                     </span>
                   </component>
+                  <!-- Entonnoir (architecture.md § 15.AO) : au survol de l'en-tête, ou au focus du
+                       clavier, sans réserver sa place le reste du temps. Ouvre « Filtre personnalisé »
+                       avec une condition sur cette colonne, en ET à la fin, curseur dans la valeur.
+                       Le clic s'arrête ici : il ne trie pas la colonne. -->
+                  <button
+                    v-if="isColumnFilterable(cell.column.key)"
+                    type="button"
+                    class="th-filter-btn"
+                    :title="$gettext('Filtrer sur « %{label} »', { label: cell.column.label })"
+                    :aria-label="$gettext('Filtrer sur « %{label} »', { label: cell.column.label })"
+                    draggable="false"
+                    @click.stop="openCustomFilterModal(cell.column.key)"
+                    @mousedown.stop
+                  >
+                    <BaseIcon name="filter" />
+                  </button>
                 </div>
 
                 <!-- Poignée de redimensionnement manuel -->
@@ -257,7 +274,7 @@
                 <svg xmlns="http://www.w3.org/2000/svg" class="icon-add" fill="none" viewBox="0 0 24 24" stroke="currentColor" width="14" height="14" aria-hidden="true">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4" />
                 </svg>
-                <span>{{ $gettext('Ajouter une ligne...') }}</span>
+                <span>{{ listConfig?.addLabel || $gettext('Ajouter une ligne...') }}</span>
               </button>
             </td>
           </tr>
@@ -318,6 +335,7 @@
               class="footer-total-td"
               :class="{ 'column-frozen': frozenLeftStyle(index), 'column-frozen-last': isLastFrozenColumn(index) }"
               :style="frozenLeftStyle(index)"
+              :title="columnTotals[col.key] !== undefined && columnAggregator(col.key) === 'avg' ? $gettext('Moyenne') : undefined"
             >
               {{ formatColumnTotal(col.key) }}
             </td>
@@ -421,6 +439,9 @@
       :resource="props.title"
       :fields="props.fields || []"
       :initial-domain="adhocCustomDomain"
+      :append-field="customFilterAppendField"
+      :resolve-fields="resolveResourceFields"
+      :ensure-resource-options="ensureResourceOptions"
       @apply="onCustomFilterApplied"
       @saved="onCustomFilterSaved"
     />
@@ -429,7 +450,7 @@
 
 <script setup lang="ts">
 import BaseIcon from './BaseIcon.vue';
-import { ref, reactive, computed, watch, nextTick, onMounted, onUnmounted, provide } from 'vue';
+import { ref, reactive, computed, watch, nextTick, onMounted, onUnmounted, provide, inject } from 'vue';
 import DurationInput from './DurationInput.vue';
 import SearchableSelect from './SearchableSelect.vue';
 import SearchableMultiSelect from './SearchableMultiSelect.vue';
@@ -451,10 +472,16 @@ import GenericListFilterPicker from './GenericListFilterPicker.vue';
 import GenericListCustomFilterModal from './GenericListCustomFilterModal.vue';
 import { GENERIC_LIST_ROW_CONTEXT, type RowAction } from './genericListRowContext';
 import { GENERIC_LIST_GROUP_CONTEXT } from './genericListGroupContext';
-import { getWidgetForContext } from './widgets/registry';
+import { resolveWidget } from './widgets/registry';
 import { formatDuration, formatNumber } from '../utils/format';
-import { evaluateDomain, type DomainNode } from '../utils/domain';
+import { isoWeekOf, localDateOfTimestamp, mondayOfWeek } from '../utils/date';
+import { evaluateDomain, isFieldFilterableInDomain, type DomainNode } from '../utils/domain';
+import { rowDecorationClasses, sortByOrder } from '../utils/fieldExpressions';
+import { richTextToPlain } from '../utils/richText';
+import { fetchDisplayName } from '../services/displayNames';
+import { buildDomainContext, type ResolveResourceFields } from '../utils/domainContext';
 import * as api from '../services/api';
+import { getAppHost } from '../modules/registry';
 import { $gettext, $ngettext } from '../i18n';
 import { useFloatingDropdown } from '../composables/useFloatingDropdown';
 import { useCompactToolbar } from '../composables/useCompactToolbar';
@@ -471,7 +498,7 @@ interface ColumnDef {
 interface FormField {
   key: string;
   label: string;
-  type: 'text' | 'number' | 'boolean' | 'date' | 'select' | 'color' | 'duration' | 'multiselect' | 'json' | 'binary';
+  type: 'text' | 'number' | 'boolean' | 'date' | 'select' | 'color' | 'duration' | 'multiselect' | 'richtext' | 'json' | 'binary';
   required?: boolean;
   readOnly?: boolean;
   readOnlyExpr?: string;
@@ -494,10 +521,25 @@ interface FormField {
   // Pour un champ type: "duration" dont 0 minute est une valeur valide ("modalité non utilisée") —
   // voir DurationInput.vue::getDurationOptions.
   durationIncludeZero?: boolean;
+  // Texte long (colonne `Text`, generic.py) : cellule multiligne (InlineTextArea.vue).
+  multiline?: boolean;
+  // Date-heure affichée comme texte (champs techniques, App.vue::technicalFieldDef) : regroupée par
+  // jour, semaine, mois… comme une date (isDateGroupField).
+  dateTime?: boolean;
+  // Capacité publiée par le modèle (generic.py::_publish_capabilities) ; sortable et filterable
+  // sont plus haut.
+  groupable?: boolean;
+  // Champ technique (audit) : champ du modèle comme un autre, absent seulement de la fiche générée
+  // sans mise en page (GenericForm.vue).
+  technical?: boolean;
 }
 
 interface ColumnConfig {
   visibleByDefault?: boolean;
+  // Retire la colonne de ce panneau, sélecteur compris. Une entrée qui ne porte que `hidden` ne
+  // fait pas de `listConfig.columns` une liste blanche : `{course_ids: {hidden: true}}` garde
+  // toutes les autres colonnes (architecture.md § 15.J, « Colonnes retirées »).
+  hidden?: boolean;
   overrideLabel?: string;
   readOnly?: boolean;
   required?: boolean;
@@ -508,6 +550,10 @@ interface ColumnConfig {
   // Exclut cette colonne de la ligne de total en pied de tableau (voir ListConfig.showColumnTotals)
   // même si elle est numérique — sans effet si showColumnTotals n'est pas activé.
   hideTotal?: boolean;
+  // Agrégat du pied de tableau et des sous-totaux de groupe : `sum` (défaut) ou `avg`, la
+  // moyenne des valeurs renseignées (attributs `sum` / `avg` d'une colonne d'Odoo). Se déclare
+  // aussi sur la colonne d'un widget relationnel (`widgetParams.columns`).
+  aggregator?: 'sum' | 'avg';
   // Surcharge, propre à ce panneau, du sortable déclaré côté backend (FormField.sortable) — un clic
   // sur l'en-tête ne déclenche alors pas de tri (voir isColumnSortable/toggleSort). Sans cette clé,
   // c'est le sortable du champ (par défaut true) qui s'applique.
@@ -531,6 +577,19 @@ interface ListConfig {
   allowMultiSelect?: boolean;
   disableAdd?: boolean;
   disableDelete?: boolean;
+  // Texte du bouton d'ajout (« Ajouter un responsable »), à la place de « Ajouter une ligne… »
+  // (`create_text` d'une liste intégrée, widgetParams.createText).
+  addLabel?: string;
+  // Ordre des lignes tant que l'utilisateur n'a pas trié par une colonne (`default_order` d'Odoo) :
+  // `"begin_date desc, id"`, valeurs vides en dernier.
+  defaultOrder?: string;
+  // Décorations de ligne (`decoration-*` d'Odoo) : `{ muted: "model.state === 'past'" }` ; chaque
+  // expression vraie ajoute sa classe (muted, danger, warning, success, info, bf, it). `model` est
+  // la ligne, `parent` l'enregistrement `decorationParent` (fiche d'une liste intégrée).
+  decorations?: Record<string, string>;
+  decorationParent?: any;
+  // Masque « Dupliquer » pour cet écran (architecture.md § 15.AM), même si le modèle est duplicable.
+  disableDuplicate?: boolean;
   disableEditModal?: boolean;
   // Sélectionne toutes les lignes par défaut dès leur premier chargement (voir le watch sur
   // `items` plus bas) — défaut false, sans effet si allowMultiSelect est false. Premier
@@ -556,8 +615,8 @@ interface ListConfig {
   frozenColumns?: number;
   // Regroupement de lignes façon Odoo (voir GROUP_BY_GRANULARITIES / groupTree) : liste ORDONNÉE de
   // clés de champ ("field" ou "field:granularité" pour un champ date, ex "created_at:month") — le
-  // premier niveau de nesting est le premier élément. Un champ many2many, one2many "possédé", json
-  // ou binary est silencieusement ignoré s'il apparaît ici (voir isFieldGroupable) — ce n'est qu'une
+  // premier niveau de nesting est le premier élément. Un champ one2many "possédé", json ou binary
+  // est silencieusement ignoré s'il apparaît ici (voir isFieldGroupable) — ce n'est qu'une
   // valeur INITIALE, l'utilisateur peut la changer en direct via le widget (voir showGroupByWidget),
   // sans jamais muter cette prop (voir internalGroupBy).
   groupBy?: string[];
@@ -568,6 +627,9 @@ interface ListConfig {
   // Affiche le widget de sélection des champs de regroupement (voir GenericListGroupByPicker.vue),
   // dans la barre du haut, à côté du widget "Filtrer" — true par défaut.
   showGroupByWidget?: boolean;
+  // Affiche le widget "Filtrer" (voir GenericListFilterPicker.vue) — true par défaut ; false pour
+  // une liste intégrée à une fiche (widget one2many, OwnedRelationField.vue).
+  showFilterWidget?: boolean;
   // Filtres prédéfinis proposés dans le widget "Filtrer" (voir GenericListFilterPicker.vue), en plus
   // des filtres personnalisés persistés (CustomFilter, backend/app/core/models/custom_filter.py) — propre
   // au PANEL (pas seulement à la resource : deux panels peuvent partager un resourceKey avec des
@@ -612,8 +674,8 @@ interface ListConfig {
 }
 
 // Granularités de troncature disponibles pour regrouper par un champ "date" (suffixe
-// "field:granularité" dans ListConfig.groupBy, voir GroupByLevel/parseGroupByLevel) — "day" est la
-// maille par défaut si omise sur un champ date.
+// "field:granularité" dans ListConfig.groupBy, voir GroupByLevel/parseGroupByLevel) — "month" est la
+// maille par défaut si omise sur un champ date, comme Odoo (DEFAULT_INTERVAL du client web).
 type DateGroupGranularity = 'day' | 'week' | 'month' | 'quarter' | 'year';
 
 // Un niveau de regroupement résolu (une entrée de `internalGroupBy`, dérivée d'une chaîne
@@ -702,6 +764,9 @@ const props = defineProps<{
   // Le parent sait supprimer une sélection (écoute `delete-many`) : la barre d'actions affiche
   // alors « Supprimer » dès qu'une ligne est sélectionnée (voir architecture.md § 15.AJ).
   bulkDelete?: boolean;
+  // Le parent sait dupliquer une sélection (écoute `duplicate`) et le modèle le permet (schéma,
+  // droit de création) : le menu « Actions » propose « Dupliquer » (voir architecture.md § 15.AM).
+  duplicable?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -711,6 +776,8 @@ const emit = defineEmits<{
   // Suppression des lignes sélectionnées (voir architecture.md § 15.AJ) — bouton « Supprimer » de
   // la barre d'actions, présent seulement si le parent la gère (prop bulkDelete).
   (e: 'delete-many', items: any[]): void;
+  // Duplication des lignes sélectionnées (voir architecture.md § 15.AM) — prop `duplicable`.
+  (e: 'duplicate', items: any[]): void;
   (e: 'update-item', item: any): void;
   (e: 'row-click', item: any): void;
   (e: 'selection-change', ids: any[]): void;
@@ -816,8 +883,9 @@ function isColumnReadOnly(key: string, item?: any): boolean {
   return false;
 }
 
-// Triable par défaut ; false uniquement si explicitement déclaré, soit dans ce panneau
-// (listConfig.columns[key].sortable — prioritaire), soit côté backend (info={"sortable": False}).
+// Capacité publiée par le modèle pour chaque champ (generic.py::_publish_capabilities : jamais une
+// relation multiple, qui n'a pas d'ordre), que ce panneau peut surcharger
+// (listConfig.columns[key].sortable, prioritaire).
 function isColumnSortable(key: string): boolean {
   const colConf = props.listConfig?.columns?.[key];
   if (colConf?.sortable === false) return false;
@@ -962,8 +1030,25 @@ function getFieldDef(key: string): FormField | undefined {
   return props.fields?.find(f => f.key === key);
 }
 
+// Champ découpé par jour, semaine, mois… au regroupement : une date, ou une date-heure (`dateTime`,
+// champs techniques — voir App.vue::technicalFieldDef).
+function isDateGroupField(field: FormField | undefined): boolean {
+  return field?.type === 'date' || field?.dateTime === true;
+}
+
+// Widget d'une colonne (widgets/registry.ts::resolveWidget) : celui déclaré par le champ, sinon le
+// défaut de sa nature relationnelle ; null pour un champ rendu d'après son type.
+function resolvedCellWidget(key: string) {
+  const field = getFieldDef(key);
+  return field ? resolveWidget(field.widget, field, 'list') : null;
+}
+
 function getWidgetComponent(key: string): any {
-  return getWidgetForContext(getFieldDef(key)?.widget, 'list');
+  return resolvedCellWidget(key)?.component ?? null;
+}
+
+function getWidgetName(key: string): string | undefined {
+  return resolvedCellWidget(key)?.name;
 }
 
 function getDisplayValue(item: any, key: string): string {
@@ -982,19 +1067,17 @@ function getDisplayValue(item: any, key: string): string {
     const option = fieldDef.options.find(o => String(o.value) === String(val));
     if (option) return option.label;
   }
+  // Texte mis en forme : son texte brut (copie, tri, filtre local), jamais ses balises.
+  if (fieldDef?.type === 'richtext') return richTextToPlain(String(val));
   return String(val);
 }
 
-// Un champ est regroupable (listConfig.groupBy / GenericListGroupByPicker.vue) sauf s'il est
-// many2many (type === 'multiselect'), one2many "possédé" (resource + parentField tous deux
-// présents — même détection que la branche OwnedRelationField du template), ou json/binary (aucune
-// clé de regroupement stable pour un blob/fichier arbitraire). Tout le reste (text, number,
-// boolean, date, color, duration, select simple ou many2one) est regroupable.
+// Un champ est regroupable (listConfig.groupBy / GenericListGroupByPicker.vue) si le modèle le dit :
+// capacité publiée pour chaque champ (generic.py::_publish_capabilities, comme `groupable` chez
+// Odoo) — ni un one2many, ni un JSON, ni un fichier, ni un texte long. Un many2many l'est : il met
+// la ligne dans chacun de ses groupes (voir bucketRows).
 function isFieldGroupable(field: FormField): boolean {
-  if (field.type === 'multiselect') return false;
-  if (field.resource && field.parentField) return false;
-  if (field.type === 'json' || field.type === 'binary') return false;
-  return true;
+  return field.groupable !== false;
 }
 
 const GROUP_BY_GRANULARITIES: DateGroupGranularity[] = ['day', 'week', 'month', 'quarter', 'year'];
@@ -1006,10 +1089,10 @@ function parseGroupByEntry(entry: string): GroupByLevel | null {
   const [key, granRaw] = entry.split(':');
   const field = getFieldDef(key);
   if (!field || !isFieldGroupable(field)) return null;
-  if (field.type !== 'date') return { key };
+  if (!isDateGroupField(field)) return { key };
   const granularity = GROUP_BY_GRANULARITIES.includes(granRaw as DateGroupGranularity)
     ? (granRaw as DateGroupGranularity)
-    : 'day';
+    : 'month';
   return { key, granularity };
 }
 
@@ -1089,13 +1172,14 @@ function defaultColumnWidth(key: string): number | undefined {
 const internalColumns = ref<ColumnDef[]>([]);
 
 watch([() => props.columns, () => props.listConfig, () => props.fields], () => {
-  if (props.listConfig?.columns) {
-    // Capturé dans une const locale : narrowing TS non préservé à travers la closure forEach
-    // ci-dessous pour un accès `props.listConfig.columns` répété (le composant pourrait en théorie
-    // recevoir de nouvelles props entre-temps).
-    const columnsConfig = props.listConfig.columns;
+  const columnsConfig = props.listConfig?.columns || {};
+  // Colonnes retirées par le panneau (`hidden: true`) : jamais affichées ni proposées.
+  const removedKeys = new Set(Object.keys(columnsConfig).filter(key => columnsConfig[key]?.hidden === true));
+  // Liste blanche seulement si une entrée au moins décrit une colonne à garder : une config faite
+  // uniquement de colonnes retirées laisse toutes les autres en place.
+  const configKeys = Object.keys(columnsConfig).filter(key => !removedKeys.has(key));
+  if (configKeys.length > 0) {
     // Si la config spécifie des colonnes précises, on filtre et on réordonne selon la config
-    const configKeys = Object.keys(columnsConfig);
     const mapped: ColumnDef[] = [];
 
     configKeys.forEach(key => {
@@ -1120,8 +1204,8 @@ watch([() => props.columns, () => props.listConfig, () => props.fields], () => {
 
     internalColumns.value = mapped;
   } else {
-    // Comportement par défaut (conserver toutes les colonnes d'origine)
-    internalColumns.value = props.columns.map(c => {
+    // Comportement par défaut (conserver toutes les colonnes d'origine, sauf celles retirées)
+    internalColumns.value = props.columns.filter(c => !removedKeys.has(c.key)).map(c => {
       return {
         ...c,
         width: c.width || defaultColumnWidth(c.key) || undefined,
@@ -1147,11 +1231,20 @@ const groupableFields = computed(() => (props.fields || []).filter(isFieldGroupa
 // parseGroupByEntry).
 const internalGroupBy = ref<GroupByLevel[]>([]);
 
-watch([() => props.listConfig?.groupBy, () => props.fields], () => {
+function applyConfiguredGroupBy() {
   internalGroupBy.value = (props.listConfig?.groupBy || [])
     .map(parseGroupByEntry)
     .filter((l): l is GroupByLevel => l !== null);
-}, { immediate: true, deep: true });
+}
+watch(() => props.listConfig?.groupBy, applyConfiguredGroupBy, { immediate: true, deep: true });
+// Les champs arrivés après coup (schéma chargé) : le regroupement par défaut, écarté faute de champ
+// connu, est réappliqué — mais seulement si aucun regroupement n'est actif, et seulement quand
+// l'ENSEMBLE des champs change, jamais leurs options : les libellés d'une relation chargés après la
+// restauration depuis l'URL (`?groupBy=teacher_ids`), ou rechargés après une modification,
+// effaçaient sinon le regroupement en cours.
+watch(() => (props.fields || []).map(f => f.key).join(','), () => {
+  if (internalGroupBy.value.length === 0) applyConfiguredGroupBy();
+});
 
 const isGrouped = computed(() => internalGroupBy.value.length > 0);
 
@@ -1353,10 +1446,20 @@ function resolveListPrintIds(): number[] {
 // panneau détail maître/détail, PreferenceGrid, formulaire) réagit exactement comme pour un clic
 // utilisateur, sans code spécifique à écrire pour ces cas.
 const hasAppliedInitialSelection = ref(false);
+// Le parent peut aussi demander une sélection en cours de route — ex. les copies juste créées par
+// « Dupliquer » (App.vue::duplicateRecords, architecture.md § 15.AM) : un nouveau
+// initialSelectedIds non vide réarme la restauration, appliquée aussitôt sur les lignes affichées.
+watch(() => props.initialSelectedIds, (ids, previous) => {
+  if (!ids || ids.length === 0 || ids === previous) return;
+  hasAppliedInitialSelection.value = false;
+  applyInitialSelection(props.items);
+});
 // Panneaux empilés (téléphone, usePanelFocus.ts) : une liste détail se montre quand une nouvelle
 // sélection du maître lui donne ses lignes. Une liste maître ne demande rien (premier panneau).
 useRevealInPanel(() => (props.listConfig?.filterFromMasterField ? props.items : null));
-watch(() => props.items, (newItems) => {
+watch(() => props.items, (newItems) => applyInitialSelection(newItems), { immediate: true });
+
+function applyInitialSelection(newItems: any[] | undefined) {
   if (hasAppliedInitialSelection.value) return;
   if (!newItems || newItems.length === 0) return;
 
@@ -1381,7 +1484,7 @@ watch(() => props.items, (newItems) => {
     hasAppliedInitialSelection.value = true;
     selectedIds.value = new Set(newItems.map(item => item.id));
   }
-}, { immediate: true });
+}
 
 // Pagination — PAGINATION_ALL est un SENTINEL de position dans le sélecteur "Afficher N par page"
 // ("Tout"), jamais une taille de page réelle : chaque endroit qui pagine sur perPage doit d'abord
@@ -1421,6 +1524,28 @@ const activePredefinedNames = ref<Set<string>>(new Set());
 const activeCustomIds = ref<Set<number>>(new Set());
 const adhocCustomDomain = ref<DomainNode>([]);
 const showCustomFilterModal = ref(false);
+// Champs d'une autre ressource (App.vue::getFormFieldsConfig) : sous-filtre d'un `any` sur une liste
+// multiple, et contexte d'évaluation imbriqué. Absent hors de l'application (tests, aperçus) :
+// l'opérateur « correspond à » n'est alors pas proposé.
+const resolveResourceFields = inject<ResolveResourceFields | null>('resolveResourceFields', null);
+// Charge (une fois) les options des relations d'une ressource, pour les listes du sous-filtre.
+const ensureResourceOptions = inject<((resource: string) => void) | null>('ensureResourceOptions', null);
+// Colonne dont l'entonnoir a ouvert la popin (null : bouton « Filtre personnalisé… »).
+const customFilterAppendField = ref<string | null>(null);
+
+function openCustomFilterModal(fieldKey: string | null) {
+  customFilterAppendField.value = fieldKey;
+  showCustomFilterModal.value = true;
+}
+
+// Entonnoir d'en-tête : seulement pour une colonne dont le champ peut entrer dans un filtre — même
+// règle que la liste des champs de la popin (isFieldFilterableInDomain).
+function isColumnFilterable(key: string): boolean {
+  const colConf = props.listConfig?.columns?.[key];
+  if (colConf?.filterable === false) return false;
+  const field = (props.fields || []).find(f => f.key === key);
+  return !!field && isFieldFilterableInDomain(field);
+}
 const hasAppliedAutoFilters = ref(false);
 
 const capabilities = ref<{ export: boolean; import: boolean }>({ export: false, import: false });
@@ -1497,11 +1622,13 @@ const selectedRecords = computed(() => {
   return [...selectedIds.value].map(id => byId.get(id)).filter(Boolean);
 });
 
-// Actions groupées métier (`type: "bulk_api"`, comme dans GenericPivot.vue, § 15.L) : seulement sur
+// Actions groupées métier : `bulk_api` (méthode de classe, comme dans GenericPivot.vue, § 15.L) et
+// `bulk_wizard` (assistant d'une autre ressource, ouvert sur la sélection, § 15.AK). Seulement sur
 // une sélection, et si leur `condition` (évaluée sur le tableau `records`) est vraie.
+const BULK_ACTION_TYPES = new Set(['bulk_api', 'bulk_wizard']);
 const bulkActions = computed(() => {
   if (!selectedRecords.value.length) return [];
-  return modelActions.value.filter((action: any) => action.type === 'bulk_api').filter((action: any) => {
+  return modelActions.value.filter((action: any) => BULK_ACTION_TYPES.has(action.type)).filter((action: any) => {
     if (!action.condition) return true;
     try {
       return !!new Function('records', `return ${action.condition}`)(selectedRecords.value);
@@ -1533,6 +1660,14 @@ const actionsMenuItems = computed<DropdownMenuItem[]>(() => {
   for (const item of dataMenuItems.value) {
     items.push({ ...item, id: `data:${item.id}`, section: dataSection, title: item.title || (item.id === 'import' ? undefined : exportTitle) });
   }
+  // Dupliquer la sélection (§ 15.AM) : une seule requête, tout ou rien (App.vue).
+  if (canDuplicate.value) {
+    items.push({
+      id: 'duplicate',
+      label: $ngettext('Dupliquer la ligne sélectionnée', 'Dupliquer les %{count} lignes sélectionnées', count, { count }),
+      separated: true,
+    });
+  }
   // Supprimer la sélection (§ 15.AJ) : une seule requête, tout ou rien, après confirmation (App.vue).
   if (canBulkDelete.value) {
     items.push({
@@ -1550,6 +1685,11 @@ const actionsMenuPending = ref(false);
 async function onActionsMenuSelect(item: DropdownMenuItem) {
   if (item.id === 'delete-many') {
     emitDeleteSelection();
+    return;
+  }
+  if (item.id === 'duplicate') {
+    const items = selectedRows();
+    if (items.length) emit('duplicate', items);
     return;
   }
   const separator = item.id.indexOf(':');
@@ -1573,9 +1713,25 @@ async function onActionsMenuSelect(item: DropdownMenuItem) {
   }
 }
 
-// Même appel que GenericPivot.vue : `kwargs` (jamais `args`, collision avec l'injection de `db`)
-// et le nom de paramètre générique `ids` attendu par toute action `bulk_api` (§ 15.L).
+// `bulk_api` : même appel que GenericPivot.vue — `kwargs` (jamais `args`, collision avec
+// l'injection de `db`) et le nom de paramètre générique `ids` (§ 15.L).
+// `bulk_wizard` : ouvre l'assistant désigné par le même chemin qu'une feuille `action` du menu,
+// avec la sélection en contexte (`active_model`, `active_ids`, § 15.AK). Le rechargement viendra de
+// l'assistant lui-même (`resource:mutated` à sa dernière étape), pas d'ici : à ce stade rien n'a
+// encore changé, l'utilisateur peut annuler.
 async function runBulkAction(action: any) {
+  if (action.type === 'bulk_wizard') {
+    try {
+      await getAppHost().triggerAction({
+        resourceKey: action.resourceKey,
+        actionId: action.actionId,
+        context: { active_model: props.title, active_ids: resolveListPrintIds() },
+      });
+    } catch (error: any) {
+      notificationStore.showNotification('error', error?.message || $gettext("Impossible d'ouvrir l'assistant."));
+    }
+    return;
+  }
   try {
     await api.callClassMethod(props.title, action.id, { kwargs: { ids: resolveListPrintIds() } });
     window.dispatchEvent(new CustomEvent('resource:mutated', { detail: { resource_name: props.title } }));
@@ -1783,10 +1939,17 @@ watch(() => props.title, async (resourceKey) => {
   activePredefinedNames.value = new Set();
   activeCustomIds.value = new Set();
   adhocCustomDomain.value = restored?.domain && restored.domain.length ? restored.domain : [];
-  internalGroupBy.value = restored?.groupBy && restored.groupBy.length
-    ? restored.groupBy.map(entry => parseGroupByEntry(entry)).filter((level): level is GroupByLevel => level !== null)
-    : [];
-  if (restored?.sort) {
+  // Sans regroupement dans l'URL, celui déclaré par l'écran (listConfig.groupBy).
+  if (restored?.groupBy && restored.groupBy.length) {
+    internalGroupBy.value = restored.groupBy
+      .map(entry => parseGroupByEntry(entry))
+      .filter((level): level is GroupByLevel => level !== null);
+  } else {
+    applyConfiguredGroupBy();
+  }
+  // Un tri restauré sur une colonne non triable (URL ancienne ou écrite à la main) est ignoré, comme
+  // l'ordre demandé sur une relation multiple chez Odoo.
+  if (restored?.sort && isColumnSortable(restored.sort.key)) {
     sortBy.value = restored.sort.key;
     sortDesc.value = restored.sort.desc;
   } else {
@@ -1836,14 +1999,21 @@ const filteredItems = computed(() => {
     result = [...props.items];
   } else {
     try {
-      result = props.items.filter(item => evaluateDomain(item, activeDomain.value));
+      // Enregistrements liés des listes multiples (ilike, any) : lus dans les options des champs.
+      const ctx = buildDomainContext(() => props.fields, resolveResourceFields);
+      result = props.items.filter(item => evaluateDomain(item, activeDomain.value, ctx));
     } catch (e) {
       console.warn('Domaine de filtre invalide, filtrage ignoré.', e);
       result = [...props.items];
     }
   }
 
-  // 2. Tri
+  // 2. Tri — sans tri choisi, l'ordre par défaut de la liste (listConfig.defaultOrder).
+  if (!sortBy.value && props.listConfig?.defaultOrder) {
+    result = sortByOrder(result, props.listConfig.defaultOrder, (item, key) => (
+      getFieldDef(key)?.type === 'select' ? getDisplayValue(item, key) : item[key]
+    ));
+  }
   if (sortBy.value) {
     const key = sortBy.value;
     const fieldDef = getFieldDef(key);
@@ -1908,12 +2078,8 @@ function truncateDateForGrouping(iso: string, granularity: DateGroupGranularity)
   switch (granularity) {
     case 'day':
       return iso;
-    case 'week': {
-      const dayOffset = (d.getDay() + 6) % 7; // 0 = lundi (semaine ISO)
-      const monday = new Date(d);
-      monday.setDate(d.getDate() - dayOffset);
-      return monday.toISOString().slice(0, 10);
-    }
+    case 'week':
+      return mondayOfWeek(iso);
     case 'month':
       return iso.slice(0, 7);
     case 'quarter':
@@ -1929,8 +2095,11 @@ function formatDateGroupLabel(truncated: string, granularity: DateGroupGranulari
   switch (granularity) {
     case 'day':
       return truncated;
-    case 'week':
-      return $gettext('Semaine du %{date}', { date: truncated });
+    case 'week': {
+      // Libellé d'Odoo (READ_GROUP_DISPLAY_FORMAT, "'W'w YYYY") : « W53 2026 », semaine ISO.
+      const { week, year } = isoWeekOf(truncated);
+      return $gettext('W%{week} %{year}', { week: String(week), year: String(year) });
+    }
     case 'month': {
       const [y, m] = truncated.split('-');
       return `${MONTH_LABELS[Number(m) - 1] || m} ${y}`;
@@ -1948,14 +2117,56 @@ function formatDateGroupLabel(truncated: string, granularity: DateGroupGranulari
 // valeur "brute" normalisée (tronquée pour un champ date+granularité, telle quelle sinon) à partir
 // de la valeur brute stockée sur la ligne — null/undefined devient toujours un bucket dédié
 // "Aucune valeur", dépliable comme n'importe quel autre (jamais exclu du regroupement).
+// Libellés de groupe d'une relation (many2one, many2many) dont les options ne sont pas encore
+// chargées : une grande ressource (les élèves d'une cité scolaire) met parfois plusieurs secondes à
+// arriver en entier, alors que la cellule affiche déjà son nom (services/displayNames.ts). Le
+// regroupement demande donc lui aussi le nom des seules valeurs présentes, sans attendre la liste
+// complète ; clé `ressource/id`. Réassigné, jamais muté (le computed groupTree en dépend).
+const resolvedGroupLabels = ref<Record<string, string>>({});
+
+function hasOptionFor(field: FormField | undefined, value: any): boolean {
+  return !!field?.options?.some(o => String(o.value) === String(value));
+}
+
+watch([isGrouped, internalGroupBy, filteredItems, () => props.fields], () => {
+  if (!isGrouped.value) return;
+  for (const level of internalGroupBy.value) {
+    const field = getFieldDef(level.key);
+    const resource = field?.resource;
+    if (!resource) continue;
+    const missing = new Set<string>();
+    for (const row of filteredItems.value) {
+      const raw = row[level.key];
+      for (const value of Array.isArray(raw) ? raw : [raw]) {
+        if (value === null || value === undefined || value === '') continue;
+        const key = `${resource}/${value}`;
+        if (!hasOptionFor(field, value) && !(key in resolvedGroupLabels.value)) missing.add(String(value));
+      }
+    }
+    for (const id of missing) {
+      fetchDisplayName(resource, id).then((label) => {
+        resolvedGroupLabels.value = { ...resolvedGroupLabels.value, [`${resource}/${id}`]: label };
+      });
+    }
+  }
+}, { immediate: true });
+
 function resolveGroupBucket(level: GroupByLevel, rawValue: any): { bucketKey: string; label: string; value: any } {
   if (rawValue === null || rawValue === undefined) {
     return { bucketKey: NULL_GROUP_BUCKET_KEY, label: $gettext('Aucune valeur'), value: null };
   }
   const field = getFieldDef(level.key);
-  if (field?.type === 'date' && level.granularity) {
-    const truncated = truncateDateForGrouping(String(rawValue), level.granularity);
+  if (isDateGroupField(field) && level.granularity) {
+    // Une date-heure est en UTC (horodatage du serveur) : son jour est celui de l'heure locale.
+    const day = field?.dateTime ? localDateOfTimestamp(String(rawValue)) : String(rawValue);
+    const truncated = truncateDateForGrouping(day, level.granularity);
     return { bucketKey: truncated, label: formatDateGroupLabel(truncated, level.granularity), value: truncated };
+  }
+  if (field?.resource && !hasOptionFor(field, rawValue)) {
+    // Relation dont les options ne sont pas encore là : le nom demandé au serveur, « … » en attendant
+    // (jamais l'identifiant brut, qui ne dit rien à l'utilisateur).
+    const label = resolvedGroupLabels.value[`${field.resource}/${rawValue}`] ?? '…';
+    return { bucketKey: String(rawValue), label, value: rawValue };
   }
   const label = getDisplayValue({ [level.key]: rawValue }, level.key) || String(rawValue);
   return { bucketKey: String(rawValue), label, value: rawValue };
@@ -1967,16 +2178,24 @@ interface GroupBucket { value: any; label: string; rows: any[]; }
 // (cohérent avec le tri global actif, voir filteredItems) puis en plaçant le bucket "Aucune valeur"
 // toujours en dernier — les autres, par libellé (cohérent avec un regroupement humainement lisible,
 // ex: noms d'établissement, plutôt que par id brut).
+// Un many2many (liste de valeurs) met la ligne dans le groupe de CHACUNE de ses valeurs, et dans
+// « Aucune valeur » s'il est vide — comme le regroupement par many2many d'Odoo (jointure sur la
+// table de liaison, `_field_to_sql`).
 function bucketRows(rows: any[], level: GroupByLevel): GroupBucket[] {
   const buckets = new Map<string, GroupBucket>();
+  const isMultiValued = getFieldDef(level.key)?.type === 'multiselect';
   for (const row of rows) {
-    const { bucketKey, label, value } = resolveGroupBucket(level, row[level.key]);
-    let bucket = buckets.get(bucketKey);
-    if (!bucket) {
-      bucket = { value, label, rows: [] };
-      buckets.set(bucketKey, bucket);
+    const raw = row[level.key];
+    const values = isMultiValued ? (Array.isArray(raw) && raw.length > 0 ? raw : [null]) : [raw];
+    for (const rawValue of values) {
+      const { bucketKey, label, value } = resolveGroupBucket(level, rawValue);
+      let bucket = buckets.get(bucketKey);
+      if (!bucket) {
+        bucket = { value, label, rows: [] };
+        buckets.set(bucketKey, bucket);
+      }
+      bucket.rows.push(row);
     }
-    bucket.rows.push(row);
   }
   return Array.from(buckets.values()).sort((a, b) => {
     if (a.value === null && b.value === null) return 0;
@@ -2001,17 +2220,20 @@ function buildGroupNode(level: number, bucket: GroupBucket, ancestorValues: any[
     directChildCount = bucket.rows.length;
     for (const col of visibleColumns.value) {
       if (!isSummableColumn(col.key)) continue;
-      subtotals[col.key] = bucket.rows.reduce((acc, r) => acc + (typeof r[col.key] === 'number' ? r[col.key] : 0), 0);
+      subtotals[col.key] = aggregateColumn(col.key, bucket.rows);
     }
   } else {
     const childBuckets = bucketRows(bucket.rows, levels[level + 1]);
     children = childBuckets.map(b => buildGroupNode(level + 1, b, thisPath, levels));
     directChildCount = children.length;
     // Bas en haut, un seul passage : somme des subtotals déjà calculés des enfants, jamais un
-    // nouveau parcours du sous-arbre complet à ce niveau.
+    // nouveau parcours du sous-arbre complet à ce niveau. Une moyenne, elle, ne se compose pas :
+    // elle est recalculée sur toutes les lignes du groupe.
     for (const col of visibleColumns.value) {
       if (!isSummableColumn(col.key)) continue;
-      subtotals[col.key] = children.reduce((acc, c) => acc + (c.subtotals[col.key] || 0), 0);
+      subtotals[col.key] = columnAggregator(col.key) === 'avg'
+        ? aggregateColumn(col.key, bucket.rows)
+        : children.reduce((acc, c) => acc + (c.subtotals[col.key] || 0), 0);
     }
   }
 
@@ -2231,11 +2453,27 @@ function rangeSelectableItems(): any[] {
 // le sous-arbre complet, voir groupTree) — même règle "colonne numérique", ensembles de lignes
 // différents.
 function isSummableColumn(key: string): boolean {
-  if (props.listConfig?.columns?.[key]?.hideTotal) return false;
+  if (props.listConfig?.columns?.[key]?.hideTotal || (getFieldDef(key) as any)?.hideTotal) return false;
   const declaredType = getFieldDef(key)?.type;
   if (declaredType === 'select' || declaredType === 'multiselect') return false;
   if (declaredType === 'number') return true;
   return filteredItems.value.some(item => typeof item[key] === 'number');
+}
+
+// Agrégat d'une colonne (ColumnConfig.aggregator, sur le panneau ou sur la colonne d'un widget
+// relationnel) : somme par défaut, ou moyenne des valeurs renseignées.
+function columnAggregator(key: string): 'sum' | 'avg' {
+  return (props.listConfig?.columns?.[key]?.aggregator ?? (getFieldDef(key) as any)?.aggregator) === 'avg' ? 'avg' : 'sum';
+}
+
+function aggregateColumn(key: string, rows: any[]): number {
+  const values = rows.map(r => r[key]).filter((v): v is number => typeof v === 'number');
+  const sum = values.reduce((acc, v) => acc + v, 0);
+  if (columnAggregator(key) !== 'avg') return sum;
+  if (!values.length) return 0;
+  // Moyenne arrondie : à la minute pour une durée, au centième sinon.
+  const avg = sum / values.length;
+  return getFieldDef(key)?.type === 'duration' ? Math.round(avg) : Math.round(avg * 100) / 100;
 }
 
 // Somme de chaque colonne numérique visible, sur les lignes actuellement affichées (displayedItems
@@ -2246,10 +2484,7 @@ const columnTotals = computed<Record<string, number>>(() => {
   if (!props.listConfig?.showColumnTotals) return totals;
   for (const col of visibleColumns.value) {
     if (!isSummableColumn(col.key)) continue;
-    totals[col.key] = displayedItems.value.reduce(
-      (acc, item) => acc + (typeof item[col.key] === 'number' ? item[col.key] : 0),
-      0
-    );
+    totals[col.key] = aggregateColumn(col.key, displayedItems.value);
   }
   return totals;
 });
@@ -2645,15 +2880,24 @@ async function onRowAction(action: RowAction, item: any) {
   }
 }
 
+// Dupliquer la sélection (voir architecture.md § 15.AM) : seulement si le parent la gère et que le
+// modèle le permet (prop `duplicable`, calculée par App.vue), sauf listConfig.disableDuplicate.
+const canDuplicate = computed(() =>
+  !!props.duplicable && !props.listConfig?.disableDuplicate && selectedIds.value.size > 0
+);
 // Supprimer la sélection (voir architecture.md § 15.AJ) : seulement si le parent la gère et que
 // la suppression n'est pas désactivée (droits en lecture seule, listConfig.disableDelete).
 const canBulkDelete = computed(() =>
   !!props.bulkDelete && !props.listConfig?.disableDelete && selectedIds.value.size > 0
 );
 
-function emitDeleteSelection() {
+function selectedRows(): any[] {
   const byId = new Map(props.items.map((item: any) => [item.id, item]));
-  const items = [...selectedIds.value].map(id => byId.get(id)).filter(Boolean);
+  return [...selectedIds.value].map(id => byId.get(id)).filter(Boolean);
+}
+
+function emitDeleteSelection() {
+  const items = selectedRows();
   if (items.length) emit('delete-many', items);
 }
 
@@ -2739,11 +2983,13 @@ provide(GENERIC_LIST_ROW_CONTEXT, {
   isMultiSelectAllowed: () => isMultiSelectAllowed.value,
   isRowSelected,
   disableDelete: () => !!props.listConfig?.disableDelete,
+  rowDecorations: (item: any) => rowDecorationClasses(props.listConfig?.decorations, { model: item, parent: props.listConfig?.decorationParent }),
   rowActions: rowActionsFor,
   onRowAction,
   isRowActionPending: (action: RowAction, item: any) => rowActionPending.value === `${action.id}:${item.id}`,
   getFieldDef,
   getWidgetComponent,
+  getWidgetName,
   isColumnReadOnly,
   isColumnRequired,
   columnListConfig,
@@ -3096,7 +3342,9 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   align-items: center;
   justify-content: flex-start;
   gap: 6px;
-  width: 100%;
+  /* Largeur de son contenu : l'entonnoir de filtre se place juste après le libellé (le clic sur le
+     reste de l'en-tête trie toujours, il passe par .th-content). */
+  flex: 0 1 auto;
   min-width: 0;
   padding: 0;
   border: none;
@@ -3155,6 +3403,32 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 /* Frontière entre colonnes : visible au survol de l'en-tête seulement, là où l'on redimensionne. */
 .header-th:hover .resize-handle {
   background-color: var(--color-border-strong);
+}
+
+/* Entonnoir de filtre (voir le template) : masqué sans réserver sa place, comme la flèche de tri ;
+   visible au survol de l'en-tête ou quand le focus du clavier y est. */
+.th-filter-btn {
+  --icon-size: 13px;
+  display: none;
+  flex: none;
+  place-items: center;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+.header-th:hover .th-filter-btn,
+.header-th:focus-within .th-filter-btn {
+  display: inline-grid;
+}
+.th-filter-btn:hover,
+.th-filter-btn:focus-visible {
+  color: var(--color-accent);
+  background-color: var(--color-bg-subtle);
 }
 
 .sort-indicator.sort-hint {

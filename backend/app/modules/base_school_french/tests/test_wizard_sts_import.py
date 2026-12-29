@@ -493,12 +493,22 @@ class TestDonneesEtablissement:
         assert school.zip_code == "75016"
         assert school.phone == "0102030405"
 
-    def test_academie_creee_a_la_demande(self, db_session):
+    def test_academie_deduite_de_la_commune(self, db_session):
+        """L'import n'écrit plus l'académie : elle se lit sur la commune qu'il crée (France par
+        défaut, département 75 d'après le code postal), sans ajouter d'académie à la nomenclature
+        livrée."""
+        from backend.app.core.modules.data import load_data
+        from backend.app.core.modules.manifest import read_manifest
         from backend.app.modules.base_school_french.models.ref_academie import RefAcademie
+        base_school = pathlib.Path(__file__).resolve().parents[2] / "base_school"
+        load_data(db_session, read_manifest(base_school))  # pays, dont la France
+        load_data(db_session, read_manifest(pathlib.Path(__file__).resolve().parents[1]))
         _import(db_session)
-        academie = db_session.query(RefAcademie).one()
-        assert (academie.code, academie.name) == ("01", "PARIS")
-        assert db_session.query(School).first().academie_id == academie.id
+        school = db_session.query(School).first()
+        assert school.city.department.code == "75"
+        paris = db_session.query(RefAcademie).filter(RefAcademie.code == "01").one()
+        assert school.academie_id == paris.id
+        assert db_session.query(RefAcademie).count() == 34
 
     def test_commune_creee_dans_ref_city(self, db_session):
         from backend.app.modules.base_school.models.ref_city import RefCity

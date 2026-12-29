@@ -10,6 +10,7 @@
         "children": [
           {
             "id": "mefs_setting",
+            "guide": "school-head-guide#61-mef",
             "icon": "school",
             "title": "MEF",
             "layout": "VERTICAL",
@@ -18,7 +19,7 @@
                 "id": "mefs_list",
                 "component": "GenericList",
                 "resourceKey": "mefs",
-                "width": "60%",
+                "width": "45%",
                 "listConfig": {
                   "editableInline": false,
                   "groupBy": [
@@ -32,12 +33,84 @@
                 "id": "mefs_form",
                 "component": "GenericForm",
                 "resourceKey": "mefs",
-                "width": "40%"
+                "width": "55%",
+                "formConfig": {
+                  "editableForm": true,
+                  "fields": [
+                    {
+                      "id": "group_identification",
+                      "type": "group",
+                      "string": "Identification",
+                      "col": 1,
+                      "children": [
+                        {
+                          "key": "name",
+                          "readOnly": false
+                        },
+                        {
+                          "key": "school_id",
+                          "readOnly": false
+                        },
+                        {
+                          "key": "ref_grade_id",
+                          "readOnly": false
+                        }
+                      ]
+                    },
+                    {
+                      "id": "group_effectifs",
+                      "type": "group",
+                      "string": "Effectifs",
+                      "col": 2,
+                      "children": [
+                        {
+                          "key": "forecast_student_count",
+                          "readOnly": false
+                        },
+                        {
+                          "key": "max_students_per_class",
+                          "readOnly": false
+                        }
+                      ]
+                    },
+                    {
+                      "id": "notebook",
+                      "type": "notebook",
+                      "children": [
+                        {
+                          "id": "page_services",
+                          "type": "page",
+                          "string": "Services MEF",
+                          "children": [
+                            {
+                              "key": "mef_service_ids",
+                              "readOnly": false,
+                              "overrideLabel": null
+                            }
+                          ]
+                        },
+                        {
+                          "id": "page_classes",
+                          "type": "page",
+                          "string": "Classes liées",
+                          "children": [
+                            {
+                              "key": "division_link_ids",
+                              "readOnly": false,
+                              "overrideLabel": null
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
               }
             ]
           },
           {
             "id": "students_setting",
+            "guide": "school-head-guide#64-élèves",
             "icon": "backpack",
             "title": "Élèves",
             "layout": "VERTICAL",
@@ -46,8 +119,9 @@
                 "id": "students_list",
                 "component": "GenericList",
                 "resourceKey": "students",
-                "width": "60%",
+                "width": "40%",
                 "listConfig": {
+                  "editableInline": false,
                   "predefinedFilters": [
                     {
                       "name": "Sans classe",
@@ -80,7 +154,219 @@
                 "id": "students_form",
                 "component": "GenericForm",
                 "resourceKey": "students",
-                "width": "40%"
+                "width": "60%",
+                "formConfig": {
+                  "editableForm": true,
+                  "fields": [
+                    {
+                      "id": "group_identite",
+                      "type": "group",
+                      "col": 2,
+                      "children": [
+                        {
+                          "key": "first_name"
+                        },
+                        {
+                          "key": "last_name"
+                        },
+                        {
+                          "key": "division_id"
+                        },
+                        {
+                          "key": "mef_id"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "notebook",
+                      "type": "notebook",
+                      "children": [
+                        {
+                          "id": "page_etat_civil",
+                          "type": "page",
+                          "string": "État civil",
+                          "children": [
+                            {
+                              "id": "group_etat_civil",
+                              "type": "group",
+                              "string": "État civil",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "gender"
+                                },
+                                {
+                                  "key": "birth_last_name"
+                                },
+                                {
+                                  "key": "birth_date"
+                                },
+                                {
+                                  "key": "birth_city_id"
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_photo",
+                              "type": "group",
+                              "string": "Photo",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "photo"
+                                },
+                                {
+                                  "key": "photo_diffusion_authorized"
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_compte",
+                              "type": "group",
+                              "string": "Compte et documents",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "user_id"
+                                },
+                                {
+                                  "key": "document_language"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "id": "page_scolarite",
+                          "type": "page",
+                          "string": "Scolarité",
+                          "children": [
+                            {
+                              "id": "group_scolarite",
+                              "type": "group",
+                              "string": "Suivi",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "tutor_id"
+                                },
+                                {
+                                  "key": "doublement"
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_demi_pension",
+                              "type": "group",
+                              "string": "Demi-pension",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "regime_id"
+                                },
+                                {
+                                  "key": "half_board_days"
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_entree_sortie",
+                              "type": "group",
+                              "string": "Entrée et sortie",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "entry_date"
+                                },
+                                {
+                                  "key": "exit_date"
+                                },
+                                {
+                                  "key": "exit_reason_id"
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_annee_precedente",
+                              "type": "group",
+                              "string": "Année précédente",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "last_year_level"
+                                },
+                                {
+                                  "key": "last_year_school_id"
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_voeux",
+                              "type": "group",
+                              "string": "Vœux de spécialité et options",
+                              "col": 1,
+                              "children": [
+                                {
+                                  "key": "specialty_choice_ids",
+                                  "overrideLabel": null
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_parties_de_classe",
+                              "type": "group",
+                              "string": "Parties de classe",
+                              "col": 1,
+                              "children": [
+                                {
+                                  "key": "class_part_link_ids",
+                                  "overrideLabel": null
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "id": "page_responsables",
+                          "type": "page",
+                          "string": "Responsables",
+                          "children": [
+                            {
+                              "id": "group_responsables",
+                              "type": "group",
+                              "col": 1,
+                              "children": [
+                                {
+                                  "key": "parent_link_ids",
+                                  "overrideLabel": null
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "id": "page_accompagnement",
+                          "type": "page",
+                          "string": "Accompagnement",
+                          "children": [
+                            {
+                              "id": "group_projets_accompagnement",
+                              "type": "group",
+                              "string": "Projets d'accompagnement",
+                              "col": 1,
+                              "children": [
+                                {
+                                  "key": "accompaniment_project_ids",
+                                  "overrideLabel": null
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
               }
             ]
           }
@@ -88,12 +374,14 @@
       },
       {
         "id": "settings_root",
+        "guide": "school-head-guide#4-paramétrer-létablissement-étape-1",
         "borderColor": "slate",
         "icon": "cog",
         "title": "Paramètres",
         "children": [
           {
             "id": "schools_setting",
+            "guide": "school-head-guide#42-établissements",
             "icon": "school",
             "title": "Établissements",
             "layout": "VERTICAL",
@@ -102,13 +390,119 @@
                 "id": "schools_list",
                 "component": "GenericList",
                 "resourceKey": "schools",
-                "width": "60%"
+                "width": "40%",
+                "listConfig": {
+                  "editableInline": false,
+                  "columns": {
+                    "name": {
+                      "visibleByDefault": true
+                    },
+                    "student_start_date": {
+                      "visibleByDefault": true
+                    },
+                    "student_end_date": {
+                      "visibleByDefault": true
+                    },
+                    "long_name": {
+                      "visibleByDefault": false
+                    },
+                    "sigle": {
+                      "visibleByDefault": false
+                    },
+                    "city_id": {
+                      "visibleByDefault": false
+                    },
+                    "zip_code": {
+                      "visibleByDefault": false
+                    },
+                    "phone": {
+                      "visibleByDefault": false
+                    }
+                  }
+                }
               },
               {
                 "id": "schools_form",
                 "component": "GenericForm",
                 "resourceKey": "schools",
-                "width": "40%"
+                "width": "60%",
+                "formConfig": {
+                  "editableForm": true,
+                  "fields": [
+                    {
+                      "id": "group_identite",
+                      "type": "group",
+                      "string": "Identité",
+                      "col": 2,
+                      "children": [
+                        {
+                          "key": "name",
+                          "readOnly": false
+                        },
+                        {
+                          "key": "long_name",
+                          "readOnly": false
+                        },
+                        {
+                          "key": "sigle",
+                          "readOnly": false
+                        }
+                      ]
+                    },
+                    {
+                      "id": "group_annee",
+                      "type": "group",
+                      "string": "Année scolaire",
+                      "col": 2,
+                      "children": [
+                        {
+                          "key": "student_start_date",
+                          "readOnly": false
+                        },
+                        {
+                          "key": "student_end_date",
+                          "readOnly": false
+                        }
+                      ]
+                    },
+                    {
+                      "id": "group_adresse",
+                      "type": "group",
+                      "string": "Adresse",
+                      "col": 2,
+                      "children": [
+                        {
+                          "key": "address",
+                          "readOnly": false
+                        },
+                        {
+                          "key": "city_id",
+                          "readOnly": false
+                        },
+                        {
+                          "key": "zip_code",
+                          "readOnly": false
+                        },
+                        {
+                          "key": "po_box",
+                          "readOnly": false
+                        }
+                      ]
+                    },
+                    {
+                      "id": "group_contact",
+                      "type": "group",
+                      "string": "Contact",
+                      "col": 2,
+                      "children": [
+                        {
+                          "key": "phone",
+                          "readOnly": false
+                        }
+                      ]
+                    }
+                  ]
+                }
               }
             ]
           },
@@ -135,6 +529,7 @@
               },
               {
                 "id": "periods_setting",
+                "guide": "school-head-guide#44-périodes",
                 "icon": "calendar",
                 "title": "Périodes",
                 "layout": "VERTICAL",
@@ -161,121 +556,270 @@
           {
             "id": "system_settings_setting",
             "icon": "cog",
-            "title": "Config globale",
+            "title": "Réglages",
             "panels": [
               {
-                "id": "system_settings_list",
-                "component": "GenericList",
-                "resourceKey": "system_settings",
+                "id": "system_settings_form",
+                "component": "SingleRecordForm",
+                "resourceKey": "system_settings_form",
+                "recordId": 1,
                 "width": "100%",
-                "listConfig": {
-                  "allowMultiSelect": false
+                "invalidates": [
+                  "system_settings"
+                ],
+                "formConfig": {
+                  "editableForm": true,
+                  "outline": true,
+                  "showModifiedBadges": true
                 }
               }
             ]
           },
           {
             "id": "referentiels_root",
+            "guide": "school-head-guide#102-référentiels",
             "icon": "box",
             "title": "Référentiels",
             "children": [
               {
-                "id": "disciplines_setting",
-                "icon": "book",
-                "title": "Disciplines",
-                "layout": "VERTICAL",
-                "panels": [
+                "id": "ref_teaching_root",
+                "icon": "book-open",
+                "title": "Enseignement",
+                "sequence": 10,
+                "children": [
                   {
-                    "id": "disciplines_list",
-                    "component": "GenericList",
-                    "resourceKey": "disciplines",
-                    "width": "60%"
+                    "id": "disciplines_setting",
+                    "guide": "school-head-guide#43-disciplines",
+                    "icon": "book",
+                    "title": "Disciplines",
+                    "sequence": 10,
+                    "layout": "VERTICAL",
+                    "panels": [
+                      {
+                        "id": "disciplines_list",
+                        "component": "GenericList",
+                        "resourceKey": "disciplines",
+                        "width": "60%",
+                        "listConfig": {
+                          "editableInline": false
+                        }
+                      },
+                      {
+                        "id": "disciplines_form",
+                        "component": "GenericForm",
+                        "resourceKey": "disciplines",
+                        "width": "40%"
+                      }
+                    ]
                   },
                   {
-                    "id": "disciplines_form",
-                    "component": "GenericForm",
-                    "resourceKey": "disciplines",
-                    "width": "40%"
+                    "id": "ref_grades_setting",
+                    "icon": "box",
+                    "title": "Niveaux",
+                    "sequence": 20,
+                    "panels": [
+                      {
+                        "id": "ref_grades_list",
+                        "component": "GenericList",
+                        "resourceKey": "ref_grades",
+                        "width": "100%",
+                        "listConfig": {
+                          "editableInline": true
+                        }
+                      }
+                    ]
                   }
                 ]
               },
               {
-                "id": "ref_cities_setting",
-                "icon": "box",
-                "title": "Villes",
-                "panels": [
+                "id": "ref_staff_root",
+                "icon": "users",
+                "title": "Personnels",
+                "sequence": 20,
+                "children": [
                   {
-                    "id": "ref_cities_list",
-                    "component": "GenericList",
-                    "resourceKey": "ref_cities",
-                    "width": "100%",
-                    "listConfig": {
-                      "editableInline": true
-                    }
+                    "id": "ref_titles_setting",
+                    "icon": "box",
+                    "title": "Civilités",
+                    "sequence": 10,
+                    "panels": [
+                      {
+                        "id": "ref_titles_list",
+                        "component": "GenericList",
+                        "resourceKey": "ref_titles",
+                        "width": "100%",
+                        "listConfig": {
+                          "editableInline": true
+                        }
+                      }
+                    ]
                   }
                 ]
               },
               {
-                "id": "ref_countries_setting",
-                "icon": "box",
-                "title": "Pays",
-                "panels": [
-                  {
-                    "id": "ref_countries_list",
-                    "component": "GenericList",
-                    "resourceKey": "ref_countries",
-                    "width": "100%",
-                    "listConfig": {
-                      "editableInline": true
-                    }
-                  }
-                ]
+                "id": "ref_resources_root",
+                "icon": "briefcase",
+                "title": "Postes et moyens",
+                "sequence": 30,
+                "children": []
               },
               {
-                "id": "ref_external_schools_setting",
-                "icon": "box",
-                "title": "Autres établissements",
-                "panels": [
+                "id": "ref_territory_root",
+                "icon": "globe",
+                "title": "Territoire",
+                "sequence": 40,
+                "children": [
                   {
-                    "id": "ref_external_schools_list",
-                    "component": "GenericList",
-                    "resourceKey": "ref_external_schools",
-                    "width": "100%",
-                    "listConfig": {
-                      "editableInline": true
-                    }
-                  }
-                ]
-              },
-              {
-                "id": "ref_grades_setting",
-                "icon": "box",
-                "title": "Niveaux",
-                "panels": [
+                    "id": "ref_cities_setting",
+                    "icon": "box",
+                    "title": "Villes",
+                    "sequence": 30,
+                    "panels": [
+                      {
+                        "id": "ref_cities_list",
+                        "component": "GenericList",
+                        "resourceKey": "ref_cities",
+                        "width": "100%",
+                        "listConfig": {
+                          "editableInline": true
+                        }
+                      }
+                    ]
+                  },
                   {
-                    "id": "ref_grades_list",
-                    "component": "GenericList",
-                    "resourceKey": "ref_grades",
-                    "width": "100%",
-                    "listConfig": {
-                      "editableInline": true
-                    }
-                  }
-                ]
-              },
-              {
-                "id": "ref_titles_setting",
-                "icon": "box",
-                "title": "Civilités",
-                "panels": [
+                    "id": "ref_countries_setting",
+                    "icon": "box",
+                    "title": "Pays",
+                    "sequence": 10,
+                    "panels": [
+                      {
+                        "id": "ref_countries_list",
+                        "component": "GenericList",
+                        "resourceKey": "ref_countries",
+                        "width": "100%",
+                        "listConfig": {
+                          "editableInline": true
+                        }
+                      }
+                    ]
+                  },
                   {
-                    "id": "ref_titles_list",
-                    "component": "GenericList",
-                    "resourceKey": "ref_titles",
-                    "width": "100%",
-                    "listConfig": {
-                      "editableInline": true
-                    }
+                    "id": "ref_external_schools_setting",
+                    "icon": "box",
+                    "title": "Autres établissements",
+                    "sequence": 40,
+                    "panels": [
+                      {
+                        "id": "ref_external_schools_list",
+                        "component": "GenericList",
+                        "resourceKey": "ref_external_schools",
+                        "width": "40%",
+                        "listConfig": {
+                          "editableInline": false,
+                          "columns": {
+                            "name": {
+                              "visibleByDefault": true
+                            },
+                            "long_name": {
+                              "visibleByDefault": false
+                            },
+                            "sigle": {
+                              "visibleByDefault": false
+                            },
+                            "city_id": {
+                              "visibleByDefault": false
+                            },
+                            "email": {
+                              "visibleByDefault": false
+                            },
+                            "phone": {
+                              "visibleByDefault": false
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "id": "ref_external_schools_form",
+                        "component": "GenericForm",
+                        "resourceKey": "ref_external_schools",
+                        "width": "60%",
+                        "formConfig": {
+                          "editableForm": true,
+                          "fields": [
+                            {
+                              "id": "group_identite",
+                              "type": "group",
+                              "string": "Identité",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "name",
+                                  "readOnly": false,
+                                  "overrideLabel": "Nom"
+                                },
+                                {
+                                  "key": "long_name",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "sigle",
+                                  "readOnly": false
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_adresse",
+                              "type": "group",
+                              "string": "Adresse",
+                              "col": 1,
+                              "children": [
+                                {
+                                  "key": "address_line1",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "address_line2",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "address_line3",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "address_line4",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "po_box",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "city_id",
+                                  "readOnly": false
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_contact",
+                              "type": "group",
+                              "string": "Contact",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "email",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "phone",
+                                  "readOnly": false
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ],
+                    "layout": "VERTICAL"
                   }
                 ]
               }
@@ -283,6 +827,7 @@
           },
           {
             "id": "accounts_setting",
+            "guide": "school-head-guide#101-comptes--droits",
             "icon": "users",
             "title": "Comptes & droits",
             "children": [
@@ -356,6 +901,7 @@
     "insert": [
       {
         "id": "dashboard",
+        "guide": "school-head-guide#le-tableau-de-bord",
         "borderColor": "slate",
         "icon": "dashboard",
         "title": "Tableau de bord",
@@ -421,12 +967,14 @@
     "insert": [
       {
         "id": "ressources_root",
+        "guide": "school-head-guide#5-constituer-les-données-de-base-étape-2",
         "borderColor": "teal",
         "icon": "box",
         "title": "Ressources",
         "children": [
           {
             "id": "divisions_setting",
+            "guide": "school-head-guide#52-classes",
             "icon": "backpack",
             "title": "Classes",
             "layout": "VERTICAL",
@@ -630,7 +1178,7 @@
                               "children": [
                                 {
                                   "key": "student_ids",
-                                  "readOnly": false,
+                                  "readOnly": true,
                                   "overrideLabel": null,
                                   "fullWidth": true,
                                   "widgetParams": {
@@ -664,6 +1212,7 @@
           },
           {
             "id": "groups_setting",
+            "guide": "school-head-guide#53-groupes",
             "icon": "users",
             "title": "Groupes",
             "layout": "VERTICAL",
@@ -779,6 +1328,7 @@
           },
           {
             "id": "teachers_setting",
+            "guide": "school-head-guide#54-enseignants",
             "icon": "teacher",
             "title": "Enseignants",
             "layout": "VERTICAL",
@@ -794,6 +1344,12 @@
                   "disableAdd": false,
                   "disableEditModal": true,
                   "columns": {
+                    "photo": {
+                      "visibleByDefault": true,
+                      "width": 56,
+                      "sortable": false,
+                      "filterable": false
+                    },
                     "last_name": {
                       "visibleByDefault": true,
                       "overrideLabel": "Nom"
@@ -1051,13 +1607,11 @@
                                   "overrideLabel": "Volumes par discipline",
                                   "readOnly": false,
                                   "widgetParams": {
-                                    "listConfig": {
-                                      "columns": {
-                                        "discipline_id": {
-                                          "visibleByDefault": true
-                                        }
+                                    "columns": [
+                                      {
+                                        "key": "discipline_id"
                                       }
-                                    }
+                                    ]
                                   }
                                 }
                               ]
@@ -1073,6 +1627,7 @@
           },
           {
             "id": "non_teaching_staffs_setting",
+            "guide": "school-head-guide#55-personnel-non-enseignant",
             "icon": "briefcase",
             "title": "Pers. non enseignant",
             "layout": "VERTICAL",
@@ -1087,6 +1642,12 @@
                   "disableAdd": false,
                   "disableEditModal": true,
                   "columns": {
+                    "photo": {
+                      "visibleByDefault": true,
+                      "width": 56,
+                      "sortable": false,
+                      "filterable": false
+                    },
                     "first_name": {
                       "visibleByDefault": true
                     },
@@ -1145,6 +1706,20 @@
                                 {
                                   "key": "gender",
                                   "readOnly": false
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_photo",
+                              "type": "group",
+                              "string": "Photo",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "photo"
+                                },
+                                {
+                                  "key": "photo_diffusion_authorized"
                                 }
                               ]
                             },
@@ -1234,6 +1809,7 @@
           },
           {
             "id": "subjects_setting",
+            "guide": "school-head-guide#57-matières",
             "icon": "book-open",
             "title": "Matières",
             "children": [

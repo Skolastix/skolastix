@@ -353,7 +353,8 @@ def _find_or_create_country(db: Session, name):
     name = (name or "").strip()
     if not name:
         return None
-    country = db.query(RefCountry).filter(RefCountry.name == name[:100]).first()
+    # Nom normalisé : SIECLE écrit « FRANCE », la nomenclature livrée « France » (RefCountry.find_by_name).
+    country = RefCountry.find_by_name(db, name[:100])
     if country:
         return country.id
     return RefCountry.create(db, {"name": name[:100]}).id
@@ -364,9 +365,10 @@ def _find_or_create_city_by_name_zip(db: Session, name, zip_code, country_id=Non
     if not name:
         return None
     zip_code = (zip_code or None) and zip_code[:20]
-    city = db.query(RefCity).filter(RefCity.name == name[:100], RefCity.zip_code == zip_code).first()
+    city = RefCity.find_by_name_zip(db, name[:100], zip_code)
     if city:
         return city.id
+    # Sans pays transmis : la France par défaut (RefCityFrench.create).
     vals = {"name": name[:100], "zip_code": zip_code}
     if country_id:
         vals["country_id"] = country_id

@@ -3,6 +3,7 @@
 // ce module (voir modules/registry.ts) : ces routes existent donc toujours quand on les appelle.
 import { apiFetch } from '../../services/api';
 import { $gettext } from '../../i18n';
+import type { ProgressMetrics, SolverReport, StopRule } from './progress';
 
 // progress/elapsed_seconds/time_limit_seconds : null tant qu'aucune résolution n'est en cours (ou
 // pas encore de score connu pour `progress` — voir solver_orchestration.py, le
@@ -24,6 +25,12 @@ export async function fetchTimetableStatus(): Promise<{
   kind: string | null;
   pipeline_step: number;
   pipeline_total_steps: number;
+  // Suivi d'un calcul (architecture.md § 26.N) : absents d'un exécuteur injoignable.
+  metrics?: ProgressMetrics | null;
+  initial_metrics?: ProgressMetrics | null;
+  seconds_since_improvement?: number | null;
+  stop_rule?: StopRule | null;
+  report?: SolverReport | null;
 }> {
   const response = await apiFetch('/api/timetable/status');
   if (!response.ok) {
@@ -100,9 +107,18 @@ export async function fetchSolverProblem(
   // serveur (voir solver_endpoints.py::_optimize_course_placement_problem).
   maxComputeSeconds?: number,
   maxNoProgressSeconds?: number,
+  // COURSE_PLACEMENT seul : placement d'une sélection, le reste gelé (PlacementScope côté
+  // serveur). Forme compacte `4,9,12`, comme le filtre `?ids=` de l'API générique.
+  courseIds?: number[],
+  // COURSE_PLACEMENT avec `courseIds` seulement : gel souple (déplacer d'autres cours si c'est
+  // nécessaire pour placer la sélection). `maxNoProgressSeconds` sert alors d'arrêt « sans
+  // amélioration » de la sélection.
+  softFreeze?: boolean,
 ): Promise<{ schedule: Record<string, unknown>; id_by_index: number[] }> {
   const params = new URLSearchParams();
   if (schoolId != null) params.set('school_id', String(schoolId));
+  if (courseIds) params.set('course_ids', courseIds.join(','));
+  if (softFreeze) params.set('soft_freeze', 'true');
   if (optimizeTarget) params.set('optimize_target', optimizeTarget);
   if (maxComputeSeconds != null) params.set('max_compute_seconds', String(maxComputeSeconds));
   if (maxNoProgressSeconds != null) params.set('max_no_progress_seconds', String(maxNoProgressSeconds));
@@ -120,7 +136,9 @@ export async function postSolverResult(
   // `replace_rooms_with_groups` : lu uniquement pour OPTIMIZE_COURSE_PLACEMENT (voir
   // solver_endpoints.py::post_solver_result) — déclenche la mutation intermédiaire et annonce la
   // phase suivante via `next` dans la réponse.
-  body: { schedule: Record<string, unknown>; id_by_index: number[]; replace_rooms_with_groups?: boolean },
+  // `course_ids` : la même sélection qu'au `fetchSolverProblem`, renvoyée comme `id_by_index` —
+  // filet de sécurité de l'écriture côté serveur (COURSE_PLACEMENT seul).
+  body: { schedule: Record<string, unknown>; id_by_index: number[]; replace_rooms_with_groups?: boolean; course_ids?: number[]; soft_freeze?: boolean },
   schoolId?: number | null,
 ): Promise<{ status: string; hard_score: number; medium_score?: number; soft_score: number; next?: { kind: SolverProblemKind } }> {
   const params = schoolId != null ? `?school_id=${schoolId}` : '';

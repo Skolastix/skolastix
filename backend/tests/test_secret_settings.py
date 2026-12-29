@@ -16,7 +16,7 @@ from backend.app.core.database import current_db_user, get_db
 from backend.app.main import app
 from backend.app.core.models.base import Base
 from backend.app.core.models import system_setting as system_setting_module
-from backend.app.core.models.system_setting import SystemSetting, mask_secret_value, secret_setting_keys
+from backend.app.core.models.system_setting import SystemSetting, SystemSettingsForm, mask_secret_value, secret_setting_keys
 from backend.tests.db_test_utils import make_admin_user_override, make_test_engine
 
 # Paramètres de base_school, sans contrôle de valeur.
@@ -48,8 +48,10 @@ def secret_declared():
     declarations = system_setting_module._DECLARATIONS
     original = declarations[SECRET_KEY]
     declarations[SECRET_KEY] = dataclasses.replace(original, secret=True)
+    system_setting_module._refresh_settings_form()
     yield
     declarations[SECRET_KEY] = original
+    system_setting_module._refresh_settings_form()
 
 
 @pytest.fixture(autouse=True)
@@ -92,10 +94,21 @@ def test_mask_shows_last_characters_of_long_secrets_only():
     assert mask_secret_value(SECRET_VALUE) == "••••cdef"
 
 
-def test_secret_keys_are_published_to_the_value_widget():
+def test_secret_keys_get_the_secret_widget_in_the_settings_form():
     assert SECRET_KEY in secret_setting_keys() and PLAIN_KEY not in secret_setting_keys()
-    widget_params = SystemSetting.__table__.columns["value"].info["widgetParams"]()
-    assert widget_params == {"secretKeys": secret_setting_keys()}
+    assert SystemSettingsForm._field_info[SECRET_KEY]["widget"] == "secret"
+    assert "widget" not in SystemSettingsForm._field_info[PLAIN_KEY]
+
+
+def test_settings_form_masks_the_secret_and_keeps_it_when_the_mask_comes_back(db_session, settings):
+    form = client.get("/api/generic/system_settings_form/1").json()
+    assert form[SECRET_KEY] == "••••cdef" and form[PLAIN_KEY] == "visible"
+    response = client.patch("/api/generic/system_settings_form/1", json={SECRET_KEY: "••••cdef", PLAIN_KEY: "autre"})
+    assert response.status_code == 200, response.text
+    assert response.json()[SECRET_KEY] == "••••cdef"
+    secret_id, plain_id = settings
+    assert _stored_value(db_session, secret_id) == SECRET_VALUE
+    assert _stored_value(db_session, plain_id) == "autre"
 
 
 def test_read_returns_the_mask(settings):

@@ -300,6 +300,31 @@ class TestUiAssembly:
         assert panels[0]["width"] == panels[1]["width"] == "50%"
         assert "__module__" not in json.dumps(tree)
 
+    def test_column_insert_into_the_columns_of_a_relational_widget(self):
+        # Colonnes d'un widget relationnel (`widgetParams.columns`, liste de `{"key": …}`) visées par
+        # un chemin : insertion après l'ancre, par sa clé (proposition_widgets_relationnels.md § 3.2).
+        base = [{"path": "$", "insert": [{"id": "root", "title": "Racine", "panels": [
+            {"id": "teachers_form", "component": "GenericForm", "resourceKey": "teachers", "formConfig": {"fields": [
+                {"key": "line_ids", "widgetParams": {"columns": [{"key": "discipline_id"}, {"key": "notes"}]}}]}}]}]}]
+        tree = clean_for_output(assemble([("base", base), ("mod", [
+            {"panel": "base.teachers_form", "path": "$..[?@.key=='line_ids'].widgetParams.columns",
+             "after": "discipline_id", "insert": [{"key": "duration_minutes"}]}])]))
+        columns = tree[0]["panels"][0]["formConfig"]["fields"][0]["widgetParams"]["columns"]
+        assert [c["key"] for c in columns] == ["discipline_id", "duration_minutes", "notes"]
+
+    def test_removed_column_on_a_list_without_columns(self):
+        # Retirer une colonne (`hidden: true`) ne fait pas des colonnes une liste blanche : un module
+        # peut le faire sur une liste qui ne décrit pas les siennes (GenericList.vue garde les autres).
+        base = [{"path": "$", "insert": [{"id": "root", "title": "Racine", "panels": [
+            {"id": "subjects_list", "component": "GenericList", "resourceKey": "subjects"}]}]}]
+        tree = clean_for_output(assemble([("base", base), ("mod", [
+            {"panel": "base.subjects_list", "collection": "columns", "insert": {"budget_ids": {"hidden": True}}}])]))
+        assert tree[0]["panels"][0]["listConfig"] == {"columns": {"budget_ids": {"hidden": True}}}
+        # Ajouter une colonne visible à cette même liste masquerait toutes les autres : refusé.
+        with pytest.raises(ModuleError, match="ne décrit pas ses colonnes"):
+            assemble([("base", base), ("mod", [
+                {"panel": "base.subjects_list", "collection": "columns", "insert": {"budget_ids": {}}}])])
+
     @pytest.mark.parametrize("operation, message", [
         ({"menu": "base.nowhere", "attributes": {"title": "x"}}, "introuvable"),
         ({"menu": "nowhere", "attributes": {"title": "x"}}, "qualifié"),
@@ -313,6 +338,49 @@ class TestUiAssembly:
     def test_errors_prevent_startup(self, operation, message):
         with pytest.raises(ModuleError, match=message):
             _tree(operation)
+
+    def test_menus_with_a_sequence_are_ordered_whatever_the_module_order(self):
+        # Une rubrique dont toutes les entrées portent une `sequence` : chaque module y place la sienne
+        # sans connaître les autres, l'ordre ne dépend plus de celui des opérations.
+        base = [{"path": "$", "insert": [{"id": "root", "title": "Racine", "children": [
+            {"id": "group", "title": "Rubrique", "sequence": 20, "children": [
+                {"id": "b", "title": "B", "sequence": 20, "panels": []}]},
+            {"id": "first", "title": "Premier", "sequence": 10, "panels": []},
+        ]}]}]
+        tree = clean_for_output(assemble([
+            ("base", base),
+            ("mod", [{"menu": "base.group", "insert": [{"id": "c", "title": "C", "sequence": 30, "panels": []}]},
+                     {"menu": "base.group", "insert": [{"id": "a", "title": "A", "sequence": 10, "panels": []}]}]),
+        ]))
+        assert [c["id"] for c in tree[0]["children"]] == ["first", "group"]
+        assert [c["id"] for c in tree[0]["children"][1]["children"]] == ["a", "b", "c"]
+        # Sans `sequence` nulle part, l'ordre des opérations reste celui d'avant.
+        assert [c["id"] for c in _tree()[0]["children"]] == ["teachers", "rooms"]
+
+    @pytest.mark.parametrize("child, message", [
+        ({"id": "c", "title": "C", "panels": []}, "soit tous en ont une"),
+        ({"id": "c", "title": "C", "sequence": "30", "panels": []}, "est un entier"),
+    ])
+    def test_sequence_is_all_or_nothing_and_an_integer(self, child, message):
+        base = [{"path": "$", "insert": [{"id": "group", "title": "Rubrique", "children": [
+            {"id": "a", "title": "A", "sequence": 10, "panels": []}]}]}]
+        with pytest.raises(ModuleError, match=message):
+            assemble([("base", base), ("mod", [{"menu": "base.group", "insert": [child]}])])
+
+    def test_tiles_follow_the_same_sequence_rule_as_menus(self):
+        # Même règle et même fonction que les menus : tri à l'assemblage, tout ou rien.
+        base = [{"path": "$", "insert": [{"id": "home", "title": "Accueil", "panels": [
+            {"id": "dashboard_panel", "component": "GenericDashboard", "tiles": [
+                {"id": "rooms", "type": "step", "title": "Salles", "sequence": 50}]}]}]}]
+        tree = clean_for_output(assemble([
+            ("base", base),
+            ("mod", [{"panel": "base.dashboard_panel", "collection": "tiles", "insert": [
+                {"id": "school", "type": "step", "title": "Établissement", "sequence": 10}]}]),
+        ]))
+        assert [t["id"] for t in tree[0]["panels"][0]["tiles"]] == ["school", "rooms"]
+        with pytest.raises(ModuleError, match="tuiles portent une « sequence », sauf « late »"):
+            assemble([("base", base), ("mod", [{"panel": "base.dashboard_panel", "collection": "tiles",
+                                                "insert": [{"id": "late", "type": "counter", "title": "x"}]}])])
 
     def test_tiles_are_inserted_by_other_modules_and_checked(self):
         # Tableau de bord (architecture.md § 28.Q) : un module crée le panneau et ses tuiles, un
@@ -565,11 +633,13 @@ class TestSystemSettingDeclarations:
             assert llm_keys == ["LLM_ENDPOINT", "LLM_API_KEY", "LLM_MODEL", "LLM_DAILY_TOKEN_QUOTA"]
             assert all_keys[-len(llm_keys):] == llm_keys
         if {"base_school_french", "timetable_preparation"} <= loaded:
-            # Même ordre que l'ancienne énumération fermée du socle.
+            # Même ordre que l'ancienne énumération fermée du socle, plus les deux paramètres de la
+            # demi-pension (timetable_base), placés après ceux de la grille horaire.
             assert keys == [
                 "STANDARD_TIMESLOT_DURATION", "FIRST_DAY_OF_THE_WEEK",
                 "HOUR_MORNING_BREAK_START_MINUTES_AFTER_MIDNIGHT", "HOUR_AFTERNOON_BREAK_START_MINUTES_AFTER_MIDNIGHT",
-                "PUBLIC_DISPLAY_HOURS_BY_SEQUENCE", "DIVISION_PART_NAME_HAS_DIV_CODE", "DIVISION_PART_NAME_HAS_SUBJECT_CODE",
+                "PUBLIC_DISPLAY_HOURS_BY_SEQUENCE", "CLASS_EVALUATION_MODE", "HALF_BOARD_BALANCE",
+                "DIVISION_PART_NAME_HAS_DIV_CODE", "DIVISION_PART_NAME_HAS_SUBJECT_CODE",
                 "DIVISION_PART_NAME_SEPARATOR", "DIVISION_PART_NAME_NUMBER_FORMAT", "GROUP_NAME_HAS_DIV_CODE",
                 "GROUP_NAME_HAS_SUBJECT_CODE", "GROUP_NAME_SEPARATOR", "GROUP_NAME_NUMBER_FORMAT",
                 "MUTUALIZE_REDUCED_GROUPS_WITHOUT_ALIGNMENT", "SCHOOL_YEAR", "SIECLE_GROUP_EXPORT_SEQ",

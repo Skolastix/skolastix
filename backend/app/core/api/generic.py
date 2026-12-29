@@ -1,9 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from sqlalchemy import JSON as SqlJSON, LargeBinary as SqlLargeBinary, Text as SqlText
+from backend.app.core.richtext import RichText
 from sqlalchemy.orm import Session
 from datetime import datetime, date
 from typing import Dict, Any, List, Optional, Union
 import inspect
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from backend.app.core.database import get_db
 from backend.app.core.modules import field_order, load_modules, ordered_names
@@ -44,7 +46,8 @@ def get_model_or_404(resource_name: str):
 
 from pydantic import create_model, Field
 
-from sqlalchemy.orm import object_session
+from sqlalchemy import inspect as sa_inspect
+from sqlalchemy.orm import object_session, selectinload
 
 
 def sqla_to_dict(obj) -> Dict[str, Any]:
@@ -130,7 +133,9 @@ def sqla_to_dict(obj) -> Dict[str, Any]:
 # core/modules/extension.py) ne sert qu'à ordonner les champs côté serveur ; `required` (colonne
 # facultative en base mais obligatoire pour le module qui l'ajoute, voir plus bas) n'est pas une
 # propriété JSON-Schema valide à ce niveau.
-_SCHEMA_PRIVATE_INFO_KEYS = ("label", "type", "after", "before", "required", "python_type")
+# `copy` (duplication, architecture.md § 15.AM) : une décision du serveur, parfois une fonction —
+# rien que l'interface ait à lire champ par champ.
+_SCHEMA_PRIVATE_INFO_KEYS = ("label", "type", "after", "before", "required", "python_type", "copy")
 
 
 def _collection_field_name(key: str) -> str:
@@ -166,6 +171,33 @@ def _apply_label(info, field_kwargs: dict, json_schema_extra: dict):
         field_kwargs["title"] = info["label"]
 
 
+def _publish_capabilities(json_schema_extra: dict, *, multiple: bool = False, owned: bool = False,
+                          blob: bool = False, long_text: bool = False) -> None:
+    """
+    Capacités d'un champ dans une liste — `sortable`, `filterable`, `groupable` —, publiées pour
+    CHAQUE champ, comme `fields_get` d'Odoo (`sortable`, `searchable`, `groupable`) : l'interface
+    les lit telles quelles, sans règle à elle (GenericList.vue). Déduites de la nature du champ ;
+    un `info={"sortable": …}` du modèle, déjà recopié dans `json_schema_extra`, l'emporte toujours.
+
+    - relation multiple (`multiple`, one2many comme many2many) : pas d'ordre, donc jamais triable ;
+    - one2many (`owned`) : ni filtrable ni regroupable ; un many2many est regroupable (une ligne dans
+      le groupe de chacune de ses valeurs), comme chez Odoo ;
+    - JSON, fichier (`blob`) : rien ;
+    - texte long ou mis en forme (`long_text`) : triable et filtrable, pas regroupable (Odoo ne
+      regroupe ni un `text` ni un `html`).
+
+    Écart voulu avec Odoo : un champ calculé non stocké reste triable et regroupable, nos listes
+    triant et regroupant en mémoire, sur toutes les lignes chargées (architecture.md § 15.X).
+    """
+    json_schema_extra.setdefault("sortable", not (multiple or blob))
+    json_schema_extra.setdefault("filterable", not (owned or blob))
+    json_schema_extra.setdefault("groupable", not (owned or blob or long_text))
+
+
+def _is_blob_info(info) -> bool:
+    return (info or {}).get("type") in ("json", "binary")
+
+
 def make_pydantic_model(model, all_optional=False, include_id=False):
     fields = {}
     if issubclass(model, TransientModel):
@@ -175,14 +207,15 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
         for field in getattr(model, "_fields", []):
             info = field_info.get(field, {})
             field_kwargs = {}
+            json_schema_extra = {}
             if info:
                 json_schema_extra = {k: v for k, v in info.items() if k not in _SCHEMA_PRIVATE_INFO_KEYS}
                 _apply_label(info, field_kwargs, json_schema_extra)
                 if "type" in info:
                     json_schema_extra["ui_type"] = info["type"]
-                if json_schema_extra:
-                    field_kwargs["json_schema_extra"] = json_schema_extra
-            fields[field] = (Optional[Any], Field(None, **field_kwargs) if field_kwargs else None)
+            _publish_capabilities(json_schema_extra, multiple=info.get("type") == "multiselect", blob=_is_blob_info(info))
+            field_kwargs["json_schema_extra"] = json_schema_extra
+            fields[field] = (Optional[Any], Field(None, **field_kwargs))
         suffix = "_ReadPayload" if include_id else ("_UpdatePayload" if all_optional else "_CreatePayload")
         base_name = getattr(model, "__tablename__", model.__name__)
         return create_model(f"{base_name}{suffix}", **fields)
@@ -226,6 +259,22 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
             _apply_label(column.info, field_kwargs, json_schema_extra)
             if "type" in column.info:
                 json_schema_extra["ui_type"] = column.info["type"]
+        # Texte long (colonne `Text`, comme le champ `Text` d'Odoo face au `Char`) : saisi dans une
+        # zone sur plusieurs lignes, en fiche comme en cellule de liste (GenericForm.vue,
+        # InlineTextArea.vue). info={"multiline": False} l'en dispense, info={"multiline": True}
+        # l'impose à un texte court.
+        if isinstance(column.type, SqlText) and "multiline" not in json_schema_extra:
+            json_schema_extra["multiline"] = True
+        # Texte mis en forme (type de colonne RichText, core/richtext.py) : éditeur de la fiche,
+        # texte brut ailleurs. `html` reste le contenu produit par le serveur, en lecture seule.
+        if isinstance(column.type, RichText) and "type" not in (column.info or {}):
+            json_schema_extra["ui_type"] = "richtext"
+        _publish_capabilities(
+            json_schema_extra,
+            multiple=(column.info or {}).get("type") == "multiselect",
+            blob=isinstance(column.type, (SqlJSON, SqlLargeBinary)) or _is_blob_info(column.info),
+            long_text=isinstance(column.type, (SqlText, RichText)),
+        )
 
         # Nullabilité RÉELLE de la colonne SQL (distincte du wrapping Optional[...] ci-dessous,
         # qui ne reflète que "peut être omis d'un payload partiel" dès qu'une colonne a un default
@@ -276,13 +325,14 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
                 except NotImplementedError:
                     pass
         info = getattr(descriptor, "info", None)
+        json_schema_extra = {}
         if info:
             json_schema_extra = {k: (v() if callable(v) else v) for k, v in info.items() if k not in _SCHEMA_PRIVATE_INFO_KEYS}
             _apply_label(info, field_kwargs, json_schema_extra)
             if "type" in info:
                 json_schema_extra["ui_type"] = info["type"]
-            if json_schema_extra:
-                field_kwargs["json_schema_extra"] = json_schema_extra
+        _publish_capabilities(json_schema_extra, multiple=(info or {}).get("type") == "multiselect", blob=_is_blob_info(info))
+        field_kwargs["json_schema_extra"] = json_schema_extra
         fields[field] = (Optional[field_type], Field(None, **field_kwargs))
         
     # Détecter et inclure automatiquement toutes les relations collection dans le schéma Pydantic
@@ -324,6 +374,7 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
                 for k, v in rel.info.items():
                     if k not in _SCHEMA_PRIVATE_INFO_KEYS:
                         rel_schema_extra[k] = v() if callable(v) else v
+                _publish_capabilities(rel_schema_extra, multiple=True, owned="parentField" in rel_schema_extra)
                 # Une relation possédée (parentField présent, voir ci-dessus) accepte aussi des
                 # "commandes" façon Odoo one2many — un dict {id?, **champs} par ligne plutôt qu'un
                 # simple id — voir CRUDMixin._apply_owned_collection_commands (base.py,
@@ -335,7 +386,11 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
             
     suffix = "_ReadPayload" if include_id else ("_UpdatePayload" if all_optional else "_CreatePayload")
     base_name = getattr(model, "__tablename__", model.__name__)
-    return create_model(f"{base_name}{suffix}", **fields)
+    config = None
+    if not include_id and not all_optional and not getattr(model, "__copyable__", True):
+        # Modèle non duplicable (architecture.md § 15.AM) : l'interface ne propose pas « Dupliquer ».
+        config = ConfigDict(json_schema_extra={"copyable": False})
+    return create_model(f"{base_name}{suffix}", __config__=config, **fields)
 
 def make_list_endpoint(model):
     def list_endpoint(
@@ -343,6 +398,7 @@ def make_list_endpoint(model):
         school_id: Optional[int] = None,
         skip: int = Query(0, ge=0),
         limit: int = Query(100, ge=1),
+        order: Optional[str] = Query(None, description="Ordre de tri à la façon d'Odoo (« name, start_date desc »), à la place de l'ordre du modèle."),
         db: Session = Depends(get_db)
     ):
         # Un champ est "filtrable" s'il correspond à un attribut de classe réel (colonne, related_field,
@@ -370,7 +426,7 @@ def make_list_endpoint(model):
                 raise HTTPException(status_code=400, detail=_("Le paramètre 'ids' doit être une liste d'entiers séparés par des virgules."))
 
         for key, value in request.query_params.items():
-            if key in ["skip", "limit", "school_id", "ids"] or not is_filterable(key):
+            if key in ["skip", "limit", "order", "school_id", "ids"] or not is_filterable(key):
                 continue
             # Cast du type Python de l'attribut (ex: "true" -> bool, "3" -> int) quand SQLAlchemy
             # sait en exposer un — vraie colonne SQL, mais aussi hybrid_property avec .expression
@@ -383,8 +439,23 @@ def make_list_endpoint(model):
             except Exception:
                 domain[key] = value
 
+        # `order` : ordre demandé par l'appelant (celui d'une vue, une colonne choisie…), à la place
+        # de `__default_order__` — voir CRUDMixin.order_clauses. Une ressource virtuelle
+        # (TransientModel) calcule ses lignes elle-même : elle n'a pas de tri SQL à proposer.
+        read_kwargs = {}
+        if order is not None:
+            if not hasattr(model, "order_clauses"):
+                raise ValueError(_("La ressource « {resource} » ne se trie pas côté serveur.", resource=getattr(model, "__tablename__", model.__name__)))
+            model.order_clauses(order)  # valide l'ordre avant tout comptage : 400 sur une clé inconnue
+            read_kwargs["order"] = order
+        # Collections lues par sqla_to_dict sur chaque ligne (listes `*_ids`) : chargées en une
+        # requête par relation pour toute la page (`selectinload`), au lieu d'une par ligne.
+        # Les règles de lecture s'y appliquent comme à un chargement à la demande (§ 18.M).
+        mapper = sa_inspect(model, raiseerr=False)
+        if mapper is not None:
+            read_kwargs["options"] = [selectinload(rel.class_attribute) for rel in mapper.relationships if rel.uselist]
         total = model.count(db, domain)
-        items = model.read(db, domain=domain, limit=limit, offset=skip)
+        items = model.read(db, domain=domain, limit=limit, offset=skip, **read_kwargs)
         from backend.app.core.system_mode import prefetch_for_serialization
         prefetch_for_serialization(db, items)
         return {
@@ -471,7 +542,10 @@ def make_update_endpoint(model, payload_schema):
         # appelée après le flush de la ligne 476/486 de base.py) verrait ces changements
         # silencieusement perdus par le refresh ci-dessous sans ce flush préalable.
         db.flush()
-        db.refresh(updated_item)
+        # Une ressource virtuelle (TransientModel, ex. la page de réglages) n'a rien à recharger :
+        # son update() renvoie déjà l'enregistrement relu.
+        if hasattr(updated_item, "__mapper__"):
+            db.refresh(updated_item)
         return sqla_to_dict(updated_item)
     return update_endpoint
 
@@ -788,6 +862,29 @@ def make_export_endpoint(model, resource_name: str):
     return export_endpoint
 
 
+class CopyPayload(BaseModel):
+    """Duplication d'une sélection (voir architecture.md § 15.AM)."""
+    ids: List[int]
+    # Valeurs imposées à chaque copie (pendant du `default` de copy() chez Odoo).
+    default: Optional[Dict[str, Any]] = None
+
+
+def make_copy_endpoint(model):
+    def copy_endpoint(payload: CopyPayload, db: Session = Depends(get_db)):
+        """
+        Duplique toute la sélection, ou rien : une seule transaction (get_db annule tout à la
+        première erreur). browse() et non read() : les ids sont désignés, un seul illisible ou
+        disparu et rien n'est copié (même raisonnement que bulk_delete). Droits, règles métier et
+        refus d'un modèle non duplicable : CRUDMixin.copy(), traduits par core/error_handlers.py.
+        """
+        copies = [record.copy(db, payload.default) for record in model.browse(db, payload.ids)]
+        db.flush()
+        for new_item in copies:
+            db.refresh(new_item)
+        return {"status": "success", "items": [sqla_to_dict(new_item) for new_item in copies]}
+    return copy_endpoint
+
+
 # Génération dynamique des routes explicites et typées au chargement pour toutes les ressources.
 # Chaque route refuse l'accès si le module de la ressource est désactivé dans la base (lot 10,
 # voir core/modules/activation.py).
@@ -852,6 +949,17 @@ for resource_name, model in MODEL_MAP.items():
             endpoint=make_export_endpoint(model, resource_name),
             methods=["POST"],
             summary=f"Exporter des {resource_name} (CSV, XLSX, ODS)",
+            tags=[resource_name],
+            dependencies=guard,
+        )
+        # Duplication (architecture.md § 15.AM) — un modèle non duplicable garde la route, qui
+        # répond 405 (CRUDMixin.copy) : même contrat que la création d'une ressource transitoire.
+        router.add_api_route(
+            path=f"/{resource_name}/copy",
+            endpoint=make_copy_endpoint(model),
+            methods=["POST"],
+            response_model=Dict[str, Any],
+            summary=f"Dupliquer des {resource_name} (tout ou rien)",
             tags=[resource_name],
             dependencies=guard,
         )

@@ -48,22 +48,22 @@ async function run() {
     await page.waitForSelector('[data-course-id]', { timeout: 20000 });
 
     // --- Sélecteur « Classes » ouvert, avec une recherche saisie : compteur de résultats,
-    // sélection épinglée (le visualiseur s'ouvre sur la première classe, 6A), « Seulement » au
-    // survol d'une ligne (2A), et le nombre de cours à placer par classe s'il en reste (le compteur
+    // sélection épinglée (le visualiseur s'ouvre sur la première classe, 6E1), « Seulement » au
+    // survol d'une ligne (2D1), et le nombre de cours à placer par classe s'il en reste (le compteur
     // s'efface sur la ligne survolée, au profit de « Seulement »). ---
     const classesPicker = page.locator('.rfp').filter({ has: page.locator('.rfp-label', { hasText: /^\s*Classes\s*$/ }) }).first();
     await classesPicker.locator('.rfp-trigger').click();
-    await page.locator('.rfp-popover input').fill('a');
-    const row6A = page.locator('.rfp-popover .rfp-option').filter({ has: page.locator('.rfp-name', { hasText: /^6A$/ }) }).first();
-    await page.locator('.rfp-popover .rfp-option').filter({ has: page.locator('.rfp-name', { hasText: /^2A$/ }) }).first().hover();
+    await page.locator('.rfp-popover input').fill('1');
+    const row6E1 = page.locator('.rfp-popover .rfp-option').filter({ has: page.locator('.rfp-name', { hasText: /^6E1$/ }) }).first();
+    await page.locator('.rfp-popover .rfp-option').filter({ has: page.locator('.rfp-name', { hasText: /^2D1$/ }) }).first().hover();
     await capture(page, {
       docFile: DOC_FILE, id: 'timetable-resource-picker', caption: 'Visualiseur — sélecteur de classes avec recherche',
       subdir: SUBDIR, clip: await unionBox(page, ['.filter-bar', '.rfp-popover'], 12),
     });
 
-    // --- Grille d'une classe : « Seulement » isole 6A. ---
-    await row6A.hover();
-    await row6A.locator('.rfp-only').click();
+    // --- Grille d'une classe : « Seulement » isole 6E1. ---
+    await row6E1.hover();
+    await row6E1.locator('.rfp-only').click();
     await page.keyboard.press('Escape');
     await page.waitForTimeout(800);
     await capture(page, { docFile: DOC_FILE, id: 'timetable-grid', caption: "Grille de l'emploi du temps d'une classe", subdir: SUBDIR, waitMs: 1000 });
@@ -86,7 +86,7 @@ async function run() {
     await page.waitForTimeout(800);
     const redCells = page.locator('.heatmap-overlay:has(.heatmap-icons)');
     const redCount = await redCells.count();
-    // Un conflit de ressource (« 6A a déjà … avec … ») illustre mieux l'infobulle qu'un simple
+    // Un conflit de ressource (« 6E1 a déjà … avec … ») illustre mieux l'infobulle qu'un simple
     // débordement de journée : on parcourt les créneaux rouges jusqu'à en trouver un. Le survol
     // peut tomber sur une carte de cours (au-dessus du fond coloré) : on vise le coin haut gauche.
     // De préférence, une infobulle qui ne recouvre pas la fiche T ; à défaut, le premier conflit.
@@ -111,11 +111,11 @@ async function run() {
     await openTreePath(page, ['Ressources', 'Classes']);
     await capture(page, { docFile: DOC_FILE, id: 'divisions-list', caption: 'Classes', subdir: SUBDIR });
 
-    // --- Classes, onglet « Contraintes fixes » de la fiche (sélectionne la classe 6A pour
+    // --- Classes, onglet « Contraintes fixes » de la fiche (sélectionne la classe 6E1 pour
     // illustrer une vraie grille de vœux plutôt que l'état vide "Sélectionnez un élément").
     // La liste est éditable en ligne : le nom est la valeur d'un <input>, d'où input[value]. Pas de
     // .catch() ici : un échec silencieux faisait de cette capture une copie de la précédente (liste sans fiche ouverte). ---
-    const row = page.locator('tr.body-tr').filter({ has: page.locator('input[value="6A"]') }).first();
+    const row = page.locator('tr.body-tr').filter({ has: page.locator('input[value="6E1"]') }).first();
     await row.locator('td.body-td').nth(1).click();
     await page.getByRole('tab', { name: 'Contraintes fixes', exact: true }).click();
     await page.waitForSelector('text=Outil Vœu', { timeout: 15000 });

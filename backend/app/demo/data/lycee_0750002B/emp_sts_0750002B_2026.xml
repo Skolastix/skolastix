@@ -1,0 +1,3009 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<EDT_STS>
+  <DONNEES>
+    <STRUCTURE>
+      <DIVISIONS>
+        <DIVISION CODE="2D1">
+          <SERVICES>
+            <SERVICE CODE_MATIERE="020700" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9001" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="043700" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9005" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="043800" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9006" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>A</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="050700" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9008" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="061300" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9010" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="062300" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9014" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="062900" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9017" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="074600" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9011" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="100100" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9021" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="030201" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9023" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </DIVISION>
+        <DIVISION CODE="2D2">
+          <SERVICES>
+            <SERVICE CODE_MATIERE="020700" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9002" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="043700" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9007" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="043800" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9006" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>A</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="050700" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9009" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="061300" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9012" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="062300" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9015" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="062900" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9018" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="074600" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9013" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="100100" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9022" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="030201" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9024" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </DIVISION>
+        <DIVISION CODE="2D3">
+          <SERVICES>
+            <SERVICE CODE_MATIERE="020700" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9003" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="043700" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9006" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="043800" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9005" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>A</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="050700" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9008" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="061300" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9011" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="062300" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9016" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="062900" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9019" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="074600" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9020" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="100100" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9021" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="030201" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9025" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </DIVISION>
+        <DIVISION CODE="2D4">
+          <SERVICES>
+            <SERVICE CODE_MATIERE="020700" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9001" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="043700" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9007" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="043800" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9005" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>A</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="050700" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9009" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="061300" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9013" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="062300" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9014" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="062900" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9017" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="074600" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9020" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="100100" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9022" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="030201" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9023" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </DIVISION>
+        <DIVISION CODE="2D5">
+          <SERVICES>
+            <SERVICE CODE_MATIERE="020700" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9002" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="043700" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9005" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="043800" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9006" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>A</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="050700" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9008" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="061300" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9010" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="062300" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9015" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="062900" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9018" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="074600" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9016" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="100100" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9021" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="030201" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9024" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </DIVISION>
+        <DIVISION CODE="1G1">
+          <SERVICES>
+            <SERVICE CODE_MATIERE="020700" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9003" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="043700" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9006" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="043800" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9007" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>A</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="030201" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9025" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="100100" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9022" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="065300" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9019" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </DIVISION>
+        <DIVISION CODE="1G2">
+          <SERVICES>
+            <SERVICE CODE_MATIERE="020700" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9001" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="043700" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9007" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="043800" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9005" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>A</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="030201" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9025" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="100100" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9021" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="065300" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9017" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </DIVISION>
+        <DIVISION CODE="1G3">
+          <SERVICES>
+            <SERVICE CODE_MATIERE="020700" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9002" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="043700" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9005" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="043800" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9006" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>A</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="030201" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9023" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="100100" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9022" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="065300" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9018" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </DIVISION>
+        <DIVISION CODE="1G4">
+          <SERVICES>
+            <SERVICE CODE_MATIERE="020700" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9003" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="043700" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9006" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="043800" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9007" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>A</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="030201" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9024" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="100100" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9021" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="065300" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9019" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </DIVISION>
+        <DIVISION CODE="TG1">
+          <SERVICES>
+            <SERVICE CODE_MATIERE="010300" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9004" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="043700" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9005" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="043800" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9006" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>A</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="030201" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9023" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="100100" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9022" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="065300" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9015" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </DIVISION>
+        <DIVISION CODE="TG2">
+          <SERVICES>
+            <SERVICE CODE_MATIERE="010300" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9004" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="043700" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9006" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="043800" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9005" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>A</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="030201" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9024" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="100100" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9021" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="065300" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9015" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </DIVISION>
+        <DIVISION CODE="TG3">
+          <SERVICES>
+            <SERVICE CODE_MATIERE="010300" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9004" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="043700" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9005" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="043800" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9007" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>A</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="030201" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9023" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="100100" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9022" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="065300" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9016" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </DIVISION>
+        <DIVISION CODE="TG4">
+          <SERVICES>
+            <SERVICE CODE_MATIERE="010300" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9004" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="043700" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9006" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="043800" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9007" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>A</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="030201" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9024" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="100100" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9021" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+            <SERVICE CODE_MATIERE="065300" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9018" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </DIVISION>
+      </DIVISIONS>
+      <GROUPES>
+        <GROUPE CODE="2LVB.ALL1">
+          <LIBELLE_LONG>2NDE GENERALE ET TEC ALLEMAND LV2 1</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="2D1" />
+            <DIVISION_APPARTENANCE CODE="2D2" />
+            <DIVISION_APPARTENANCE CODE="2D3" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="030102" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9028" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="2LVB.ALL2">
+          <LIBELLE_LONG>2NDE GENERALE ET TEC ALLEMAND LV2 2</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="2D4" />
+            <DIVISION_APPARTENANCE CODE="2D5" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="030102" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9028" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="2LVB.ESP1">
+          <LIBELLE_LONG>2NDE GENERALE ET TEC ESPAGNOL LV2 1</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="2D1" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="030602" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9026" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="2LVB.ESP2">
+          <LIBELLE_LONG>2NDE GENERALE ET TEC ESPAGNOL LV2 2</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="2D2" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="030602" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9027" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="2LVB.ESP3">
+          <LIBELLE_LONG>2NDE GENERALE ET TEC ESPAGNOL LV2 3</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="2D3" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="030602" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9026" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="2LVB.ESP4">
+          <LIBELLE_LONG>2NDE GENERALE ET TEC ESPAGNOL LV2 4</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="2D4" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="030602" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9027" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="2LVB.ESP5">
+          <LIBELLE_LONG>2NDE GENERALE ET TEC ESPAGNOL LV2 5</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="2D5" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="030602" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9026" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="2LVB.ITA1">
+          <LIBELLE_LONG>2NDE GENERALE ET TEC ITALIEN LV2 1</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="2D1" />
+            <DIVISION_APPARTENANCE CODE="2D2" />
+            <DIVISION_APPARTENANCE CODE="2D3" />
+            <DIVISION_APPARTENANCE CODE="2D4" />
+            <DIVISION_APPARTENANCE CODE="2D5" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="030902" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9029" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="1LVB.ESP1">
+          <LIBELLE_LONG>PREMIERE GENERALE ESPAGNOL LV2 1</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="1G1" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="030602" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9027" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="1LVB.ESP2">
+          <LIBELLE_LONG>PREMIERE GENERALE ESPAGNOL LV2 2</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="1G2" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="030602" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9027" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="1LVB.ESP3">
+          <LIBELLE_LONG>PREMIERE GENERALE ESPAGNOL LV2 3</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="1G3" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="030602" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9026" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="1LVB.ESP4">
+          <LIBELLE_LONG>PREMIERE GENERALE ESPAGNOL LV2 4</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="1G4" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="030602" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9027" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="1LVB.ITA1">
+          <LIBELLE_LONG>PREMIERE GENERALE ITALIEN LV2 1</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="1G1" />
+            <DIVISION_APPARTENANCE CODE="1G2" />
+            <DIVISION_APPARTENANCE CODE="1G3" />
+            <DIVISION_APPARTENANCE CODE="1G4" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="030902" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9029" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="1LVB.ALL1">
+          <LIBELLE_LONG>PREMIERE GENERALE ALLEMAND LV2 1</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="1G1" />
+            <DIVISION_APPARTENANCE CODE="1G2" />
+            <DIVISION_APPARTENANCE CODE="1G3" />
+            <DIVISION_APPARTENANCE CODE="1G4" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="030102" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9028" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="1S1.MATH1">
+          <LIBELLE_LONG>PREMIERE GENERALE MATHEMATIQUES 1</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="1G1" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="061300" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9012" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="1S1.MATH2">
+          <LIBELLE_LONG>PREMIERE GENERALE MATHEMATIQUES 2</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="1G2" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="061300" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9011" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="1S1.MATH3">
+          <LIBELLE_LONG>PREMIERE GENERALE MATHEMATIQUES 3</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="1G3" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="061300" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9013" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="1S1.MATH4">
+          <LIBELLE_LONG>PREMIERE GENERALE MATHEMATIQUES 4</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="1G4" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="061300" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9010" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="1S1.HGGS1">
+          <LIBELLE_LONG>PREMIERE GENERALE HIST.-GEO. GEOPOLITIQUE &amp; SC.POLITIQUES 1</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="1G1" />
+            <DIVISION_APPARTENANCE CODE="1G2" />
+            <DIVISION_APPARTENANCE CODE="1G3" />
+            <DIVISION_APPARTENANCE CODE="1G4" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="043900" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9007" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="1S1.LLCE1">
+          <LIBELLE_LONG>PREMIERE GENERALE LITTERATURE EN ANGLAIS 1</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="1G1" />
+            <DIVISION_APPARTENANCE CODE="1G2" />
+            <DIVISION_APPARTENANCE CODE="1G3" />
+            <DIVISION_APPARTENANCE CODE="1G4" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="030208" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9025" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="1S2.SES1">
+          <LIBELLE_LONG>PREMIERE GENERALE SCIENCES ECONOMIQUES ET SOCIALES 1</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="1G1" />
+            <DIVISION_APPARTENANCE CODE="1G2" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="050700" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9009" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="1S2.SES2">
+          <LIBELLE_LONG>PREMIERE GENERALE SCIENCES ECONOMIQUES ET SOCIALES 2</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="1G3" />
+            <DIVISION_APPARTENANCE CODE="1G4" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="050700" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9008" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="1S2.HLP1">
+          <LIBELLE_LONG>PREMIERE GENERALE HUMANITES, LITTÉRATURE ET PHILOSOPHIE 1</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="1G1" />
+            <DIVISION_APPARTENANCE CODE="1G2" />
+            <DIVISION_APPARTENANCE CODE="1G3" />
+            <DIVISION_APPARTENANCE CODE="1G4" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="010500" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9004" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="1S2.PHCH1">
+          <LIBELLE_LONG>PREMIERE GENERALE PHYSIQUE-CHIMIE 1</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="1G1" />
+            <DIVISION_APPARTENANCE CODE="1G2" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="062300" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9016" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="1S2.PHCH2">
+          <LIBELLE_LONG>PREMIERE GENERALE PHYSIQUE-CHIMIE 2</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="1G3" />
+            <DIVISION_APPARTENANCE CODE="1G4" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="062300" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9014" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="1S3.NSI1">
+          <LIBELLE_LONG>PREMIERE GENERALE NUMERIQUE ET SCIENCES INFORMATIQUES 1</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="1G1" />
+            <DIVISION_APPARTENANCE CODE="1G2" />
+            <DIVISION_APPARTENANCE CODE="1G3" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="074700" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9020" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="1S3.NSI2">
+          <LIBELLE_LONG>PREMIERE GENERALE NUMERIQUE ET SCIENCES INFORMATIQUES 2</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="1G4" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="074700" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9020" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="1S3.SVT1">
+          <LIBELLE_LONG>PREMIERE GENERALE SCIENCES DE LA VIE ET DE LA TERRE 1</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="1G1" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="062900" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9017" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="1S3.SVT2">
+          <LIBELLE_LONG>PREMIERE GENERALE SCIENCES DE LA VIE ET DE LA TERRE 2</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="1G2" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="062900" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9018" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="1S3.SVT3">
+          <LIBELLE_LONG>PREMIERE GENERALE SCIENCES DE LA VIE ET DE LA TERRE 3</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="1G3" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="062900" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9019" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="1S3.SVT4">
+          <LIBELLE_LONG>PREMIERE GENERALE SCIENCES DE LA VIE ET DE LA TERRE 4</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="1G4" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="062900" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9017" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="TLVB.ITA1">
+          <LIBELLE_LONG>TERMINALE GENERALE ITALIEN LV2 1</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="TG1" />
+            <DIVISION_APPARTENANCE CODE="TG2" />
+            <DIVISION_APPARTENANCE CODE="TG3" />
+            <DIVISION_APPARTENANCE CODE="TG4" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="030902" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9029" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="TLVB.ESP1">
+          <LIBELLE_LONG>TERMINALE GENERALE ESPAGNOL LV2 1</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="TG1" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="030602" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9026" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="TLVB.ESP2">
+          <LIBELLE_LONG>TERMINALE GENERALE ESPAGNOL LV2 2</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="TG2" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="030602" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9027" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="TLVB.ESP3">
+          <LIBELLE_LONG>TERMINALE GENERALE ESPAGNOL LV2 3</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="TG3" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="030602" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9026" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="TLVB.ESP4">
+          <LIBELLE_LONG>TERMINALE GENERALE ESPAGNOL LV2 4</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="TG4" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="030602" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9027" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="TLVB.ALL1">
+          <LIBELLE_LONG>TERMINALE GENERALE ALLEMAND LV2 1</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="TG1" />
+            <DIVISION_APPARTENANCE CODE="TG2" />
+            <DIVISION_APPARTENANCE CODE="TG3" />
+            <DIVISION_APPARTENANCE CODE="TG4" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="030102" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9028" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0100</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="TT1.MATH1">
+          <LIBELLE_LONG>TERMINALE GENERALE MATHEMATIQUES 1</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="TG1" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="061300" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9012" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="TT1.MATH2">
+          <LIBELLE_LONG>TERMINALE GENERALE MATHEMATIQUES 2</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="TG2" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="061300" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9011" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="TT1.MATH3">
+          <LIBELLE_LONG>TERMINALE GENERALE MATHEMATIQUES 3</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="TG3" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="061300" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9013" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="TT1.MATH4">
+          <LIBELLE_LONG>TERMINALE GENERALE MATHEMATIQUES 4</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="TG4" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="061300" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9010" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="TT1.SES1">
+          <LIBELLE_LONG>TERMINALE GENERALE SCIENCES ECONOMIQUES ET SOCIALES 1</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="TG1" />
+            <DIVISION_APPARTENANCE CODE="TG2" />
+            <DIVISION_APPARTENANCE CODE="TG3" />
+            <DIVISION_APPARTENANCE CODE="TG4" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="050700" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9009" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="TT1.HGGS1">
+          <LIBELLE_LONG>TERMINALE GENERALE HIST.-GEO. GEOPOLITIQUE &amp; SC.POLITIQUES 1</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="TG1" />
+            <DIVISION_APPARTENANCE CODE="TG2" />
+            <DIVISION_APPARTENANCE CODE="TG3" />
+            <DIVISION_APPARTENANCE CODE="TG4" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="043900" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9007" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="TT2.PHCH1">
+          <LIBELLE_LONG>TERMINALE GENERALE PHYSIQUE-CHIMIE 1</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="TG1" />
+            <DIVISION_APPARTENANCE CODE="TG2" />
+            <DIVISION_APPARTENANCE CODE="TG3" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="062300" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9014" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="TT2.PHCH2">
+          <LIBELLE_LONG>TERMINALE GENERALE PHYSIQUE-CHIMIE 2</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="TG4" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="062300" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9015" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="TT2.HLP1">
+          <LIBELLE_LONG>TERMINALE GENERALE HUMANITES, LITTÉRATURE ET PHILOSOPHIE 1</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="TG1" />
+            <DIVISION_APPARTENANCE CODE="TG2" />
+            <DIVISION_APPARTENANCE CODE="TG3" />
+            <DIVISION_APPARTENANCE CODE="TG4" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="010500" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9001" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="TT2.SVT1">
+          <LIBELLE_LONG>TERMINALE GENERALE SCIENCES DE LA VIE ET DE LA TERRE 1</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="TG1" />
+            <DIVISION_APPARTENANCE CODE="TG2" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="062900" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9019" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="TT2.SVT2">
+          <LIBELLE_LONG>TERMINALE GENERALE SCIENCES DE LA VIE ET DE LA TERRE 2</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="TG3" />
+            <DIVISION_APPARTENANCE CODE="TG4" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="062900" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9018" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="TT2.NSI1">
+          <LIBELLE_LONG>TERMINALE GENERALE NUMERIQUE ET SCIENCES INFORMATIQUES 1</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="TG1" />
+            <DIVISION_APPARTENANCE CODE="TG2" />
+            <DIVISION_APPARTENANCE CODE="TG3" />
+            <DIVISION_APPARTENANCE CODE="TG4" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="074700" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9020" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="TT2.LLCE1">
+          <LIBELLE_LONG>TERMINALE GENERALE LITTERATURE EN ANGLAIS 1</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="TG1" />
+            <DIVISION_APPARTENANCE CODE="TG3" />
+            <DIVISION_APPARTENANCE CODE="TG4" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="030208" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9025" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0200</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="TOP.MTCO1">
+          <LIBELLE_LONG>TERMINALE GENERALE MATHEMATIQUES COMPLEMENTAIRES 1</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="TG1" />
+            <DIVISION_APPARTENANCE CODE="TG2" />
+            <DIVISION_APPARTENANCE CODE="TG3" />
+            <DIVISION_APPARTENANCE CODE="TG4" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="480300" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9012" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+        <GROUPE CODE="TOP.MTEX1">
+          <LIBELLE_LONG>TERMINALE GENERALE MATHEMATIQUES EXPERTES 1</LIBELLE_LONG>
+          <DIVISIONS_APPARTENANCE>
+            <DIVISION_APPARTENANCE CODE="TG1" />
+            <DIVISION_APPARTENANCE CODE="TG2" />
+            <DIVISION_APPARTENANCE CODE="TG3" />
+            <DIVISION_APPARTENANCE CODE="TG4" />
+          </DIVISIONS_APPARTENANCE>
+          <SERVICES>
+            <SERVICE CODE_MATIERE="480400" CODE_MOD_COURS="CG">
+              <ENSEIGNANTS>
+                <ENSEIGNANT ID="9011" TYPE="epp">
+                  <COURS_RATTACHES>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                    <COURS>
+                      <CODE_ALTERNANCE>H</CODE_ALTERNANCE>
+                      <DUREE>0130</DUREE>
+                    </COURS>
+                  </COURS_RATTACHES>
+                </ENSEIGNANT>
+              </ENSEIGNANTS>
+            </SERVICE>
+          </SERVICES>
+        </GROUPE>
+      </GROUPES>
+    </STRUCTURE>
+  </DONNEES>
+</EDT_STS>

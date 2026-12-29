@@ -4,6 +4,10 @@
       <div class="spinner"></div>
     </div>
     <div v-if="errorMessage" class="wizard-error">{{ errorMessage }}</div>
+    <div v-if="selectionCount" class="wizard-selection-scope" role="status">
+      <BaseIcon name="list" />
+      <span>{{ scopeLabel || $ngettext('Porte sur la ligne sélectionnée.', 'Porte sur les %{count} lignes sélectionnées.', selectionCount, { count: selectionCount }) }}</span>
+    </div>
 
     <div v-if="steps.length > 1" class="wizard-steps-indicator">
       <span
@@ -73,7 +77,8 @@ import { ref, computed, reactive, inject } from 'vue';
 import GenericForm from '../GenericForm.vue';
 import BaseButton from '../BaseButton.vue';
 import * as api from '../../services/api';
-import { $gettext } from '../../i18n';
+import { $gettext, $ngettext } from '../../i18n';
+import BaseIcon from '../BaseIcon.vue';
 
 // Fourni par App.vue (provide('fkOptionsCache', ...)) — GenericForm.vue, lui, ne le lit jamais
 // directement : pour un formulaire de RESSOURCE classique, c'est App.vue qui pré-résout
@@ -135,6 +140,15 @@ const errorMessage = ref('');
 const draft = reactive<Record<string, any>>({ ...(props.model || {}) });
 
 const currentStep = computed<WizardStep | undefined>(() => props.steps[currentStepIndex.value]);
+
+// Assistant ouvert sur la sélection d'une liste (action `bulk_wizard`, architecture.md § 15.AK) :
+// `active_ids` arrive dans le brouillon avec l'enregistrement. Le bandeau dit la portée, que le
+// texte de l'assistant (souvent écrit pour « tout ») ne dit pas forcément.
+const selectionCount = computed(() => (Array.isArray(draft.active_ids) ? draft.active_ids.length : 0));
+// Portée dite autrement par l'appelant (`scope_label` du contexte de triggerAction) quand
+// « lignes sélectionnées » serait faux : ex. le volet des cours à placer, où l'assistant porte sur
+// tous les cours du volet sans que l'utilisateur en ait sélectionné un seul.
+const scopeLabel = computed(() => (typeof draft.scope_label === 'string' ? draft.scope_label : ''));
 
 // Injecte dans widgetParams le contexte que seul le wizard connaît (l'enregistrement concret sur
 // lequel il opère) — les steps sont déclarées génériquement sur le modèle, sans connaître à
@@ -298,6 +312,19 @@ async function onCancel() {
   padding: 12px;
   border-radius: var(--radius-container);
   border-left: 4px solid var(--color-danger);
+}
+.wizard-selection-scope {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-container);
+  border: 1px solid var(--color-info-border);
+  background: var(--color-info-bg);
+  color: var(--color-text);
+}
+.wizard-selection-scope .base-icon {
+  color: var(--color-info);
 }
 .wizard-steps-indicator {
   display: flex;

@@ -16,9 +16,12 @@ import './assets/main.css'
 import { gettext, initI18n } from './i18n'
 import { applyDatabaseFromUrl, registerServiceWorker } from './services/pwa'
 import { installTouchDragBridge } from './utils/touchDragBridge'
+import { applyStoredTheme } from './composables/useTheme'
 
 // Clic sur une notification (architecture.md § 32.E) : l'adresse peut désigner la base de l'écran.
 applyDatabaseFromUrl()
+// Thème choisi sur cet appareil (menu du compte), appliqué avant le premier rendu.
+applyStoredTheme()
 
 // Routeur limité aux pages "hors application" (sélection de base, authentification, console
 // d'administration — voir architecture.md, "Architecture de routage HTTP") : App.vue garde sa

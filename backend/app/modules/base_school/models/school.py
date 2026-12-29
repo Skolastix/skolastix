@@ -8,6 +8,8 @@ from backend.app.core.i18n import N_
 
 class School(Base):
     __tablename__ = "schools"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : un établissement par base, et son code UAI est obligatoire.
+    __copyable__ = False
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Nom de l'établissement"), "placeholder": N_("ex: Collège Jean Jaurès")})

@@ -24,17 +24,13 @@ class Mef(Base):
     ref_grade: Mapped[Optional["RefGrade"]] = relationship("RefGrade")
     mef_services: Mapped[list["MefService"]] = relationship(
         "MefService", back_populates="mef", passive_deletes="all",
-        info={
+        info={"copy": True,
             "label": N_("Services MEF"),
-            "widget": "many2many_ordered_list",
             "widgetParams": {
-                "pickResource": "subjects",
-                "pickField": "subject_id",
-                "parentField": "mef_id",
                 "columns": [
-                    {"key": "subject_id", "label": N_("Matière"), "editable": True},
-                    {"key": "discipline_id", "label": N_("Discipline"), "resource": "disciplines", "editable": True},
-                    {"key": "student_count", "label": N_("Effectif"), "editable": True},
+                    {"key": "subject_id", "label": N_("Matière")},
+                    {"key": "discipline_id", "label": N_("Discipline"), "resource": "disciplines"},
+                    {"key": "student_count", "label": N_("Effectif")},
                 ]
             }
         }
@@ -50,6 +46,8 @@ class MefService(Base):
     modalités (ex: 2h30 = 2h en classe entière + 30min en effectif dédoublé).
     """
     __tablename__ = "mef_services"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : un seul service par couple MEF/matière (recopié avec son MEF).
+    __copyable__ = False
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     mef_id: Mapped[int] = mapped_column(Integer, ForeignKey("mefs.id", ondelete="CASCADE"), nullable=False, info={"label": N_("MEF")})
@@ -67,6 +65,13 @@ class MefService(Base):
     subject: Mapped[Optional["Subject"]] = relationship("Subject", back_populates="mef_services")
     discipline: Mapped[Optional["Discipline"]] = relationship("Discipline")
     services: Mapped[list["Service"]] = relationship("Service", back_populates="mef_service", info={"label": N_("Services générés")})
+
+    @property
+    def display_name(self) -> str:
+        """Nom calculé (architecture.md § 15.AN) : la matière et le MEF, « Mathématiques — 6EME
+        GENERALE »."""
+        parts = [self.subject.name if self.subject else "", self.mef.name if self.mef else ""]
+        return " — ".join(part for part in parts if part) or str(self.id or "")
 
     @constrains()
     def _check_unique_mef_subject_pair(self, db: Session):
@@ -169,6 +174,20 @@ class MefDivision(Base):
         for mef_service in mef_services:
             Service.generate_from_mef_service(db, mef_service, instance)
         return instance
+
+    @constrains()
+    def _check_unique_mef_division(self, db: Session):
+        """Un MEF au plus une fois par classe — vérifié en Python pour un message clair (même patron
+        que StudentParentLink._check_unique_student_parent). L'ancien widget de la fiche classe
+        écartait les MEF déjà liés de sa liste de choix ; la liste intégrée (widget one2many) ne le
+        fait pas, le serveur est seul juge."""
+        duplicate = db.query(MefDivision).filter(
+            MefDivision.mef_id == self.mef_id,
+            MefDivision.division_id == self.division_id,
+            MefDivision.id != (self.id or 0),
+        ).first()
+        if duplicate:
+            raise ValueError(_("Ce MEF est déjà rattaché à cette classe."))
 
     @property
     def display_name(self) -> str:

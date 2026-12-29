@@ -15,7 +15,7 @@ l'absence d'erreur. La qualité de la réponse se juge à la lecture du rapport 
         --out logs/llm_reference/rapport.md
 
 Le mot de passe se lit dans l'environnement (jamais en argument, qui resterait dans l'historique du
-shell). La base doit avoir l'assistant configuré (paramètres système [Assistant]).
+shell). La base doit avoir l'assistant configuré (Paramètres › Réglages, rubrique Assistant IA).
 """
 from __future__ import annotations
 

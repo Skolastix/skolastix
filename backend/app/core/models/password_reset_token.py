@@ -26,6 +26,8 @@ def _as_utc(dt: datetime) -> datetime:
 
 class PasswordResetToken(Base):
     __tablename__ = "password_reset_tokens"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : jeton à usage unique.
+    __copyable__ = False
     # Gestion de la sécurité, orthogonale aux données de planning que le mode exclusif protège —
     # voir User.__exclusive_mode_exempt__ (models/user.py), core/exclusive_mode.py.
     __exclusive_mode_exempt__ = True

@@ -126,6 +126,15 @@ function onChange(event: Event) {
   transition: all var(--transition-fast);
 }
 
+/* Dans une fiche, le même cadre que les autres champs (en cellule de liste, il n'apparaît qu'au
+   survol) et une largeur d'heure, pas de toute la colonne. */
+.form-body .clock-time-input {
+  max-width: 160px;
+  background-color: var(--color-surface);
+  border-color: var(--color-border-control);
+  font-size: var(--text-md);
+}
+
 .clock-time-input:hover {
   background-color: var(--color-bg-subtle);
   border-color: var(--color-border);

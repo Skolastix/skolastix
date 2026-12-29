@@ -21,6 +21,152 @@ msgstr "School — French specifics"
 msgid "Identifiants et codes nationaux (UAI, INE, EPP, nomenclatures BCN et MEF…), carrière des enseignants, nomenclatures nationales, règles de nommage de STS-web, imports SIECLE et STS-web, export SIECLE, OMOGEN."
 msgstr "National identifiers and codes (UAI, INE, EPP, BCN and MEF reference lists…), teachers' careers, national reference lists, STS-web naming rules, SIECLE and STS-web imports, SIECLE export, OMOGEN."
 
+#: backend/app/modules/base_school_french/data/ref_academies.json:6
+#: backend/app/modules/base_school_french/data/ref_departments.json:81
+msgid "Paris"
+msgstr "Paris"
+
+#: backend/app/modules/base_school_french/data/ref_academies.json:7
+msgid "Aix-Marseille"
+msgstr "Aix-Marseille"
+
+#: backend/app/modules/base_school_french/data/ref_academies.json:8
+msgid "Besançon"
+msgstr "Besançon"
+
+#: backend/app/modules/base_school_french/data/ref_academies.json:9
+msgid "Bordeaux"
+msgstr "Bordeaux"
+
+#: backend/app/modules/base_school_french/data/ref_academies.json:10
+msgid "Clermont-Ferrand"
+msgstr "Clermont-Ferrand"
+
+#: backend/app/modules/base_school_french/data/ref_academies.json:11
+msgid "Dijon"
+msgstr "Dijon"
+
+#: backend/app/modules/base_school_french/data/ref_academies.json:12
+msgid "Grenoble"
+msgstr "Grenoble"
+
+#: backend/app/modules/base_school_french/data/ref_academies.json:13
+msgid "Lille"
+msgstr "Lille"
+
+#: backend/app/modules/base_school_french/data/ref_academies.json:14
+msgid "Lyon"
+msgstr "Lyon"
+
+#: backend/app/modules/base_school_french/data/ref_academies.json:15
+msgid "Montpellier"
+msgstr "Montpellier"
+
+#: backend/app/modules/base_school_french/data/ref_academies.json:16
+msgid "Nancy-Metz"
+msgstr "Nancy-Metz"
+
+#: backend/app/modules/base_school_french/data/ref_academies.json:17
+msgid "Poitiers"
+msgstr "Poitiers"
+
+#: backend/app/modules/base_school_french/data/ref_academies.json:18
+msgid "Rennes"
+msgstr "Rennes"
+
+#: backend/app/modules/base_school_french/data/ref_academies.json:19
+msgid "Strasbourg"
+msgstr "Strasbourg"
+
+#: backend/app/modules/base_school_french/data/ref_academies.json:20
+msgid "Toulouse"
+msgstr "Toulouse"
+
+#: backend/app/modules/base_school_french/data/ref_academies.json:21
+msgid "Nantes"
+msgstr "Nantes"
+
+#: backend/app/modules/base_school_french/data/ref_academies.json:22
+msgid "Orléans-Tours"
+msgstr "Orléans-Tours"
+
+#: backend/app/modules/base_school_french/data/ref_academies.json:23
+msgid "Reims"
+msgstr "Reims"
+
+#: backend/app/modules/base_school_french/data/ref_academies.json:24
+msgid "Amiens"
+msgstr "Amiens"
+
+#: backend/app/modules/base_school_french/data/ref_academies.json:25
+msgid "Limoges"
+msgstr "Limoges"
+
+#: backend/app/modules/base_school_french/data/ref_academies.json:26
+msgid "Nice"
+msgstr "Nice"
+
+#: backend/app/modules/base_school_french/data/ref_academies.json:27
+msgid "Créteil"
+msgstr "Créteil"
+
+#: backend/app/modules/base_school_french/data/ref_academies.json:28
+msgid "Versailles"
+msgstr "Versailles"
+
+#: backend/app/modules/base_school_french/data/ref_academies.json:29
+msgid "Corse"
+msgstr "Corsica"
+
+#: backend/app/modules/base_school_french/data/ref_academies.json:30
+#: backend/app/modules/base_school_french/data/ref_departments.json:105
+msgid "La Réunion"
+msgstr "Réunion"
+
+#: backend/app/modules/base_school_french/data/ref_academies.json:31
+#: backend/app/modules/base_school_french/data/ref_departments.json:103
+msgid "Martinique"
+msgstr "Martinique"
+
+#: backend/app/modules/base_school_french/data/ref_academies.json:32
+#: backend/app/modules/base_school_french/data/ref_departments.json:102
+msgid "Guadeloupe"
+msgstr "Guadeloupe"
+
+#: backend/app/modules/base_school_french/data/ref_academies.json:33
+#: backend/app/modules/base_school_french/data/ref_departments.json:104
+msgid "Guyane"
+msgstr "French Guiana"
+
+#: backend/app/modules/base_school_french/data/ref_academies.json:34
+#: backend/app/modules/base_school_french/data/ref_departments.json:112
+msgid "Nouvelle-Calédonie"
+msgstr "New Caledonia"
+
+#: backend/app/modules/base_school_french/data/ref_academies.json:35
+#: backend/app/modules/base_school_french/data/ref_departments.json:111
+msgid "Polynésie française"
+msgstr "French Polynesia"
+
+#: backend/app/modules/base_school_french/data/ref_academies.json:36
+#: backend/app/modules/base_school_french/data/ref_departments.json:110
+msgid "Wallis-et-Futuna"
+msgstr "Wallis and Futuna"
+
+#: backend/app/modules/base_school_french/data/ref_academies.json:37
+#: backend/app/modules/base_school_french/data/ref_departments.json:107
+msgid "Mayotte"
+msgstr "Mayotte"
+
+#: backend/app/modules/base_school_french/data/ref_academies.json:38
+#: backend/app/modules/base_school_french/data/ref_departments.json:106
+msgid "Saint-Pierre-et-Miquelon"
+msgstr "Saint Pierre and Miquelon"
+
+#: backend/app/modules/base_school_french/data/ref_academies.json:39
+msgid "Normandie"
+msgstr "Normandy"
+
 #: backend/app/modules/base_school_french/data/ref_accompaniment_project_types.json:8
 msgid "Programme Personnalisé de Réussite Éducative"
 msgstr "Personalised Educational Success Programme"
@@ -77,6 +223,96 @@ msgstr "Reassignment by staffing plan"
 msgid "Remplacement"
 msgstr "Replacement"
 
+#: backend/app/modules/base_school_french/data/ref_cities.json:6
+msgid "Eloise"
+msgstr "Eloise"
+
+#: backend/app/modules/base_school_french/data/ref_cities.json:7
+msgid "Lajoux"
+msgstr "Lajoux"
+
+#: backend/app/modules/base_school_french/data/ref_cities.json:8
+msgid "Lavancia-Epercy"
+msgstr "Lavancia-Epercy"
+
+#: backend/app/modules/base_school_french/data/ref_cities.json:9
+msgid "Claret"
+msgstr "Claret"
+
+#: backend/app/modules/base_school_french/data/ref_cities.json:10
+msgid "Curbans"
+msgstr "Curbans"
+
+#: backend/app/modules/base_school_french/data/ref_cities.json:11
+msgid "Piégut"
+msgstr "Piégut"
+
+#: backend/app/modules/base_school_french/data/ref_cities.json:12
+msgid "Venterol"
+msgstr "Venterol"
+
+#: backend/app/modules/base_school_french/data/ref_cities.json:13
+msgid "Saint-Pierre"
+msgstr "Saint-Pierre"
+
+#: backend/app/modules/base_school_french/data/ref_cities.json:14
+msgid "Bastia"
+msgstr "Bastia"
+
+#: backend/app/modules/base_school_french/data/ref_cities.json:15
+msgid "Ajaccio"
+msgstr "Ajaccio"
+
+#: backend/app/modules/base_school_french/data/ref_cities.json:16
+msgid "Fougueyrolles"
+msgstr "Fougueyrolles"
+
+#: backend/app/modules/base_school_french/data/ref_cities.json:17
+msgid "Port-Sainte-Foy-et-Ponchapt"
+msgstr "Port-Sainte-Foy-et-Ponchapt"
+
+#: backend/app/modules/base_school_french/data/ref_cities.json:18
+msgid "Buxeuil"
+msgstr "Buxeuil"
+
+#: backend/app/modules/base_school_french/data/ref_cities.json:19
+msgid "La Verpillière"
+msgstr "La Verpillière"
+
+#: backend/app/modules/base_school_french/data/ref_cities.json:20
+msgid "Saint-Eulien"
+msgstr "Saint-Eulien"
+
+#: backend/app/modules/base_school_french/data/ref_cities.json:21
+#: backend/app/modules/base_school_french/data/ref_departments.json:109
+msgid "Saint-Martin"
+msgstr "St. Martin"
+
+#: backend/app/modules/base_school_french/data/ref_cities.json:23
+#: backend/app/modules/base_school_french/data/ref_departments.json:108
+msgid "Saint-Barthélemy"
+msgstr "St. Barthélemy"
+
+#: backend/app/modules/base_school_french/data/ref_cities.json:26
+msgid "Le Port"
+msgstr "Le Port"
+
+#: backend/app/modules/base_school_french/data/ref_cities.json:27
+msgid "Saint-Denis"
+msgstr "Saint-Denis"
+
+#: backend/app/modules/base_school_french/data/ref_cities.json:35
+msgid "Le Tampon"
+msgstr "Le Tampon"
+
+#: backend/app/modules/base_school_french/data/ref_cities.json:39
+msgid "Saint-Paul"
+msgstr "Saint-Paul"
+
+#: backend/app/modules/base_school_french/data/ref_cities.json:43
+msgid "Saint-Louis"
+msgstr "Saint-Louis"
+
 #: backend/app/modules/base_school_french/data/ref_degrees.json:7
 msgid "CAP, BEP"
 msgstr "CAP, BEP"
@@ -104,6 +340,386 @@ msgstr "Master's degree, DEA, DESS, engineering degree"
 #: backend/app/modules/base_school_french/data/ref_degrees.json:25
 msgid "Doctorat, habilitation à diriger des recherches"
 msgstr "Doctorate, habilitation to supervise research"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:6
+msgid "Ain"
+msgstr "Ain"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:7
+msgid "Aisne"
+msgstr "Aisne"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:8
+msgid "Allier"
+msgstr "Allier"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:9
+msgid "Alpes-de-Haute-Provence"
+msgstr "Alpes-de-Haute-Provence"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:10
+msgid "Hautes-Alpes"
+msgstr "Hautes-Alpes"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:11
+msgid "Alpes-Maritimes"
+msgstr "Alpes-Maritimes"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:12
+msgid "Ardèche"
+msgstr "Ardèche"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:13
+msgid "Ardennes"
+msgstr "Ardennes"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:14
+msgid "Ariège"
+msgstr "Ariège"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:15
+msgid "Aube"
+msgstr "Aube"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:16
+msgid "Aude"
+msgstr "Aude"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:17
+msgid "Aveyron"
+msgstr "Aveyron"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:18
+msgid "Bouches-du-Rhône"
+msgstr "Bouches-du-Rhône"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:19
+msgid "Calvados"
+msgstr "Calvados"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:20
+msgid "Cantal"
+msgstr "Cantal"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:21
+msgid "Charente"
+msgstr "Charente"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:22
+msgid "Charente-Maritime"
+msgstr "Charente-Maritime"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:23
+msgid "Cher"
+msgstr "Cher"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:24
+msgid "Corrèze"
+msgstr "Corrèze"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:25
+msgid "Corse-du-Sud"
+msgstr "Corse-du-Sud"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:26
+msgid "Côte-d'Or"
+msgstr "Côte-d'Or"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:27
+msgid "Haute-Corse"
+msgstr "Haute-Corse"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:28
+msgid "Côtes-d'Armor"
+msgstr "Côtes-d'Armor"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:29
+msgid "Creuse"
+msgstr "Creuse"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:30
+msgid "Dordogne"
+msgstr "Dordogne"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:31
+msgid "Doubs"
+msgstr "Doubs"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:32
+msgid "Drôme"
+msgstr "Drôme"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:33
+msgid "Eure"
+msgstr "Eure"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:34
+msgid "Eure-et-Loir"
+msgstr "Eure-et-Loir"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:35
+msgid "Finistère"
+msgstr "Finistère"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:36
+msgid "Gard"
+msgstr "Gard"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:37
+msgid "Haute-Garonne"
+msgstr "Haute-Garonne"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:38
+msgid "Gers"
+msgstr "Gers"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:39
+msgid "Gironde"
+msgstr "Gironde"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:40
+msgid "Hérault"
+msgstr "Hérault"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:41
+msgid "Ille-et-Vilaine"
+msgstr "Ille-et-Vilaine"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:42
+msgid "Indre"
+msgstr "Indre"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:43
+msgid "Indre-et-Loire"
+msgstr "Indre-et-Loire"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:44
+msgid "Isère"
+msgstr "Isère"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:45
+msgid "Jura"
+msgstr "Jura"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:46
+msgid "Landes"
+msgstr "Landes"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:47
+msgid "Loir-et-Cher"
+msgstr "Loir-et-Cher"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:48
+msgid "Loire"
+msgstr "Loire"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:49
+msgid "Haute-Loire"
+msgstr "Haute-Loire"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:50
+msgid "Loire-Atlantique"
+msgstr "Loire-Atlantique"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:51
+msgid "Loiret"
+msgstr "Loiret"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:52
+msgid "Lot"
+msgstr "Lot"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:53
+msgid "Lot-et-Garonne"
+msgstr "Lot-et-Garonne"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:54
+msgid "Lozère"
+msgstr "Lozère"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:55
+msgid "Maine-et-Loire"
+msgstr "Maine-et-Loire"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:56
+msgid "Manche"
+msgstr "Manche"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:57
+msgid "Marne"
+msgstr "Marne"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:58
+msgid "Haute-Marne"
+msgstr "Haute-Marne"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:59
+msgid "Mayenne"
+msgstr "Mayenne"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:60
+msgid "Meurthe-et-Moselle"
+msgstr "Meurthe-et-Moselle"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:61
+msgid "Meuse"
+msgstr "Meuse"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:62
+msgid "Morbihan"
+msgstr "Morbihan"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:63
+msgid "Moselle"
+msgstr "Moselle"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:64
+msgid "Nièvre"
+msgstr "Nièvre"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:65
+msgid "Nord"
+msgstr "Nord"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:66
+msgid "Oise"
+msgstr "Oise"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:67
+msgid "Orne"
+msgstr "Orne"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:68
+msgid "Pas-de-Calais"
+msgstr "Pas-de-Calais"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:69
+msgid "Puy-de-Dôme"
+msgstr "Puy-de-Dôme"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:70
+msgid "Pyrénées-Atlantiques"
+msgstr "Pyrénées-Atlantiques"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:71
+msgid "Hautes-Pyrénées"
+msgstr "Hautes-Pyrénées"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:72
+msgid "Pyrénées-Orientales"
+msgstr "Pyrénées-Orientales"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:73
+msgid "Bas-Rhin"
+msgstr "Bas-Rhin"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:74
+msgid "Haut-Rhin"
+msgstr "Haut-Rhin"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:75
+msgid "Rhône"
+msgstr "Rhône"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:76
+msgid "Haute-Saône"
+msgstr "Haute-Saône"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:77
+msgid "Saône-et-Loire"
+msgstr "Saône-et-Loire"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:78
+msgid "Sarthe"
+msgstr "Sarthe"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:79
+msgid "Savoie"
+msgstr "Savoie"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:80
+msgid "Haute-Savoie"
+msgstr "Haute-Savoie"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:82
+msgid "Seine-Maritime"
+msgstr "Seine-Maritime"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:83
+msgid "Seine-et-Marne"
+msgstr "Seine-et-Marne"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:84
+msgid "Yvelines"
+msgstr "Yvelines"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:85
+msgid "Deux-Sèvres"
+msgstr "Deux-Sèvres"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:86
+msgid "Somme"
+msgstr "Somme"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:87
+msgid "Tarn"
+msgstr "Tarn"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:88
+msgid "Tarn-et-Garonne"
+msgstr "Tarn-et-Garonne"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:89
+msgid "Var"
+msgstr "Var"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:90
+msgid "Vaucluse"
+msgstr "Vaucluse"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:91
+msgid "Vendée"
+msgstr "Vendée"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:92
+msgid "Vienne"
+msgstr "Vienne"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:93
+msgid "Haute-Vienne"
+msgstr "Haute-Vienne"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:94
+msgid "Vosges"
+msgstr "Vosges"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:95
+msgid "Yonne"
+msgstr "Yonne"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:96
+msgid "Territoire de Belfort"
+msgstr "Territoire de Belfort"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:97
+msgid "Essonne"
+msgstr "Essonne"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:98
+msgid "Hauts-de-Seine"
+msgstr "Hauts-de-Seine"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:99
+msgid "Seine-Saint-Denis"
+msgstr "Seine-Saint-Denis"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:100
+msgid "Val-de-Marne"
+msgstr "Val-de-Marne"
+
+#: backend/app/modules/base_school_french/data/ref_departments.json:101
+msgid "Val-d'Oise"
+msgstr "Val-d'Oise"
 
 #: backend/app/modules/base_school_french/data/ref_election_methods.json:8
 msgid "MATIERE ENSEIGNEE OPTION FACULTATIVE"
@@ -304,28 +920,32 @@ msgstr "SIECLE identifier"
 msgid "Code département"
 msgstr "Département code"
 
-#: backend/app/modules/base_school_french/models/ref_academie.py:19
+#: backend/app/modules/base_school_french/models/ref_academie.py:20
+#: backend/app/modules/base_school_french/models/ref_department.py:46
 #: backend/app/modules/base_school_french/models/ref_function.py:14
 #: backend/app/modules/base_school_french/models/ref_teacher_rank.py:18
 msgid "Code"
 msgstr "Code"
 
-#: backend/app/modules/base_school_french/models/ref_academie.py:19
+#: backend/app/modules/base_school_french/models/ref_academie.py:20
 msgid "ex: 01"
 msgstr "e.g. 01"
 
-#: backend/app/modules/base_school_french/models/ref_academie.py:20
-#: backend/app/modules/base_school_french/models/school.py:17
+#: backend/app/modules/base_school_french/models/ref_academie.py:21
+#: backend/app/modules/base_school_french/models/ref_city.py:27
+#: backend/app/modules/base_school_french/models/ref_department.py:48
+#: backend/app/modules/base_school_french/models/school.py:19
 msgid "Académie"
 msgstr "Académie"
 
-#: backend/app/modules/base_school_french/models/ref_academie.py:20
+#: backend/app/modules/base_school_french/models/ref_academie.py:21
 msgid "ex: PARIS"
 msgstr "e.g. PARIS"
 
-#: backend/app/modules/base_school_french/models/ref_academie.py:23
-msgid "Établissements"
-msgstr "Schools"
+#: backend/app/modules/base_school_french/models/ref_academie.py:24
+#: backend/app/modules/base_school_french/ui.json:18
+msgid "Départements"
+msgstr "Departments"
 
 #: backend/app/modules/base_school_french/models/ref_administrative_group.py:12
 #: backend/app/modules/base_school_french/models/teacher.py:35
@@ -338,13 +958,35 @@ msgstr "Corps"
 msgid "Modalité d'affectation"
 msgstr "Assignment method"
 
-#: backend/app/modules/base_school_french/models/ref_city.py:19
+#: backend/app/modules/base_school_french/models/ref_city.py:20
 msgid "Code INSEE"
 msgstr "INSEE code"
+
+#: backend/app/modules/base_school_french/models/ref_city.py:24
+#: backend/app/modules/base_school_french/models/ref_department.py:47
+msgid "Département"
+msgstr "Department"
+
+#: backend/app/modules/base_school_french/models/ref_city.py:25
+msgid "Déduit du code INSEE de la commune, à défaut de son code postal, pour une ville de France."
+msgstr "Derived from the town's INSEE code, or failing that its postcode, for a town in France."
+
+#: backend/app/modules/base_school_french/models/ref_city.py:73
+#, python-brace-format
+msgid "Une ville « {name} » avec le code postal « {zip_code} » existe déjà."
+msgstr "A town “{name}” with postcode “{zip_code}” already exists."
 
 #: backend/app/modules/base_school_french/models/ref_degree.py:12
 msgid "Diplôme"
 msgstr "Degree"
+
+#: backend/app/modules/base_school_french/models/ref_department.py:46
+msgid "ex: 75"
+msgstr "e.g. 75"
+
+#: backend/app/modules/base_school_french/models/ref_department.py:47
+msgid "ex: Paris"
+msgstr "e.g. Paris"
 
 #: backend/app/modules/base_school_french/models/ref_election_method.py:17
 msgid "Code de la méthode"
@@ -409,37 +1051,57 @@ msgstr "Grade"
 msgid "ex: 0750001A"
 msgstr "e.g. 0750001A"
 
-#: backend/app/modules/base_school_french/models/school.py:18
+#: backend/app/modules/base_school_french/models/school.py:19
+msgid "Déduite de la commune de l'établissement : son département, puis l'académie dont il relève."
+msgstr "Derived from the school's town: its département, then the académie it belongs to."
+
+#: backend/app/modules/base_school_french/models/school.py:23
 msgid "Code nature"
 msgstr "Nature code"
 
-#: backend/app/modules/base_school_french/models/school.py:18
-msgid "ex: 340"
-msgstr "e.g. 340"
+#: backend/app/modules/base_school_french/models/school.py:23
+msgid "Nature de l'établissement dans la nomenclature nationale, en 3 chiffres : 340 collège, 300 lycée général et technologique, 306 lycée polyvalent, 320 lycée professionnel. Repris de l'import STS-web."
+msgstr "Type of school in the national nomenclature, as 3 digits: 340 lower secondary school (collège), 300 general and technological upper secondary school, 306 multi-track upper secondary school, 320 vocational upper secondary school. Taken from the STS-web import."
 
-#: backend/app/modules/base_school_french/models/school.py:19
+#: backend/app/modules/base_school_french/models/school.py:24
 msgid "Code catégorie"
 msgstr "Category code"
 
-#: backend/app/modules/base_school_french/models/school.py:20
+#: backend/app/modules/base_school_french/models/school.py:24
+msgid "Catégorie de l'établissement, telle que STS-web l'exporte. Repris de l'import STS-web, sans effet dans Skolastix."
+msgstr "School category, as exported by STS-web. Taken from the STS-web import, no effect in Skolastix."
+
+#: backend/app/modules/base_school_french/models/school.py:25
 msgid "Statut"
 msgstr "Status"
 
-#: backend/app/modules/base_school_french/models/school.py:21
+#: backend/app/modules/base_school_french/models/school.py:25
+msgid "Statut de l'établissement (public ou privé), tel que STS-web l'exporte. Repris de l'import STS-web, sans effet dans Skolastix."
+msgstr "School status (public or private), as exported by STS-web. Taken from the STS-web import, no effect in Skolastix."
+
+#: backend/app/modules/base_school_french/models/school.py:26
 msgid "Établissement sensible"
 msgstr "Sensitive school"
 
-#: backend/app/modules/base_school_french/models/school.py:22
+#: backend/app/modules/base_school_french/models/school.py:26
+msgid "Classement de l'établissement en « établissement sensible » (éducation prioritaire), tel que STS-web l'exporte. Repris de l'import STS-web, sans effet dans Skolastix."
+msgstr "Whether the school is classified as a \"sensitive school\" (priority education), as exported by STS-web. Taken from the STS-web import, no effect in Skolastix."
+
+#: backend/app/modules/base_school_french/models/school.py:27
 msgid "Cedex"
 msgstr "Cedex"
 
-#: backend/app/modules/base_school_french/models/school.py:32
+#: backend/app/modules/base_school_french/models/school.py:34
 msgid "Le code UAI (RNE) de l'établissement est obligatoire."
 msgstr "The school's UAI code (RNE) is required."
 
 #: backend/app/modules/base_school_french/models/settings.py:9
-msgid "[Export SIECLE] : numéro du dernier envoi élèves/groupes (NUM_ENVOI)"
-msgstr "[SIECLE export]: number of the last students/groups submission (NUM_ENVOI)"
+msgid "Dernier envoi SIECLE des élèves et groupes"
+msgstr "Last SIECLE submission of students and groups"
+
+#: backend/app/modules/base_school_french/models/settings.py:11
+msgid "Numéro du dernier envoi (NUM_ENVOI), augmenté à chaque export vers SIECLE."
+msgstr "Number of the last submission (NUM_ENVOI), increased by each export to SIECLE."
 
 #: backend/app/modules/base_school_french/models/sts_compliance.py:36
 msgid "is_sts_compliant ne peut pas être fixé à la création : seule la nomenclature officielle STS-web, posée une fois pour toutes par le seed de référence (init_db.py), porte cette valeur."
@@ -454,26 +1116,26 @@ msgstr "is_sts_compliant can never be modified: it is compliance with the STS-we
 msgid "Impossible de supprimer « {display_name} » : elle appartient à la nomenclature officielle STS-web (is_sts_compliant)."
 msgstr "“{display_name}” cannot be deleted: it belongs to the official STS-web reference list (is_sts_compliant)."
 
-#: backend/app/modules/base_school_french/models/sts_naming.py:43
+#: backend/app/modules/base_school_french/models/sts_naming.py:46
 msgid "Le nom d'un groupe est obligatoire."
 msgstr "A group name is required."
 
-#: backend/app/modules/base_school_french/models/sts_naming.py:46
+#: backend/app/modules/base_school_french/models/sts_naming.py:49
 #, python-brace-format
 msgid "Le nom d'un groupe ne peut pas dépasser {STS_GROUP_NAME_MAX_LENGTH} caractères (STS-web refuse au-delà) : « {value} » en compte {count}."
 msgstr "A group name cannot exceed {STS_GROUP_NAME_MAX_LENGTH} characters (STS-web rejects anything longer): “{value}” has {count}."
 
-#: backend/app/modules/base_school_french/models/sts_naming.py:51
+#: backend/app/modules/base_school_french/models/sts_naming.py:54
 #, python-brace-format
 msgid "Le nom d'un groupe ne peut contenir que des lettres, des chiffres, un point, un tiret ou un souligné — caractère(s) refusé(s) par STS-web : « {interdits} »."
 msgstr "A group name can only contain letters, digits, a full stop, a hyphen or an underscore — character(s) rejected by STS-web: “{interdits}”."
 
-#: backend/app/modules/base_school_french/models/sts_naming.py:68
+#: backend/app/modules/base_school_french/models/sts_naming.py:71
 #, python-brace-format
 msgid "« {value} » est déjà le code d'une classe. STS-web exige que classes, groupes et regroupements portent des identifiants tous distincts."
 msgstr "“{value}” is already a class code. STS-web requires classes, groups and groupings to have all-distinct identifiers."
 
-#: backend/app/modules/base_school_french/models/sts_naming.py:76
+#: backend/app/modules/base_school_french/models/sts_naming.py:79
 #, python-brace-format
 msgid "« {value} » est déjà le nom d'un groupe. STS-web exige que classes, groupes et regroupements portent des identifiants tous distincts."
 msgstr "“{value}” is already a group name. STS-web requires classes, groups and groupings to have all-distinct identifiers."
@@ -599,12 +1261,12 @@ msgid "Flux SIECLE BEE"
 msgstr "SIECLE BEE exchanges"
 
 #: backend/app/modules/base_school_french/ui.json:8
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1001
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1000
 msgid "Importer un flux STS-web"
 msgstr "Import an STS-web feed"
 
 #: backend/app/modules/base_school_french/ui.json:9
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:742
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:744
 msgid "Importer les élèves et responsables"
 msgstr "Import students and guardians"
 
@@ -628,7 +1290,7 @@ msgid "Diplômes"
 msgstr "Degrees"
 
 #: backend/app/modules/base_school_french/ui.json:15
-msgid "Modes d'élection"
+msgid "Modalités d'élection"
 msgstr "Election methods"
 
 #: backend/app/modules/base_school_french/ui.json:16
@@ -639,25 +1301,33 @@ msgstr "Positions"
 msgid "Académies"
 msgstr "Académies"
 
-#: backend/app/modules/base_school_french/ui.json:18
+#: backend/app/modules/base_school_french/ui.json:19
 msgid "Inspecteurs"
 msgstr "Inspectors"
 
-#: backend/app/modules/base_school_french/ui.json:19
+#: backend/app/modules/base_school_french/ui.json:20
 msgid "Grades"
 msgstr "Grades"
 
-#: backend/app/modules/base_school_french/ui.json:20
+#: backend/app/modules/base_school_french/ui.json:21
 msgid "Modalités de service"
 msgstr "Service methods"
 
-#: backend/app/modules/base_school_french/ui.json:21
+#: backend/app/modules/base_school_french/ui.json:22
 msgid "Supports"
 msgstr "Posts"
 
-#: backend/app/modules/base_school_french/ui.json:22
+#: backend/app/modules/base_school_french/ui.json:23
 msgid "Types de support"
 msgstr "Post types"
+
+#: backend/app/modules/base_school_french/ui.json:26
+msgid "Identifiants"
+msgstr "Identifiers"
+
+#: backend/app/modules/base_school_french/ui.json:31
+msgid "Identification STS-web"
+msgstr "STS-web identification"
 
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:46
 msgid "Choisissez l'établissement dont vous voulez exporter le rattachement élèves/groupes."
@@ -687,7 +1357,7 @@ msgid "1. Établissement"
 msgstr "1. School"
 
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:124
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:769
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:771
 msgid "2. Aperçu"
 msgstr "2. Preview"
 
@@ -723,191 +1393,191 @@ msgstr "The {label} file is for the school year {school_year}-{value} whereas th
 msgid "Le fichier élèves porte le RNE {uai}, le fichier responsables le RNE {uai2} — déposez deux exports du même établissement."
 msgstr "The students file has RNE {uai}, the guardians file has RNE {uai2} — upload two exports from the same school."
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:727
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:750
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:729
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:752
 msgid "Fichier élèves (ElevesAvecAdresses)"
 msgstr "Students file (ElevesAvecAdresses)"
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:728
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:751
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:730
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:753
 msgid "Fichier responsables (ResponsablesAvecAdresses)"
 msgstr "Guardians file (ResponsablesAvecAdresses)"
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:730
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:773
-#: backend/app/modules/base_school_french/wizards/sts_import.py:972
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1072
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:732
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:775
+#: backend/app/modules/base_school_french/wizards/sts_import.py:971
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1071
 msgid "Contenu du fichier"
 msgstr "File contents"
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:747
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:749
 msgid "1. Fichiers et contenu à importer"
 msgstr "1. Files and content to import"
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:754
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1012
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:756
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1011
 msgid "Périmètre de l'import"
 msgstr "Import scope"
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:756
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:758
 msgid "Importer les élèves (identité et scolarité)"
 msgstr "Import students (identity and schooling)"
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:757
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:759
 msgid "Importer la répartition des élèves dans les groupes"
 msgstr "Import the distribution of students into groups"
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:758
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:760
 msgid "Importer les vœux de spécialité et options"
 msgstr "Import specialist subject preferences and options"
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:759
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:761
 msgid "Importer les responsables (identité, coordonnées, rattachement)"
 msgstr "Import guardians (identity, contact details, links)"
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:777
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1076
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:779
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1075
 msgid "Type"
 msgstr "Type"
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:778
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1077
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:780
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1076
 msgid "À créer"
 msgstr "To create"
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:779
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1078
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:781
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1077
 msgid "À mettre à jour"
 msgstr "To update"
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:780
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1079
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:782
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1078
 msgid "Laissés de côté"
 msgstr "Left aside"
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:793
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:795
 msgid "3. Résultat"
 msgstr "3. Result"
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:148
+#: backend/app/modules/base_school_french/wizards/sts_import.py:147
 #, python-brace-format
 msgid "Ce fichier porte l'année scolaire {school_year}-{value} alors que cette base est celle de {expected_year}-{value2}. Une base vaut pour une année et une seule : importez le flux de la bonne année, ou corrigez le paramètre système « Année scolaire »."
 msgstr "This file is for the school year {school_year}-{value} whereas this database is for {expected_year}-{value2}. A database covers one year only: import the feed for the right year, or correct the “School year” system setting."
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:155
+#: backend/app/modules/base_school_french/wizards/sts_import.py:154
 #, python-brace-format
 msgid "Le RNE {uai} de ce fichier ne correspond à aucun établissement de la base (RNE connus : {connus}). Créez l'établissement au préalable, ou importez le flux du bon RNE — STS-web produit un fichier par établissement."
 msgstr "The RNE {uai} in this file does not match any school in the database (known RNEs: {connus}). Create the school first, or import the feed for the right RNE — STS-web produces one file per school."
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:966
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1009
+#: backend/app/modules/base_school_french/wizards/sts_import.py:965
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1008
 msgid "Fichier STS-web"
 msgstr "STS-web file"
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:970
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1036
+#: backend/app/modules/base_school_french/wizards/sts_import.py:969
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1035
 msgid "MEF à rattacher à un niveau"
 msgstr "MEFs to link to a level"
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:971
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1048
+#: backend/app/modules/base_school_french/wizards/sts_import.py:970
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1047
 msgid "Matières à rattacher à une discipline"
 msgstr "Subjects to link to a discipline"
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:975
+#: backend/app/modules/base_school_french/wizards/sts_import.py:974
 msgid "Données communes de l'établissement"
 msgstr "School common data"
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:976
+#: backend/app/modules/base_school_french/wizards/sts_import.py:975
 msgid "Disciplines"
 msgstr "Disciplines"
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:977
+#: backend/app/modules/base_school_french/wizards/sts_import.py:976
 msgid "Matières"
 msgstr "Subjects"
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:978
+#: backend/app/modules/base_school_french/wizards/sts_import.py:977
 msgid "MEF"
 msgstr "MEFs"
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:979
+#: backend/app/modules/base_school_french/wizards/sts_import.py:978
 msgid "Enseignants"
 msgstr "Teachers"
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:980
+#: backend/app/modules/base_school_french/wizards/sts_import.py:979
 msgid "Classes"
 msgstr "Classes"
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:982
+#: backend/app/modules/base_school_french/wizards/sts_import.py:981
 msgid "Services"
 msgstr "Teaching assignments"
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1006
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1005
 msgid "1. Fichier et contenu à importer"
 msgstr "1. File and content to import"
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1014
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1013
 msgid "Importer les données communes de l'établissement (nom, académie, adresse, coordonnées…)"
 msgstr "Import the school's common data (name, académie, address, contact details…)"
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1015
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1014
 msgid "Importer les disciplines"
 msgstr "Import disciplines"
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1016
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1015
 msgid "Importer les matières"
 msgstr "Import subjects"
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1017
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1016
 msgid "Importer les MEF"
 msgstr "Import MEFs"
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1018
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1017
 msgid "Importer les enseignants"
 msgstr "Import teachers"
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1019
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1018
 msgid "Importer les classes"
 msgstr "Import classes"
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1020
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1019
 msgid "Importer les groupes"
 msgstr "Import groups"
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1021
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1020
 msgid "Importer les services (volumes horaires à compléter ensuite)"
 msgstr "Import teaching assignments (hours to be completed afterwards)"
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1031
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1030
 msgid "2. Correspondances"
 msgstr "2. Mappings"
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1040
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1039
 msgid "Code MEF"
 msgstr "MEF code"
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1041
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1053
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1040
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1052
 msgid "Libellé"
 msgstr "Label"
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1042
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1041
 msgid "Niveau"
 msgstr "Level"
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1052
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1051
 msgid "Code matière"
 msgstr "Subject code"
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1054
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1053
 msgid "Discipline"
 msgstr "Discipline"
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1069
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1068
 msgid "3. Aperçu"
 msgstr "3. Preview"
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1080
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1079
 msgid "Absents du fichier"
 msgstr "Missing from the file"
 

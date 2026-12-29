@@ -7,7 +7,15 @@
        semblait "ne rien faire". Le cas disabled reste propagé pour garder le même comportement
        qu'un <input disabled> natif : cliquer une cellule en lecture seule sélectionne la ligne. -->
   <div class="searchable-select-container" :class="{ 'is-inline': inline }" ref="containerRef" @click="!disabled && $event.stopPropagation()">
-    <div class="input-wrapper">
+    <div class="input-wrapper" :class="{ 'has-avatar': !!avatarField }">
+      <!-- Widget « many2one_avatar » : la photo (ou les initiales) de la valeur choisie, devant
+           son nom ; rien tant qu'aucune valeur n'est choisie. -->
+      <RecordAvatar
+        v-if="avatarField && hasValue"
+        class="value-avatar"
+        :image="selectedRecord?.[avatarField]"
+        :name="selectedOption?.label"
+      />
       <input
         v-if="!disabled"
         type="text"
@@ -109,6 +117,7 @@
             }"
             @mousedown.prevent="selectOption(option)"
           >
+            <RecordAvatar v-if="avatarField" :image="(option as any).rawData?.[avatarField]" :name="option.label" :size="20" />
             {{ option.label }}
           </div>
         </div>
@@ -138,6 +147,7 @@
       :title="$gettext('Rechercher : %{label}', { label: relation.label || ariaLabel || relation.resource })"
       :selectMode="searchMoreMultiple ? 'multiple' : 'single'"
       :initialSearch="searchMoreQuery"
+      :ids="relation.allowedIds"
       :listConfig="searchMoreListConfig"
       :allowCreate="relationApi.canCreate.value"
       @select="onSearchMoreSelect"
@@ -154,6 +164,7 @@ import { fetchGenericList } from '../services/api';
 import { useFloatingDropdown } from '../composables/useFloatingDropdown';
 import { MAX_RESULTS, filterRelationOptions, useRelationAutocomplete, type RelationConfig } from '../composables/useRelationAutocomplete';
 import GenericListModal from './GenericListModal.vue';
+import RecordAvatar from './RecordAvatar.vue';
 import { $gettext } from '../i18n';
 
 interface Option {
@@ -196,6 +207,9 @@ const props = withDefaults(defineProps<{
   // « Rechercher plus… » en sélection multiple : émet `select-many` (ids) au lieu de choisir une
   // seule valeur — champ d'ajout de la liste many2many (Many2ManyOrderedList).
   searchMoreMultiple?: boolean;
+  // Widget « many2one_avatar » : champ image des enregistrements liés (ex. `photo`), montré en
+  // rond devant le nom de la valeur et de chaque option.
+  avatarField?: string;
 }>(), {
   nullable: true
 });
@@ -309,6 +323,9 @@ const selectedOption = computed(() => {
   const known = hasValue.value ? relationApi.knownLabels.value[String(props.modelValue)] : undefined;
   return known ? { value: props.modelValue, label: known } : null;
 });
+
+// Enregistrement complet de la valeur choisie (photo de l'avatar).
+const selectedRecord = computed(() => (activeOptions.value.find(opt => opt.value === props.modelValue) as any)?.rawData);
 
 const showOpenButton = computed(() => hasValue.value && relationApi.canOpen.value);
 
@@ -567,6 +584,25 @@ onUnmounted(() => {
 .searchable-select-input {
   width: 100%;
   padding-right: 45px !important;
+}
+
+/* Avatar (many2one_avatar) : posé dans le champ, à gauche du texte. */
+.value-avatar {
+  position: absolute;
+  left: 6px;
+  z-index: 1;
+  pointer-events: none;
+}
+.has-avatar .searchable-select-input {
+  padding-left: 36px !important;
+}
+.has-avatar .disabled-text,
+.has-avatar .readonly-link {
+  padding-left: 36px;
+}
+.option-item .record-avatar {
+  margin-right: 6px;
+  vertical-align: middle;
 }
 
 .clear-btn {

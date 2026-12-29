@@ -18,7 +18,10 @@
            quelque chose à enregistrer ou à abandonner (saisie en cours, ou création). Barre
            compacte (useCompactToolbar, § 15.AG) : si la place manque, « Actions » perd son libellé
            puis le titre se tronque. -->
+      <!-- Sans titre ni actions (étape d'assistant sans titre, dont la fenêtre porte déjà le nom),
+           pas d'en-tête vide. -->
       <div
+        v-if="headerTitle || actionsInHeader || !inline"
         class="form-header"
         :class="{ 'form-header--actions': actionsInHeader, 'is-compact': headerCompact }"
         ref="headerRef"
@@ -77,7 +80,7 @@
         <button v-else-if="!inline" type="button" class="btn-close" :title="$gettext('Fermer')" :aria-label="$gettext('Fermer')" @click="handleCancel"><BaseIcon name="x" /></button>
       </div>
 
-      <form :id="formId" ref="formRef" @submit.prevent="handleSubmit" class="form-body">
+      <form :id="formId" ref="formRef" @submit.prevent="handleSubmit" @invalid.capture="onFormInvalid" class="form-body">
         <div v-if="isMultiEdit" class="multi-edit-banner">
           <BaseIcon name="edit" class="multi-edit-banner-icon" />
           <div class="multi-edit-banner-content">
@@ -92,7 +95,41 @@
           {{ $gettext('Les champs marqués d\'un astérisque (*) sont obligatoires.') }}
         </p>
 
+        <!-- Sommaire des rubriques (formConfig.outline, architecture.md § 28.I) : les groupes titrés
+             du premier niveau, à gauche ; un clic fait défiler jusqu'au groupe, et chaque entrée
+             compte ses champs modifiés non enregistrés. -->
+        <div v-if="outlineGroups.length > 1" class="form-outline-layout">
+          <nav class="form-outline" :aria-label="$gettext('Rubriques')">
+            <button
+              v-for="(group, groupIndex) in outlineGroups"
+              :key="group.id"
+              type="button"
+              class="form-outline-item"
+              :class="{ 'is-active': activeOutlineId ? activeOutlineId === group.id : groupIndex === 0 }"
+              :aria-current="(activeOutlineId ? activeOutlineId === group.id : groupIndex === 0) ? 'true' : undefined"
+              @click="scrollToOutlineGroup(group)"
+            >
+              <span class="form-outline-label">{{ group.label }}</span>
+              <span
+                v-if="group.modified > 0"
+                class="form-outline-count"
+                :aria-label="$ngettext('%{count} réglage modifié', '%{count} réglages modifiés', group.modified, { count: group.modified })"
+              >{{ group.modified }}</span>
+            </button>
+          </nav>
+          <div ref="outlineContentRef" class="form-outline-content" @scroll.passive="onOutlineScroll">
+            <FormLayoutGrid
+              :elements="layoutTree"
+              :localModel="localModel"
+              :isEditableForm="isEditableForm"
+              :inline="inline"
+              :isMultiEdit="isMultiEdit"
+              :initialModelValue="initialModelValue"
+            />
+          </div>
+        </div>
         <FormLayoutGrid
+          v-else
           :elements="layoutTree"
           :localModel="localModel"
           :isEditableForm="isEditableForm"
@@ -146,7 +183,9 @@
     </div>
   </div>
 
-  <BaseModal v-model="showWizard" :title="activeActionTitle" maxWidth="1600px">
+  <!-- Largeur : `dialogWidth` de l'action (assistant court, à une colonne de réglages), sinon la
+       grande fenêtre des assistants à tableaux. -->
+  <BaseModal v-model="showWizard" :title="activeActionTitle" :maxWidth="activeAction?.dialogWidth || '1600px'">
     <component
       v-if="showWizard && activeAction"
       :is="activeAction.component ? componentsMap[activeAction.component] : GenericWizard"
@@ -163,28 +202,29 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, watch, computed, defineComponent, h, cloneVNode, nextTick, onMounted, onUnmounted, useId } from 'vue';
+import { ref, reactive, watch, computed, defineComponent, h, cloneVNode, nextTick, onMounted, onUnmounted, useId, provide, inject, defineAsyncComponent, type Ref } from 'vue';
 import ColorSwatchPicker from './ColorSwatchPicker.vue';
 import BaseIcon from './BaseIcon.vue';
 import { DEFAULT_RECORD_COLOR } from '../utils/recordColors';
 import { useDialogFocus } from '../composables/useDialogFocus';
 import { setPageRecord } from '../composables/usePageTitle';
 import DurationInput from './DurationInput.vue';
-import SearchableSelect from './SearchableSelect.vue';
 import BaseCheckbox from './BaseCheckbox.vue';
 import JsonSummaryField from './JsonSummaryField.vue';
+// Éditeur de texte mis en forme : TipTap n'est téléchargé que par une fiche qui en a besoin.
+const RichTextField = defineAsyncComponent(() => import('./widgets/RichTextField.vue'));
 import SearchableMultiSelect from './SearchableMultiSelect.vue';
 import BaseTooltip from './BaseTooltip.vue';
 import BaseToggle from './BaseToggle.vue';
 import BaseButton from './BaseButton.vue';
 import BaseModal from './BaseModal.vue';
 import GenericWizard from './widgets/GenericWizard.vue';
-import OwnedRelationField from './widgets/OwnedRelationField.vue';
 import BinaryFileField from './widgets/BinaryFileField.vue';
 import ReportPrintMenu from './widgets/ReportPrintMenu.vue';
 import DropdownMenuButton, { type DropdownMenuItem } from './DropdownMenuButton.vue';
 import ModulePanel from './ModulePanel.vue';
-import { getWidgetForContext } from './widgets/registry';
+import { resolveWidget, widgetAlignsLabelTop } from './widgets/registry';
+import { decorateHtmlIcons } from '../utils/htmlIcons';
 import { useNotificationStore } from '../stores/notifications';
 import * as api from '../services/api';
 import { runReportAction } from '../services/reportPrint';
@@ -204,12 +244,17 @@ const activeActionTitle = ref<string>('');
 // entièrement passé au mécanisme générique.
 const componentsMap: Record<string, any> = {};
 
-// Actions "métier" (wizard, api, bulk_api...) rendues comme boutons individuels — les actions de
+// Actions "métier" unitaires (wizard, api) rendues comme boutons individuels — les actions de
 // type "report" sont exclues d'ici : elles vivent toutes derrière le bouton unique "Imprimer" (voir
-// ReportPrintMenu et reportActions ci-dessous, architecture.md §22.D).
+// ReportPrintMenu et reportActions ci-dessous, architecture.md §22.D). Les actions groupées
+// (`bulk_api`, `bulk_wizard`) portent sur une sélection : elles vivent dans le menu « Actions » de
+// la liste (§ 15.AK), jamais ici. Avant ce filtre, elles n'étaient masquées que parce que leur
+// `condition` lit `records`, absent ici (erreur d'évaluation = action cachée) ; une action groupée
+// sans condition serait apparue dans la fiche, sans effet au clic.
+const FORM_EXCLUDED_ACTION_TYPES = new Set(['report', 'bulk_api', 'bulk_wizard']);
 const formActions = computed(() =>
   modelActions.value
-    .filter((action: any) => action.type !== 'report')
+    .filter((action: any) => !FORM_EXCLUDED_ACTION_TYPES.has(action.type))
     .filter((action: any) => evaluateActionCondition(action, localModel.value)),
 );
 
@@ -245,6 +290,18 @@ const headerMenuItems = computed<DropdownMenuItem[]>(() => {
       items.push({ id: `report:${action.id}`, label: action.label || action.name, section: $gettext('Imprimer') });
     }
   }
+  // Dupliquer (architecture.md § 15.AM) : l'enregistrement affiché, ou toute la sélection en
+  // édition groupée — juste avant Supprimer.
+  if (canDuplicate.value) {
+    const count = isMultiEdit.value ? (props.selectedRecords?.length ?? 0) : 1;
+    items.push({
+      id: 'duplicate',
+      label: isMultiEdit.value
+        ? $ngettext('Dupliquer l\'élément', 'Dupliquer les %{count} éléments', count, { count })
+        : $gettext('Dupliquer'),
+      separated: true,
+    });
+  }
   // Supprimer : dernière entrée, à part et en rouge — action destructrice, qu'on ne doit pas
   // déclencher par mégarde depuis une icône posée à côté d'Enregistrer. Mêmes conditions que
   // l'ancien bouton (canDelete) ; la confirmation reste celle de handleDelete.
@@ -273,6 +330,10 @@ async function onHeaderMenuSelect(item: DropdownMenuItem) {
   }
   if (item.id === 'delete-many') {
     emit('delete-many', [...(props.selectedRecords || [])]);
+    return;
+  }
+  if (item.id === 'duplicate') {
+    emit('duplicate', isMultiEdit.value ? [...(props.selectedRecords || [])] : [localModel.value]);
     return;
   }
   const [kind, id] = [item.id.slice(0, item.id.indexOf(':')), item.id.slice(item.id.indexOf(':') + 1)];
@@ -337,7 +398,7 @@ interface FormField {
   // réserve la place sans rien écrire — un formulaire garde ainsi le moyen d'aligner un champ sous
   // les autres sans le nommer.
   labelHidden?: boolean;
-  type: 'text' | 'number' | 'boolean' | 'date' | 'select' | 'color' | 'duration' | 'multiselect' | 'html' | 'json' | 'binary';
+  type: 'text' | 'number' | 'boolean' | 'date' | 'select' | 'color' | 'duration' | 'multiselect' | 'html' | 'richtext' | 'json' | 'binary';
   required?: boolean;
   requiredExpr?: string;
   readOnly?: boolean;
@@ -349,6 +410,17 @@ interface FormField {
   min?: number;
   max?: number;
   step?: string;
+  // Champ `number` (`unitLabel`) : unité affichée dans le champ, à droite de la valeur (« min », « s »…), au
+  // lieu d'être écrite dans le libellé. `unitFactor` : la valeur est stockée dans une unité plus
+  // fine que celle affichée — ex. des secondes saisies en minutes, unitFactor 60. Saisie, min et max
+  // sont convertis ; le modèle et le serveur ne voient que l'unité stockée.
+  unitLabel?: string;
+  unitFactor?: number;
+  // Texte long (colonne `Text`, generic.py) : zone de saisie sur plusieurs lignes.
+  multiline?: boolean;
+  // Booléen : la case AVANT son libellé, sur toute la largeur, et l'aide en clair dessous plutôt
+  // que derrière « ? ». Pour une case qui est une décision à lire, pas un réglage parmi d'autres.
+  labelInline?: boolean;
   fullWidth?: boolean;
   options?: Array<{ value: any; label: string }>;
   help?: string;
@@ -379,6 +451,17 @@ interface LayoutElement {
   // isActiveValue) et estompe les autres ; un onglet affiche en plus leur nombre. Hérité par les
   // groupes imbriqués.
   highlightActive?: boolean;
+  // Groupe repliable (architecture.md, « Groupe repliable ») : une ligne-bouton portant le titre
+  // du groupe (`string`) remplace le titre, et ses champs n'apparaissent qu'une fois déplié.
+  // Replié à chaque ouverture du formulaire, sauf `folded: false`. `summary` : phrase affichée sur
+  // la ligne repliée, où `{clé}` est remplacé par la valeur courante du champ, telle qu'il
+  // l'affiche (unité comprise). `foldId` : identifiant généré, clé de foldOpen.
+  foldable?: boolean;
+  folded?: boolean;
+  summary?: string;
+  foldId?: string;
+  // Booléen, voir FormField.labelInline (déclarable aussi sur la référence de champ du layout).
+  labelInline?: boolean;
   key?: string;
   string?: string;
   col?: number;
@@ -474,6 +557,8 @@ function renderMarkdown(md: string | undefined): string {
 interface FormConfig {
   editableForm?: boolean;
   deletable?: boolean;
+  // false : pas de « Dupliquer » sur cet écran, même si le modèle est duplicable (§ 15.AM).
+  duplicable?: boolean;
   fields?: any[];
   // Ouvre automatiquement ce wizard (id d'une entrée de __actions__) dès que l'enregistrement et
   // la liste des actions sont chargés — pour une feuille de menu "action" pure (ex: un wizard
@@ -484,6 +569,13 @@ interface FormConfig {
   // porte une n'est pas « actif » pour la mise en évidence des réglages (voir highlightActive,
   // isActiveValue), ex. ["NONE", 0] pour une liste « Aucun » ou un nombre à zéro.
   neutralValues?: any[];
+  // Sommaire des groupes titrés du premier niveau, à gauche de la fiche (page de réglages,
+  // architecture.md § 28.I) : un clic fait défiler jusqu'au groupe ; chaque entrée compte les
+  // champs modifiés non enregistrés.
+  outline?: boolean;
+  // Badge « Modifié » sur chaque champ dont la valeur diffère de celle chargée, comme en édition
+  // groupée, jusqu'à l'enregistrement.
+  showModifiedBadges?: boolean;
 }
 
 const props = defineProps<{
@@ -517,6 +609,9 @@ const props = defineProps<{
   // et s'inscrit à la garde des modifications non enregistrées (voir useUnsavedChanges.ts,
   // architecture.md § 15.AI), qui a besoin de pouvoir l'enregistrer depuis sa boîte de dialogue.
   saveHandler?: (value: Record<string, any>) => Promise<boolean>;
+  // Le parent sait dupliquer (écoute `duplicate`) et le modèle le permet (schéma, droit de
+  // création) : le menu « Actions » propose « Dupliquer » (voir architecture.md § 15.AM).
+  duplicable?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -526,6 +621,8 @@ const emit = defineEmits<{
   (e: 'delete', value: Record<string, any>): void;
   // Édition groupée : supprimer tous les enregistrements sélectionnés (voir architecture.md § 15.AJ).
   (e: 'delete-many', records: Record<string, any>[]): void;
+  // Dupliquer l'enregistrement affiché, ou ceux de l'édition groupée (architecture.md § 15.AM).
+  (e: 'duplicate', records: Record<string, any>[]): void;
   // Relayé tel quel depuis GenericWizard.vue (voir startsBackgroundJob) — App.vue l'écoute pour
   // démarrer le polling de progression (loading + checkStatus) quand le wizard soumis vient de
   // lancer une résolution asynchrone en arrière-plan.
@@ -587,6 +684,12 @@ const notebookActiveIndex = reactive<Record<string, number>>({});
 // Remis à zéro au début de chaque (re)calcul de layoutTree ci-dessous — les ids générés restent
 // stables pour la durée d'un calcul, seul repère dont notebookActiveIndex a besoin.
 let notebookIdCounter = 0;
+
+// Groupes repliables (LayoutElement.foldable) : ouvert ou non, par foldId. Ici et non dans le rendu
+// du groupe, pour la même raison que notebookActiveIndex : validateRequiredFields et l'événement
+// `invalid` doivent pouvoir rouvrir un groupe qui cache un champ en défaut.
+const foldOpen = reactive<Record<string, boolean>>({});
+let foldIdCounter = 0;
 
 /**
  * Libellé effectif d'un champ : la surcharge du layout si elle est déclarée, sinon celui du modèle.
@@ -664,6 +767,7 @@ function parseLayoutElement(elem: any): LayoutElement | null {
         widgetParams: elem.widgetParams || original.widgetParams,
         originalField: original,
         help: elem.help || original.help,
+        labelInline: elem.labelInline ?? original.labelInline,
         dynamicOptionsFilter: elem.dynamicOptionsFilter
       };
     }
@@ -689,6 +793,7 @@ function parseLayoutElement(elem: any): LayoutElement | null {
         widgetParams: elem.widgetParams || original.widgetParams,
         originalField: original,
         help: elem.help || original.help,
+        labelInline: elem.labelInline ?? original.labelInline,
         dynamicOptionsFilter: elem.dynamicOptionsFilter
       };
     }
@@ -708,6 +813,12 @@ function parseLayoutElement(elem: any): LayoutElement | null {
       col: elem.col || 2,
       span: elem.span,
       highlightActive: elem.highlightActive === true,
+      ...(elem.foldable === true ? {
+        foldable: true,
+        folded: elem.folded !== false,
+        summary: typeof elem.summary === 'string' ? elem.summary : undefined,
+        foldId: `fold-${foldIdCounter++}`,
+      } : {}),
       children
     };
   }
@@ -777,6 +888,7 @@ function parseLayoutElement(elem: any): LayoutElement | null {
 
 const layoutTree = computed<LayoutElement[]>(() => {
   notebookIdCounter = 0;
+  foldIdCounter = 0;
   if (props.formConfig?.fields && props.formConfig.fields.length > 0) {
     const parsed: LayoutElement[] = [];
     props.formConfig.fields.forEach((item: any) => {
@@ -791,7 +903,9 @@ const layoutTree = computed<LayoutElement[]>(() => {
   // calculé qui n'existe que pour nourrir le readOnlyExpr d'un AUTRE champ ne doit jamais devenir
   // son propre champ de formulaire, qu'il ait été filtré en amont par l'appelant ou non — ce
   // composant ne doit pas dépendre de la discipline de CHAQUE appelant pour rester correct.
-  return props.fields.filter(f => !f.hidden).map(f => ({
+  // Les champs techniques (audit, `technical` : App.vue::getFormFieldsConfig) sont des champs du
+  // modèle, pas des saisies : une fiche ne les montre que si sa mise en page les nomme.
+  return props.fields.filter(f => !f.hidden && !(f as any).technical).map(f => ({
     type: 'field',
     key: f.key,
     label: fieldLabel(f),
@@ -833,6 +947,25 @@ function countActiveFields(elements: LayoutElement[], model: Record<string, any>
   }, 0);
 }
 
+// Badge « Modifié » d'une fiche ordinaire (formConfig.showModifiedBadges) : fourni par GenericForm à
+// ses FormLayoutGrid, groupes et onglets imbriqués compris, sans passer par chaque niveau.
+const SHOW_MODIFIED_BADGES = Symbol('showModifiedBadges');
+
+/** Champ dont la valeur diffère de celle chargée (comparaison de valeur : objets JSON, listes). */
+function isFieldModified(model: Record<string, any>, initial: Record<string, any>, key: string): boolean {
+  const normalize = (value: any) => JSON.stringify(value === undefined ? null : value);
+  return normalize(model?.[key]) !== normalize(initial?.[key]);
+}
+
+/** Clés des champs sous ces éléments de mise en page (groupes, onglets traversés). */
+function layoutFieldKeys(elements: LayoutElement[] | undefined, into: string[] = []): string[] {
+  for (const elem of elements || []) {
+    if (elem.type === 'field' && elem.key) into.push(elem.key);
+    if (elem.children) layoutFieldKeys(elem.children, into);
+  }
+  return into;
+}
+
 const FormLayoutGrid: any = defineComponent({
   name: 'FormLayoutGrid',
   props: {
@@ -871,6 +1004,9 @@ const FormLayoutGrid: any = defineComponent({
     }
   },
   setup(gridProps) {
+    // Badge « Modifié » hors édition groupée (formConfig.showModifiedBadges, voir GenericForm) :
+    // l'état enregistré de la fiche, ou null si l'option est absente.
+    const modifiedReference = inject<Ref<Record<string, any> | null>>(SHOW_MODIFIED_BADGES, ref(null));
     return () => {
       // Si inline : max-content 1fr
       // Si non inline : max-content 1fr max-content 1fr
@@ -883,7 +1019,9 @@ const FormLayoutGrid: any = defineComponent({
       };
 
       const isModified = (key: string) => {
-        if (!gridProps.isMultiEdit) return false;
+        if (!gridProps.isMultiEdit) {
+          return !!modifiedReference.value && isFieldModified(gridProps.localModel, modifiedReference.value, key);
+        }
         const current = gridProps.localModel[key];
         const initial = gridProps.initialModelValue[key];
         if (current === undefined && initial === undefined) return false;
@@ -942,6 +1080,9 @@ const FormLayoutGrid: any = defineComponent({
             if (elem.span) {
               gridCol = `span ${elem.span * 2}`;
             }
+            if (elem.foldable && elem.foldId) {
+              return renderFoldableGroup(elem, gridProps, gridCol, groupGridTemplate);
+            }
             return [
               h('div', {
                 class: 'form-layout-group',
@@ -956,7 +1097,7 @@ const FormLayoutGrid: any = defineComponent({
                   margin: '0'
                 }
               }, [
-                elem.string ? h('h3', { class: 'group-title', id: groupDomId(elem) }, elem.string) : null,
+                elem.string ? groupTitle(elem) : null,
                 h(FormLayoutGrid, {
                   elements: elem.children || [],
                   localModel: gridProps.localModel,
@@ -1066,7 +1207,6 @@ const FormLayoutGrid: any = defineComponent({
 
             let inputElement: any = null;
 
-            const isFk = !!field.resource;
             // Capacité standard des widgets many2one/many2many (SearchableSelect/
             // SearchableMultiSelect, voir architecture.md §15.R) — options recherchées côté
             // serveur plutôt que préchargées, dès qu'un champ FK déclare dynamicOptionsFilter
@@ -1087,13 +1227,33 @@ const FormLayoutGrid: any = defineComponent({
               } : {}),
             } : undefined;
 
-            const widgetComponent = getWidgetForContext(elem.widget, 'form');
-            if (widgetComponent) {
+            // Widget du champ (widgets/registry.ts::resolveWidget) : le widget déclaré (vue, sinon
+            // modèle) s'il accepte la nature du champ, sinon le défaut de sa nature relationnelle —
+            // many2one, many2many_tags, one2many (liste intégrée, comme Odoo). Un champ qui n'est ni
+            // une relation ni doté d'un widget est rendu plus bas, d'après son type.
+            const resolvedWidget = resolveWidget(elem.widget, field, 'form');
+            if (resolvedWidget) {
+              // Liste déroulante et étiquettes (many2one, many2many_tags) : options, source filtrée,
+              // texte d'attente et caractère obligatoire, propres à la fiche. Un champ auto-référent
+              // (ex: Classroom.parent_classroom_id, Course.parent_id) n'a jamais lui-même parmi ses
+              // options — exclu plutôt que laissé au seul rejet serveur tardif (@constrains, voir
+              // classroom.py::_validate_and_sync_classroom_tree) ; un cycle indirect via un
+              // descendant reste seulement rejeté côté serveur (plan salles §5, risque #7).
+              const isSingle = resolvedWidget.name === 'many2one' || resolvedWidget.name === 'many2one_avatar';
+              const isSelectWidget = isSingle || resolvedWidget.name === 'many2many_tags' || resolvedWidget.name === 'many2many_tags_avatar';
+              const selectProps = isSelectWidget ? {
+                options: (isSingle && field.resource === props.resourceKey && gridProps.localModel.id != null)
+                  ? (field.options || []).filter((o: any) => String(o.value) !== String(gridProps.localModel.id))
+                  : (field.options || []),
+                dynamicSource: dynamicSource,
+                placeholder: isDivergent(key) && !isModified(key) ? $gettext('Valeurs différentes') : field.placeholder,
+                required: required && !gridProps.isMultiEdit,
+              } : {};
               // Contrat commun à tout widget du registre (voir widgets/registry.ts) : la forme de
-              // modelValue dépend du widget (liste d'IDs pour many2many_ordered_list, objet
-              // composite pour un widget de wizard...) — chaque widget est responsable de sa
-              // propre valeur par défaut, pas de coercion générique ici.
-              inputElement = h(widgetComponent, {
+              // modelValue dépend du widget (liste d'IDs pour un many2many, objet composite pour un
+              // widget de wizard...) — chaque widget est responsable de sa propre valeur par défaut,
+              // pas de coercion générique ici.
+              inputElement = h(resolvedWidget.component, {
                 modelValue: gridProps.localModel[key],
                 field: field,
                 widgetParams: elem.widgetParams,
@@ -1102,52 +1262,19 @@ const FormLayoutGrid: any = defineComponent({
                 // Ressource de la fiche : un widget qui appelle une méthode de l'enregistrement de
                 // la fiche (actions par ligne d'une liste intégrée, ListPreviewField.vue).
                 parentResource: props.resourceKey,
-                style: inputStyle,
-                'onUpdate:modelValue': (val: any) => {
-                  gridProps.localModel[key] = val;
-                }
-              });
-            } else if (field.resource && field.parentField) {
-              // Relation 1-à-N "possédée" (voir generic.py::parentField, architecture.md) : jamais
-              // un picker multiselect classique — les enregistrements ciblés n'existent pas
-              // indépendamment de ce record (ex: attacher une Partition d'une autre Division
-              // échouerait côté serveur, son modèle interdisant de réassigner sa FK parent).
-              // Vérifié avant "multiselect" ci-dessous car un champ _ids possédé porte le même
-              // ui_type que le multiselect dans le schéma — c'est resource+parentField qui les
-              // distingue, pas le type. Même widget partagé que GenericList.vue (tags + crayon).
-              inputElement = h(OwnedRelationField, {
-                modelValue: gridProps.localModel[key],
-                field: field,
-                widgetParams: elem.widgetParams,
-                disabled: disabled,
-                parentRecord: gridProps.localModel,
-                style: inputStyle,
-                'onUpdate:modelValue': (val: any) => {
-                  gridProps.localModel[key] = val;
-                }
-              });
-            } else if (field.type === 'multiselect' && field.resource && elem.widgetParams?.display === 'list') {
-              // Affichage « liste » du many2many (widgetParams.display, architecture.md § 31.E) :
-              // le widget many2many_ordered_list, sans poignées faute de colonne d'ordre.
-              inputElement = h(getWidgetForContext('many2many_ordered_list', 'form'), {
-                modelValue: Array.isArray(gridProps.localModel[key]) ? gridProps.localModel[key] : [],
-                field: field,
-                widgetParams: elem.widgetParams,
-                disabled: disabled,
-                parentRecord: gridProps.localModel,
+                ...selectProps,
                 style: inputStyle,
                 'onUpdate:modelValue': (val: any) => {
                   gridProps.localModel[key] = val;
                 }
               });
             } else if (field.type === 'multiselect') {
-              const options = field.options || [];
+              // Choix multiple parmi des valeurs fixes (sans ressource ; un many2many passe par le
+              // widget many2many_tags ci-dessus).
               inputElement = h(SearchableMultiSelect, {
                 modelValue: Array.isArray(gridProps.localModel[key]) ? gridProps.localModel[key] : (gridProps.localModel[key] ? [gridProps.localModel[key]] : []),
-                options: options,
+                options: field.options || [],
                 dynamicSource: dynamicSource,
-                // Many2many (architecture.md § 31.E) : recherche, création, étiquettes colorées.
-                relation: field.resource ? { resource: field.resource, params: elem.widgetParams, label: field.label } : undefined,
                 disabled: disabled,
                 placeholder: isDivergent(key) && !isModified(key) ? $gettext('Valeurs différentes') : field.placeholder,
                 required: required && !gridProps.isMultiEdit,
@@ -1159,40 +1286,27 @@ const FormLayoutGrid: any = defineComponent({
                   gridProps.localModel[key] = val;
                 }
               });
-            } else if (isFk) {
-              // Auto-exclusion d'un champ FK auto-référent (ex: Classroom.parent_classroom_id,
-              // Course.parent_id) : un enregistrement ne peut jamais se désigner lui-même comme
-              // son propre parent — exclu des options plutôt que laissé au seul rejet serveur
-              // tardif (@constrains côté backend, voir classroom.py::_validate_and_sync_
-              // classroom_tree). Ne couvre que le cas direct (soi-même) : un cycle indirect via un
-              // descendant reste seulement rejeté côté serveur, pas filtré ici (voir plan salles
-              // §5, risque #7 — choix délibéré, pas une limite oubliée).
-              const options = (field.resource === props.resourceKey && gridProps.localModel.id != null)
-                ? (field.options || []).filter((o: any) => String(o.value) !== String(gridProps.localModel.id))
-                : (field.options || []);
-              inputElement = h(SearchableSelect, {
-                modelValue: gridProps.localModel[key] !== undefined && gridProps.localModel[key] !== null ? gridProps.localModel[key] : null,
-                options: options,
-                dynamicSource: dynamicSource,
-                // Many2one (architecture.md § 31.E) : recherche, création, ouverture de la fiche liée.
-                relation: { resource: field.resource!, params: elem.widgetParams, label: field.label },
+            } else if (field.type === 'richtext') {
+              // Texte mis en forme (colonne RichText, generic.py) : éditeur à barre fixe, chargé à la
+              // demande (RichTextField.vue) ; HTML nettoyé en lecture seule.
+              inputElement = h(RichTextField, {
+                modelValue: gridProps.localModel[key],
+                field: field,
                 disabled: disabled,
-                placeholder: isDivergent(key) && !isModified(key) ? $gettext('Valeurs différentes') : field.placeholder,
-                required: required && !gridProps.isMultiEdit,
-                nullable: field.nullable,
                 style: inputStyle,
                 'onUpdate:modelValue': (val: any) => {
-                  gridProps.localModel[key] = val;
-                },
-                onChange: (val: any) => {
                   gridProps.localModel[key] = val;
                 }
               });
             } else if (field.type === 'text') {
-              inputElement = h('input', {
-                type: 'text',
+              // Texte long (field.multiline, colonne `Text`) : zone sur plusieurs lignes, qui
+              // s'agrandit avec son contenu (CSS `field-sizing`, voir .form-textarea) ; texte court :
+              // une ligne.
+              inputElement = h(field.multiline ? 'textarea' : 'input', {
+                ...(field.multiline ? { rows: 3 } : { type: 'text' }),
                 class: [
                   'form-input',
+                  field.multiline ? 'form-textarea' : '',
                   isDivergent(key) && !isModified(key) ? 'form-input-divergent' : '',
                   isModified(key) ? 'form-input-modified' : ''
                 ],
@@ -1208,6 +1322,7 @@ const FormLayoutGrid: any = defineComponent({
                 }
               });
             } else if (field.type === 'number') {
+              const unitFactor = field.unitFactor || 1;
               inputElement = h('input', {
                 type: 'number',
                 class: [
@@ -1215,17 +1330,19 @@ const FormLayoutGrid: any = defineComponent({
                   isDivergent(key) && !isModified(key) ? 'form-input-divergent' : '',
                   isModified(key) ? 'form-input-modified' : ''
                 ],
-                style: inputStyle,
-                value: gridProps.localModel[key] !== undefined && gridProps.localModel[key] !== null ? gridProps.localModel[key] : '',
+                style: field.unitLabel ? undefined : inputStyle,
+                value: gridProps.localModel[key] !== undefined && gridProps.localModel[key] !== null ? displayedNumber(field, gridProps.localModel[key]) : '',
                 required: required && !gridProps.isMultiEdit,
                 disabled: disabled,
-                min: field.min,
-                max: field.max,
+                // Bornes converties dans l'unité affichée, arrondies vers l'intérieur : le pas
+                // (1 par défaut) part de `min`, une borne fractionnaire rendrait 60 invalide.
+                min: field.min !== undefined && unitFactor !== 1 ? Math.ceil(field.min / unitFactor) : field.min,
+                max: field.max !== undefined && unitFactor !== 1 ? Math.floor(field.max / unitFactor) : field.max,
                 step: field.step || '1',
                 placeholder: isDivergent(key) && !isModified(key) ? $gettext('Valeurs différentes') : '',
                 onInput: (e: Event) => {
                   const val = (e.target as HTMLInputElement).value;
-                  gridProps.localModel[key] = val !== '' ? Number(val) : null;
+                  gridProps.localModel[key] = val !== '' ? Math.round(Number(val) * unitFactor * 1000) / 1000 : null;
                 }
               });
             } else if (field.type === 'date') {
@@ -1345,10 +1462,11 @@ const FormLayoutGrid: any = defineComponent({
               // backend/app/core/html_text.py::esc, et tests/test_wizard_html_escaping.py qui le
               // vérifie de bout en bout). Ne jamais alimenter un champ de ce type depuis une
               // saisie utilisateur côté client, où cette garantie n'existe pas.
+              // `data-icon` : icône du jeu commun posée en tête de l'élément (utils/htmlIcons.ts).
               inputElement = h('div', {
                 class: 'form-html-content',
                 style: inputStyle,
-                innerHTML: gridProps.localModel[key] || ''
+                innerHTML: decorateHtmlIcons(gridProps.localModel[key] || '')
               });
             } else if (field.type === 'json') {
               // Champ objet calculé côté serveur (ex: Course.underventilated_resource_ids) :
@@ -1358,13 +1476,14 @@ const FormLayoutGrid: any = defineComponent({
               inputElement = h(JsonSummaryField, {
                 value: gridProps.localModel[key],
                 label: field.label,
+                unitLabel: field.unitLabel,
                 style: inputStyle,
               });
             } else if (field.type === 'binary') {
               // Widget par défaut de tout champ binaire (n'importe quel fichier) sans widget
               // explicite déclaré — voir BinaryFileField.vue. Un champ binaire avec
               // info={"widget": "image"} ne passe jamais ici : il est intercepté plus haut par
-              // getWidgetForContext (registry.ts), qui rend ImageField à la place.
+              // resolveWidget (registry.ts), qui rend ImageField à la place.
               inputElement = h(BinaryFileField, {
                 modelValue: gridProps.localModel[key],
                 disabled: disabled,
@@ -1390,8 +1509,26 @@ const FormLayoutGrid: any = defineComponent({
                   'aria-describedby': describedBy,
                   ...(hideLabel ? { 'aria-label': fieldLabel(field) || key } : {}),
                 });
-              } else if (typeof tag === 'object') {
-                inputElement = cloneVNode(inputElement, a11yProps);
+              } else if (typeof tag === 'object' || typeof tag === 'function') {
+                // Composant (objet) ou composant fonctionnel (fonction : les enveloppes many2one,
+                // many2many_tags… de widgets/registry.ts, qui transmettent le contrat au champ).
+                // Libellé masqué (overrideLabel: null) : pas de libellé à désigner, le nom passe par
+                // ariaLabel, comme pour un champ natif ci-dessus.
+                inputElement = cloneVNode(inputElement, hideLabel
+                  ? { ...a11yProps, labelId: undefined, ariaLabel: fieldLabel(field) || key }
+                  : a11yProps);
+              }
+              // Unité dans le champ (FormField.unitLabel) : posée après l'id et les attributs ARIA, qui
+              // doivent rester sur l'<input> lui-même. Annoncée avec le champ (aria-describedby).
+              if (field.type === 'number' && field.unitLabel && tag === 'input') {
+                const unitId = `${fieldId}-unit`;
+                inputElement = cloneVNode(inputElement, {
+                  'aria-describedby': [unitId, describedBy].filter(Boolean).join(' '),
+                });
+                inputElement = h('span', { class: 'form-input-unit-wrap', style: inputStyle }, [
+                  inputElement,
+                  h('span', { id: unitId, class: 'form-input-unit' }, field.unitLabel),
+                ]);
               }
               if (fieldError) {
                 inputElement = h('div', { class: 'form-field-error-wrap', style: inputStyle }, [
@@ -1405,6 +1542,30 @@ const FormLayoutGrid: any = defineComponent({
               return [ inputElement ];
             }
 
+            // Case en ligne (labelInline) : la case, puis son libellé et son aide en clair, sur
+            // toute la largeur. Même contrat d'accessibilité qu'un booléen ordinaire : label for/id,
+            // aide reliée par aria-describedby (id `-help`), erreur dessous.
+            if (field.type === 'boolean' && (elem.labelInline ?? field.labelInline) && !gridProps.isMultiEdit) {
+              return [
+                h('div', { class: 'form-check-inline', style: { gridColumn: '1 / -1' } }, [
+                  h(BaseCheckbox, {
+                    ...a11yProps,
+                    modelValue: !!gridProps.localModel[key],
+                    disabled,
+                    'onUpdate:modelValue': (val: boolean) => { gridProps.localModel[key] = val; },
+                  }),
+                  h('div', { class: 'form-check-text' }, [
+                    h('label', { class: 'form-check-label', for: fieldId, id: labelId }, [
+                      label,
+                      required ? h('span', { class: 'required-indicator', 'aria-hidden': 'true' }, ' *') : null,
+                    ]),
+                    elem.help ? h('div', { id: helpId, class: 'form-check-help', innerHTML: renderMarkdown(elem.help) }) : null,
+                    fieldError ? h('p', { id: errorId, class: 'form-field-error' }, [h(BaseIcon, { name: 'alert-triangle' }), fieldError]) : null,
+                  ]),
+                ]),
+              ];
+            }
+
             // Cellule du libellé : le <label> ne contient que le texte (et l'astérisque, masqué aux
             // lecteurs d'écran qui annoncent déjà « obligatoire » grâce à aria-required) ; l'aide et
             // le badge « Modifié » sont à côté, hors du nom accessible du champ.
@@ -1415,7 +1576,9 @@ const FormLayoutGrid: any = defineComponent({
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'flex-start',
-                gap: '2px'
+                gap: '2px',
+                // Widget sur plusieurs lignes (registre, labelAlignTop) : le libellé suit la première.
+                ...(widgetAlignsLabelTop(elem.widget) || field.type === 'richtext' ? { alignSelf: 'start', paddingTop: '4px' } : {}),
               }
             }, [
               h('span', {
@@ -1590,6 +1753,51 @@ const NotebookLayout: any = defineComponent({
 // Copie locale réactive pour éviter de modifier directement le modèle parent avant soumission
 const localModel = ref<Record<string, any>>({});
 const initialModelValue = ref<Record<string, any>>({});
+
+// État enregistré, réactif (pristineModel ne l'est pas) : référence du badge « Modifié » et du
+// compteur du sommaire. initialModelValue ne convient pas hors édition groupée : en fiche reliée
+// par v-model, il suit la saisie.
+const pristineValues = ref<Record<string, any>>({});
+provide(SHOW_MODIFIED_BADGES, computed(() => (props.formConfig?.showModifiedBadges === true ? pristineValues.value : null)));
+
+// Sommaire des rubriques (formConfig.outline) : groupes titrés du premier niveau, avec le nombre de
+// leurs champs modifiés non enregistrés. Moins de deux groupes : pas de sommaire.
+const outlineContentRef = ref<HTMLElement | null>(null);
+const activeOutlineId = ref<string | null>(null);
+const outlineGroups = computed(() => {
+  if (props.formConfig?.outline !== true) return [];
+  return layoutTree.value
+    .filter((elem) => elem.type === 'group' && elem.string)
+    .map((elem) => ({
+      id: groupDomId(elem),
+      label: elem.string as string,
+      modified: layoutFieldKeys(elem.children).filter((key) => isFieldModified(localModel.value, pristineValues.value, key)).length,
+    }));
+});
+
+// Défilement lancé par un clic dans le sommaire : la rubrique choisie reste active même si elle ne
+// peut pas monter jusqu'en haut (dernières rubriques de la page).
+let outlineScrollTimer: ReturnType<typeof setTimeout> | null = null;
+
+function scrollToOutlineGroup(group: { id: string }) {
+  activeOutlineId.value = group.id;
+  if (outlineScrollTimer) clearTimeout(outlineScrollTimer);
+  outlineScrollTimer = setTimeout(() => { outlineScrollTimer = null; }, 900);
+  document.getElementById(group.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// Entrée active : la dernière rubrique dont le titre est passé sous le haut de la zone défilante.
+function onOutlineScroll() {
+  const container = outlineContentRef.value;
+  if (!container || outlineScrollTimer) return;
+  const top = container.getBoundingClientRect().top + 24;
+  let current: string | null = outlineGroups.value[0]?.id ?? null;
+  for (const group of outlineGroups.value) {
+    const title = document.getElementById(group.id);
+    if (title && title.getBoundingClientRect().top <= top) current = group.id;
+  }
+  activeOutlineId.value = current;
+}
 // État enregistré, référence de la détection de saisie non enregistrée (voir resetPristine, plus
 // bas) — déclaré ici, avant le watch immédiat sur props.modelValue qui le pose dès le montage.
 const pristineSnapshot = ref('');
@@ -1627,7 +1835,8 @@ function evaluateRequired(elem: LayoutElement, model: Record<string, any>): bool
   return false;
 }
 
-interface NotebookTabRef { notebookId: string; pageIndex: number; }
+// Conteneur à ouvrir pour montrer un champ : un onglet de notebook, ou un groupe repliable.
+type NotebookTabRef = { notebookId: string; pageIndex: number } | { foldId: string };
 
 // Parcourt TOUTES les pages de TOUS les notebooks (pas seulement l'onglet actif) puisqu'un champ
 // requis peut être caché sur un onglet non consulté par l'utilisateur — accumule le chemin des
@@ -1643,7 +1852,8 @@ function findFirstInvalidRequiredField(
         return { key: elem.key, label: elem.label || elem.key, path };
       }
     } else if (elem.type === 'group' && elem.children) {
-      const found = findFirstInvalidRequiredField(elem.children, model, path);
+      const groupPath = elem.foldId ? [...path, { foldId: elem.foldId }] : path;
+      const found = findFirstInvalidRequiredField(elem.children, model, groupPath);
       if (found) return found;
     } else if (elem.type === 'notebook' && elem.children) {
       for (let pageIndex = 0; pageIndex < elem.children.length; pageIndex++) {
@@ -1665,7 +1875,8 @@ function validateRequiredFields(): boolean {
   const invalid = findFirstInvalidRequiredField(layoutTree.value, localModel.value);
   if (!invalid) return true;
   for (const ref of invalid.path) {
-    notebookActiveIndex[ref.notebookId] = ref.pageIndex;
+    if ('foldId' in ref) foldOpen[ref.foldId] = true;
+    else notebookActiveIndex[ref.notebookId] = ref.pageIndex;
   }
   const message = $gettext('Le champ « %{label} » est obligatoire.', { label: invalid.label });
   // Erreur affichée sous le champ (aria-invalid + aria-describedby) et focus envoyé dessus
@@ -1683,6 +1894,142 @@ function groupDomId(elem: object): string {
   let id = groupIds.get(elem);
   if (!id) { id = `${formId}-g-${++groupCounter}`; groupIds.set(elem, id); }
   return id;
+}
+
+/**
+ * Titre d'un groupe. Un groupe titré dont le seul élément est un champ sans libellé
+ * (`overrideLabel: null`, typiquement une liste pleine largeur) fait de son titre le libellé du
+ * champ : l'aide « ? » du champ, qui n'a plus de libellé où s'afficher, passe à côté du titre — hors
+ * du <h3>, pour ne pas entrer dans le nom accessible du groupe. Même id que l'aide d'un champ
+ * libellé : l'aria-describedby du champ la retrouve.
+ */
+function groupTitle(elem: LayoutElement) {
+  const heading = h('h3', { class: 'group-title', id: groupDomId(elem) }, elem.string);
+  const only = elem.children?.length === 1 ? elem.children[0] : undefined;
+  if (!only || only.type !== 'field' || only.label !== null || !only.help || !only.key) return heading;
+  return h('div', { class: 'group-title-row' }, [
+    heading,
+    h(BaseTooltip, { htmlContent: renderMarkdown(only.help), id: `${fieldDomId(only.key)}-help`, label: elem.string || undefined }),
+  ]);
+}
+
+/** Évalue `invisibleExpr` d'un élément ; une expression en erreur laisse l'élément visible. */
+function isElementInvisible(elem: LayoutElement, model: Record<string, any>): boolean {
+  if (!elem.invisibleExpr) return false;
+  try {
+    return !!new Function('model', `return ${elem.invisibleExpr}`)(model);
+  } catch {
+    return false;
+  }
+}
+
+/** Au moins un champ visible sous ces éléments ? (un pli sans champ visible n'est pas rendu) */
+function hasVisibleField(elements: LayoutElement[], model: Record<string, any>): boolean {
+  return elements.some((e) => {
+    if (e.type === 'field') return !isElementInvisible(e, model);
+    return !!e.children && hasVisibleField(e.children, model);
+  });
+}
+
+/** Champ `field` de ces éléments, groupes traversés (pour le résumé d'un pli). */
+function findLayoutField(elements: LayoutElement[], key: string): LayoutElement | undefined {
+  for (const e of elements) {
+    if (e.type === 'field' && e.key === key) return e;
+    const found = e.children ? findLayoutField(e.children, key) : undefined;
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/** Valeur d'un nombre telle que son champ l'affiche : convertie par `unitFactor`, arrondie au centième. */
+function displayedNumber(field: FormField | undefined, value: any): any {
+  if (value === null || value === undefined || value === '') return value;
+  const factor = field?.unitFactor || 1;
+  return factor === 1 ? value : Math.round((Number(value) / factor) * 100) / 100;
+}
+
+/** Valeur d'un champ en texte, comme le formulaire l'affiche (unité, libellé d'option, Oui/Non). */
+function formatFieldValue(elem: LayoutElement | undefined, value: any): string {
+  const field = elem?.originalField;
+  if (value === null || value === undefined || value === '') return '—';
+  if (field?.type === 'boolean') return value ? $gettext('Oui') : $gettext('Non');
+  const option = field?.options?.find((o) => o.value === value);
+  if (option) return option.label;
+  if (field?.type === 'number') {
+    const shown = displayedNumber(field, value);
+    return field.unitLabel ? `${shown} ${field.unitLabel}` : String(shown);
+  }
+  return String(value);
+}
+
+/**
+ * Phrase d'un pli replié : chaque `{clé}` devient la valeur courante du champ, telle qu'il
+ * l'affiche. Une clé inconnue reste telle quelle, pour se voir au lieu de disparaître.
+ */
+function foldSummary(elem: LayoutElement, model: Record<string, any>): string {
+  return (elem.summary || '').replace(/\{(\w+)\}/g, (whole, key: string) => {
+    const field = findLayoutField(elem.children || [], key);
+    return field ? formatFieldValue(field, model[key]) : whole;
+  });
+}
+
+/**
+ * Groupe repliable : une ligne-bouton (titre, chevron, résumé quand il est replié), puis le corps.
+ * Le corps est toujours rendu, seulement masqué : un champ non rendu échapperait à fieldErrors et à
+ * la validation, et un champ invalide masqué doit pouvoir rouvrir son pli (onFormInvalid).
+ */
+function renderFoldableGroup(elem: LayoutElement, gridProps: any, gridCol: string, gridTemplate: string) {
+  if (!hasVisibleField(elem.children || [], gridProps.localModel)) return [];
+  const foldId = elem.foldId!;
+  const open = foldOpen[foldId] ?? !elem.folded;
+  const bodyId = `${formId}-${foldId}`;
+  const summary = !open && elem.summary ? foldSummary(elem, gridProps.localModel) : '';
+  return [
+    h('div', { class: ['form-fold', { 'is-open': open }], style: { gridColumn: gridCol } }, [
+      h('button', {
+        type: 'button',
+        class: 'form-fold-toggle',
+        'aria-expanded': open ? 'true' : 'false',
+        'aria-controls': bodyId,
+        onClick: () => { foldOpen[foldId] = !open; },
+      }, [
+        h(BaseIcon, { name: 'chevron-right', class: 'form-fold-chevron' }),
+        h('span', { class: 'form-fold-title' }, elem.string),
+        summary ? h('span', { class: 'form-fold-summary' }, `— ${summary}`) : null,
+      ]),
+      h('div', {
+        id: bodyId,
+        class: 'form-fold-body',
+        'data-fold-id': foldId,
+        style: { display: open ? 'grid' : 'none', gridTemplateColumns: gridTemplate },
+      }, [
+        h(FormLayoutGrid, {
+          elements: elem.children || [],
+          localModel: gridProps.localModel,
+          isEditableForm: gridProps.isEditableForm,
+          inline: gridProps.inline,
+          isNested: true,
+          isMultiEdit: gridProps.isMultiEdit,
+          initialModelValue: gridProps.initialModelValue,
+          highlightActive: gridProps.highlightActive || !!elem.highlightActive,
+        }),
+      ]),
+    ]),
+  ];
+}
+
+/**
+ * Validation native : un champ invalide caché dans un pli fermé fait échouer l'envoi sans aucun
+ * message (le navigateur ne peut pas lui donner le focus). L'événement `invalid`, capté sur le
+ * formulaire (il ne remonte pas), rouvre le pli ; le message du navigateur est réaffiché une fois
+ * le champ visible.
+ */
+function onFormInvalid(event: Event) {
+  const body = (event.target as HTMLElement | null)?.closest?.('[data-fold-id]') as HTMLElement | null;
+  const foldId = body?.dataset.foldId;
+  if (!foldId || foldOpen[foldId] === true) return;
+  foldOpen[foldId] = true;
+  nextTick(() => (event.target as HTMLInputElement).reportValidity?.());
 }
 
 /** Le formulaire porte-t-il au moins un champ obligatoire ? (légende de l'astérisque) */
@@ -1874,6 +2221,7 @@ function trackedSnapshot(model: Record<string, any>): string {
 
 function resetPristine() {
   pristineModel = JSON.parse(JSON.stringify(localModel.value || {}));
+  pristineValues.value = pristineModel;
   pristineSnapshot.value = trackedSnapshot(localModel.value);
 }
 
@@ -1899,7 +2247,10 @@ watch(localModel, (model) => {
     pristineModel[field.key] = JSON.parse(JSON.stringify(model[field.key]));
     upgraded = true;
   }
-  if (upgraded) pristineSnapshot.value = trackedSnapshot(pristineModel);
+  if (upgraded) {
+    pristineSnapshot.value = trackedSnapshot(pristineModel);
+    pristineValues.value = { ...pristineModel };
+  }
 }, { deep: true });
 
 const isDirty = computed(() => isEditableForm.value && trackedSnapshot(localModel.value) !== pristineSnapshot.value);
@@ -1910,6 +2261,12 @@ const saving = ref(false);
 // chose à enregistrer ou à abandonner ; dans la popin, ils restent toujours visibles (Annuler est
 // aussi le seul moyen de la fermer).
 const canDelete = computed(() => !!localModel.value?.id && !isMultiEdit.value && isDeletableForm.value);
+// Dupliquer : un enregistrement existant (ou une édition groupée), menu dans l'en-tête, parent
+// qui sait le faire, et pas exclu par l'écran (formConfig.duplicable: false).
+const canDuplicate = computed(() =>
+  !!props.duplicable && props.formConfig?.duplicable !== false && actionsInHeader.value
+  && (isMultiEdit.value ? !!props.selectedRecords?.length : !!localModel.value?.id)
+);
 const canDeleteSelection = computed(() => !!isMultiEdit.value && isDeletableForm.value && actionsInHeader.value);
 const showCancel = computed(() => !props.inline || isCreating.value || isDirty.value);
 const showSave = computed(() => isEditableForm.value && (!props.inline || isCreating.value || isDirty.value));
@@ -2254,6 +2611,147 @@ function handleDelete() {
   margin-bottom: 0;
 }
 
+/* Encart dans un champ html produit par le serveur (architecture.md, « Encart ») : un cadre titré
+   de lignes courtes, dont les avertissements. Classes partagées, pour que le serveur n'écrive ni
+   style ni icône dans son HTML. */
+.form-html-content .form-callout {
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-subtle);
+  border-radius: var(--radius-container);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.form-html-content .form-callout-title {
+  margin: 0 0 2px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+.form-html-content .form-callout p {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+.form-html-content .form-callout .is-warning {
+  color: var(--color-warning);
+}
+/* Ligne marquée `data-icon` (utils/htmlIcons.ts) : l'icône en retrait, alignée sur la première ligne
+   du texte ; elle prend la couleur de la ligne (avertissement en orange). */
+.form-html-content [data-icon] {
+  position: relative;
+  padding-left: 22px;
+}
+.form-html-content .form-html-icon {
+  position: absolute;
+  left: 0;
+  top: 0.2em;
+  --icon-size: 14px;
+  width: 14px;
+  height: 14px;
+}
+.form-html-content [data-icon]:not(.is-warning) .form-html-icon {
+  color: var(--color-text-muted);
+}
+.form-html-content .form-callout a {
+  color: var(--color-accent);
+}
+
+/* Groupe repliable (LayoutElement.foldable) : un filet au-dessus, la ligne-bouton, le corps. */
+.form-fold {
+  border-top: 1px solid var(--color-border);
+  padding-top: 10px;
+  min-width: 0;
+}
+.form-fold-toggle {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  color: var(--color-text-secondary);
+}
+.form-fold-toggle:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-control);
+}
+.form-fold-chevron {
+  align-self: center;
+  color: var(--color-text-muted);
+  transition: transform .15s ease;
+}
+.form-fold.is-open .form-fold-chevron {
+  transform: rotate(90deg);
+}
+.form-fold-title {
+  font-weight: 600;
+}
+.form-fold-summary {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+.form-fold-body {
+  gap: 10px;
+  align-items: center;
+  padding: 10px 0 0 24px;
+}
+
+/* Champ nombre avec unité (FormField.unitLabel) : l'unité dans le cadre, à droite de la valeur. */
+.form-input-unit-wrap {
+  position: relative;
+  display: block;
+  max-width: 180px;
+}
+.form-input-unit-wrap > .form-input {
+  width: 100%;
+  padding-right: 44px;
+}
+.form-input-unit {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  pointer-events: none;
+}
+
+/* Case en ligne (FormField.labelInline) : case, libellé, aide en clair dessous. */
+.form-check-inline {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.form-check-inline .base-checkbox {
+  margin-top: 2px;
+}
+.form-check-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.form-check-label {
+  color: var(--color-text);
+  cursor: pointer;
+}
+.form-check-help {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+.form-check-help p {
+  margin: 0;
+}
+
 .readonly-swatch {
   pointer-events: none;
   opacity: 0.6;
@@ -2286,6 +2784,60 @@ function handleDelete() {
   color: var(--color-text);
   font-size: var(--text-lg);
   font-weight: 700;
+}
+
+/* Sommaire des rubriques (formConfig.outline) : colonne fixe à gauche, la fiche défile à droite. */
+.form-outline-layout {
+  display: grid;
+  grid-template-columns: minmax(180px, 220px) 1fr;
+  gap: var(--spacing-lg);
+  min-height: 0;
+  flex: 1;
+}
+.form-outline {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-self: start;
+  position: sticky;
+  top: 0;
+  padding-right: var(--spacing-md);
+  border-right: 1px solid var(--color-border);
+}
+.form-outline-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: var(--target-min);
+  padding: 6px 10px;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-control);
+  color: var(--color-text-secondary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.form-outline-item:hover { background: var(--color-hover); color: var(--color-text); }
+.form-outline-item.is-active { background: var(--color-accent-subtle); color: var(--color-on-accent-subtle); font-weight: 600; }
+.form-outline-label { flex: 1; min-width: 0; }
+.form-outline-count {
+  flex-shrink: 0;
+  min-width: 18px;
+  padding: 0 6px;
+  border-radius: 99px;
+  background: var(--color-accent);
+  color: var(--color-text-on-accent);
+  font-size: var(--text-xs, 11px);
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
+.form-outline-content { min-width: 0; min-height: 0; overflow-y: auto; }
+@media (max-width: 639px) {
+  .form-outline-layout { grid-template-columns: 1fr; }
+  .form-outline { display: none; }
 }
 
 .generic-form-inline .form-body {
@@ -2344,6 +2896,18 @@ function handleDelete() {
   border-radius: var(--radius-container);
 }
 
+.group-title-row {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 2px;
+}
+
+.group-title-row > .group-title {
+  margin: 0;
+}
+
 .group-title {
   grid-column: 1 / -1;
   font-size: var(--text-md);
@@ -2397,6 +2961,14 @@ function handleDelete() {
   flex: 1 1 auto;
   min-height: 0;
   grid-template-rows: minmax(0, 1fr);
+}
+/* Un bandeau au-dessus des onglets (fiche Élève : prénom, nom, classe) garde sa hauteur : la place
+   libre va à la rangée des onglets, pas à la première. Un ou deux blocs pleine largeur avant. */
+.form-body > .fields-layout-container:has(> .form-notebook--panel-page:nth-child(2)) {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.form-body > .fields-layout-container:has(> .form-notebook--panel-page:nth-child(3)) {
+  grid-template-rows: auto auto minmax(0, 1fr);
 }
 .form-notebook--panel-page {
   align-self: stretch;

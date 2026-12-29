@@ -33,7 +33,7 @@ def _engine(params: dict) -> SolverEngine:
     def build_problem(db, school_id):
         return None
 
-    def run_solve(problem, policy, on_progress, on_started):
+    def run_solve(problem, policy, on_progress, on_started, on_metrics=None):
         handle = _Handle()
         on_started(handle)
         if script == "crash":

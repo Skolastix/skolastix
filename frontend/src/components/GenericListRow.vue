@@ -4,7 +4,7 @@
        GenericList.vue). aria-selected restitue la sélection, que la couleur seule ne dit pas. -->
   <tr
     class="body-tr"
-    :class="{ 'selected-row': ctx.isRowSelected(item.id) }"
+    :class="[{ 'selected-row': ctx.isRowSelected(item.id) }, ctx.rowDecorations(item)]"
     :tabindex="ctx.rowTabIndex(item.id)"
     :aria-selected="ctx.isRowSelected(item.id) ? 'true' : 'false'"
     @click="ctx.onRowClick(item, $event)"
@@ -77,8 +77,11 @@
           {{ item[col.key] }}
         </span>
 
-        <!-- Widget explicite (registre partagé avec GenericForm.vue, voir widgets/registry.ts)
-             — toujours prioritaire sur le rendu par type, comme côté formulaire. -->
+        <!-- Widget du champ (registre partagé avec GenericForm.vue, voir
+             widgets/registry.ts::resolveWidget) : le widget déclaré, sinon le défaut d'une
+             relation (many2one, many2many_tags, one2many_tags) — toujours prioritaire sur le
+             rendu par type, comme côté formulaire. cellWidgetProps ajoute ce qui est propre à
+             une cellule (rendu compact, enregistrement immédiat de la popin d'un one2many). -->
         <component
           v-else-if="ctx.getWidgetComponent(col.key)"
           :is="ctx.getWidgetComponent(col.key)"
@@ -88,7 +91,9 @@
           :disabled="ctx.isColumnReadOnly(col.key, ctx.rowSource(item))"
           :parentRecord="item"
           :ariaLabel="col.label"
+          v-bind="cellWidgetProps(col)"
           @update:modelValue="ctx.updateInline(item, col.key, $event)"
+          @commit="ctx.commitInline(item)"
         />
 
         <!-- Booléen (Switch / Checkbox en ligne) -->
@@ -113,6 +118,7 @@
           />
         </div>
 
+        <!-- Liste de choix à valeurs fixes (un many2one passe par le widget ci-dessus). -->
         <SearchableSelect
           :aria-label="col.label"
           v-else-if="ctx.getFieldDef(col.key)?.type === 'select'"
@@ -122,29 +128,11 @@
           :required="ctx.isColumnRequired(col.key)"
           :nullable="ctx.getFieldDef(col.key)?.nullable"
           :inline="true"
-          :relation="relationFor(col)"
           @update:model-value="ctx.updateInline(item, col.key, $event)"
           @commit="ctx.commitInline(item)"
         />
 
-        <!-- Relation 1-à-N "possédée" (ex: repartition_ids) : jamais un simple picker
-             multiselect (les enregistrements ciblés n'existent pas indépendamment du
-             parent) — tags + bouton crayon ouvrant une popin CRUD générique. Widget
-             partagé avec GenericForm.vue (widgets/OwnedRelationField.vue), voir
-             architecture.md. Persiste lui-même (liveSync) : passe par updateInline
-             uniquement pour que le brouillon local (voir rowSource) reste cohérent avec le
-             reste de la ligne, pas parce que ce champ a besoin d'être flushé au blur. -->
-        <OwnedRelationField
-          v-else-if="ctx.getFieldDef(col.key)?.resource && ctx.getFieldDef(col.key)?.parentField"
-          :modelValue="ctx.rowSource(item)[col.key]"
-          :field="ctx.getFieldDef(col.key)"
-          :widgetParams="{ listConfig: ctx.columnListConfig(col.key) }"
-          :disabled="ctx.isColumnReadOnly(col.key, ctx.rowSource(item))"
-          :parentRecord="item"
-          liveSync
-          @update:modelValue="ctx.updateInline(item, col.key, $event)"
-        />
-
+        <!-- Choix multiple parmi des valeurs fixes (un many2many passe par le widget). -->
         <SearchableMultiSelect
           :aria-label="col.label"
           v-else-if="ctx.getFieldDef(col.key)?.type === 'multiselect'"
@@ -154,7 +142,6 @@
           :disabled="ctx.isColumnReadOnly(col.key, ctx.rowSource(item))"
           :required="ctx.isColumnRequired(col.key)"
           :inline="true"
-          :relation="relationFor(col)"
           @update:model-value="ctx.updateInline(item, col.key, $event)"
           @commit="ctx.commitInline(item)"
         />
@@ -211,14 +198,44 @@
           :label="col.label"
         />
 
-        <!-- Champ binaire (n'importe quel fichier, avec ou sans widget="image") : jamais le
-             contenu du fichier dans une cellule de liste — juste un badge de présence, le
-             détail/l'édition se fait dans le formulaire (BinaryFileField/ImageField). -->
+        <!-- Photo (champ binaire, widget="image") : une vignette ronde, la photo ou les initiales
+             de la ligne (RecordAvatar.vue, comme le widget « image » d'une liste d'Odoo) ; elle
+             s'agrandit et se change dans la fiche. Nommée par la colonne et la ligne. -->
+        <span
+          v-else-if="ctx.getFieldDef(col.key)?.type === 'binary' && ctx.getFieldDef(col.key)?.widget === 'image'"
+          class="inline-photo"
+          role="img"
+          :aria-label="item[col.key]?.data_base64 ? $gettext('%{field} de « %{name} »', { field: col.label, name: ctx.rowLabel(item) }) : $gettext('Aucune photo')"
+        ><RecordAvatar :image="item[col.key]" :name="ctx.rowLabel(item)" :size="32" /></span>
+
+        <!-- Autre champ binaire (n'importe quel fichier) : jamais le contenu du fichier dans une
+             cellule de liste — juste un badge de présence, le détail/l'édition se fait dans le
+             formulaire (BinaryFileField). -->
         <span
           v-else-if="ctx.getFieldDef(col.key)?.type === 'binary'"
           class="inline-binary-badge"
           :title="item[col.key]?.filename || ''"
         ><template v-if="item[col.key]?.data_base64"><BaseIcon name="paperclip" /> {{ $gettext('Fichier') }}</template><template v-else>—</template></span>
+
+        <!-- Texte mis en forme (colonne RichText) : son texte brut sur une ligne, entier au survol ;
+             jamais modifié dans la liste — la mise en forme se fait dans la fiche. -->
+        <InlineTextArea
+          v-else-if="ctx.getFieldDef(col.key)?.type === 'richtext'"
+          :modelValue="richTextToPlain(ctx.rowSource(item)[col.key])"
+          disabled
+          :ariaLabel="col.label"
+        />
+
+        <!-- Texte long (colonne `Text`, champ multiline) : zone d'une ligne au repos, agrandie en
+             saisie (InlineTextArea.vue) — un input texte retirerait ses retours à la ligne. -->
+        <InlineTextArea
+          v-else-if="ctx.getFieldDef(col.key)?.multiline"
+          :modelValue="ctx.rowSource(item)[col.key]"
+          :disabled="ctx.isColumnReadOnly(col.key, ctx.rowSource(item))"
+          :required="ctx.isColumnRequired(col.key)"
+          :ariaLabel="col.label"
+          @change="ctx.updateInline(item, col.key, $event)"
+        />
 
         <!-- Texte standard (ex: nom, code) -->
         <input
@@ -247,8 +264,21 @@
           <BaseIcon v-if="action.icon" :name="action.icon" />
           <span>{{ action.label }}</span>
         </button>
+        <!-- Ligne pas encore enregistrée : on annule son ajout (flèche de retour), on ne la
+             supprime pas — elle n'existe que dans la page. Proposé même quand la suppression est
+             désactivée : seul celui qui peut ajouter voit une telle ligne. -->
         <button
-          v-if="!ctx.disableDelete()"
+          v-if="isDraft"
+          type="button"
+          class="btn-action btn-discard"
+          :title="$gettext('Annuler l\'ajout')"
+          :aria-label="$gettext('Annuler l\'ajout de cette ligne')"
+          @click.stop="ctx.onDeleteItem(item)"
+        >
+          <BaseIcon name="rotate-ccw" />
+        </button>
+        <button
+          v-else-if="!ctx.disableDelete()"
           type="button"
           class="btn-action btn-delete"
           :title="$gettext('Supprimer')"
@@ -282,21 +312,39 @@ import SearchableMultiSelect from './SearchableMultiSelect.vue';
 import BaseToggle from './BaseToggle.vue';
 import BaseCheckbox from './BaseCheckbox.vue';
 import JsonSummaryField from './JsonSummaryField.vue';
-import OwnedRelationField from './widgets/OwnedRelationField.vue';
+import RecordAvatar from './RecordAvatar.vue';
+import InlineTextArea from './InlineTextArea.vue';
+import { richTextToPlain } from '../utils/richText';
 import { GENERIC_LIST_ROW_CONTEXT } from './genericListRowContext';
+import { isDraftRecord } from '../utils/draftRecords';
 import { $gettext, $ngettext } from '../i18n';
 
 const props = defineProps<{ item: any }>();
 
 const ctx = inject(GENERIC_LIST_ROW_CONTEXT)!;
+const isDraft = computed(() => isDraftRecord(props.item));
 
-// Relation d'une colonne many2one / many2many (architecture.md § 31.E) : mêmes fonctions qu'en
-// fiche — « Rechercher plus… », création, ouverture de la fiche liée, valeurs hors liste. Une
-// colonne de valeurs fixes (sans ressource) garde le simple choix dans la liste.
-function relationFor(col: { key: string; label: string }) {
+// Ce qu'une cellule ajoute au contrat commun d'un widget du registre, selon le widget résolu :
+// - many2one (et many2one_avatar) / many2many_tags : rendu compact (`inline`), caractère obligatoire, et la relation
+//   (« Rechercher plus… », création, ouverture de la fiche liée — architecture.md § 31.E) titrée
+//   par le libellé de la colonne ;
+// - one2many_tags : la popin enregistre chaque changement aussitôt (`liveSync`, la ligne existe
+//   déjà), avec la configuration de colonnes déclarée par le panneau pour cette relation.
+function cellWidgetProps(col: { key: string; label: string }): Record<string, any> {
   const field = ctx.getFieldDef(col.key);
-  if (!field?.resource || field.parentField) return undefined;
-  return { resource: field.resource, params: field.widgetParams, label: col.label };
+  const name = ctx.getWidgetName(col.key);
+  if (name === 'many2one' || name === 'many2one_avatar' || name === 'many2many_tags' || name === 'many2many_tags_avatar') {
+    return {
+      inline: true,
+      required: ctx.isColumnRequired(col.key),
+      itemModeOptions: field?.itemModeOptions,
+      relation: field?.resource ? { resource: field.resource, params: field.widgetParams, label: col.label } : undefined,
+    };
+  }
+  if (name === 'one2many_tags') {
+    return { liveSync: true, widgetParams: { listConfig: ctx.columnListConfig(col.key) } };
+  }
+  return {};
 }
 
 // Vue arbre (voir ListConfig.treeBy) : null tant que ctx.isTreeMode() est faux, ou pour une ligne
@@ -305,6 +353,30 @@ const treeMeta = computed(() => (ctx.isTreeMode() ? ctx.treeMetaFor(props.item.i
 </script>
 
 <style scoped>
+/* Décorations de ligne (ListConfig.decorations, `decoration-*` d'Odoo) : couleur du texte, gras,
+   italique. Les champs d'une cellule en héritent ; la couleur ne porte jamais seule le sens
+   (la donnée qui la déclenche reste affichée dans sa colonne). */
+.body-tr.decoration-muted :deep(td),
+.body-tr.decoration-muted :deep(input),
+.body-tr.decoration-muted :deep(.disabled-text) { color: var(--color-text-muted); }
+.body-tr.decoration-danger :deep(td),
+.body-tr.decoration-danger :deep(.disabled-text) { color: var(--color-danger); }
+.body-tr.decoration-warning :deep(td),
+.body-tr.decoration-warning :deep(.disabled-text) { color: var(--color-warning); }
+.body-tr.decoration-success :deep(td),
+.body-tr.decoration-success :deep(.disabled-text) { color: var(--color-success); }
+.body-tr.decoration-info :deep(td),
+.body-tr.decoration-info :deep(.disabled-text) { color: var(--color-info); }
+.body-tr.decoration-bf :deep(td) { font-weight: 600; }
+.body-tr.decoration-it :deep(td) { font-style: italic; }
+
+/* Vignette d'une photo (widget « image ») dans une cellule : centrée verticalement dans la ligne. */
+.inline-photo {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+}
+
 /* Repris tel quel de GenericList.vue (voir ses commentaires "déplacée dans GenericListRow.vue") —
    ce composant rendait auparavant ces éléments directement dans GenericList.vue ; un style scoped
    Vue ne s'applique qu'aux éléments du template du composant qui le déclare, jamais à ceux rendus
@@ -451,6 +523,11 @@ const treeMeta = computed(() => (ctx.isTreeMode() ? ctx.treeMetaFor(props.item.i
 .btn-delete:hover {
   background-color: var(--color-danger-bg);
   color: var(--color-danger);
+}
+
+.btn-discard:hover {
+  background-color: var(--color-hover);
+  color: var(--color-text);
 }
 
 .body-td.column-frozen {

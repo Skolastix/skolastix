@@ -10,6 +10,18 @@ caractère obligatoire ou non modifiable, place dans la liste) et ajoute ses con
 Ce qui est publié à l'écran — liste des clés et libellés, champs obligatoires et en lecture seule —
 est calculé à partir des déclarations, dans leur ordre.
 
+Type de saisie (`declare_setting(..., value_type=..., options=...)`) : « text » par défaut, « boolean »
+(valeur `true` / `false`), « number » (entier positif, bornes `min` / `max` et unité `unit`
+facultatives), « select » (une des `options`, liste de `{value, label}`), « time » (heure, stockée en
+minutes après minuit) ou « json » (texte JSON, toujours en lecture seule à l'écran). Contrôlé à
+l'écriture : chaque module déclare entièrement ses paramètres, l'interface n'en tient aucune liste.
+
+Page de réglages (`SystemSettingsForm`, ressource `system_settings_form`, architecture.md § 28.I) :
+un enregistrement unique dont chaque paramètre déclaré est un champ, rangé dans sa rubrique
+(`declare_setting_section`, `section=`), avec son aide (`help`) et sa valeur par défaut (`default`,
+lue quand la ligne manque). L'écran « Paramètres › Réglages » est ce formulaire ; la table reste la
+mémoire des valeurs.
+
 Paramètre **secret** (`declare_setting(..., secret=True)`, ex. une clé d'API) : sa valeur ne quitte
 jamais le serveur. L'API la renvoie masquée (`mask_secret_value`), refuse de la retrouver par un
 filtre, et le code serveur la lit en clair avec `get_system_setting_value`. Voir architecture.md
@@ -22,7 +34,7 @@ from typing import Any, Optional
 from sqlalchemy import select, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from backend.app.core.models.base import Base, constrains
+from backend.app.core.models.base import Base, TransientModel, constrains
 from backend.app.core.i18n import _, N_
 
 
@@ -34,29 +46,77 @@ class SettingDeclaration:
     required: bool = False
     read_only: bool = False
     secret: bool = False
+    value_type: str = "text"
+    options: Optional[list] = None
+    section: Optional[str] = None
+    help: Optional[str] = None
+    default: Optional[str] = None
+    unit: Optional[str] = None
+    min: Optional[int] = None
+    max: Optional[int] = None
+    placeholder: Optional[str] = None
 
 
+@dataclass
+class SettingSection:
+    id: str
+    label: str
+    sequence: int
+    module: str
+
+
+VALUE_TYPES = ("text", "boolean", "number", "select", "time", "json")
 _DECLARATIONS: dict[str, SettingDeclaration] = {}
 _PLACES: dict[str, Any] = {}
+_SECTIONS: dict[str, SettingSection] = {}
+
+
+def _caller_module() -> str:
+    import inspect
+
+    return inspect.stack()[2].frame.f_globals.get("__name__", "?")
+
+
+def declare_setting_section(section_id: str, label: str, *, sequence: int) -> str:
+    """
+    Déclare une rubrique de la page de réglages : un groupe titré, rangé par `sequence` croissante
+    (les rubriques des modules s'intercalent sans se connaître). Retourne son identifiant.
+    """
+    module = _caller_module()
+    if section_id in _SECTIONS and _SECTIONS[section_id].module != module:
+        raise ValueError(f"Rubrique de réglages « {section_id} » déjà déclarée par {_SECTIONS[section_id].module}.")
+    _SECTIONS[section_id] = SettingSection(section_id, label, sequence, module)
+    _refresh_settings_form()
+    return section_id
 
 
 def declare_setting(key: str, label: str, *, required: bool = False, read_only: bool = False, secret: bool = False,
-                    after: Any = None) -> str:
+                    after: Any = None, value_type: str = "text", options: Optional[list] = None,
+                    section: Optional[str] = None, help: Optional[str] = None, default: Optional[str] = None,
+                    unit: Optional[str] = None, min: Optional[int] = None, max: Optional[int] = None,
+                    placeholder: Optional[str] = None) -> str:
     """
     Déclare une clé de paramètre système. `after` : clé après laquelle la placer dans la liste (ou
     liste d'ancres de repli, voir core/modules/extension.py::ordered_names) — par défaut en fin.
     `secret` : valeur jamais renvoyée en clair par l'API (voir la docstring du fichier).
+    `value_type` / `options` / `unit` / `min` / `max` : type de saisie (voir la docstring du fichier).
+    `section` : rubrique de la page de réglages (`declare_setting_section`) ; `help` : aide affichée
+    à côté du libellé ; `default` : valeur (texte stocké) lue quand la ligne manque.
     Retourne la clé, pour en faire une constante du module.
     """
-    import inspect
+    if value_type not in VALUE_TYPES:
+        raise ValueError(f"Type de paramètre système inconnu : {value_type!r}.")
+    if (value_type == "select") != bool(options):
+        raise ValueError(f"Paramètre système {key} : des options pour une liste déroulante, et seulement pour elle.")
 
-    frame = inspect.stack()[1]
-    module = frame.frame.f_globals.get("__name__", "?")
+    module = _caller_module()
     if key in _DECLARATIONS and _DECLARATIONS[key].module != module:
         raise ValueError(_("Paramètre système « {key} » déjà déclaré par {module}.", key=key, module=_DECLARATIONS[key].module))
-    _DECLARATIONS[key] = SettingDeclaration(key, label, module, required, read_only, secret)
+    _DECLARATIONS[key] = SettingDeclaration(key, label, module, required, read_only, secret, value_type, options,
+                                            section, help, default, unit, min, max, placeholder)
     if after is not None:
         _PLACES[key] = after
+    _refresh_settings_form()
     return key
 
 
@@ -108,6 +168,8 @@ def _keys_expression(attribute: str) -> str:
 
 class SystemSetting(Base):
     __tablename__ = "system_settings"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : une seule ligne par clé.
+    __copyable__ = False
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     # Simple texte en base (la liste des clés appartient aux modules) ; même longueur qu'avant, et
@@ -119,7 +181,7 @@ class SystemSetting(Base):
         "python_type": setting_key_enum,
     })
     value: Mapped[str] = mapped_column(Text, nullable=False, info={
-        "label": N_("Valeur"), "placeholder": N_("ex: 30"), "widget": "system_setting_value",
+        "label": N_("Valeur"), "placeholder": N_("ex: 30"),
         # Requis uniquement pour les paramètres qui doivent toujours porter une valeur exploitable
         # (voir architecture.md §15.F.bis) — un seul champ `value` partagé par toutes les clés, donc
         # une expression PAR LIGNE plutôt qu'un `required` statique qui s'appliquerait à toutes.
@@ -129,10 +191,21 @@ class SystemSetting(Base):
         # d'interface (readOnlyExpr, comme toute colonne — voir architecture.md §15.E) ; l'API
         # générique reste fonctionnelle pour l'admin et les scripts.
         "readOnlyExpr": lambda: _keys_expression("read_only"),
-        # Clés secrètes : le widget (SystemSettingValueField.vue) propose une saisie masquée, sans
-        # jamais recevoir la valeur (voir _api_masked_values).
-        "widgetParams": lambda: {"secretKeys": secret_setting_keys()},
+        # La saisie se fait dans la page de réglages (SystemSettingsForm, plus bas), où chaque
+        # paramètre est un champ typé ; les secrets n'y quittent jamais le serveur.
     })
+
+    @property
+    def display_name(self) -> str:
+        """Nom calculé (architecture.md § 15.AN) : le libellé déclaré du paramètre (« Pas horaire
+        standard… »), traduit ; à défaut, sa clé."""
+        from backend.app.core.i18n import translate_detail
+        declaration = _DECLARATIONS.get(self.key)
+        if declaration is None:
+            return self.key or str(self.id or "")
+        section = _SECTIONS.get(declaration.section) if declaration.section else None
+        label = translate_detail(declaration.label)
+        return f"{translate_detail(section.label)} : {label}" if section else label
 
     @constrains("key")
     def _check_key_is_declared(self, db):
@@ -172,7 +245,38 @@ class SystemSetting(Base):
 
     @classmethod
     def _validate_value_for_key(cls, db, key, value, bypass_grid_checks: bool = False, **kwargs):
-        """Contrôle d'une valeur selon sa clé — point d'extension des modules (voir la docstring du fichier)."""
+        """
+        Contrôle d'une valeur selon sa clé — point d'extension des modules (voir la docstring du
+        fichier). Ici, le contrôle du type déclaré ; une valeur vide reste permise (le caractère
+        obligatoire est l'affaire de `required`).
+        """
+        key = key.value if hasattr(key, "value") else key
+        declaration = _DECLARATIONS.get(key)
+        if declaration is None or value is None or str(value) == "":
+            return
+        text_value = str(value)
+        if declaration.value_type == "boolean" and text_value not in ("true", "false"):
+            raise ValueError(_("Le paramètre « {key} » attend « true » ou « false ».", key=key))
+        if declaration.value_type in ("number", "time") and not text_value.isdigit():
+            raise ValueError(_("Le paramètre « {key} » attend un nombre entier positif.", key=key))
+        # Hors bornes accepté pendant l'assistant « Grille horaire », qui traverse des états
+        # intermédiaires (bypass_grid_checks, voir timetable_base/models/system_settings.py).
+        if declaration.value_type == "time" and not bypass_grid_checks and int(text_value) >= 24 * 60:
+            raise ValueError(_("Le paramètre « {key} » attend une heure de la journée.", key=key))
+        if declaration.value_type == "number":
+            if declaration.min is not None and int(text_value) < declaration.min:
+                raise ValueError(_("Le paramètre « {key} » vaut au moins {value}.", key=key, value=declaration.min))
+            if declaration.max is not None and int(text_value) > declaration.max:
+                raise ValueError(_("Le paramètre « {key} » vaut au plus {value}.", key=key, value=declaration.max))
+        if declaration.value_type == "json":
+            import json
+            try:
+                json.loads(text_value)
+            except ValueError:
+                raise ValueError(_("Le paramètre « {key} » attend un texte JSON.", key=key)) from None
+        if declaration.value_type == "select" and text_value not in [str(option["value"]) for option in declaration.options]:
+            allowed = ", ".join(str(option["value"]) for option in declaration.options)
+            raise ValueError(_("Valeur invalide pour le paramètre « {key} » : valeurs permises {values}.", key=key, values=allowed))
 
     @classmethod
     def create(cls, db, vals: dict, bypass_grid_checks: bool = False, **kwargs):
@@ -188,3 +292,190 @@ class SystemSetting(Base):
         if 'value' in vals and str(vals['value']) != str(self.value):
             self._validate_value_for_key(db, self.key, vals['value'], bypass_grid_checks=bypass_grid_checks)
         return super().update(db, vals)
+
+
+# --------------------------------------------------------------------------------------------
+# Page de réglages : un enregistrement unique, un champ par paramètre déclaré
+# --------------------------------------------------------------------------------------------
+
+SETTINGS_FORM_ID = 1
+
+
+def form_settings() -> list[SettingDeclaration]:
+    """Paramètres dans l'ordre de la page : rubriques par `sequence`, puis ordre des déclarations ;
+    un paramètre sans rubrique vient en dernier."""
+    declarations = declared_settings()
+    position = {declaration.key: index for index, declaration in enumerate(declarations)}
+
+    def sort_key(declaration: SettingDeclaration):
+        section = _SECTIONS.get(declaration.section) if declaration.section else None
+        return (section.sequence if section else 10 ** 6, section.id if section else "", position[declaration.key])
+
+    return sorted(declarations, key=sort_key)
+
+
+def _field_info(declaration: SettingDeclaration) -> dict:
+    """Description publiée d'un paramètre comme champ de la page de réglages (schéma de l'API)."""
+    info: dict = {"label": declaration.label}
+    section = _SECTIONS.get(declaration.section) if declaration.section else None
+    if section:
+        info["formGroup"] = section.label
+    if declaration.help:
+        info["help"] = declaration.help
+    if declaration.placeholder:
+        info["placeholder"] = declaration.placeholder
+    if declaration.required:
+        info["required_field"] = True
+    if declaration.read_only or declaration.value_type == "json":
+        info["readOnly"] = True
+    if declaration.secret:
+        info["type"] = "text"
+        info["widget"] = "secret"
+    elif declaration.value_type == "time":
+        info["type"] = "number"
+        info["widget"] = "clock_time"
+    elif declaration.value_type == "select":
+        info["type"] = "select"
+        info["options"] = declaration.options
+    else:
+        info["type"] = declaration.value_type
+    if declaration.value_type == "json" and declaration.unit:
+        info["unitLabel"] = declaration.unit
+    if declaration.value_type == "number":
+        for name in ("min", "max"):
+            if getattr(declaration, name) is not None:
+                info[name] = getattr(declaration, name)
+        if declaration.unit:
+            info["unitLabel"] = declaration.unit
+    return info
+
+
+def _refresh_settings_form() -> None:
+    """Recalcule les champs de la page de réglages après chaque déclaration (les modules déclarent
+    leurs paramètres à l'import, avant que le schéma de l'API ne soit construit)."""
+    form = globals().get("SystemSettingsForm")
+    if form is None:
+        return
+    from backend.app.core.modules.activation import class_module_name
+    from backend.app.core.modules.extension import _FIELD_OWNERS
+
+    declarations = form_settings()
+    form._fields[:] = ["id", "display_name"] + [declaration.key for declaration in declarations]
+    form._field_info.clear()
+    form._field_info.update({declaration.key: _field_info(declaration) for declaration in declarations})
+    # Un paramètre déclaré par un module désactivé dans une base n'y est ni publié ni écrit
+    # (activation.py::filter_openapi, strip_inactive_fields), comme un champ ajouté par ce module.
+    owners = _FIELD_OWNERS.setdefault(form, {})
+    owners.clear()
+    for declaration in declarations:
+        module = class_module_name(declaration.module)
+        if module != "core":
+            owners[declaration.key] = module
+
+
+def _to_field_value(declaration: SettingDeclaration, stored: Optional[str]):
+    """Texte stocké → valeur du champ (booléen, entier, objet JSON)."""
+    if stored is None or stored == "":
+        return None if declaration.value_type != "boolean" else False
+    if declaration.value_type == "boolean":
+        return stored == "true"
+    if declaration.value_type in ("number", "time"):
+        return int(stored) if stored.isdigit() else stored
+    if declaration.value_type == "json":
+        import json
+        try:
+            return json.loads(stored)
+        except ValueError:
+            return stored
+    return stored
+
+
+def _to_stored_value(declaration: SettingDeclaration, value) -> str:
+    """Valeur du champ → texte stocké."""
+    if value is None:
+        return ""
+    if declaration.value_type == "boolean":
+        return "true" if value in (True, "true") else "false"
+    if declaration.value_type == "json" and not isinstance(value, str):
+        import json
+        return json.dumps(value)
+    return str(value)
+
+
+class SystemSettingsForm(TransientModel):
+    """
+    Page de réglages (architecture.md § 28.I) : un seul enregistrement (`id` 1) dont chaque
+    paramètre déclaré est un champ — libellé, aide, type, rubrique viennent de `declare_setting`.
+    Lire donne les valeurs de la table (ou la valeur par défaut déclarée) ; écrire met à jour, dans
+    la transaction de la requête, chaque paramètre modifié par `SystemSetting.update` (contrôles des
+    modules compris) : une erreur annule tout.
+    """
+    __tablename__ = "system_settings_form"
+    _fields: list = []
+    _field_info: dict = {}
+
+    def __init__(self, values: dict):
+        self.id = SETTINGS_FORM_ID
+        self._values = values
+        for key, value in values.items():
+            setattr(self, key, value)
+
+    @property
+    def display_name(self) -> str:
+        return _("Réglages")
+
+    @classmethod
+    def _load(cls, db) -> "SystemSettingsForm":
+        from backend.app.core.system_mode import sudo
+
+        # Mode système délibéré et étroit : la page de réglages n'est qu'une vue de la table
+        # system_settings. Le droit de lecture vérifié est celui de system_settings_form ; on lit
+        # ici les seules paires clé-valeur, et les secrets sortent masqués (_api_masked_values).
+        # Chaque écriture repasse par SystemSetting.update, avec les droits de system_settings.
+        with sudo(db) as sdb:
+            stored = dict(sdb.execute(select(SystemSetting.key, SystemSetting.value)).all())
+        values = {}
+        for declaration in form_settings():
+            raw = stored.get(declaration.key, declaration.default)
+            values[declaration.key] = _to_field_value(declaration, raw)
+        return cls(values)
+
+    @classmethod
+    def read(cls, db, domain: dict = None, limit: int = None, offset: int = None):
+        wanted = (domain or {}).get("id")
+        if wanted is not None and int(wanted) != SETTINGS_FORM_ID:
+            return []
+        return [cls._load(db)]
+
+    def _api_masked_values(self) -> dict:
+        """Secrets : leur masque, jamais leur valeur (même convention que SystemSetting)."""
+        return {key: mask_secret_value(self._values.get(key)) for key in secret_setting_keys() if key in self._values}
+
+    def update(self, db, vals: dict):
+        from backend.app.core.i18n import translate_detail
+
+        rows = {row.key: row for row in db.query(SystemSetting).filter(SystemSetting.key.in_(list(vals))).all()} if vals else {}
+        for declaration in form_settings():
+            if declaration.key not in vals:
+                continue
+            if declaration.read_only or declaration.value_type == "json":
+                continue
+            stored = _to_stored_value(declaration, vals[declaration.key])
+            row = rows.get(declaration.key)
+            current = row.value if row is not None else (declaration.default or "")
+            if stored == current:
+                continue
+            if declaration.required and stored == "":
+                raise ValueError(_("« {label} » est obligatoire.", label=translate_detail(declaration.label)))
+            try:
+                if row is None:
+                    SystemSetting.create(db, {"key": declaration.key, "value": stored})
+                else:
+                    row.update(db, {"value": stored})
+            except ValueError as error:
+                # Les contrôles nomment le paramètre par sa clé technique : à l'écran, son libellé.
+                raise ValueError(str(error).replace(declaration.key, translate_detail(declaration.label))) from error
+        return type(self)._load(db)
+
+
+_refresh_settings_form()

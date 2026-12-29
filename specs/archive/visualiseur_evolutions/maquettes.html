@@ -1,0 +1,1324 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Maquettes — évolutions du visualiseur d'emploi du temps</title>
+<!--
+  Maquettes des 9 évolutions demandées le 2026-12-27 pour le visualiseur
+  (/timetable_root/timetable_viewer) — voir specs/archive/proposition_visualiseur_evolutions.md.
+  Gabarit repris de specs/archive/visualiseur_ergonomie/maquettes.html (lui-même repris de l'audit
+  de design), intégré dans la page : elle s'ouvre seule. « Avant » reprend l'écran livré ; « après »
+  est une proposition, non décidée. Le texte des notes et du document prime sur le dessin.
+  Capture : node specs/archive/visualiseur_evolutions/capture.mjs
+-->
+<style>
+/* --- Gabarit commun, repris de specs/archive/audit_design_rgaa/maquettes-commun.css et intégré
+   ici pour que la page s'ouvre seule (aperçu de l'application, pièce jointe). --- */
+@font-face {
+  font-family: 'InterLocal';
+  src: url('../../site/node_modules/vitepress/dist/client/theme-default/fonts/inter-roman-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: block;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #E9EAEC; padding: 24px; font-family: 'InterLocal', 'Inter', system-ui, sans-serif; color: #18181B; }
+
+/* ---------- Cadre ---------- */
+.cmp { background: #fff; border-radius: 12px; padding: 20px 22px 22px; margin-bottom: 32px; width: 1210px; }
+.fig-title { font: 600 17px/1.3 'InterLocal', 'Inter', system-ui, sans-serif; margin-bottom: 4px; }
+.fig-sub { font: 400 13px/1.45 'InterLocal', 'Inter', system-ui, sans-serif; color: #52525B; margin-bottom: 16px; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+.col-label { font: 600 12px/1 'InterLocal', 'Inter', system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+.col-label .dot { width: 8px; height: 8px; border-radius: 50%; }
+.col-label.b { color: #9F1239; } .col-label.b .dot { background: #E11D48; }
+.col-label.a { color: #0F766E; } .col-label.a .dot { background: #0F766E; }
+.panel { border: 1px solid #D4D4D8; border-radius: 8px; overflow: hidden; position: relative; }
+.notes { margin-top: 10px; font: 400 12.5px/1.5 'InterLocal', 'Inter', system-ui, sans-serif; color: #3F3F46; padding-left: 18px; }
+.notes li { margin-bottom: 2px; }
+.notes b { font-weight: 600; }
+.notes code, .sr code, .fig-sub code { font: 11.5px ui-monospace, 'DejaVu Sans Mono', monospace; background: #F4F4F5; padding: 0 3px; border-radius: 3px; }
+.ic { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; vertical-align: middle; }
+.ic.s14 { width: 14px; height: 14px; } .ic.s18 { width: 18px; height: 18px; } .ic.s12 { width: 12px; height: 12px; }
+
+/* ---------- Interface (charte actuelle) ---------- */
+.app {
+  --accent: #0F766E; --accent-hover: #115E59; --sub: #E3F1EF; --onsub: #115E59; --accent-border: #A7D8D1;
+  --border: #E4E4E7; --strong: #D4D4D8; --ctrl: #8A8A93; --muted: #68686F; --text: #18181B; --text2: #3F3F46;
+  --bgm: #F4F4F5; --bgs: #FAFAFA; --danger: #B91C1C; --danger-bg: #FEF2F2; --danger-border: #FECACA;
+  --success: #15803D; --success-bg: #F0FDF4; --warning: #B45309; --warning-bg: #FFFBEB;
+  font: 13px/1.4 'InterLocal', 'Inter', system-ui, sans-serif; color: var(--text); background: #fff; padding: 14px;
+  position: relative;
+}
+.app.flush { padding: 0; }
+.stack { display: flex; flex-direction: column; gap: 10px; }
+.row { display: flex; align-items: center; gap: 8px; }
+.row.wrap { flex-wrap: wrap; }
+.spacer { flex: 1; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.h { font-weight: 600; font-size: 13.5px; }
+.lab { font-weight: 500; color: var(--text2); font-size: 12.5px; white-space: nowrap; }
+.req { color: var(--danger); margin-left: 2px; }
+.grid2 { display: grid; grid-template-columns: auto 1fr; gap: 8px 10px; align-items: center; }
+.grid4 { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 8px 10px; align-items: center; }
+.fld { min-height: 34px; border: 1px solid var(--ctrl); border-radius: 4px; background: #fff; display: flex; align-items: center; gap: 6px; padding: 0 10px; white-space: nowrap; min-width: 0; }
+.fld .ph { color: var(--muted); }
+.fld .end { margin-left: auto; display: flex; align-items: center; gap: 2px; color: var(--text2); }
+.fld.err { border-color: var(--danger); }
+.fld.ro { background: var(--bgm); border-color: var(--border); }
+.fld.ghost { border-color: transparent; background: transparent; }
+.focus { outline: 2px solid var(--accent) !important; outline-offset: 2px; }
+.badfocus { outline: 2px dashed #E11D48 !important; outline-offset: 2px; }
+.btn { display: inline-flex; align-items: center; gap: 6px; font: 600 12.5px/1.2 'InterLocal', 'Inter', system-ui, sans-serif; padding: 7px 12px; border-radius: 4px; border: 1px solid var(--strong); background: #fff; color: var(--text); white-space: nowrap; }
+.btn.p { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.d { color: var(--danger); border-color: var(--danger-border); }
+.btn.sm { padding: 4px 8px; font-size: 12px; }
+.btn.ghost { border-color: transparent; background: transparent; }
+.ibtn { width: 28px; height: 28px; display: inline-grid; place-items: center; border-radius: 4px; border: 1px solid var(--strong); background: #fff; color: var(--text2); }
+.ibtn.ghost { border-color: transparent; }
+.ibtn.t24 { width: 24px; height: 24px; }
+.link { color: var(--accent); font-weight: 600; }
+.tag { display: inline-flex; align-items: center; gap: 2px; height: 26px; padding: 0 2px 0 10px; border-radius: 9999px; background: var(--bgm); border: 1px solid var(--border); font-size: 13px; white-space: nowrap; }
+.tag .x { width: 24px; height: 24px; display: inline-grid; place-items: center; border-radius: 50%; color: var(--text2); }
+.tag.plain { padding-right: 10px; }
+.dotc { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 4px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 9999px; font-size: 12px; font-weight: 500; background: var(--bgm); color: var(--text2); }
+.menu { border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 12px 24px -6px rgba(9,9,11,.14), 0 4px 8px -4px rgba(9,9,11,.08); background: #fff; padding: 4px; }
+.mi { padding: 6px 10px; border-radius: 4px; display: flex; align-items: center; gap: 8px; font-size: 13px; white-space: nowrap; }
+.mi.hl { background: var(--bgm); }
+.mi.sel { background: var(--sub); color: var(--onsub); font-weight: 600; }
+.mi.act { color: var(--accent); font-weight: 600; }
+.mi.dng { color: var(--danger); }
+.mi .hint { margin-left: auto; color: var(--muted); font-size: 12px; }
+.sep { border-top: 1px solid var(--border); margin: 4px 0; }
+.sect-h { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; padding: 6px 10px 2px; }
+mark { background: transparent; color: inherit; font-weight: 700; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 2px; }
+
+/* Onglets */
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); }
+.tab { padding: 8px 10px; font-weight: 500; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; font-size: 13px; }
+.tab.on { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
+
+/* Tableau de liste */
+.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tbl th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); padding: 7px 10px; border-bottom: 1px solid var(--border); background: var(--bgs); white-space: nowrap; }
+.tbl td { padding: 6px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.tbl tr.sel td { background: var(--sub); }
+.tbl .cb { width: 14px; height: 14px; border: 1.5px solid var(--ctrl); border-radius: 3px; display: inline-grid; place-items: center; background: #fff; vertical-align: middle; }
+.tbl .cb.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.tbl .cb .ic { width: 10px; height: 10px; stroke-width: 3; }
+.tbl tr.frow { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* Notifications, modales */
+.toast { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--border); border-left: 4px solid var(--danger); border-radius: 8px; background: #fff; box-shadow: 0 12px 24px -6px rgba(9,9,11,.14); padding: 10px 10px 10px 12px; width: 300px; }
+.toast .t { font-weight: 600; font-size: 13px; }
+.toast .d { font-size: 12.5px; color: var(--text2); }
+.veil { position: absolute; inset: 0; background: rgba(9,9,11,.45); }
+.dialog { position: relative; background: #fff; border-radius: 8px; box-shadow: 0 12px 24px -6px rgba(9,9,11,.25); width: 300px; }
+.dialog .dh { display: flex; align-items: center; justify-content: space-between; padding: 10px 10px 10px 16px; border-bottom: 1px solid var(--border); font-weight: 600; font-size: 14px; }
+.dialog .db { padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
+.dialog .df { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--border); background: var(--bgs); border-radius: 0 0 8px 8px; }
+.behind { opacity: .55; }
+
+/* ---------- Repères d'explication ---------- */
+.sr { display: flex; gap: 8px; align-items: flex-start; font: 12px/1.45 'InterLocal', 'Inter', system-ui, sans-serif; border-radius: 6px; padding: 7px 10px; }
+.sr .ic { margin-top: 1px; }
+.sr.bad { background: #FFF1F2; color: #9F1239; border: 1px solid #FECDD3; }
+.sr.good { background: #F0FDFA; color: #115E59; border: 1px solid #99F6E4; }
+.sr b { font-weight: 600; }
+.kbd { display: inline-block; font: 600 10.5px/1 ui-monospace, 'DejaVu Sans Mono', monospace; padding: 3px 5px; border: 1px solid #D4D4D8; border-bottom-width: 2px; border-radius: 4px; background: #fff; color: #3F3F46; vertical-align: 1px; }
+.ko, .ok { display: inline-flex; align-items: center; gap: 4px; font: 600 11px/1.2 'InterLocal', 'Inter', system-ui, sans-serif; border-radius: 4px; padding: 3px 6px; white-space: nowrap; }
+.ko { color: #9F1239; background: #FFF1F2; }
+.ok { color: #115E59; background: #F0FDFA; }
+.num { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; font: 700 10px/1 'InterLocal', 'Inter', system-ui, sans-serif; color: #fff; background: #18181B; flex: none; }
+.pin { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; font: 700 10.5px/1 'InterLocal', 'Inter', system-ui, sans-serif; color: #fff; background: #E11D48; flex: none; }
+.a .pin, .after-wrap .pin { background: #0F766E; }
+.pinned { position: relative; }
+.pinned > .pin { position: absolute; top: -8px; right: -8px; z-index: 3; }
+.code { font: 11.5px/1.5 ui-monospace, 'DejaVu Sans Mono', monospace; background: #FAFAFA; border: 1px solid #E4E4E7; border-radius: 6px; padding: 8px 10px; color: #27272A; white-space: pre; }
+.code .k { color: #0F766E; font-weight: 600; } .code .x { color: #BE123C; font-weight: 600; } .code .c { color: #71717A; }
+.hatch { background: repeating-linear-gradient(45deg, #FFF1F2 0 6px, #fff 6px 12px); }
+
+/* --- Propre à ces maquettes --- */
+.cols.one { grid-template-columns: 1fr; gap: 18px; }
+.cols.three { grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+.app.tint { background: #F3F5F4; }
+
+/* Barre de filtres */
+.fb { background: #fff; border: 1px solid var(--border); padding: 9px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; font-size: 12.5px; }
+.fb .it { display: flex; align-items: center; gap: 6px; }
+.fb .it > .l { font-weight: 600; color: var(--text2); white-space: nowrap; }
+.sel { height: 28px; border: 1px solid var(--ctrl); border-radius: 4px; background: #fff; display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px; min-width: 84px; white-space: nowrap; font-size: 12.5px; }
+.sel.w { min-width: 150px; }
+.sel .ic { width: 13px; height: 13px; color: var(--text2); }
+.tg { width: 32px; height: 18px; border-radius: 9px; background: #fff; border: 1.5px solid var(--ctrl); position: relative; flex: none; }
+.tg::after { content: ''; position: absolute; top: 2px; left: 2px; width: 11px; height: 11px; border-radius: 50%; background: var(--ctrl); }
+.tg.on { background: var(--accent); border-color: var(--accent); }
+.tg.on::after { left: 16px; background: #fff; }
+.tgl { color: var(--muted); font-size: 12px; } .tgl.b { color: var(--text); font-weight: 600; }
+.score { font-weight: 500; font-size: 13px; }
+.gear { position: relative; width: 30px; height: 30px; display: inline-grid; place-items: center; border-radius: 4px; border: 1px solid var(--strong); background: #fff; color: var(--text2); }
+.gear.on { background: var(--sub); border-color: var(--accent-border); color: var(--onsub); }
+.gear .bdg { position: absolute; top: -4px; right: -4px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); border: 2px solid #fff; }
+.fchip { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 3px 0 9px; border-radius: 9999px; background: var(--sub); color: var(--onsub); font-weight: 600; font-size: 12px; border: 1px solid var(--accent-border); }
+.fchip .ic { width: 12px; height: 12px; }
+.stepper { display: inline-flex; align-items: center; }
+.stepper .ibtn { width: 26px; height: 28px; border-color: var(--ctrl); }
+.stepper .ibtn:first-child { border-radius: 4px 0 0 4px; border-right: 0; }
+.stepper .ibtn:last-child { border-radius: 0 4px 4px 0; border-left: 0; }
+.stepper .sel { border-radius: 0; min-width: 90px; }
+
+/* Panneau de réglages */
+.pop { position: absolute; background: #fff; border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 16px 32px -8px rgba(9,9,11,.18), 0 4px 8px -4px rgba(9,9,11,.08); z-index: 10; }
+.set { width: 440px; padding: 4px 0 0; }
+.set .hd { display: flex; align-items: center; padding: 10px 14px 8px; gap: 8px; }
+.set .hd .t { font-weight: 600; font-size: 14px; white-space: nowrap; }
+.set .sec { padding: 8px 14px 10px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+.set .sec.temp { background: repeating-linear-gradient(135deg, #FAFAFA 0 8px, #fff 8px 16px); }
+.set .sh { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.set .ln { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; }
+.set .ln .k { font-weight: 500; color: var(--text2); }
+.set .ln .d { grid-column: 1 / -1; font-size: 11.5px; color: var(--muted); margin-top: -4px; }
+.seg { display: inline-flex; border: 1px solid var(--ctrl); border-radius: 4px; overflow: hidden; }
+.seg span { padding: 4px 10px; font-size: 12px; font-weight: 500; color: var(--text2); }
+.seg span + span { border-left: 1px solid var(--ctrl); }
+.seg span.on { background: var(--sub); color: var(--onsub); font-weight: 600; }
+.radio { display: flex; flex-direction: column; gap: 5px; }
+/* Interrupteurs de semaine (couleurs de .week-indicator, CourseCard.vue) */
+.wk { display: inline-flex; gap: 6px; }
+.wkb { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 7px; border-radius: 9999px; font-size: 12.5px; font-weight: 600; border: 1.5px solid; white-space: nowrap; cursor: pointer; }
+.wkb .lt { width: 16px; height: 16px; border-radius: 50%; display: inline-grid; place-items: center; font: 800 10px/1 'InterLocal', 'Inter', sans-serif; }
+.wkb.a { background: rgba(14,165,233,.2); border-color: rgba(2,132,199,.55); color: #0284C7; }
+.wkb.a .lt { background: #0284C7; color: #fff; }
+.wkb.b { background: rgba(245,158,11,.2); border-color: rgba(180,83,9,.5); color: #B45309; }
+.wkb.b .lt { background: #B45309; color: #fff; }
+.wkb.off { background: #F4F4F5; border-color: #D4D4D8; border-style: dashed; color: #A1A1AA; font-weight: 500; text-decoration: line-through; text-decoration-color: #A1A1AA; }
+.wkb.off .lt { background: #D4D4D8; color: #fff; }
+.fchip.wb { background: rgba(245,158,11,.2); color: #B45309; border-color: rgba(180,83,9,.4); }
+/* Vignettes de choix (mise en page, cours composés) */
+.thumbs { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 2px; }
+.tch { display: flex; flex-direction: column; align-items: center; gap: 5px; cursor: pointer; }
+.tch .cap { font-size: 12px; line-height: 1.25; text-align: center; color: var(--text2); }
+.tch.on .cap { color: var(--onsub); font-weight: 600; }
+.thumb { position: relative; width: 100%; height: 80px; border: 1.5px solid var(--strong); border-radius: 5px; background: #fff; display: grid; place-items: center; cursor: pointer; }
+.thumb svg { width: 100px; height: 70px; }
+.thumb.on { border-color: var(--accent); background: var(--sub); box-shadow: 0 0 0 1px var(--accent); }
+.thumb.on::after { content: ''; position: absolute; top: -6px; right: -6px; width: 16px; height: 16px; border-radius: 50%; background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 10px no-repeat; border: 2px solid #fff; }
+.thumb.hv { border-color: #18181B; }
+.ttip { position: absolute; z-index: 20; background: #18181B; color: #fff; border-radius: 6px; padding: 7px 9px; font-size: 11.5px; line-height: 1.4; width: 230px; box-shadow: 0 8px 16px -4px rgba(0,0,0,.3); }
+.ttip b { font-weight: 600; display: block; margin-bottom: 1px; }
+.ttip::after { content: ''; position: absolute; right: -5px; top: 50%; width: 10px; height: 10px; background: #18181B; transform: translateY(-50%) rotate(45deg); }
+.radio label { display: flex; align-items: center; gap: 7px; font-size: 12.5px; }
+.radio i { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--ctrl); display: inline-grid; place-items: center; flex: none; }
+.radio i.on { border-color: var(--accent); }
+.radio i.on::after { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.set .ft { border-top: 1px solid var(--border); padding: 8px 14px; display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+
+/* Grille */
+.g { display: grid; background: #fff; border-left: 1px solid var(--border); border-top: 1px solid var(--border); font-size: 11.5px; position: relative; }
+.g > div { border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); min-width: 0; }
+.g .gh { background: var(--bgs); font-weight: 600; display: grid; place-items: center; font-size: 12px; }
+.g .gt { font-size: 10.5px; color: var(--text2); padding: 3px 4px; font-weight: 500; }
+.g .gc { position: relative; display: flex; align-items: flex-start; justify-content: flex-end; gap: 2px; padding: 2px 3px; font-size: 11px; color: #B91C1C; }
+.g .gc.hm-g { background: rgba(16,185,129,.15); }
+.g .gc.hm-o { background: rgba(245,158,11,.17); }
+.g .gc.hm-r { background: rgba(239,68,68,.15); }
+.g .gc.off { background: repeating-linear-gradient(45deg, #E4E4E7 0 5px, #fff 5px 10px); }
+.g .gc.hov { outline: 2px solid #18181B; outline-offset: -2px; z-index: 2; }
+.g .gc .ci { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 3px; background: #fff; border: 1px solid #FECACA; color: #B91C1C; }
+.g .gc .ci .ic { width: 11px; height: 11px; }
+.g .cc { margin: 2px; border-radius: 4px; padding: 3px 6px; display: flex; flex-direction: column; gap: 1px; overflow: hidden; z-index: 3; border: 1px solid rgba(0,0,0,.08); line-height: 1.25; }
+.g .cc b { font-size: 11.5px; font-weight: 600; }
+.g .cc span { font-size: 10.5px; color: #3F3F46; }
+.g .cc.on { outline: 2px solid var(--accent); outline-offset: 1px; box-shadow: 0 4px 10px -2px rgba(15,118,110,.35); }
+.g .cc.ghost { opacity: .45; border: 1.5px dashed #18181B; }
+.g .cc.flt { box-shadow: 0 10px 20px -4px rgba(9,9,11,.35); transform: rotate(-2deg); z-index: 6; }
+.clk { position: absolute; left: 50%; top: 50%; transform: translate(-30%, -20%); color: #18181B; z-index: 5; }
+.clk .ic { width: 18px; height: 18px; fill: #fff; stroke: #18181B; }
+.clk::before { content: ''; position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%; border: 2px solid #E11D48; opacity: .8; }
+.legend { display: flex; gap: 12px; font-size: 11.5px; color: var(--text2); align-items: center; }
+.legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; vertical-align: -2px; margin-right: 4px; border: 1px solid rgba(0,0,0,.1); }
+.state-cap { font-size: 12px; font-weight: 600; margin-bottom: 6px; display: flex; gap: 6px; align-items: center; }
+
+/* Volet des cours à placer (miniature) */
+.side { background: #fff; border: 1px solid var(--border); border-right: 0; padding: 6px; display: flex; flex-direction: column; gap: 5px; }
+.side .st { font-weight: 600; font-size: 12.5px; display: flex; align-items: center; gap: 6px; padding: 2px 2px 4px; }
+.side .cnt { background: var(--sub); color: var(--onsub); border-radius: 9999px; font-size: 11px; padding: 0 7px; font-weight: 600; }
+.side .uc { border-radius: 4px; padding: 4px 6px; font-size: 10.5px; line-height: 1.3; border: 1px solid rgba(0,0,0,.08); }
+.side .uc b { font-size: 11.5px; display: block; }
+
+/* Infobulles */
+.native { position: absolute; z-index: 8; background: #fff; border: 1px solid #A1A1AA; box-shadow: 1px 2px 4px rgba(0,0,0,.25); padding: 3px 6px; font: 12px/1.35 'DejaVu Sans', sans-serif; white-space: pre; color: #000; }
+.tip { width: 300px; padding: 0; font-size: 12.5px; }
+.tip .th { padding: 9px 12px 7px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border); }
+.tip .th b { font-weight: 600; }
+.verdict { margin-left: auto; font-size: 11.5px; font-weight: 600; border-radius: 9999px; padding: 1px 8px; }
+.verdict.r { background: var(--danger-bg); color: var(--danger); }
+.verdict.o { background: var(--warning-bg); color: var(--warning); }
+.verdict.g { background: var(--success-bg); color: var(--success); }
+.tip .tb { padding: 8px 12px; display: flex; flex-direction: column; gap: 8px; }
+.tip .rs { display: grid; grid-template-columns: 20px 1fr; gap: 1px 6px; }
+.tip .rs .ri { grid-row: span 2; width: 20px; height: 20px; border-radius: 4px; display: grid; place-items: center; background: var(--danger-bg); color: var(--danger); }
+.tip .rs .ri.o { background: var(--warning-bg); color: var(--warning); }
+.tip .rs .ri .ic { width: 12px; height: 12px; }
+.tip .rs .rt { font-weight: 600; }
+.tip .rs .rd { color: var(--text2); font-size: 12px; }
+.tip .tf { padding: 6px 12px; border-top: 1px solid var(--border); background: var(--bgs); border-radius: 0 0 8px 8px; font-size: 11.5px; color: var(--muted); display: flex; justify-content: space-between; }
+
+/* Fiche T actuelle */
+.ft-old { z-index: 10; width: 300px; background: #fff; border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 12px 24px -6px rgba(9,9,11,.18); font-size: 11px; }
+.ft-old .oh { display: flex; gap: 6px; padding: 7px 9px; border-bottom: 1px solid var(--border); align-items: center; }
+.ft-old .ob { border-radius: 9999px; border: 1px solid #A7F3D0; background: #ECFDF5; color: #059669; font-weight: 600; padding: 1px 8px; font-size: 11.5px; }
+.ft-old .ob.b { border-color: #BAE6FD; background: #F0F9FF; color: #0369A1; }
+.ft-old .orow { display: grid; grid-template-columns: 96px 1fr; gap: 6px; align-items: center; padding: 4px 9px; }
+.ft-old .ol { font-size: 9.5px; font-weight: 700; color: var(--text2); text-transform: uppercase; letter-spacing: .03em; }
+.ft-old .of { border: 1px solid var(--ctrl); border-radius: 4px; min-height: 26px; display: flex; align-items: center; padding: 0 6px; gap: 4px; justify-content: space-between; color: var(--muted); }
+.ft-old .of.tall { min-height: 40px; align-items: flex-start; padding-top: 5px; }
+.ft-old .of .tag { height: 20px; font-size: 11px; color: var(--text); }
+
+/* Fiche T compacte */
+.ftn { width: 292px; font-size: 12.5px; }
+.ftn::before { content: ''; position: absolute; left: -7px; top: 18px; width: 12px; height: 12px; background: #fff; border-left: 1px solid var(--border); border-bottom: 1px solid var(--border); transform: rotate(45deg); }
+.ftn .nh { display: flex; align-items: center; gap: 7px; padding: 8px 8px 7px 12px; border-bottom: 1px solid var(--border); }
+.ftn .nh .sw { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.ftn .nh b { font-weight: 600; font-size: 13.5px; }
+.ftn .nh .chip { font-size: 11px; padding: 0 6px; }
+.ftn .nb { padding: 6px 12px 8px; display: grid; grid-template-columns: 78px 1fr; gap: 5px 8px; align-items: center; }
+.ftn .nl { font-size: 11.5px; color: var(--muted); font-weight: 500; }
+.ftn .nv { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-height: 26px; }
+.ftn .nv .tag { height: 22px; font-size: 12px; padding-left: 8px; }
+.ftn .nv .tag .x { width: 20px; height: 20px; }
+.ftn .nv .add { width: 22px; height: 22px; border-radius: 50%; border: 1px dashed var(--ctrl); display: inline-grid; place-items: center; color: var(--text2); }
+.ftn .nv .add .ic { width: 12px; height: 12px; }
+.ftn .fld { min-height: 28px; padding: 0 8px; width: 100%; font-size: 12.5px; }
+.ftn .more { grid-column: 1 / -1; border-top: 1px dashed var(--border); padding-top: 6px; margin-top: 2px; font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.ftn .more .link { font-weight: 500; display: inline-flex; align-items: center; gap: 2px; }
+.ftn .more .link .ic { width: 11px; height: 11px; }
+
+.dist { position: absolute; height: 0; border-top: 2px dashed #E11D48; z-index: 4; }
+.dist span { position: absolute; left: 50%; top: -22px; transform: translateX(-50%); background: #FFF1F2; color: #9F1239; border: 1px solid #FECDD3; font: 600 11px/1 'InterLocal', sans-serif; padding: 3px 6px; border-radius: 4px; white-space: nowrap; }
+
+/* Dropdown des filtres */
+.dd { width: 300px; font-size: 12.5px; }
+.dd .dh { padding: 8px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 7px; }
+.dd .srch { height: 30px; border: 1px solid var(--accent); outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 4px; display: flex; align-items: center; gap: 6px; padding: 0 8px; }
+.dd .srch .ic { color: var(--muted); width: 14px; height: 14px; }
+.dd .srch .caret { width: 1px; height: 15px; background: #18181B; margin-left: -4px; }
+.dd .acts { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.dd .grp { font-size: 10.5px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; padding: 7px 10px 2px; }
+.dd .opt { display: flex; align-items: center; gap: 8px; padding: 5px 10px; }
+.dd .opt.hl { background: var(--bgm); }
+.dd .opt .cb { width: 14px; height: 14px; border: 1.5px solid var(--ctrl); border-radius: 3px; display: inline-grid; place-items: center; flex: none; background: #fff; }
+.dd .opt .cb.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.dd .opt .cb .ic { width: 10px; height: 10px; stroke-width: 3; }
+.dd .opt .n { flex: 1; }
+.dd .opt .cnt2 { font-size: 11px; color: var(--muted); }
+.dd .opt .cnt2.w { color: var(--warning); font-weight: 600; }
+.dd .opt .only { font-size: 11.5px; color: var(--accent); font-weight: 600; }
+.dd .df { border-top: 1px solid var(--border); padding: 6px 10px; font-size: 11px; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; }
+.dd.old { width: 240px; border-radius: 8px; padding: 0; }
+.dd.old .oa { display: flex; gap: 8px; padding: 4px 8px; border-bottom: 1px solid #eee; }
+.dd.old .oa .btn { flex: 1; justify-content: center; padding: 2px; font-size: 11px; }
+.dd.old .opt { border-bottom: 1px solid var(--border); padding: 6px 12px; font-size: 13px; }
+.dd.old .opt input { margin: 0; }
+
+/* Schémas de mise en page (point 2) */
+.wire { position: relative; height: 300px; background: #fff; border: 1px solid var(--strong); border-radius: 6px; overflow: hidden; font-size: 10.5px; color: var(--muted); }
+.wire .w-hd { position: absolute; left: 0; right: 0; top: 0; height: 26px; border-bottom: 2px solid var(--accent); background: #fff; display: flex; align-items: center; padding-left: 100px; font-weight: 600; color: var(--text2); }
+.wire .w-mn { position: absolute; left: 0; top: 0; bottom: 0; width: 90px; background: #fff; border-right: 1px solid var(--border); padding: 32px 8px; display: flex; flex-direction: column; gap: 6px; }
+.wire .w-mn i { height: 8px; border-radius: 3px; background: var(--bgm); }
+.wire .w-mn i.on { background: var(--sub); }
+.wire .w-ct { position: absolute; left: 91px; top: 28px; right: 0; bottom: 0; background: #F3F5F4; }
+.wire .blk { position: absolute; background: #fff; border: 1px solid var(--border); display: grid; place-items: center; font-weight: 600; color: var(--text2); }
+.wire .blk.r { border-radius: 8px; }
+.wire .blk.gridl { background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px); background-size: 100% 22px, 16.6% 100%; }
+.dim { position: absolute; color: #E11D48; font: 700 10px/1 'InterLocal', sans-serif; display: flex; align-items: center; justify-content: center; }
+.dim.h { height: 10px; border-left: 1.5px solid #E11D48; border-right: 1.5px solid #E11D48; }
+.dim.h::before { content: ''; position: absolute; left: 0; right: 0; top: 4px; border-top: 1.5px solid #E11D48; }
+.dim.v { width: 10px; border-top: 1.5px solid #E11D48; border-bottom: 1.5px solid #E11D48; }
+.dim.v::before { content: ''; position: absolute; top: 0; bottom: 0; left: 4px; border-left: 1.5px solid #E11D48; }
+.dim span { position: relative; background: #fff; padding: 1px 3px; border-radius: 3px; border: 1px solid #FECDD3; white-space: nowrap; }
+.dim.h span { top: -12px; }
+.dim.v span { left: 16px; }
+
+/* --- Propre à ces maquettes (évolutions du 2026-12-27) --- */
+.cols.four { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.cols > div { min-width: 0; }
+.cols.w2 { grid-template-columns: 1.35fr 1fr; }
+.pop.static { position: relative; }
+.ftn.static::before { display: none; }
+.ftn .nf { display: flex; align-items: center; gap: 6px; padding: 7px 8px 8px 12px; border-top: 1px solid var(--border); background: var(--bgs); border-radius: 0 0 8px 8px; }
+.ftn .nf .btn { padding: 4px 8px; font-size: 12px; }
+.ftn .nf .ibtn.d { color: var(--danger); border-color: var(--danger-border); }
+.ftn.multi .nb { grid-template-columns: 78px 1fr; }
+.ftn .cg { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 9999px; background: var(--bgm); border: 1px solid var(--border); font-size: 12px; white-space: nowrap; }
+.ftn .cg i { font-style: normal; color: var(--muted); margin-left: 4px; font-size: 11px; }
+.ibtn.on { background: var(--sub); border-color: var(--accent-border); color: var(--onsub); }
+.hl-new { outline: 2px solid var(--accent); outline-offset: 1px; }
+.menu.abs { position: absolute; z-index: 12; min-width: 210px; }
+.mi .ic { color: var(--text2); }
+.mi.dng .ic { color: var(--danger); }
+.caption { font-size: 11.5px; color: var(--muted); margin-top: 6px; line-height: 1.4; }
+.bg-tint { background: #F3F5F4; padding: 14px; height: 100%; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; position: relative; }
+
+/* Volet des cours à placer, en-tête */
+.side2 { background: #fff; border: 1px solid var(--border); border-radius: 6px; width: 100%; display: flex; flex-direction: column; }
+.side2 .sh2 { display: flex; align-items: center; gap: 6px; padding: 8px 6px 8px 10px; border-bottom: 1px solid var(--border); font-weight: 600; font-size: 13px; white-space: nowrap; }
+.side2 .cnt { background: var(--sub); color: var(--onsub); border-radius: 9999px; font-size: 11px; padding: 1px 7px; font-weight: 600; }
+.side2 .lst { padding: 6px; display: flex; flex-direction: column; gap: 5px; }
+.side2 .uc { border-radius: 4px; padding: 4px 7px; font-size: 10.5px; line-height: 1.3; border: 1px solid rgba(0,0,0,.08); }
+.side2 .uc b { font-size: 11.5px; display: block; }
+.side2 .uc.on { outline: 2px solid var(--accent); outline-offset: 1px; }
+.btn.place { padding: 4px 9px; font-size: 12px; margin-left: auto; }
+.btn.place[disabled] { background: var(--bgm); border-color: var(--border); color: var(--muted); }
+.spin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--strong); border-top-color: var(--accent); display: inline-block; }
+
+/* Dialogues */
+.dialog.w420 { width: 430px; }
+.dialog.w380 { width: 380px; }
+.dialog .db p { font-size: 12.5px; color: var(--text2); line-height: 1.45; }
+.dialog .dh .ic { color: var(--warning); }
+.cfl { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 6px; }
+.cfr { display: grid; grid-template-columns: 18px 1fr auto; gap: 2px 8px; align-items: start; padding: 7px 9px; font-size: 12.5px; }
+.cfr + .cfr { border-top: 1px solid var(--border); }
+.cfr .cb { width: 14px; height: 14px; border: 1.5px solid var(--ctrl); border-radius: 3px; display: inline-grid; place-items: center; background: #fff; margin-top: 2px; }
+.cfr .cb.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.cfr .cb.dis { background: var(--bgm); border-color: var(--border); }
+.cfr .cb .ic { width: 10px; height: 10px; stroke-width: 3; }
+.cfr .t b { font-weight: 600; }
+.cfr .t .sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: 0; }
+.cfr .t .m { display: block; color: var(--muted); font-size: 11.5px; margin-top: 1px; }
+.cfr .why { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--danger); background: var(--danger-bg); border-radius: 4px; padding: 2px 6px; white-space: nowrap; }
+.cfr .why.lock { color: var(--warning); background: var(--warning-bg); }
+.cfr.dis .t { color: var(--muted); }
+.opt-line { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; }
+.opt-line .cb { width: 14px; height: 14px; border: 1.5px solid var(--accent); border-radius: 3px; background: var(--accent); color: #fff; display: inline-grid; place-items: center; flex: none; margin-top: 2px; }
+.opt-line .cb.off { background: #fff; border-color: var(--ctrl); }
+.opt-line .cb .ic { width: 10px; height: 10px; stroke-width: 3; }
+.opt-line .m { display: block; color: var(--muted); font-size: 11.5px; }
+.toast.okt { border-left-color: var(--success); width: 100%; }
+.toast.info { border-left-color: var(--accent); width: 100%; }
+.toast > div { min-width: 0; flex: 1; }
+.toast .act { margin-left: auto; color: var(--accent); font-weight: 600; font-size: 12.5px; white-space: nowrap; }
+
+/* Grilles : compléments */
+.g .cc { position: relative; }
+.g .cc.wa { margin-right: calc(50% + 1px); }
+.g .cc.wb { margin-left: calc(50% + 1px); }
+.g .cc.conf { outline: 2px solid #DC2626; outline-offset: 1px; }
+.g .cc .wk { position: absolute; top: 3px; right: 3px; width: 15px; height: 15px; border-radius: 3px; font: 800 9.5px/15px 'InterLocal', sans-serif; text-align: center; color: #fff; }
+.g .cc .wk.A { background: #0284C7; } .g .cc .wk.B { background: #B45309; }
+.g .cc .tagc { align-self: flex-start; margin-top: 2px; font-size: 9.5px; font-weight: 600; border-radius: 3px; padding: 0 4px; background: rgba(255,255,255,.8); color: #3F3F46; }
+.g .cc .tagc.r { color: #B91C1C; background: #FEF2F2; }
+.g .cc.part { background-image: none; }
+.g .cc .cut { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; background: repeating-linear-gradient(45deg, rgba(255,255,255,.85) 0 5px, rgba(255,255,255,.35) 5px 10px); border-top: 1.5px dashed #52525B; font-size: 9.5px; color: #3F3F46; display: grid; place-items: center; font-weight: 600; }
+.g .ov { position: relative; z-index: 4; margin: 2px; border-radius: 4px; pointer-events: none; display: flex; align-items: flex-start; justify-content: flex-start; padding: 3px 5px; font-size: 10.5px; font-weight: 600; }
+.g .ov.draw { background: rgba(15,118,110,.14); border: 2px dashed var(--accent); color: var(--onsub); }
+.g .ov.ghostR { background: rgba(220,38,38,.10); border: 2px dashed #DC2626; color: #B91C1C; }
+.g .ov.ghostW { background: rgba(24,24,27,.06); border: 2px dashed #18181B; color: #18181B; }
+.g .ov.ghostA { background: rgba(2,132,199,.12); border: 2px dashed #0284C7; color: #0369A1; margin-right: calc(50% + 1px); }
+.g .ov.freeB { background: repeating-linear-gradient(45deg, rgba(180,83,9,.08) 0 5px, transparent 5px 10px); border: 1px dashed rgba(180,83,9,.5); color: #B45309; margin-left: calc(50% + 1px); font-weight: 500; }
+/* Poignées de redimensionnement */
+.hd-t, .hd-b { position: absolute; left: 30%; right: 30%; height: 4px; border-radius: 2px; background: rgba(24,24,27,.55); }
+.hd-t { top: 2px; } .hd-b { bottom: 2px; }
+.hd-l, .hd-r { position: absolute; top: 25%; bottom: 25%; width: 4px; border-radius: 2px; background: rgba(24,24,27,.55); }
+.hd-l { left: 2px; } .hd-r { right: 2px; }
+.cur { position: absolute; z-index: 9; font: 700 15px/1 'InterLocal', sans-serif; color: #18181B; background: #fff; border: 1px solid #18181B; border-radius: 4px; padding: 0 3px; }
+.livelab { position: absolute; z-index: 9; background: #18181B; color: #fff; border-radius: 5px; padding: 4px 7px; font-size: 11px; white-space: nowrap; box-shadow: 0 6px 12px -4px rgba(0,0,0,.35); }
+.livelab .r { color: #FCA5A5; display: block; font-weight: 500; }
+
+/* Bandeau d'information de la grille */
+.band { display: flex; align-items: center; gap: 8px; background: var(--sub); color: var(--onsub); border: 1px solid var(--accent-border); border-radius: 6px; padding: 6px 10px; font-size: 12px; }
+.band .ic { flex: none; }
+
+/* Grilles par ressource (point 5) */
+.rgs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.rg { background: #fff; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; display: flex; flex-direction: column; }
+.rg-h { display: flex; align-items: center; gap: 4px; padding: 4px 6px; border-bottom: 1px solid var(--border); font-weight: 600; font-size: 12px; min-height: 30px; }
+.rg-h.old { justify-content: center; }
+.rg-h .rsel { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 4px; border: 1px solid transparent; }
+.rg-h .rsel:hover, .rg-h .rsel.hv { border-color: var(--ctrl); }
+.rg-h .rt { font-size: 10.5px; font-weight: 500; color: var(--muted); }
+.rg-h .ibtn { width: 22px; height: 22px; }
+.rg-h.drop { outline: 2px dashed var(--accent); outline-offset: -3px; background: var(--sub); }
+.rg-h .dropmsg { font-size: 11px; color: var(--onsub); font-weight: 600; }
+.rg .g { border-left: 0; }
+.rg.pinned .rg-h { background: #FFFBEB; }
+.rg-add { border: 1.5px dashed var(--strong); border-radius: 6px; display: grid; place-items: center; color: var(--muted); font-weight: 600; font-size: 12.5px; background: rgba(255,255,255,.6); }
+.rg-add span { display: inline-flex; align-items: center; gap: 6px; }
+.tag.flt { box-shadow: 0 10px 18px -4px rgba(9,9,11,.35); transform: rotate(-3deg); background: #fff; border-color: var(--accent); position: absolute; z-index: 15; }
+.dragpath { position: absolute; z-index: 14; border-top: 2px dashed var(--accent); transform-origin: 0 0; }
+.chiphover { outline: 2px solid var(--accent-border); }
+
+/* Création en dessinant (point 6) */
+.qc { width: 300px; font-size: 12.5px; }
+.qc .qh { padding: 9px 12px 7px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 6px; }
+.qc .qh b { font-weight: 600; font-size: 13.5px; }
+.qc .qb { padding: 8px 12px; display: grid; grid-template-columns: 82px 1fr; gap: 7px 8px; align-items: center; }
+.qc .qb .nl { font-size: 11.5px; color: var(--muted); font-weight: 500; }
+.qc .qb .fld { min-height: 28px; font-size: 12.5px; padding: 0 8px; }
+.qc .qb .fld.focus { outline-offset: 1px; }
+.qc .qb .pre { font-size: 10.5px; color: var(--onsub); background: var(--sub); border-radius: 3px; padding: 0 4px; margin-left: 4px; }
+.qc .qf { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--border); background: var(--bgs); border-radius: 0 0 8px 8px; }
+.qc .caretx { width: 1px; height: 14px; background: #18181B; }
+.drop-list { position: absolute; z-index: 13; width: 210px; }
+.qc .seg { justify-self: start; }
+.g .cc.hx { padding-left: 11px; }
+.qc .qf .link { white-space: nowrap; }
+
+/* --- Fiche T, volet et réglages aux proportions de l'écran réel (captures reel-*.png) --- */
+.real { display: block; max-width: 100%; border-radius: 4px; }
+.realbox { overflow: hidden; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
+.ftr { width: 350px; font-size: 12.5px; }
+.ftr .rh { display: flex; align-items: center; gap: 7px; padding: 9px 8px 8px 12px; border-bottom: 1px solid var(--border); }
+.ftr .rh .sw { width: 9px; height: 9px; border-radius: 2px; flex: none; }
+.ftr .rh b { font-size: 14px; font-weight: 600; }
+.ftr .pill { display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; font-weight: 500; background: var(--bgm); border: 1px solid var(--border); border-radius: 9999px; padding: 0 7px; height: 20px; color: var(--text2); white-space: nowrap; }
+.ftr .rb { display: grid; grid-template-columns: 80px 1fr; gap: 8px 10px; align-items: center; padding: 10px 12px; }
+.ftr .rl { color: var(--text2); font-size: 12px; }
+.ftr .rs { height: 32px; border: 1px solid var(--strong); border-radius: 6px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 10px; min-width: 0; white-space: nowrap; }
+.ftr .rs .end { margin-left: auto; display: flex; gap: 6px; color: var(--text2); }
+.ftr .rt { display: inline-flex; align-items: center; gap: 4px; background: var(--bgm); border-radius: 9999px; padding: 2px 8px; font-weight: 600; font-size: 12px; }
+.ftr .rv { display: flex; align-items: center; min-height: 24px; }
+.ftr .rv .end { margin-left: auto; color: var(--text2); }
+.ftr .radd { grid-column: 1 / -1; border-top: 1px dashed var(--border); padding-top: 7px; font-size: 11.5px; color: var(--muted); line-height: 1.6; }
+.ftr .radd { display: flex; flex-wrap: wrap; gap: 0 8px; }
+.ftr .radd span { color: var(--accent); white-space: nowrap; }
+.ftr .nf { display: flex; align-items: center; gap: 6px; padding: 7px 8px 8px 12px; border-top: 1px solid var(--border); background: var(--bgs); border-radius: 0 0 8px 8px; }
+.ftr .nf .btn { padding: 4px 8px; font-size: 12px; }
+.ftr .nf .ibtn.d { color: var(--danger); border-color: var(--danger-border); }
+.side2 .sh2 { font-size: 13px; padding: 9px 4px 9px 10px; gap: 4px; }
+.side2 .sh2 .btn.place { padding: 4px 7px; font-size: 11.5px; gap: 4px; }
+.side2 .sh2 .ibtn { width: 22px; flex: none; }
+#e2-bouton-placer .bg-tint { padding: 8px; }
+.side2 .uc { position: relative; padding: 6px 8px; }
+.side2 .uc .du { position: absolute; top: 5px; right: 6px; font: 700 10.5px/1 ui-monospace, 'DejaVu Sans Mono', monospace; background: rgba(255,255,255,.7); border-radius: 9999px; padding: 3px 6px; }
+.rset { width: 100%; font-size: 12.5px; }
+.rset .rsh { font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); padding: 10px 14px 6px; border-top: 1px solid var(--border); }
+.rset .rsh:first-child { border-top: 0; }
+.rset .rrow { display: flex; align-items: center; justify-content: space-between; padding: 4px 14px 0; font-weight: 500; }
+.rset .rdesc { padding: 1px 14px 7px; color: var(--muted); font-size: 11.5px; }
+.rset .new { background: var(--sub); }
+.g .cc .ico2 { position: absolute; top: 3px; right: 3px; display: flex; gap: 2px; }
+.g .cc .ico2 span { width: 15px; height: 15px; border-radius: 3px; background: rgba(255,255,255,.55); display: grid; place-items: center; }
+.g .cc .ico2 .ic { width: 10px; height: 10px; }
+
+.rg { position: relative; }
+.rg.drop2 { outline: 2px dashed var(--accent); outline-offset: 1px; }
+.rg .dropov { position: absolute; left: 0; right: 0; top: 30px; bottom: 0; background: rgba(15,118,110,.10); display: grid; place-items: center; z-index: 5; }
+.rg .dropov span { background: #fff; border: 1px solid var(--accent-border); color: var(--onsub); font-weight: 600; font-size: 12px; border-radius: 6px; padding: 5px 10px; box-shadow: 0 6px 12px -6px rgba(9,9,11,.25); }
+.rg-h .more1 { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 600; color: var(--warning); background: var(--warning-bg); border-radius: 9999px; padding: 2px 7px; white-space: nowrap; }
+
+.side2.dropin { outline: 2px dashed var(--accent); outline-offset: -2px; background: var(--sub); }
+.side2 .dropmsg2 { margin: 6px; border: 1.5px dashed var(--accent); border-radius: 6px; padding: 10px; text-align: center; color: var(--onsub); font-weight: 600; font-size: 12px; background: #fff; }
+.side2.refuse { outline: 2px dashed #B45309; outline-offset: -2px; background: #FFFBEB; }
+.side2 .refmsg { margin: 6px; border: 1.5px dashed #B45309; border-radius: 6px; padding: 10px; text-align: center; color: #92400E; font-weight: 600; font-size: 12px; background: #fff; }
+.strip { width: 46px; border: 2px dashed var(--accent); background: var(--sub); border-radius: 6px; display: flex; align-items: center; justify-content: center; }
+.strip span { writing-mode: vertical-rl; transform: rotate(180deg); color: var(--onsub); font-weight: 600; font-size: 12px; white-space: nowrap; }
+.e9row { display: flex; gap: 8px; height: 100%; align-items: stretch; position: relative; }
+.e9row .gwrap { flex: 1; min-width: 0; }
+.dragcard { position: absolute; z-index: 9; border-radius: 4px; padding: 3px 6px; font-size: 11px; line-height: 1.25; box-shadow: 0 10px 20px -4px rgba(9,9,11,.35); transform: rotate(-3deg); border: 1px solid rgba(0,0,0,.08); }
+.dragcard b { display: block; font-size: 11.5px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="i-door" viewBox="0 0 24 24"><path d="M3 21h18M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17"/><path d="M14 12v.01"/></symbol>
+  <symbol id="i-bag" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></symbol>
+  <symbol id="i-mark" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></symbol>
+  <symbol id="i-ptr" viewBox="0 0 24 24"><path d="M4 4l7.07 17 2.51-7.39L21 11.07z"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-gap" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  <symbol id="i-hide" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M16 15l-3-3 3-3"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.9 5.8L20 10.7l-6.1 1.9L12 18.5l-1.9-5.9L4 10.7l6.1-1.9z"/><path d="M19 3v4M17 5h4M5 17v4M3 19h4"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M16 3l4 4-4 4M20 7H4M8 21l-4-4 4-4M4 17h16"/></symbol>
+  <symbol id="i-thumb" viewBox="0 0 24 24"><path d="M12 17v5M9 10.8V4h6v6.8l3 3.2v2H6v-2z"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M17 3a2.8 2.8 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></symbol>
+  <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+</svg>
+
+<!-- ============================================================ 1. Fiche T : actions -->
+<figure class="cmp" id="e1-fiche-t-actions">
+  <div class="fig-title">1. Fiche T : ouvrir la fiche complète, dupliquer, supprimer</div>
+  <div class="fig-sub">L'en-tête réel de la fiche (360 px) porte la matière, la durée « 1h00 », « Hebdomadaire », le verrou, le retrait et la fermeture : il est plein. Les nouvelles actions vont dans un pied de fiche, avec des libellés, la suppression isolée à droite.</div>
+  <div class="cols three">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Avant — capture de l'écran réel</div>
+      <div class="panel" style="height:380px"><div class="app tint bg-tint" style="padding:10px">
+        <img class="real" src="reel-1b-fiche-t-grille.png" alt="Fiche T réelle, accrochée au cours Français de la 6A">
+        <div class="caption" style="margin:0">Pour dupliquer, supprimer ou voir les autres champs (périodes, pondération, contraintes…), il faut quitter le visualiseur. Pour un cours non placé, l'en-tête n'a que la fermeture.</div>
+      </div></div>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Après — un cours</div>
+      <div class="panel" style="height:380px"><div class="app tint bg-tint" style="padding:10px">
+        <div class="pop ftr static">
+          <div class="rh"><span class="sw" style="background:#F9A8D4"></span><b>Français</b><span class="pill"><svg class="ic s12"><use href="#i-clock"/></svg>1h00</span><span class="pill">Hebdomadaire</span><span class="spacer"></span><span class="ibtn ghost t24"><svg class="ic s14"><use href="#i-unlock"/></svg></span><span class="ibtn ghost t24"><svg class="ic s14"><use href="#i-undo"/></svg></span><span class="ibtn ghost t24"><svg class="ic s14"><use href="#i-x"/></svg></span></div>
+          <div class="rb">
+            <span class="rl">Matière</span><span class="rs">Lettres Modernes<span class="end"><svg class="ic s12"><use href="#i-x"/></svg><svg class="ic s14"><use href="#i-down"/></svg></span></span>
+            <span class="rl">Enseignants</span><span class="rs"><span class="rt">Prof Teacher_2<svg class="ic s12"><use href="#i-x"/></svg></span><span class="end"><svg class="ic s14"><use href="#i-down"/></svg></span></span>
+            <span class="rl">Classes</span><span class="rs"><span class="rt">6A<svg class="ic s12"><use href="#i-x"/></svg></span><span class="end"><svg class="ic s14"><use href="#i-down"/></svg></span></span>
+            <span class="rl">Salles</span><span class="rv">—<span class="end"><svg class="ic s14"><use href="#i-pencil"/></svg></span></span>
+            <span class="rl">Site</span><span class="rv muted">inconnu (salles sans site unique)</span>
+            <div class="radd">Ajouter :<span>+ groupe</span><span>+ partie de classe</span><span>+ personnel</span><span>+ matériel</span><span>+ élèves détachés</span></div>
+          </div>
+          <div class="nf">
+            <span class="btn pinned"><svg class="ic s14"><use href="#i-ext"/></svg>Ouvrir la fiche<span class="pin" style="top:-10px;right:-8px">1</span></span>
+            <span class="btn pinned"><svg class="ic s14"><use href="#i-copy"/></svg>Dupliquer<span class="pin" style="top:-10px;right:-8px">2</span></span>
+            <span class="spacer"></span>
+            <span class="ibtn d t24 pinned" title="Supprimer le cours"><svg class="ic s14"><use href="#i-trash"/></svg><span class="pin" style="top:-12px;right:-8px">3</span></span>
+          </div>
+        </div>
+      </div></div>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Après — trois cours sélectionnés</div>
+      <div class="panel" style="height:380px"><div class="app tint bg-tint" style="padding:10px">
+        <div class="pop ftr static">
+          <div class="rh"><b>3 cours</b><span class="pill"><svg class="ic s12"><use href="#i-clock"/></svg>3h00</span><span class="spacer"></span><span class="ibtn ghost t24"><svg class="ic s14"><use href="#i-x"/></svg></span></div>
+          <div class="rb">
+            <span class="rl">Matières</span><span class="rv" style="flex-wrap:wrap;gap:4px"><span class="rt">Français</span><span class="rt">Hist-Géo</span><span class="rt">Maths</span></span>
+            <span class="rl">Enseignants</span><span class="rv" style="flex-wrap:wrap;gap:4px"><span class="rt">Prof Teacher_2</span><span class="rt">Prof Teacher_19</span><span class="rt">Prof Teacher_9</span></span>
+            <span class="rl">Classes</span><span class="rv"><span class="rt">6A ×3</span></span>
+          </div>
+          <div class="nf">
+            <span class="btn p pinned"><svg class="ic s14"><use href="#i-spark"/></svg>Placer les 3<span class="pin" style="top:-10px;right:-8px">4</span></span>
+            <span class="btn"><svg class="ic s14"><use href="#i-copy"/></svg>Dupliquer</span>
+            <span class="spacer"></span>
+            <span class="ibtn d t24"><svg class="ic s14"><use href="#i-trash"/></svg></span>
+          </div>
+        </div>
+        <div class="caption" style="margin:0">« Ouvrir la fiche » disparaît : on n'ouvre qu'un cours à la fois. Même pied pour un cours non placé (sélectionné dans le volet).</div>
+      </div></div>
+    </div>
+  </div>
+  <ol class="notes">
+    <li><b>Ouvrir la fiche</b> ouvre la fiche complète du cours <b>dans une fenêtre, par-dessus la grille</b> (mécanisme existant des widgets de relation, <code>AppHost.openRecordForm</code>) : on revient au même endroit, filtres compris, et la grille suit l'enregistrement. <span class="kbd">Ctrl</span>+clic (ou clic du milieu) ouvre la liste des cours dans un nouvel onglet, sur ce cours (<code>…/courses_list_tab?id=42</code>, URL profonde existante).</li>
+    <li><b>Dupliquer</b> appelle la duplication générique (<code>POST /api/generic/courses/copy</code>, § 15.AM) : la copie n'a ni créneau ni verrou (<code>copy: False</code>), elle arrive dans « Cours à placer », <b>sélectionnée</b> : l'aide au placement montre aussitôt où la poser.</li>
+    <li><b>Supprimer</b> demande confirmation (figure suivante). Les boutons n'apparaissent qu'avec le droit correspondant (création pour dupliquer, suppression pour supprimer), comme dans les listes.</li>
+    <li>En sélection multiple, le pied porte <b>« Placer les N »</b> (placement automatique de la sélection), dupliquer et supprimer.</li>
+  </ol>
+</figure>
+
+<figure class="cmp" id="e1b-supprimer-dupliquer">
+  <div class="fig-title">1 bis. Confirmer une suppression ; retrouver une copie</div>
+  <div class="fig-sub">La suppression est la seule action sans retour arrière : elle dit ce qui part avec le cours. La duplication, elle, ne demande rien et se défait d'un clic.</div>
+  <div class="cols">
+    <div>
+      <div class="col-label a"><span class="dot"></span>Supprimer : confirmation chiffrée</div>
+      <div class="panel" style="height:250px"><div class="app" style="height:100%;display:grid;place-items:center">
+        <div class="veil"></div>
+        <div class="dialog w380">
+          <div class="dh">Supprimer ce cours ?<span class="ibtn ghost t24"><svg class="ic s14"><use href="#i-x"/></svg></span></div>
+          <div class="db">
+            <p><b>Maths · 6A · Prof Teacher_9</b>, lundi 8h – 9h, salle 104.</p>
+            <p>Le cours est supprimé définitivement, avec <b>ses 2 cours enfants</b> et ses besoins de salle. Le service de Prof Teacher_9 diminue de 1 h.</p>
+          </div>
+          <div class="df"><span class="btn">Annuler</span><span class="btn" style="background:var(--danger);border-color:var(--danger);color:#fff">Supprimer</span></div>
+        </div>
+      </div></div>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Dupliquer : la copie attend dans le volet, sélectionnée</div>
+      <div class="panel" style="height:250px"><div class="app tint bg-tint" style="flex-direction:row;align-items:flex-start">
+        <div class="side2" style="width:200px">
+          <div class="sh2">Cours à placer <span class="cnt">4</span></div>
+          <div class="lst">
+            <div class="uc on" style="background:#A5B4FC"><b>Maths</b>Prof Teacher_9 · 6A<span class="du">⏱ 1h00</span></div>
+            <div class="uc" style="background:#F9A8D4"><b>Français</b>Prof Teacher_2 · 6B<span class="du">⏱ 1h00</span></div>
+            <div class="uc" style="background:#67E8F9"><b>Anglais</b>Prof Teacher_4 · 5A<span class="du">⏱ 1h00</span></div>
+            <div class="uc" style="background:#FCD34D"><b>Hist-Géo</b>Prof Teacher_7 · 4C<span class="du">⏱ 2h00</span></div>
+          </div>
+        </div>
+        <div style="flex:1;display:flex;flex-direction:column;gap:10px">
+          <div class="toast okt"><div><div class="t">Cours dupliqué</div><div class="d">La copie de « Maths · 6A » attend dans les cours à placer.</div></div><span class="act">Annuler</span></div>
+          <div class="caption" style="margin:0">La copie reprend tout le cours (enseignants, classes, groupes, besoins de salle, cours enfants) sauf le créneau et le verrou. Elle est en tête du volet et sélectionnée : la grille montre ses créneaux possibles, il reste à la glisser.</div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+</figure>
+
+<!-- ============================================================ 2. Bouton placer -->
+<figure class="cmp" id="e2-bouton-placer">
+  <div class="fig-title">2. Un bouton « Placer » dans l'en-tête du volet des cours à placer</div>
+  <div class="fig-sub">À droite du compteur. Sans sélection, il porte sur tous les cours du volet ; avec des cours cochés dans le volet, sur eux seuls. Son libellé dit toujours combien de cours il vise.</div>
+  <div class="cols four">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Avant — écran réel</div>
+      <div class="panel" style="height:280px"><div class="app tint bg-tint" style="padding:10px">
+        <div class="realbox"><img class="real" src="reel-3-volet.png" alt="Volet réel des cours à planifier"></div>
+        <div class="caption" style="margin:0">Le placement automatique se lance depuis le menu (Emploi du temps › Placement automatique), loin de la grille.</div>
+      </div></div>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Aucune sélection</div>
+      <div class="panel" style="height:280px"><div class="app tint bg-tint">
+        <div class="side2"><div class="sh2">Cours à placer <span class="cnt">12</span><span class="btn p place"><svg class="ic s14"><use href="#i-spark"/></svg>Placer les 12</span><span class="ibtn ghost t24"><svg class="ic s14"><use href="#i-x"/></svg></span></div>
+          <div class="lst"><div class="uc" style="background:#A5B4FC"><b>Maths</b>Prof Teacher_9 · 6A<span class="du">⏱ 1h00</span></div><div class="uc" style="background:#F9A8D4"><b>Français</b>Prof Teacher_2 · 6B<span class="du">⏱ 1h00</span></div><div class="uc" style="background:#67E8F9"><b>Anglais</b>Prof Teacher_4 · 5A<span class="du">⏱ 1h00</span></div></div></div>
+      </div></div>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Deux cours sélectionnés</div>
+      <div class="panel" style="height:280px"><div class="app tint bg-tint">
+        <div class="side2"><div class="sh2">Cours à placer <span class="cnt">12</span><span class="btn p place"><svg class="ic s14"><use href="#i-spark"/></svg>Placer les 2</span><span class="ibtn ghost t24"><svg class="ic s14"><use href="#i-x"/></svg></span></div>
+          <div class="lst"><div class="uc on" style="background:#A5B4FC"><b>Maths</b>Prof Teacher_9 · 6A<span class="du">⏱ 1h00</span></div><div class="uc" style="background:#F9A8D4"><b>Français</b>Prof Teacher_2 · 6B<span class="du">⏱ 1h00</span></div><div class="uc on" style="background:#67E8F9"><b>Anglais</b>Prof Teacher_4 · 5A<span class="du">⏱ 1h00</span></div></div></div>
+        <div class="caption" style="margin:0">Un cours sélectionné sur la grille (déjà placé) ne compte pas ici : c'est la fiche T qui propose de placer une sélection mêlée.</div>
+      </div></div>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Un calcul tourne déjà</div>
+      <div class="panel" style="height:280px"><div class="app tint bg-tint">
+        <div class="side2"><div class="sh2">Cours à placer <span class="cnt">12</span><span class="btn place" disabled><span class="spin"></span>Calcul…</span><span class="ibtn ghost t24"><svg class="ic s14"><use href="#i-x"/></svg></span></div>
+          <div class="lst"><div class="uc" style="background:#A5B4FC"><b>Maths</b>Prof Teacher_9 · 6A<span class="du">⏱ 1h00</span></div><div class="uc" style="background:#F9A8D4"><b>Français</b>Prof Teacher_2 · 6B<span class="du">⏱ 1h00</span></div><div class="uc" style="background:#67E8F9"><b>Anglais</b>Prof Teacher_4 · 5A<span class="du">⏱ 1h00</span></div></div></div>
+        <div class="caption" style="margin:0">Un seul calcul par base : le bouton attend la fin (infobulle « Un calcul est déjà en cours »).</div>
+      </div></div>
+    </div>
+  </div>
+  <ol class="notes">
+    <li>Le bouton ouvre <b>l'assistant existant</b> (« Placement automatique », figure suivante) par le même chemin qu'une action du menu (<code>getAppHost().triggerAction</code>), avec la liste des cours visés dans <code>active_ids</code> : aucun nouveau calcul à écrire.</li>
+    <li>Titre du volet : « Cours à <b>placer</b> » plutôt que « à planifier », comme la languette (« 12 à placer ») et le bouton. Volet étroit : l'icône et le nombre seuls (« ✦ 12 »), libellé complet en infobulle.</li>
+  </ol>
+</figure>
+
+<figure class="cmp" id="e2b-assistant">
+  <div class="fig-title">2 bis. L'assistant de placement, ouvert depuis le volet</div>
+  <div class="fig-sub">Le bouton passe les cours du volet (tous, ou ceux sélectionnés) à l'assistant comme une sélection. L'assistant affiche alors ses réglages de sélection, dont la case de placement souple développée dans l'autre session.</div>
+  <div class="cols">
+    <div>
+      <div class="col-label a"><span class="dot"></span>« Placer les 12 » : l'assistant existant, en mode sélection</div>
+      <div class="panel" style="height:330px"><div class="app" style="height:100%;display:grid;place-items:center">
+        <div class="veil"></div>
+        <div class="dialog w420" style="width:470px">
+          <div class="dh">Placement automatique<span class="ibtn ghost t24"><svg class="ic s14"><use href="#i-x"/></svg></span></div>
+          <div class="db">
+            <div class="band" style="padding:4px 8px"><svg class="ic s14"><use href="#i-info"/></svg>Porte sur les 12 cours à placer</div>
+            <p>Seuls ces cours peuvent être déplacés. Les cours épinglés restent à leur place, et tous les autres cours de l'emploi du temps sont gelés, sauf si vous autorisez ci-dessous à les déplacer quand c'est nécessaire.</p>
+            <div class="row" style="justify-content:space-between"><span class="small">Arrêt si aucune amélioration pendant (secondes)</span><span class="fld" style="width:70px;min-height:28px">30</span></div>
+            <div class="opt-line"><span class="cb off"></span><span>Déplacer d'autres cours si c'est nécessaire pour placer la sélection<span class="m">Les cours non sélectionnés ne bougent que si cela permet de placer un cours de plus, jamais pour améliorer un emploi du temps. Les cours épinglés ne bougent jamais.</span></span></div>
+          </div>
+          <div class="df"><span class="btn">Annuler</span><span class="btn p">Lancer le placement</span></div>
+        </div>
+      </div></div>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Ce que fait chaque réglage, pour les cours déjà placés</div>
+      <div class="panel" style="height:330px"><div class="app" style="height:100%;padding:14px">
+        <table class="tbl">
+          <tr><th>Réglage</th><th>Cours déjà placés hors du volet</th><th>Quand le choisir</th></tr>
+          <tr><td><b>Case décochée</b><br><span class="muted small">défaut</span></td><td style="white-space:normal">Gelés : ils ne bougent jamais. Un cours sans place libre reste à placer.</td><td style="white-space:normal">Fin de chantier, emploi du temps déjà relu.</td></tr>
+          <tr class="sel"><td><b>Case cochée</b><br><span class="muted small">placement souple</span></td><td style="white-space:normal">Déplacés <b>seulement</b> si cela permet de placer un cours de plus, jamais pour améliorer l'emploi du temps.</td><td style="white-space:normal">Cas courant : placer les derniers cours en dérangeant le moins possible.</td></tr>
+          <tr><td><b>Menu</b><br><span class="muted small">Placement automatique</span></td><td style="white-space:normal">Tous déplaçables (sauf épinglés) ; seul le critère de stabilité freine les déplacements.</td><td style="white-space:normal">Premier calcul, ou refonte.</td></tr>
+        </table>
+      </div></div>
+    </div>
+  </div>
+  <ol class="notes">
+    <li>Aucune case nouvelle : le bouton du volet envoie <code>active_ids</code> = les cours du volet (ou ceux sélectionnés), et l'assistant montre ses champs de sélection (<code>invisibleExpr: "!model.active_ids"</code>) — arrêt « sans amélioration » et <code>soft_freeze</code>.</li>
+    <li>Seul ajustement : le bandeau dit « Porte sur les 12 cours à placer » plutôt que « les 12 lignes sélectionnées » quand l'appel vient du volet (libellé passé dans le contexte de l'action).</li>
+  </ol>
+</figure>
+
+<!-- ============================================================ 3. Conflits -->
+<figure class="cmp" id="e3-conflits">
+  <div class="fig-title">3. Déposer un cours sur un créneau occupé : retirer les cours gênants, et les replacer</div>
+  <div class="fig-sub">Aujourd'hui le serveur refuse le dépôt (chevauchement strict) avec un message rouge, et le cours revient à sa place. Demain, une fenêtre nomme les cours qui gênent et propose de les retirer.</div>
+  <div class="cols" style="grid-template-columns:1fr 1fr;margin-bottom:14px">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Aujourd'hui — l'infobulle sait déjà qui gêne (écran réel)</div>
+      <div class="panel" style="height:300px"><div class="app tint bg-tint" style="padding:10px">
+        <div class="realbox"><img class="real" src="reel-7b-infobulle.png" alt="Infobulle réelle : conflit de classe et conflit d'enseignant"></div>
+      </div></div>
+    </div>
+    <div>
+      <div class="col-label b"><span class="dot"></span>…mais déposer quand même échoue</div>
+      <div class="panel" style="height:300px"><div class="app tint bg-tint">
+        <div class="toast"><div><div class="t">Erreur</div><div class="d">Conflit : L'enseignant est déjà occupé sur ce créneau (chevauchement)</div></div></div>
+        <div class="caption" style="margin:0">Le serveur s'arrête au premier conflit et le cours revient à sa place. L'infobulle, elle, connaît les deux cours gênants (Français de la 6A, Maths de la 6B avec Prof Teacher_9) : la fenêtre ci-dessous reprend ses phrases et propose d'agir.</div>
+      </div></div>
+    </div>
+  </div>
+  <div class="cols w2">
+    <div>
+      <div class="col-label a"><span class="dot"></span>Le dépôt sur lundi 9h (vue 6A + Prof Teacher_9, données réelles)</div>
+      <div class="panel" style="height:420px"><div class="app" style="height:100%">
+        <div id="g3"></div>
+        <div class="caption">Les deux cours gênants (cadre rouge) : Français, parce que 6A a déjà cours ; Maths de la 6B, parce que Prof Teacher_9 est déjà pris. Le troisième (Techno · 4C, salle 104, épinglé) est ajouté pour l'illustration : un cours non affiché est cité quand même.</div>
+      </div></div>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>La fenêtre</div>
+      <div class="panel" style="height:420px"><div class="app tint bg-tint" style="align-items:stretch">
+        <div class="dialog" style="width:100%">
+          <div class="dh"><span class="row"><svg class="ic s14"><use href="#i-alert"/></svg>Ce créneau est occupé</span><span class="ibtn ghost t24"><svg class="ic s14"><use href="#i-x"/></svg></span></div>
+          <div class="db">
+            <p>Pour placer <b>Maths · 6A</b> lundi 9h – 10h, il faut retirer :</p>
+            <div class="cfl">
+              <div class="cfr"><span class="cb on"><svg class="ic"><use href="#i-check"/></svg></span><span class="t"><span class="sw" style="background:#F9A8D4"></span><b>Français</b> · 6A<span class="m">lun. 9h – 10h · 6A a déjà Français avec Prof Teacher_2</span></span><span class="why"><svg class="ic s12"><use href="#i-users"/></svg>6A</span></div>
+              <div class="cfr"><span class="cb on"><svg class="ic"><use href="#i-check"/></svg></span><span class="t"><span class="sw" style="background:#A5B4FC"></span><b>Maths</b> · 6B<span class="m">lun. 9h – 10h · Prof Teacher_9 a déjà Maths avec 6B</span></span><span class="why"><svg class="ic s12"><use href="#i-user"/></svg>Prof Teacher_9</span></div>
+              <div class="cfr dis"><span class="cb dis"></span><span class="t"><span class="sw" style="background:#D6D3D1"></span><b>Techno</b> · 4C<span class="m">épinglé : déverrouillez-le pour le retirer</span></span><span class="why lock"><svg class="ic s12"><use href="#i-door"/></svg>Salle 104</span></div>
+            </div>
+            <div class="opt-line"><span class="cb"><svg class="ic"><use href="#i-check"/></svg></span><span>Replacer automatiquement les cours retirés<span class="m">Calcul limité à ces cours ; le reste de l'emploi du temps ne bouge pas.</span></span></div>
+          </div>
+          <div class="df"><span class="btn">Annuler</span><span class="btn p" style="opacity:.45">Retirer 2 cours et placer</span></div>
+        </div>
+        <div class="caption" style="margin:0">Ici le bouton reste inactif : la salle 104 est tenue par un cours épinglé. Sans lui, il s'active.</div>
+      </div></div>
+    </div>
+  </div>
+  <div class="cols" style="margin-top:14px">
+    <div>
+      <div class="col-label a"><span class="dot"></span>Un seul cours gêne, de même durée : proposer l'échange</div>
+      <div class="panel" style="height:160px"><div class="app tint bg-tint">
+        <div class="dialog" style="width:100%"><div class="db" style="padding:8px 14px"><p>Seul <b>Français · 6A</b> gêne, et il dure aussi 1 h.</p></div><div class="df"><span class="btn">Annuler</span><span class="btn"><svg class="ic s14"><use href="#i-swap"/></svg>Échanger les deux cours</span><span class="btn p">Retirer et placer</span></div></div>
+        <div class="caption" style="margin:0">« Échanger » met Français à l'ancienne place de Maths, si elle lui convient (sinon le bouton est absent). Depuis le volet, Maths n'avait pas de place : l'échange remet alors Français dans le volet.</div>
+      </div></div>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Après le calcul</div>
+      <div class="panel" style="height:160px"><div class="app tint bg-tint">
+        <div class="toast okt"><div><div class="t">Maths de la 6A placé lundi 9h</div><div class="d">2 cours retirés : Français replacé jeudi 14h ; Maths de la 6B n'a pas trouvé de place, il attend dans les cours à placer.</div></div><span class="act">Annuler</span></div>
+      </div></div>
+    </div>
+  </div>
+  <ol class="notes">
+    <li><b>Le serveur dit qui gêne.</b> Le contrôle de chevauchement (<code>Course._check_…</code>) lève aujourd'hui une erreur au premier conflit trouvé. Il renverrait la <b>liste structurée</b> des cours bloquants (ressource, cours, épinglé ou non) dans une réponse 409 : la fenêtre s'ouvre sur cette réponse, sans second appel ni recopie de la règle côté navigateur (groupes, parties de classe, semaines, périodes, élèves détachés…).</li>
+    <li><b>Une seule transaction</b> : « retirer N cours et placer celui-ci » est une méthode du serveur, tout ou rien ; jamais d'état intermédiaire enregistré (principe d'intégrité).</li>
+    <li>Le replacement est le <b>placement d'une sélection</b> (cours retirés seulement ; le cours qu'on vient de poser est gelé comme les autres). Seuls les conflits stricts ouvrent la fenêtre ; une règle moyenne (vœu rouge, trou) garde la simple notification.</li>
+  </ol>
+</figure>
+
+<!-- ============================================================ 4. Élève -->
+<figure class="cmp" id="e4-filtre-eleve">
+  <div class="fig-title">4. Filtrer la grille par élève</div>
+  <div class="fig-sub">Un cinquième sélecteur, « Élèves », avec recherche et regroupement par classe. La grille montre l'emploi du temps effectif de l'élève avec <b>les mêmes règles que l'emploi du temps imprimé de l'élève</b> (spec.md) : un cours partiellement remplacé n'apparaît que sur les heures suivies, mention « partiel » ; un cours où l'élève est détaché apparaît comme les autres ; un cours non suivi n'apparaît pas.</div>
+  <div class="cols one">
+    <div>
+      <div class="col-label a"><span class="dot"></span>Choisir l'élève</div>
+      <div class="panel" style="height:282px"><div class="app tint" style="height:100%;display:flex;flex-direction:column;gap:8px">
+        <div class="fb">
+          <span class="it"><span class="l">Enseignants</span><span class="sel">Tous<svg class="ic"><use href="#i-down"/></svg></span></span>
+          <span class="it"><span class="l">Classes</span><span class="sel">Tous<svg class="ic"><use href="#i-down"/></svg></span></span>
+          <span class="it"><span class="l">Salles</span><span class="sel">Tous<svg class="ic"><use href="#i-down"/></svg></span></span>
+          <span class="it pinned" id="sel4"><span class="l">Élèves</span><span class="sel w focus">Léa Martin<svg class="ic"><use href="#i-down"/></svg></span><span class="pin" style="top:-10px;right:-10px">1</span></span>
+          <span class="spacer"></span>
+          <span class="gear"><svg class="ic"><use href="#i-gear"/></svg></span>
+        </div>
+        <div class="pop dd" style="left:400px;top:62px">
+          <div class="dh"><div class="srch"><svg class="ic"><use href="#i-search"/></svg>mart<span class="caret"></span></div><div class="acts"><span>3 sur 412</span><span class="link">Cocher les 3 résultats</span></div></div>
+          <div class="grp">6A</div>
+          <div class="opt hl"><span class="cb on"><svg class="ic"><use href="#i-check"/></svg></span><span class="n"><mark>Mart</mark>in Léa</span><span class="only">Seulement</span></div>
+          <div class="opt"><span class="cb"></span><span class="n"><mark>Mart</mark>in Hugo</span></div>
+          <div class="grp">4B</div>
+          <div class="opt"><span class="cb"></span><span class="n"><mark>Mart</mark>inez Inès</span><span class="cnt2">ULIS</span></div>
+          <div class="df"><span>↑↓ parcourir</span><span>Espace cocher</span><span>Échap fermer</span></div>
+        </div>
+        </div></div>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Son emploi du temps effectif</div>
+      <div class="panel" style="height:388px"><div class="app tint" style="height:100%;display:flex;flex-direction:column;gap:8px">
+        <div class="band pinned"><svg class="ic s14"><use href="#i-info"/></svg><span><b>Léa Martin</b> (6A, Espagnol G1, ULIS), au <b>lundi 11 janvier 2027</b> (date du jour, comme à l'impression). Déplacer un cours le déplace pour tous les élèves qui le suivent.</span><span class="pin" style="top:-8px;right:-8px">2</span></div>
+        <div id="g4"></div>
+      </div></div>
+    </div>
+  </div>
+  <ol class="notes">
+    <li><b>Sélecteur « Élèves »</b> : même composant que les autres (capture <code>reel-6-selecteur.png</code>) (recherche, « Seulement », ◀ ▶ pour passer d'élève en élève dans la classe), liste groupée par classe ; affiché seulement si la base compte des élèves et si l'utilisateur a le droit de les lire. Exclu du ciblage automatique (un clic sur un cours ne coche pas ses 28 élèves).</li>
+    <li><b>Une date</b>, la même qu'à l'impression : la date du jour, ou le premier jour de l'année scolaire si elle n'a pas commencé. Le bandeau la rappelle.</li>
+    <li><b>Morceaux de cours, comme à l'impression</b> : les maths de la 6A (8h – 10h) n'apparaissent que de 8h à 9h, avec « partiel », parce que Léa est détachée en ULIS de 9h à 10h ; le cours d'ULIS apparaît comme un cours ordinaire. Un cours non suivi n'apparaît pas. Les morceaux tombent toujours sur les lignes de la grille.</li>
+  </ol>
+</figure>
+
+<!-- ============================================================ 5. Grilles multiples -->
+<figure class="cmp" id="e5-grilles-multiples">
+  <div class="fig-title">5. Choisir précisément ce qu'affiche chaque grille (mise en page « une grille par ressource »)</div>
+  <div class="fig-sub">Aujourd'hui les grilles suivent les filtres, dans l'ordre des types (enseignants, classes, salles, personnels), et seules les 4 premières s'affichent, sans le dire. Demain, l'en-tête de chaque grille est un sélecteur, et une ressource de la fiche T se glisse n'importe où sur une grille.</div>
+  <div class="cols one">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Avant — écran réel, trois ressources (Prof Teacher_2, Prof Teacher_9, 6A), 1280 × 800</div>
+      <div class="panel" style="height:470px"><div class="app tint" style="height:100%;display:flex;gap:14px;align-items:flex-start">
+        <img class="real" src="reel-4b-grilles.png" style="height:440px" alt="Trois grilles réelles en 2 × 2">
+        <ul class="notes" style="margin-top:0;font-size:12.5px">
+          <li>Deux lignes dès trois ressources (disposition conservée) ; titres seuls, sans action.</li>
+          <li>L'ordre suit les types (enseignants avant classes), pas l'utilisateur ; au-delà de 4, les suivantes ne s'affichent pas, sans le dire.</li>
+        </ul>
+      </div></div>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Après — glisser « Salle 104 » de la fiche T n'importe où sur la deuxième grille</div>
+      <div class="panel" style="height:360px"><div class="app tint" style="height:100%;display:flex;gap:14px">
+        <div class="rgs" id="r5b" style="flex:1"></div>
+        <div style="width:300px;position:relative">
+          <div class="pop ftn static">
+            <div class="nh"><span class="sw" style="background:#A5B4FC"></span><b>Maths</b><span class="chip">1h00</span><span class="chip">Hebdomadaire</span><span class="spacer"></span><span class="ibtn ghost t24"><svg class="ic s14"><use href="#i-x"/></svg></span></div>
+            <div class="nb">
+              <span class="nl">Enseignants</span><span class="nv"><span class="tag">Prof Teacher_9<span class="x"><svg class="ic s12"><use href="#i-x"/></svg></span></span></span>
+              <span class="nl">Classes</span><span class="nv"><span class="tag">6A<span class="x"><svg class="ic s12"><use href="#i-x"/></svg></span></span></span>
+              <span class="nl">Salle</span><span class="nv"><span class="tag" id="chip5" style="opacity:.4">Salle 104<span class="x"><svg class="ic s12"><use href="#i-x"/></svg></span></span></span>
+            </div>
+          </div>
+        </div>
+        <span class="tag flt" id="flt5">Salle 104</span>
+      </div></div>
+    </div>
+  </div>
+  <ol class="notes">
+    <li><b>En-tête de grille</b> : le nom est un sélecteur (toutes ressources, tous types, avec recherche) qui <b>remplace</b> la ressource à la même place ; ◀ ▶ passent à la ressource suivante du même type ; × ferme la grille. Une tuile « Ajouter une grille » complète jusqu'à 4. Deux lignes dès trois grilles, comme aujourd'hui.</li>
+    <li><b>Glisser une ressource</b> de la fiche T (le corps de la puce, jamais sa croix) <b>n'importe où sur une grille</b> la remplace ; sur la tuile, l'ajoute. Toute la grille visée s'éclaire. Les cases ne réagissent pas comme pour un cours : le glisser porte un type de donnée à part. L'alternative sans glisser est le sélecteur de l'en-tête (clic et clavier) : pas de menu de plus sur les puces.</li>
+    <li><b>Une seule vérité</b> : les grilles restent la sélection des filtres, mais <b>ordonnée</b> (liste de couples type + id). Les sélecteurs de la barre et les en-têtes s'éditent l'un l'autre. Même chose pour la mise en page « une colonne par ressource ». Ciblage automatique et cours à plus de 4 ressources : figure suivante.</li>
+  </ol>
+</figure>
+
+<figure class="cmp" id="e5b-ciblage-auto">
+  <div class="fig-title">5 bis. Ciblage automatique et grilles multiples</div>
+  <div class="fig-sub">Le ciblage automatique remplace les ressources affichées à chaque clic sur un cours. Deux questions : que deviennent les contrôles de ressources pendant ce temps, et que faire d'un cours qui a plus de ressources que de grilles ?</div>
+  <div class="cols">
+    <div>
+      <div class="col-label a"><span class="dot"></span>Ciblage actif : une puce le dit ; choisir à la main le coupe</div>
+      <div class="panel" style="height:330px"><div class="app tint" style="height:100%;display:flex;flex-direction:column;gap:10px">
+        <div class="fb">
+          <span class="it"><span class="l">Enseignants</span><span class="sel">Prof Teacher_9<svg class="ic"><use href="#i-down"/></svg></span></span>
+          <span class="it"><span class="l">Classes</span><span class="sel">6A<svg class="ic"><use href="#i-down"/></svg></span></span>
+          <span class="it"><span class="l">Salles</span><span class="sel">Salle 104<svg class="ic"><use href="#i-down"/></svg></span></span>
+          <span class="fchip pinned">Ciblage auto<svg class="ic"><use href="#i-x"/></svg><span class="pin" style="top:-10px;right:-8px">1</span></span>
+          <span class="spacer"></span><span class="gear on"><svg class="ic"><use href="#i-gear"/></svg><span class="bdg"></span></span>
+        </div>
+        <div class="toast info pinned"><div><div class="t">Ciblage auto désactivé</div><div class="d">Vous avez choisi « Salle 108 » à la main : la grille ne suit plus le cours cliqué.</div></div><span class="act">Réactiver</span><span class="pin" style="top:-8px;right:-8px">2</span></div>
+        <div class="sr bad"><svg class="ic"><use href="#i-alert"/></svg><span><b>Écarté : griser les contrôles.</b> Le réglage est caché dans le panneau de réglages : l'utilisateur ne comprendrait pas pourquoi les sélecteurs sont morts, ni où les ranimer.</span></div>
+      </div></div>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Un cours à 5 ressources, 4 grilles</div>
+      <div class="panel" style="height:330px"><div class="app tint" style="height:100%">
+        <div class="rgs" id="r5c"></div>
+      </div></div>
+    </div>
+  </div>
+  <ol class="notes">
+    <li><b>Une puce « Ciblage auto »</b> dans la barre, comme les puces des filtres cachés (« Semaine B seule × ») : le mode est visible sans ouvrir le panneau, et sa croix le coupe.</li>
+    <li><b>Choisir une ressource à la main coupe le ciblage</b> (sélecteur de la barre, en-tête de grille, glisser depuis la fiche T), avec une notification « Réactiver ». Sinon, le prochain clic sur un cours effacerait ce choix sans prévenir.</li>
+    <li><b>Plus de 4 ressources</b> (deux classes, deux enseignants et une salle, par exemple) : en ciblage, l'ordre est fixe — classes, enseignants, salles, personnels — et les ressources en trop sont annoncées sur la dernière grille (« +1 : Salle 104 ») ; un clic dessus l'affiche à la place de cette grille. Hors ciblage, même annonce, dans l'ordre choisi par l'utilisateur.</li>
+  </ol>
+</figure>
+
+<!-- ============================================================ 6. Créer en dessinant -->
+<figure class="cmp" id="e6-creer-en-dessinant">
+  <div class="fig-title">6. Créer et placer un cours en dessinant une plage sur la grille</div>
+  <div class="fig-sub">On appuie dans une case vide, on étire vers le bas, on relâche : une petite fiche de création s'ouvre, préremplie avec la plage et les ressources affichées. Un simple clic continue de désélectionner.</div>
+  <div class="cols" style="grid-template-columns:1.25fr 1fr .85fr">
+    <div>
+      <div class="col-label a"><span class="dot"></span>Dessiner (vue 6A)</div>
+      <div class="panel" style="height:330px"><div class="app" style="height:100%"><div id="g6"></div></div></div>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Relâcher : fiche de création rapide</div>
+      <div class="panel" style="height:330px"><div class="app tint bg-tint">
+        <div class="pop qc static">
+          <div class="qh"><b>Nouveau cours</b><span class="chip">mar. 10h – 12h</span><span class="spacer"></span><span class="ibtn ghost t24"><svg class="ic s14"><use href="#i-x"/></svg></span></div>
+          <div class="qb">
+            <span class="nl">Matière</span><span class="fld focus">Tech<span class="caretx"></span><span class="end"><svg class="ic s14"><use href="#i-down"/></svg></span></span>
+            <span class="nl">Classes</span><span class="nv"><span class="tag">6A<span class="x"><svg class="ic s12"><use href="#i-x"/></svg></span></span><span class="pre">du filtre</span></span>
+            <span class="nl">Enseignants</span><span class="nv"><span class="muted small">aucun</span>&nbsp;<span class="add" style="width:22px;height:22px;border-radius:50%;border:1px dashed var(--ctrl);display:inline-grid;place-items:center"><svg class="ic s12"><use href="#i-plus"/></svg></span></span>
+            <span class="nl">Durée</span><span class="nv">2 h <span class="pre">de la plage</span></span>
+            <span class="nl">Semaine</span><span class="seg"><span class="on">Hebdo.</span><span>A</span><span>B</span></span>
+          </div>
+          <div class="qf"><span class="link small">Plus d'options…</span><span class="spacer"></span><span class="btn sm">Annuler</span><span class="btn sm p">Créer et placer</span></div>
+        </div>
+        <div class="caption" style="margin:0">« Plus d'options… » ouvre la fiche complète du cours en fenêtre, avec ces valeurs.</div>
+      </div></div>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Le réglage, dans le panneau réel</div>
+      <div class="panel" style="height:330px"><div class="app tint bg-tint" style="padding:10px">
+        <div class="pop static rset">
+          <div class="rsh">Aide au placement</div>
+          <div class="rrow">Placement assisté<span class="tg on"></span></div><div class="rdesc">Colore les créneaux selon le cours sélectionné ou glissé.</div>
+          <div class="rrow">Ciblage auto<span class="tg"></span></div><div class="rdesc">Filtre la vue sur les ressources du cours cliqué.</div>
+          <div class="new"><div class="rsh">Gestes sur la grille <span class="chip" style="font-size:10px;margin-left:4px">nouveau</span></div>
+          <div class="rrow">Créer un cours en dessinant<span class="tg on"></span></div><div class="rdesc">Appuyer dans une case vide et étirer ouvre la création d'un cours sur cette plage.</div>
+          <div class="rrow">Redimensionner à la souris<span class="tg on"></span></div><div class="rdesc">Durée (bords haut et bas) et semaine A/B (bords gauche et droit).</div></div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+  <ol class="notes">
+    <li><b>Préremplissage</b> : plage (jour, début, durée, multiple du pas horaire), établissement du filtre, et les ressources <b>sans ambiguïté</b> : une seule classe filtrée, ou la ressource de la colonne / de la grille où l'on dessine. Semaine : celle affichée si une seule l'est.</li>
+    <li>Une plage reste dans <b>une seule colonne de jour</b> (un cours a un créneau). Pas sur téléphone : appuyer-étirer y fait défiler.</li>
+    <li>« Créer et placer » crée le cours puis le place ; en cas de conflit strict, la fenêtre du point 3 prend le relais (ou le cours est créé non placé).</li>
+  </ol>
+</figure>
+
+<!-- ============================================================ 7. Semaine A/B -->
+<figure class="cmp" id="e7-semaine-ab">
+  <div class="fig-title">7. Passer un cours en semaine A ou B en tirant son bord gauche ou droit</div>
+  <div class="fig-sub">En vue « toutes les semaines », la moitié gauche d'une case est la semaine A, la droite la semaine B (déjà le cas pour déposer un cours non hebdomadaire). Tirer le bord droit d'un cours hebdomadaire jusqu'au milieu en fait un cours de semaine A.</div>
+  <div class="cols" style="grid-template-columns:260px 1fr;margin-bottom:14px;align-items:start">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Aujourd'hui — écran réel, 1280 px</div>
+      <div class="realbox" style="width:180px"><img class="real" src="reel-8-cartes.png" alt="Cartes réelles : demi-cartes A et B"></div>
+    </div>
+    <div class="sr bad" style="margin-top:22px"><svg class="ic"><use href="#i-alert"/></svg><span>Une colonne de jour fait <b>~110 px</b> ; un cours en semaine A ou B y est une <b>demi-carte de ~50 px</b>, qui porte déjà le verrou, le retrait et la pastille A/B, avec un titre tronqué. Une poignée latérale de 6 px y entrerait en concurrence avec ces icônes et avec le glisser du cours : sur ces cartes-là, le geste ne tient pas sans élargir les colonnes.</span></div>
+  </div>
+  <div class="cols four">
+    <div>
+      <div class="col-label a"><span class="dot"></span>Survol : poignées latérales</div>
+      <div class="panel" style="height:230px"><div class="app" style="height:100%"><div id="g7a"></div></div></div>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Tirer le bord droit au milieu</div>
+      <div class="panel" style="height:230px"><div class="app" style="height:100%"><div id="g7b"></div><div class="livelab" style="left:96px;top:150px">Semaine A<span class="r" style="color:#FCD34D">la semaine B se libère</span></div></div></div>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Relâcher : confirmer le volume</div>
+      <div class="panel" style="height:230px"><div class="app tint bg-tint" style="padding:8px">
+        <div class="dialog" style="width:100%">
+          <div class="dh" style="font-size:13px">Passer Maths · 6A en semaine A ?</div>
+          <div class="db" style="padding:8px 12px"><p style="font-size:12px">Le cours n'aura lieu qu'<b>une semaine sur deux</b> : 1 h par quinzaine au lieu de 1 h par semaine, soit 0 h 30 de moins en moyenne pour 6A.</p></div>
+          <div class="df" style="padding:8px 12px"><span class="btn sm">Annuler</span><span class="btn sm p">Passer en semaine A</span></div>
+        </div>
+      </div></div>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Sans souris : la puce de la fiche T</div>
+      <div class="panel" style="height:230px"><div class="app tint bg-tint" style="padding:8px">
+        <div class="pop ftn static" style="width:100%">
+          <div class="nh"><span class="sw" style="background:#A5B4FC"></span><b>Maths</b><span class="chip">1h00</span><span class="chip focus">Hebdomadaire<svg class="ic s12"><use href="#i-down"/></svg></span></div>
+        </div>
+        <div class="menu" style="margin-left:96px;margin-top:-6px;min-width:170px">
+          <div class="mi sel">Hebdomadaire</div>
+          <div class="mi"><span class="dotc" style="background:#0284C7"></span>Semaine A</div>
+          <div class="mi"><span class="dotc" style="background:#B45309"></span>Semaine B</div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+  <ol class="notes">
+    <li><b>A ↔ B</b> (cours déjà en quinzaine) : tirer le bord vers l'autre moitié, ou glisser le cours, ne change que la semaine : sans confirmation. <b>Hebdomadaire ↔ quinzaine</b> change le <b>volume</b> d'enseignement : confirmation chiffrée, et c'est le serveur qui doit l'autoriser (aujourd'hui il refuse exprès qu'un cours hebdomadaire devienne A ou B « lors d'un placement »).</li>
+    <li>Seulement en vue « toutes les semaines », sur un cours placé, non épinglé, simple (pas un cours composé parent, dont la semaine se déduit de ses enfants). Pas sur téléphone. La puce « Hebdomadaire » de la fiche T devient un menu : même action au clavier.</li>
+  </ol>
+</figure>
+
+<figure class="cmp" id="e7b-echanger-a-b">
+  <div class="fig-title">7 bis. Si le besoin est d'échanger A et B : inverser une paire, d'un seul geste</div>
+  <div class="fig-sub">L'alternance type : SVT en semaine A et physique en semaine B, au même créneau, pour les deux moitiés de 5B. Inverser les semaines un cours après l'autre est impossible : le premier changement créerait un chevauchement (les deux en A), que le serveur refuse. Il faut une action sur la paire, en une seule transaction.</div>
+  <div class="cols three">
+    <div>
+      <div class="col-label a"><span class="dot"></span>Sélectionner les deux cours : « Inverser A et B »</div>
+      <div class="panel" style="height:250px"><div class="app tint bg-tint">
+        <div class="pop ftn static multi">
+          <div class="nh"><b>2 cours</b><span class="chip">mar. 10h – 11h</span><span class="spacer"></span><span class="ibtn ghost t24"><svg class="ic s14"><use href="#i-x"/></svg></span></div>
+          <div class="nb">
+            <span class="nl">Semaine A</span><span class="nv"><span class="cg">SVT · 5B moitié 1</span></span>
+            <span class="nl">Semaine B</span><span class="nv"><span class="cg">Physique · 5B moitié 1</span></span>
+          </div>
+          <div class="nf"><span class="btn p"><svg class="ic s14"><use href="#i-swap"/></svg>Inverser A et B</span><span class="spacer"></span><span class="ibtn d t24"><svg class="ic s14"><use href="#i-trash"/></svg></span></div>
+        </div>
+        <div class="caption" style="margin:0">Proposé quand la sélection contient des cours de semaine A et B au même créneau (une paire ou plusieurs).</div>
+      </div></div>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Ou glisser un cours sur l'autre moitié</div>
+      <div class="panel" style="height:250px"><div class="app" style="height:100%"><div id="g7c"></div>
+        <div class="caption">La moitié B est prise par Physique : la fenêtre du point 3 propose « Échanger les deux cours », qui échange aussi les semaines.</div></div></div>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Un seul cours : la puce de la fiche T</div>
+      <div class="panel" style="height:250px"><div class="app tint bg-tint" style="padding:8px">
+        <div class="pop ftn static" style="width:100%">
+          <div class="nh"><span class="sw" style="background:#6EE7B7"></span><b>SVT</b><span class="chip">1h00</span><span class="chip focus">Semaine A<svg class="ic s12"><use href="#i-down"/></svg></span></div>
+        </div>
+        <div class="menu" style="margin-left:96px;margin-top:-6px;min-width:170px">
+          <div class="mi sel"><span class="dotc" style="background:#0284C7"></span>Semaine A</div>
+          <div class="mi"><span class="dotc" style="background:#B45309"></span>Semaine B</div>
+          <div class="sep"></div>
+          <div class="mi muted">Hebdomadaire…</div>
+        </div>
+        <div class="caption" style="margin:0">A ↔ B sans confirmation ; « Hebdomadaire… » demande confirmation (changement de volume).</div>
+      </div></div>
+    </div>
+  </div>
+  <ol class="notes">
+    <li>Recommandation dans ce cas : <b>pas de geste sur les bords</b>. Les zones de dépose A/B existent déjà ; on ajoute l'action de paire (une méthode du serveur, tout ou rien), l'échange du point 3 étendu aux semaines, et la puce de la fiche T.</li>
+    <li>Inverser A et B pour <b>toute l'année</b> (quelle semaine calendaire est « A ») n'est pas une affaire de cours : c'est le calendrier des semaines (<code>generate_week_calendar(first_week_type)</code>).</li>
+  </ol>
+</figure>
+
+<!-- ============================================================ 8. Durée -->
+<figure class="cmp" id="e8-duree">
+  <div class="fig-title">8. Allonger ou raccourcir un cours en tirant son bord haut ou bas</div>
+  <div class="fig-sub">Le bord bas déplace la fin ; le bord haut déplace le début (le créneau change avec la durée). Le pas est celui de la grille. Pendant le geste, une étiquette donne la plage, la durée et ce qui gêne.</div>
+  <div class="cols three">
+    <div>
+      <div class="col-label a"><span class="dot"></span>Survol : poignées haut et bas</div>
+      <div class="panel" style="height:250px"><div class="app" style="height:100%"><div id="g8a"></div></div></div>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Tirer le bord bas d'une heure (vue 6A)</div>
+      <div class="panel" style="height:250px"><div class="app" style="height:100%"><div id="g8b"></div><div class="livelab" style="left:56px;top:180px">9h – 11h · 2 h (+1 h)<span class="r">Prof Teacher_9 a déjà Physique<br>avec 5B à 10h (non affichée)</span></div></div></div>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Sans souris : la puce « durée »</div>
+      <div class="panel" style="height:250px"><div class="app tint bg-tint">
+        <div class="pop ftn static">
+          <div class="nh"><span class="sw" style="background:#A5B4FC"></span><b>Maths</b>
+            <span class="stepper"><span class="ibtn" style="height:24px;width:22px"><svg class="ic s12"><use href="#i-minus"/></svg></span><span class="sel focus" style="min-width:58px;height:24px;justify-content:center">1 h 30</span><span class="ibtn" style="height:24px;width:22px"><svg class="ic s12"><use href="#i-plus"/></svg></span></span>
+            <span class="chip">Hebdomadaire</span></div>
+        </div>
+        <div class="caption" style="margin:0">Pas de la grille (30 min ici). Un allongement qui heurte un cours ouvre la fenêtre du point 3.</div>
+      </div></div>
+    </div>
+  </div>
+  <ol class="notes">
+    <li>Relâcher sur un conflit strict ouvre la <b>fenêtre du point 3</b> (même mécanisme) ; la plage reste dans les heures d'ouverture du jour et respecte « ne pas chevaucher les récréations ».</li>
+    <li>Cours simple, placé, non épinglé. Cours composé : pas en vue compacte (la durée du parent se déduit de ses enfants et de leurs décalages) ; en vue détaillée, sur un enfant, dans les limites de son parent — à confirmer.</li>
+    <li>Changer la durée change aussi le service de l'enseignant (+1 h ici) : notification après coup, « Annuler » dans la notification.</li>
+  </ol>
+</figure>
+
+<!-- ============================================================ 9. Retirer en glissant vers le volet -->
+<figure class="cmp" id="e9-retirer-vers-volet">
+  <div class="fig-title">9. Retirer un cours de la grille en le glissant vers le volet des cours à placer</div>
+  <div class="fig-sub">Le geste inverse du placement : on prend une carte posée sur la grille et on la lâche sur le volet de gauche. Aujourd'hui, il faut sélectionner le cours puis cliquer sur « Retirer de la grille » (sur la carte ou dans la fiche T).</div>
+  <div class="cols four">
+    <div>
+      <div class="col-label a"><span class="dot"></span>Le volet est ouvert</div>
+      <div class="panel" style="height:290px"><div class="app tint" style="height:100%;padding:8px">
+        <div class="e9row">
+          <div class="side2 dropin" style="width:118px">
+            <div class="sh2">À placer <span class="cnt">1</span></div>
+            <div class="lst"><div class="uc" style="background:#A5B4FC"><b>Maths</b>6B</div></div>
+            <div class="dropmsg2">Déposer ici pour retirer de la grille</div>
+          </div>
+          <div class="gwrap" id="g9a"></div>
+          <div class="dragcard" style="background:#F9A8D4;left:30px;top:215px"><b>Français</b>6A</div>
+        </div>
+      </div></div>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Volet masqué : pas de dépôt</div>
+      <div class="panel" style="height:290px"><div class="app tint" style="height:100%;padding:8px">
+        <div class="e9row">
+          <div class="gwrap" id="g9b"></div>
+        </div>
+        <div class="caption" style="position:absolute;left:12px;right:12px;bottom:10px;margin:0;background:#fff;border:1px solid var(--border);border-radius:6px;padding:6px 8px">Volet replié, réglé sur « jamais », ou masqué faute de cours à placer : aucune zone n'apparaît. On retire le cours par le bouton de sa carte ou de la fiche T.</div>
+      </div></div>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Cours verrouillé : dépôt refusé</div>
+      <div class="panel" style="height:290px"><div class="app tint" style="height:100%;padding:8px">
+        <div class="e9row">
+          <div class="side2 refuse" style="width:118px">
+            <div class="sh2">À placer <span class="cnt">1</span></div>
+            <div class="refmsg">Cours verrouillé : déverrouillez-le pour le retirer</div>
+          </div>
+          <div class="gwrap" id="g9c"></div>
+          <div class="dragcard" style="background:#FCD34D;left:30px;top:205px"><b>Hist-Géo</b>6A 🔒</div>
+        </div>
+      </div></div>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Après le dépôt</div>
+      <div class="panel" style="height:290px"><div class="app tint bg-tint" style="padding:8px">
+        <div class="side2" style="width:100%">
+          <div class="sh2">Cours à placer <span class="cnt">2</span></div>
+          <div class="lst"><div class="uc on" style="background:#F9A8D4"><b>Français</b>Prof Teacher_2 · 6A<span class="du">⏱ 1h00</span></div><div class="uc" style="background:#A5B4FC"><b>Maths</b>Prof Teacher_9 · 6B<span class="du">⏱ 1h00</span></div></div>
+        </div>
+        <div class="toast okt"><div><div class="t">Cours retiré de la grille</div><div class="d">Français · 6A (lundi 9h – 10h).</div></div><span class="act">Annuler</span></div>
+      </div></div>
+    </div>
+  </div>
+  <ol class="notes">
+    <li><b>Même effet que « Retirer de la grille »</b> (<code>onUnassignCourse</code>, même appel au serveur) : le cours garde tout, sauf son créneau. Il arrive en tête du volet, sélectionné, prêt à être reposé ailleurs ; « Annuler » le remet à sa place.</li>
+    <li><b>Seulement quand le volet est affiché</b> : il devient une zone de dépose pendant le glisser d'un cours <b>posé</b> (pas d'un cours du volet). Volet replié, réglé sur « jamais », masqué faute de cours à placer, ou tiroir masqué pendant le glisser sur téléphone : pas de dépôt possible ; on retire le cours par le bouton de sa carte ou de la fiche T.</li>
+    <li><b>Refus visible</b> : un cours verrouillé ne peut pas être retiré (règle actuelle du serveur) ; la zone le dit pendant le survol au lieu d'échouer au dépôt. En vue détaillée, déposer un cours enfant fait exactement ce que fait aujourd'hui le bouton « Retirer de la grille » sur ce cours.</li>
+  </ol>
+</figure>
+
+<script>
+function relRect(el, root) {
+  const a = el.getBoundingClientRect(), b = root.getBoundingClientRect();
+  return { left: a.left - b.left, top: a.top - b.top, right: a.right - b.left, bottom: a.bottom - b.top };
+}
+function add(g, cls, html, r, c) {
+  const e = document.createElement('div');
+  e.className = cls; e.innerHTML = html || '';
+  e.style.gridRow = r; e.style.gridColumn = c;
+  g.appendChild(e); return e;
+}
+function mkGrid(target, o) {
+  const days = o.days || ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi'];
+  const hours = o.hours || [8, 9, 10, 11, 12];
+  const g = document.createElement('div'); g.className = 'g';
+  g.style.gridTemplateColumns = `${o.tw || 44}px repeat(${days.length}, 1fr)`;
+  g.style.gridTemplateRows = `${o.hh || 24}px repeat(${hours.length}, ${o.rh || 36}px)`;
+  if (o.small) g.style.fontSize = '10px';
+  add(g, 'gh', '', 1, 1);
+  days.forEach((d, i) => add(g, 'gh', d, 1, i + 2));
+  hours.forEach((h, r) => {
+    add(g, 'gt', `${h}h00`, r + 2, 1);
+    days.forEach((d, c) => {
+      const k = `${c}-${r}`;
+      let cls = 'gc';
+      if (o.off && o.off.includes(k)) cls += ' off';
+      else if (o.heat && o.heat[k]) cls += ' hm-' + o.heat[k];
+      add(g, cls, '', r + 2, c + 2);
+    });
+  });
+  (o.courses || []).forEach((cs) => {
+    let cls = 'cc' + (cs.sel ? ' on' : '') + (cs.ghost ? ' ghost' : '') + (cs.cls ? ' ' + cs.cls : '');
+    const e = add(g, cls, `<b>${cs.n}</b><span>${cs.s || ''}</span>${cs.x || ''}`, cs.r + 2, cs.d + 2);
+    e.style.gridRowEnd = `span ${cs.len || 1}`;
+    e.style.background = cs.c;
+    if (o.small) { e.style.padding = '1px 4px'; e.querySelector('b').style.fontSize = '10px'; e.querySelector('span').style.fontSize = '9px'; }
+    if (cs.id) e.id = cs.id;
+  });
+  (o.overlays || []).forEach((ov) => {
+    const e = add(g, 'ov ' + ov.cls, ov.html || '', ov.r + 2, ov.d + 2);
+    e.style.gridRowEnd = `span ${ov.len || 1}`;
+    if (ov.id) e.id = ov.id;
+  });
+  (typeof target === 'string' ? document.getElementById(target) : target).appendChild(g);
+  return g;
+}
+const C = { maths: '#A5B4FC', fr: '#F9A8D4', hg: '#FCD34D', ang: '#67E8F9', arts: '#C4B5FD', phy: '#86EFAC', esp: '#FDBA74', ulis: '#D9F99D', lat: '#FDA4AF', cho: '#BAE6FD', tech: '#D6D3D1', svt: '#6EE7B7' };
+
+// 3 — dépôt en conflit (données réelles : 6A + Prof Teacher_9, lundi 9h)
+mkGrid('g3', { rh: 46, hours: [8, 9, 10, 11, 12], courses: [
+  { d: 0, r: 1, n: 'Français', s: '6A · Prof T._2', c: C.fr, cls: 'wa conf' },
+  { d: 0, r: 1, n: 'Maths', s: '6B · Prof T._9', c: C.maths, cls: 'wb conf' },
+  { d: 0, r: 2, n: 'Hist-Géo', s: '6A', c: C.hg },
+  { d: 0, r: 3, n: 'A…', s: '6A', c: C.arts, cls: 'wa', x: '<span class="wk A">A</span>' },
+  { d: 0, r: 3, n: 'A…', s: '6A', c: C.ang, cls: 'wb', x: '<span class="wk B">B</span>' } ],
+  overlays: [{ d: 0, r: 1, cls: 'ghostR', html: '' }] });
+(() => {
+  const g = document.querySelector('#g3 .g');
+  const c = add(g, 'cc', '<b>Maths</b><span>6A · Prof Teacher_9</span>', 3, 2);
+  c.style.background = C.maths; c.style.zIndex = 7; c.style.boxShadow = '0 10px 20px -4px rgba(9,9,11,.35)'; c.style.transform = 'rotate(-2deg) translate(60px, 30px)'; c.style.opacity = .92;
+})();
+
+// 4 — élève (règles de l'emploi du temps imprimé de l'élève)
+mkGrid('g4', { rh: 56, hours: [8, 9, 10, 11, 12], courses: [
+  { d: 0, r: 0, n: 'Maths', s: '6A · Prof Teacher_9', c: C.maths, x: '<span class="tagc">partiel</span>' },
+  { d: 0, r: 1, n: 'Maths (ULIS)', s: 'Prof Teacher_12 · salle 008', c: C.ulis },
+  { d: 1, r: 0, n: 'Français', s: '6A', c: C.fr }, { d: 1, r: 2, n: 'Espagnol', s: 'Espagnol G1', c: C.esp },
+  { d: 2, r: 2, n: 'Latin', s: 'Latin 6e', c: C.lat },
+  { d: 3, r: 1, n: 'Anglais', s: '6A', c: C.ang, len: 2 }, { d: 4, r: 0, n: 'SVT', s: '6A · demi-groupe 1', c: C.svt, cls: 'wa', x: '<span class="wk A">A</span>' },
+  { d: 4, r: 3, n: 'Hist-Géo', s: '6A', c: C.hg } ] });
+
+// 5 — grilles multiples
+function miniGrid(courses) {
+  const holder = document.createElement('div');
+  mkGrid(holder, { days: ['Lu', 'Ma', 'Me', 'Je', 'Ve'], hours: [8, 9, 10, 11], rh: 21, tw: 30, hh: 18, small: true, courses });
+  return holder.firstChild;
+}
+const mini = {
+  t9: [{ d: 0, r: 0, n: 'Maths', s: '6A', c: C.maths }, { d: 1, r: 1, n: 'Phys.', s: '5B', c: C.phy }, { d: 3, r: 2, n: 'Maths', s: '5B', c: C.maths }],
+  a6: [{ d: 0, r: 0, n: 'Maths', s: '', c: C.maths }, { d: 1, r: 0, n: 'Fr.', s: '', c: C.fr }, { d: 2, r: 1, n: 'Ang.', s: '', c: C.ang }],
+  s104: [{ d: 0, r: 0, n: 'Maths', s: '6A', c: C.maths }, { d: 1, r: 1, n: 'Techno', s: '4C', c: C.tech }],
+  b5: [{ d: 1, r: 1, n: 'Phys.', s: '', c: C.phy }, { d: 3, r: 2, n: 'Maths', s: '', c: C.maths }, { d: 4, r: 0, n: 'Fr.', s: '', c: C.fr }],
+  t2: [{ d: 1, r: 0, n: 'Fr.', s: '6A', c: C.fr }, { d: 4, r: 0, n: 'Fr.', s: '5B', c: C.fr }],
+};
+function rg(holder, head, courses, extra) {
+  const w = document.createElement('div'); w.className = 'rg' + (extra || '');
+  w.innerHTML = head; w.appendChild(miniGrid(courses)); holder.appendChild(w); return w;
+}
+const ICO = (id, t) => `<span class="ibtn ghost" title="${t}"><svg class="ic s12"><use href="#i-${id}"/></svg></span>`;
+const head = (name, type, opts = {}) => `<div class="rg-h">${ICO('left', 'Précédent')}<span class="rsel${opts.hv ? ' hv' : ''}">${name}<span class="rt">${type}</span><svg class="ic s12"><use href="#i-down"/></svg></span>${ICO('right', 'Suivant')}<span class="spacer"></span>${opts.more || ''}${ICO('x', 'Fermer la grille')}</div>`;
+const r5b = document.getElementById('r5b');
+rg(r5b, head('Prof Teacher_9', 'enseignant'), mini.t9);
+const g2 = rg(r5b, head('5B', 'classe'), mini.b5, ' drop2');
+g2.id = 'rg5drop';
+g2.insertAdjacentHTML('beforeend', '<div class="dropov"><span>Déposer : afficher Salle 104 dans cette grille</span></div>');
+rg(r5b, head('Prof Teacher_2', 'enseignant', { hv: true }), mini.t2);
+const addT = document.createElement('div'); addT.className = 'rg-add'; addT.innerHTML = '<span><svg class="ic s14"><use href="#i-plus"/></svg>Ajouter une grille</span>'; r5b.appendChild(addT);
+(() => {
+  const root = document.getElementById('flt5').offsetParent;
+  const tgt = relRect(document.getElementById('rg5drop'), root);
+  const f = document.getElementById('flt5');
+  f.style.left = (tgt.left + 250) + 'px'; f.style.top = (tgt.top + 128) + 'px';
+})();
+
+// 5 bis — ciblage auto, cours à 5 ressources
+const r5c = document.getElementById('r5c');
+if (r5c) {
+  const h = (name, type, more) => `<div class="rg-h"><span class="rsel">${name}<span class="rt">${type}</span></span><span class="spacer"></span>${more || ''}</div>`;
+  rg(r5c, h('6A', 'classe'), mini.a6);
+  rg(r5c, h('6B', 'classe'), mini.b5);
+  rg(r5c, h('Prof Teacher_9', 'enseignant'), mini.t9);
+  rg(r5c, h('Prof Teacher_4', 'enseignant', '<span class="more1">+1 : Salle 104<svg class="ic s12"><use href="#i-down"/></svg></span>'), mini.t2);
+}
+
+// 6 — dessiner une plage
+mkGrid('g6', { rh: 52, hours: [8, 9, 10, 11, 12], courses: [
+  { d: 0, r: 0, n: 'Maths', s: '6A', c: C.maths }, { d: 1, r: 0, n: 'Français', s: '6A', c: C.fr }, { d: 2, r: 1, n: 'Anglais', s: '6A', c: C.ang }, { d: 3, r: 3, n: 'Hist-Géo', s: '6A', c: C.hg } ],
+  overlays: [{ d: 1, r: 2, len: 2, cls: 'draw', html: 'mar. 10h – 12h · 2 h', id: 'draw6' }] });
+(() => {
+  const root = document.getElementById('draw6').closest('.app');
+  const r = relRect(document.getElementById('draw6'), root);
+  const p = document.createElement('span'); p.className = 'clk'; p.style.cssText = `position:absolute;left:${r.left + 40}px;top:${r.bottom - 10}px;transform:none`;
+  p.innerHTML = '<svg class="ic"><use href="#i-ptr"/></svg>'; root.appendChild(p);
+})();
+
+// 7 — semaine A/B
+const d7 = ['Lundi', 'Mardi'];
+mkGrid('g7a', { days: d7, hours: [8, 9, 10], rh: 52, tw: 40, courses: [
+  { d: 0, r: 1, n: "Maths", s: "6A", c: C.maths, sel: true, cls: "hx", x: "<span class=\"hd-l\"></span><span class=\"hd-r\"></span>", id: "c7a" }, { d: 1, r: 0, n: 'Français', s: '6A', c: C.fr } ] });
+mkGrid('g7b', { days: d7, hours: [8, 9, 10], rh: 52, tw: 40, courses: [{ d: 1, r: 0, n: 'Français', s: '6A', c: C.fr }],
+  overlays: [{ d: 0, r: 1, cls: 'ghostA', html: 'Maths · A' }, { d: 0, r: 1, cls: 'freeB', html: 'B' }] });
+(() => {
+  const root = document.getElementById('c7a').closest('.app');
+  const r = relRect(document.getElementById('c7a'), root);
+  const cu = document.createElement('span'); cu.className = 'cur'; cu.textContent = '↔';
+  cu.style.left = (r.right - 10) + 'px'; cu.style.top = (r.top + 18) + 'px'; root.appendChild(cu);
+})();
+
+// 7 bis — échange par dépôt sur l'autre moitié
+mkGrid('g7c', { days: ['Lundi', 'Mardi'], hours: [9, 10, 11], rh: 46, tw: 40, courses: [
+  { d: 1, r: 1, n: 'SVT', s: '5B m1', c: C.svt, cls: 'wa', ghost: true, x: '<span class="wk A">A</span>' },
+  { d: 1, r: 1, n: 'Physique', s: '5B m1', c: C.phy, cls: 'wb conf', x: '<span class="wk B">B</span>' } ] });
+
+// 9 — retirer vers le volet
+const c9 = (dragged, extra) => [{ d: 0, r: 1, n: 'Français', s: '6A', c: C.fr, ghost: dragged }, { d: 0, r: 2, n: 'Hist-Géo', s: '6A', c: C.hg, ghost: extra }, { d: 1, r: 0, n: 'Anglais', s: '6A', c: C.ang }];
+mkGrid('g9a', { days: ['Lu', 'Ma', 'Me'], hours: [8, 9, 10, 11], rh: 52, tw: 34, courses: c9(true, false) });
+mkGrid('g9b', { days: ['Lu', 'Ma', 'Me'], hours: [8, 9, 10, 11], rh: 52, tw: 34, courses: c9(true, false) });
+mkGrid('g9c', { days: ['Lu', 'Ma', 'Me'], hours: [8, 9, 10, 11], rh: 52, tw: 34, courses: c9(false, true) });
+
+// 8 — durée
+mkGrid('g8a', { days: ['Lundi', 'Mardi', 'Mercredi'], hours: [8, 9, 10, 11], rh: 46, tw: 40, courses: [
+  { d: 0, r: 1, n: 'Maths', s: '6A', c: C.maths, sel: true, x: '<span class="hd-t"></span><span class="hd-b"></span>', id: 'c8a' },
+  { d: 1, r: 0, n: 'Français', s: '6A', c: C.fr }, { d: 2, r: 2, n: 'Anglais', s: '6A', c: C.ang } ] });
+mkGrid('g8b', { days: ['Lundi', 'Mardi', 'Mercredi'], hours: [8, 9, 10, 11], rh: 46, tw: 40, courses: [
+  { d: 0, r: 1, n: 'Maths', s: '6A', c: C.maths, sel: true }, { d: 1, r: 0, n: 'Français', s: '6A', c: C.fr }, { d: 2, r: 2, n: 'Anglais', s: '6A', c: C.ang } ],
+  overlays: [{ d: 0, r: 2, cls: 'ghostR', html: '+1 h' }] });
+(() => {
+  const root = document.getElementById('c8a').closest('.app');
+  const r = relRect(document.getElementById('c8a'), root);
+  const cu = document.createElement('span'); cu.className = 'cur'; cu.textContent = '↕';
+  cu.style.left = ((r.left + r.right) / 2 + 8) + 'px'; cu.style.top = (r.bottom - 10) + 'px'; root.appendChild(cu);
+})();
+</script>
+</body>
+</html>

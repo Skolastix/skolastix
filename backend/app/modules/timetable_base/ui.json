@@ -5,12 +5,14 @@
     "insert": [
       {
         "id": "timetable_root",
+        "guide": "school-head-guide#8-construire-lemploi-du-temps-étape-5",
         "borderColor": "teal",
         "icon": "calendar",
         "title": "Emploi du temps",
         "children": [
           {
             "id": "timetable_viewer",
+            "guide": "school-head-guide#91-visualiseur-grille-edt",
             "icon": "search",
             "title": "Visualiseur",
             "panels": [
@@ -24,6 +26,7 @@
           },
           {
             "id": "classrooms_setting",
+            "guide": "school-head-guide#56-salles",
             "icon": "building",
             "title": "Salles",
             "layout": "VERTICAL",
@@ -153,7 +156,7 @@
                               "overrideLabel": null,
                               "fullWidth": true,
                               "readOnly": true,
-                              "widget": "many2many_ordered_list",
+                              "widget": "one2many",
                               "widgetParams": {
                                 "columns": [
                                   {
@@ -169,6 +172,19 @@
                               }
                             }
                           ]
+                        },
+                        {
+                          "id": "page_emploi_du_temps",
+                          "type": "page",
+                          "string": "Emploi du temps",
+                          "children": [
+                            {
+                              "id": "classrooms_timetable_grid",
+                              "type": "panel",
+                              "component": "TimetableGrid",
+                              "placeholderText": "Enregistrez d'abord la salle pour voir son emploi du temps."
+                            }
+                          ]
                         }
                       ]
                     }
@@ -179,6 +195,7 @@
           },
           {
             "id": "materials_setting",
+            "guide": "school-head-guide#58-matériels",
             "icon": "wrench",
             "title": "Matériels",
             "layout": "VERTICAL",
@@ -257,7 +274,7 @@
                               "overrideLabel": null,
                               "fullWidth": true,
                               "readOnly": true,
-                              "widget": "many2many_ordered_list",
+                              "widget": "many2many",
                               "widgetParams": {
                                 "columns": [
                                   {
@@ -299,6 +316,7 @@
             "children": [
               {
                 "id": "courses_list_tab",
+                "guide": "school-head-guide#67-cours--consulter-et-ajuster-la-liste-générée",
                 "title": "Liste",
                 "layout": "VERTICAL",
                 "panels": [
@@ -477,7 +495,7 @@
                                   "overrideLabel": null,
                                   "fullWidth": true,
                                   "readOnly": true,
-                                  "widget": "many2many_ordered_list",
+                                  "widget": "many2many",
                                   "widgetParams": {
                                     "openScreen": "courses_constraints_tab",
                                     "columns": [
@@ -552,6 +570,7 @@
               },
               {
                 "id": "courses_constraints_tab",
+                "guide": "school-head-guide#76-cours--vœux-et-contraintes",
                 "title": "Contraintes",
                 "layout": "VERTICAL",
                 "panels": [
@@ -615,10 +634,14 @@
                             {
                               "key": "course_ids",
                               "fullWidth": true,
-                              "widget": "many2many_ordered_list",
+                              "widget": "many2many",
                               "widgetParams": {
-                                "orderColumn": "sequence_order",
                                 "columns": [
+                                  {
+                                    "key": "sequence_order",
+                                    "widget": "handle",
+                                    "invisibleExpr": "model.type !== 'ORDER'"
+                                  },
                                   {
                                     "key": "subject_id",
                                     "label": "Matière"
@@ -648,6 +671,7 @@
           },
           {
             "id": "student_course_adjustments_setting",
+            "guide": "school-head-guide#84-élèves-détachés-et-emplois-du-temps-aménagés-ulis-upe2a",
             "icon": "backpack",
             "title": "Aménagements",
             "layout": "VERTICAL",
@@ -656,7 +680,7 @@
                 "id": "student_course_adjustments_list",
                 "component": "GenericList",
                 "resourceKey": "student_course_adjustments",
-                "width": "60%",
+                "width": "40%",
                 "listConfig": {
                   "editableInline": false,
                   "groupBy": [
@@ -673,16 +697,16 @@
                       "visibleByDefault": true
                     },
                     "accompaniment_project_id": {
-                      "visibleByDefault": true
+                      "visibleByDefault": false
                     },
                     "effective_begin_date": {
-                      "visibleByDefault": true
+                      "visibleByDefault": false
                     },
                     "effective_end_date": {
-                      "visibleByDefault": true
+                      "visibleByDefault": false
                     },
                     "state": {
-                      "visibleByDefault": true
+                      "visibleByDefault": false
                     },
                     "begin_date": {
                       "visibleByDefault": false
@@ -700,7 +724,80 @@
                 "id": "student_course_adjustments_form",
                 "component": "GenericForm",
                 "resourceKey": "student_course_adjustments",
-                "width": "40%"
+                "width": "60%",
+                "formConfig": {
+                  "editableForm": true,
+                  "fields": [
+                    {
+                      "id": "group_amenagement",
+                      "type": "group",
+                      "string": "Aménagement",
+                      "col": 1,
+                      "children": [
+                        {
+                          "key": "student_id",
+                          "readOnly": false
+                        },
+                        {
+                          "key": "course_id",
+                          "readOnly": false
+                        },
+                        {
+                          "key": "mode",
+                          "readOnly": false
+                        },
+                        {
+                          "key": "accompaniment_project_id",
+                          "readOnly": false
+                        }
+                      ]
+                    },
+                    {
+                      "id": "group_periode",
+                      "type": "group",
+                      "string": "Période",
+                      "col": 2,
+                      "children": [
+                        {
+                          "key": "begin_date",
+                          "readOnly": false
+                        },
+                        {
+                          "key": "end_date",
+                          "readOnly": false
+                        },
+                        {
+                          "key": "effective_begin_date",
+                          "readOnly": true,
+                          "invisibleExpr": "!!model.begin_date || !model.accompaniment_project_id"
+                        },
+                        {
+                          "key": "effective_end_date",
+                          "readOnly": true,
+                          "invisibleExpr": "!!model.end_date || !model.accompaniment_project_id"
+                        },
+                        {
+                          "key": "state",
+                          "readOnly": true,
+                          "invisibleExpr": "!model.id"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "group_commentaire",
+                      "type": "group",
+                      "string": "Commentaire",
+                      "col": 1,
+                      "children": [
+                        {
+                          "key": "comment",
+                          "readOnly": false,
+                          "overrideLabel": null
+                        }
+                      ]
+                    }
+                  ]
+                }
               }
             ]
           }
@@ -716,6 +813,13 @@
     }
   },
   {
+    "menu": "timetable_base.student_course_adjustments_setting",
+    "move": {
+      "into": "base_school.ressources_root",
+      "after": "accompaniment_projects_setting"
+    }
+  },
+  {
     "menu": "timetable_base.materials_setting",
     "move": {
       "into": "base_school.ressources_root",
@@ -728,6 +832,7 @@
     "insert": [
       {
         "id": "subjects_constraints_tab",
+        "guide": "school-head-guide#75-matières--contraintes-deux-à-deux",
         "title": "Contraintes 2 à 2",
         "layout": "VERTICAL",
         "panels": [
@@ -949,7 +1054,7 @@
             "overrideLabel": null,
             "fullWidth": true,
             "readOnly": true,
-            "widget": "many2many_ordered_list",
+            "widget": "many2many",
             "widgetParams": {
               "columns": [
                 {
@@ -1128,13 +1233,29 @@
             "children": [
               {
                 "key": "half_board_exempt",
-                "overrideLabel": "Dispensé de demi-pension",
-                "readOnly": false,
-                "help": "Aucun service de demi-pension libre n'est exigé pour cette ressource (ex. : ne travaille que le matin, classe d'externes).\n- **Impact** : Règle dure du solveur, sans effet si aucun service n'est paramétré."
+                "readOnly": false
               }
             ],
             "type": "group",
             "string": "Demi-pension",
+            "col": 2
+          },
+          {
+            "id": "group_sites",
+            "children": [
+              {
+                "key": "max_site_changes_per_day",
+                "overrideLabel": "Par jour",
+                "readOnly": false
+              },
+              {
+                "key": "max_site_changes_per_week",
+                "overrideLabel": "Par semaine",
+                "readOnly": false
+              }
+            ],
+            "type": "group",
+            "string": "Changements de site maximum",
             "col": 2
           }
         ]
@@ -1197,7 +1318,7 @@
             "overrideLabel": null,
             "fullWidth": true,
             "readOnly": true,
-            "widget": "many2many_ordered_list",
+            "widget": "many2many",
             "widgetParams": {
               "columns": [
                 {
@@ -1354,13 +1475,29 @@
             "children": [
               {
                 "key": "half_board_exempt",
-                "overrideLabel": "Dispensé de demi-pension",
-                "readOnly": false,
-                "help": "Aucun service de demi-pension libre n'est exigé pour cette ressource (ex. : ne travaille que le matin, classe d'externes).\n- **Impact** : Règle dure du solveur, sans effet si aucun service n'est paramétré."
+                "readOnly": false
               }
             ],
             "type": "group",
             "string": "Demi-pension",
+            "col": 2
+          },
+          {
+            "id": "group_sites",
+            "children": [
+              {
+                "key": "max_site_changes_per_day",
+                "overrideLabel": "Par jour",
+                "readOnly": false
+              },
+              {
+                "key": "max_site_changes_per_week",
+                "overrideLabel": "Par semaine",
+                "readOnly": false
+              }
+            ],
+            "type": "group",
+            "string": "Changements de site maximum",
             "col": 2
           }
         ]
@@ -1391,7 +1528,7 @@
             "overrideLabel": null,
             "fullWidth": true,
             "readOnly": true,
-            "widget": "many2many_ordered_list",
+            "widget": "many2many",
             "widgetParams": {
               "columns": [
                 {
@@ -1453,7 +1590,7 @@
             "overrideLabel": null,
             "fullWidth": true,
             "readOnly": true,
-            "widget": "many2many_ordered_list",
+            "widget": "one2many",
             "widgetParams": {
               "columns": [
                 {
@@ -1486,7 +1623,7 @@
             "overrideLabel": null,
             "fullWidth": true,
             "readOnly": true,
-            "widget": "many2many_ordered_list",
+            "widget": "many2many",
             "widgetParams": {
               "openScreen": "subjects_constraints_tab",
               "columns": [
@@ -1513,6 +1650,7 @@
     "insert": [
       {
         "id": "grid_settings_action",
+        "guide": "school-head-guide#41-grille-horaire",
         "icon": "wrench",
         "title": "Grille horaire",
         "action": {
@@ -1522,6 +1660,7 @@
       },
       {
         "id": "half_board_setting",
+        "guide": "school-head-guide#45-demi-pension",
         "icon": "clock",
         "title": "Demi-pension",
         "children": [
@@ -1548,26 +1687,65 @@
                 }
               }
             ]
-          },
+          }
+        ]
+      },
+      {
+        "id": "sites_setting",
+        "guide": "school-head-guide#46-sites",
+        "icon": "building",
+        "title": "Sites",
+        "layout": "HORIZONTAL",
+        "panels": [
           {
-            "id": "half_board_schools_tab",
-            "title": "Évaluation des classes",
-            "panels": [
-              {
-                "id": "half_board_schools_list",
-                "component": "GenericList",
-                "resourceKey": "schools",
-                "width": "100%",
-                "listConfig": {
-                  "editableInline": true,
-                  "disableAdd": true,
-                  "columns": {
-                    "name": {"visibleByDefault": true},
-                    "half_board_evaluation_mode": {"visibleByDefault": true}
-                  }
+            "id": "sites_list",
+            "component": "GenericList",
+            "resourceKey": "sites",
+            "width": "100%",
+            "listConfig": {
+              "editableInline": true,
+              "columns": {
+                "code": {
+                  "visibleByDefault": true
+                },
+                "name": {
+                  "visibleByDefault": true
+                },
+                "color": {
+                  "visibleByDefault": true
                 }
               }
-            ]
+            },
+            "title": "Sites",
+            "height": "40%"
+          },
+          {
+            "id": "site_travel_times_list",
+            "component": "GenericList",
+            "resourceKey": "site_travel_times",
+            "width": "100%",
+            "listConfig": {
+              "editableInline": true,
+              "columns": {
+                "from_site_id": {
+                  "visibleByDefault": true
+                },
+                "to_site_id": {
+                  "visibleByDefault": true
+                },
+                "duration_minutes": {
+                  "visibleByDefault": true
+                },
+                "teacher_change_moment": {
+                  "visibleByDefault": true
+                },
+                "division_change_moment": {
+                  "visibleByDefault": true
+                }
+              }
+            },
+            "title": "Temps de trajet entre deux sites",
+            "role": "detail"
           }
         ]
       }
@@ -1647,16 +1825,13 @@
     ]
   },
   {
-    "menu": "base_school.referentiels_root",
-    "after": [
-      "ref_academies_setting",
-      "alternations_setting"
-    ],
+    "menu": "base_school.ref_teaching_root",
     "insert": [
       {
         "id": "modalities_setting",
         "icon": "box",
         "title": "Modalités de cours",
+        "sequence": 30,
         "panels": [
           {
             "id": "modalities_list",
@@ -1855,6 +2030,165 @@
           ]
         ],
         "screen": "courses_list_tab"
+      }
+    ]
+  },
+  {
+    "panel": "base_school.students_form",
+    "into": "page_accompagnement",
+    "after": "group_projets_accompagnement",
+    "insert": [
+      {
+        "id": "group_emploi_du_temps_amenage",
+        "type": "group",
+        "string": "Emploi du temps aménagé",
+        "col": 1,
+        "children": [
+          {
+            "key": "course_adjustment_ids",
+            "overrideLabel": null
+          }
+        ]
+      },
+      {
+        "id": "group_cours_sans_accompagnant",
+        "type": "group",
+        "string": "Cours sans accompagnant",
+        "col": 1,
+        "children": [
+          {
+            "key": "unaccompanied_courses",
+            "overrideLabel": null
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "panel": "base_school.teachers_form",
+    "into": "notebook",
+    "after": "page_contraintes_fixes",
+    "insert": [
+      {
+        "id": "page_emploi_du_temps",
+        "type": "page",
+        "string": "Emploi du temps",
+        "children": [
+          {
+            "id": "teachers_timetable_grid",
+            "type": "panel",
+            "component": "TimetableGrid",
+            "placeholderText": "Enregistrez d'abord l'enseignant pour voir son emploi du temps."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "panel": "base_school.non_teaching_staffs_form",
+    "into": "notebook",
+    "after": "page_cours",
+    "insert": [
+      {
+        "id": "page_emploi_du_temps",
+        "type": "page",
+        "string": "Emploi du temps",
+        "children": [
+          {
+            "id": "non_teaching_staffs_timetable_grid",
+            "type": "panel",
+            "component": "TimetableGrid",
+            "placeholderText": "Enregistrez d'abord le membre du personnel pour voir son emploi du temps."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "panel": "base_school.divisions_form",
+    "into": "notebook",
+    "after": "page_cours",
+    "insert": [
+      {
+        "id": "page_emploi_du_temps",
+        "type": "page",
+        "string": "Emploi du temps",
+        "children": [
+          {
+            "id": "divisions_timetable_grid",
+            "type": "panel",
+            "component": "TimetableGrid",
+            "placeholderText": "Enregistrez d'abord la classe pour voir son emploi du temps."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "panel": "base_school.groups_form",
+    "into": "notebook",
+    "after": "page_cours",
+    "insert": [
+      {
+        "id": "page_emploi_du_temps",
+        "type": "page",
+        "string": "Emploi du temps",
+        "children": [
+          {
+            "id": "groups_timetable_grid",
+            "type": "panel",
+            "component": "TimetableGrid",
+            "placeholderText": "Enregistrez d'abord le groupe pour voir son emploi du temps."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "panel": "base_school.students_form",
+    "into": "notebook",
+    "after": "page_accompagnement",
+    "insert": [
+      {
+        "id": "page_emploi_du_temps",
+        "type": "page",
+        "string": "Emploi du temps",
+        "children": [
+          {
+            "id": "students_timetable_grid",
+            "type": "panel",
+            "component": "TimetableGrid",
+            "placeholderText": "Enregistrez d'abord l'élève pour voir son emploi du temps."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "panel": "base_school.schools_form",
+    "insert": [
+      {
+        "id": "group_poids_pedagogique",
+        "type": "group",
+        "string": "Poids pédagogique maximal",
+        "col": 3,
+        "children": [
+          {
+            "key": "max_pedagogic_weight_per_day",
+            "readOnly": false,
+            "overrideLabel": "Par jour"
+          },
+          {
+            "key": "max_pedagogic_weight_per_morning",
+            "readOnly": false,
+            "overrideLabel": "Par matinée"
+          },
+          {
+            "key": "max_pedagogic_weight_per_afternoon",
+            "readOnly": false,
+            "overrideLabel": "Par après-midi"
+          }
+        ]
       }
     ]
   }

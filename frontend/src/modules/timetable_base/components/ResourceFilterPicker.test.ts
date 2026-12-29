@@ -76,4 +76,20 @@ describe('ResourceFilterPicker', () => {
     await w.setProps({ modelValue: [1, 2] });
     expect(w.find('.rfp-step-next').exists()).toBe(false);
   });
+
+  it('range les options par groupe (élèves par classe) et cherche aussi sur le groupe', async () => {
+    const w = mountPicker({ label: 'Élèves', options: [
+      { id: 1, label: 'Léa Bernard', group: '6A' },
+      { id: 2, label: 'Hugo Petit', group: '6A' },
+      { id: 3, label: 'Chloé Robert', group: '6B' },
+    ] });
+    await w.find('.rfp-trigger').trigger('click');
+    const groups = () => Array.from(document.body.querySelectorAll('.rfp-group')).map(n => n.textContent?.trim());
+    expect(groups()).toEqual(['6A', '6B']);
+    const input = document.body.querySelector('.rfp-search input') as HTMLInputElement;
+    input.value = '6b';
+    input.dispatchEvent(new Event('input'));
+    await w.vm.$nextTick();
+    expect(optionNames()).toEqual(['Chloé Robert']);
+  });
 });

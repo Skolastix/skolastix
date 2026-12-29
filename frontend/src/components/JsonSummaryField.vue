@@ -33,12 +33,16 @@ const props = defineProps<{
   label?: string;
   /** Cellule de liste : texte plus court. */
   compact?: boolean;
+  /** Ce que compte le résumé (« séquences ») : « 20 séquences » au lieu du texte par défaut. */
+  unitLabel?: string;
 }>();
 
 const open = ref(false);
 const count = computed(() => (props.value && typeof props.value === 'object' ? Object.keys(props.value as object).length : 0));
 const hasValue = computed(() => count.value > 0);
-const summary = computed(() => (props.compact
+const summary = computed(() => (props.unitLabel
+  ? `${count.value} ${props.unitLabel}`
+  : props.compact
   ? $ngettext('%{count} type(s)', '%{count} type(s)', count.value, { count: count.value })
   : $ngettext('%{count} type(s) de ressource', '%{count} type(s) de ressource', count.value, { count: count.value })));
 const detail = computed(() => JSON.stringify(props.value, null, 2));

@@ -17,6 +17,12 @@ Le `ui.json` d'un module est une **liste d'opérations**. Chacune dit **où** ag
 | `move` | déplace l'élément avec son contenu (`into`, `before`, `after`, `before_field`, `after_field`) |
 | `remove` | retire l'élément et son contenu |
 
+**Ordre des menus voisins et des tuiles d'un tableau de bord** : par défaut, celui des opérations
+(`before`/`after`). Une rubrique dont les entrées portent toutes un entier `sequence`, ou un tableau de
+bord dont toutes les tuiles en portent un, les range par ordre croissant, une fois tous les modules
+appliqués : un module y place son élément sans connaître ceux des autres. Dans une même collection, soit
+tous les éléments ont une `sequence`, soit aucun (sinon le démarrage échoue, avec les éléments en cause).
+
 Les formes courtes `menu` et `panel` sont traduites en JSONPath : le chargeur inscrit sur chaque menu
 et panneau le module qui l'a créé (clé interne `__module__`). Une cible introuvable, un chemin qui
 trouve plusieurs éléments sans `"multiple": true`, un chemin par position (`[3]`), deux menus voisins
@@ -146,6 +152,11 @@ def clean_for_output(node: Any, in_fields: bool = False) -> Any:
 # --------------------------------------------------------------------------------------------
 # Localisation des éléments
 # --------------------------------------------------------------------------------------------
+
+
+def _only_removed_columns(items: Any) -> bool:
+    """Insertion de colonnes qui ne fait que retirer des colonnes (`{clé: {"hidden": true}}`)."""
+    return isinstance(items, dict) and bool(items) and all(isinstance(v, dict) and v.get("hidden") is True for v in items.values())
 
 def _get(root: Any, parts: tuple) -> Any:
     node = root
@@ -341,6 +352,10 @@ class UiAssembler:
             return node, ("menu" if not parts else "raw")
         if name == "columns":
             config = node.get("listConfig")
+            if _only_removed_columns(op.get("insert")) and (not isinstance(config, dict) or config.get("columns") is None):
+                # Retirer une colonne (`hidden: true`) ne fait pas des colonnes une liste blanche
+                # (GenericList.vue, ColumnConfig.hidden) : la liste garde toutes les autres.
+                return node.setdefault("listConfig", {}).setdefault("columns", {}), "columns"
             if not isinstance(config, dict) or not isinstance(config.get("columns"), dict):
                 raise ModuleError(f"Module « {module} » : la liste visée ne décrit pas ses colonnes ; y ajouter une colonne masquerait toutes les autres.")
             return config["columns"], "columns"
@@ -356,6 +371,16 @@ class UiAssembler:
 
     def _apply_on_element(self, parts: tuple, op: dict, module: str, action: str) -> None:
         node = _get(self.root, parts)
+        if action == "insert" and isinstance(node, list) and parts and parts[-1] == "columns" and op.get("collection") is None:
+            # Colonnes d'un widget relationnel visées par un chemin (`…widgetParams.columns`, liste
+            # de `{"key": …}`, utils/relationColumns.ts) : insertion à la place de l'ancre
+            # `before` / `after` (sa `key`), en fin de liste sans ancre. Seules les listes nommées
+            # `columns` : les autres (écrans, champs, menus) passent par _collection_of, qui
+            # prépare chaque élément inséré.
+            items = op["insert"] if isinstance(op["insert"], list) else [op["insert"]]
+            position = self._position(node, op, module)
+            node[position:position] = copy.deepcopy(items)
+            return
         if action == "insert" and isinstance(node, dict) and op.get("collection") is None and isinstance(op["insert"], dict) \
                 and "formConfig" not in node and "panels" not in node and "children" not in node:
             # Collection d'objets visée directement par un chemin (ex. les colonnes d'une liste
@@ -470,6 +495,43 @@ class UiAssembler:
         position = self._position(target, spec, module)
         target.insert(position, node)
 
+    @staticmethod
+    def _sort_by_sequence(items: list, kind: str, where: str) -> None:
+        """Range `items` par `sequence` si tous en portent une ; aucun : ordre inchangé ; mélange : erreur."""
+        elements = [item for item in items if isinstance(item, dict)]
+        sequenced = [item for item in elements if "sequence" in item]
+        if not sequenced:
+            return
+        missing = [item for item in elements if "sequence" not in item]
+        if missing:
+            names = ", ".join(f"« {item.get('id')} » ({item.get(MODULE_KEY)})" for item in missing)
+            raise ModuleError(
+                f"ui.json : {where}, les {kind} portent une « sequence », sauf {names} : "
+                "soit tous en ont une, soit aucun."
+            )
+        for item in sequenced:
+            value = item["sequence"]
+            if not isinstance(value, int) or isinstance(value, bool):
+                raise ModuleError(
+                    f"ui.json : la « sequence » de « {item.get('id')} » ({item.get(MODULE_KEY)}) "
+                    f"est un entier, pas {value!r}."
+                )
+        items.sort(key=lambda item: item["sequence"])
+
+    def order(self) -> None:
+        """Range par `sequence` les menus voisins et les tuiles d'un tableau de bord (voir la docstring du module)."""
+        def walk(nodes: list, parent_label: str) -> None:
+            self._sort_by_sequence(nodes, "menus voisins", f"sous « {parent_label} »")
+            for node in nodes:
+                if not isinstance(node, dict):
+                    continue
+                if isinstance(node.get("children"), list):
+                    walk(node["children"], node.get("id"))
+                for panel in node.get("panels") or []:
+                    if isinstance(panel, dict) and isinstance(panel.get("tiles"), list):
+                        self._sort_by_sequence(panel["tiles"], "tuiles", f"dans le panneau « {panel.get('id')} »")
+        walk(self.root, "racine")
+
     def validate(self) -> None:
         def walk(nodes: list, parent_label: str) -> None:
             seen: dict[str, str] = {}
@@ -512,6 +574,7 @@ def assemble(modules: list[tuple[str, list]]) -> list:
             if not isinstance(op, dict):
                 raise ModuleError(f"Module « {module} » : opération invalide dans ui.json : {op!r}.")
             assembler.apply(op, module)
+    assembler.order()
     assembler.validate()
     return assembler.root
 

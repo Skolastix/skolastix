@@ -300,3 +300,18 @@ class TestWizardSpecialtyGroupGeneration:
         assert "4 groupe(s)" in result["result_html"]
         assert "4 service(s)" in result["result_html"]
         assert db_session.query(Group).count() == 4
+
+
+class TestDefaultSpecialtyVolume:
+    """Volume par défaut du gabarit d'une spécialité, faute de gabarit existant : réforme du lycée,
+    trois spécialités de 4 h en première, deux de 6 h en terminale. Il était inversé (6 h en
+    première) jusqu'à ce que le jeu de démonstration du lycée le révèle (architecture.md § 34.D)."""
+
+    @pytest.mark.parametrize("limit, minutes", [(3, 240), (2, 360)])
+    def test_volume_follows_the_number_of_specialties(self, db_session, limit, minutes):
+        from backend.app.modules.timetable_preparation.wizards.specialty_group_generation import _find_or_create_mef_service
+        _school, ref_grade, mef, _div_a, _div_b = _make_1ere_scaffold(db_session, limit=limit)
+        discipline = Discipline.create(db_session, {"code": "MATHS", "name": "Mathématiques"})
+        subject = _make_specialty_subject(db_session, discipline, "MATHS")
+        mef_service = _find_or_create_mef_service(db_session, mef.id, subject, ref_grade)
+        assert mef_service.weekly_duration_full_class_minutes == minutes

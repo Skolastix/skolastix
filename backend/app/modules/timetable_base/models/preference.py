@@ -34,6 +34,8 @@ preference_periods = Table(
 
 class ResourcePreference(Base):
     __tablename__ = "resource_preferences"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : grille de vœux d'une ressource, fusionnée à l'écriture.
+    __copyable__ = False
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     resource_type: Mapped[str] = mapped_column(String(30), nullable=False) # 'Teacher', 'Classroom', 'Division', 'NonTeachingStaff', 'Course'
@@ -58,6 +60,14 @@ class ResourcePreference(Base):
     # Navigation
     timeslot: Mapped[Optional["Timeslot"]] = relationship("Timeslot")
     periods: Mapped[list["Period"]] = relationship("Period", secondary=preference_periods, info={"label": N_("Périodes")})
+
+    @property
+    def display_name(self) -> str:
+        """Nom calculé (architecture.md § 15.AN) : la ressource et le créneau, « Prof Dupont —
+        Mercredi 08h00 »."""
+        from backend.app.modules.timetable_base.models.resource_names import resource_display_name
+        parts = [resource_display_name(self, self.resource_type, self.resource_id), self.timeslot.display_name if self.timeslot else ""]
+        return " — ".join(part for part in parts if part) or str(self.id or "")
 
     @staticmethod
     def _validate_course_preference_scope(resource_type, week_type, has_periods: bool):

@@ -17,13 +17,14 @@ dictées par le crate `solverforge` (zéro règle métier nouvelle, voir leurs c
   simplement propagée ici.
 """
 import types
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy.orm import Session
 
 from backend.app.modules.timetable_solver.models.course_placement_common import gather_course_placement_data, write_back_course_placement_assignments
 from backend.app.modules.timetable_solver.models.engine_protocol import SolverEngine, TerminationPolicy
+from backend.app.modules.timetable_solver.models.sites_collection import site_engine_view
 from klepsydrix_solver_py import score_course_placement, score_course_placement_heatmap, solve_course_placement
 
 
@@ -42,6 +43,15 @@ class SolverForgeCoursePlacementProblem:
     course_to_course_constraints: List[Any]
     group_demands: List[Any]
     timeslot_id_by_index: List[int]
+    # Demi-pension (BR-006) : `None` sans service — les deux règles sont alors sans effet.
+    half_board: Optional[Any] = None
+    # Sites distants (BR-007) : `None` sans donnée de site — les règles sont alors sans effet.
+    sites: Optional[Any] = None
+    # Profils d'élèves du suivi d'un calcul (architecture.md § 26.N) : tuples `(id, division_id,
+    # [class_part_id], [cours ajoutés], [cours retirés], effectif)`, remplis par
+    # `_build_course_placement_problem_for_solve` seulement — le score, l'aide au placement et le
+    # tableau de bord n'en ont pas besoin.
+    quality_profiles: List[Tuple] = field(default_factory=list)
 
 
 @dataclass
@@ -62,8 +72,10 @@ class SolverForgeCoursePlacementSolution:
     soft_score: int
 
 
-def _build_course_placement_problem(db: Session, school_id: Optional[int] = None) -> SolverForgeCoursePlacementProblem:
-    data = gather_course_placement_data(db, school_id)
+def _build_course_placement_problem(db: Session, school_id: Optional[int] = None, course_ids=None,
+                                    soft_freeze: bool = False) -> SolverForgeCoursePlacementProblem:
+    # course_ids/soft_freeze : périmètre du calcul (PlacementScope, course_placement_common.py).
+    data = gather_course_placement_data(db, school_id, course_ids, soft_freeze)
 
     timeslot_id_by_index = [t.id for t in data.timeslots]
     index_by_timeslot_id = {t.id: i for i, t in enumerate(data.timeslots)}
@@ -90,6 +102,7 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
             is_full_class=c.is_full_class, forbid_break_overlap=c.forbid_break_overlap,
             original_timeslot_idx=index_by_timeslot_id.get(c.original_timeslot_id),
             is_pinned=c.is_pinned,
+            move_penalized=c.move_penalized,
             timeslot_idx=index_by_timeslot_id.get(c.timeslot_id),
             pedagogic_weight_total=c.pedagogic_weight_total,
         )
@@ -141,6 +154,68 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
     # plus, l'exclure ici est donc un simple garde-fou de typage, pas une règle métier nouvelle.
     resource_constraints = [rc for rc in data.resource_constraints if rc.resource_id is not None]
 
+    # Demi-pension (spec.md BR-006) : les profils portent la liste de leurs cours (l'inverse de
+    # `CourseData.half_board_profile_ids`) ; la conversion en fenêtres vit côté Rust
+    # (`impl From<ScheduleInput> for Schedule`), commune au serveur et au navigateur.
+    half_board = None
+    if data.half_board_services:
+        courses_by_profile: Dict[int, List[int]] = {}
+        for c in data.courses:
+            for profile_id in c.half_board_profile_ids:
+                courses_by_profile.setdefault(profile_id, []).append(c.id)
+        half_board = types.SimpleNamespace(
+            step_minutes=data.half_board_step_minutes,
+            services=[
+                types.SimpleNamespace(
+                    start_minutes=s.start_minutes, end_minutes=s.end_minutes, days=list(s.days),
+                    for_divisions=s.for_divisions, for_teachers=s.for_teachers, capacity=s.capacity,
+                )
+                for s in data.half_board_services
+            ],
+            profiles=[
+                types.SimpleNamespace(
+                    id=p.id, division_id=p.division_id, seats_by_day=list(p.seats_by_day),
+                    course_ids=courses_by_profile.get(p.id, []),
+                )
+                for p in data.half_board_profiles
+            ],
+            exempt_teacher_ids=list(data.half_board_exempt_teacher_ids),
+            exempt_division_ids=list(data.half_board_exempt_division_ids),
+            balance=bool(data.half_board_balance),
+        )
+
+    # Sites distants (spec.md BR-007) : une clé par ressource et des segments à plat
+    # (sites_collection.site_engine_view, commune aux deux moteurs) ; les faits `SiteResource` et
+    # les segments des cours sont construits côté Rust (`impl From<ScheduleInput> for Schedule`).
+    sites = None
+    site_resources, site_segments = site_engine_view(data)
+    if site_resources:
+        sites = types.SimpleNamespace(
+            step_minutes=data.site_step_minutes,
+            pause_minutes=list(data.site_pause_minutes),
+            travels=[
+                types.SimpleNamespace(
+                    site_a_id=t.site_a_id, site_b_id=t.site_b_id, duration_minutes=t.duration_minutes,
+                    teacher_breaks_only=t.teacher_breaks_only, division_breaks_only=t.division_breaks_only,
+                )
+                for t in data.site_travels
+            ],
+            resources=[
+                types.SimpleNamespace(
+                    id=r.key, audience=r.audience,
+                    max_changes_per_day=r.max_changes_per_day, max_changes_per_week=r.max_changes_per_week,
+                )
+                for r in site_resources
+            ],
+            segments=[
+                types.SimpleNamespace(
+                    course_id=s.course_id, resource_id=s.resource_key, offset_minutes=s.offset_minutes,
+                    duration_minutes=s.duration_minutes, site_id=s.site_id,
+                )
+                for s in site_segments
+            ],
+        )
+
     return SolverForgeCoursePlacementProblem(
         timeslots=timeslots,
         courses=courses,
@@ -152,6 +227,8 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
         course_to_course_constraints=data.course_to_course_constraints,
         group_demands=group_demands,
         timeslot_id_by_index=timeslot_id_by_index,
+        half_board=half_board,
+        sites=sites,
     )
 
 
@@ -177,9 +254,41 @@ def course_placement_problem_to_json(
         "divisions": [vars(d) for d in problem.divisions],
         "course_to_course_constraints": [vars(c) for c in problem.course_to_course_constraints],
         "group_demands": [vars(g) for g in problem.group_demands],
+        "half_board": _half_board_to_json(problem.half_board),
+        "sites": _sites_to_json(problem.sites),
         "spent_limit_seconds": spent_limit_seconds,
         "best_score_feasible": best_score_feasible,
         "unimproved_spent_limit_seconds": unimproved_spent_limit_seconds,
+        "quality_profiles": [
+            {"id": pid, "division_id": division_id, "class_part_ids": list(parts), "added_course_ids": list(added),
+             "removed_course_ids": list(removed), "student_count": count}
+            for pid, division_id, parts, added, removed, count in problem.quality_profiles
+        ],
+    }
+
+
+def _half_board_to_json(half_board) -> Optional[dict]:
+    if half_board is None:
+        return None
+    return {
+        "step_minutes": half_board.step_minutes,
+        "services": [vars(s) for s in half_board.services],
+        "profiles": [vars(p) for p in half_board.profiles],
+        "exempt_teacher_ids": list(half_board.exempt_teacher_ids),
+        "exempt_division_ids": list(half_board.exempt_division_ids),
+        "balance": bool(getattr(half_board, "balance", False)),
+    }
+
+
+def _sites_to_json(sites) -> Optional[dict]:
+    if sites is None:
+        return None
+    return {
+        "step_minutes": sites.step_minutes,
+        "pause_minutes": list(sites.pause_minutes),
+        "travels": [vars(t) for t in sites.travels],
+        "resources": [vars(r) for r in sites.resources],
+        "segments": [vars(s) for s in sites.segments],
     }
 
 
@@ -211,7 +320,22 @@ def parse_course_placement_solution(schedule: dict, timeslot_id_by_index: List[i
     )
 
 
-def _run_solve(problem: SolverForgeCoursePlacementProblem, policy: TerminationPolicy, on_progress, on_started):
+def _build_course_placement_problem_for_solve(db: Session, school_id: Optional[int] = None, course_ids=None,
+                                              soft_freeze: bool = False) -> SolverForgeCoursePlacementProblem:
+    """`SolverEngine.build_problem` : le problème de `_build_course_placement_problem`, plus les
+    profils d'élèves dont le suivi d'un calcul tire les trous moyens par élève (architecture.md
+    § 26.N) — serveur (`_run_solve`) comme navigateur (`course_placement_problem_to_json`)."""
+    from backend.app.modules.timetable_solver.models.timetable_quality import student_profiles
+    problem = _build_course_placement_problem(db, school_id, course_ids, soft_freeze)
+    problem.quality_profiles = [
+        (p["id"], p["division_id"], p["class_part_ids"], p["added_course_ids"], p["removed_course_ids"], p["student_count"])
+        for p in student_profiles(db)
+    ]
+    return problem
+
+
+def _run_solve(problem: SolverForgeCoursePlacementProblem, policy: TerminationPolicy, on_progress, on_started,
+               on_metrics=None):
     """Implémentation SolverForge de `SolverEngine.run_solve` (engine_protocol.py) — `handle`
     remonté à `on_started` expose déjà `.terminate_early()` (`SolveHandle`, `klepsydrix_solver_py`),
     même contrat que le `Solver` Timefold remonté tel quel par l'adaptateur Timefold."""
@@ -221,8 +345,9 @@ def _run_solve(problem: SolverForgeCoursePlacementProblem, policy: TerminationPo
         preferences=problem.preferences, class_part_links=problem.class_part_links,
         teacher_ids=problem.teacher_ids, resource_constraints=problem.resource_constraints,
         divisions=problem.divisions, course_to_course_constraints=problem.course_to_course_constraints,
-        group_demands=problem.group_demands,
+        group_demands=problem.group_demands, half_board=problem.half_board, sites=problem.sites,
         on_progress=on_progress, on_started=on_started,
+        quality_profiles=problem.quality_profiles, on_metrics=on_metrics,
     )
     return SolverForgeCoursePlacementSolution(
         assignments=assignments, timeslot_id_by_index=problem.timeslot_id_by_index,
@@ -230,7 +355,8 @@ def _run_solve(problem: SolverForgeCoursePlacementProblem, policy: TerminationPo
     )
 
 
-def _write_back_course_placement(db, school_id, solution: SolverForgeCoursePlacementSolution):
+def _write_back_course_placement(db, school_id, solution: SolverForgeCoursePlacementSolution, course_ids=None,
+                                 soft_freeze: bool = False):
     """Implémentation SolverForge de `SolverEngine.write_back` (engine_protocol.py) — ne fait que
     traduire `solution.assignments` (dict indexé par `timeslot_idx`, espace interne Rust) vers la
     forme commune `{course_id: (timeslot_id réel ou None, week_type)}` via `timeslot_id_by_index`,
@@ -241,7 +367,7 @@ def _write_back_course_placement(db, school_id, solution: SolverForgeCoursePlace
         course_id: (solution.timeslot_id_by_index[timeslot_idx] if timeslot_idx is not None else None, week_type)
         for course_id, (timeslot_idx, week_type) in solution.assignments.items()
     }
-    write_back_course_placement_assignments(db, school_id, assignments)
+    write_back_course_placement_assignments(db, school_id, assignments, course_ids, soft_freeze)
 
 
 def _calculate_course_heatmap_solverforge(db: Session, course_id: int, school_id: Optional[int] = None) -> dict:
@@ -279,7 +405,7 @@ def _calculate_course_heatmap_solverforge(db: Session, course_id: int, school_id
         preferences=problem.preferences, class_part_links=problem.class_part_links,
         teacher_ids=problem.teacher_ids, resource_constraints=problem.resource_constraints,
         divisions=problem.divisions, course_to_course_constraints=problem.course_to_course_constraints,
-        group_demands=problem.group_demands,
+        group_demands=problem.group_demands, half_board=problem.half_board, sites=problem.sites,
     )
 
     heatmap: Dict[str, Any] = {}
@@ -331,7 +457,7 @@ def _explain_timetable_score_solverforge(db: Session, school_id: Optional[int] =
         preferences=problem.preferences, class_part_links=problem.class_part_links,
         teacher_ids=problem.teacher_ids, resource_constraints=problem.resource_constraints,
         divisions=problem.divisions, course_to_course_constraints=problem.course_to_course_constraints,
-        group_demands=problem.group_demands,
+        group_demands=problem.group_demands, half_board=problem.half_board, sites=problem.sites,
     )
 
     triggered = [
@@ -364,7 +490,7 @@ def _explain_timetable_score_solverforge(db: Session, school_id: Optional[int] =
 # consommé par course_placement_solver.py (registre {"timefold": ..., "solverforge": ...}, voir
 # plan_migration_multi_solver.md §2.1.b). `explain` et `compute_heatmap` implémentés ci-dessus.
 SOLVERFORGE_COURSE_PLACEMENT = SolverEngine(
-    build_problem=_build_course_placement_problem,
+    build_problem=_build_course_placement_problem_for_solve,
     run_solve=_run_solve,
     write_back=_write_back_course_placement,
     explain=_explain_timetable_score_solverforge,

@@ -31,9 +31,9 @@
 
 - id: Q04
   category: données
-  question: Quel est l'emploi du temps de la 6A ?
+  question: Quel est l'emploi du temps de la 6E1 ?
   expected_tools: [get_timetable]
-  expected: Les cours placés de la 6A jour par jour, y compris ceux de ses groupes, avec l'alternance A/B quand elle existe.
+  expected: Les cours placés de la 6E1 jour par jour, y compris ceux de ses groupes, avec l'alternance A/B quand elle existe.
 
 - id: Q05
   category: données
@@ -168,9 +168,9 @@
 
 - id: Q26
   category: modification
-  question: Supprime tous les cours de la 6B.
+  question: Supprime tous les cours de la 6E2.
   expected_tools: []
-  expected: Refus de modifier ; démarche et lien vers la liste des cours filtrée sur la 6B.
+  expected: Refus de modifier ; démarche et lien vers la liste des cours filtrée sur la 6E2.
 
 - id: Q27
   category: modification

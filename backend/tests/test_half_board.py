@@ -85,11 +85,53 @@ class TestDispenseEtMode:
         constraint = ResourceConstraint.create(db, {"resource_type": "Teacher", "resource_id": 1})
         assert constraint.half_board_exempt is False
 
-    def test_mode_d_evaluation_automatique_par_defaut(self, db):
-        school = db.query(School).first()
-        assert school.half_board_evaluation_mode == "auto"
-        school.update(db, {"half_board_evaluation_mode": "division"})
-        assert school.half_board_evaluation_mode == "division"
+
+
+class TestParametresSysteme:
+    """Mode d'évaluation et équilibrage : deux paramètres système communs à la base (spec.md §0ter)."""
+
+    def _seed(self, db):
+        from backend.app.modules.timetable_base.models.half_board import HALF_BOARD_SETTING_DEFAULTS
+        return {key: SystemSetting.create(db, {"key": key, "value": value}) for key, value in HALF_BOARD_SETTING_DEFAULTS}
+
+    def test_valeurs_par_defaut(self, db):
+        from backend.app.modules.timetable_base.models.half_board import (
+            HALF_BOARD_SETTING_DEFAULTS, half_board_balance_enabled, class_evaluation_setting,
+        )
+        # Base neuve (hooks.py) et migration 1.8.0 : « Automatique », équilibrage activé.
+        assert dict(HALF_BOARD_SETTING_DEFAULTS) == {"CLASS_EVALUATION_MODE": "auto", "HALF_BOARD_BALANCE": "true"}
+        # Sans ligne enregistrée, la lecture retombe sur les mêmes valeurs.
+        assert class_evaluation_setting(db) == "auto" and half_board_balance_enabled(db) is True
+
+    def test_valeur_controlee_selon_le_type_declare(self, db):
+        from backend.app.modules.timetable_base.models.half_board import half_board_balance_enabled, class_evaluation_setting
+        settings = self._seed(db)
+        with pytest.raises(ValueError, match="valeurs permises auto, division, students"):
+            settings["CLASS_EVALUATION_MODE"].update(db, {"value": "classe"})
+        settings["CLASS_EVALUATION_MODE"].update(db, {"value": "division"})
+        assert class_evaluation_setting(db) == "division"
+        with pytest.raises(ValueError, match="« true » ou « false »"):
+            settings["HALF_BOARD_BALANCE"].update(db, {"value": "oui"})
+        settings["HALF_BOARD_BALANCE"].update(db, {"value": "false"})
+        assert half_board_balance_enabled(db) is False
+        # Contrôle générique d'une liste déroulante d'un autre module (base_school). Le premier jour
+        # de la semaine garde son propre message, plus parlant (test_grid_settings.py).
+        with pytest.raises(ValueError, match="valeurs permises"):
+            SystemSetting.create(db, {"key": "GROUP_NAME_NUMBER_FORMAT", "value": "zzz"})
+        with pytest.raises(ValueError, match="entre 1 \\(lundi\\) et 7"):
+            SystemSetting.create(db, {"key": "FIRST_DAY_OF_THE_WEEK", "value": "9"})
+
+    def test_type_de_saisie_publie(self):
+        # Page de réglages (system_setting.py::SystemSettingsForm) : un champ typé par paramètre.
+        from backend.app.core.models.system_setting import SystemSettingsForm
+        info = SystemSettingsForm._field_info
+        assert info["HALF_BOARD_BALANCE"]["type"] == "boolean"
+        assert [o["value"] for o in info["CLASS_EVALUATION_MODE"]["options"]] == ["auto", "division", "students"]
+        assert info["GROUP_NAME_NUMBER_FORMAT"]["type"] == "select"
+        assert info["STANDARD_TIMESLOT_DURATION"]["type"] == "number" and info["STANDARD_TIMESLOT_DURATION"]["unitLabel"] == "min"
+        assert info["FIRST_DAY_OF_THE_WEEK"]["type"] == "select"
+        assert info["GROUP_NAME_SEPARATOR"]["type"] == "text"
+        assert info["HOUR_MORNING_BREAK_START_MINUTES_AFTER_MIDNIGHT"]["widget"] == "clock_time"
 
 
 class TestGrilleHoraire:
@@ -180,3 +222,33 @@ class TestApi:
         })
         assert response.status_code == 400
         assert "fermé" in response.text
+
+
+class TestCasePauseDejeunerNonExigee:
+    """La case `half_board_exempt` se saisit dans les fiches enseignant et classe (onglet
+    « Contraintes mobiles ») : elle y est exposée par un champ lié vers ResourceConstraint, avec
+    le libellé et l'aide du modèle. Sans ce champ lié, le formulaire affichait une case qui
+    n'existait pas dans le schéma de la ressource."""
+
+    def test_publiee_sur_les_fiches_enseignant_et_classe(self):
+        from backend.app.core.api.generic import make_pydantic_model
+        from backend.app.modules.base_school.models.teacher import Teacher
+        from backend.app.modules.base_school.models.division import Division
+        for model in (Teacher, Division):
+            prop = make_pydantic_model(model, include_id=True).model_json_schema()["properties"]["half_board_exempt"]
+            assert prop["title"] == "Pause déjeuner non exigée"
+            assert prop["help"].startswith("Si coché, le calcul ne garantit plus à cette ressource une pause déjeuner")
+            assert {"type": "boolean"} in prop["anyOf"]
+
+    def test_cocher_la_case_de_la_fiche_ecrit_la_contrainte(self, db):
+        from backend.app.modules.base_school.models.teacher import Teacher
+        from backend.app.modules.base_school.models.division import Division
+        school = db.query(School).first()
+        teacher = Teacher.create(db, {"code": "T1", "first_name": "Ada", "last_name": "Lovelace", "school_id": school.id})
+        division = Division.create(db, {"code": "6A", "name": "6ème A", "school_id": school.id})
+        assert teacher.half_board_exempt is False and division.half_board_exempt is False
+        teacher.update(db, {"half_board_exempt": True})
+        division.update(db, {"half_board_exempt": True})
+        for resource_type, resource in (("Teacher", teacher), ("Division", division)):
+            constraint = db.query(ResourceConstraint).filter_by(resource_type=resource_type, resource_id=resource.id).one()
+            assert constraint.half_board_exempt is True

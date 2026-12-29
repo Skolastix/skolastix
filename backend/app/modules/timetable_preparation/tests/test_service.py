@@ -146,6 +146,42 @@ class TestMefServiceFields:
         assert db_session.query(Service).filter(Service.id == other_service.id).first() is not None
 
 
+class TestMefDivisionUniqueness:
+    """Un MEF au plus une fois par classe (MefDivision._check_unique_mef_division) : la liste
+    intégrée de la fiche classe ne filtre plus les MEF déjà liés, le serveur refuse le doublon."""
+
+    def test_same_mef_twice_in_a_division_is_refused(self, db_session):
+        _, _, _, mef, division, _, _, _ = _base_fixtures(db_session)
+        db_session.commit()
+        with pytest.raises(ValueError, match="déjà rattaché à cette classe"):
+            MefDivision.create(db_session, {"mef_id": mef.id, "division_id": division.id})
+
+    def test_division_form_adds_a_mef_line_sent_with_its_computed_column(self, db_session):
+        """La liste intégrée de la fiche classe renvoie chaque ligne entière, champ calculé compris
+        (computed_student_count, sans setter) : la commande de création doit l'écarter."""
+        school, _, _, mef, _, _, _, _ = _base_fixtures(db_session)
+        other = Division.create(db_session, {"school_id": school.id, "code": "6B", "name": "6ème B"})
+        other.update(db_session, {"mef_link_ids": [
+            {"id": "new_1", "mef_id": mef.id, "forecast_student_count": 25, "computed_student_count": None},
+        ]})
+        links = db_session.query(MefDivision).filter(MefDivision.division_id == other.id).all()
+        assert [(l.mef_id, l.forecast_student_count) for l in links] == [(mef.id, 25)]
+
+    def test_division_form_refuses_the_same_mef_twice(self, db_session):
+        _, _, _, mef, division, mef_division, _, _ = _base_fixtures(db_session)
+        db_session.commit()
+        with pytest.raises(ValueError, match="déjà rattaché à cette classe"):
+            division.update(db_session, {"mef_link_ids": [
+                {"id": mef_division.id},
+                {"id": "new_1", "mef_id": mef.id, "forecast_student_count": 0, "computed_student_count": None},
+            ]})
+
+    def test_same_mef_in_another_division_is_accepted(self, db_session):
+        school, _, _, mef, _, _, _, _ = _base_fixtures(db_session)
+        other = Division.create(db_session, {"school_id": school.id, "code": "6B", "name": "6ème B"})
+        assert MefDivision.create(db_session, {"mef_id": mef.id, "division_id": other.id}).id is not None
+
+
 class TestMefDivisionDeletion:
     """
     Service.mef_division_id porte ondelete="SET NULL" (contrairement à mef_service_id, qui est

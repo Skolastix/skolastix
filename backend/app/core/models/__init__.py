@@ -8,6 +8,8 @@ from backend.app.core.models.export_template import ExportTemplate
 from backend.app.core.models.data_import_mapping import DataImportMapping
 # Paramètre système de l'import générique (plafond de lignes), déclaré avant la publication du schéma.
 import backend.app.core.data_exchange.settings  # noqa: E402,F401
+# Nom de la base (paramètre système) et résumé d'une base pour le sélecteur, que les modules complètent.
+import backend.app.core.database_summary  # noqa: E402,F401
 # Assistant d'import générique (TransientModel du socle, architecture.md § 29.J).
 import backend.app.core.data_exchange.wizard  # noqa: E402,F401
 

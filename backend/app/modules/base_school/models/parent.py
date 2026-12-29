@@ -17,7 +17,7 @@ class Parent(HasUserAccount, HasDocumentLanguage, Base):
     gender: Mapped[Optional[str]] = mapped_column(Enum(Gender, name="gender_enum"), nullable=True, info=gender_field_info())
     email: Mapped[Optional[str]] = mapped_column(String(150), nullable=True, info={"label": N_("Email")})
     user_id: Mapped[Optional[int]] = mapped_column(
-        ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, unique=True, info={"label": N_("Compte utilisateur")}
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, unique=True, info={"copy": False, "label": N_("Compte utilisateur")}
     )
 
 

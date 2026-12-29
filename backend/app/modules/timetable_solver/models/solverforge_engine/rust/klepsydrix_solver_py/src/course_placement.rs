@@ -10,9 +10,11 @@ use pyo3::prelude::*;
 
 use klepsydrix_solver_core::course_placement::{
     ClassPartLinkInput, CourseInput, CourseToCourseConstraintInput, DivisionInput, GroupDemandInput,
-    DetachedStudent, PreferenceInput, ResourceConstraintInput, Schedule, ScheduleInput, TimeslotInput, MANAGER,
+    DetachedStudent, HalfBoardInput, HalfBoardProfileInput, HalfBoardServiceInput, PreferenceInput,
+    ResourceConstraintInput, Schedule, ScheduleInput, SiteResourceInput, SiteSegmentInput, SiteTravelInput, SitesInput,
+    TimeslotInput, MANAGER,
 };
-use klepsydrix_solver_core::course_placement::quality::{placement_issues, timetable_quality, QualityProfile};
+use klepsydrix_solver_core::course_placement::quality::{placement_issues, progress_metrics, timetable_quality, QualityProfile};
 use solverforge::{analyze, SolverEvent};
 
 /// Miroirs PyO3 de `TimeslotInput`/`PreferenceInput`/`CourseInput`/... (`klepsydrix_solver_core::
@@ -129,6 +131,9 @@ struct PyCourse {
     forbid_break_overlap: bool,
     original_timeslot_idx: Option<usize>,
     is_pinned: bool,
+    // Gel souple (voir `domain.rs::Course::move_penalized`) — toujours fourni par l'appelant
+    // Python, pas de défaut à cette frontière PyO3 (voir `pedagogic_weight_total` plus bas).
+    move_penalized: bool,
     timeslot_idx: Option<usize>,
     // `float` côté Python (`pedagogic_weight_total`) — PAS converti ici, voir `domain.rs::
     // CourseInput`/`impl From<CourseInput> for Course` pour la conversion "x10" elle-même. Cette
@@ -165,6 +170,7 @@ impl From<PyCourse> for CourseInput {
             forbid_break_overlap: c.forbid_break_overlap,
             original_timeslot_idx: c.original_timeslot_idx,
             is_pinned: c.is_pinned,
+            move_penalized: c.move_penalized,
             timeslot_idx: c.timeslot_idx,
             pedagogic_weight_total: c.pedagogic_weight_total,
         }
@@ -330,6 +336,140 @@ impl From<PyCourseToCourseConstraint> for CourseToCourseConstraintInput {
     }
 }
 
+/// Demi-pension (spec.md BR-006) : miroirs PyO3 de `HalfBoardInput`, lus par attribut comme les
+/// autres (`half_board_collection.py` côté Python). Paramètre `half_board` facultatif de chaque
+/// fonction : absent (`None`), la demi-pension est sans effet — appels directs des tests.
+#[derive(FromPyObject)]
+struct PyHalfBoardService {
+    start_minutes: i64,
+    end_minutes: i64,
+    days: Vec<i64>,
+    for_divisions: bool,
+    for_teachers: bool,
+    capacity: Option<i64>,
+}
+
+#[derive(FromPyObject)]
+struct PyHalfBoardProfile {
+    id: usize,
+    division_id: usize,
+    seats_by_day: Vec<i64>,
+    course_ids: Vec<usize>,
+}
+
+#[derive(FromPyObject)]
+struct PyHalfBoard {
+    step_minutes: i64,
+    services: Vec<PyHalfBoardService>,
+    profiles: Vec<PyHalfBoardProfile>,
+    exempt_teacher_ids: Vec<usize>,
+    exempt_division_ids: Vec<usize>,
+    // Paramètre HALF_BOARD_BALANCE (équilibrage des services).
+    balance: bool,
+}
+
+impl From<PyHalfBoard> for HalfBoardInput {
+    fn from(h: PyHalfBoard) -> Self {
+        HalfBoardInput {
+            step_minutes: h.step_minutes,
+            services: h
+                .services
+                .into_iter()
+                .map(|s| HalfBoardServiceInput {
+                    start_minutes: s.start_minutes,
+                    end_minutes: s.end_minutes,
+                    days: s.days,
+                    for_divisions: s.for_divisions,
+                    for_teachers: s.for_teachers,
+                    capacity: s.capacity,
+                })
+                .collect(),
+            profiles: h
+                .profiles
+                .into_iter()
+                .map(|p| HalfBoardProfileInput { id: p.id, division_id: p.division_id, seats_by_day: p.seats_by_day, course_ids: p.course_ids })
+                .collect(),
+            exempt_teacher_ids: h.exempt_teacher_ids,
+            exempt_division_ids: h.exempt_division_ids,
+            balance: h.balance,
+        }
+    }
+}
+
+/// Sites distants (spec.md BR-007) : miroirs PyO3 de `SitesInput`, lus par attribut
+/// (`sites_collection.py`, mis en forme par l'adaptateur SolverForge). Paramètre `sites` facultatif
+/// de chaque fonction : absent (`None`), les règles de site sont sans effet.
+#[derive(FromPyObject)]
+struct PySiteTravel {
+    site_a_id: i64,
+    site_b_id: i64,
+    duration_minutes: i64,
+    teacher_breaks_only: bool,
+    division_breaks_only: bool,
+}
+
+#[derive(FromPyObject)]
+struct PySiteResource {
+    id: usize,
+    audience: String,
+    max_changes_per_day: Option<i64>,
+    max_changes_per_week: Option<i64>,
+}
+
+#[derive(FromPyObject)]
+struct PySiteSegment {
+    course_id: usize,
+    resource_id: usize,
+    offset_minutes: i64,
+    duration_minutes: i64,
+    site_id: Option<i64>,
+}
+
+#[derive(FromPyObject)]
+struct PySites {
+    step_minutes: i64,
+    pause_minutes: Vec<i64>,
+    travels: Vec<PySiteTravel>,
+    resources: Vec<PySiteResource>,
+    segments: Vec<PySiteSegment>,
+}
+
+impl From<PySites> for SitesInput {
+    fn from(s: PySites) -> Self {
+        SitesInput {
+            step_minutes: s.step_minutes,
+            pause_minutes: s.pause_minutes,
+            travels: s
+                .travels
+                .into_iter()
+                .map(|t| SiteTravelInput {
+                    site_a_id: t.site_a_id,
+                    site_b_id: t.site_b_id,
+                    duration_minutes: t.duration_minutes,
+                    teacher_breaks_only: t.teacher_breaks_only,
+                    division_breaks_only: t.division_breaks_only,
+                })
+                .collect(),
+            resources: s
+                .resources
+                .into_iter()
+                .map(|r| SiteResourceInput { id: r.id, audience: r.audience, max_changes_per_day: r.max_changes_per_day, max_changes_per_week: r.max_changes_per_week })
+                .collect(),
+            segments: s
+                .segments
+                .into_iter()
+                .map(|g| SiteSegmentInput {
+                    course_id: g.course_id,
+                    resource_id: g.resource_id,
+                    offset_minutes: g.offset_minutes,
+                    duration_minutes: g.duration_minutes,
+                    site_id: g.site_id,
+                })
+                .collect(),
+        }
+    }
+}
+
 /// Score un `Schedule` (toutes les contraintes réelles portées à date, voir
 /// `klepsydrix_solver_core::course_placement::define_constraints`) à partir de tuples scalaires
 /// `Timeslot`/`Course` — PAS encore le vrai `build_problem` (celui-ci viendra une fois
@@ -369,6 +509,8 @@ fn build_schedule(
     divisions: Vec<PyDivision>,
     course_to_course_constraints: Vec<PyCourseToCourseConstraint>,
     group_demands: Vec<PyGroupDemand>,
+    half_board: Option<PyHalfBoard>,
+    sites: Option<PySites>,
     spent_limit_seconds: u64,
     best_score_feasible: bool,
     unimproved_spent_limit_seconds: Option<u64>,
@@ -389,12 +531,15 @@ fn build_schedule(
         spent_limit_seconds,
         best_score_feasible,
         unimproved_spent_limit_seconds,
+        half_board: half_board.map(HalfBoardInput::from),
+        sites: sites.map(SitesInput::from),
+        quality_profiles: Vec::new(),
     }
     .into()
 }
 
 #[pyfunction]
-#[pyo3(signature = (timeslots, courses, preferences=Vec::new(), class_part_links=Vec::new(), teacher_ids=Vec::new(), resource_constraints=Vec::new(), divisions=Vec::new(), course_to_course_constraints=Vec::new(), group_demands=Vec::new()))]
+#[pyo3(signature = (timeslots, courses, preferences=Vec::new(), class_part_links=Vec::new(), teacher_ids=Vec::new(), resource_constraints=Vec::new(), divisions=Vec::new(), course_to_course_constraints=Vec::new(), group_demands=Vec::new(), half_board=None, sites=None))]
 fn score_course_placement(
     timeslots: Vec<PyTimeslot>,
     courses: Vec<PyCourse>,
@@ -405,13 +550,15 @@ fn score_course_placement(
     divisions: Vec<PyDivision>,
     course_to_course_constraints: Vec<PyCourseToCourseConstraint>,
     group_demands: Vec<PyGroupDemand>,
+    half_board: Option<PyHalfBoard>,
+    sites: Option<PySites>,
 ) -> (i64, i64, i64, HashMap<String, (i64, i64, i64, usize)>) {
     // `analyze()` (scoring pur, ci-dessous) ne regarde jamais `config` — les 3 derniers paramètres
     // de `build_schedule` n'existent sur `Schedule` que pour `solve_course_placement` (véhicule de
     // `course_placement_solver_config`, voir domain.rs) ; des valeurs quelconques suffisent ici.
     let schedule = build_schedule(
         timeslots, courses, preferences, class_part_links, teacher_ids, resource_constraints,
-        divisions, course_to_course_constraints, group_demands, 0, false, None,
+        divisions, course_to_course_constraints, group_demands, half_board, sites, 0, false, None,
     );
     let analysis = analyze(&schedule);
     // `fold`, PAS `.collect()` direct : `subject_default_incompatible_same_day` (constraints.rs)
@@ -437,7 +584,7 @@ fn score_course_placement(
 /// `profiles` : liste de tuples `(id, division_id, [class_part_id, ...])`. Retourne
 /// `([(teacher_id, minutes)], [(profile_id, minutes)])`.
 #[pyfunction]
-#[pyo3(signature = (timeslots, courses, profiles, preferences=Vec::new(), class_part_links=Vec::new(), teacher_ids=Vec::new(), resource_constraints=Vec::new(), divisions=Vec::new(), course_to_course_constraints=Vec::new(), group_demands=Vec::new()))]
+#[pyo3(signature = (timeslots, courses, profiles, preferences=Vec::new(), class_part_links=Vec::new(), teacher_ids=Vec::new(), resource_constraints=Vec::new(), divisions=Vec::new(), course_to_course_constraints=Vec::new(), group_demands=Vec::new(), half_board=None, sites=None))]
 #[allow(clippy::too_many_arguments)]
 fn course_placement_quality(
     timeslots: Vec<PyTimeslot>,
@@ -450,15 +597,17 @@ fn course_placement_quality(
     divisions: Vec<PyDivision>,
     course_to_course_constraints: Vec<PyCourseToCourseConstraint>,
     group_demands: Vec<PyGroupDemand>,
+    half_board: Option<PyHalfBoard>,
+    sites: Option<PySites>,
 ) -> (Vec<(usize, i64)>, Vec<(usize, i64)>) {
     let schedule = build_schedule(
         timeslots, courses, preferences, class_part_links, teacher_ids, resource_constraints,
-        divisions, course_to_course_constraints, group_demands, 0, false, None,
+        divisions, course_to_course_constraints, group_demands, half_board, sites, 0, false, None,
     );
     let profiles: Vec<QualityProfile> = profiles
         .into_iter()
         .map(|(id, division_id, class_part_ids, added_course_ids, removed_course_ids)| QualityProfile {
-            id, division_id, class_part_ids, added_course_ids, removed_course_ids,
+            id, division_id, class_part_ids, added_course_ids, removed_course_ids, student_count: 1,
         })
         .collect();
     let report = timetable_quality(&schedule, &profiles);
@@ -469,7 +618,7 @@ fn course_placement_quality(
 /// § 28.Q) — relais vers `quality::placement_issues`. Retourne `[(course_id, [(contrainte,
 /// impact_hard), ...])]`.
 #[pyfunction]
-#[pyo3(signature = (timeslots, courses, preferences=Vec::new(), class_part_links=Vec::new(), teacher_ids=Vec::new(), resource_constraints=Vec::new(), divisions=Vec::new(), course_to_course_constraints=Vec::new(), group_demands=Vec::new()))]
+#[pyo3(signature = (timeslots, courses, preferences=Vec::new(), class_part_links=Vec::new(), teacher_ids=Vec::new(), resource_constraints=Vec::new(), divisions=Vec::new(), course_to_course_constraints=Vec::new(), group_demands=Vec::new(), half_board=None, sites=None))]
 #[allow(clippy::too_many_arguments)]
 fn course_placement_issues(
     timeslots: Vec<PyTimeslot>,
@@ -481,10 +630,12 @@ fn course_placement_issues(
     divisions: Vec<PyDivision>,
     course_to_course_constraints: Vec<PyCourseToCourseConstraint>,
     group_demands: Vec<PyGroupDemand>,
+    half_board: Option<PyHalfBoard>,
+    sites: Option<PySites>,
 ) -> Vec<(usize, Vec<(String, i64)>)> {
     let schedule = build_schedule(
         timeslots, courses, preferences, class_part_links, teacher_ids, resource_constraints,
-        divisions, course_to_course_constraints, group_demands, 0, false, None,
+        divisions, course_to_course_constraints, group_demands, half_board, sites, 0, false, None,
     );
     placement_issues(&schedule)
         .into_iter()
@@ -509,7 +660,7 @@ fn course_placement_issues(
 /// `solve_course_placement` (voir son docstring), cette traduction reste un détail de l'appelant
 /// Python (`problem.timeslot_id_by_index`), jamais de ce binding.
 #[pyfunction]
-#[pyo3(signature = (timeslots, courses, course_id, preferences=Vec::new(), class_part_links=Vec::new(), teacher_ids=Vec::new(), resource_constraints=Vec::new(), divisions=Vec::new(), course_to_course_constraints=Vec::new(), group_demands=Vec::new()))]
+#[pyo3(signature = (timeslots, courses, course_id, preferences=Vec::new(), class_part_links=Vec::new(), teacher_ids=Vec::new(), resource_constraints=Vec::new(), divisions=Vec::new(), course_to_course_constraints=Vec::new(), group_demands=Vec::new(), half_board=None, sites=None))]
 #[allow(clippy::too_many_arguments)]
 fn score_course_placement_heatmap(
     timeslots: Vec<PyTimeslot>,
@@ -522,10 +673,12 @@ fn score_course_placement_heatmap(
     divisions: Vec<PyDivision>,
     course_to_course_constraints: Vec<PyCourseToCourseConstraint>,
     group_demands: Vec<PyGroupDemand>,
+    half_board: Option<PyHalfBoard>,
+    sites: Option<PySites>,
 ) -> HashMap<usize, (i64, i64, i64, Vec<(String, i64, i64, i64)>)> {
     let schedule = build_schedule(
         timeslots, courses, preferences, class_part_links, teacher_ids, resource_constraints,
-        divisions, course_to_course_constraints, group_demands, 0, false, None,
+        divisions, course_to_course_constraints, group_demands, half_board, sites, 0, false, None,
     );
     klepsydrix_solver_core::course_placement::heatmap::heatmap_for_course(&schedule, course_id, &[])
         .into_iter()
@@ -589,7 +742,8 @@ impl SolveHandle {
     timeslots, courses, spent_limit_seconds, best_score_feasible=false, unimproved_spent_limit_seconds=None,
     preferences=Vec::new(), class_part_links=Vec::new(), teacher_ids=Vec::new(),
     resource_constraints=Vec::new(), divisions=Vec::new(), course_to_course_constraints=Vec::new(),
-    group_demands=Vec::new(), on_progress=None, on_started=None,
+    group_demands=Vec::new(), half_board=None, sites=None, on_progress=None, on_started=None,
+    quality_profiles=Vec::new(), on_metrics=None,
 ))]
 #[allow(clippy::too_many_arguments)]
 fn solve_course_placement(
@@ -606,8 +760,12 @@ fn solve_course_placement(
     divisions: Vec<PyDivision>,
     course_to_course_constraints: Vec<PyCourseToCourseConstraint>,
     group_demands: Vec<PyGroupDemand>,
+    half_board: Option<PyHalfBoard>,
+    sites: Option<PySites>,
     on_progress: Option<PyObject>,
     on_started: Option<PyObject>,
+    quality_profiles: Vec<(usize, usize, Vec<usize>, Vec<usize>, Vec<usize>, usize)>,
+    on_metrics: Option<PyObject>,
 ) -> PyResult<(i64, i64, i64, HashMap<usize, (Option<usize>, String)>)> {
     // Avant TOUT `MANAGER.solve(...)` — voir son commentaire (plan_migration_multi_solver.md
     // §2.1.b) : crash en stack overflow confirmé sous résolution incrémentale réelle pour la
@@ -615,11 +773,23 @@ fn solve_course_placement(
     // global, même en `--release`.
     klepsydrix_solver_core::ensure_large_stack_rayon_pool();
 
-    let schedule = build_schedule(
+    let mut schedule = build_schedule(
         timeslots, courses, preferences, class_part_links, teacher_ids, resource_constraints,
-        divisions, course_to_course_constraints, group_demands,
+        divisions, course_to_course_constraints, group_demands, half_board, sites,
         spent_limit_seconds, best_score_feasible, unimproved_spent_limit_seconds,
     );
+    // Profils d'élèves du suivi d'un calcul (architecture.md § 26.N) : `(id, division_id,
+    // [class_part_id], [cours ajoutés], [cours retirés], effectif)`.
+    schedule.quality_profiles = quality_profiles
+        .into_iter()
+        .map(|(id, division_id, class_part_ids, added_course_ids, removed_course_ids, student_count)| QualityProfile {
+            id, division_id, class_part_ids, added_course_ids, removed_course_ids, student_count,
+        })
+        .collect();
+    // Mesure de l'état de départ AVANT le lancement (le `Schedule` part au solveur), remise à
+    // l'appelant APRÈS `on_started`, qui ouvre la phase côté Python (`SolverState.set_solving`).
+    let mut metrics = crate::MetricsReporter::new(on_metrics);
+    let initial = metrics.measure(py, &schedule, progress_metrics);
 
     let (job_id, mut receiver) = MANAGER
         .solve(schedule)
@@ -628,6 +798,7 @@ fn solve_course_placement(
     if let Some(on_started) = &on_started {
         on_started.call1(py, (SolveHandle { job_id },))?;
     }
+    metrics.send(py, initial)?;
 
     let mut last_best: Option<Schedule> = None;
     let solution = loop {
@@ -638,6 +809,7 @@ fn solve_course_placement(
                     let score = metadata.best_score.unwrap_or(solverforge::HardMediumSoftScore::ZERO);
                     on_progress.call1(py, (score.hard(), score.medium(), score.soft()))?;
                 }
+                metrics.report(py, &solution, progress_metrics, false)?;
                 last_best = Some(solution);
             }
             Some(SolverEvent::Completed { solution, .. }) => break solution,
@@ -657,6 +829,7 @@ fn solve_course_placement(
         }
     };
     let _ = MANAGER.delete(job_id);
+    metrics.report(py, &solution, progress_metrics, true)?;
 
     let assignments = solution.courses.into_iter()
         .map(|c| (c.id, (c.timeslot_idx, c.week_type().to_string())))

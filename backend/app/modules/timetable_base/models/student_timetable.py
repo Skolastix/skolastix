@@ -187,6 +187,53 @@ def effective_timetable(db: Session, student, on_date: Optional[date] = None) ->
     return sorted(fragments, key=lambda f: (f.day_of_week, f.start, sorted(f.weeks)))
 
 
+def timetable_date(db: Session) -> date:
+    """Date à laquelle on montre l'emploi du temps effectif d'un élève, à l'impression comme sur la
+    grille (spec.md, « Emploi du temps imprimé de l'élève ») : aujourd'hui, ou le premier jour de
+    l'année scolaire (début de la plus ancienne période) si elle n'a pas commencé."""
+    from sqlalchemy import func as sa_func
+    from backend.app.modules.base_school.models.period import Period
+    today = date.today()
+    first = db.query(sa_func.min(Period.start_date)).scalar()
+    return first if first and first > today else today
+
+
+def placed_fragments(db: Session, student, on_date: date, timeslot_lookup: Optional[dict] = None) -> list[tuple[TimetableFragment, int]]:
+    """
+    Morceaux de l'emploi du temps effectif posés sur la grille, avec le créneau où chacun commence
+    (un morceau tombe toujours sur une ligne de la grille, architecture.md § 10.C). Une seule mise
+    en place, pour la grille du visualiseur (filtre « Élèves ») comme pour l'emploi du temps imprimé.
+    `timeslot_lookup` : {(jour, minutes): créneau}, à passer quand on traite plusieurs élèves.
+    """
+    from backend.app.modules.timetable_base.models.timeslot import Timeslot
+    if timeslot_lookup is None:
+        timeslot_lookup = {(t.day_of_week, t.minutes_from_midnight): t for t in db.query(Timeslot).all()}
+    placed = []
+    for fragment in effective_timetable(db, student, on_date):
+        timeslot = timeslot_lookup.get((fragment.day_of_week, fragment.start))
+        if timeslot is not None:
+            placed.append((fragment, timeslot.id))
+    return placed
+
+
+def fragment_rows(db: Session, student, on_date: Optional[date] = None) -> list[dict]:
+    """Morceaux posés sur la grille (placed_fragments), en données pour le visualiseur."""
+    on_date = on_date or timetable_date(db)
+    rows = []
+    for fragment, timeslot_id in placed_fragments(db, student, on_date):
+        rows.append({
+            "course_id": fragment.course.id,
+            "timeslot_id": timeslot_id,
+            "day_of_week": fragment.day_of_week,
+            "start": fragment.start,
+            "duration_minutes": fragment.end - fragment.start,
+            "week_type": fragment.week_type,
+            "kind": fragment.kind,
+            "partial": fragment.partial,
+        })
+    return rows
+
+
 def effective_roster(db: Session, course, on_date: Optional[date] = None) -> list[tuple[object, Optional[str]]]:
     """
     Élèves d'un cours à cette date, avec leur mention : `"detached"` (détaché dans ce cours),

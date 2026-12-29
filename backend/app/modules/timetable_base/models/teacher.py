@@ -11,6 +11,7 @@ from backend.app.core.modules import ModelExtension
 from backend.app.core.models.base import related_field, constrains
 from backend.app.modules.base_school.models.teacher import Teacher
 from backend.app.core.i18n import N_
+from backend.app.modules.timetable_base.models.constraint import HALF_BOARD_EXEMPT_INFO, SITE_CHANGES_PER_DAY_INFO, SITE_CHANGES_PER_WEEK_INFO
 
 
 class TeacherTimetable(ModelExtension):
@@ -35,7 +36,7 @@ class TeacherTimetable(ModelExtension):
     preferred_subject_id = mapped_column(Integer, ForeignKey("subjects.id", ondelete="RESTRICT"), nullable=True, info={"after": "school_id", "label": N_("Matière préférée")})
     preferred_classroom_id = mapped_column(Integer, ForeignKey("classrooms.id", ondelete="SET NULL"), nullable=True, info={"after": "preferred_subject_id", "label": N_("Salle préférée")})
 
-    courses = relationship("Course", secondary="course_teachers", back_populates="teachers", passive_deletes="all", info={"before": "subject_ids", "label": N_("Cours")})
+    courses = relationship("Course", secondary="course_teachers", back_populates="teachers", passive_deletes="all", info={"copy": False, "before": "subject_ids", "label": N_("Cours")})
     preferred_subject = relationship("Subject", foreign_keys=[preferred_subject_id], info={"after": None})
     preferred_classroom = relationship("Classroom", foreign_keys=[preferred_classroom_id], info={"after": None})
 
@@ -68,6 +69,9 @@ class TeacherTimetable(ModelExtension):
     max_worked_pm_per_week = related_field("constraint_record", "max_worked_pm_per_week", info={"after": "max_worked_am_per_week", "label": N_("Max Après-midis travaillées par Semaine"), "min": 0, "max": 6})
     only_one_half_day_per_day = related_field("constraint_record", "only_one_half_day_per_day", default=False, info={"after": "max_worked_pm_per_week", "label": N_("Ne travailler qu'une demi-journée par jour")})
     max_gap_hours_per_week = related_field("constraint_record", "max_gap_hours_per_week", default=2, info={"after": "only_one_half_day_per_day", "label": N_("Max heures creuses (trous) par Semaine"), "min": 0, "max": 20})
+    half_board_exempt = related_field("constraint_record", "half_board_exempt", default=False, info={"after": "max_gap_hours_per_week", **HALF_BOARD_EXEMPT_INFO})
+    max_site_changes_per_day = related_field("constraint_record", "max_site_changes_per_day", info={"after": "half_board_exempt", **SITE_CHANGES_PER_DAY_INFO})
+    max_site_changes_per_week = related_field("constraint_record", "max_site_changes_per_week", info={"after": "max_site_changes_per_day", **SITE_CHANGES_PER_WEEK_INFO})
 
     @property
     def constraint_record(self) -> Optional["ResourceConstraint"]:

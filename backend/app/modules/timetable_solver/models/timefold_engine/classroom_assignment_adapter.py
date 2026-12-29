@@ -177,7 +177,8 @@ def solve_classroom_assignment(
     return solution
 
 
-def _run_solve(problem, policy: TerminationPolicy, on_progress, on_started):
+def _run_solve(problem, policy: TerminationPolicy, on_progress, on_started, on_metrics=None):
+    # `on_metrics` (suivi d'un calcul, architecture.md § 26.N) : pas de mesure avec Timefold.
     """
     Implémentation Timefold du contrat `SolverEngine.run_solve` (engine_protocol.py) pour le
     domaine CLASSROOM_ASSIGNMENT — même structure que

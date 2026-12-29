@@ -6,8 +6,9 @@ from backend.app.core.i18n import N_
 # Compteur géré par wizard_eleves_export.rpc_export (voir SystemSetting.increment_siecle_group_export_seq) :
 # jamais éditable à la main.
 SIECLE_GROUP_EXPORT_SEQ = declare_setting(
-    "SIECLE_GROUP_EXPORT_SEQ", N_("[Export SIECLE] : numéro du dernier envoi élèves/groupes (NUM_ENVOI)"),
-    read_only=True, after=["SCHOOL_YEAR"],
+    "SIECLE_GROUP_EXPORT_SEQ", N_("Dernier envoi SIECLE des élèves et groupes"),
+    read_only=True, after=["SCHOOL_YEAR"], section="import_export",
+    help=N_("Numéro du dernier envoi (NUM_ENVOI), augmenté à chaque export vers SIECLE."),
 )
 
 

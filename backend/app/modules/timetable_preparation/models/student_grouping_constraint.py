@@ -44,7 +44,7 @@ class StudentGroupingConstraint(Base):
     )
     notes: Mapped[Optional[str]] = mapped_column(String(255), nullable=True, info={"label": N_("Notes")})
 
-    students: Mapped[list["Student"]] = relationship("Student", secondary=student_grouping_constraint_members, info={"label": N_("Élèves")})
+    students: Mapped[list["Student"]] = relationship("Student", secondary=student_grouping_constraint_members, info={"label": N_("Élèves"), "widget": "many2many_tags_avatar"})
 
     @constrains()
     def _check_at_least_two_students(self, db: Session):

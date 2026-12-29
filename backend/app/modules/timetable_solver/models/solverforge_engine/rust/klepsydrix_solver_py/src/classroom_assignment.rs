@@ -13,6 +13,7 @@ use klepsydrix_solver_core::classroom_assignment::{
     ClassroomInput, FixedRoomBookingInput, PreferenceInput, RoomAssignmentInput,
     RoomOptimizationSettingsInput, Schedule, ScheduleInput, MANAGER,
 };
+use klepsydrix_solver_core::classroom_assignment::progress::progress_metrics;
 use solverforge::{analyze, SolverEvent};
 
 /// Miroirs PyO3 de `ClassroomInput`/`FixedRoomBookingInput`/... (`klepsydrix_solver_core::
@@ -229,7 +230,7 @@ impl ClassroomAssignmentSolveHandle {
 #[pyo3(signature = (
     assignments, spent_limit_seconds, best_score_feasible=false, unimproved_spent_limit_seconds=None,
     classrooms=Vec::new(), fixed_bookings=Vec::new(), preferences=Vec::new(), optimization_settings=Vec::new(),
-    on_progress=None, on_started=None,
+    on_progress=None, on_started=None, on_metrics=None,
 ))]
 #[allow(clippy::too_many_arguments)]
 fn solve_classroom_assignment(
@@ -244,6 +245,7 @@ fn solve_classroom_assignment(
     optimization_settings: Vec<PyRoomOptimizationSettings>,
     on_progress: Option<PyObject>,
     on_started: Option<PyObject>,
+    on_metrics: Option<PyObject>,
 ) -> PyResult<(i64, i64, HashMap<usize, Option<usize>>)> {
     // Voir `course_placement.rs::solve_course_placement` : même pile `rayon` globale partagée
     // entre les deux domaines (un seul pool process-wide), `std::sync::Once` évite toute double
@@ -254,6 +256,10 @@ fn solve_classroom_assignment(
         assignments, classrooms, fixed_bookings, preferences, optimization_settings,
         spent_limit_seconds, best_score_feasible, unimproved_spent_limit_seconds,
     );
+    // Mesure de l'état de départ AVANT le lancement (le `Schedule` part au solveur), remise à
+    // l'appelant APRÈS `on_started`, qui ouvre la phase côté Python (`SolverState.set_solving`).
+    let mut metrics = crate::MetricsReporter::new(on_metrics);
+    let initial = metrics.measure(py, &schedule, progress_metrics);
 
     let (job_id, mut receiver) = MANAGER
         .solve(schedule)
@@ -262,6 +268,7 @@ fn solve_classroom_assignment(
     if let Some(on_started) = &on_started {
         on_started.call1(py, (ClassroomAssignmentSolveHandle { job_id },))?;
     }
+    metrics.send(py, initial)?;
 
     let mut last_best: Option<Schedule> = None;
     let solution = loop {
@@ -272,6 +279,7 @@ fn solve_classroom_assignment(
                     let score = metadata.best_score.unwrap_or(solverforge::HardSoftScore::ZERO);
                     on_progress.call1(py, (score.hard(), score.soft()))?;
                 }
+                metrics.report(py, &solution, progress_metrics, false)?;
                 last_best = Some(solution);
             }
             Some(SolverEvent::Completed { solution, .. }) => break solution,
@@ -288,6 +296,7 @@ fn solve_classroom_assignment(
         }
     };
     let _ = MANAGER.delete(job_id);
+    metrics.report(py, &solution, progress_metrics, true)?;
 
     let assignments = solution.assignments.into_iter().map(|a| (a.id, a.classroom_idx)).collect();
     let score = solution.score.unwrap_or(solverforge::HardSoftScore::ZERO);

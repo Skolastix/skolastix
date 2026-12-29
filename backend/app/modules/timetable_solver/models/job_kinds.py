@@ -45,7 +45,10 @@ def build_phases(kind: str, params: dict) -> list:
 
 def total_steps(kind: str, params: dict) -> int:
     """Nombre de phases d'une demande, sans rien construire (affiché dès la mise en file : « 1/2 »).
-    Seul le pipeline d'optimisation en a deux, quand il réattribue aussi les salles."""
+    Deux pour le pipeline d'optimisation quand il réattribue aussi les salles, et pour le placement
+    d'une sélection en gel souple (passe stricte, puis passe souple si elle reste nécessaire)."""
     if kind == "OPTIMIZE_COURSE_PLACEMENT" and params.get("replace_rooms_with_groups"):
+        return 2
+    if kind == "COURSE_PLACEMENT" and params.get("course_ids") is not None and params.get("soft_freeze"):
         return 2
     return int(params.get("total_steps", 1)) if kind in _TEST_BUILDERS else 1

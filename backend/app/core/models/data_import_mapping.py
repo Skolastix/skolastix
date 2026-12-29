@@ -27,8 +27,35 @@ def header_signature(header: list) -> str:
     return hashlib.sha256("\x1f".join(normalize(column) for column in header).encode("utf-8")).hexdigest()
 
 
+def _resource_title(resource: str) -> str:
+    """Libellé lisible d'une ressource : le titre du premier écran qui la montre en liste (arbre des
+    écrans assemblé, traduit), « Enseignants » pour `teachers` ; à défaut, son nom technique."""
+    from backend.app.core.i18n import translate_detail
+    from backend.app.core.modules.ui import assembled_ui
+
+    def walk(nodes):
+        for node in nodes or []:
+            if not isinstance(node, dict):
+                continue
+            if any(isinstance(p, dict) and p.get("resourceKey") == resource for p in node.get("panels") or []):
+                if node.get("title"):
+                    return node["title"]
+            found = walk(node.get("children"))
+            if found:
+                return found
+        return None
+
+    try:
+        title = walk(assembled_ui())
+    except Exception:  # arbre indisponible (tests sans modules, démarrage) : le nom technique suffit
+        title = None
+    return translate_detail(title) if title else resource
+
+
 class DataImportMapping(Base):
     __tablename__ = "data_import_mappings"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : correspondance technique, une par fichier reconnu.
+    __copyable__ = False
     __table_args__ = (UniqueConstraint("resource", "signature", name="uq_data_import_mapping_resource_signature"),)
     __exclusive_mode_exempt__ = True
     __importable__ = False
@@ -38,6 +65,13 @@ class DataImportMapping(Base):
     signature: Mapped[str] = mapped_column(String(64), nullable=False, info={"label": N_("Empreinte de l'en-tête")})
     # Liste JSON alignée sur les colonnes du fichier : un chemin de champ, ou null (colonne ignorée).
     mapping: Mapped[str] = mapped_column(Text, nullable=False, default="[]", info={"label": N_("Correspondance (JSON)")})
+
+    @property
+    def display_name(self) -> str:
+        """Nom calculé (architecture.md § 15.AN) : « Import : Enseignants » — la ressource importée,
+        par le libellé de son écran s'il est connu, sinon son nom technique."""
+        from backend.app.core.i18n import _
+        return _("Import : {resource}", resource=_resource_title(self.resource)) if self.resource else str(self.id or "")
 
     def targets(self) -> list:
         try:

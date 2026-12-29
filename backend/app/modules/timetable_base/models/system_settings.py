@@ -10,7 +10,7 @@ from sqlalchemy import func
 
 from backend.app.core.modules import ModelExtension
 from backend.app.modules.timetable_base.models.time_utils import day_of_week_label
-from backend.app.core.models.system_setting import SystemSetting, declare_setting
+from backend.app.core.models.system_setting import SystemSetting, declare_setting, declare_setting_section
 from backend.app.core.i18n import _, N_
 
 
@@ -32,18 +32,26 @@ class SystemSettingKey(str, enum.Enum):
 
 
 K = SystemSettingKey
-declare_setting(K.STANDARD_TIMESLOT_DURATION.value, N_("[Grille horaire] : durée minimale d'un créneau (en minutes)"), required=True)
-declare_setting(K.FIRST_DAY_OF_THE_WEEK.value, N_("[Grille horaire] : premier jour de la semaine"), required=True)
-declare_setting(K.HOUR_MORNING_BREAK_START_MINUTES_AFTER_MIDNIGHT.value, N_("[Grille horaire] : heure de début de la récréation du matin"))
-declare_setting(K.HOUR_AFTERNOON_BREAK_START_MINUTES_AFTER_MIDNIGHT.value, N_("[Grille horaire] : heure de début de la récréation de l'après-midi"))
-# JSON généré par wizard_grid_settings.rpc_apply (voir _render_display_rows) : jamais éditable à la main.
-declare_setting(K.PUBLIC_DISPLAY_HOURS_BY_SEQUENCE.value, N_("[Grille horaire] : horaires affichés par numéro de séquence"), read_only=True)
-# Nommage des parties de classe et des groupes, année scolaire : déclarés par le module base_school
-# (models/settings.py), placés à la suite de ceux-ci.
-
 # Options de la liste déroulante FIRST_DAY_OF_THE_WEEK — 1=lundi ... 7=dimanche, même convention
 # que Timeslot.day_of_week (voir time_utils.day_of_week_label, seule source de vérité du libellé).
 FIRST_DAY_OF_THE_WEEK_OPTIONS = [{"value": str(d), "label": day_of_week_label(d)} for d in range(1, 8)]
+SETTINGS_SECTION_GRID = declare_setting_section("timetable_grid", N_("Grille horaire"), sequence=20)
+_GRID = {"section": SETTINGS_SECTION_GRID}
+declare_setting(K.STANDARD_TIMESLOT_DURATION.value, N_("Durée minimale d'un créneau"), required=True, value_type="number",
+                unit=N_("min"), min=1, default="30", help=N_("Pas de la grille horaire. L'assistant « Grille horaire » le règle avec la grille."), **_GRID)
+declare_setting(K.FIRST_DAY_OF_THE_WEEK.value, N_("Premier jour de la semaine"), required=True,
+                value_type="select", options=FIRST_DAY_OF_THE_WEEK_OPTIONS, default="1", **_GRID)
+declare_setting(K.HOUR_MORNING_BREAK_START_MINUTES_AFTER_MIDNIGHT.value, N_("Récréation du matin"), value_type="time",
+                help=N_("Heure de début de la récréation du matin."), **_GRID)
+declare_setting(K.HOUR_AFTERNOON_BREAK_START_MINUTES_AFTER_MIDNIGHT.value, N_("Récréation de l'après-midi"), value_type="time",
+                help=N_("Heure de début de la récréation de l'après-midi."), **_GRID)
+# JSON généré par wizard_grid_settings.rpc_apply (voir _render_display_rows) : jamais éditable à la main.
+declare_setting(K.PUBLIC_DISPLAY_HOURS_BY_SEQUENCE.value, N_("Horaires affichés par séquence"), read_only=True, value_type="json",
+                unit=N_("séquences"),
+                help=N_("Calculés par l'assistant « Grille horaire »."), **_GRID)
+# Nommage des parties de classe et des groupes, année scolaire : déclarés par le module base_school
+# (models/settings.py), placés à la suite de ceux-ci.
+
 
 # Valeurs autorisées pour les paramètres de type "liste déroulante" (*_NUMBER_FORMAT) : voir le
 # module base_school, qui les déclare.
@@ -83,12 +91,14 @@ class SystemSettingTimetable(ModelExtension):
         assume les dépositionnements induits ; il désactive donc ces vérifications croisées
         (déjà refaites par ses propres étapes) plutôt que de se heurter à un état intermédiaire
         transitoirement incohérent."""
-        super()._validate_value_for_key(db, key, value, bypass_grid_checks=bypass_grid_checks, **kwargs)
         key = key.value if hasattr(key, "value") else key
+        # Avant le contrôle générique du type déclaré (liste 1 à 7) : son message (« valeurs
+        # permises 1, 2, 3… ») dit moins bien ce qui est attendu que celui-ci.
         if key == SystemSettingKey.FIRST_DAY_OF_THE_WEEK.value:
             if not str(value).isdigit() or not (1 <= int(value) <= 7):
                 raise ValueError(_("Le premier jour de la semaine doit être un entier compris entre 1 (lundi) et 7 (dimanche)."))
-        elif key in (
+        super()._validate_value_for_key(db, key, value, bypass_grid_checks=bypass_grid_checks, **kwargs)
+        if key in (
             SystemSettingKey.HOUR_MORNING_BREAK_START_MINUTES_AFTER_MIDNIGHT.value,
             SystemSettingKey.HOUR_AFTERNOON_BREAK_START_MINUTES_AFTER_MIDNIGHT.value,
         ) and not bypass_grid_checks:

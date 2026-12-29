@@ -13,6 +13,8 @@ import init, {
   solve_classroom_assignment_chunk,
   course_placement_schedule_from_raw,
   classroom_assignment_schedule_from_raw,
+  course_placement_progress_metrics,
+  classroom_assignment_progress_metrics,
 } from '../wasm-solver/pkg/klepsydrix_solver_wasm.js';
 
 const ready = init();
@@ -28,6 +30,16 @@ self.onmessage = async (event) => {
   cancelRequested = false;
   const solveChunk = domain === 'course_placement' ? solve_course_placement_chunk : solve_classroom_assignment_chunk;
   const fromRaw = domain === 'course_placement' ? course_placement_schedule_from_raw : classroom_assignment_schedule_from_raw;
+  // Chiffres du suivi d'un calcul (architecture.md § 26.N) : la fonction Rust du serveur, mesurée
+  // sur l'état de départ puis après chaque paquet. Une mesure en échec n'arrête pas le calcul.
+  const progressMetrics = domain === 'course_placement' ? course_placement_progress_metrics : classroom_assignment_progress_metrics;
+  const measure = (schedule) => {
+    try {
+      return JSON.parse(progressMetrics(schedule));
+    } catch (error) {
+      return null;
+    }
+  };
 
   const initial = JSON.parse(json);
   // `spent_limit_seconds` : le budget TOTAL déjà posé par le serveur (GET /api/solver/{kind}/
@@ -73,6 +85,7 @@ self.onmessage = async (event) => {
     // `json` est encore la forme "brute" envoyée par le serveur — UNE conversion ici, avant la
     // boucle, jamais répétée à chaque paquet (voir course_placement_schedule_from_raw, lib.rs).
     let current = fromRaw(json);
+    self.postMessage({ type: 'metrics', metrics: measure(current) });
     let elapsed = 0;
     let lastScore = null;
     let bestScore = null;
@@ -85,10 +98,6 @@ self.onmessage = async (event) => {
 
       const parsed = JSON.parse(current);
       lastScore = parsed.score;
-      self.postMessage({ type: 'progress', elapsed, totalSeconds, score: lastScore, cancelled: cancelRequested });
-
-      if (bestScoreFeasible && lastScore && lastScore.hard >= 0) break;
-
       if (lastScore) {
         if (bestScore === null || isBetter(lastScore, bestScore)) {
           bestScore = lastScore;
@@ -96,8 +105,14 @@ self.onmessage = async (event) => {
         } else {
           secondsSinceImprovement += thisChunk;
         }
-        if (unimprovedLimit != null && secondsSinceImprovement >= unimprovedLimit) break;
       }
+      self.postMessage({
+        type: 'progress', elapsed, totalSeconds, score: lastScore, cancelled: cancelRequested,
+        metrics: measure(current), sinceImprovement: secondsSinceImprovement,
+      });
+
+      if (bestScoreFeasible && lastScore && lastScore.hard >= 0) break;
+      if (lastScore && unimprovedLimit != null && secondsSinceImprovement >= unimprovedLimit) break;
 
       // Sans ce point de cession explicite, solveChunk(...) étant synchrone, toute la boucle
       // s'exécute d'une seule traite sans jamais rendre la main à la boucle d'événements du

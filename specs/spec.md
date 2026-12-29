@@ -69,6 +69,7 @@ En tant que planificateur, lorsque je sélectionne un ou plusieurs cours sur ma 
 4. **Given** la Fiche T affichée, **When** l'utilisateur clique-glisse l'en-tête de la popin, **Then** la popin se détache du cours, suit le mouvement de la souris et se repositionne à l'endroit désigné, sans interférer avec la grille d'emploi du temps sous-jacente ; elle se raccroche au prochain cours sélectionné.
 4bis. **Given** un cours sélectionné sur la grille, **When** la Fiche T s'ouvre, **Then** elle est accrochée à la carte du cours (flèche vers le cours), suit le cours au défilement et après un déplacement, et se masque pendant un glisser-déposer. Matière, enseignants, classes et salles ont toujours leur ligne ; groupes, parties de classe, personnels et matériels n'ont une ligne que s'ils sont renseignés, sinon un lien « Ajouter : … » les fait apparaître. L'en-tête porte la matière, la durée, l'alternance et les actions verrouiller, retirer de la grille et fermer.
 5. **Given** la Fiche T affichée avec une sélection de cours, **When** l'utilisateur navigue vers un autre écran de l'application, clique en dehors d'un cours ou appuie sur Échap, **Then** la sélection est vidée et la Fiche T disparaît.
+6. **Given** la Fiche T affichée, **When** l'utilisateur regarde son pied, **Then** il y trouve, selon ses droits sur les cours : **« Ouvrir la fiche »** (un seul cours) — la fiche complète du cours s'ouvre en fenêtre par-dessus la grille, filtres conservés, et la Fiche T se ferme ; avec <kbd>Ctrl</kbd>+clic ou un clic du milieu, la liste des cours s'ouvre dans un nouvel onglet sur ce cours ; **« Dupliquer »** (droit de création, modèle duplicable) — la copie, sans créneau ni verrou, arrive dans le volet des cours à placer, sélectionnée, pour que l'aide au placement montre aussitôt où la poser ; la **corbeille** (droit de suppression) — même parcours de confirmation que dans les listes (impact annoncé, puis confirmation) ; **« Placer les N »** (plusieurs cours, si le module de calcul est actif) — l'assistant de placement automatique s'ouvre sur la sélection (« Placer une sélection de cours »). L'en-tête, déjà plein, garde verrouiller, retirer de la grille et fermer.
 
 ---
 
@@ -247,7 +248,10 @@ Une liste d'anomalies. Chaque ligne donne un libellé, un nombre, sa gravité et
 clic, **la liste filtrée exactement sur les éléments comptés** : le nombre affiché et le nombre de lignes
 de la liste ouverte sont toujours égaux. Quand un écran permet de corriger directement (assistant de
 ventilation, de génération…), la ligne propose cette action en plus du lien. Une anomalie à zéro n'est
-pas affichée ; sans aucune anomalie, le bloc affiche « Rien à traiter ».
+pas affichée ; sans aucune anomalie, le bloc affiche « Rien à traiter ». Pendant le chargement, une
+anomalie encore en calcul occupe déjà sa place, avec « … » à la place du nombre et sans lien, et les
+anomalies à zéro restent affichées, grisées, jusqu'à la fin des calculs : les lignes ne bougent pas
+sous le pointeur.
 
 **Gravités**, dans l'ordre de tri :
 - **bloquant** : empêche le calcul automatique ou l'export, ou rend l'emploi du temps invalide ;
@@ -283,8 +287,8 @@ livrer ensuite, dans l'ordre que l'usage dictera.
 | Placement | Services de demi-pension non conformes à la grille horaire (le calcul refuse de démarrer) | `timetable_base` | bloquant | |
 | Placement | Cours non placés (hors cours composés parents) | `timetable_base` | à corriger | ✔ |
 | Placement | Cours placés en violation d'une règle stricte (indisponibilité ajoutée après coup, cours verrouillé en conflit, salle trop petite ou inadaptée…) | `timetable_solver` | bloquant | ✔ |
-| Placement | Élèves ou enseignants sans pause déjeuner un jour donné | `timetable_solver` | bloquant | |
-| Placement | Capacité d'un service de demi-pension dépassée un jour donné | `timetable_solver` | à corriger | |
+| Placement | Cours qui privent une classe (ou un groupe d'élèves) ou un enseignant de pause déjeuner, un jour donné : les cours placés dont le retrait améliorerait la règle « Demi-pension : aucun service libre » | `timetable_solver` | bloquant | ✔ |
+| Placement | Élèves sans place au réfectoire un jour donné (capacité d'un service dépassée), d'après la répartition au réfectoire | `timetable_solver` | à corriger | ✔ |
 | Placement | Projets d'accompagnement dont des cours n'ont aucun accompagnant (§ « Élèves détachés et aménagements d'emploi du temps ») | `timetable_base` | à vérifier | |
 | Salles | Cours placés en attente de salle (exigence portant encore sur un groupe de salles) | `timetable_base` | à corriger | ✔ |
 | Salles | Cours dans une salle trop petite pour leur effectif | `timetable_solver` | à corriger | (dans les règles strictes) |
@@ -494,7 +498,8 @@ Conception et choix : [archive/reflexion_integration_llm.md](archive/reflexion_i
 
 ### Langue de l'interface
 
-Chaque utilisateur choisit sa langue (français ou anglais) depuis le menu de son compte ; sans choix,
+Chaque utilisateur choisit sa langue (français ou anglais) depuis le menu de son compte (sous-menu
+« Langue ») ; sans choix,
 c'est la langue de l'instance (français par défaut), et avant la connexion celle du navigateur. Deux
 personnes connectées en même temps à la même base peuvent donc travailler l'une en français, l'autre
 en anglais : menus, écrans, libellés des champs, messages d'erreur, et **rapports imprimés** (dans la
@@ -517,6 +522,64 @@ d'imprimer. L'en-tête répété (« Édité le… — Page… ») suit la langu
 les documents, ou pour un document qui ne s'adresse pas à une personne (emploi du temps d'une salle,
 d'une classe, liste des cours), c'est la langue de celui qui imprime. Aujourd'hui, les emplois du temps
 d'un enseignant et d'un personnel suivent cette règle.
+
+### Barre du haut, aide et choix de la base
+
+> *Spécifié et implémenté le 2026-12-27.* Proposition et maquettes :
+> [archive/proposition_barre_du_haut.md](archive/proposition_barre_du_haut.md) ; mécanismes :
+> [architecture.md § 15.AP et § 16.H](architecture.md) ; guides : `user_doc/chef_etablissement_doc.md`
+> (§ 3) et `user_doc/superadmin_doc.md`.
+
+**Où l'on travaille, en tête du menu.** Le premier élément du menu latéral est le **sélecteur de
+base** : l'établissement (plusieurs noms pour une cité scolaire), l'année scolaire (« 2026-2027 ») et
+le **nom de la base** (« Emploi du temps », « Essai demi-groupes »). Une pastille aux initiales de
+l'établissement le représente quand le menu est replié ; sur téléphone, il est en tête du tiroir. Un
+clic ouvre la liste des bases où l'utilisateur a un compte, regroupées par établissement (avec le
+code UAI), années les plus récentes d'abord, la base ouverte cochée ; au-delà de 7 bases, un champ
+de recherche (établissement, code UAI, année, nom). « Toutes mes bases… » ouvre la page de choix de
+base, qui affiche les mêmes libellés.
+
+- **Changer de base** recharge l'application sur le même écran, sans la fiche qui était ouverte (les
+  enregistrements diffèrent d'une base à l'autre). Une saisie non enregistrée déclenche d'abord la
+  question habituelle (Enregistrer, Abandonner, Rester). La conversation de l'assistant est propre à
+  chaque base.
+- **Compte local** (identifiant et mot de passe propres à une base) : son mot de passe ne vaut que
+  pour la base où il a été créé ; le sélecteur n'affiche qu'elle, avec ce message : « Votre mot de
+  passe ne vaut que pour cette base. Pour en ouvrir une autre, déconnectez-vous et connectez-vous
+  avec le compte de cette base. » Une même adresse ne prouve pas qu'il s'agit de la même personne
+  d'une base à l'autre (l'administrateur d'une base écrit lui-même l'adresse des comptes locaux).
+  Les comptes ENT ou OpenID voient toutes leurs bases.
+- **Nom de la base** : saisi par celui qui crée la base (console d'administration, aujourd'hui le
+  super-administrateur), à la création ou à la duplication, et modifiable au même endroit
+  (« Renommer ») ; affiché en lecture seule dans « Paramètres système ». Sans nom, le sélecteur
+  affiche le nom technique.
+- **Plusieurs onglets** : chaque onglet garde la base qu'il a ouverte. Si un autre onglet ouvre une
+  autre base, cet onglet affiche un bandeau (« Cet onglet affiche … ; un autre onglet a ouvert une
+  autre base. Les enregistrements sont bloqués ici. ») et refuse tout enregistrement jusqu'à ce que
+  l'utilisateur clique sur « Revenir à cette base » ; il continue d'afficher les données de sa base.
+
+**La barre du haut** ne garde que trois éléments, de gauche à droite : ceux des modules (l'Assistant
+IA), le menu **Aide** et le menu du **compte** (pastille aux initiales). Sous 1 024 px de large,
+icônes seules ; sur téléphone, trois boutons, et le titre de l'écran garde sa place.
+
+**Aide et forum.** Le menu « Aide » propose :
+
+- **Aide sur « *écran* »** : la section du guide du chef d'établissement qui traite l'écran affiché
+  (ou, à défaut, sa rubrique) ; absente si aucune ne s'applique ;
+- **Guide de l'utilisateur** ; sur téléphone, le guide **Sur tablette et téléphone** en plus ;
+- **Forum d'entraide** (poser une question, proposer une idée) et **Nouveautés** du site ;
+- en pied, la **version** de Skolastix et la base ouverte, avec un bouton **Copier** qui place ces
+  informations (et le navigateur utilisé) dans le presse-papiers, à coller dans un message du forum.
+
+Les liens s'ouvrent dans un nouvel onglet. Les adresses sont celles du projet (site skolastix.app,
+forum), sans réglage par instance ; le guide ouvert est celui de la version installée (`latest` tant
+qu'aucune version n'est publiée).
+
+**Le menu du compte** : nom et adresse ; **Apparence** (Clair, Sombre, Contrasté), mémorisée sur
+l'appareil ; **Langue**, en sous-menu (chaque langue écrite dans sa propre langue, puis dans celle de
+l'interface : « Deutsch — Allemand »), qui s'ouvre à côté du menu sur ordinateur et à sa place sur
+téléphone ; Notifications, Installer l'application, Changer mon mot de passe (mêmes conditions
+qu'avant) ; **Console d'administration** (administrateurs seulement) ; Se déconnecter.
 
 ### Tablette et téléphone
 
@@ -550,8 +613,8 @@ sert à un ordinateur très zoomé) :
 
 - **Menu** en tiroir, ouvert par le bouton ☰ de la barre du haut, refermé par le fond, Échap ou le
   choix d'un écran. Sur tablette, le menu reste à gauche, replié en icônes.
-- **Barre du haut** : icônes seules ; le nom de l'utilisateur n'est plus écrit (le bouton de son
-  menu garde son chevron).
+- **Barre du haut** : trois boutons (assistant, aide, compte) ; la base se choisit en tête du
+  tiroir du menu (voir « Barre du haut, aide et choix de la base »).
 - **Liste et fiche** : une seule à la fois. La liste occupe l'écran (le tableau défile
   horizontalement s'il a beaucoup de colonnes) ; ouvrir ou créer un enregistrement, ou choisir une
   ligne d'une liste maître, affiche la fiche ou la liste détail, avec un bouton « Retour à la
@@ -564,7 +627,7 @@ sert à un ordinateur très zoomé) :
   semaine entière sur tablette. La fiche T s'ouvre accrochée au cours, à la largeur de l'écran. Sur
   téléphone, les filtres (établissement, enseignants, personnels, classes, salles) sont rangés dans un
   **tiroir** en bas de l'écran, ouvert par un bouton qui rappelle la sélection (« 6A ») ; les
-  **réglages de la grille** s'ouvrent aussi en tiroir ; le volet **« Cours à planifier »** se replie
+  **réglages de la grille** s'ouvrent aussi en tiroir ; le volet **« Cours à placer »** se replie
   en languette (« 1 à placer ») qui l'ouvre en tiroir et le referme ; pendant le glisser d'un cours
   depuis ce tiroir, il s'efface pour libérer la grille, et revient au lâcher.
 
@@ -832,7 +895,7 @@ par exemple `StudentCourseAdjustment`, dans le module `timetable_base`) porte :
 | Mode | **détaché** ou **non suivi** |
 | Dispositif | facultatif : un projet d'accompagnement (`StudentAccompanimentProject`) **de cet élève**, dont le type porte un emploi du temps aménagé |
 | Date de début, date de fin | avec un dispositif : vides par défaut, la ligne suit alors les dates du projet (ci-dessous) ; elle peut aussi avoir les siennes. Sans dispositif : date de début obligatoire, date de fin facultative |
-| Commentaire | facultatif |
+| Commentaire | facultatif, texte mis en forme (FR-024 ; texte court de 255 caractères jusqu'à `timetable_base` 1.10.0, texte long sans mise en forme jusqu'à 1.11.0) |
 
 Le dispositif reste facultatif : un élève ULIS a toujours aussi un PPS, et rattacher ses lignes à
 l'un ou à l'autre ne change rien à son emploi du temps ; et le PPS arrive parfois tard, alors que
@@ -934,8 +997,11 @@ après chaque calcul ; une contrainte du solveur sur la matière à remplacer.
 
 #### Écrans
 
-- **Emploi du temps › Aménagements**, après les entrées du placement : toutes les lignes (élève, cours,
-  mode, dispositif, dates effectives, état *en cours / à venir / passé*). L'entrée rejoindra la
+- **Ressources › Aménagements**, juste après **Projets d'accompagnement** (2026-12-28 ; l'entrée
+  était sous Emploi du temps, loin des projets qui la justifient) : toutes les lignes (élève, cours,
+  mode, dispositif, dates effectives, état *en cours / à venir / passé*). La fiche range ses champs en
+  deux groupes, « Aménagement » (élève, cours, mode, dispositif) et « Période » (dates ; les dates
+  effectives n'apparaissent que si la ligne suit celles de son projet). L'entrée rejoindra la
   rubrique de gestion quotidienne quand elle existera, avec les dispenses et les absences.
 - **Fiche de l'élève**, onglet « Emploi du temps aménagé » : ses lignes (dispositif en colonne),
   modifiables ; le cours se choisit comme tout enregistrement lié (« Rechercher plus… » ouvre la
@@ -977,7 +1043,20 @@ n'a pas commencé) :
   pas ([architecture.md § 10.C](architecture.md)), donc toute plage commune et tout reste aussi ;
 - un cours non suivi n'est pas imprimé ; un cours où l'élève est détaché l'est comme les autres.
 
-Le visualiseur n'a pas de filtre « Élève » : il reste dans « Plus tard ».
+**Filtre « Élèves » du visualiseur.** La barre du visualiseur a un sélecteur **« Élèves »**, à côté
+des enseignants, personnels, classes et salles, quand la base compte des élèves et que l'utilisateur
+a le droit de les lire. La liste est rangée par classe ; la recherche trouve un nom ou une classe
+(« 6A »). Pour chaque élève choisi, la grille montre **son emploi du temps effectif, avec les règles
+de l'impression ci-dessus, à la même date** : morceaux réellement suivis, mention « partiel », cours
+où il est détaché comme les autres, cours non suivis absents. Un bandeau sous la barre rappelle
+l'élève, sa classe et ses groupes, la date, et que **déplacer un cours le déplace pour tous les
+élèves qui le suivent** : un élève n'est pas une ressource du placement. Glisser un morceau déplace
+le cours entier ; un morceau n'a pas de poignées de durée. En vue assemblée, un morceau s'efface
+devant le cours entier quand une autre ressource choisie l'affiche déjà ; la mise en page « une
+grille par ressource » compare plusieurs élèves (◀ ▶ passent à l'élève voisin, dans sa classe
+d'abord). Le ciblage automatique ne choisit jamais d'élève : il retire ceux qui sont choisis, et
+choisir un élève à la main le coupe, comme toute ressource. La grille se recalcule après chaque
+changement d'un cours.
 
 #### Accompagnants (AESH)
 
@@ -1152,10 +1231,17 @@ Concernant le composant `GenericForm`, il doit offrir les fonctionnalités suiva
 
 - **FR-017**: **Confidentialité de toute lecture** : Un utilisateur ne voit jamais, par quelque écran, rapport, export ou assistant que ce soit, un enregistrement que ses droits ne lui permettent pas de lire. Seules exceptions : le nom d'un objet lié, et les champs liés (`related_field`) que l'auteur d'un modèle a choisi d'y exposer. Désigner un objet lié illisible (en suivant une relation many2one) est refusé, plutôt que présenté comme une valeur vide. Les contrôles d'intégrité et les cascades, eux, voient toutes les données : un doublon ou un chevauchement avec une ligne que l'utilisateur ne voit pas est refusé quand même. Mécanisme : architecture.md § 18.M.
 - **FR-018**: **Barres d'actions compactes** : La barre d'actions d'une liste (sélection, « Regrouper par », « Filtrer », bascule arbre/liste, menu « Actions ») et l'en-tête d'une fiche restent entièrement utilisables quelle que soit la largeur du panneau : dès que leur contenu ne tient plus, chaque bouton n'affiche plus que son icône (et ses compteurs), son libellé restant en infobulle ; le badge de sélection se réduit à « ✓ N ». Le sélecteur de colonnes prend la hauteur de toutes ses lignes ; un ascenseur n'apparaît que si la fenêtre est trop basse pour les afficher. Mécanisme : architecture.md § 15.AG, § 15.K.
-- **FR-019**: **En-tête d'actions de la fiche** : Une fiche (formulaire d'un enregistrement, dans un panneau ou une popin) n'a plus de barre de boutons en bas : son en-tête porte, à gauche, le nom de l'enregistrement affiché (« Ajouter un élément » en création, « Modification groupée » en édition groupée) et, à droite, un menu **Actions** (actions métier de l'enregistrement, puis ses impressions sous l'intitulé « Imprimer », et **Supprimer** en dernière entrée, à part et en rouge — une action destructrice ne doit pas se trouver, en icône, à côté d'Enregistrer), puis deux boutons en icône seule aux couleurs habituelles : **Annuler** (croix) et **Enregistrer** (coche). Dans un panneau, Annuler et Enregistrer n'apparaissent que s'il y a une saisie en cours (ou en création) ; dans une popin, ils restent visibles. **Ctrl+S** enregistre la fiche. Annuler revient aux valeurs enregistrées. Les assistants gardent leur pied de page (« Précédent », bouton de l'étape). Mécanisme : architecture.md § 15.AH.
+- **FR-019**: **En-tête d'actions de la fiche** : Une fiche (formulaire d'un enregistrement, dans un panneau ou une popin) n'a plus de barre de boutons en bas : son en-tête porte, à gauche, le nom de l'enregistrement affiché (« Ajouter un élément » en création, « Modification groupée » en édition groupée) et, à droite, un menu **Actions** (actions métier de l'enregistrement, puis ses impressions sous l'intitulé « Imprimer », **Dupliquer** (FR-023), et **Supprimer** en dernière entrée, à part et en rouge — une action destructrice ne doit pas se trouver, en icône, à côté d'Enregistrer), puis deux boutons en icône seule aux couleurs habituelles : **Annuler** (croix) et **Enregistrer** (coche). Dans un panneau, Annuler et Enregistrer n'apparaissent que s'il y a une saisie en cours (ou en création) ; dans une popin, ils restent visibles. **Ctrl+S** enregistre la fiche. Annuler revient aux valeurs enregistrées. Les assistants gardent leur pied de page (« Précédent », bouton de l'étape). Mécanisme : architecture.md § 15.AH.
 - **FR-020**: **Saisie non enregistrée** : Quitter une fiche modifiée mais non enregistrée — même si la modification a été faite sur un autre onglet de la fiche que celui affiché — se confirme toujours. Changer de page dans l'application, sélectionner une autre ligne, créer un nouvel élément, revenir en arrière avec le navigateur ou suivre un lien de l'assistant ouvre la boîte **« Modifications non enregistrées »** : **Enregistrer** (la validation habituelle s'applique : si elle échoue — champ obligatoire vide, refus du serveur —, on reste sur la fiche, l'onglet en défaut affiché avec le message d'erreur), **Abandonner les modifications** ou **Rester sur la page** (la sélection de la liste revient à la fiche en cours). Rafraîchir la page, fermer l'onglet ou saisir une autre adresse déclenche l'avertissement du navigateur, dont le texte et les deux choix (partir, rester) sont imposés par le navigateur : aucun enregistrement n'y est possible. Il n'y a pas d'enregistrement automatique : une saisie n'est jamais enregistrée sans un geste de l'utilisateur. Mécanisme : architecture.md § 15.AI.
 - **FR-021**: **Supprimer une sélection** : Dès qu'au moins une ligne est sélectionnée dans la liste principale d'un écran, le menu « Actions » de sa barre propose en dernière entrée **Supprimer les N lignes sélectionnées** (en rouge, à part des autres entrées) ; en édition groupée, le menu « Actions » de la fiche propose en dernière entrée **Supprimer les N éléments**. Une confirmation précède toujours la suppression (« Voulez-vous vraiment supprimer ces N éléments ? ») ; si un module annonce un impact (ex. : séances dépositionnées), il est cumulé sur tous les éléments, une séance touchée par plusieurs d'entre eux n'étant comptée qu'une fois. La suppression est **tout ou rien** : si un seul des éléments ne peut pas être supprimé (droits, élément disparu, contrainte d'intégrité), aucun ne l'est et le motif est affiché. Absent quand la suppression est interdite (droits en lecture seule, `listConfig.disableDelete`, `formConfig.deletable: false`). Mécanisme : architecture.md § 15.AJ.
-- **FR-022**: **Menu « Actions » de la liste** : Les actions de la barre d'une liste sont regroupées dans un seul menu **Actions** (engrenage, à droite), sur le modèle de celui de la fiche (FR-019) ; à gauche ne restent que les outils d'affichage (sélection, « Regrouper par », « Filtrer », vue arbre/liste). Dans l'ordre : les **actions groupées** du métier sur les lignes sélectionnées (seulement s'il y a une sélection, et si l'action s'applique à cette sélection) ; les impressions sous l'intitulé **Imprimer** ; les exports et l'import sous l'intitulé **Importer / Exporter** (« Exporter » ou « Importer » selon les droits) ; enfin **Supprimer les N lignes sélectionnées** (FR-021), à part et en rouge. Impression et export portent sur la sélection, sinon sur toute la liste affichée ; l'intitulé de section indique le nombre de lignes sélectionnées (« Imprimer (2) »). Le menu est absent s'il n'a aucune entrée. Mécanisme : architecture.md § 15.AK.
+- **FR-022**: **Menu « Actions » de la liste** : Les actions de la barre d'une liste sont regroupées dans un seul menu **Actions** (engrenage, à droite), sur le modèle de celui de la fiche (FR-019) ; à gauche ne restent que les outils d'affichage (sélection, « Regrouper par », « Filtrer », vue arbre/liste). Dans l'ordre : les **actions groupées** du métier sur les lignes sélectionnées (seulement s'il y a une sélection, et si l'action s'applique à cette sélection) ; les impressions sous l'intitulé **Imprimer** ; les exports et l'import sous l'intitulé **Importer / Exporter** (« Exporter » ou « Importer » selon les droits) ; **Dupliquer les N lignes sélectionnées** (FR-023) ; enfin **Supprimer les N lignes sélectionnées** (FR-021), à part et en rouge. Impression et export portent sur la sélection, sinon sur toute la liste affichée ; l'intitulé de section indique le nombre de lignes sélectionnées (« Imprimer (2) »). Le menu est absent s'il n'a aucune entrée. Mécanisme : architecture.md § 15.AK.
+- **FR-023**: **Dupliquer des enregistrements** (comme le « Dupliquer » d'Odoo) : le menu « Actions » d'une fiche propose **Dupliquer** (en édition groupée : **Dupliquer les N éléments**), et celui de la barre d'une liste **Dupliquer la ligne sélectionnée** / **Dupliquer les N lignes sélectionnées** dès qu'une ligne est sélectionnée. Chaque élément est recopié en un nouvel enregistrement, aussitôt créé ; les copies sont ensuite sélectionnées (une seule copie s'ouvre dans la fiche, plusieurs passent en édition groupée). Si la fiche porte une saisie non enregistrée, la boîte « Modifications non enregistrées » (FR-020) est proposée d'abord : on duplique toujours ce qui est enregistré. La duplication est **tout ou rien** : si une seule copie est refusée (droits, règle métier, unicité), aucune n'est créée et le motif est affiché.
+  - **Ce qui est recopié** : par défaut, toutes les valeurs saisies et les liens vers d'autres enregistrements (many2one, many2many) ; **jamais** l'identifiant, l'identifiant externe, les champs d'audit (créé par, modifié par, dates), les champs calculés, les champs liés (`related_field`) ni les champs privés. Les **lignes possédées** (one2many : lignes de discipline d'un enseignant, besoins en salle d'un cours…) ne sont recopiées que si le modèle le déclare : elles sont alors recréées pour la copie, récursivement.
+  - **Champs uniques** : un code ou un nom qui doit rester unique reçoit le suffixe « (copie) », puis « (copie 2) », « (copie 3) »… (raccourci si la longueur du champ l'exige ; sur un champ court, « -2 », « -3 »…). Un code national obligatoire (code MEF10, code de nomenclature d'une matière) reçoit aussi ce suffixe : il est à corriger sur la copie. Un identifiant personnel (INE, ELENOET, SIECLE, identifiant EPP) ou un compte utilisateur n'est jamais recopié, pas plus que la date de naissance et la photo d'un enseignant, ni la photo d'un élève ou d'un personnel (la copie est une autre personne), ni la conformité STS-web d'une valeur de référence (une copie n'est jamais une valeur de la nomenclature officielle).
+  - **Emploi du temps** : un cours dupliqué n'est **jamais placé** (ni créneau, ni épinglage) : une copie ne peut pas créer de chevauchement.
+  - **Modèles non duplicables** : comptes, groupes et droits d'accès, paramètres système, établissement, réglages par jour de la grille, créneaux, calendrier des semaines, préférences et contraintes de ressource, services générés (services MEF, services, répartitions), et les lignes dont une règle d'unicité porte sur le couple lui-même (ex. : pondération enseignant/cours, rattachement d'un élève à une partie de classe ou à un responsable, vœu de spécialité, seuil de spécialité). L'action n'y est pas proposée, et le serveur la refuse ; ces lignes restent recopiées avec leur parent quand celui-ci le déclare (ex. : les rattachements d'un élève dupliqué).
+  - **Absent** aussi quand l'utilisateur n'a pas le droit de **création** sur la ressource, ou quand l'écran l'exclut (`listConfig.disableDuplicate`, `formConfig.duplicable: false`). Mécanisme : architecture.md § 15.AM.
+- **FR-024**: **Texte mis en forme** (commentaires et notes de suivi) : un champ déclaré « texte mis en forme » se saisit dans la fiche avec une **barre fixe** au-dessus de la zone, et un petit jeu de formats : gras, italique, souligné, liste à puces, liste numérotée, lien (adresses `https`, `http`, `mailto` seulement, ouvertes dans un nouvel onglet), « effacer la mise en forme » ; raccourcis Ctrl+B, Ctrl+I, Ctrl+U, Ctrl+K, et « - » ou « 1. » puis espace pour commencer une liste. Rien d'autre n'est gardé, à la saisie comme au collage (ni police, ni taille, ni couleur, ni image, ni tableau). La forme ne se voit que dans la fiche : une cellule de liste, l'export et l'assistant IA prennent le **texte brut** (« - » ou « 1. » devant un élément de liste, l'adresse d'un lien entre parenthèses) ; un tel champ ne se modifie pas dans la liste. Le serveur nettoie la valeur à **chaque** enregistrement, quelle qu'en soit l'origine ; un texte sans balise (import, ancienne valeur) devient des paragraphes. L'export « compatible import » garde la valeur stockée. Champs concernés (première vague) : commentaire d'un aménagement, mémo d'un cours, notes d'un projet d'accompagnement. Décisions : specs/archive/proposition_texte_mis_en_forme.md ; mécanisme : architecture.md, « Texte mis en forme ».
 
 ### Business Rules & Solver Logic
 
@@ -1192,6 +1278,7 @@ deux niveaux (hard, soft).
 > **Mécanisme d'Incompatibilité Transitive (Classes, Parties et Groupes) :**
 > Si les ressources simples (enseignant, salle) sont naturellement exclusives, les entités d'élèves nécessitent une évaluation spécifique en raison de leurs imbrications. La `ClassPart` (ou `Division` si non subdivisée) agit comme la ressource atomique standard, mais son exclusivité s'étend via :
 > - **Lien d'Incompatibilité (`ClassPartLink`)** : Deux parties de classe distinctes ne peuvent avoir cours en même temps si elles partagent un lien d'incompatibilité (indiquant des élèves en commun) ou si elles appartiennent à la même division sans être issues de partitions orthogonales.
+> - **Partie de classe partagée** : Deux cours qui contiennent une même `ClassPart` — un cours de classe entière contient toutes les parties de sa classe — ne peuvent pas se chevaucher (règle « Conflit de partie de classe », 2026-12-28). Sans elle, un cours de classe entière et un cours de groupe d'une classe n'ayant qu'une partition (ses seules langues, par exemple), ou deux cours d'un même groupe, n'étaient vus en conflit par aucune règle. Une paire qui partage déjà une classe directe relève du conflit de classe et n'est pas comptée deux fois.
 > - **Transitivité sur les Groupes** : Un `Group` n'étant qu'un conteneur abstrait agrégeant plusieurs `ClassParts`, le solveur interdit automatiquement le placement simultané de deux groupes si au moins une `ClassPart` du premier groupe est en conflit avec une `ClassPart` du second. Il n'y a donc aucun "lien de groupe" en base de données : tout se déduit par transitivité.
 
 **BR-002: Politique d'Arbitrage des Vœux (Préférences Temporelles des Ressources)**
@@ -1206,7 +1293,7 @@ deux niveaux (hard, soft).
 
 **BR-003: Respect des Limites de Travail et Logistiques (ResourceConstraints)**
 > **Nature : Majoritairement 🔴 Hard Rule (Stricte)**
-> Les contraintes structurelles définies par ressource (ex: Max heures par jour, limitation du nombre de demi-journées, temps de trajet inter-sites) garantissent la viabilité légale, logistique et physiologique de l'emploi du temps. 
+> Les contraintes structurelles définies par ressource (ex: Max heures par jour, limitation du nombre de demi-journées, temps de trajet inter-sites — voir **BR-007**) garantissent la viabilité légale, logistique et physiologique de l'emploi du temps. 
 > Ces plafonds sont des règles absolues que le solveur doit respecter intégralement sous peine d'échec de la validation.
 > *Note d'optimisation : Seuls certains paramètres qualitatifs liés au confort agissent comme des règles souples (🟢 Soft, niveau medium du score). C'est le cas des **trous** (`max_gap_hours_per_week`, enseignants et classes) : le trou d'une journée est le temps libre entre le premier et le dernier cours de la ressource (jamais les bords de journée), sommé sur la semaine, et calculé séparément pour la semaine A et la semaine B (la pire des deux est retenue). Chaque minute de trou est pénalisée, même sous le seuil ; la part qui dépasse `max_gap_hours_per_week` l'est dix fois plus.*
 > *Demi-pension (BR-006) : pour une ressource soumise à la demi-pension et non dispensée, le trou d'une journée est diminué du temps du repas. Parmi les services qui la concernent ce jour-là, on retient ceux pendant lesquels elle est entièrement libre et qui se situent entre son premier et son dernier cours ; la durée du plus long est déduite du trou. Seul le temps libre au-delà reste un trou : avec des services d'une heure, une coupure de 12h30 à 13h30 ne compte pas, une coupure de 11h30 à 13h30 compte pour une heure.*
@@ -1230,7 +1317,7 @@ deux niveaux (hard, soft).
 > La règle nommée est celle dont l'impact s'est le plus dégradé, avec un libellé en français quand il existe. Retirer un cours de la grille dégrade le score hard (un cours non placé coûte 1 point), mais n'enfreint aucune règle : l'alerte reste alors générique (« Le planning a été dégradé »).
 
 **BR-006: Demi-pension**
-> **Nature : 🔴 Hard Rule (Stricte), active dès qu'au moins un service de demi-pension est paramétré** — *spécifiée le 2026-12-18, revue le 2026-12-24, pas encore implémentée.*
+> **Nature : 🔴 Hard Rule (Stricte), active dès qu'au moins un service de demi-pension est paramétré** — *spécifiée le 2026-12-18, revue le 2026-12-24 ; implémentée le 2026-12-24 dans les deux moteurs : règle 1 (« Division half board », « Teacher half board ») et règle 2 (« Half board capacity ») ; équilibrage des services (« Half board balance », préférence souple) et paramètres système le 2026-12-24.*
 >
 > **Besoin** : chaque élève et chaque enseignant doit pouvoir déjeuner. L'établissement sert ses repas en un ou plusieurs **services** à heures fixes (par exemple un 1er service de 11h30 à 12h30 et un 2e de 12h30 à 13h30), et chacun doit être libre pendant l'un d'eux. Le logiciel choisit lequel, en optimisant les emplois du temps, ce qui permet de faire déjeuner les classes à des heures différentes. Le réfectoire a une capacité : un service ne peut pas accueillir plus d'élèves qu'il n'a de places. Quand tout l'établissement déjeune à heure fixe selon un planning établi, la demi-pension n'a pas besoin d'être paramétrée : un créneau rouge dans la grille des vœux (BR-002) suffit.
 >
@@ -1245,7 +1332,7 @@ deux niveaux (hard, soft).
 > **Paramétrage** :
 > - les **services de demi-pension** (`HalfBoardService`, §0ter) : horaires, jours, publics concernés (classes, enseignants ou les deux) et capacité en élèves. Un jour sans aucun service (par exemple le mercredi) n'est pas soumis à la règle ;
 > - par ressource, la case `half_board_exempt` d'une contrainte enseignant ou classe (`ResourceConstraint`, §15.A et §15.C) **dispense** la ressource : un enseignant qui ne travaille que le matin, une classe d'externes ;
-> - le **mode d'évaluation des classes** de chaque établissement (`School.half_board_evaluation_mode`, §0ter) : « Automatique » par défaut, ou forcé à « Par classe » ou « Par élèves » (ci-dessous).
+> - deux **paramètres système** communs à toute la base (§0ter) : le **mode d'évaluation des classes** (`HALF_BOARD_EVALUATION_MODE`), « Automatique » par défaut, ou forcé à « Par classe » ou « Par élèves » (ci-dessous), et l'**équilibrage des services** (`HALF_BOARD_BALANCE`), activé par défaut (ci-dessous, « Équilibrage des services »).
 >
 > **Deux modes d'évaluation des classes.** Les enseignants sont toujours évalués un par un. Pour les classes, la précision dépend de l'avancement de la rentrée : tant que les élèves ne sont pas répartis dans les classes et les groupes, le logiciel ne peut pas savoir qui suit quel cours. Il y a donc deux modes :
 >
@@ -1258,12 +1345,12 @@ deux niveaux (hard, soft).
 >
 > Le mode « par classe » est **prudent** : il garantit que tout le monde peut déjeuner, mais il est plus contraignant que la réalité. Une classe dédoublée au midi (G1 en cours de 11h30 à 12h30, G2 de 12h30 à 13h30) est en défaut, alors que chaque élève a un service libre ; et une classe compte pour tout son effectif, externes compris. Le mode « par élèves » lève ces deux excès, à condition que la répartition soit à jour.
 >
-> **Choix du mode : un réglage visible.** Le mode se règle pour chaque établissement dans **Paramètres > Demi-pension > Évaluation des classes**, à côté des services (ou sur la fiche de l'établissement). Trois valeurs :
-> - **Automatique** (par défaut) : le mode se déduit des données, à chaque évaluation. C'est le mode « par élèves » quand l'établissement compte au moins un élève et **aucun élève sans classe** (un élève sans classe appartient à l'établissement de son MEF), le mode « par classe » sinon. Tant que la rentrée n'est pas faite (élèves pas encore importés, ou importés mais pas encore affectés à une classe), le calcul reste donc prudent ; il devient précis de lui-même une fois les classes peuplées ;
-> - **Par classe** : force le mode prudent, par exemple tant que la répartition des élèves dans les groupes n'est pas terminée ;
-> - **Par élèves** : force le mode précis.
+> **Choix du mode : un réglage visible.** Le mode est un paramètre système, un seul pour toute la base : **Paramètres > Réglages**, rubrique « Demi-pension et sites », « Mode d'évaluation des classes » (`HALF_BOARD_EVALUATION_MODE`). Ce réglage vaut aussi pour les règles de trajet entre sites (**BR-007**, « Classes : par classe ou par élèves ») : il est renommé « Mode d'évaluation des classes » (`CLASS_EVALUATION_MODE`) depuis le lot 1 de BR-007 (timetable_base 1.9.0), sans changer de valeur. Trois valeurs :
+> - **Automatique** (par défaut) : le mode se déduit des données, à chaque évaluation, **établissement par établissement**. C'est le mode « par élèves » pour un établissement qui compte au moins un élève et **aucun élève sans classe** (un élève sans classe appartient à l'établissement de son MEF), le mode « par classe » sinon. Tant que la rentrée n'est pas faite (élèves pas encore importés, ou importés mais pas encore affectés à une classe), le calcul reste donc prudent ; il devient précis de lui-même une fois les classes peuplées. Dans une cité scolaire, le collège peut ainsi être évalué par élèves pendant que le lycée, pas encore réparti, l'est encore par classe ;
+> - **Par classe** : force le mode prudent pour tous les établissements, par exemple tant que la répartition des élèves dans les groupes n'est pas terminée ;
+> - **Par élèves** : force le mode précis pour tous les établissements.
 >
-> Le mode retenu vaut **partout de la même façon** : calculs de placement et d'optimisation, score de l'emploi du temps, aide au placement (heatmap), alerte après un déplacement manuel, tableau de bord. Il n'y a pas d'état caché : aucun assistant ne modifie le réglage. Les assistants « Placement automatique » et « Optimiser l'emploi du temps » se contentent d'afficher, quand au moins un service est paramétré, le mode qui va s'appliquer et sa raison (« Demi-pension évaluée par classe : 12 élèves n'ont pas encore de classe »), avec un lien vers le réglage.
+> Le mode retenu vaut **partout de la même façon** : calculs de placement et d'optimisation, score de l'emploi du temps, aide au placement (heatmap), alerte après un déplacement manuel, tableau de bord. Il n'y a pas d'état caché : aucun assistant ne modifie le réglage. Les assistants « Placement automatique » et « Optimiser l'emploi du temps » se contentent d'afficher, quand au moins un service est paramétré, le mode qui va s'appliquer et sa raison (« Demi-pension : classes évaluées par classe pour Collège X (12 élèves n'ont pas encore de classe) »), avec l'état de l'équilibrage des services et un lien vers les paramètres système. Depuis le 28 décembre 2026, ce rappel et celui des sites distants (BR-007, transparence) forment **un seul encart, « Pris en compte par le calcul »** : les deux règles évaluent les classes avec le même mode, que l'encart ne dit qu'une fois, en regroupant les établissements de même mode et de même raison ; les avertissements (élèves sans régime, cours sans site connu) y sont mis en évidence.
 >
 > Le critère « aucun élève sans classe » repose sur la classe facultative de l'élève (§6ter, « Élève sans classe »).
 >
@@ -1286,13 +1373,21 @@ deux niveaux (hard, soft).
 > **Pénalité de la règle 1** : niveau hard, graduée. Pour un emploi du temps réel et un jour, on mesure, dans chaque service concernant la ressource, le temps occupé par ses cours, et on retient le service le moins occupé : 1000 points (le poids d'une violation, voir « Hiérarchie du score ») par pas horaire occupé, arrondi au pas supérieur. Pour une ressource et un jour, on retient la pire tranche et la pire semaine, puis on additionne : sur les jours, et, en mode « par élèves », sur les profils en défaut de la classe. Ainsi, libérer un service pour un profil améliore toujours le score, même si d'autres profils restent en défaut. Exemple au pas de 30 minutes : un service le moins occupé l'est 30 minutes = 1000 points, entièrement = 2000 points pour un service d'une heure. Libellé : « Demi-pension : aucun service libre » (noms techniques `division_half_board` et `teacher_half_board`, identiques dans les deux moteurs).
 >
 > **Règle 2 — capacité des services, comptée en élèves.** Les élèves doivent pouvoir être répartis entre les services sans dépasser la capacité de chacun (`HalfBoardService.capacity`, vide = pas de limite). Les enseignants n'occupent pas de place : la capacité ne compte que les élèves.
-> - **Unités de répartition** : ce qui va, d'un bloc, à un service. En mode « par classe », chaque classe est une unité, qui ne peut aller qu'à un service pendant lequel elle n'a aucun cours. En mode « par élèves », chaque profil est une unité, qui ne peut aller qu'à un service pendant lequel ce profil est libre (ses cours : ceux de la classe entière et ceux de ses parties).
+> - **Unités de répartition** : un groupe d'élèves qui ont le même emploi du temps, et donc les mêmes services libres ; ses élèves peuvent se répartir entre ces services. En mode « par classe », chaque classe est une unité, qui ne peut aller qu'à un service pendant lequel elle n'a aucun cours. En mode « par élèves », chaque profil est une unité, qui ne peut aller qu'à un service pendant lequel ce profil est libre (ses cours : ceux de la classe entière et ceux de ses parties).
 > - **Qui compte, et quel jour** :
 >   - en mode « par classe » : l'**effectif prévisionnel** de la classe, tous les jours, sans distinguer les régimes. C'est une estimation par excès, puisque les externes sont comptés ;
->   - en mode « par élèves » : un élève ne compte un jour donné que s'il est demi-pensionnaire **et** qu'il déjeune habituellement à la cantine ce jour-là. Son régime est `DP` ou l'un de ses régimes rattachés, comme `DI` (voir `RefRegime`) ; les externes ne comptent jamais, un élève sans régime renseigné non plus. Le jour fait partie de ses jours de demi-pension (`Student.half_board_days`, §6ter ; vide = tous les jours où un service est ouvert, le forfait « toutes journées ») : un élève au forfait 4 jours sans le mercredi ne compte pas le mercredi. L'effectif d'une unité varie donc d'un jour à l'autre. Au lancement du calcul, si au moins un service a une capacité, le logiciel signale par un avertissement non bloquant le nombre d'élèves sans régime renseigné : ils ne sont pas comptés, et une base où les régimes n'ont pas été importés rendrait la règle 2 sans effet sans que personne ne le voie.
-> - **Répartition** : pour chaque jour, chaque tranche et chaque semaine, le logiciel cherche une répartition des unités entre les services où elles sont libres qui respecte les capacités. Ce calcul est **exact** (un problème de flot maximal, petit : quelques services, quelques dizaines de classes ou quelques centaines de profils) : s'il existe une répartition sans dépassement, il la trouve. Il ne s'agit pas d'une nouvelle décision du solveur : la répartition se déduit des cours placés.
-> - **Pénalité** : niveau hard, 1000 points par élève qui ne trouve pas de place, en retenant la pire tranche et la pire semaine de chaque jour, puis en additionnant sur les jours. Libellé : « Demi-pension : capacité dépassée » (nom technique `half_board_capacity`).
-> - **Restitution** : la répartition retenue (quelles classes, quels groupes, combien d'élèves à chaque service, chaque jour) est consultable après le calcul, pour la vie scolaire et le service de restauration.
+>   - en mode « par élèves » : un élève ne compte un jour donné que s'il est demi-pensionnaire **et** qu'il déjeune habituellement à la cantine ce jour-là. Son régime est celui d'un demi-pensionnaire ou d'un interne : code SIECLE commençant par `DP` ou `DI` (voir `RefRegime`) ; les externes ne comptent jamais, un élève sans régime renseigné non plus. Le jour fait partie de ses jours de demi-pension (`Student.half_board_days`, §6ter ; vide = tous les jours où un service est ouvert, le forfait « toutes journées ») : un élève au forfait 4 jours sans le mercredi ne compte pas le mercredi. L'effectif d'une unité varie donc d'un jour à l'autre. Au lancement du calcul, si au moins un service a une capacité, le logiciel signale par un avertissement non bloquant le nombre d'élèves sans régime renseigné : ils ne sont pas comptés, et une base où les régimes n'ont pas été importés rendrait la règle 2 sans effet sans que personne ne le voie.
+> - **Répartition** : pour chaque jour, chaque tranche et chaque semaine, le logiciel cherche une répartition des unités entre les services où elles sont libres qui respecte les capacités. Ce calcul est **exact** (un problème de flot maximal, petit : quelques services, quelques dizaines de classes ou quelques centaines de profils) : s'il existe une répartition sans dépassement, il la trouve. Il ne s'agit pas d'une nouvelle décision du solveur : la répartition se déduit des cours placés. Une unité qui n'a **aucun** service libre n'entre pas dans ce calcul : elle relève de la règle 1, qui la pénalise déjà.
+> - **Pénalité** : niveau hard, 1000 points par élève qui ne trouve pas de place, en retenant la pire tranche et la pire semaine de chaque jour, puis en additionnant sur les jours. Libellé : « Demi-pension : capacité dépassée » (nom technique `half_board_capacity`, contrainte « Half board capacity »).
+> - **Restitution** : une répartition des élèves entre les services (quelles classes, quels groupes, combien d'élèves à chaque service, chaque jour), pour la vie scolaire et le service de restauration : **Paramètres › Demi-pension › Répartition au réfectoire** (ressource `half_board_distribution_lines`), une ligne par jour, semaine réelle (seulement si l'emploi du temps alterne), service et groupe d'élèves, et une ligne « Sans place » pour les élèves qui n'en trouvent pas. Les périodes n'y sont pas distinguées : tous les cours placés sont pris en compte, ce qui donne la journée la plus chargée de l'année. Le tableau de bord compte ces lignes « Sans place ».
+>   - **Une lecture de l'emploi du temps actuel, jamais une décision enregistrée.** Le moteur ne choisit pas de service : il place des cours, et vérifie seulement qu'une répartition respectant les capacités (et, avec l'équilibrage, aussi égale que possible) existe. Le tableau se recalcule à chaque ouverture, à partir des cours placés en base à cet instant, qu'ils viennent d'un calcul, d'un placement à la main ou des données de démonstration : il change dès qu'un cours bouge, et n'attend pas de calcul pour s'afficher (sans aucun cours placé, chacun est libre à tous les services).
+>   - **Service imposé ou proposé.** Un groupe qui a cours pendant un service ne peut déjeuner qu'aux autres : si un seul lui reste, son service est imposé par les horaires. Un groupe libre à plusieurs services pourrait aller à l'un ou à l'autre : la ligne montre alors une proposition, une répartition qui tient dans les capacités (la plus égale possible avec l'équilibrage), que la vie scolaire reste libre d'organiser autrement.
+>
+> **Équilibrage des services (préférence souple).** Quand le paramètre « Équilibrer automatiquement les services » (`HALF_BOARD_BALANCE`) est activé (par défaut), le logiciel cherche en plus, chaque jour, une fréquentation **aussi égale que possible** entre les services qui accueillent les classes. C'est l'équivalent de l'option « Équilibrer automatiquement » des logiciels du marché, mais en **préférence** et non en règle stricte : on répartit des classes entières ou des groupes d'élèves qui déjeunent ensemble, et un partage exact est souvent impossible (trois classes de 25, 26 et 27 élèves ne se partagent pas en 39 / 39).
+> - **Qui compte** : les mêmes élèves que la règle 2, selon le mode (effectif prévisionnel en mode « par classe », demi-pensionnaires et internes du jour en mode « par élèves »).
+> - **Mesure** : pour chaque jour, chaque tranche et chaque semaine, la charge du service le plus rempli dans la répartition la plus égale possible, compte tenu des services libres de chacun et sans jamais laisser plus d'élèves sans place que la règle 2 seule ; on la compare à la charge qu'on atteindrait si tous les élèves étaient libres à tous les services (l'équilibre idéal, compte tenu des capacités : 100 et 300 places pour 400 élèves donnent 100 / 300 sans écart). L'écart est compté en élèves.
+> - **Pénalité** : niveau medium (celui des trous), 2 points par élève au-delà de l'équilibre, en retenant la pire tranche et la pire semaine de chaque jour, puis en additionnant sur les jours : une classe de 30 entièrement mal placée coûte à peu près une heure de trou. Libellé : « Demi-pension : services déséquilibrés » (nom technique `half_board_balance`, contrainte « Half board balance »).
+> - **Capacité et équilibrage se combinent** : la capacité reste la limite physique du réfectoire (règle stricte), l'équilibrage une préférence en deçà. Avec l'équilibrage, la restitution « Répartition au réfectoire » montre la répartition la plus égale possible.
 >
 > **Placement manuel** : les deux règles dépendent de l'ensemble des cours de la journée, pas du seul cours déplacé. Comme les autres contraintes par ressource (BR-003), elles **ne bloquent pas** le placement manuel côté API. Elles dégradent le score hard, et l'alerte « 🚨 Attention » de BR-005 les nomme. L'aide au placement (heatmap) en tient compte d'office, puisqu'elle repose sur le score.
 >
@@ -1330,6 +1425,130 @@ deux niveaux (hard, soft).
 > 17. **Given** deux services de 100 places et les 6e A, B, C et D de l'exemple ci-dessus (effectif prévisionnel 40 chacune), toutes libres seulement pendant le 2e service, **When** le score est calculé, **Then** la règle 1 ne pénalise aucune classe et la règle 2 pénalise 60 élèves (60 000 points hard), dans le même score. **When** la 6e C est rendue libre pendant le 1er service, **Then** la pénalité de la règle 2 tombe à 20 élèves (20 000 points hard).
 > 18. **Given** le réglage « Automatique » et un établissement dont tous les élèves ont une classe, **When** le score est calculé, **Then** la demi-pension est évaluée par élèves ; **Given** au moins un élève sans classe, **Then** elle est évaluée par classe. **Given** le réglage « Par classe », **When** tous les élèves ont une classe, **Then** elle reste évaluée par classe. Dans tous les cas, l'assistant « Placement automatique » affiche le mode retenu et sa raison, et le score, l'aide au placement et le calcul utilisent le même mode.
 
+**BR-007: Sites distants — temps de trajet et changements de site**
+> **Nature : 🔴 Hard Rule (Stricte), active dès qu'une donnée de site la déclenche** (un temps de trajet, un moment de changement « aux pauses » ou un nombre maximal de changements) — *spécifiée le 2026-12-24 ; lots 1 à 5 livrés les 2026-12-24 et 2026-12-25 (données et saisie, timetable_base 1.9.0 ; préparation des données du calcul ; règles 1 et 2 dans les deux moteurs ; affichage) ; choix tranchés le 2026-12-24 (en fin de règle).*
+>
+> **Besoin** : un établissement réparti sur plusieurs sites (bâtiments éloignés, annexe, gymnase municipal, lycée professionnel associé) doit laisser à un enseignant ou à une classe le temps d'aller d'un site à l'autre entre deux cours, et limiter le nombre de ces déplacements. Sans cette règle, le calcul automatique peut placer un cours au site principal de 9h00 à 10h00 puis un cours à l'annexe à 10h00, et l'enseignant comme la classe arrivent en retard.
+>
+> **Référence : ce que fait EDT** (Index Éducation, guide pratique 2023 p. 62-63 et base de connaissance en ligne, fiches 1485-175, 51-6877, 54-1964 et 54-183, consultées le 2026-12-24) :
+>
+> | Fonction d'EDT | Ce que nous retenons |
+> |---|---|
+> | Interrupteur « Activer » la gestion des sites (Paramètres > Établissement > Sites) | Pas d'interrupteur : la règle s'applique dès qu'un paramètre la déclenche, comme la demi-pension (BR-006). Pas d'état caché. |
+> | Liste des sites, avec une couleur facultative | Idem (`Site.color`). |
+> | Tableau des trajets inter-sites, une durée **par sens** (A → B et B → A), par pas de 30 minutes, 0h00 possible | Une seule ligne par couple de sites, valable dans les deux sens (décidé le 2026-12-24) : le cas d'un trajet plus long dans un sens est rare, et l'on saisit alors la durée la plus longue. Durée en minutes. |
+> | Par couple et par sens, « Permettre le changement » pour les professeurs/personnels et pour les classes : « À tout moment », « Aux récréations », « Aux pauses » | Par couple (les deux sens), pour les enseignants et pour les classes : « À tout moment » ou « Aux pauses », les pauses étant les récréations et la césure de midi déjà paramétrées. |
+> | Jusqu'à trois heures de pause par public (Pause 1, 2, 3) | Non repris : les récréations et la césure de midi de la grille horaire en tiennent lieu (décidé le 2026-12-24). |
+> | Nombre maximal de changements de site par jour et par semaine, valeur par défaut pour les professeurs/personnels et pour les classes | Pas de valeur par défaut globale (décidé le 2026-12-24) : le maximum est propre à chaque enseignant et à chaque classe, dans sa fiche de contraintes, comme les autres maximums (heures par jour, demi-journées…). Pour le donner à tous, on utilise la modification groupée de la liste. |
+> | Valeur propre à un enseignant (par jour, par semaine), ou dispense des contraintes de site pour cet enseignant | Maximum par enseignant **et par classe** (`ResourceConstraint`, ligne précédente). **Pas de dispense** (décidé le 2026-12-24) : personne ne se téléporte, le temps de trajet vaut pour tous. Une ressource sans maximum n'a pas de limite de changements. |
+> | Site renseigné sur la salle (le cours en hérite), ou sur le cours si les salles sont affectées après le placement | Site renseigné sur la salle seulement. Un cours demande dès sa création une salle ou un groupe de salles d'un seul site : son site est donc connu dès le placement, sans champ sur le cours (ci-dessous, « Site d'un cours »). |
+> | Toutes les salles d'un groupe de salles doivent être sur le même site | Idem : toutes les salles d'un groupe, sous-groupes compris, sont sur le même site, ou toutes sans site (décidé le 2026-12-24, voir `Classroom.site_id`, §10). |
+> | Afficher le site sur les cours, ou colorer les cours selon leur site (Mes préférences > Grilles > Contenu des cours) | Repris dans un lot d'affichage (ci-dessous, « Mise en œuvre »). |
+>
+> **Site d'un cours.** Les règles raisonnent sur le **site effectif** de chaque cours : le site commun à toutes ses salles, salles précises demandées comme groupes de salles demandés (`CourseClassroomRequirement`, §10bis). Un groupe de salles n'ayant qu'un site (§10), il suffit de demander une salle ou un groupe de l'Annexe pour que le cours soit à l'Annexe, dès le placement et avant l'attribution de la salle précise. Il n'y a pas de site sur le cours : un cours d'EPS au gymnase municipal demande une salle « Gymnase municipal » rattachée au site « Gymnase », ce qui fait aussi apparaître le lieu dans les emplois du temps.
+>
+> Le site est **inconnu** quand le cours n'a aucune salle, quand ses salles n'ont pas de site, ou quand il demande des salles de plusieurs sites. Un cours de site inconnu **n'est soumis à aucune des deux règles** et **interrompt l'enchaînement** : on ne vérifie ni le trajet qui y mène, ni celui qui en part, et aucun changement de site n'est compté de part et d'autre. C'est la conduite prudente envers l'utilisateur : le logiciel ne suppose jamais un lieu qu'on ne lui a pas donné.
+>
+> Cours composés : chaque cours enfant a son propre site effectif. Le site d'une ressource à un moment donné est celui du cours qu'elle suit réellement : le cours enfant qui la porte, à défaut le cours parent.
+>
+> **Paramétrage** :
+> - les **sites** (`Site`, §8) et le **site des salles et des groupes de salles** (`Classroom.site_id`, §10) ;
+> - les **temps de trajet entre sites** (`SiteTravelTime`, §8b) : la durée et, pour chaque public, le moment où le changement est permis ;
+> - par ressource, dans la fiche de contraintes d'un enseignant ou d'une classe (`ResourceConstraint`, §15.A et §15.C) : le **maximum de changements de site** par jour et par semaine, vide par défaut (pas de limite) ;
+> - le **mode d'évaluation des classes**, commun avec la demi-pension (ci-dessous, « Classes : par classe ou par élèves »).
+>
+> **Qui est concerné.** Les **enseignants**, un par un : on sait toujours où est un enseignant, puisque ses cours sont les siens. Les **classes**, selon le mode d'évaluation des classes (ci-dessous). Les **personnels** non enseignants sont soumis à la règle 1 (délai et moment, avec le moment de changement des enseignants) ; ils n'ont pas de maximum de changements, faute de fiche de contraintes. Les élèves détachés ne sont pas évalués individuellement.
+>
+> **Classes : par classe ou par élèves.** Pour une classe partagée en groupes, savoir qui se déplace suppose de savoir quels élèves suivent quels cours. Exemple : une 2nde A a de 10h00 à 11h00 l'Espagnol au Principal et l'Allemand à l'Annexe (partition « LV2 »), puis à 11h00 le Latin, suivi par quelques élèves seulement, au Principal. Les latinistes doivent-ils traverser ? Seulement si certains d'entre eux font de l'Allemand.
+> - **Mode « par classe »** : tant que les élèves ne sont pas répartis dans les groupes, le logiciel ne peut pas répondre. Il suppose alors que n'importe quel élève peut suivre n'importe quel groupe, et évalue la classe avec **tous** ses cours, en classe entière et dans tous ses groupes. Il voit l'enchaînement Allemand (Annexe) → Latin (Principal) sans délai et pénalise, même si aucun germaniste ne fait de Latin. C'est **prudent** : aucun déplacement réel n'échappe à la règle, au prix de contraintes parfois inutiles. Il compte aussi les changements de site de tous les groupes ensemble : si G1 change de site à 10h00 et G2 à 14h00, la classe compte deux changements dans la journée, alors que chaque élève n'en fait qu'un.
+> - **Mode « par élèves »** : une fois les élèves répartis, le logiciel évalue chaque **profil d'élèves** séparément (les élèves de la classe qui suivent exactement les mêmes parties de classe, BR-006, « Profils d'élèves »). Le profil « Allemand sans Latin » n'a pas de Latin : il ne traverse pas ; le profil « Espagnol et Latin » reste au Principal. Aucune pénalité si aucun profil ne cumule Allemand et Latin. C'est **exact**, à condition que la répartition soit à jour.
+>
+> C'est exactement le dilemme de la demi-pension (BR-006, « Deux modes d'évaluation des classes »), pour la même raison : la précision dépend de l'avancement de la rentrée. Les deux règles partagent donc **un seul réglage** (décidé le 2026-12-24) : « Mode d'évaluation des classes », **Paramètres > Réglages**, avec les mêmes trois valeurs et le même fonctionnement. En position « Automatique » (par défaut), chaque établissement est évalué par élèves dès qu'il compte au moins un élève et aucun élève sans classe, par classe sinon ; « Par classe » et « Par élèves » forcent le mode pour tous. Deux réglages poseraient deux fois la même question (« les élèves sont-ils répartis ? »), sans cas réaliste où l'on voudrait évaluer la demi-pension par classe et les sites par élèves, ou l'inverse. Ce réglage s'appelait « [Demi-pension] : mode d'évaluation des classes » (`HALF_BOARD_EVALUATION_MODE`) : il est renommé au lot 1, libellé et clé (`CLASS_EVALUATION_MODE`), par une migration du module timetable_base qui conserve la valeur choisie (§0ter). Les assistants « Placement automatique » et « Optimiser l'emploi du temps », qui affichent déjà le mode retenu et sa raison pour la demi-pension, l'affichent aussi quand une donnée de site déclenche BR-007.
+>
+> **Principe d'évaluation.** Comme la demi-pension, la règle s'évalue sur chaque **emploi du temps réel** (BR-006, « Principe d'évaluation ») : une ressource, une tranche de calendrier, une semaine (A ou B), un jour. On y range les cours par heure de début. Un cours C2 **suit** un cours C1 quand il commence à la fin de C1 ou après, et qu'aucun autre cours de la ressource ne commence entre la fin de C1 et le début de C2. Deux cours qui se chevauchent (deux demi-groupes en parallèle, en mode « par classe ») ne se suivent pas ; chacun est comparé au cours qui le suit. Un **changement de site** est un couple de cours qui se suivent, de sites effectifs connus et différents.
+>
+> **Règle 1 — délai de trajet et moment du changement.** Pour chaque changement de site, du site S1 (cours C1) au site S2 (cours C2) :
+> - **délai** : le temps libre entre la fin de C1 et le début de C2 doit être au moins égal au temps de trajet de S1 à S2 (§8b) ;
+> - **moment** : si le changement entre S1 et S2 n'est permis qu'« aux pauses » pour ce public, une pause doit tomber entre la fin de C1 et le début de C2, bornes comprises. Les pauses sont la récréation du matin et celle de l'après-midi (`HOUR_MORNING_BREAK_START_MINUTES_AFTER_MIDNIGHT`, `HOUR_AFTERNOON_BREAK_START_MINUTES_AFTER_MIDNIGHT`, §0bis), quand elles sont définies, et la césure de midi (celle qui sépare la matinée de l'après-midi pour les demi-journées, §15.A).
+>
+> Sans ligne de trajet pour un couple de sites, la durée vaut 0 et le changement est permis à tout moment ; il compte tout de même pour la règle 2.
+>
+> **Pénalité de la règle 1** : niveau hard, graduée. Délai : 1000 points (le poids d'une violation, voir « Hiérarchie du score ») par pas horaire manquant, arrondi au pas supérieur. Moment : 1000 points par changement hors pause. Pour une ressource et un jour, on retient la pire tranche et la pire semaine, puis on additionne sur les jours (et, en mode « par élèves », sur les profils). Libellés : « Sites : temps de trajet insuffisant » (nom technique `site_travel_time`) et « Sites : changement de site hors pause » (`site_change_moment`), identiques dans les deux moteurs.
+>
+> **Règle 2 — nombre de changements de site.** Le nombre de changements de site d'une ressource ne dépasse pas son maximum par jour, ni, additionné sur les jours de la semaine, son maximum par semaine. Le maximum est celui de la fiche de contraintes de la ressource ; vide, pas de limite. Un maximum de 0 interdit tout changement de site. En mode « par élèves », chaque profil d'une classe reçoit le maximum de sa classe.
+>
+> **Pénalité de la règle 2** : niveau hard, 1000 points par changement au-delà du maximum, par jour pour le maximum quotidien, par semaine pour le maximum hebdomadaire, en retenant la pire tranche et la pire semaine. Libellé : « Sites : trop de changements de site » (`site_max_changes`).
+>
+> **Pas de dispense** : contrairement à la demi-pension, où l'on peut accepter qu'une personne n'ait pas de pause déjeuner (case « Pause déjeuner non exigée »), aucune ressource n'est dispensée de ces règles : un enseignant ou une classe ne peut pas être à deux endroits sans le temps d'aller de l'un à l'autre. Seul le nombre de changements se règle par ressource (son maximum).
+>
+> **Application** :
+> - **placement des cours** (`COURSE_PLACEMENT`), dans les deux moteurs, avec le score, l'aide au placement (heatmap), l'alerte après un déplacement manuel (BR-005) et le tableau de bord ;
+> - **placement manuel** : comme les autres contraintes par ressource (BR-003), les deux règles **ne bloquent pas** le placement côté API (seul un chevauchement strict le bloque) ; elles dégradent le score hard, et l'alerte « 🚨 Attention » de BR-005 les nomme ;
+> - **attribution des salles** (`CLASSROOM_ASSIGNMENT`) : rien à faire. La salle précise est choisie dans le groupe demandé, donc sur le site déjà connu au placement : l'attribution ne change jamais le site d'un cours ;
+> - **transparence** : quand une donnée de site déclenche la règle, les assistants « Placement automatique » et « Optimiser l'emploi du temps » affichent le nombre de cours de site inconnu, qui échappent à la règle (« 14 cours n'ont pas de site connu : ils ne sont pas soumis aux temps de trajet »), avec un lien vers la liste de ces cours.
+>
+> **Saisie** :
+> - **Paramètres > Sites**, un seul écran à deux listes superposées (2026-12-28, auparavant deux onglets) : « Sites » (code, nom, couleur) au-dessus, « Temps de trajet entre deux sites » en dessous — tous les trajets, quel que soit le site sélectionné —, une liste à saisie directe, colonnes « Site A », « Site B », « Durée (min) », « Changement des enseignants », « Changement des classes » (« À tout moment » / « Aux pauses ») ;
+> - fiche de la salle : le champ « Site / Bâtiment » existe déjà ; sur un groupe, il s'applique à toutes ses salles (§10) ;
+> - contraintes enseignant et classe : un groupe « Sites » (maximum de changements par jour, par semaine) ;
+>
+> **Mise en œuvre en cinq lots.** Chaque lot livre son code, ses tests, ses traductions et sa documentation, et laisse la base cohérente et l'application utilisable. Ordre : 1 → 2 → 3 → 4 ; le lot 5 ne dépend que du lot 1. Tant que le lot 3 n'est pas livré, les données de site n'ont aucun effet sur le calcul.
+>
+> **Lot 1 — Données et saisie** (module timetable_base). *Fait le 2026-12-24 (timetable_base 1.9.0, migration `v1_9_0/pre_sites.py`, tests `backend/tests/test_sites.py`). À la fin : tout se saisit, le calcul n'en tient pas encore compte.* Ce qui existe déjà et reste tel quel : les tables `sites` (code, nom) et `site_travel_times` (couple de sites, durée de 0 à 180 minutes, une ligne par couple avec `from_site_id < to_site_id`), le site d'une salle (`Classroom.site_id`, déjà dans la fiche Salle), la table unique `ResourceConstraint` dont les colonnes servent aux enseignants comme aux classes, et le mécanisme des paramètres système. À faire :
+> - `Site.color` (couleur facultative, même sélecteur que la couleur des alternances) ;
+> - `SiteTravelTime` : les colonnes `teacher_change_moment` et `division_change_moment` (« À tout moment », par défaut, ou « Aux pauses ») ; les libellés « Site A » / « Site B » au lieu de « départ » / « arrivée » ; les deux sites rangés dans l'ordre avant l'enregistrement (aujourd'hui, une saisie dans l'autre ordre se heurte à une erreur brute de la base) ;
+> - `ResourceConstraint` : `max_site_changes_per_day` et `max_site_changes_per_week` (entiers facultatifs, vide = pas de limite) ; suppression de `max_travel_trips_per_day` et du type de ressource `Site` (jamais saisis) ;
+> - un seul site par groupe de salles (§10) : rattachement d'une salle d'un autre site refusé, changement du site d'une salle membre refusé, site d'un groupe reporté sur toutes ses salles ;
+> - renommage du mode d'évaluation des classes : libellé « Mode d'évaluation des classes », clé `CLASS_EVALUATION_MODE`, dans le code, les tests et les guides de la demi-pension ;
+> - migration de timetable_base : colonnes ajoutées, colonne et lignes `Site` supprimées, clé renommée en gardant sa valeur ;
+> - écrans : **Paramètres > Sites** (listes « Sites » et « Temps de trajet », superposées) ; groupe « Sites » (maximums par jour et par semaine) dans les fiches de contraintes enseignant et classe ;
+> - jeu de démonstration : deux sites, des salles et des groupes sur chacun, quelques trajets, sans empêcher le placement automatique de trouver une solution ;
+> - tests : règle des groupes, rangement des sites, migration ; guide du chef d'établissement (paramétrage des sites).
+>
+> **Lot 2 — Préparation des données du calcul**, commune aux deux moteurs (module timetable_solver, sur le modèle de la préparation de la demi-pension). *Fait le 2026-12-24 (`sites_collection.py`, architecture.md § 26.D, tests `test_sites_collection.py`). À la fin : rien de visible, tout se teste à part.*
+> - le site effectif de chaque cours **pour chacune de ses ressources** : pour un cours composé, celui du cours enfant qui porte l'enseignant ou le groupe ; le marqueur « site inconnu » qui interrompt l'enchaînement ;
+> - la matrice des trajets et ses moments, les instants de pause (récréations et césure de midi), les maximums de chaque enseignant et de chaque classe ;
+> - le mode d'évaluation et les profils d'élèves, repris de la demi-pension ;
+> - tests unitaires : site déduit d'une salle ou d'un groupe, cours composé, salles de plusieurs sites, cours sans salle, salle sans site.
+>
+> **Lot 3 — Règle 1, délai et moment**, dans les deux moteurs. *Fait le 2026-12-25 (contraintes « Site travel time » et « Site change moment », tests `test_sites_engines.py` et tests Rust `site_tests`). À la fin : le placement automatique respecte les temps de trajet et les pauses ; un déplacement manuel fautif déclenche l'alerte.*
+> - SolverForge : contraintes `site_travel_time` et `site_change_moment`, évaluées par ressource, jour, tranche de calendrier et semaine, avec les fonctions de la demi-pension ; liaison Python et moteur WebAssembly du navigateur reconstruits ;
+> - Timefold : les mêmes contraintes ;
+> - libellés pour l'alerte après un déplacement (BR-005) et le tableau de bord ; message des assistants (cours de site inconnu, mode d'évaluation retenu) ; vérification de l'aide au placement (heatmap), qui suit le score ;
+> - tests : les deux moteurs comparés sur les scénarios 1 à 4, 7, 8 et 10 à 14 ; temps de calcul mesuré sur le jeu de démonstration.
+>
+> **Lot 4 — Règle 2, nombre de changements**, dans les deux moteurs. *Fait le 2026-12-25 (contrainte « Site max changes »). À la fin : les maximums par jour et par semaine sont respectés.*
+> - contrainte `site_max_changes`, comptée sur les enchaînements du lot 3, avec les maximums préparés au lot 2 ;
+> - libellé, traductions, scénarios 5 et 6.
+>
+> **Lot 5 — Affichage.** *Fait le 2026-12-25 (site calculé côté interface par `dataStore.courseSiteId`, même règle que le calcul). À la fin : on voit sur la grille où se passe chaque cours.*
+> - **Réglages de la grille**, section « Présentation » (réglages mémorisés dans le navigateur) : une ligne « Couleur des cours » (« Matière », par défaut, ou « Site »), proposée seulement s'il existe au moins deux sites ; un cours de site inconnu, ou d'un site sans couleur, en gris neutre ; un interrupteur « Afficher le site sur les cours » ;
+> - une ligne « Site » dans la Fiche T, déduite des salles, en lecture seule.
+>
+> **Limites assumées (hors périmètre)** :
+> - pas d'heures de pause libres par public (les Pause 1, 2, 3 d'EDT) ;
+> - les personnels n'ont pas de maximum de changements ;
+> - pas d'évaluation par élève détaché ;
+> - le trajet depuis le domicile (premier cours de la journée) et vers le domicile (dernier cours) n'est jamais compté.
+>
+> **Décisions du 2026-12-24** : les pauses sont les récréations et la césure de midi déjà paramétrées, sans heures de pause propres ; toutes les salles d'un groupe sont sur un même site, ou toutes sans site ; pas de site sur le cours ; le mode d'évaluation des classes est commun avec la demi-pension ; une seule durée de trajet par couple de sites, valable dans les deux sens ; aucune dispense des règles de site ; pas de valeur par défaut globale du maximum de changements, qui se saisit par enseignant et par classe. Plus aucune question ouverte.
+>
+> **Scénarios d'acceptation** (sites « Principal » et « Annexe », trajet de 30 minutes dans les deux sens, permis à tout moment ; pas de 30 minutes ; récréation du matin à 10h00 ; mode « par classe ») :
+> 1. **Given** un enseignant ayant cours au Principal de 9h00 à 10h00 puis à l'Annexe de 10h00 à 11h00, **When** le score est calculé, **Then** il est pénalisé de 1000 points hard (« Sites : temps de trajet insuffisant »).
+> 2. **Given** le même enseignant, son second cours commençant à 10h30, **When** le score est calculé, **Then** aucune pénalité de site n'est appliquée.
+> 3. **Given** un trajet de 45 minutes et le second cours à 10h00, **When** le score est calculé, **Then** la pénalité vaut 2000 points (deux pas manquants, 45 minutes arrondies au pas supérieur).
+> 4. **Given** un changement permis « aux pauses » pour les classes, une classe ayant cours au Principal de 8h00 à 9h00 puis à l'Annexe de 9h30 à 10h30, **When** le score est calculé, **Then** le délai est respecté mais aucune pause ne tombe entre 9h00 et 9h30 : 1000 points (« Sites : changement de site hors pause »). **Given** les cours de 9h00 à 10h00 puis de 10h30 à 11h30, **Then** la récréation de 10h00 tombe entre les deux : aucune pénalité.
+> 5. **Given** un enseignant dont la fiche de contraintes porte un maximum de 1 changement de site par jour, qui a cours Principal, puis Annexe, puis Principal le même jour (délais respectés), **When** le score est calculé, **Then** il est pénalisé de 1000 points (« Sites : trop de changements de site »). **Given** son maximum est vide ou vaut 2, **Then** aucune pénalité.
+> 6. **Given** une classe dont la fiche de contraintes ne porte aucun maximum, **When** elle enchaîne Principal, Annexe, Principal le même jour avec les délais de trajet, **Then** aucune pénalité n'est appliquée ; **Given** le même enchaînement sans délai, **Then** le temps de trajet est pénalisé : l'absence de maximum ne lève jamais la règle 1.
+> 7. **Given** un cours sans salle ni site entre un cours au Principal et un cours à l'Annexe, sans temps libre entre eux, **When** le score est calculé, **Then** aucune pénalité de site n'est appliquée et aucun changement n'est compté.
+> 8. **Given** un cours en semaine A à l'Annexe de 10h00 à 11h00 et un cours en semaine B au Principal au même horaire, précédés d'un cours hebdomadaire au Principal de 9h00 à 10h00, **When** le score est calculé, **Then** seule la semaine A est en défaut, et la pénalité vaut 1000 points (pire semaine).
+> 9. **Given** un groupe de salles dont toutes les salles sont au Principal, **When** on y rattache une salle de l'Annexe, **Then** l'enregistrement est refusé avec un message nommant la salle, son site et celui du groupe.
+> 10. **Given** un cours qui demande le groupe « Labos Annexe », dont toutes les salles sont à l'Annexe, et qui n'a pas encore de salle précise, **When** le score est calculé, **Then** le cours est considéré à l'Annexe.
+> 11. **Given** aucun temps de trajet, aucun moment « aux pauses » et aucun maximum, **When** le solveur tourne, **Then** son résultat est identique à celui d'avant l'introduction de la règle.
+> 12. **Given** un déplacement manuel qui crée un trajet trop court, **When** le cours est déposé, **Then** le placement est enregistré et l'alerte « 🚨 Attention » nomme « Sites : temps de trajet insuffisant ».
+> 13. **Given** la 2nde A de l'exemple (Espagnol au Principal et Allemand à l'Annexe de 10h00 à 11h00, Latin au Principal à 11h00) et aucun élève qui cumule Allemand et Latin, **When** le score est calculé en mode « par classe », **Then** la classe est pénalisée de 1000 points (Allemand → Latin sans délai) ; **When** il est calculé en mode « par élèves », **Then** aucune pénalité n'est appliquée.
+> 14. **Given** un trajet Principal → Annexe saisi à 30 minutes, **When** un enseignant enchaîne l'Annexe puis le Principal, **Then** le même délai de 30 minutes s'applique.
+
 ### Domaines de résolution du solveur : Placement des cours et Attribution des salles
 
 **Module.** Tout le calcul automatique — placement, attribution des salles, optimisation, aide au
@@ -1347,11 +1566,26 @@ Deux domaines de résolution distincts en résultent, désignés `COURSE_PLACEME
 |---|---|---|---|---|---|---|
 | 1 | Heatmap (aide au placement, voir plus bas) | Aucune résolution — évaluation de score répétée sur le domaine `COURSE_PLACEMENT` | Cours sans parent (même domaine que `COURSE_PLACEMENT`) | N/A | Non (exempté) | Non |
 | 2 | Bouton « Placement automatique » (remplace l'ancien « Générer ») | `COURSE_PLACEMENT` : créneau + semaine | Cours sans parent | 1ère solution faisable OU 5 min — le premier atteint | Oui | Oui |
+| 2bis | Action « Placer automatiquement la sélection » (liste des cours, menu « Actions ») | `COURSE_PLACEMENT`, même assistant que la ligne 2 | Les cours sans parent de la sélection ; tous les autres sont gelés (voir ci-dessous) | Gel strict : 1ère solution faisable OU sans-amélioration (réglable, défaut 30 s) OU 5 min. Gel souple : sans-amélioration OU 5 min | Oui | Oui |
 | 3 | Bouton « Attribuer les salles » | `CLASSROOM_ASSIGNMENT` : la salle précise, sur les besoins de groupe | Tous les cours (parent ou enfant, quiconque porte une exigence de groupe à quantité > 0) | Durée max (5 min) + sans-amélioration (10 s) | Oui | Oui |
 | 4a | Wizard « Optimiser l'emploi du temps », étape 1/1 ou 1/2 | `COURSE_PLACEMENT` | Cours sans parent | Durée max paramétrable par l'utilisateur (≤ 12h, défaut 1h) OU sans-amélioration paramétrable (défaut 15 min) | Oui | Oui |
 | 4b | Wizard « Optimiser l'emploi du temps », étape 2/2 (si la case « remettre les salles à l'état groupe » est cochée) | `CLASSROOM_ASSIGNMENT` | Tous les cours | Durée max + sans-amélioration paramétrables (repli sur les valeurs de la ligne 3 si non renseignées) | Oui | Oui |
 
 Un seul solve actif par base à la fois, quel que soit son type (pas de résolution `COURSE_PLACEMENT` et `CLASSROOM_ASSIGNMENT` en parallèle sur la même base) — la Heatmap est la seule exemption : elle continue de tourner indépendamment de tout solve en cours. Entre les étapes 4a et 4b du wizard d'optimisation, la remise à l'état groupe des salles déjà attribuées (si la case est cochée) est une simple opération de données, pas une résolution — un arrêt demandé par l'utilisateur à cet instant précis est pris en compte explicitement avant de lancer l'étape 4b, pour ne jamais laisser des salles remises à l'état groupe sans être réattribuées.
+
+**Placer une sélection de cours (ligne 2bis).** Depuis la liste des cours, l'utilisateur coche des cours puis choisit « Placer automatiquement la sélection » dans le menu « Actions ». Le même assistant que « Placement automatique » s'ouvre, avec le bandeau « Porte sur les N lignes sélectionnées » et un texte propre à ce cas. Règles :
+- **seuls les cours sélectionnés peuvent bouger**, y compris ceux déjà placés : le calcul peut les déplacer pour faire de la place aux autres cours de la sélection (le critère de stabilité limite les déplacements inutiles) ;
+- **un cours épinglé reste à sa place**, même sélectionné ; l'action n'est proposée que si la sélection contient au moins un cours non épinglé, et une sélection sans cours à déplacer est refusée avec un message ;
+- **un cours enfant d'un cours composé compte pour son parent** : c'est le parent qui est placé, ses enfants le suivent ;
+- **tous les autres cours sont gelés** : un cours placé garde son créneau et sa semaine, et le calcul en tient compte (ressources occupées, contraintes) ; un cours non placé hors sélection reste non placé et n'est pas compté comme « à placer », sans quoi aucune solution ne serait jamais jugée faisable ;
+- **gel souple, sur demande** : le choix « Les autres cours… peuvent être déplacés si c'est nécessaire » (deux boutons radio depuis le 28 décembre 2026, « restent à leur place » par défaut ; c'était une case « Déplacer d'autres cours si c'est nécessaire pour placer la sélection ») permet au calcul de déplacer des cours placés non sélectionnés (jamais un cours épinglé), uniquement quand cela permet de placer un cours de plus — jamais pour améliorer les objectifs d'un emploi du temps. Le calcul se fait alors en deux passes : d'abord sans rien déplacer ; si toute la sélection est placée, rien d'autre n'a bougé ; sinon, une seconde passe fait de la place aux cours restants. Un cours non sélectionné ne sort jamais de l'emploi du temps : il est déplacé, au pire laissé à sa place. Sans cette case, un cours sélectionné qui ne trouve pas de créneau compatible avec les cours gelés reste non placé, alors qu'un placement complet l'aurait peut-être placé ;
+- **arrêt « sans amélioration »**, réglable dans l'assistant (comme l'assistant d'optimisation, 30 s par défaut, entre 1 s et le plafond de 5 min) : une sélection qui ne peut pas être entièrement placée n'atteint jamais la « première solution faisable » et irait sinon jusqu'au plafond. En gel souple, c'est le seul arrêt avant le plafond : la première solution faisable peut encore comporter un déplacement inutile, que la suite du calcul corrige ;
+- **bilan en fin de calcul** : un message indique combien de cours sélectionnés n'ont pas pu être placés (avec la piste : gel souple, ou placement complet) et, en gel souple, combien de cours non sélectionnés ont été déplacés ;
+- une contrainte entre cours (`CourseToCourseConstraint`) ne s'applique qu'entre les cours présents dans le calcul : la sélection et les cours placés hors sélection ;
+
+Usages visés : placer quelques cours ajoutés en cours d'année sans toucher au reste ; placer d'abord une ossature (alignements, options), la vérifier, l'épingler, puis lancer le reste ; replacer les cours d'une classe après les avoir retirés de la grille. Placer « les plus difficiles d'abord » en plusieurs vagues n'est en revanche **pas** une méthode recommandée avec ce moteur : une vague gelée contraint les suivantes sans pouvoir être remise en cause, là où une résolution unique arbitre entre tous les cours (voir `roadmap.md`, tri des cours par difficulté dans le moteur).
+
+Le même périmètre existe par établissement (`school_id`, US2, multi-établissement) : un cours d'un autre établissement est gelé de la même façon.
 
 **Où tourne le calcul : dans le navigateur par défaut.** Par défaut (`timetable_solver.execution_mode: client`), les résolutions 2 à 4b et la heatmap s'exécutent **dans le navigateur** de l'utilisateur, avec le moteur SolverForge compilé en WebAssembly : le serveur fournit le problème, puis enregistre le résultat. Conséquences pour l'utilisateur :
 - la progression s'affiche et le calcul peut être arrêté comme en mode serveur ; la meilleure solution trouvée est enregistrée ;
@@ -1364,6 +1598,19 @@ Un seul solve actif par base à la fois, quel que soit son type (pas de résolut
 - dans ce mode, les colonnes « Sémaphore/file » et « Mode exclusif » du tableau ci-dessus ne s'appliquent pas : le serveur ignore le calcul en cours, et n'empêche donc pas d'autres modifications pendant ce temps.
 
 Le mode serveur (`timetable_solver.execution_mode: server`) reste disponible, avec le tableau ci-dessus tel quel.
+
+**Suivre un calcul, puis son bilan (décidé le 29 décembre 2026).** Pendant un calcul (lignes 2 à 4b), une fenêtre s'affiche au centre de l'écran, sur un voile gris foncé qui bloque l'application. Elle parle en cours et en trous, jamais en score technique : le score « dur / moyen / souple » n'a pas de sens pour un utilisateur métier et n'y figure plus. Repères pris chez les concurrents : Skolengo (cours traités, sans solution, trous moyens par élève et par enseignant), EDT (cours placés, non placés, en échec ; critères suivis entre valeur de départ et valeur courante), Charlemagne (cours placés sur le total, durée). Maquettes : `specs/overlay_calcul/`. La fenêtre montre :
+- **le calcul et son étape** : « Placement automatique en cours… », « Attribution des salles en cours… », « Optimisation en cours… » avec ses deux étapes nommées (1. Emplois du temps, 2. Salles) quand elle en a deux ;
+- **le périmètre** : le nombre de cours à placer et, s'il y en a, de cours figés qui restent à leur place (épinglés, ou hors de la sélection placée) ;
+- **l'avancement** : une barre en trois parts — cours **placés**, **en conflit** (placés, mais en infraction à une règle stricte), **non placés**. Pour l'attribution des salles : cours avec salle, en conflit, sans salle. Ces nombres portent sur les cours que le calcul peut bouger, pas sur les cours figés ;
+- **la qualité**, pour le placement des cours : trous hebdomadaires moyens **par élève** et **par enseignant**, avec la définition et les moyennes de l'écran « Qualité » du tableau de bord (moyenne par élève pondérée par le nombre d'élèves de chaque profil). L'optimisation ajoute les **cours placés sur un créneau à éviter** (préférence « à éviter » d'une ressource). En optimisation, chaque ligne a deux colonnes, **au départ** et **maintenant**, une amélioration en vert ; le placement n'affiche que la valeur actuelle, la valeur de départ — la plupart des cours non placés — n'ayant pas de sens ;
+- **le temps** : temps écoulé, plafond (« au plus tard à 5 min »), rythme d'actualisation (toutes les 5 s pour un calcul dans le navigateur, qui avance par paquets de 5 s ; toutes les 3 s pour un calcul sur le serveur), ancienneté de la dernière amélioration et règle d'arrêt (« S'arrête dès que tous les cours sont placés sans conflit », « S'arrête après 1 min sans amélioration ») ;
+- en file d'attente (calcul sur le serveur), seulement la position dans la file, comme avant ;
+- un bouton **« Arrêter et garder le résultat »** : la meilleure solution trouvée est enregistrée, comme avant — le libellé le dit désormais.
+
+**Bilan.** À la fin du calcul, la même fenêtre devient un bilan : « Placement terminé » (ou « Calcul arrêté » après un arrêt), sa durée, « le résultat est enregistré », la barre finale, les trous, un lien **« Voir les N cours non placés »** (liste des cours filtrée sur les cours non placés, s'il en reste) et un bouton « Fermer ». Le résultat est enregistré directement, sans étape de validation, comme chez les concurrents. Le bilan ne s'affiche que dans l'onglet qui suivait le calcul. Un placement de sélection garde en plus son message de fin (cours de la sélection non placés, cours déplacés en gel souple).
+
+Avec le moteur Timefold (optionnel), les chiffres de cours et de trous ne sont pas calculés : la fenêtre n'affiche que le temps et le bouton d'arrêt.
 
 **Arrêt d'une résolution** : le bouton « Arrêter » interrompt la résolution et enregistre la meilleure solution trouvée. Un arrêt ou un redémarrage du **serveur** pendant une résolution serveur fait de même, dans la limite d'un délai configurable (`timetable_solver.shutdown_timeout_seconds`, 60 s par défaut).
 
@@ -1566,14 +1813,40 @@ Un créneau de repas de l'établissement, pendant lequel les élèves et les ens
 *   `days_of_week` : jours où le service est ouvert (liste d'entiers 1-7, 1=lundi, au moins un jour). Un jour sans aucun service n'est pas soumis à la règle (ex: le mercredi d'un collège sans repas ce jour-là).
 *   `for_divisions` : le service accueille les classes (Booléen, par défaut `True`)
 *   `for_teachers` : le service accueille les enseignants (Booléen, par défaut `True`). Au moins l'un des deux est coché. Un établissement qui ne veut gérer que la pause des enseignants ne coche que celui-ci sur tous ses services, et inversement.
-*   `capacity` : nombre maximal d'élèves accueillis par ce service (Entier, optionnel, vide = pas de limite). Compte des élèves, jamais les enseignants : l'effectif prévisionnel des classes en mode « par classe », les demi-pensionnaires et internes qui déjeunent ce jour-là en mode « par élèves » (BR-006, règle 2). L'écran propose une aide « Répartir également » : pour chaque jour, le nombre d'élèves comptés ce jour-là (selon le mode retenu) divisé par le nombre de services ouverts ce jour-là, arrondi au supérieur. On retient le plus grand résultat sur la semaine, qui remplit la capacité de chaque service.
+*   `capacity` : nombre maximal d'élèves accueillis par ce service (Entier, optionnel, vide = pas de limite). Compte des élèves, jamais les enseignants : l'effectif prévisionnel des classes en mode « par classe », les demi-pensionnaires et internes qui déjeunent ce jour-là en mode « par élèves » (BR-006, règle 2). C'est une donnée physique (les places du réfectoire, ou ce que la cuisine sert en un service) : pour une fréquentation égale entre les services, on active l'équilibrage (paramètre ci-dessous) plutôt que de serrer les capacités.
 
-**Mode d'évaluation des classes (`School.half_board_evaluation_mode`)** : un réglage **par établissement**, édité dans **Paramètres > Demi-pension > Évaluation des classes**, une liste des établissements à côté de la liste des services (**Paramètres > Demi-pension > Services**) ; il figure aussi sur la fiche de l'établissement.
-*   `half_board_evaluation_mode` : comment la demi-pension évalue les classes de cet établissement (Chaîne parmi `auto` / `division` / `students`, par défaut `auto`) — « Automatique », « Par classe », « Par élèves ». Voir **BR-006**, « Choix du mode ». Un réglage par établissement plutôt qu'un réglage système : dans une cité scolaire, le collège peut avoir saisi ses élèves avant le lycée.
+**Paramètres système de la demi-pension** (`SystemSetting`, **Paramètres > Réglages**, rubrique « Demi-pension et sites », déclarés par le module timetable_base) : communs à toute la base, comme les services, qui n'appartiennent à aucun établissement.
+*   `HALF_BOARD_EVALUATION_MODE` — « Mode d'évaluation des classes » : liste déroulante `auto` / `division` / `students` (« Automatique », « Par classe », « Par élèves »), par défaut `auto`. En position « Automatique », chaque établissement est évalué selon ses propres élèves ; une position forcée vaut pour tous. Voir **BR-006**, « Choix du mode ». **Commun avec BR-007** (sites distants), qui pose la même question pour les trajets des classes : renommé « Mode d'évaluation des classes » (`CLASS_EVALUATION_MODE`) au lot 1 de BR-007, par la migration 1.9.0 de timetable_base qui conserve la valeur.
+*   `HALF_BOARD_BALANCE` — « Équilibrer automatiquement les services » : case à cocher (`true` / `false`), par défaut `true`. Voir **BR-006**, « Équilibrage des services ».
+
+Une base neuve reçoit ces deux valeurs à l'installation ; une lecture sans valeur enregistrée retombe sur les mêmes. Jusqu'à la version 1.8.0 de timetable_base, le mode était un champ de l'établissement (`School.half_board_evaluation_mode`) : la mise à niveau le recopie s'il était le même pour tous les établissements (« Automatique » sinon), active l'équilibrage et supprime la colonne.
 
 **Affichage sur la grille** : les services apparaissent en surimpression légère sur la grille — un liseré à gauche des cellules couvertes par un service ouvert ce jour-là, qui ne masque ni la couleur des vœux ni les cours — avec la même prop `displayBreaks` que les récréations (`useTimeslotGrid.halfBoardServiceAt`).
 
 **Modification de la grille horaire** : un changement de pas horaire ou d'heures d'ouverture peut rendre un service non conforme : début ou durée non multiples du nouveau pas, ou service débordant des heures d'ouverture d'un de ses jours. L'étape de confirmation chiffrée de l'assistant « Grille horaire » liste ces services à côté des cours dépositionnés. L'application n'est pas bloquée, car corriger les services avant de changer la grille est parfois impossible (passage d'un pas de 45 à 60 minutes, par exemple). Les services restent en base tels quels, et tant qu'un service est non conforme, le calcul automatique refuse de démarrer avec un message qui le nomme, jusqu'à sa correction dans **Paramètres > Demi-pension**. Le logiciel ne les ignore pas en silence et ne les recale pas d'office : l'heure du repas est un choix de l'établissement.
+
+### 0quater. Réglages de la base (`SystemSetting`, **Paramètres › Réglages**)
+
+Les paramètres système de la base (une valeur par clé, déclarée par le module qui s'en sert) se
+règlent sur une seule page, **Paramètres › Réglages** (2026-12-28 ; avant : « Config globale », une
+liste clé/valeur) :
+
+*   **Rubriques**, dans cet ordre quand leurs modules sont présents : Année scolaire, Grille horaire,
+    Nommage des parties de classe, Nommage des groupes, Demi-pension et sites, Pré-rentrée, Import et
+    export, Assistant IA, Administration. Un sommaire, à gauche, y mène et compte les réglages
+    modifiés non enregistrés.
+*   **Un champ par réglage**, avec son type (case à cocher, liste, nombre avec son unité et ses
+    bornes, heure, texte), son aide et sa valeur par défaut, affichée tant que la base n'en a pas
+    d'autre. Une clé ne se crée, ne se renomme ni ne se supprime : la liste des réglages est celle que
+    déclarent les modules actifs dans la base.
+*   **Lecture seule** : les horaires affichés par séquence (calculés par l'assistant « Grille
+    horaire », résumés en « N séquences »), le numéro du dernier envoi SIECLE, le nom de la base
+    (console d'administration).
+*   **Secret** (clé d'accès de l'assistant IA) : jamais réaffiché ; le champ montre la fin de la
+    valeur enregistrée, une saisie la remplace, « Effacer » la vide.
+*   **Enregistrement d'un seul coup** : seuls les réglages modifiés sont écrits, avec les contrôles de
+    leur module ; si l'un est refusé, aucun n'est enregistré, et le message le nomme par son libellé.
+*   **Droits** : l'administrateur modifie ; le gestionnaire et la consultation lisent.
 
 ### 1. Course (Cours)
 Le conteneur logique de cours — l'entité effectivement placée par le solveur sur la grille. Contrairement à une ancienne version de ce document, les ressources (professeurs, classes, groupes) sont portées par de vraies relations N-à-N, pas par des clés étrangères singulières : un cours simple en porte typiquement une seule de chaque, mais un cours composé parent ou un cours en co-enseignement peut en porter plusieurs. **Ces deux notions sont indépendantes** : `is_composed` (voir ci-dessous) ne dépend que de la présence de cours enfants, jamais du nombre de ressources liées — un cours multi-ressource (ex: co-enseignement à 2 profs) n'est pas nécessairement composé, et réciproquement.
@@ -1615,10 +1888,11 @@ Le conteneur logique de cours — l'entité effectivement placée par le solveur
 *   `period_type_id` : Clé étrangère optionnelle vers le **PeriodType** (Entier, relation N-à-1) définissant le type de période du cours
 *   `periods` : Relation N-à-N vers les **Périodes** scolaires sur lesquelles s'applique ce cours (les périodes associées doivent toutes être du type défini par `period_type_id`)
 *   `name` : Libellé du cours (Chaîne optionnelle, ex: "Pôle Sciences" pour un cours composé sans matière propre). Saisi librement, mais recalculé et enregistré dès que la matière, les classes, les groupes, les parties de classe, les enseignants ou le caractère composé du cours changent : « Matière - Classes, Groupes - Professeurs » (« Composé : Matière » pour un cours composé, « Cours » sans matière). **Nom affiché** du cours (listes, sélecteurs, colonnes « Cours ») : ce libellé, ou à défaut le même nom construit à la volée — un cours sans libellé (cours enfant créé sans toucher à ses ressources, données insérées directement en base) ne s'affiche donc jamais par son seul numéro.
-*   `memo` : Texte libre (Chaîne optionnelle) pour les notes du planificateur
+*   `memo` : Texte mis en forme (FR-024, facultatif) pour les notes du planificateur
 *   `duration_minutes` : Durée du cours définie en amont du placement (Entier, exprimée en minutes, ex: `55` pour un cours standard d'une heure)
 *   `weighting_coefficient_id` : Clé étrangère vers **RefWeightingCoefficient** (Entier, défaut `1` = `1.00`), et non un flottant libre — voir plus bas « Nomenclatures fermées ». Recopiée telle quelle depuis `Service.weighting_coefficient_id` au moment de la génération (voir `wizard_course_generation.py`), reste au défaut pour un cours créé manuellement sans **Service** d'origine — aucune conversion, la FK voyage à l'identique. `Course` n'a et ne doit pas avoir de lien de retour vivant vers **Service** (cohérent avec le reste de la génération, qui copie plutôt que référence).
-*   `weighted_duration_minutes` : `duration_minutes` × la valeur pointée par `weighting_coefficient_id`, calculé à la demande (non stocké). Consommé par `Teacher.hsa_duration_minutes` (voir 3. plus haut).
+*   `weighted_duration_minutes` : `duration_minutes` × la valeur pointée par `weighting_coefficient_id`, calculé à la demande (non stocké).
+*   `weekly_average_duration_minutes` : **durée hebdomadaire moyenne**, ce que le cours pèse dans le service de l'enseignant (non stocké) = `duration_minutes` × part des semaines où il a lieu (`week_fraction()`). Cette part est **forfaitaire**, comme le besoin (une `ServiceRepartition` « une semaine sur deux » compte 0,5) : ½ pour un cours `A`, `B` ou `Q`, 1 pour `W` ; multipliée, si le cours n'a lieu que sur certaines périodes, par leur part de l'année (jours de ses périodes / jours de toutes les périodes de son type). Ce n'est **pas** l'alternance (`Alternation`), qui décrit le calendrier exact des semaines pour STS-web : un cours `Q` n'en a pas, et un service compté au calendrier réel ferait apparaître, face à un besoin forfaitaire, des écarts fictifs. Consommé par `Teacher.taught_raw_duration_minutes` et `taught_weighted_duration_minutes` (voir 3. plus haut).
 *   `is_composed` : Indicateur s'il s'agit d'un cours composé (Booléen, par défaut `False`)
 *   `is_co_teaching` : Indicateur si le cours est dispensé en co-enseignement (Booléen, par défaut `False`)
 *   `lock_structure` : Si vrai, verrouille l'ordre ou la répartition des cours enfants à l'intérieur du cours composé (Booléen, par défaut `False`)
@@ -1771,7 +2045,7 @@ Un professeur est défini globalement au niveau de la cité scolaire (permettant
 
 > **Champs calculés pour le TRMD** (non stockés, voir 2quinquies ci-dessous et `architecture.md` §15.V) : `discipline_duration_minutes` (somme des `discipline_line_ids.duration_minutes`, filtrée ligne à ligne par un contexte ambiant `filter_discipline_id` si posé), `are_duration_minutes`, `ara_duration_minutes`, `particular_mission_duration_minutes`, `pacte_mission_duration_minutes`, `other_school_duration_minutes` (mêmes lignes annexes que ci-dessus, mais attribuées en bloc à la **discipline majeure** du professeur — celle de sa `discipline_line` au `duration_minutes` le plus élevé — plutôt que filtrées ligne à ligne, puisqu'elles ne portent elles-mêmes aucune discipline propre). Sans contexte actif (utilisation normale hors TRMD), ces 6 champs renvoient la somme totale du professeur, sans filtre.
 
-> **Champs calculés HSA/sous-service réels** (non stockés, portée globale — jamais filtrée par discipline, contrairement aux champs TRMD ci-dessus — voir `architecture.md` §20) : `taught_raw_duration_minutes` (somme des `duration_minutes` des `Course` sans enfant rattachés au professeur, placés ou non), `taught_weighted_duration_minutes` (même somme, en `weighted_duration_minutes`, voir Course en 1.), `hsa_duration_minutes` = `taught_weighted_duration_minutes` + `are_duration_minutes` + `ara_duration_minutes` + `other_school_duration_minutes` − `discipline_duration_minutes`. Positif : surservice, HSA à payer. Négatif : sous-service. ARE et ARA sont toutes deux **ajoutées** (jamais décrémentées) : ce sont deux crédits qui comptent comme du service déjà rendu sans passer par un vrai `Course`.
+> **Champs calculés HSA/sous-service réels** (non stockés, portée globale — jamais filtrée par discipline, contrairement aux champs TRMD ci-dessus — voir `architecture.md` §20) : `taught_raw_duration_minutes` (somme des **durées hebdomadaires moyennes** des `Course` sans enfant rattachés au professeur, placés ou non — `duration_minutes` × `week_fraction()`, voir Course en 1. : un cours une semaine sur deux compte pour moitié, comme dans le besoin ; arrondie une seule fois, sur la somme), `taught_weighted_duration_minutes` (même somme, chaque terme multiplié par la pondération du cours), `hsa_duration_minutes` = `taught_weighted_duration_minutes` + `are_duration_minutes` + `ara_duration_minutes` + `other_school_duration_minutes` − `discipline_duration_minutes`. Positif : surservice, HSA à payer. Négatif : sous-service. ARE et ARA sont toutes deux **ajoutées** (jamais décrémentées) : ce sont deux crédits qui comptent comme du service déjà rendu sans passer par un vrai `Course`.
 
 > **Contrainte d'intégrité** : le triplet (`last_name`, `first_name`, `birth_date`) doit être unique dans la base — vérifié uniquement quand `birth_date` est renseignée (contrainte applicative, pas une `UniqueConstraint` SQL, `birth_date` étant nullable).
 
@@ -1779,6 +2053,14 @@ Un professeur est défini globalement au niveau de la cité scolaire (permettant
 Ensemble de tables de référence en texte libre alimentant la fiche Enseignant, toutes construites sur le même gabarit minimal : `id`, `name` (Chaîne, requis, unique). Aucune ne peut être supprimée tant qu'au moins un enregistrement y fait encore référence (suppression protégée générique, voir `architecture.md` §15.H) :
 
 `RefAra`, `RefAre`, `RefParticularMission`, `RefPacteMission`, `RefExternalSchool`, `RefTitle`, `RefCountry`, `RefDegree`, `RefAdministrativeGroup`, `RefLevel`, `RefAffectationMode`, `RefInspector`, `RefServiceMode`, `RefFunction`, `RefSupport`, `RefSupportType`.
+
+**Cas particulier `RefCountry`** : `code` en plus (Chaîne optionnelle, unique, code ISO 3166-1 en deux lettres, ex. `FR`). La nomenclature est **livrée** par `base_school`, module le plus haut qui porte un attribut pays (adresses des enseignants et des responsables, pays d'une ville) : `base_school/data/ref_countries.json`, les 249 pays ISO 3166-1 avec leur nom français (base CLDR), qui suit le fichier à chaque version du module (`"update": true`). SIECLE ne transmet que le libellé du pays (`LL_PAYS`, en capitales sans accents) : l'import le rapproche du pays livré par son nom normalisé (`RefCountry.find_by_name` : sans accents, casse ni ponctuation, « FRANCE » retrouve « France ») et ne crée un pays, sans code, que s'il n'en reconnaît aucun. À la mise à niveau 1.8.0, les pays déjà présents reçoivent leur code par ce même rapprochement avant le chargement du fichier (migration `v1_8_0/pre_ref_countries_codes.py`) : ils gardent leur ligne, donc les fiches qui les désignent, et prennent le nom livré.
+
+**Cas particulier `RefAcademie`** (module `base_school_french`, table `ref_academies`) : `code` (Chaîne, requis, unique, code BCN de l'académie en deux chiffres, celui de `PARAMETRES/UAJ/ACADEMIE/CODE` du flux STS-web) et `name` (Chaîne, requis). La nomenclature est **livrée** : `base_school_french/data/ref_academies.json`, les 34 académies en vigueur (de 01 Paris à 70 Normandie, Caen et Rouen ayant fusionné en 2020), avec leur nom usuel, qui suit le fichier à chaque version du module (`"update": true`, livrée en 1.3.0).
+
+**Cas particulier `RefDepartement`** (module `base_school_french`, table `ref_departments`, depuis 1.4.0) : `code` (Chaîne, requis, unique, code INSEE du département : « 75 », « 2A », « 971 »), `name` (Chaîne, requis) et `academie_id` (Clé étrangère requise vers **RefAcademie**, `RESTRICT`). Une académie regroupe des départements entiers : chaque département relève d'une seule académie (vérifié sur l'annuaire de l'Éducation nationale, 68 549 établissements). Nomenclature **livrée** : `base_school_french/data/ref_departments.json`, les 101 départements et six collectivités d'outre-mer (975 Saint-Pierre-et-Miquelon, 977 Saint-Barthélemy, 978 Saint-Martin, 986 Wallis-et-Futuna, 987 Polynésie française, 988 Nouvelle-Calédonie), qui suit le fichier à chaque version du module.
+
+**Académie d'un établissement : lue sur sa ville.** Avec `base_school_french`, une ville porte en plus `department_id` (Clé étrangère optionnelle vers **RefDepartement**, `SET NULL`), **calculé et stocké, en lecture seule** — et, en champ lié, l'académie de ce département. Le département n'est calculé que pour une ville de **France** (pays de code `FR`) : d'après son **code INSEE**, toujours exact (deux premiers caractères, trois en outre-mer), à défaut d'après son **code postal** (deux premiers chiffres, trois en outre-mer ; pour la Corse, 2A en dessous de 20200, 2B au-delà) ; toute autre ville, ou une ville sans pays, n'en a pas. Le code postal se trompe pour quelques communes desservies depuis le département voisin et pour des codes CEDEX : les 39 couples commune + code postal que l'annuaire de l'Éducation nationale fait connaître sont **livrés** avec leur code INSEE (`data/ref_cities.json`, clé nom + code postal, `"update": true`). **La France est le pays par défaut d'une ville** avec ce module : dans le formulaire, et pour une ville créée sans pays par un import (STS-web, SIECLE) ; un pays vidé à la main reste vide. `School.academie_id` est un **champ lié** (ville → département → académie), en lecture seule : l'import STS-web ne l'écrit plus (la balise `ACADEMIE` du flux est ignorée) et un établissement sans commune n'a pas d'académie. Les imports retrouvent une ville par son nom et son code postal, nom comparé sans accents ni casse (`RefCity.find_by_name_zip` : « SAINT-MARTIN » retrouve la ville livrée « Saint-Martin »). **Mise à niveau 1.4.0** : la colonne `schools.academie_id` est supprimée ; les villes existantes qui correspondent à une ville livrée en prennent le nom ; les villes sans pays reçoivent la France, puis toutes leur département (`hooks.complete_french_cities`, joué aussi à l'installation du module sur une base qui a déjà des villes).
 
 **Cas particulier `RefCity`** : `name` (Chaîne, requis), `country_id` (Clé étrangère optionnelle vers **RefCountry**, `RESTRICT`), `zip_code` (Chaîne optionnelle, un seul code postal par ville). **Contrainte d'intégrité** : le couple (`name`, `zip_code`) doit être unique dans la base.
 
@@ -2099,6 +2381,9 @@ Représente un élève physique inscrit dans l'établissement, rattaché à un M
 *   `tutor_id` : Clé étrangère optionnelle vers le **Teacher** tuteur de l'élève (Entier, relation N-à-1, `SET NULL`)
 *   `regime_id` : Clé étrangère optionnelle vers le **RefRegime** de l'élève (Entier, `SET NULL`) : demi-pensionnaire (`DP`), interne (`DI`, rattaché à `DP`) ou externe (`EX`). Importé de SIECLE (`CODE_REGIME`).
 *   `half_board_days` : jours où l'élève déjeune habituellement à la cantine (liste d'entiers 1-7, 1=lundi, optionnelle). Vide = tous les jours où un service de demi-pension est ouvert. Sans effet pour un externe ou un élève sans régime. Saisi dans Skolastix : l'import SIECLE actuel ne lit que le régime. Sert au calcul de la capacité des services en mode « par élèves » (BR-006, règle 2).
+*   `photo` (champ binaire générique, `widget: "image"`, comme celle de l'enseignant) et `photo_diffusion_authorized` (Booléen, défaut `False`) — *ajoutés le 2026-12-28 (base_school 1.9.0)*, avec les mêmes champs sur le **personnel non enseignant** (`NonTeachingStaff`, groupe « Photo » de l'onglet « Général »). Ni copiées avec la fiche, ni exportées. Elles servent d'avatar (la photo en rond, sinon les initiales) devant le nom de l'élève, de l'enseignant ou du personnel partout où un champ le désigne : professeur principal, tuteur, enseignants, personnels et élèves détachés d'un cours, accompagnants d'un projet, etc. (widgets `many2one_avatar` et `many2many_tags_avatar`). Les listes des enseignants et des personnels commencent par une colonne Photo (vignette) ; pas celle des élèves, trop longue pour charger toutes les photos.
+
+> **Fiche de l'élève** (`students_form`, mise en page à onglets comme la fiche Enseignant, 2026-12-24) : un bandeau toujours visible (prénom, nom, classe, MEF) au-dessus de quatre onglets. **État civil** : sexe, naissance, photo, identifiants nationaux (INE, ELENOET, SIECLE — `base_school_french`), compte utilisateur et langue des documents. **Scolarité** : tuteur, redoublement, demi-pension (régime et jours), entrée et sortie, année précédente, critères de répartition (`timetable_preparation`), vœux de spécialité, parties de classe. **Responsables**. **Accompagnement** : projets d'accompagnement, emploi du temps aménagé et cours sans accompagnant (`timetable_base`). Chaque module insère ses champs dans l'onglet qui leur revient (`ui.json`, `"into"`) ; un champ qu'aucun module ne place n'apparaît pas dans la fiche.
 
 > **Contraintes d'intégrité de Student :**
 > - **Unicité de partition :** Un élève ne peut pas appartenir à deux parties de classe différentes de la même partition (les parties d'une même partition étant disjointes par nature).
@@ -2160,13 +2445,21 @@ Modélise pour un établissement donné le découpage hebdomadaire de l'année s
 *   `id` : Clé primaire (Entier)
 *   `code` : Code unique (Chaîne, e.g. "CAMPUS_A")
 *   `name` : Nom du site géographique (Chaîne, e.g. "Campus Nord")
+*   `color` : Couleur du site (Chaîne, code hexadécimal, optionnel), pour colorer les cours selon leur site sur la grille (BR-007, lot 5). *Champ livré au lot 1 (2026-12-24) ; son usage sur la grille au lot 5.*
+
+Un site sert aux règles de trajet (**BR-007**) à travers le site des salles et des groupes de salles (`Classroom.site_id`) : un cours est sur le site de ses salles. Saisie : **Paramètres > Sites** (BR-007, « Saisie »).
 
 ### 8b. SiteTravelTime (Temps de trajet inter-sites)
-Matrice relationnelle des temps de trajet définissant la durée nécessaire pour se déplacer d'un site à un autre. Le solveur utilise ces durées pour bloquer tout enchaînement direct de cours sans ce délai de battement.
+Matrice des temps de trajet entre sites : la durée nécessaire pour aller d'un site à l'autre, et le moment où ce changement de site est permis, pour les enseignants et pour les classes. Les moteurs s'en servent pour imposer un délai entre deux cours qui se suivent sur des sites différents (**BR-007**, règle 1).
 *   `id` : Clé primaire (Entier)
-*   `from_site_id` : Clé étrangère vers le **Site** de départ (Entier)
-*   `to_site_id` : Clé étrangère vers le **Site** d'arrivée (Entier)
-*   `duration_minutes` : Durée de déplacement en minutes (Entier, ex: `30` pour `0h30`)
+*   `from_site_id` : Clé étrangère vers le premier **Site** du couple (Entier, suppression du site → suppression de la ligne)
+*   `to_site_id` : Clé étrangère vers le second **Site** du couple (Entier, même suppression)
+*   `duration_minutes` : Durée du trajet en minutes (Entier, de `0` à `180`, par défaut `15`). `0` : pas de délai, la ligne ne sert alors qu'au moment du changement
+*   `teacher_change_moment` : Moment où un enseignant (ou un personnel) peut changer de site entre ces deux sites (Énumération : `anytime` « À tout moment », par défaut, ou `breaks` « Aux pauses » — récréations et césure de midi, voir BR-007)
+*   `division_change_moment` : Même chose pour une classe (Énumération, mêmes valeurs, par défaut `anytime`)
+*   **Une seule ligne par couple, valable dans les deux sens** (décidé le 2026-12-24) : contrainte `from_site_id < to_site_id` et unicité sur `(from_site_id, to_site_id)`, déjà en place. La durée et les moments valent pour l'aller comme pour le retour ; un trajet plus long dans un sens (une montée à pied) se saisit avec la durée la plus longue. L'écran présente donc « Site A » et « Site B », jamais « départ » et « arrivée », et range les deux sites dans l'ordre attendu quelle que soit la saisie. Sans ligne pour un couple, la durée vaut 0 et le changement est permis à tout moment.
+
+*État actuel (2026-12-24)* : colonnes de moment et écran **Paramètres > Sites › Temps de trajet** livrés (BR-007, lot 1) ; les sites saisis dans l'autre ordre sont rangés à l'enregistrement, un second trajet pour le même couple est refusé. Aucun moteur ne la lit encore (lots 2 à 4).
 
 ### 9. Material (Matériel / Équipement)
 *   `id` : Clé primaire (Entier)
@@ -2182,7 +2475,7 @@ Représente une salle physique unique, ou un **groupe de salles** interchangeabl
 *   `capacity` : Capacité maximale d'accueil d'élèves (Entier, optionnel — `NULL` signifie une capacité illimitée, jamais vérifiée par le solveur lors de l'attribution). Toutes les salles d'un même groupe (mêmes enfants directs d'un même parent) doivent être homogènes en capacité : soit toutes à `NULL`, soit toutes à la même valeur numérique — jamais un mélange.
 *   `parent_classroom_id` : Clé étrangère optionnelle vers une autre **Classroom** (Entier, relation N-à-1, suppression du parent → `NULL` sur les enfants plutôt que suppression en cascade) — désigne le groupe dont cette salle ou ce sous-groupe est membre direct. `NULL` pour une salle ou un groupe racine. Une salle devient un **groupe** dès qu'elle reçoit au moins un enfant, et redevient une salle simple dès qu'elle n'en a plus aucun — c'est purement dérivé de la présence d'enfants, pas un champ séparé. Toute tentative de cycle (rattacher une salle comme sa propre descendante, directement ou via un ancêtre commun) est rejetée.
 *   `ref_classroom_type_id` : Clé étrangère optionnelle vers **RefClassroomType** (section 10ter) — le type pédagogique de la salle (ex : Salle scientifique, CDI, Atelier). Réservé aux salles-feuilles : dès qu'une salle gagne son premier enfant (devient un groupe), ce champ est silencieusement remis à `NULL` (jamais un rejet de l'opération de rattachement).
-*   `site_id` : Clé étrangère vers le **Site** géographique (Entier, relation 1-à-N)
+*   `site_id` : Clé étrangère vers le **Site** géographique (Entier, relation 1-à-N, optionnel). **Un seul site par groupe** (décidé le 2026-12-24, comme EDT) : toutes les salles d'un groupe, sous-groupes compris, ont le même site, ou aucune n'en a. Modifier le site d'un groupe le reporte sur toutes ses salles et sous-groupes ; rattacher à un groupe une salle ou un sous-groupe d'un autre site est refusé (message nommant la salle, son site et celui du groupe), de même que changer le site d'une salle membre d'un groupe. C'est ce qui donne à un cours qui demande un groupe un site connu dès le placement (**BR-007**, « Site d'un cours »). Une salle sans site rattachée à un groupe prend le site du groupe (et un groupe sans site refuse une salle qui en a un). *Livré au lot 1 de BR-007 (2026-12-24) ; une base existante dont un groupe mélange déjà plusieurs sites n'est pas corrigée d'office : les cours qui demandent ce groupe auront un site inconnu jusqu'à la correction, que le changement du site du groupe opère d'un coup.*
 *   *Relations hiérarchiques* : `parent_classroom` (le groupe parent, le cas échéant), `children_classrooms` (Liste des salles ou sous-groupes membres directs)
 
 ### 10bis. CourseClassroomRequirement (Exigence de salle d'un cours)
@@ -2281,7 +2574,7 @@ complémentaire), `AT` (atelier), `TD` (travaux dirigés), `AP` (atelier de prat
 ### 15. ResourceConstraint (Contrainte de Ressource)
 L'objet générique portant les contraintes spécifiques à une ressource, définies de manière globale pour toute l'année d'enseignement (sans liaison temporelle avec les périodes).
 *   `id` : Clé primaire (Entier)
-*   `resource_type` : Type de ressource concernée (Chaîne : `Teacher`, `Division`, `Classroom`, `Site`)
+*   `resource_type` : Type de ressource concernée (Chaîne : `Teacher`, `Division`, `Classroom` ; `Site` a disparu, voir D)
 *   `resource_id` : Identifiant de la ressource concernée (Entier)
 
 #### Attributs spécifiques dynamiques selon le type de ressource :
@@ -2314,7 +2607,11 @@ Garantit les conditions de service et l'aménagement du temps de travail des pro
     *   `only_one_half_day_per_day` : Si vrai, interdit de travailler plus d'une demi-journée par jour (Booléen, par défaut `False`)
 
 *   **Demi-pension** (voir **BR-006**) :
-    *   `half_board_exempt` : Dispense cet enseignant de la règle de demi-pension (ex: un enseignant qui ne travaille que le matin) (Booléen, par défaut `False`). Sans service de demi-pension paramétré, ce champ est sans effet.
+    *   `half_board_exempt` : case « Pause déjeuner non exigée » — lève pour cet enseignant la règle de demi-pension : le calcul ne lui garantit plus de service libre (Booléen, par défaut `False`). Sans service de demi-pension paramétré, ce champ est sans effet.
+
+*   **Sites** (voir **BR-007**, *saisie livrée le 2026-12-24 ; pris en compte par le calcul au lot 4*) — groupe « Changements de site maximum » de l'onglet « Contraintes mobiles » :
+    *   `max_site_changes_per_day` : Nombre maximum de changements de site par jour (Entier, optionnel ; vide = pas de limite)
+    *   `max_site_changes_per_week` : Nombre maximum de changements de site par semaine (Entier, optionnel ; vide = pas de limite)
 
 *   **Préférences d'Optimisation** (Seuils tolérés lors du calcul automatique) :
     *   `max_gap_hours_per_week` : Nombre d'heures de trous tolérées par semaine (Heures de Trou Tolérées / H.T.T.) (Entier, par défaut `2`)
@@ -2339,14 +2636,17 @@ Délimite les conditions de travail des élèves d'une division (classe entière
     *   `only_one_half_day_per_day` : Si vrai, interdit d'avoir des cours sur plus d'une demi-journée le même jour (Booléen, par défaut `False`)
 
 *   **Demi-pension** (voir **BR-006**) :
-    *   `half_board_exempt` : Dispense cette classe de la règle de demi-pension (ex: une classe d'externes) (Booléen, par défaut `False`). Sans service de demi-pension paramétré, ce champ est sans effet.
+    *   `half_board_exempt` : case « Pause déjeuner non exigée » — lève pour cette classe la règle de demi-pension : le calcul ne lui garantit plus de service libre (Booléen, par défaut `False`). Sans service de demi-pension paramétré, ce champ est sans effet.
+
+*   **Sites** (voir **BR-007**, *saisie livrée le 2026-12-24 ; pris en compte par le calcul au lot 4*) — groupe « Changements de site maximum » de l'onglet « Contraintes mobiles » :
+    *   `max_site_changes_per_day` : Nombre maximum de changements de site par jour (Entier, optionnel ; vide = pas de limite)
+    *   `max_site_changes_per_week` : Nombre maximum de changements de site par semaine (Entier, optionnel ; vide = pas de limite)
 
 *   **Préférences d'Optimisation** (Trous / Permanence des élèves) :
     *   `max_gap_hours_per_week` : Nombre d'heures de trous tolérées par semaine pour la classe (Entier, par défaut `2`)
 
-##### D. Contraintes de Trajet et Site (`resource_type == 'Site'`)
-Gère les contraintes logistiques liées aux déplacements des professeurs ou élèves sur les différents campus :
-*   `max_travel_trips_per_day` : Nombre maximum de déplacements / trajets inter-sites autorisés par jour pour une même ressource (enseignant ou division/élèves) (Entier, optionnel). Si le nombre de déplacements réels dépasse ce seuil lors de la planification d'un jour donné, une alerte est levée ou le placement automatique échoue. *Non implémenté à ce jour : aucun écran ne permet de le saisir, il n'est pas transmis aux moteurs et sa règle reste à concevoir.*
+##### D. Contraintes de site (`resource_type == 'Site'`) — supprimées en 1.9.0
+Le champ `max_travel_trips_per_day`, prévu sur une contrainte de type `Site`, ne correspondait à aucun besoin : le nombre de changements de site se limite **par enseignant ou par classe**, pas par site. Il est remplacé par `max_site_changes_per_day` et `max_site_changes_per_week` des contraintes enseignant (§15.A) et classe (§15.C), sans valeur par défaut globale (**BR-007**). Le champ et le type `Site` de `ResourceConstraint` ont disparu au lot 1 de BR-007 (timetable_base 1.9.0 ; jamais saisis : aucun écran ne les proposait).
 
 ### 15bis. SubjectToSubjectConstraint (Contrainte Matière à Matière)
 Sert à définir l'espacement, la succession, la charge horaire maximale et l'ordre hebdomadaire des matières dans l'emploi du temps des élèves. Chaque ligne de contrainte s'applique à un couple de matières (Matière A et Matière B). N'appartenant à aucune des deux, une contrainte se gère dans son propre écran (« Contraintes 2 à 2 ») ; la fiche d'une matière liste en consultation celles où elle figure, en A ou en B (`Subject.subject_constraint_ids`, calculé), chaque ligne renvoyant à l'écran de gestion. **Nature** (`summary`, calculée, jamais stockée) : synthèse en clair des seuls réglages actifs, ex. « Pas Maths juste après EPS », « Vœu — Phys-Chimie et SVT pas la même demi-journée », « Au plus 4h cumulées de Maths et Français par jour » (« Aucune règle active » si rien n'est réglé), traduite dans la langue de l'utilisateur. C'est aussi le nom d'usage de la contrainte (`display_name`, partout où elle est référencée), au lieu de son numéro :
@@ -2420,6 +2720,7 @@ La structure générale de l'interface de l'application est définie par un arbr
 *   `backgroundColor` : code couleur de fond de l'ancien onglet ; encore présent sur une entrée, il n'est plus affiché par l'interface actuelle.
 *   `borderColor` : **teinte du module**, sur une racine du menu seulement, par un nom de la palette contrôlée (`teal`, `slate`, `violet`, `raspberry`) — jamais un code couleur libre. Elle colore la pastille d'icône de la rubrique, l'entrée active du menu, la bande en tête d'écran et l'onglet actif d'une fiche ; voir `architecture.md` § 30, « Une couleur par module ». (Ancien « liseré supérieur de l'onglet » de l'interface à onglets.)
 *   `children` : Liste optionnelle de sous-onglets (nœuds enfants) pour les niveaux imbriqués (ex: les menus de gestion du socle dans "Paramètres").
+*   `guide` : page du guide en ligne, et ancre, qui traite l'écran (ex. `"school-head-guide#52-classes"`), ouverte par « Aide sur cet écran » du menu « Aide » ; héritée de la rubrique parente la plus proche. Ancres calculées comme sur GitHub et sur le site (titres de `user_doc/`) ; un test vérifie que chacune existe.
 *   `layout` : Type de disposition des panneaux de l'onglet feuille (Enum : `VERTICAL`, `HORIZONTAL`, par défaut `VERTICAL`).
 *   `panels` : Liste optionnelle de panneaux de contenu pour les onglets feuilles (niveau le plus bas). Chaque panneau possède :
     *   `id` : Identifiant unique du panneau (Chaîne)
@@ -2547,7 +2848,7 @@ Le comportement de la grille est piloté par des axes de configuration orthogona
     *   `'readonly'` : Affiche les cours de manière statique pour information uniquement.
     *   `'edit'` : Affiche les cours et permet leur manipulation interactive (glisser-déposer, suppression rapide, pin).
 *   **`showSidebar` (Axe Layout)** :
-    *   `true` : Un panneau latéral (`Sidebar.vue`) contenant la liste des cours non planifiés est affiché à gauche (via le `SplitPanel.vue`). Dans le visualiseur, le réglage « Afficher le volet « Cours à planifier » » décide : *seulement s'il reste des cours à placer* (défaut), *toujours* ou *jamais* ; avec *jamais*, une languette « N à placer » au bord gauche rouvre le volet le temps du placement. Une croix dans l'en-tête du volet le replie en cette même languette, quel que soit le réglage, jusqu'à ce qu'on la touche ou qu'il ne reste plus de cours à placer.
+    *   `true` : Un panneau latéral (`Sidebar.vue`), « Cours à placer », contenant la liste des cours non placés est affiché à gauche (via le `SplitPanel.vue`). À droite de son compteur, si le module de calcul est actif, un bouton **« Placer les N »** ouvre l'assistant de placement automatique sur les cours du volet sélectionnés, sinon sur tous les cours du volet (un cours placé sélectionné sur la grille ne compte pas) : l'assistant dit « Porte sur les N cours à placer » et coche d'office le gel souple (« Déplacer d'autres cours si c'est nécessaire pour placer la sélection »). Pendant le glisser d'un cours **posé** sur la grille, le volet **affiché** devient une zone de dépose (« Déposer ici pour retirer de la grille ») : y lâcher le cours le retire de la grille, comme le bouton « Retirer de la grille », et le sélectionne seul dans le volet pour que l'aide au placement montre où le reposer ; un cours verrouillé y est refusé, et la zone le dit pendant le survol. Volet replié, réglé sur *jamais*, masqué faute de cours à placer, ou tiroir masqué pendant un glisser sur téléphone : pas de dépôt possible, on retire le cours par le bouton de sa carte ou de la Fiche T. Dans le visualiseur, le réglage « Afficher le volet « Cours à placer » » décide : *seulement s'il reste des cours à placer* (défaut), *toujours* ou *jamais* ; avec *jamais*, une languette « N à placer » au bord gauche rouvre le volet le temps du placement. Une croix dans l'en-tête du volet le replie en cette même languette, quel que soit le réglage, jusqu'à ce qu'on la touche ou qu'il ne reste plus de cours à placer.
     *   `false` : La liste latérale est masquée, et la grille temporelle s'étire sur 100% de la largeur de l'écran.
 
 ### 3. Correspondance des Modes d'Interaction avec les User Stories
@@ -2598,11 +2899,12 @@ Maquettes : [`archive/visualiseur_ergonomie/maquettes.html`](archive/visualiseur
 *   **Mise en page** : trois vignettes dessinées, nom dessous, explication en infobulle :
     *   *Assemblé sur la grille (Défaut)* : Affiche tous les cours correspondants aux ressources sélectionnées sur une même grille standard (les jours forment les seules colonnes).
     *   *Une colonne par ressource* : Divise chaque jour en sous-colonnes (une par ressource active sélectionnée), permettant de visualiser la journée de chaque ressource en parallèle. L'en-tête de la grille affiche le jour sur la première ligne, et le nom de chaque ressource sur la deuxième ligne.
-    *   *Une grille par ressource* : Divise la zone principale en plusieurs quadrants (jusqu'à 4 grilles affichées simultanément sous la forme 2x2). Chaque grille affiche indépendamment l'emploi du temps complet d'une des ressources sélectionnées. S'il y a plus de 4 ressources sélectionnées, seules les 4 premières sont affichées.
+    *   *Une grille par ressource* : Divise la zone principale en plusieurs quadrants (jusqu'à 4 grilles affichées simultanément, sur deux lignes dès trois grilles). Chaque grille affiche indépendamment l'emploi du temps complet d'une des ressources sélectionnées, **dans l'ordre où l'utilisateur les a choisies** (en ciblage automatique : classes, enseignants, salles, personnels). L'en-tête de chaque grille est un **sélecteur** (toutes ressources, tous types, avec recherche) qui remplace la ressource à la même place, avec **◀ ▶** pour la précédente ou la suivante du même type et **×** pour fermer la grille. Une tuile **« Ajouter une grille »** occupe la place libre tant qu'il y a moins de 4 grilles. Au-delà de 4 ressources, la dernière grille annonce les autres (« +1 non affichée ») ; en choisir une l'affiche à sa place. Une ressource de la Fiche T (enseignant, classe, salle ou groupe de salles, personnel) **glissée et lâchée n'importe où sur une grille** la remplace ; sur la tuile, elle s'ajoute. L'alternative sans glisser est le sélecteur de l'en-tête.
 *   **Cours composés (Compact / Détaillé)** : deux vignettes ; la vue compacte montre les cours composés, la vue détaillée le détail de leurs composants.
-*   **Afficher le volet « Cours à planifier »** : *seulement s'il reste des cours à placer* (défaut), *toujours* ou *jamais* (voir § 2).
+*   **Afficher le volet « Cours à placer »** : *seulement s'il reste des cours à placer* (défaut), *toujours* ou *jamais* (voir § 2).
+*   **Gestes sur la grille** : « Créer un cours en dessinant » et « Changer la durée à la souris » (§ 8), activés par défaut, pour qui ne veut que le glisser-déposer.
 *   **Aide au placement (Heatmap)** : interrupteur, **activé par défaut** (proposé seulement si un module fournit la heatmap), qui, lorsqu'un seul cours est sélectionné **ou pendant qu'on glisse un cours**, colore chaque créneau en arrière-plan selon le score du solveur : vert (libre), orange (possible, pénalisé), rouge (impossible). Sans cours sélectionné ni glissé, la grille reste blanche. Au survol d'un créneau, et pendant un glisser sur la case visée, une **infobulle en français** donne le verdict en mots, une ligne par règle enfreinte et, pour un conflit de ressource, le cours qui l'occupe déjà (« Prof X a déjà Maths avec 6B », même si 6B n'est pas affichée) ; le score brut reste en pied d'infobulle. **Note d'intelligence du moteur** : La heatmap ne se contente pas de vérifier la disponibilité du créneau unitaire ciblé ; elle simule le démarrage complet du cours sélectionné à ce créneau précis. Si le cours possède une durée (`step`, ex: 1 heure) supérieure à la durée d'un créneau de base (ex: 30 minutes), la heatmap anticipe les débordements. Elle colorera ainsi en rouge (conflit) un créneau apparemment libre à l'instant T, s'il s'avère que le cours, en se prolongeant, entrera en collision avec une ressource occupée (salle, professeur, classe) sur le créneau suivant.
-*   **Ciblage automatique (On/Off)** : filtre automatiquement la grille temporelle sur toutes les ressources du cours sur lequel l'utilisateur clique. Il s'applique rétroactivement au dernier cours sélectionné s'il est activé a posteriori, et vide les filtres lors d'une désélection.
+*   **Ciblage automatique (On/Off)** : filtre automatiquement la grille temporelle sur toutes les ressources du cours sur lequel l'utilisateur clique. Il s'applique rétroactivement au dernier cours sélectionné s'il est activé a posteriori, et vide les filtres lors d'une désélection. Activé, une puce **« Ciblage auto ×** » le rappelle dans la barre (sa croix le coupe). **Choisir une ressource à la main le coupe** (sélecteur de la barre, en-tête de grille, ressource glissée depuis la Fiche T), avec une notification « Ciblage auto désactivé » et un bouton **« Réactiver »** : sinon, le prochain clic sur un cours effacerait ce choix sans prévenir.
 *   **Provisoire** : le score et le bouton « Réinitialiser », appelés à disparaître.
 *   « Rétablir les réglages par défaut ».
 
@@ -2614,6 +2916,126 @@ L'interaction de sélection sur les cartes de cours (`CourseCard`) obéit aux st
 *   **Multisélection (Clic avec modificateur)** : Un clic combiné à la touche `Ctrl` (ou `Cmd` sur macOS) ajoute le cours à la sélection existante ou l'en retire s'il y figurait déjà, permettant d'accumuler plusieurs cours pour une consultation groupée dans la Fiche T.
 *   **Désélection au clic extérieur** : un clic dans une case vide de la grille, sur le fond du volet des cours à placer ou sur le fond de la barre de filtres vide la sélection (la Fiche T se ferme, la grille redevient blanche) ; la touche Échap fait de même. Un clic dans la Fiche T ou dans les menus qu'elle ouvre ne désélectionne pas.
 *   **Réinitialisation au changement d'écran** : La sélection est vidée dès que le planificateur navigue vers un autre point du menu (même en dehors du Visualiseur) — la Fiche T ne doit jamais rester affichée, avec une sélection obsolète, derrière un autre écran de l'application.
+
+
+### 7. Déposer un cours sur un créneau occupé
+
+Quand un cours déposé sur la grille heurte une ressource déjà occupée (chevauchement strict :
+enseignant, personnel, salle précise, classe, élève détaché), le dépôt n'est plus simplement refusé :
+une fenêtre **« Ce créneau est occupé »** liste **tous** les cours qui gênent, avec la ressource
+qu'ils partagent avec le cours déposé (même s'ils ne sont pas affichés par les filtres). Elle
+propose :
+*   **« Retirer N cours et placer »** : les cours gênants sont retirés de la grille et le cours est
+    placé, en une seule opération (tout ou rien). Un cours **épinglé** n'est jamais retiré : il est
+    signalé (« déverrouillez-le pour le retirer ») et le bouton reste inactif ;
+*   la case **« Replacer automatiquement les cours retirés »**, cochée par défaut, si le module de
+    calcul est actif : le placement automatique part aussitôt sur ces seuls cours, sans assistant,
+    en gel strict (le cours qu'on vient de poser ne bouge pas, le reste non plus) ; le bilan de fin
+    dit ceux qui n'ont pas trouvé de place ;
+*   **« Échanger les deux cours »**, quand un seul cours gêne, de même durée et non épinglé : il
+    prend l'ancienne place du cours déposé (créneau, et semaine si les deux sont en quinzaine), ou
+    retourne dans les cours à placer si le cours déposé venait du volet. Refusé s'il n'y tient pas ;
+*   **« Annuler »** : rien ne change.
+
+Seuls les conflits stricts ouvrent la fenêtre : un dépôt qui ne fait que dégrader un objectif (vœu
+indisponible, trou) reste une simple notification. Écart avec la proposition : pas de case par cours
+gênant, puisque le placement exige de les retirer tous.
+
+
+### 8. Allonger ou raccourcir un cours
+
+Sur ordinateur (pointeur précis), un cours placé, non verrouillé et simple (pas un cours composé
+parent, dont la durée se déduit de ses enfants) montre au survol une poignée sur son **bord haut**
+et sur son **bord bas**. Tirer le bord bas déplace la fin ; tirer le bord haut déplace le début, et
+donc le créneau. Le geste suit le pas de la grille, ne descend jamais sous un pas, et une étiquette
+donne pendant le geste la plage, la durée et l'écart (« 9h00 – 11h00 · 2h (+1h) »). Au relâchement :
+même contrôle qu'un déplacement ; un chevauchement strict ouvre la fenêtre « Ce créneau est occupé »
+(§ 7), dont « Retirer et placer » applique aussi la nouvelle durée (l'échange n'y est pas proposé).
+Le réglage « Changer la durée à la souris » (rubrique « Gestes sur la grille », activé par défaut)
+coupe le geste. Sans souris, la Fiche T d'un cours simple non verrouillé porte une ligne **Durée**
+(« − 1h00 + », au pas de la grille). Changer la durée change aussi le service des enseignants.
+
+### 9. Changer la semaine d'un cours ; échanger les semaines A et B
+
+La Fiche T d'un cours simple non verrouillé porte une ligne **Semaine** : *Hebdo.*, *Sem. A*,
+*Sem. B* (et *Quinzaine* à déterminer pour un cours non placé). Passer de A à B ne change que la
+semaine ; passer d'hebdomadaire à quinzaine, ou l'inverse, change le volume d'enseignement et
+demande une confirmation chiffrée (« 1h par quinzaine au lieu de chaque semaine ; le service de
+ses enseignants compte pour moitié »).
+
+**« Inverser A et B »** : quand la sélection ne contient que des cours placés, non verrouillés, en
+semaine A ou B, tous sur le même créneau et les deux semaines représentées (une paire SVT A /
+physique B, ou toutes les moitiés d'une classe), le pied de la Fiche T propose d'inverser leurs
+semaines, en une seule opération. Changer les semaines une par une est impossible : le premier
+changement mettrait les deux cours dans la même semaine, chevauchement que le contrôle refuse.
+Glisser un cours A sur la moitié B de la case occupée par l'autre cours de la paire ouvre aussi la
+fenêtre de conflit, dont « Échanger les deux cours » échange les semaines. Aucun geste sur les bords
+latéraux des cartes : une demi-carte A ou B mesure environ 50 px et porte déjà ses icônes.
+
+
+### 10. Créer un cours en dessinant
+
+Sur ordinateur, avec le droit de créer des cours et le réglage « Créer un cours en dessinant »
+(rubrique « Gestes sur la grille », activé par défaut) : **appuyer dans une case vide, étirer dans
+la même colonne de jour, relâcher**. Pendant le geste, les cases visées sont ombrées et une étiquette
+suit le pointeur (« Mardi 10h00 – 12h00 · 2h »). Un simple clic, sans changer de case, garde son sens :
+il désélectionne. Au relâchement, la fenêtre **« Nouveau cours · Mardi 10h00 – 12h00 »** demande la
+matière, les classes, les enseignants et la semaine ; la durée est celle de la plage. Elle propose ce
+qui n'est pas ambigu : la ressource de la grille où l'on dessine (mise en page « une grille par
+ressource »), sinon la seule classe et le seul enseignant filtrés ; la semaine affichée si une seule
+l'est. L'établissement du cours est celui de sa classe ou de son enseignant, sinon celui du filtre,
+sinon le seul de la base ; ambigu, la création est refusée avec un message. **« Créer et placer »**
+crée le cours, puis le place comme un glisser-déposer : un chevauchement ouvre la fenêtre « Ce
+créneau est occupé », et le cours attend dans le volet si l'on renonce. **« Plus d'options… »** ouvre
+la fiche complète du cours, en fenêtre, avec ces valeurs et la plage. Un cours créé ainsi ne vient
+pas d'une répartition de service : il ajoute des heures au service de ses enseignants.
+
+### 11. Annuler un geste sur la grille
+
+La notification d'un geste sur la grille offre **« Annuler »**, et <kbd>Ctrl</kbd>+<kbd>Z</kbd>
+(<kbd>⌘</kbd>+<kbd>Z</kbd> sur Mac) annule le dernier geste, sauf pendant une saisie ou quand une
+fenêtre est ouverte (la fiche T ne l'empêche pas). Gestes concernés : déplacer ou poser un cours,
+le retirer de la grille (bouton ou dépôt sur le volet), changer sa durée à la souris, « Inverser A
+et B », « Échanger les deux cours », « Retirer N cours et placer » (le cours posé et les cours
+retirés reprennent leur place ; un replacement automatique en cours n'est pas arrêté). Annuler rend
+aux cours touchés **leur créneau, leur semaine et leur durée d'avant, en une seule transaction**.
+Le message dit ce qui a été défait et où sont revenus les cours : « Retrait annulé :
+« Histoire-Géographie - 6A » revient lundi 10h00 – 11h00. » (trois cours nommés au plus, puis « et
+N autres cours ») ; une règle de nouveau enfreinte s'y ajoute.
+Une **duplication** et une **création en dessinant** s'annulent en supprimant le cours créé. Si la
+grille a changé depuis (un autre cours occupe la place, le cours a été épinglé), rien n'est modifié
+et un message le dit. On annule un geste une fois : sa notification se ferme alors, par Ctrl+Z
+comme par son bouton ; il n'y a pas de « Rétablir ». Les changements
+faits dans la fiche T (durée, semaine, ressources) se défont dans la fiche T elle-même, et une
+suppression n'a pas d'« Annuler » : sa confirmation en tient lieu.
+
+### 12. Emploi du temps dans la fiche d'une ressource
+
+Les fiches **Enseignant, Personnel non enseignant, Classe, Groupe, Salle et Élève** ont un onglet
+**« Emploi du temps »** (module `timetable_base`) : la grille du visualiseur, réduite à la ressource
+de la fiche (décidé le 2026-12-28).
+
+- **Sans barre de filtres** : ni sélecteurs de ressource, d'établissement, de semaine ou de
+  période, ni réglages, ni score. La grille montre **les deux semaines** (un cours de semaine A ou B
+  occupe sa moitié de case, comme dans le visualiseur) et **toute l'année**. Elle ne reprend pas les
+  réglages mémorisés du visualiseur : ce qu'elle affiche ne dépend que de la fiche.
+- **Contenu** : les cours placés de la ressource, comme le filtre du visualiseur sur cette
+  ressource. Pour un **groupe**, les cours qui portent ce groupe. Pour un **élève**, son emploi du
+  temps effectif (morceaux de cours, bandeau avec sa classe et ses groupes, voir « Filtre par
+  élève »).
+- **Mêmes gestes que dans le visualiseur** : glisser-déposer, durée à la souris, fiche T,
+  « Annuler » et <kbd>Ctrl</kbd>+<kbd>Z</kbd>, fenêtre « Ce créneau est occupé », création en
+  dessinant (la ressource de la fiche est proposée : classe ou enseignant). Les réglages des gestes
+  (création en dessinant, durée à la souris, cours composés compacts ou détaillés, volet) sont ceux
+  du visualiseur.
+- **Volet « Cours à placer »** : seulement les cours non placés de la ressource (aucun pour un
+  élève, dont l'emploi du temps ne compte que des cours placés).
+- La grille de la fiche **ne touche pas aux filtres du visualiseur** : ouvrir la fiche d'un
+  enseignant ne change pas ce que le visualiseur affiche.
+- Fiche en création (pas encore enregistrée) : l'onglet invite à enregistrer d'abord.
+
+La fiche Élève a déjà un onglet « Emploi du temps aménagé » (dans « Accompagnement ») : c'est la
+liste de ses aménagements, pas une grille.
 
 ---
 
@@ -2662,6 +3084,17 @@ la demande** plutôt que seedés — `RefAcademie` (apparié sur son code) et `R
 le couple nom + code postal). L'import ne crée jamais d'établissement : il complète celui que le
 RNE a désigné. Une balise absente du fichier laisse le champ de la base intact, elle ne l'efface
 pas.
+
+Quatre de ces données — **code nature, code catégorie, statut, établissement sensible** — ne
+servent qu'à identifier l'établissement : rien dans Skolastix ne les lit. La fiche établissement
+les montre **en lecture seule**, dans un groupe « Identification STS-web », chacune avec une aide ;
+seul cet import les écrit. Elles restent du **texte libre** : aucun fichier STS-web réel portant ces
+balises n'a été observé, et la liste de leurs valeurs n'est pas publiée. Le code nature suit la
+nomenclature nationale des natures d'établissement (340 collège, 300 lycée général et technologique,
+306 lycée polyvalent, 320 lycée professionnel) ; le sens des trois autres reste une hypothèse
+(catégorie, public ou privé, classement « établissement sensible » de l'éducation prioritaire).
+EDT d'Index Éducation ne les reprend pas (sa fiche **Paramètres › Établissement › Identité** n'en
+parle pas).
 
 Trois référentiels supplémentaires sont appariés **sur leur code** et complétés à la demande :
 `RefLevel` (`INDIVIDU/GRADE`), `RefFunction` (`INDIVIDU/FONCTION`) et `RefAcademie`. Perdre

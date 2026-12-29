@@ -113,14 +113,15 @@ def _find_or_create_mef_service(db: Session, mef_id: int, subject: Subject, ref_
     """
     Recherché par (mef_id, subject_id) — réutilisé tel quel s'il existe (jamais écrasé, un
     ajustement manuel du volume doit survivre à une réexécution du wizard), créé seulement s'il
-    est absent. Volume par défaut dérivé du référentiel officiel : 6h en Première (plafond de vœux
-    = 3), 4h en Terminale (plafond = 2) — faute d'un champ dédié, cette corrélation officielle sert
-    de repli ; le volume reste éditable ensuite comme n'importe quel MefService.
+    est absent. Volume par défaut dérivé de la réforme du lycée : 4h en Première (plafond de vœux
+    = 3, trois spécialités), 6h en Terminale (plafond = 2, deux spécialités) — faute d'un champ
+    dédié, cette corrélation officielle sert de repli ; le volume reste éditable ensuite comme
+    n'importe quel MefService. (Inversé jusqu'au 2026-12-28 : 6h en Première, 4h en Terminale.)
     """
     existing = db.query(MefService).filter(MefService.mef_id == mef_id, MefService.subject_id == subject.id).first()
     if existing:
         return existing
-    default_minutes = 360 if ref_grade.specialty_choice_limit == 3 else 240
+    default_minutes = 240 if ref_grade.specialty_choice_limit == 3 else 360
     return MefService.create(db, {
         "mef_id": mef_id, "subject_id": subject.id, "discipline_id": subject.discipline_id,
         "weekly_duration_full_class_minutes": default_minutes,

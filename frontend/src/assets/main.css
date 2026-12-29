@@ -616,6 +616,18 @@ table, .tabular-nums {
   color: var(--color-text-muted);
 }
 
+/* Texte long (FormField.multiline, colonne `Text`) : la zone suit son contenu (`field-sizing`),
+   entre trois lignes et une hauteur au-delà de laquelle elle défile ; sans `field-sizing`
+   (navigateur plus ancien), trois lignes et la poignée de redimensionnement vertical. */
+.form-textarea {
+  display: block;
+  resize: vertical;
+  field-sizing: content;
+  min-height: calc(3 * 1.45em + 16px);
+  max-height: 320px;
+  line-height: 1.45;
+}
+
 .form-input:hover:not(:disabled):not(:focus),
 .form-select:hover:not(:disabled):not(:focus) {
   border-color: var(--color-text-muted);
@@ -666,3 +678,16 @@ html.demo-instance {
 .hue-slate { --hue: var(--hue-slate); --hue-subtle: var(--hue-slate-subtle); --hue-ink: var(--hue-slate-ink); }
 .hue-violet { --hue: var(--hue-violet); --hue-subtle: var(--hue-violet-subtle); --hue-ink: var(--hue-violet-ink); }
 .hue-raspberry { --hue: var(--hue-raspberry); --hue-subtle: var(--hue-raspberry-subtle); --hue-ink: var(--hue-raspberry-ink); }
+
+/* Texte réservé aux lecteurs d'écran (ex. « nouvel onglet » d'un lien externe, RGAA 13.2). */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

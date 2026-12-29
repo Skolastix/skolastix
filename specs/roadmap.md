@@ -34,8 +34,43 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
     - Afficher les permuttaions possibles de cours déjà placés.
     - Voir les salles libres sur un créneau et les cours sans salle
     - Demi-pension : garantir à chaque classe et à chaque enseignant un service de repas libre,
-      sans en imposer l'heure, et respecter la capacité de chaque service en élèves (spécifiée :
-      `spec.md`, BR-006)
+      sans en imposer l'heure, et respecter la capacité de chaque service en élèves — fait le
+      2026-12-24 (`spec.md`, BR-006 ; `archive/plan_demi_pension.md`)
+    - Sites distants : temps de trajet entre sites, changement de site aux seules pauses, nombre
+      maximal de changements de site par jour et par semaine (enseignants, classes), site d'un
+      cours déduit de ses salles (un seul site par groupe de salles), site sur la grille et dans la
+      Fiche T — fait le 2026-12-25, dans les deux moteurs (`spec.md`, BR-007)
+    - Placer une sélection de cours (le reste gelé), depuis le menu « Actions » de la liste des
+      cours — fait le 2026-12-27, dans les deux moteurs et dans le navigateur (`spec.md`,
+      « Placer une sélection de cours » ; `architecture.md` § 26.D, `PlacementScope`) ; complété
+      le même jour du gel souple (déplacer d'autres cours seulement s'il le faut), d'un arrêt
+      « sans amélioration » réglable et d'un bilan de fin de calcul
+    - Placer d'abord les cours les plus contraints lors de la construction de la solution
+      initiale (tri par difficulté, équivalent d'un « First Fit Decreasing ») — mesuré et adopté
+      le 2026-12-27 (`architecture.md` § 26.K, outil `backend/tools/bench_construction_order.py`)
+    - Lenteur de la construction : 23 règles de matière formaient toutes les paires (ou triplets)
+      de cours avant de chercher une règle saisie — réécrites pour partir des règles, dans les deux
+      moteurs, le 2026-12-28. SolverForge construit 252 cours en 1 s (non fini en 300 s avant),
+      Timefold en 80 s (non fini en 180 s avant) (`architecture.md` § 26.L)
+    - Recherche locale de SolverForge qui n'améliorait rien (menu « Optimisation » sans effet) :
+      coups de semaine sans effet acceptés en boucle et recherche par défaut du crate inadaptée —
+      corrigé le 2026-12-28 (semaine sans choix pour un cours hebdomadaire, acceptation tardive,
+      recuit simulé pour la passe souple du gel). SolverForge finit désormais devant Timefold sur
+      les quatre jeux de mesure (`architecture.md` § 26.M)
+    - Construction de SolverForge en `CheapestInsertion` (meilleur créneau au lieu du premier) —
+      adopté le 2026-12-28 : même construction que Timefold, 30 à 70 fois plus vite, première
+      solution faisable avec trois fois moins de trous (`architecture.md` § 26.K)
+    - Lenteur révélée par le jeu de démonstration refondu (lycée de 455 élèves en barrettes) : le
+      placement du lycée calait vers 85 cours sur 318 ; les règles de matière, cause principale,
+      vérifient désormais la classe commune dès la jointure et l'indexent sur la matière — lycée
+      placé en 75 s, le 2026-12-28 (`architecture.md` § 26.L et § 34.D)
+    - Trou du modèle de conflits (classe entière contre groupe d'une classe à une seule partition,
+      deux cours d'un même groupe) : règle « Conflit de partie de classe » ajoutée le 2026-12-28,
+      dans les deux moteurs (`spec.md` BR-001, `architecture.md` § 34.D)
+    - Longueur des noms de groupe STS : la limite de 8 caractères (`sts_naming.py`) est gardée
+      (décision du 2026-12-28). La contradiction apparente venait de `3AGL1.GR.1`, nom de groupe
+      d'un export d'emploi du temps lu par GEPI et non code STS-web, et du fichier d'exemple
+      `emp_sts` (codes de 9 caractères, raccourcis à l'import de la démonstration)
 
 - Paramétrage : 
     - du calendrier de l'année (jours travaillés, horaires, etc) de chaque établissement
@@ -65,7 +100,8 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
 - Élèves détachés et aménagements d'emploi du temps : *fait le 2026-12-24* (lignes de l'élève,
   emploi du temps effectif, ressource du solveur, Fiche T, impression, accompagnants AESH, dates
   qui suivent le projet — `spec.md`, section du même nom). Restes :
-    - filtre « Élève » du visualiseur, avec les morceaux de cours (carte découpée ou recouverte) ;
+    - ~~filtre « Élève » du visualiseur~~ : *fait le 2026-12-27* (morceaux de cours, bandeau) ;
+      reste la recherche des élèves sur le serveur au-delà de quelques milliers d'élèves ;
     - droit pour un enseignant de détacher un élève dans ses propres cours ;
     - mentions « détaché » et « partiel » sur la feuille d'appel, aménagements datés appliqués aux
       séances (avec l'emploi du temps quotidien) ;
@@ -137,6 +173,21 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
   - liste en panneau étroit (zoom à 200 %) : colonnes encore tronquées ;
   - couleur par module : titre de section du module dans le menu quand un deuxième module (Notes,
     Absences…) existera ; teintes `violet` et `raspberry` déjà prévues.
+- Filtres de liste à plusieurs objets (« niveau 2 », `architecture.md` § 15.AO) : chemins pointés
+  dans la popin « Filtre personnalisé » (flèche « › » pour descendre dans les champs d'une relation,
+  comme Odoo) et filtre sur les sous-listes (« cours dont une salle requise est sur le site
+  Annexe »). Suppose de confier le filtre au serveur : la route de lecture d'une liste accepte un
+  domaine, compilé par `compile_domain` (qui suit déjà les chemins), droits vérifiés à chaque
+  segment. Livré : listes multiples (contient l'un de, aucun de, texte, vide, correspond à).
+- Barre du haut et sélecteur de base : restes du chantier de décembre 2026
+  ([archive/proposition_barre_du_haut.md](archive/proposition_barre_du_haut.md) ; livré : menu Aide
+  avec aide par écran, guide et forum, menu du compte avec langue en sous-menu, sélecteur de base en
+  tête du menu, bandeau « autre onglet » — `spec.md`, « Barre du haut, aide et choix de la base ») :
+  - pastille d'état des bases (en service, en préparation, archivée) et liste sans ouvrir chaque
+    base : avec le catalogue d'instance (plan de montée en charge, lot 3) ;
+  - comptes locaux sur plusieurs bases : fournisseur d'identité local au niveau de l'instance
+    (option 2 de la proposition, § 5.3), ou serveur OpenID externe documenté pour l'hébergeur ;
+  - clé `guide` sur les écrans qui n'en ont pas encore (ils héritent de leur rubrique).
 - Visualiseur d'emploi du temps : restes de la revue d'ergonomie du 2026-12-23
   ([archive/visualiseur_ergonomie/maquettes.html](archive/visualiseur_ergonomie/maquettes.html), `architecture.md`
   § 15.AL ; livrés : panneau de réglages mémorisés, plein cadre, sélecteurs avec recherche, infobulle
@@ -147,6 +198,38 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
   - recherche globale unique dans la barre (« 6A », « Teacher_9 », « Salle 104 »), façon facettes ;
   - infobulle : détail en clair des règles moyennes (trou de 2 h le mardi…), pas seulement des
     conflits de ressource.
+- Visualiseur d'emploi du temps : restes des neuf évolutions livrées du 2026-12-27 au 2026-12-28
+  ([archive/proposition_visualiseur_evolutions.md](archive/proposition_visualiseur_evolutions.md)
+  § 12) :
+  - fenêtre de conflit au dépôt : choisir, cours par cours, lesquels des cours gênants retirer
+    (aujourd'hui il faut tous les retirer) ;
+  - mise en page « une colonne par ressource » : en-têtes modifiables comme en « une grille par
+    ressource », et préremplissage de la colonne à la création en dessinant.
+- Assistants de calcul : restes de la proposition livrée le 2026-12-28
+  ([archive/proposition_assistants_calcul.md](archive/proposition_assistants_calcul.md)) : erreur
+  du serveur rattachée au champ (la contrainte « arrêt ≤ durée maximale » est signalée en bandeau),
+  seconde phrase d'introduction du placement complet (maquette 3).
+- Page de réglages : restes de la proposition E livrée le 2026-12-28
+  ([archive/proposition_parametres_systeme.md](archive/proposition_parametres_systeme.md)) :
+  - créer les lignes manquantes à la mise à niveau (lot 2 ; la valeur par défaut est lue quand la
+    ligne manque, et écrite au premier enregistrement) ;
+  - lien vers l'assistant « Grille horaire » à côté de la durée du créneau ;
+  - réglages d'administration à part (proposition F, question ouverte n° 3).
+- Texte mis en forme : suites de l'éditeur livré le 2026-12-29
+  ([archive/proposition_texte_mis_en_forme.md](archive/proposition_texte_mis_en_forme.md)) :
+  titres, surlignage et couleurs (§ 2), autres champs que la première vague (§ 5), champs de
+  fusion des futurs modèles de publipostage (§ 6).
+
+- Widgets relationnels : options d'Odoo qui manquent encore
+  ([archive/proposition_widgets_relationnels.md](archive/proposition_widgets_relationnels.md) § 3.7 ;
+  livré le 2026-12-28 : règle unique de choix du widget, one2many en liste intégrée, colonnes
+  unifiées, poignée, puis `domain`, `context`, `default_order`, `decoration-*`,
+  `many2many_checkboxes`, `create_text`, ajout / édition / suppression conditionnels, moyenne en
+  pied de colonne, `many2one_avatar`, radio sur un many2one — `architecture.md` § 31.E) :
+  - `statusbar` (many2one en barre d'étapes), si les étapes de la pré-rentrée deviennent un modèle ;
+  - mode `kanban` d'un x2many (les responsables en cartes) ;
+  - plusieurs boutons d'ajout (`<control>`), sans besoin identifié ;
+  - `default_order` d'un `many2many` (l'ordre affiché y est celui de la table d'association).
 
 ### 11. Gestion des gros volumes d'établissements
 - Migration vers PostgreSQL

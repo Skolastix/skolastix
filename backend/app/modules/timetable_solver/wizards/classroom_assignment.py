@@ -28,10 +28,12 @@ class WizardClassroomAssignment(TransientModel):
         "id": "start_classroom_assignment",
         "label": N_("Attribuer les salles"),
         "type": "wizard",
+        # Assistant court, à un seul choix : fenêtre étroite (GenericForm, dialogWidth).
+        "dialogWidth": "640px",
         "steps": [
             {
+                # Pas de titre d'étape : il répétait le libellé du seul champ.
                 "id": "params",
-                "title": N_("Priorité de continuité des salles"),
                 "submitLabel": "Attribuer les salles",
                 "isLast": True,
                 "startsBackgroundJob": True,
@@ -44,6 +46,8 @@ class WizardClassroomAssignment(TransientModel):
                         "key": "optimize_target",
                         "label": N_("Priorité de continuité des salles"),
                         "type": "select",
+                        # Deux options : toutes visibles en boutons radio plutôt qu'en liste.
+                        "widget": "radio",
                         "options": [
                             {"value": "TEACHER", "label": N_("Minimiser les déplacements des professeurs")},
                             {"value": "DIVISION", "label": N_("Minimiser les déplacements des divisions")},

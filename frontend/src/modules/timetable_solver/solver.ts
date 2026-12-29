@@ -4,13 +4,16 @@
 // changement de comportement : App.vue appelle ces branchements sans rien savoir du calcul, et
 // fonctionne sans eux quand le module n'est pas chargé (placement des cours à la main).
 import { ref } from 'vue';
-import type { AppHooks, AppHost, TimetableScore } from '../registry';
+import type { AppHooks, AppHost, PlaceCoursesOptions, TimetableScore } from '../registry';
+import { callInstanceMethod } from '../../services/api';
 import * as api from './api';
 import { useClientSolve } from './useClientSolve';
 import { useLocalHeatmap } from './useLocalHeatmap';
 import { compareScore, mostDegradedConstraint, scoreLevels } from './scoreComparison';
-import { $gettext } from '../../i18n';
+import { $gettext, $ngettext } from '../../i18n';
 import { notifyLocally } from '../../services/pwa';
+import { reportPlacement, takePlacementSnapshot, type PlacementSnapshot } from './placementReport';
+import type { ProgressMetrics, SolverReport, StopRule } from './progress';
 
 // État d'un calcul en cours, lu par SolverProgressOverlay.vue — que le calcul tourne sur le serveur
 // (sondage de GET /api/timetable/status) ou dans le navigateur (useClientSolve.ts).
@@ -28,6 +31,17 @@ export const solverQueueLength = ref<number>(0);
 export const solverKind = ref<string | null>(null);
 export const solverPipelineStep = ref<number>(1);
 export const solverPipelineTotalSteps = ref<number>(1);
+// Suivi d'un calcul (spec.md, « Suivre un calcul, puis son bilan » ; architecture.md § 26.N) :
+// chiffres métier de la phase (départ et dernier), ancienneté de la dernière amélioration, règle
+// d'arrêt, rythme d'actualisation (3 s : sondage du serveur ; 5 s : paquets du navigateur), et le
+// bilan du calcul fini, affiché jusqu'à ce que l'utilisateur le ferme.
+export const solverMetrics = ref<ProgressMetrics | null>(null);
+export const solverInitialMetrics = ref<ProgressMetrics | null>(null);
+export const solverSecondsSinceImprovement = ref<number | null>(null);
+export const solverStopRule = ref<StopRule | null>(null);
+export const SERVER_REFRESH_SECONDS = 3;
+export const solverRefreshSeconds = ref<number>(SERVER_REFRESH_SECONDS);
+export const solverReport = ref<SolverReport | null>(null);
 
 // Mode client (navigateur/WASM, plan_migration_multi_solver.md §5.x) — `clientSolveActive`
 // distingue, pour stopSolve ci-dessous, lequel des deux chemins est actuellement en cours (annuler
@@ -71,26 +85,53 @@ const OPTIMIZE_PIPELINE_MUTATED_RESOURCES = ['courses', 'course_classroom_requir
 // immédiatement, et la couche de progression prend le relais ; les données sont rechargées une
 // fois le calcul RÉEL terminé (équivalent client de checkStatus() sur la transition SOLVING ->
 // fini côté serveur).
+// Placement d'une sélection (spec.md, « Placer une sélection de cours ») : photo des cours prise
+// avant le calcul, pour le bilan de fin (placementReport.ts). Calcul serveur : la photo attend dans
+// `serverPlacementCandidate` que l'assistant confirme le lancement (backgroundJobStarted), puis dans
+// `serverPlacementPending` la fin du calcul (checkStatus). Une demande refusée par le serveur
+// n'appelle jamais backgroundJobStarted : sa photo est écrasée par la demande suivante.
+let serverPlacementCandidate: PlacementSnapshot | null = null;
+let serverPlacementPending: PlacementSnapshot | null = null;
+
+async function snapshotSelection(rpc: string, kwargs: Record<string, any>): Promise<PlacementSnapshot | null> {
+  if (rpc !== 'rpc_start_course_placement' || !Array.isArray(kwargs.course_ids)) return null;
+  try {
+    return await takePlacementSnapshot(kwargs.course_ids, !!kwargs.soft_freeze);
+  } catch {
+    return null; // Pas de bilan, mais le calcul part quand même.
+  }
+}
+
 async function rpcOverride(rpc: string, kwargs: Record<string, any>): Promise<any> {
   const isOptimizePipeline = rpc === OPTIMIZE_PIPELINE_RPC;
   const entry = SOLVER_RPC[rpc];
   if (!isOptimizePipeline && !entry) return null;
   const mode = await api.fetchSolverMode();
-  if (mode.execution_mode !== 'client') return null;
+  const snapshot = await snapshotSelection(rpc, kwargs);
+  if (mode.execution_mode !== 'client') {
+    serverPlacementCandidate = snapshot;
+    return null;
+  }
 
   clientSolveActive.value = true;
   const mutatedResources = isOptimizePipeline ? OPTIMIZE_PIPELINE_MUTATED_RESOURCES : entry!.mutatedResources;
+  const courseIds = Array.isArray(kwargs.course_ids) ? kwargs.course_ids : undefined;
   const solvePromise = isOptimizePipeline
     ? clientSolve.runOptimizePipeline(kwargs.max_compute_seconds, kwargs.max_no_progress_seconds, kwargs.replace_rooms_with_groups)
-    : clientSolve.runSolve(entry!.kind, kwargs.optimize_target);
+    : clientSolve.runSolve(entry!.kind, kwargs.optimize_target, courseIds, {
+      maxNoProgressSeconds: kwargs.max_no_progress_seconds, softFreeze: !!kwargs.soft_freeze,
+    });
 
   solvePromise
     // Calcul dans le navigateur : l'onglet prévient lui-même s'il n'est pas au premier plan (le
     // serveur n'en sait rien) — architecture.md § 32.E.
-    .then(({ cancelled }) => notifyLocally(
-      cancelled ? 'solver_stopped' : 'solver_done', 'Skolastix',
-      cancelled ? $gettext('Calcul arrêté.') : $gettext('Calcul terminé.'),
-    ))
+    .then(({ cancelled }) => {
+      if (snapshot) void reportPlacement(snapshot, host.notify);
+      return notifyLocally(
+        cancelled ? 'solver_stopped' : 'solver_done', 'Skolastix',
+        cancelled ? $gettext('Calcul arrêté.') : $gettext('Calcul terminé.'),
+      );
+    })
     .catch((err: any) => {
       host.notify('error', err?.message || $gettext('Erreur pendant la résolution.'));
       void notifyLocally('solver_failed', 'Skolastix', $gettext('Le calcul a échoué.'));
@@ -121,13 +162,25 @@ async function checkStatus() {
       solverKind.value = res.kind;
       solverPipelineStep.value = res.pipeline_step;
       solverPipelineTotalSteps.value = res.pipeline_total_steps;
+      solverMetrics.value = res.metrics ?? null;
+      solverInitialMetrics.value = res.initial_metrics ?? null;
+      solverSecondsSinceImprovement.value = res.seconds_since_improvement ?? null;
+      solverStopRule.value = res.stop_rule ?? null;
+      solverRefreshSeconds.value = SERVER_REFRESH_SECONDS;
+      solverReport.value = null;
       if (!pollingInterval) {
-        pollingInterval = window.setInterval(checkStatus, 3000);
+        pollingInterval = window.setInterval(checkStatus, SERVER_REFRESH_SECONDS * 1000);
       }
     } else {
       if (host.loading.value) {
         host.loading.value = false;
+        // Bilan seulement dans l'onglet qui suivait le calcul (c'est lui qui voit la transition).
+        solverReport.value = res.report ?? null;
         host.reloadData();
+        if (serverPlacementPending) {
+          void reportPlacement(serverPlacementPending, host.notify);
+          serverPlacementPending = null;
+        }
       }
       solverIsQueued.value = false;
       solverProgress.value = null;
@@ -138,6 +191,10 @@ async function checkStatus() {
       solverKind.value = null;
       solverPipelineStep.value = 1;
       solverPipelineTotalSteps.value = 1;
+      solverMetrics.value = null;
+      solverInitialMetrics.value = null;
+      solverSecondsSinceImprovement.value = null;
+      solverStopRule.value = null;
       if (pollingInterval) {
         window.clearInterval(pollingInterval);
         pollingInterval = undefined;
@@ -167,8 +224,52 @@ async function checkStatus() {
 // navigateur. Le chemin client gère déjà entièrement sa propre fin (voir rpcOverride).
 function backgroundJobStarted() {
   if (!clientSolveActive.value) {
+    serverPlacementPending = serverPlacementCandidate;
+    serverPlacementCandidate = null;
     host.loading.value = true;
     checkStatus();
+  }
+}
+
+// Placement automatique d'une sélection de cours demandé par la grille (branchement placeCourses,
+// specs/archive/proposition_visualiseur_evolutions.md § 2 et § 3) :
+// - par défaut, l'assistant « Placement automatique » s'ouvre sur la sélection (mêmes réglages que
+//   depuis la liste des cours) ; depuis le volet des cours à placer, son texte le dit (`origin`) et
+//   le gel souple est coché d'office ;
+// - `silent` (cours retirés par la fenêtre de conflit) : le calcul part sans assistant, en gel strict
+//   sauf demande contraire — le cours que l'utilisateur vient de poser ne doit pas bouger —, par le
+//   même chemin que l'assistant : rpcOverride en mode navigateur, sinon le RPC de l'assistant puis le
+//   suivi du calcul serveur (backgroundJobStarted).
+const PLACEMENT_WIZARD = 'wizard_course_placements';
+const PLACEMENT_ACTION = 'start_course_placement';
+// L'assistant est un modèle transitoire à un seul enregistrement (wizards/course_placement.py::read).
+const PLACEMENT_WIZARD_RECORD_ID = 1;
+
+async function placeCourses(courseIds: number[], options: PlaceCoursesOptions = {}) {
+  if (!courseIds.length) return;
+  if (!options.silent) {
+    const softFreeze = options.softFreeze ?? options.origin === 'unplaced_panel';
+    await host.triggerAction({
+      resourceKey: PLACEMENT_WIZARD,
+      actionId: PLACEMENT_ACTION,
+      context: {
+        active_model: 'courses', active_ids: courseIds, origin: options.origin, soft_freeze: softFreeze,
+        ...(options.origin === 'unplaced_panel' ? {
+          scope_label: $ngettext('Porte sur le cours à placer.', 'Porte sur les %{count} cours à placer.', courseIds.length, { count: courseIds.length }),
+        } : {}),
+      },
+    });
+    return;
+  }
+  const kwargs = { course_ids: courseIds, soft_freeze: !!options.softFreeze };
+  try {
+    const started = await rpcOverride('rpc_start_course_placement', kwargs);
+    if (!started) {
+      await callInstanceMethod(PLACEMENT_WIZARD, PLACEMENT_WIZARD_RECORD_ID, 'rpc_start_course_placement', { kwargs });
+      backgroundJobStarted();
+    }
+  } catch (err: any) {
+    host.notify('error', err?.message || $gettext('Impossible de lancer le placement automatique.'));
   }
 }
 
@@ -210,6 +311,7 @@ export function constraintInfo(): Record<string, { label: string; resource?: str
     "Teacher conflict": { label: $gettext("Conflit d'enseignant"), resource: 'teacher_ids' },
     "Division conflict": { label: $gettext('Conflit de classe'), resource: 'division_ids' },
     "Group link conflict": { label: $gettext("Conflit entre groupes d'élèves"), resource: 'group_ids' },
+    "Class part conflict": { label: $gettext('Conflit de partie de classe'), resource: 'group_ids' },
     "Non-teaching staff conflict": { label: $gettext('Conflit de personnel'), resource: 'non_teaching_staff_ids' },
     "Detached student conflict": { label: $gettext("Conflit d'élève détaché"), resource: 'detached_student_ids' },
     "Leaf classroom conflict": { label: $gettext('Salle réservée deux fois'), resource: 'classroom_ids' },
@@ -218,6 +320,13 @@ export function constraintInfo(): Record<string, { label: string; resource?: str
     "Resource unavailability (strict)": { label: $gettext('Indisponibilité stricte') },
     "Course break overlap": { label: $gettext('Chevauche une récréation') },
     "Course day overflow": { label: $gettext('Déborde de la journée') },
+    "Division half board": { label: $gettext('Demi-pension : aucun service libre (classe)') },
+    "Teacher half board": { label: $gettext('Demi-pension : aucun service libre (enseignant)') },
+    "Half board capacity": { label: $gettext("Demi-pension : élèves sans place au réfectoire") },
+    "Half board balance": { label: $gettext('Demi-pension : services déséquilibrés') },
+    "Site travel time": { label: $gettext('Sites : temps de trajet insuffisant') },
+    "Site change moment": { label: $gettext('Sites : changement de site hors pause') },
+    "Site max changes": { label: $gettext('Sites : trop de changements de site') },
     "Resource preference undesirable": { label: $gettext("Créneau à éviter pour une ressource") },
     "Resource preference preferred": { label: $gettext('Créneau souhaité par une ressource') },
     "Teacher gap minimization": { label: $gettext("Trou dans la journée de l'enseignant") },
@@ -272,6 +381,10 @@ function constraintTranslations(): Record<string, string> {
     "Subject Min Free Half Days Between Mandatory": $gettext("Ce déplacement rapproche trop deux matières qui doivent être espacées."),
     "Subject Max Hours Per Day Mandatory": $gettext("Ce déplacement dépasse le volume horaire journalier permis pour cette matière."),
     "Subject Max Hours Per Half Day Mandatory": $gettext("Ce déplacement dépasse le volume horaire par demi-journée permis pour cette matière."),
+    "Division half board": $gettext("Ce déplacement prive une classe ou un groupe d'élèves de tout service de demi-pension libre ce jour-là."),
+    "Teacher half board": $gettext("Ce déplacement prive le professeur de tout service de demi-pension libre ce jour-là."),
+    "Half board capacity": $gettext("Ce déplacement laisse des élèves sans place dans les services de demi-pension ce jour-là."),
+    "Half board balance": $gettext("Ce déplacement déséquilibre la fréquentation des services de demi-pension ce jour-là."),
   };
 }
 
@@ -303,12 +416,14 @@ export function setupSolver(appHost: AppHost): AppHooks {
   host = appHost;
   clientSolve = useClientSolve({
     loading: host.loading, solverProgress, solverElapsedSeconds, solverTimeLimitSeconds, solverKind,
-    solverPipelineStep, solverPipelineTotalSteps,
+    solverPipelineStep, solverPipelineTotalSteps, solverMetrics, solverInitialMetrics,
+    solverSecondsSinceImprovement, solverStopRule, solverRefreshSeconds, solverReport,
   });
   return {
     start: checkStatus,
     rpcOverride,
     backgroundJobStarted,
+    placeCourses,
     fetchHeatmap,
     fetchScore: api.fetchTimetableScore,
     scoreChangeNotification,

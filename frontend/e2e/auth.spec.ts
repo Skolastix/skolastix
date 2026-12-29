@@ -52,9 +52,10 @@ test('mot de passe incorrect affiche une erreur sans authentifier', async ({ pag
 test('se déconnecter efface la session et ramène au formulaire de connexion', async ({ page }) => {
   await loginAsDemo(page);
   await page.goto('/');
-  await expect(page.locator('.sidebar-footer .label', { hasText: 'timetable' })).toBeVisible();
+  await expect(page.locator('.database-switcher-trigger')).toBeVisible();
 
-  await page.locator('.sidebar-footer .label', { hasText: 'Se déconnecter' }).click();
+  await page.locator('.topbar-account-trigger').click();
+  await page.getByRole('menuitem', { name: 'Se déconnecter' }).click();
 
   await expect(page).toHaveURL(/\/login/);
   const cookies = await page.context().cookies();

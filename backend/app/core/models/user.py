@@ -49,6 +49,11 @@ def _validate_password_strength(password: str) -> None:
 
 class User(Base):
     __tablename__ = "users"
+    # Recherche par nom dans un filtre (access_control._name_search_clause, architecture.md § 15.AO) :
+    # pas de colonne `name`, le nom d'usage est calculé.
+    _rec_names_search = ["last_name", "first_name", "email"]
+    # Jamais dupliqué seul (architecture.md § 15.AM) : un compte se crée, il ne se recopie pas (identifiants, accès).
+    __copyable__ = False
     # Gestion des comptes/de la sécurité, orthogonale aux données de planning que le mode exclusif
     # protège (voir core/exclusive_mode.py::_check_exclusive_mode, architecture.md §16.G) — une
     # création/mise à jour de compte ne doit jamais être bloquée par une résolution en cours ailleurs.
@@ -142,6 +147,8 @@ class User(Base):
 
 class UserIdentityProvider(Base):
     __tablename__ = "user_identity_providers"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : une identité de connexion est propre à un compte.
+    __copyable__ = False
     __table_args__ = (
         UniqueConstraint("provider_key", "external_subject", name="uq_user_identity_provider_subject"),
     )

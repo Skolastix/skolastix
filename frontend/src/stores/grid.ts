@@ -6,6 +6,8 @@ import { getSelectedDatabase } from '../services/dbSession';
 export type GridLayoutMode = 'merged' | 'resource_columns' | 'resource_grids';
 // Volet des cours à placer : seulement s'il en reste, toujours, jamais.
 export type UnplacedPanelMode = 'auto' | 'always' | 'never';
+// Couleur des cartes de cours : celle de la matière, ou celle du site (spec.md BR-007, lot 5).
+export type CourseColorMode = 'subject' | 'site';
 
 const LAYOUT_MODES: GridLayoutMode[] = ['merged', 'resource_columns', 'resource_grids'];
 const UNPLACED_PANEL_MODES: UnplacedPanelMode[] = ['auto', 'always', 'never'];
@@ -18,6 +20,14 @@ export const GRID_PREFERENCE_DEFAULTS = {
   placementAssistantActive: true,
   isDetailedView: false,
   unplacedPanel: 'auto' as UnplacedPanelMode,
+  // Sites distants (spec.md BR-007, lot 5) : couleur des cartes selon la matière ou le site, et nom
+  // du site sur les cartes. Proposés seulement s'il existe au moins deux sites.
+  courseColorMode: 'subject' as CourseColorMode,
+  showSiteOnCards: false,
+  // Gestes sur la grille (specs/archive/proposition_visualiseur_evolutions.md § 6 et § 8) : créer un cours
+  // en dessinant une plage, changer la durée d'un cours en tirant son bord haut ou bas.
+  drawToCreate: true,
+  resizeGestures: true,
 };
 
 /** Clé de mémorisation des réglages de la grille : une par base (une période n'a de sens que dans
@@ -58,14 +68,22 @@ export const useGridStore = defineStore('grid', () => {
   const placementAssistantActive = ref<boolean>(typeof saved.placementAssistantActive === 'boolean' ? saved.placementAssistantActive : GRID_PREFERENCE_DEFAULTS.placementAssistantActive);
   const isDetailedView = ref<boolean>(typeof saved.isDetailedView === 'boolean' ? saved.isDetailedView : GRID_PREFERENCE_DEFAULTS.isDetailedView);
   const unplacedPanel = ref<UnplacedPanelMode>(UNPLACED_PANEL_MODES.includes(saved.unplacedPanel) ? saved.unplacedPanel : GRID_PREFERENCE_DEFAULTS.unplacedPanel);
+  const courseColorMode = ref<CourseColorMode>(saved.courseColorMode === 'site' ? 'site' : GRID_PREFERENCE_DEFAULTS.courseColorMode);
+  const showSiteOnCards = ref<boolean>(typeof saved.showSiteOnCards === 'boolean' ? saved.showSiteOnCards : GRID_PREFERENCE_DEFAULTS.showSiteOnCards);
+  const drawToCreate = ref<boolean>(typeof saved.drawToCreate === 'boolean' ? saved.drawToCreate : GRID_PREFERENCE_DEFAULTS.drawToCreate);
+  const resizeGestures = ref<boolean>(typeof saved.resizeGestures === 'boolean' ? saved.resizeGestures : GRID_PREFERENCE_DEFAULTS.resizeGestures);
 
-  watch([autoTarget, layoutMode, placementAssistantActive, isDetailedView, unplacedPanel], () => {
+  watch([autoTarget, layoutMode, placementAssistantActive, isDetailedView, unplacedPanel, courseColorMode, showSiteOnCards, drawToCreate, resizeGestures], () => {
     writeGridPreferences({
       autoTarget: autoTarget.value,
       layoutMode: layoutMode.value,
       placementAssistantActive: placementAssistantActive.value,
       isDetailedView: isDetailedView.value,
       unplacedPanel: unplacedPanel.value,
+      courseColorMode: courseColorMode.value,
+      showSiteOnCards: showSiteOnCards.value,
+      drawToCreate: drawToCreate.value,
+      resizeGestures: resizeGestures.value,
     });
   });
 
@@ -75,6 +93,10 @@ export const useGridStore = defineStore('grid', () => {
     placementAssistantActive.value = GRID_PREFERENCE_DEFAULTS.placementAssistantActive;
     isDetailedView.value = GRID_PREFERENCE_DEFAULTS.isDetailedView;
     unplacedPanel.value = GRID_PREFERENCE_DEFAULTS.unplacedPanel;
+    courseColorMode.value = GRID_PREFERENCE_DEFAULTS.courseColorMode;
+    showSiteOnCards.value = GRID_PREFERENCE_DEFAULTS.showSiteOnCards;
+    drawToCreate.value = GRID_PREFERENCE_DEFAULTS.drawToCreate;
+    resizeGestures.value = GRID_PREFERENCE_DEFAULTS.resizeGestures;
   }
 
   function toggleCourseSelection(id: number, isMulti: boolean) {
@@ -107,6 +129,10 @@ export const useGridStore = defineStore('grid', () => {
     placementAssistantActive,
     isDetailedView,
     unplacedPanel,
+    courseColorMode,
+    showSiteOnCards,
+    drawToCreate,
+    resizeGestures,
     resetDisplayPreferences,
     toggleCourseSelection,
     clearCourseSelection

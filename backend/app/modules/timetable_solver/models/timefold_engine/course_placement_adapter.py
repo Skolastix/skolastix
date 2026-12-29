@@ -8,6 +8,7 @@ from timefold.solver.config import SolverConfig, SolverConfigOverride, ScoreDire
 
 from backend.app.modules.timetable_solver.models.course_placement_common import gather_course_placement_data, write_back_course_placement_assignments
 from backend.app.modules.timetable_solver.models.engine_protocol import SolverEngine, TerminationPolicy
+from backend.app.modules.timetable_solver.models.sites_collection import site_engine_view
 from backend.app.modules.timetable_solver.models.timefold_engine._termination import to_timefold_termination_config
 from backend.app.modules.timetable_solver.models.timefold_engine.constraints import (
     PlanningTeacher,
@@ -21,12 +22,38 @@ from backend.app.modules.timetable_solver.models.timefold_engine.constraints imp
     PlanningResourceConstraint,
     PlanningCourseToCourseConstraint,
     PlanningGroupDemand,
+    PlanningHalfBoardDay,
+    PlanningHalfBoardProfile,
+    PlanningSiteResource,
     PlanningTimetable,
     define_constraints,
 )
 
 
-def _build_course_placement_problem(db: Session, school_id: Optional[int] = None) -> PlanningTimetable:
+def _half_board_days(data) -> list:
+    """Demi-pension, règle 2 et équilibrage : mêmes jours que `impl From<ScheduleInput>` (domain.rs)
+    — rien sans capacité renseignée ni équilibrage."""
+    balance = bool(data.half_board_balance)
+    if not balance and not any(s.for_divisions and s.capacity is not None for s in data.half_board_services):
+        return []
+    days = []
+    for day in range(1, 8):
+        windows = []
+        for s in data.half_board_services:
+            if s.for_divisions and day in s.days:
+                windows += [s.start_minutes, s.end_minutes, s.capacity if s.capacity is not None else -1]
+        seats = []
+        for p in data.half_board_profiles:
+            count = p.seats_by_day[day] if day < len(p.seats_by_day) else 0
+            if count > 0:
+                seats += [p.id, count]
+        if windows and seats:
+            days.append(PlanningHalfBoardDay(id=day, day=day, windows=windows, seats=seats, balance=balance))
+    return days
+
+
+def _build_course_placement_problem(db: Session, school_id: Optional[int] = None, course_ids=None,
+                                    soft_freeze: bool = False) -> PlanningTimetable:
     """
     Domaine COURSE_PLACEMENT (voir plan salles §2) : ne résout que timeslot/week_type. La salle
     n'est pas une PlanningVariable ; elle devient une ressource contrainte via
@@ -38,9 +65,28 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
     cette fonction ne fait plus qu'une conversion champ à champ, strictement mécanique, des DTOs
     neutres vers les types Timefold — aucune règle métier nouvelle ici.
     """
-    data = gather_course_placement_data(db, school_id)
+    data = gather_course_placement_data(db, school_id, course_ids, soft_freeze)
 
-    teachers_map = {t.id: PlanningTeacher(t.id, t.name) for t in data.teachers}
+    # Demi-pension (BR-006) : fenêtres à plat [début, fin, masque des jours, ...], comme
+    # `impl From<ScheduleInput> for Schedule` côté Rust (domain.rs) — mêmes données, même règle.
+    def _flat_windows(public: str) -> list:
+        flat = []
+        for service in data.half_board_services:
+            if getattr(service, public):
+                mask = 0
+                for day in service.days:
+                    mask |= 1 << day
+                flat += [service.start_minutes, service.end_minutes, mask]
+        return flat
+    teacher_windows = _flat_windows("for_teachers")
+    division_windows = _flat_windows("for_divisions")
+    step = data.half_board_step_minutes
+
+    teachers_map = {t.id: PlanningTeacher(
+        t.id, t.name,
+        half_board_windows=[] if t.id in data.half_board_exempt_teacher_ids else list(teacher_windows),
+        half_board_step=step,
+    ) for t in data.teachers}
     non_teaching_staffs_map = {s.id: PlanningNonTeachingStaff(s.id, s.first_name, s.last_name) for s in data.non_teaching_staffs}
     divisions_map = {d.id: PlanningDivision(
         id=d.id,
@@ -48,11 +94,31 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
         max_pedagogic_weight_per_day=d.max_pedagogic_weight_per_day,
         max_pedagogic_weight_per_morning=d.max_pedagogic_weight_per_morning,
         max_pedagogic_weight_per_afternoon=d.max_pedagogic_weight_per_afternoon,
+        half_board_windows=[] if d.id in data.half_board_exempt_division_ids else list(division_windows),
     ) for d in data.divisions}
     timeslots_map = {t.id: PlanningTimeslot(
         t.id, t.day_of_week, t.minutes_from_midnight, t.absolute_end_of_day,
         t.noon_boundary_minutes, t.morning_break_minutes, t.afternoon_break_minutes,
     ) for t in data.timeslots}
+
+    # Sites distants (spec.md BR-007) : une clé par ressource et ses segments à plat (vue commune aux
+    # deux moteurs, sites_collection.site_engine_view).
+    site_resources, site_segments = site_engine_view(data)
+    site_segments_by_course = {}
+    for s in site_segments:
+        site_segments_by_course.setdefault(s.course_id, []).extend(
+            [s.resource_key, s.offset_minutes, s.duration_minutes, s.site_id if s.site_id is not None else -1]
+        )
+    planning_site_resources = []
+    for r in site_resources:
+        travels = []
+        for travel in data.site_travels:
+            breaks_only = travel.division_breaks_only if r.audience == "division" else travel.teacher_breaks_only
+            travels += [travel.site_a_id, travel.site_b_id, travel.duration_minutes, 1 if breaks_only else 0]
+        planning_site_resources.append(PlanningSiteResource(
+            id=r.key, travels=travels, pauses=list(data.site_pause_minutes), step=data.site_step_minutes,
+            max_changes_per_day=r.max_changes_per_day, max_changes_per_week=r.max_changes_per_week,
+        ))
 
     courses_list = [
         PlanningCourse(
@@ -61,11 +127,16 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
             teachers=[teachers_map[tid] for tid in c.teacher_ids if tid in teachers_map],
             non_teaching_staffs=[non_teaching_staffs_map[sid] for sid in c.non_teaching_staff_ids if sid in non_teaching_staffs_map],
             divisions=[divisions_map[did] for did in c.division_ids if did in divisions_map],
-            timeslot=timeslots_map.get(c.timeslot_id) if c.timeslot_id else None,
+            # Gel souple : un cours gelé souple part NON placé pour Timefold (son créneau d'origine
+            # reste dans original_timeslot_id) — sinon sa recherche locale ne le déplace jamais,
+            # voir course_placement_common.py::PlacementScope.
+            timeslot=timeslots_map.get(c.timeslot_id) if c.timeslot_id and not c.move_penalized else None,
             leaf_classroom_ids=c.leaf_classroom_ids,
             is_pinned=c.is_pinned,
             forbid_break_overlap=c.forbid_break_overlap,
             original_timeslot_id=c.original_timeslot_id,
+            original_week_type=c.week_type,
+            move_penalized=c.move_penalized,
             parent_id=c.parent_id,
             pedagogic_weight_total=c.pedagogic_weight_total,
             week_type=c.week_type,
@@ -77,6 +148,8 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
             period_mask=c.period_mask,
             duration_minutes=c.duration_minutes,
             detached_students=[PlanningDetachedStudent(d.student_id, d.begin_day, d.end_day) for d in c.detached_students],
+            half_board_profile_ids=list(c.half_board_profile_ids),
+            site_segments=list(site_segments_by_course.get(c.id, [])),
         )
         for c in data.courses
     ]
@@ -99,6 +172,11 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
             course_id=g.course_id, demand_key=g.demand_key, group_id=g.group_id,
             needed_count=g.needed_count, group_leaf_ids=g.group_leaf_ids,
         ) for g in data.group_demands],
+        half_board_profiles=[PlanningHalfBoardProfile(
+            id=p.id, division_id=p.division_id, half_board_windows=list(division_windows), half_board_step=step,
+        ) for p in data.half_board_profiles],
+        half_board_days=_half_board_days(data),
+        site_resources=planning_site_resources,
         score=None,
     )
 
@@ -137,7 +215,7 @@ def _get_solver_factory():
     return _SOLVER_FACTORY_CACHE
 
 
-def _write_back_course_placement(db, school_id, solution):
+def _write_back_course_placement(db, school_id, solution, course_ids=None, soft_freeze: bool = False):
     """Implémentation Timefold de `SolverEngine.write_back` (engine_protocol.py) — ne fait que
     traduire `solution.courses` (liste de `PlanningCourse`) vers la forme commune `{course_id:
     (timeslot_id réel ou None, week_type)}`, puis délègue à `write_back_course_placement_
@@ -147,10 +225,11 @@ def _write_back_course_placement(db, school_id, solution):
     ne résout plus que timeslot/week_type (voir plan salles §2), l'attribution des salles précises
     est du ressort du domaine CLASSROOM_ASSIGNMENT (classroom_assignment_adapter.py)."""
     assignments = {pc.id: (pc.timeslot.id if pc.timeslot else None, pc.week_type) for pc in solution.courses}
-    write_back_course_placement_assignments(db, school_id, assignments)
+    write_back_course_placement_assignments(db, school_id, assignments, course_ids, soft_freeze)
 
 
-def _run_solve(problem, policy: TerminationPolicy, on_progress, on_started):
+def _run_solve(problem, policy: TerminationPolicy, on_progress, on_started, on_metrics=None):
+    # `on_metrics` (suivi d'un calcul, architecture.md § 26.N) : pas de mesure avec Timefold.
     """
     Implémentation Timefold du contrat `SolverEngine.run_solve` (engine_protocol.py) : construit
     le solveur avec le `TerminationConfig` traduit de `policy`, remonte le solveur lui-même comme
