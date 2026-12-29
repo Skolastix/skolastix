@@ -110,6 +110,7 @@
   --color-surface-raised: var(--zinc-0);   /* menus, modales, notifications (avec ombre) */
   --color-hover: var(--mist-75);           /* survol d'une ligne, d'un élément de menu */
   --color-overlay: rgba(17, 32, 30, 0.5);  /* voile derrière une modale */
+  --color-overlay-strong: rgba(17, 32, 30, 0.75);  /* voile de la fenêtre de calcul, gris foncé (architecture.md § 26.N) */
 
   /* Bordures */
   --color-border: var(--mist-100);         /* séparateurs décoratifs (lignes de tableau, groupes) */
@@ -247,6 +248,7 @@
   --color-surface-raised: var(--zinc-800);
   --color-hover: var(--zinc-800);
   --color-overlay: rgba(0, 0, 0, 0.6);
+  --color-overlay-strong: rgba(0, 0, 0, 0.75);
 
   --color-border: var(--zinc-700);
   --color-border-strong: var(--zinc-600);

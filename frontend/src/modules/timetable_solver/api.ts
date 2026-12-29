@@ -3,6 +3,7 @@
 // ce module (voir modules/registry.ts) : ces routes existent donc toujours quand on les appelle.
 import { apiFetch } from '../../services/api';
 import { $gettext } from '../../i18n';
+import type { ProgressMetrics, SolverReport, StopRule } from './progress';
 
 // progress/elapsed_seconds/time_limit_seconds : null tant qu'aucune résolution n'est en cours (ou
 // pas encore de score connu pour `progress` — voir solver_orchestration.py, le
@@ -24,6 +25,12 @@ export async function fetchTimetableStatus(): Promise<{
   kind: string | null;
   pipeline_step: number;
   pipeline_total_steps: number;
+  // Suivi d'un calcul (architecture.md § 26.N) : absents d'un exécuteur injoignable.
+  metrics?: ProgressMetrics | null;
+  initial_metrics?: ProgressMetrics | null;
+  seconds_since_improvement?: number | null;
+  stop_rule?: StopRule | null;
+  report?: SolverReport | null;
 }> {
   const response = await apiFetch('/api/timetable/status');
   if (!response.ok) {

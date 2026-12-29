@@ -14,7 +14,7 @@ use klepsydrix_solver_core::course_placement::{
     ResourceConstraintInput, Schedule, ScheduleInput, SiteResourceInput, SiteSegmentInput, SiteTravelInput, SitesInput,
     TimeslotInput, MANAGER,
 };
-use klepsydrix_solver_core::course_placement::quality::{placement_issues, timetable_quality, QualityProfile};
+use klepsydrix_solver_core::course_placement::quality::{placement_issues, progress_metrics, timetable_quality, QualityProfile};
 use solverforge::{analyze, SolverEvent};
 
 /// Miroirs PyO3 de `TimeslotInput`/`PreferenceInput`/`CourseInput`/... (`klepsydrix_solver_core::
@@ -533,6 +533,7 @@ fn build_schedule(
         unimproved_spent_limit_seconds,
         half_board: half_board.map(HalfBoardInput::from),
         sites: sites.map(SitesInput::from),
+        quality_profiles: Vec::new(),
     }
     .into()
 }
@@ -606,7 +607,7 @@ fn course_placement_quality(
     let profiles: Vec<QualityProfile> = profiles
         .into_iter()
         .map(|(id, division_id, class_part_ids, added_course_ids, removed_course_ids)| QualityProfile {
-            id, division_id, class_part_ids, added_course_ids, removed_course_ids,
+            id, division_id, class_part_ids, added_course_ids, removed_course_ids, student_count: 1,
         })
         .collect();
     let report = timetable_quality(&schedule, &profiles);
@@ -742,6 +743,7 @@ impl SolveHandle {
     preferences=Vec::new(), class_part_links=Vec::new(), teacher_ids=Vec::new(),
     resource_constraints=Vec::new(), divisions=Vec::new(), course_to_course_constraints=Vec::new(),
     group_demands=Vec::new(), half_board=None, sites=None, on_progress=None, on_started=None,
+    quality_profiles=Vec::new(), on_metrics=None,
 ))]
 #[allow(clippy::too_many_arguments)]
 fn solve_course_placement(
@@ -762,6 +764,8 @@ fn solve_course_placement(
     sites: Option<PySites>,
     on_progress: Option<PyObject>,
     on_started: Option<PyObject>,
+    quality_profiles: Vec<(usize, usize, Vec<usize>, Vec<usize>, Vec<usize>, usize)>,
+    on_metrics: Option<PyObject>,
 ) -> PyResult<(i64, i64, i64, HashMap<usize, (Option<usize>, String)>)> {
     // Avant TOUT `MANAGER.solve(...)` — voir son commentaire (plan_migration_multi_solver.md
     // §2.1.b) : crash en stack overflow confirmé sous résolution incrémentale réelle pour la
@@ -769,11 +773,23 @@ fn solve_course_placement(
     // global, même en `--release`.
     klepsydrix_solver_core::ensure_large_stack_rayon_pool();
 
-    let schedule = build_schedule(
+    let mut schedule = build_schedule(
         timeslots, courses, preferences, class_part_links, teacher_ids, resource_constraints,
         divisions, course_to_course_constraints, group_demands, half_board, sites,
         spent_limit_seconds, best_score_feasible, unimproved_spent_limit_seconds,
     );
+    // Profils d'élèves du suivi d'un calcul (architecture.md § 26.N) : `(id, division_id,
+    // [class_part_id], [cours ajoutés], [cours retirés], effectif)`.
+    schedule.quality_profiles = quality_profiles
+        .into_iter()
+        .map(|(id, division_id, class_part_ids, added_course_ids, removed_course_ids, student_count)| QualityProfile {
+            id, division_id, class_part_ids, added_course_ids, removed_course_ids, student_count,
+        })
+        .collect();
+    // Mesure de l'état de départ AVANT le lancement (le `Schedule` part au solveur), remise à
+    // l'appelant APRÈS `on_started`, qui ouvre la phase côté Python (`SolverState.set_solving`).
+    let mut metrics = crate::MetricsReporter::new(on_metrics);
+    let initial = metrics.measure(py, &schedule, progress_metrics);
 
     let (job_id, mut receiver) = MANAGER
         .solve(schedule)
@@ -782,6 +798,7 @@ fn solve_course_placement(
     if let Some(on_started) = &on_started {
         on_started.call1(py, (SolveHandle { job_id },))?;
     }
+    metrics.send(py, initial)?;
 
     let mut last_best: Option<Schedule> = None;
     let solution = loop {
@@ -792,6 +809,7 @@ fn solve_course_placement(
                     let score = metadata.best_score.unwrap_or(solverforge::HardMediumSoftScore::ZERO);
                     on_progress.call1(py, (score.hard(), score.medium(), score.soft()))?;
                 }
+                metrics.report(py, &solution, progress_metrics, false)?;
                 last_best = Some(solution);
             }
             Some(SolverEvent::Completed { solution, .. }) => break solution,
@@ -811,6 +829,7 @@ fn solve_course_placement(
         }
     };
     let _ = MANAGER.delete(job_id);
+    metrics.report(py, &solution, progress_metrics, true)?;
 
     let assignments = solution.courses.into_iter()
         .map(|c| (c.id, (c.timeslot_idx, c.week_type().to_string())))

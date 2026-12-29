@@ -191,3 +191,70 @@ def test_not_followed_course_leaves_the_profile_gaps(db):
     lines = {line.name: line for line in TimetableQualityLine.read(db) if line.resource_type == "student_profile"}
     assert lines["6A — A — aménagé : E0 Test"].gap_minutes == 0
     assert lines["6A — A"].gap_minutes == 120 and lines["6A — A"].student_count == 1
+
+
+def test_solve_reports_progress_metrics_with_dashboard_gaps(db):
+    """Suivi d'un calcul (architecture.md § 26.N) : le moteur remet, dès l'état de départ, les
+    chiffres de l'écran de calcul — mêmes trous que le tableau de bord, moyenne par élève pondérée
+    par l'effectif des profils (2 élèves à 2 h, 2 élèves à 0 → 1 h)."""
+    from backend.app.modules.timetable_solver.models.engine_protocol import TerminationPolicy
+    from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import (
+        SOLVERFORGE_COURSE_PLACEMENT, course_placement_problem_to_json,
+    )
+    _scaffold(db)
+    problem = SOLVERFORGE_COURSE_PLACEMENT.build_problem(db, None)
+    assert sorted(p[-1] for p in problem.quality_profiles) == [1, 1, 2]
+    # Le navigateur reçoit les mêmes profils, dans le JSON du problème.
+    assert len(course_placement_problem_to_json(problem, 5, True, None)["quality_profiles"]) == 3
+
+    received = []
+    SOLVERFORGE_COURSE_PLACEMENT.run_solve(
+        problem, TerminationPolicy(spent_limit_seconds=5, best_score_feasible=True),
+        lambda *scores: None, lambda handle: None, on_metrics=received.append,
+    )
+    initial = received[0]
+    assert (initial["to_place"], initial["placed"], initial["conflicting"], initial["pinned"]) == (3, 3, 0, 0)
+    assert initial["teacher_gap_minutes"] == 60
+    assert initial["student_gap_minutes"] == 60
+    assert len(received) >= 2, "une mesure de départ, puis au moins la mesure finale"
+
+
+def test_solver_state_keeps_metrics_and_a_report_after_the_job():
+    """Suivi d'un calcul : `/status` porte les mesures de la phase, la règle d'arrêt, puis, revenu
+    au repos, le bilan du calcul (mesures de départ et de fin de chaque phase)."""
+    from backend.app.modules.timetable_solver.models.solver_orchestration import SolverState
+
+    slug = "test_slug_tracking"
+    first = {"to_place": 4, "placed": 1}
+    last = {"to_place": 4, "placed": 4}
+    SolverState.set_solving(slug, object(), time_limit_seconds=300, kind="OPTIMIZE_COURSE_PLACEMENT",
+                            pipeline_step=1, pipeline_total_steps=2,
+                            stop_rule={"unimproved_seconds": 60, "until_feasible": False})
+    SolverState.set_metrics(slug, first)
+    SolverState.set_progress(slug, -1, -10, 0)
+    SolverState.set_metrics(slug, last)
+    snapshot = SolverState.get_snapshot(slug)
+    assert snapshot["initial_metrics"] == first and snapshot["metrics"] == last
+    assert snapshot["stop_rule"] == {"unimproved_seconds": 60, "until_feasible": False}
+    assert snapshot["time_limit_seconds"] == 300
+    assert snapshot["seconds_since_improvement"] is not None and snapshot["seconds_since_improvement"] < 5
+    assert snapshot["report"] is None
+
+    SolverState.set_solving(slug, object(), kind="OPTIMIZE_CLASSROOM_ASSIGNMENT", pipeline_step=2, pipeline_total_steps=2)
+    assert SolverState.get_snapshot(slug)["metrics"] is None  # nouvelle phase, nouvelles mesures
+    SolverState.set_not_solving(slug)
+
+    report = SolverState.get_snapshot(slug)["report"]
+    assert report["kind"] == "OPTIMIZE_COURSE_PLACEMENT" and report["outcome"] == "done"
+    assert [p["kind"] for p in report["phases"]] == ["OPTIMIZE_COURSE_PLACEMENT", "OPTIMIZE_CLASSROOM_ASSIGNMENT"]
+    assert report["phases"][0]["initial_metrics"] == first and report["phases"][0]["metrics"] == last
+
+    # Un calcul arrêté puis un calcul en échec le disent dans leur bilan.
+    SolverState.set_solving(slug, object(), kind="COURSE_PLACEMENT")
+    SolverState.stop_solving(slug)
+    SolverState.set_not_solving(slug)
+    assert SolverState.get_snapshot(slug)["report"]["outcome"] == "stopped"
+    SolverState.set_solving(slug, object(), kind="COURSE_PLACEMENT")
+    SolverState.mark_failed(slug)
+    SolverState.set_not_solving(slug)
+    assert SolverState.get_snapshot(slug)["report"]["outcome"] == "failed"

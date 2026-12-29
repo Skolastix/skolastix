@@ -228,7 +228,8 @@ def _write_back_course_placement(db, school_id, solution, course_ids=None, soft_
     write_back_course_placement_assignments(db, school_id, assignments, course_ids, soft_freeze)
 
 
-def _run_solve(problem, policy: TerminationPolicy, on_progress, on_started):
+def _run_solve(problem, policy: TerminationPolicy, on_progress, on_started, on_metrics=None):
+    # `on_metrics` (suivi d'un calcul, architecture.md § 26.N) : pas de mesure avec Timefold.
     """
     Implémentation Timefold du contrat `SolverEngine.run_solve` (engine_protocol.py) : construit
     le solveur avec le `TerminationConfig` traduit de `policy`, remonte le solveur lui-même comme

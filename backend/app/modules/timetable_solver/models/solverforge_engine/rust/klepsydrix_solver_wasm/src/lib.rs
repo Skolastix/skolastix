@@ -169,6 +169,32 @@ pub fn solve_classroom_assignment_chunk(json: &str, chunk_seconds: u32) -> Resul
         .map_err(|error| JsValue::from_str(&format!("échec de sérialisation du résultat : {error}")))
 }
 
+/// Chiffres du suivi d'un calcul (architecture.md § 26.N) d'un `Schedule` DÉJÀ converti — la même
+/// fonction que le serveur (`klepsydrix_solver_py`, rappel `on_metrics`). Appelée par le Worker
+/// avant le premier paquet puis après chaque paquet ; renvoie le JSON de `ProgressMetrics`.
+#[wasm_bindgen]
+pub fn course_placement_progress_metrics(json: &str) -> Result<String, JsValue> {
+    install_panic_hook();
+    use klepsydrix_solver_core::course_placement::{quality::progress_metrics, Schedule};
+
+    let schedule: Schedule = serde_json::from_str(json)
+        .map_err(|error| JsValue::from_str(&format!("JSON d'entrée invalide : {error}")))?;
+    serde_json::to_string(&progress_metrics(&schedule))
+        .map_err(|error| JsValue::from_str(&format!("échec de sérialisation des chiffres : {error}")))
+}
+
+/// Voir `course_placement_progress_metrics` ci-dessus (domaine CLASSROOM_ASSIGNMENT).
+#[wasm_bindgen]
+pub fn classroom_assignment_progress_metrics(json: &str) -> Result<String, JsValue> {
+    install_panic_hook();
+    use klepsydrix_solver_core::classroom_assignment::{progress::progress_metrics, Schedule};
+
+    let schedule: Schedule = serde_json::from_str(json)
+        .map_err(|error| JsValue::from_str(&format!("JSON d'entrée invalide : {error}")))?;
+    serde_json::to_string(&progress_metrics(&schedule))
+        .map_err(|error| JsValue::from_str(&format!("échec de sérialisation des chiffres : {error}")))
+}
+
 #[wasm_bindgen]
 pub fn ping() -> String {
     "klepsydrix_solver_wasm: prêt (solve_course_placement_chunk/solve_classroom_assignment_chunk)".to_string()

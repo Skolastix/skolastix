@@ -37,5 +37,8 @@ solverforge::planning_model! {
 /// par domaine — chaque domaine a son propre type `Schedule`, donc son propre gestionnaire).
 pub static MANAGER: solverforge::SolverManager<Schedule> = solverforge::SolverManager::new();
 
+// Chiffres du suivi d'un calcul (architecture.md § 26.N) — lecture seule, comme course_placement::quality.
+pub mod progress;
+
 #[cfg(test)]
 mod solve_tests;

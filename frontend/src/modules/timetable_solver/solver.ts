@@ -13,6 +13,7 @@ import { compareScore, mostDegradedConstraint, scoreLevels } from './scoreCompar
 import { $gettext, $ngettext } from '../../i18n';
 import { notifyLocally } from '../../services/pwa';
 import { reportPlacement, takePlacementSnapshot, type PlacementSnapshot } from './placementReport';
+import type { ProgressMetrics, SolverReport, StopRule } from './progress';
 
 // État d'un calcul en cours, lu par SolverProgressOverlay.vue — que le calcul tourne sur le serveur
 // (sondage de GET /api/timetable/status) ou dans le navigateur (useClientSolve.ts).
@@ -30,6 +31,17 @@ export const solverQueueLength = ref<number>(0);
 export const solverKind = ref<string | null>(null);
 export const solverPipelineStep = ref<number>(1);
 export const solverPipelineTotalSteps = ref<number>(1);
+// Suivi d'un calcul (spec.md, « Suivre un calcul, puis son bilan » ; architecture.md § 26.N) :
+// chiffres métier de la phase (départ et dernier), ancienneté de la dernière amélioration, règle
+// d'arrêt, rythme d'actualisation (3 s : sondage du serveur ; 5 s : paquets du navigateur), et le
+// bilan du calcul fini, affiché jusqu'à ce que l'utilisateur le ferme.
+export const solverMetrics = ref<ProgressMetrics | null>(null);
+export const solverInitialMetrics = ref<ProgressMetrics | null>(null);
+export const solverSecondsSinceImprovement = ref<number | null>(null);
+export const solverStopRule = ref<StopRule | null>(null);
+export const SERVER_REFRESH_SECONDS = 3;
+export const solverRefreshSeconds = ref<number>(SERVER_REFRESH_SECONDS);
+export const solverReport = ref<SolverReport | null>(null);
 
 // Mode client (navigateur/WASM, plan_migration_multi_solver.md §5.x) — `clientSolveActive`
 // distingue, pour stopSolve ci-dessous, lequel des deux chemins est actuellement en cours (annuler
@@ -150,12 +162,20 @@ async function checkStatus() {
       solverKind.value = res.kind;
       solverPipelineStep.value = res.pipeline_step;
       solverPipelineTotalSteps.value = res.pipeline_total_steps;
+      solverMetrics.value = res.metrics ?? null;
+      solverInitialMetrics.value = res.initial_metrics ?? null;
+      solverSecondsSinceImprovement.value = res.seconds_since_improvement ?? null;
+      solverStopRule.value = res.stop_rule ?? null;
+      solverRefreshSeconds.value = SERVER_REFRESH_SECONDS;
+      solverReport.value = null;
       if (!pollingInterval) {
-        pollingInterval = window.setInterval(checkStatus, 3000);
+        pollingInterval = window.setInterval(checkStatus, SERVER_REFRESH_SECONDS * 1000);
       }
     } else {
       if (host.loading.value) {
         host.loading.value = false;
+        // Bilan seulement dans l'onglet qui suivait le calcul (c'est lui qui voit la transition).
+        solverReport.value = res.report ?? null;
         host.reloadData();
         if (serverPlacementPending) {
           void reportPlacement(serverPlacementPending, host.notify);
@@ -171,6 +191,10 @@ async function checkStatus() {
       solverKind.value = null;
       solverPipelineStep.value = 1;
       solverPipelineTotalSteps.value = 1;
+      solverMetrics.value = null;
+      solverInitialMetrics.value = null;
+      solverSecondsSinceImprovement.value = null;
+      solverStopRule.value = null;
       if (pollingInterval) {
         window.clearInterval(pollingInterval);
         pollingInterval = undefined;
@@ -392,7 +416,8 @@ export function setupSolver(appHost: AppHost): AppHooks {
   host = appHost;
   clientSolve = useClientSolve({
     loading: host.loading, solverProgress, solverElapsedSeconds, solverTimeLimitSeconds, solverKind,
-    solverPipelineStep, solverPipelineTotalSteps,
+    solverPipelineStep, solverPipelineTotalSteps, solverMetrics, solverInitialMetrics,
+    solverSecondsSinceImprovement, solverStopRule, solverRefreshSeconds, solverReport,
   });
   return {
     start: checkStatus,

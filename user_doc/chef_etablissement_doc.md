@@ -913,11 +913,25 @@ l'emploi du temps — dans cet ordre : **Placement automatique** → **Attribuer
 
 **Le calcul tourne dans votre navigateur.** Par défaut, ces trois actions s'exécutent sur votre
 ordinateur, dans l'onglet de Skolastix, et non sur le serveur (votre administrateur peut choisir
-l'inverse). Une fenêtre de progression affiche l'évolution du score :
+l'inverse). Une fenêtre de suivi s'affiche au centre de l'écran, sur un voile gris foncé :
+- **l'avancement** : nombre de cours à placer (et de cours figés, qui restent à leur place), puis
+  une barre — cours **placés**, **en conflit** (placés en infraction à une règle stricte),
+  **non placés** ; pour les salles : attribuées, en conflit, sans salle ;
+- **la qualité** : trous moyens par élève et par enseignant, chaque semaine (les mêmes chiffres
+  que l'écran **Qualité** du tableau de bord) ; pendant une optimisation, avec la valeur **au
+  départ** et la valeur **maintenant**, une amélioration en vert, ainsi que le nombre de cours
+  posés sur un créneau à éviter ;
+- **le temps** : temps écoulé, durée maximale, dernière amélioration et ce qui arrêtera le calcul ;
+  l'affichage est actualisé toutes les 5 secondes (toutes les 3 secondes pour un calcul sur le
+  serveur) ;
 - **gardez l'onglet ouvert** jusqu'à la fin : le fermer interrompt le calcul ;
-- le bouton **« Arrêter le calcul »** interrompt la recherche et **enregistre la meilleure
-  solution trouvée jusque-là** ;
+- le bouton **« Arrêter et garder le résultat »** interrompt la recherche et **enregistre la
+  meilleure solution trouvée jusque-là** ;
 - la durée dépend de la puissance de votre ordinateur.
+
+À la fin, la même fenêtre fait le **bilan** : durée, cours placés sur le total, trous, et un lien
+**« Voir les cours non placés »** s'il en reste. Le résultat est déjà enregistré : il n'y a rien à
+valider, seulement à **fermer** la fenêtre.
 
 ### 8.1 Placement automatique
 
@@ -1014,7 +1028,7 @@ globalement placé. Réglages :
   - **Arrêt si aucune amélioration pendant** (défaut 15 min).
 
   Une valeur refusée (au-delà du plafond, par exemple) rouvre la ligne et montre le champ en
-  cause. Le bouton « Arrêter le calcul » enregistre à tout moment la meilleure solution trouvée :
+  cause. Le bouton « Arrêter et garder le résultat » enregistre à tout moment la meilleure solution trouvée :
   la durée maximale n'est qu'un plafond.
 
 Le même encart « Pris en compte par le calcul » que pour le placement (§8.1) rappelle ce que le

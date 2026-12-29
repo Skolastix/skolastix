@@ -17,7 +17,7 @@ dictées par le crate `solverforge` (zéro règle métier nouvelle, voir leurs c
   simplement propagée ici.
 """
 import types
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy.orm import Session
@@ -47,6 +47,11 @@ class SolverForgeCoursePlacementProblem:
     half_board: Optional[Any] = None
     # Sites distants (BR-007) : `None` sans donnée de site — les règles sont alors sans effet.
     sites: Optional[Any] = None
+    # Profils d'élèves du suivi d'un calcul (architecture.md § 26.N) : tuples `(id, division_id,
+    # [class_part_id], [cours ajoutés], [cours retirés], effectif)`, remplis par
+    # `_build_course_placement_problem_for_solve` seulement — le score, l'aide au placement et le
+    # tableau de bord n'en ont pas besoin.
+    quality_profiles: List[Tuple] = field(default_factory=list)
 
 
 @dataclass
@@ -254,6 +259,11 @@ def course_placement_problem_to_json(
         "spent_limit_seconds": spent_limit_seconds,
         "best_score_feasible": best_score_feasible,
         "unimproved_spent_limit_seconds": unimproved_spent_limit_seconds,
+        "quality_profiles": [
+            {"id": pid, "division_id": division_id, "class_part_ids": list(parts), "added_course_ids": list(added),
+             "removed_course_ids": list(removed), "student_count": count}
+            for pid, division_id, parts, added, removed, count in problem.quality_profiles
+        ],
     }
 
 
@@ -310,7 +320,22 @@ def parse_course_placement_solution(schedule: dict, timeslot_id_by_index: List[i
     )
 
 
-def _run_solve(problem: SolverForgeCoursePlacementProblem, policy: TerminationPolicy, on_progress, on_started):
+def _build_course_placement_problem_for_solve(db: Session, school_id: Optional[int] = None, course_ids=None,
+                                              soft_freeze: bool = False) -> SolverForgeCoursePlacementProblem:
+    """`SolverEngine.build_problem` : le problème de `_build_course_placement_problem`, plus les
+    profils d'élèves dont le suivi d'un calcul tire les trous moyens par élève (architecture.md
+    § 26.N) — serveur (`_run_solve`) comme navigateur (`course_placement_problem_to_json`)."""
+    from backend.app.modules.timetable_solver.models.timetable_quality import student_profiles
+    problem = _build_course_placement_problem(db, school_id, course_ids, soft_freeze)
+    problem.quality_profiles = [
+        (p["id"], p["division_id"], p["class_part_ids"], p["added_course_ids"], p["removed_course_ids"], p["student_count"])
+        for p in student_profiles(db)
+    ]
+    return problem
+
+
+def _run_solve(problem: SolverForgeCoursePlacementProblem, policy: TerminationPolicy, on_progress, on_started,
+               on_metrics=None):
     """Implémentation SolverForge de `SolverEngine.run_solve` (engine_protocol.py) — `handle`
     remonté à `on_started` expose déjà `.terminate_early()` (`SolveHandle`, `klepsydrix_solver_py`),
     même contrat que le `Solver` Timefold remonté tel quel par l'adaptateur Timefold."""
@@ -322,6 +347,7 @@ def _run_solve(problem: SolverForgeCoursePlacementProblem, policy: TerminationPo
         divisions=problem.divisions, course_to_course_constraints=problem.course_to_course_constraints,
         group_demands=problem.group_demands, half_board=problem.half_board, sites=problem.sites,
         on_progress=on_progress, on_started=on_started,
+        quality_profiles=problem.quality_profiles, on_metrics=on_metrics,
     )
     return SolverForgeCoursePlacementSolution(
         assignments=assignments, timeslot_id_by_index=problem.timeslot_id_by_index,
@@ -464,7 +490,7 @@ def _explain_timetable_score_solverforge(db: Session, school_id: Optional[int] =
 # consommé par course_placement_solver.py (registre {"timefold": ..., "solverforge": ...}, voir
 # plan_migration_multi_solver.md §2.1.b). `explain` et `compute_heatmap` implémentés ci-dessus.
 SOLVERFORGE_COURSE_PLACEMENT = SolverEngine(
-    build_problem=_build_course_placement_problem,
+    build_problem=_build_course_placement_problem_for_solve,
     run_solve=_run_solve,
     write_back=_write_back_course_placement,
     explain=_explain_timetable_score_solverforge,

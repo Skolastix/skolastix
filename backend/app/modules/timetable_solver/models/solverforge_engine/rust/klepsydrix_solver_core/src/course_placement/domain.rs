@@ -33,6 +33,7 @@ use solverforge::prelude::*;
 use solverforge::SolverConfig;
 
 use crate::course_placement::constraints::define_constraints;
+use crate::course_placement::quality::QualityProfile;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 #[problem_fact]
@@ -511,6 +512,11 @@ pub struct Schedule {
     #[serde(default)]
     pub half_board_days: Vec<HalfBoardDay>,
 
+    /// Profils d'élèves, pour les trous moyens par élève du suivi d'un calcul (architecture.md
+    /// § 26.N) : une mesure, jamais une contrainte — vide, le score n'en dépend pas.
+    #[serde(default)]
+    pub quality_profiles: Vec<QualityProfile>,
+
     // Les 3 champs de `engine_protocol.TerminationPolicy` (Python), MÉCANIQUEMENT recopiés sur la
     // solution par le binding PyO3 (`klepsydrix_solver_py/src/course_placement.rs`) — zéro rapport
     // avec le domaine métier COURSE_PLACEMENT, juste le véhicule que `solverforge` impose pour
@@ -978,6 +984,9 @@ pub struct ScheduleInput {
     // Sites distants (BR-007) : absent, ou sans donnée de site, règles sans effet.
     #[serde(default)]
     pub sites: Option<SitesInput>,
+    // Profils d'élèves du suivi d'un calcul (§ 26.N) : absent, pas de trous par élève.
+    #[serde(default)]
+    pub quality_profiles: Vec<QualityProfile>,
 }
 
 /// Ligne de trajet telle que l'envoie la collecte (`sites_collection.py`).
@@ -1168,6 +1177,7 @@ impl From<ScheduleInput> for Schedule {
             courses,
             half_board_step_minutes: half_board.step_minutes,
             half_board_days,
+            quality_profiles: input.quality_profiles,
             spent_limit_seconds: input.spent_limit_seconds,
             best_score_feasible: input.best_score_feasible,
             unimproved_spent_limit_seconds: input.unimproved_spent_limit_seconds,

@@ -13,6 +13,9 @@
 //!   (`penalize_unassigned_course`), toute autre règle stricte en coûte 1000 : un gain signifie que
 //!   le cours participait à une violation. Le détail par contrainte (recalcul complet) n'est fait que
 //!   pour ces cours-là.
+//! - `progress_metrics` : les chiffres du suivi d'un calcul (architecture.md § 26.N) — cours placés,
+//!   en conflit, non placés, trous moyens, cours sur un créneau à éviter —, sur une solution en
+//!   cours de résolution ou sur l'état de départ.
 
 use std::collections::HashMap;
 
@@ -30,7 +33,9 @@ const COURSES_DESCRIPTOR_INDEX: usize = 0;
 /// détachés et aménagements d'emploi du temps »). La règle de priorité n'a pas à être appliquée
 /// ici : le trou ne dépend que de la réunion des heures occupées, et un cours où l'élève est
 /// détaché couvre de toute façon la plage commune.
-#[derive(Clone, Debug, serde::Deserialize)]
+/// `student_count` : effectif du profil, poids de la moyenne par élève de `progress_metrics`
+/// (1 par défaut ; le tableau de bord pondère de son côté).
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct QualityProfile {
     pub id: usize,
     pub division_id: usize,
@@ -39,6 +44,12 @@ pub struct QualityProfile {
     pub added_course_ids: Vec<usize>,
     #[serde(default)]
     pub removed_course_ids: Vec<usize>,
+    #[serde(default = "one")]
+    pub student_count: usize,
+}
+
+fn one() -> usize {
+    1
 }
 
 #[derive(Debug, Default, serde::Serialize)]
@@ -171,6 +182,80 @@ pub fn placement_issues(schedule: &Schedule) -> Vec<PlacementIssue> {
     issues
 }
 
+/// Chiffres du suivi d'un calcul (architecture.md § 26.N), sérialisés tels quels vers l'interface.
+/// Les comptes de cours portent sur les cours que le calcul peut bouger (`to_place`, non épinglés) ;
+/// `pinned` compte les cours figés.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize)]
+pub struct ProgressMetrics {
+    pub to_place: usize,
+    pub pinned: usize,
+    pub placed: usize,
+    pub conflicting: usize,
+    /// Cours placés sur un créneau qu'une ressource préfère éviter (`Resource preference undesirable`).
+    pub avoided_slots: usize,
+    /// Trous hebdomadaires moyens, en minutes, par enseignant (qui a au moins un cours) et par élève
+    /// (moyenne des profils pondérée par leur effectif) ; `None` sans enseignant ou sans profil.
+    pub teacher_gap_minutes: Option<i64>,
+    pub student_gap_minutes: Option<i64>,
+}
+
+const AVOIDED_SLOT_CONSTRAINT: &str = "Resource preference undesirable";
+
+pub fn progress_metrics(schedule: &Schedule) -> ProgressMetrics {
+    let mut metrics = ProgressMetrics::default();
+    let mut movable_placed: Vec<(usize, usize)> = Vec::new();
+    for (idx, course) in schedule.courses.iter().enumerate() {
+        if course.is_pinned {
+            metrics.pinned += 1;
+            continue;
+        }
+        metrics.to_place += 1;
+        if let Some(ts) = course.timeslot_idx {
+            metrics.placed += 1;
+            movable_placed.push((idx, ts));
+        }
+    }
+
+    let mut director = ScoreDirector::with_descriptor(
+        schedule.clone(),
+        define_constraints(),
+        Schedule::descriptor(),
+        Schedule::entity_count,
+    );
+    let base = director.calculate_score();
+    metrics.avoided_slots = director
+        .constraint_match_totals()
+        .into_iter()
+        .filter(|(name, _weight, _score, _count)| name == AVOIDED_SLOT_CONSTRAINT)
+        .map(|(_name, _weight, _score, count)| count)
+        .sum();
+    // Le score dur ne compte que les cours non placés (1 point chacun, toute autre règle stricte en
+    // coûte 1000) : aucun conflit possible, la recherche cours par cours est inutile.
+    let unassigned = schedule.courses.iter().filter(|c| c.timeslot_idx.is_none()).count() as i64;
+    if base.hard() < -unassigned {
+        for (idx, timeslot_idx) in movable_placed {
+            let without = director.do_change(COURSES_DESCRIPTOR_INDEX, idx, |s| s.courses[idx].timeslot_idx = None);
+            if without.hard() > base.hard() {
+                metrics.conflicting += 1;
+            }
+            director.do_change(COURSES_DESCRIPTOR_INDEX, idx, |s| s.courses[idx].timeslot_idx = Some(timeslot_idx));
+        }
+    }
+
+    let report = timetable_quality(schedule, &schedule.quality_profiles);
+    if !report.teachers.is_empty() {
+        let total: i64 = report.teachers.iter().map(|(_id, minutes)| minutes).sum();
+        metrics.teacher_gap_minutes = Some((total as f64 / report.teachers.len() as f64).round() as i64);
+    }
+    let weights: HashMap<usize, usize> = schedule.quality_profiles.iter().map(|p| (p.id, p.student_count)).collect();
+    let students: usize = report.profiles.iter().map(|(id, _m)| weights.get(id).copied().unwrap_or(1)).sum();
+    if students > 0 {
+        let total: i64 = report.profiles.iter().map(|(id, minutes)| minutes * weights.get(id).copied().unwrap_or(1) as i64).sum();
+        metrics.student_gap_minutes = Some((total as f64 / students as f64).round() as i64);
+    }
+    metrics
+}
+
 /// Profil d'élèves aménagé (spec.md, « Élèves détachés ») : un cours ajouté est suivi même hors de
 /// la structure, un cours retiré ne l'est plus même s'il vise la classe.
 #[cfg(test)]
@@ -192,7 +277,7 @@ mod tests {
     }
 
     fn profile(added: Vec<usize>, removed: Vec<usize>) -> QualityProfile {
-        QualityProfile { id: 1, division_id: 7, class_part_ids: vec![], added_course_ids: added, removed_course_ids: removed }
+        QualityProfile { id: 1, division_id: 7, class_part_ids: vec![], added_course_ids: added, removed_course_ids: removed, student_count: 1 }
     }
 
     #[test]

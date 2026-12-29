@@ -97,10 +97,15 @@ class _Slot:
             kind = event.get("type")
             slug = event.get("slug")
             if kind == "solving":
-                SolverState.set_solving(slug, _ProcessHandle(self), kind=event["kind"],
-                                        pipeline_step=event["step"], pipeline_total_steps=event["total"])
+                SolverState.set_solving(slug, _ProcessHandle(self), time_limit_seconds=event.get("limit"),
+                                        kind=event["kind"], pipeline_step=event["step"],
+                                        pipeline_total_steps=event["total"], stop_rule=event.get("stop_rule"))
             elif kind == "progress":
                 SolverState.set_progress(slug, *event["scores"])
+            elif kind == "metrics":
+                SolverState.set_metrics(slug, event["metrics"])
+            elif kind == "failed":
+                SolverState.mark_failed(slug)
             elif kind == "finished":
                 if event.get("release_lock"):
                     self._release_lock(slug)
@@ -219,7 +224,8 @@ class _Relay:
             except Exception:
                 pass
 
-    def set_solving(self, slug, solver, time_limit_seconds=None, kind=None, pipeline_step=1, pipeline_total_steps=None):
+    def set_solving(self, slug, solver, time_limit_seconds=None, kind=None, pipeline_step=1, pipeline_total_steps=None,
+                    stop_rule=None):
         with self._lock:
             self._handle = solver
             stop = self._stop
@@ -229,7 +235,7 @@ class _Relay:
             except Exception:
                 pass
         self._send({"type": "solving", "slug": slug, "kind": kind, "step": pipeline_step,
-                    "total": pipeline_total_steps or 1})
+                    "total": pipeline_total_steps or 1, "limit": time_limit_seconds, "stop_rule": stop_rule})
 
     def set_progress(self, slug, *scores) -> None:
         now = time.monotonic()
@@ -237,6 +243,13 @@ class _Relay:
             return
         self._last_progress = now
         self._send({"type": "progress", "slug": slug, "scores": list(scores)})
+
+    def set_metrics(self, slug, metrics) -> None:
+        # Déjà espacées par le moteur (au plus toutes les 2 s) : relayées telles quelles.
+        self._send({"type": "metrics", "slug": slug, "metrics": metrics})
+
+    def mark_failed(self, slug) -> None:
+        self._send({"type": "failed", "slug": slug})
 
     def is_stop_requested(self, slug) -> bool:
         with self._lock:

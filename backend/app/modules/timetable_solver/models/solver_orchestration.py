@@ -77,6 +77,12 @@ class _PerDbSolverState:
         # consulté par l'orchestrateur du pipeline ENTRE deux phases (pas seulement pendant
         # solver.solve()) — voir le cas limite documenté dans _run_job_phases.
         "kind", "pipeline_step", "pipeline_total_steps", "stop_requested",
+        # Suivi d'un calcul (architecture.md § 26.N) : mesures de la phase (`initial_metrics`, la
+        # première, `metrics`, la dernière), dernière amélioration, règle d'arrêt de la phase ;
+        # pour tout le calcul, son début, ses phases, son échec éventuel, et son bilan (`report`),
+        # qui survit au retour au repos jusqu'au calcul suivant.
+        "initial_metrics", "metrics", "last_improvement_at", "stop_rule",
+        "job_started_at", "job_phases", "failed", "report",
     )
 
     def __init__(self):
@@ -91,6 +97,14 @@ class _PerDbSolverState:
         self.pipeline_step = 1
         self.pipeline_total_steps = 1
         self.stop_requested = False
+        self.initial_metrics = None
+        self.metrics = None
+        self.last_improvement_at = None
+        self.stop_rule = None
+        self.job_started_at = None
+        self.job_phases = []
+        self.failed = False
+        self.report = None
 
 
 class SolverState:
@@ -141,6 +155,14 @@ class SolverState:
             state.pipeline_step = 1
             state.pipeline_total_steps = pipeline_total_steps
             state.stop_requested = False
+            state.initial_metrics = None
+            state.metrics = None
+            state.last_improvement_at = None
+            state.stop_rule = None
+            state.job_started_at = None
+            state.job_phases = []
+            state.failed = False
+            state.report = None
         with cls._queue_lock:
             if slug not in cls._queue_order:
                 cls._queue_order.append(slug)
@@ -168,7 +190,8 @@ class SolverState:
             return position, len(cls._queue_order)
 
     @classmethod
-    def set_solving(cls, slug: str, solver, time_limit_seconds=None, kind: str = None, pipeline_step: int = 1, pipeline_total_steps: int = None):
+    def set_solving(cls, slug: str, solver, time_limit_seconds=None, kind: str = None, pipeline_step: int = 1,
+                    pipeline_total_steps: int = None, stop_rule: dict = None):
         """
         `solver` : le handle annulable remonté par `on_started` depuis `SolverEngine.run_solve`
         (voir engine_protocol.py) — pour Timefold, l'objet solveur natif lui-même (expose déjà
@@ -178,15 +201,30 @@ class SolverState:
         PAS repasser par NOT_SOLVING entre deux phases d'un même job (voir _run_job_phases) : ce
         changement de phase appelle set_solving() directement, jamais set_not_solving() entre les
         deux, pour éviter un flicker "pas de solve en cours" côté IHM entre les deux étapes.
+
+        `stop_rule` : règle d'arrêt de la phase, pour l'affichage (`{"unimproved_seconds": …,
+        "until_feasible": …}`, voir `_run_solve_phase`). La phase 1 ouvre un nouveau calcul (début,
+        liste des phases, bilan précédent effacé) ; chaque phase y ajoute sa ligne.
         """
         state = cls._for(slug)
         with state.lock:
+            now = time.monotonic()
+            if pipeline_step == 1:
+                state.job_started_at = now
+                state.job_phases = []
+                state.failed = False
+                state.report = None
+            state.job_phases.append({"kind": kind or state.kind, "initial_metrics": None, "metrics": None})
+            state.initial_metrics = None
+            state.metrics = None
+            state.last_improvement_at = now
+            state.stop_rule = stop_rule
             stop_already_requested = state.stop_requested
             state.active_solver = solver
             state.status = "SOLVING"
             state.progress = None
             state.last_progress_at = None
-            state.started_at = time.monotonic()
+            state.started_at = now
             state.time_limit_seconds = time_limit_seconds
             if kind is not None:
                 state.kind = kind
@@ -209,8 +247,23 @@ class SolverState:
 
     @classmethod
     def set_not_solving(cls, slug: str):
+        """Retour au repos. Si des phases ont tourné, leur bilan (`report`) est gardé pour l'onglet
+        qui suivait le calcul : nature (celle de la 1re phase), issue (`done`, `stopped`,
+        `failed`), durée totale, mesures de départ et de fin de chaque phase."""
         state = cls._for(slug)
         with state.lock:
+            if state.job_phases:
+                outcome = "failed" if state.failed else "stopped" if state.stop_requested else "done"
+                elapsed = None if state.job_started_at is None else round(time.monotonic() - state.job_started_at, 1)
+                state.report = {"kind": state.job_phases[0]["kind"], "outcome": outcome,
+                                "elapsed_seconds": elapsed, "phases": state.job_phases}
+            state.job_phases = []
+            state.job_started_at = None
+            state.failed = False
+            state.initial_metrics = None
+            state.metrics = None
+            state.last_improvement_at = None
+            state.stop_rule = None
             state.active_solver = None
             state.status = "NOT_SOLVING"
             state.progress = None
@@ -332,6 +385,9 @@ class SolverState:
         now = time.monotonic()
         state = cls._for(slug)
         with state.lock:
+            # Chaque notification est une nouvelle meilleure solution : la dernière amélioration
+            # est notée avant le filtrage d'une mise à jour par seconde.
+            state.last_improvement_at = now
             if state.last_progress_at is not None and now - state.last_progress_at < 1.0:
                 return
             state.last_progress_at = now
@@ -341,6 +397,28 @@ class SolverState:
             else:
                 hard_score, soft_score = scores
                 state.progress = {"hard_score": hard_score, "soft_score": soft_score}
+
+    @classmethod
+    def set_metrics(cls, slug: str, metrics: dict):
+        """Mesures du suivi d'un calcul (architecture.md § 26.N), remises par le rappel `on_metrics`
+        du moteur : la première de la phase est son état de départ."""
+        state = cls._for(slug)
+        with state.lock:
+            if state.initial_metrics is None:
+                state.initial_metrics = metrics
+            state.metrics = metrics
+            if state.job_phases:
+                phase = state.job_phases[-1]
+                if phase["initial_metrics"] is None:
+                    phase["initial_metrics"] = metrics
+                phase["metrics"] = metrics
+
+    @classmethod
+    def mark_failed(cls, slug: str):
+        """Le calcul a échoué : son bilan le dira (`outcome: failed`)."""
+        state = cls._for(slug)
+        with state.lock:
+            state.failed = True
 
     @classmethod
     def get_snapshot(cls, slug: str):
@@ -359,6 +437,14 @@ class SolverState:
             kind = state.kind
             pipeline_step = state.pipeline_step
             pipeline_total_steps = state.pipeline_total_steps
+            tracking = {
+                "metrics": state.metrics,
+                "initial_metrics": state.initial_metrics,
+                "seconds_since_improvement": None if state.last_improvement_at is None
+                else round(time.monotonic() - state.last_improvement_at, 1),
+                "stop_rule": state.stop_rule,
+                "report": state.report,
+            }
         queue_position, queue_length = cls.queue_snapshot(slug)
         return {
             "status": status,
@@ -370,6 +456,7 @@ class SolverState:
             "kind": kind,
             "pipeline_step": pipeline_step,
             "pipeline_total_steps": pipeline_total_steps,
+            **tracking,
         }
 
 
@@ -450,6 +537,7 @@ def _run_job_phases(db, db_session, school_id, slug, kind, phases, state=None):
     except Exception as e:
         db.rollback()
         logger.error("Job thread error: %s", e)
+        state.mark_failed(slug)
         try:
             clear_exclusive_mode(db, outcome="failed")
         except Exception:
@@ -484,11 +572,19 @@ def _run_solve_phase(db, slug, phase_kind, engine: SolverEngine, policy: Termina
     problem = engine.build_problem(db, school_id, **scope)
 
     def _on_started(handle):
-        state.set_solving(slug, handle, kind=phase_kind, pipeline_step=pipeline_step, pipeline_total_steps=pipeline_total_steps)
+        state.set_solving(
+            slug, handle, time_limit_seconds=policy.spent_limit_seconds, kind=phase_kind,
+            pipeline_step=pipeline_step, pipeline_total_steps=pipeline_total_steps,
+            stop_rule={"unimproved_seconds": policy.unimproved_spent_limit_seconds,
+                       "until_feasible": policy.best_score_feasible},
+        )
 
     def _on_progress(*scores):
         state.set_progress(slug, *scores)
 
-    solution = engine.run_solve(problem, policy, _on_progress, _on_started)
+    def _on_metrics(metrics):
+        state.set_metrics(slug, metrics)
+
+    solution = engine.run_solve(problem, policy, _on_progress, _on_started, on_metrics=_on_metrics)
     engine.write_back(db, school_id, solution, **scope)
     return solution

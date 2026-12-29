@@ -6591,6 +6591,56 @@ avait tout placé (0 / +63). Optimisation de 126 cours placés (menu « Optimisa
 (`test_solver.py`) — trois cours d'un enseignant séparés par des trous, déjà placés ;
 l'optimisation doit les remettre bout à bout et garder la semaine « W ».
 
+### N. Suivi d'un calcul : chiffres métier et bilan (2026-12-29)
+
+Fonctionnel : spec.md, « Suivre un calcul, puis son bilan » ; maquettes dans `specs/overlay_calcul/`.
+L'écran de calcul ne montre plus de score `H/M/S` mais des chiffres métier, calculés **par le cœur
+Rust**, la même fonction pour le serveur et pour le navigateur.
+
+**Mesure** (`klepsydrix_solver_core`) : `course_placement::quality::progress_metrics(&Schedule)` et
+`classroom_assignment::progress::progress_metrics(&Schedule)` rendent un `ProgressMetrics` :
+cours à placer (non épinglés) et figés (épinglés), placés, en conflit, et pour le placement des cours
+les trous moyens par enseignant et par élève et les cours sur un créneau à éviter.
+- **En conflit** : même méthode que `placement_issues` (§28.Q) — on retire chaque cours placé et on
+  regarde si le score dur s'améliore —, sans le détail par contrainte. Sautée quand le score dur ne
+  compte que des cours non placés.
+- **Trous** : `timetable_quality`, la fonction du tableau de bord, sur les profils d'élèves portés
+  par le `Schedule` lui-même (`quality_profiles`, champ simple, `serde(default)`, rempli par
+  `_build_course_placement_problem_for_solve` — le `build_problem` du moteur, pas celui du score ni
+  de l'aide au placement, qui n'en ont pas besoin — à partir de `timetable_quality.student_profiles`,
+  avec l'effectif de chaque profil pour la moyenne pondérée). Les deux chemins les ont donc sans paramètre de plus :
+  le JSON de `GET /api/solver/COURSE_PLACEMENT/problem` les contient.
+- **Créneaux à éviter** : nombre de correspondances de la contrainte `Resource preference
+  undesirable`, lu sur le même `ScoreDirector`.
+
+**Serveur.** `solve_course_placement` et `solve_classroom_assignment` (PyO3) prennent un rappel
+`on_metrics(dict)` : appelé sur l'état de départ, puis au plus toutes les 2 s sur une nouvelle
+meilleure solution, et sur la solution finale ; la mesure tourne GIL relâché. `SolverEngine.run_solve`
+le reçoit en argument nommé facultatif (`on_metrics=None`) : l'adaptateur Timefold l'ignore, d'où un
+écran sans chiffres avec ce moteur. `SolverState` garde la première mesure de la phase
+(`initial_metrics`) et la dernière (`metrics`), l'instant de la dernière amélioration, la règle d'arrêt
+de la phase (`TerminationPolicy` : plafond, arrêt sans amélioration, arrêt à la première solution
+faisable), et, une fois le calcul fini, un **bilan** (`report` : nature, issue, durée, mesures) qui
+survit au retour au repos jusqu'au calcul suivant. `/status` expose le tout. Processus de calcul
+(`server_calculations: process`) : un événement `metrics` de plus dans le tube.
+
+**Tests** : Rust `progress_metrics_*` (`course_placement/solve_tests.rs`,
+`classroom_assignment/solve_tests.rs`) ; Python `test_solve_reports_progress_metrics_with_dashboard_gaps`
+et `test_solver_state_keeps_metrics_and_a_report_after_the_job` (`test_timetable_quality.py`) ;
+interface `progress.test.ts`, `solver.tracking.test.ts`.
+
+**Navigateur.** Le Web Worker appelle `course_placement_progress_metrics` /
+`classroom_assignment_progress_metrics` (WASM) avant le premier paquet puis après chaque paquet, et
+les joint au message de progression ; le bilan est fait localement.
+
+**Interface** (`SolverProgressOverlay.vue`, avec `SolverProgressBar.vue`, `SolverQualityTable.vue`
+et la mise en forme de `progress.ts`) : une carte au centre d'un voile gris foncé
+(`--color-overlay-strong`, plus sombre que celui des modales : l'application est inutilisable
+pendant le calcul), sans flou (§30, R3). L'onglet qui suivait un calcul serveur
+affiche le bilan à la transition « en cours → au repos » de `/status` ; un calcul dans le navigateur
+le construit à sa fin. Le lien « Voir les N cours non placés » ouvre l'écran `courses_list_tab`
+filtré sur `timeslot_id = null` et `parent_id = null` (`IS NULL` ; `false` serait comparé à 0).
+
 ## 27. Déploiement et Exploitation
 
 ### A. Installation et mise à jour : `install.sh`
