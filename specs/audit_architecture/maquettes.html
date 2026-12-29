@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Audit d'architecture — maquettes</title>
+<!--
+  Maquettes de l'audit d'architecture du 2026-12-29 (specs/audit_architecture.md).
+  Charte actuelle (sarcelle, Inter). « Avant » montre le comportement actuel, « Après » la
+  proposition. Captures régénérables : node specs/audit_architecture/capture.mjs
+-->
+<style>
+@font-face {
+  font-family: 'InterLocal';
+  src: url('../../site/node_modules/vitepress/dist/client/theme-default/fonts/inter-roman-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: block;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #E9EAEC; padding: 24px; font-family: 'InterLocal', sans-serif; color: #18181B; }
+
+.cmp { background: #fff; border-radius: 12px; padding: 20px 22px 22px; margin-bottom: 32px; width: 1210px; }
+.fig-title { font: 600 17px/1.3 'InterLocal', sans-serif; margin-bottom: 4px; }
+.fig-sub { font: 400 13px/1.45 'InterLocal', sans-serif; color: #52525B; margin-bottom: 16px; }
+.fig-sub code, .notes code { font: 11.5px ui-monospace, 'DejaVu Sans Mono', monospace; background: #F4F4F5; padding: 0 3px; border-radius: 3px; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+.col-label { font: 600 12px/1 'InterLocal', sans-serif; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+.col-label .dot { width: 8px; height: 8px; border-radius: 50%; }
+.col-label.b { color: #9F1239; } .col-label.b .dot { background: #E11D48; }
+.col-label.a { color: #0F766E; } .col-label.a .dot { background: #0F766E; }
+.panel { border: 1px solid #D4D4D8; border-radius: 8px; overflow: hidden; position: relative; }
+.notes { margin-top: 10px; font: 400 12.5px/1.5 'InterLocal', sans-serif; color: #3F3F46; padding-left: 18px; }
+.notes li { margin-bottom: 2px; }
+.notes b { font-weight: 600; }
+.ic { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; vertical-align: middle; }
+
+.app {
+  --accent: #0F766E; --accent-hover: #115E59; --sub: #E3F1EF; --onsub: #115E59;
+  --border: #E4E4E7; --strong: #D4D4D8; --muted: #68686F; --text: #18181B; --text2: #3F3F46;
+  --bgm: #F4F4F5; --bgs: #FAFAFA; --danger: #B91C1C; --danger-bg: #FEF2F2; --danger-border: #FECACA;
+  --success: #15803D; --success-bg: #F0FDF4; --warning: #B45309; --warning-bg: #FFFBEB; --warning-border: #FDE68A;
+  font: 13px/1.4 'InterLocal', sans-serif; color: var(--text); background: #fff; position: relative;
+}
+.row { display: flex; align-items: center; gap: 8px; }
+.spacer { flex: 1; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.btn { font: 500 13px/1 'InterLocal', sans-serif; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--strong); background: #fff; color: var(--text); display: inline-flex; align-items: center; gap: 6px; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.ghost { border-color: transparent; color: var(--onsub); }
+.btn.sm { padding: 6px 10px; font-size: 12px; }
+
+/* Barre du haut et fil d'Ariane */
+.topbar { height: 44px; border-bottom: 1px solid var(--border); display: flex; align-items: center; padding: 0 14px; gap: 10px; }
+.logo { width: 22px; height: 22px; border-radius: 6px; background: var(--accent); }
+.crumb { font-weight: 600; }
+.crumb span { color: var(--muted); font-weight: 400; }
+.avatar { width: 26px; height: 26px; border-radius: 50%; background: var(--sub); color: var(--onsub); font: 600 11px/26px 'InterLocal'; text-align: center; }
+
+/* Grille horaire simplifiée */
+.grid { display: grid; grid-template-columns: 54px repeat(4, 1fr); border-top: 1px solid var(--border); }
+.grid > div { border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); min-height: 58px; padding: 4px; position: relative; }
+.grid .h { min-height: 28px; background: var(--bgs); font: 600 11.5px/20px 'InterLocal'; color: var(--text2); text-align: center; }
+.grid .t { background: var(--bgs); font: 500 11px/1 'InterLocal'; color: var(--muted); padding-top: 8px; text-align: center; }
+.card { border-radius: 5px; padding: 4px 6px; font: 500 11px/1.3 'InterLocal'; border-left: 3px solid; margin-bottom: 3px; }
+.card b { font-weight: 600; display: block; }
+.c1 { background: #E3F1EF; border-color: #0F766E; color: #134E4A; }
+.c2 { background: #EDE9FE; border-color: #7C3AED; color: #4C1D95; }
+.c3 { background: #FEF3C7; border-color: #D97706; color: #78350F; }
+.c4 { background: #FCE7F3; border-color: #DB2777; color: #831843; }
+.clash { outline: 2px solid var(--danger); outline-offset: -2px; background: var(--danger-bg); }
+.clash-tag { position: absolute; right: 4px; bottom: 4px; font: 600 10px/1 'InterLocal'; color: var(--danger); background: #fff; border: 1px solid var(--danger-border); border-radius: 10px; padding: 2px 6px; }
+
+/* Notifications et fenêtres */
+.toast { position: absolute; right: 14px; bottom: 14px; width: 300px; background: #fff; border: 1px solid var(--border); border-left: 4px solid var(--success); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.12); padding: 10px 12px; }
+.toast b { display: block; margin-bottom: 2px; }
+.veil { position: absolute; inset: 0; background: rgba(24,24,27,.45); display: flex; align-items: center; justify-content: center; }
+.modal { width: 430px; background: #fff; border-radius: 10px; box-shadow: 0 16px 40px rgba(0,0,0,.25); overflow: hidden; }
+.modal-h { padding: 14px 16px 8px; display: flex; gap: 10px; align-items: flex-start; }
+.modal-h .ico { width: 32px; height: 32px; border-radius: 50%; background: var(--warning-bg); color: var(--warning); display: flex; align-items: center; justify-content: center; flex: none; }
+.modal-h h3 { font: 600 15px/1.3 'InterLocal'; }
+.modal-b { padding: 4px 16px 12px 58px; color: var(--text2); font-size: 12.5px; line-height: 1.5; }
+.modal-b ul { margin: 8px 0 0 16px; }
+.modal-b li { margin-bottom: 3px; }
+.modal-f { padding: 10px 16px; background: var(--bgs); border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+
+/* Bandeau de version */
+.band { display: flex; align-items: center; gap: 10px; padding: 9px 14px; background: var(--sub); color: var(--onsub); border-bottom: 1px solid #A7D8D1; font-size: 12.5px; }
+.band b { font-weight: 600; }
+.band.err { background: var(--danger-bg); color: var(--danger); border-color: var(--danger-border); }
+
+/* Liste */
+.toolbar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.search { flex: 1; border: 1px solid var(--strong); border-radius: 6px; padding: 7px 10px; color: var(--muted); font-size: 12.5px; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th { text-align: left; font-weight: 600; color: var(--text2); background: var(--bgs); padding: 7px 10px; border-bottom: 1px solid var(--border); }
+td { padding: 7px 10px; border-bottom: 1px solid var(--border); }
+.foot { display: flex; align-items: center; gap: 8px; padding: 8px 14px; font-size: 12px; color: var(--muted); }
+.skel { height: 10px; border-radius: 4px; background: linear-gradient(90deg, #EEE 0%, #F6F6F6 50%, #EEE 100%); }
+.netlog { margin: 10px 14px 14px; border: 1px dashed var(--strong); border-radius: 6px; padding: 8px 10px; font: 11px/1.55 ui-monospace, 'DejaVu Sans Mono', monospace; color: var(--text2); background: var(--bgs); }
+.netlog .bad { color: var(--danger); font-weight: 600; }
+.netlog .good { color: var(--success); font-weight: 600; }
+.progress { height: 4px; background: var(--bgm); }
+.progress i { display: block; height: 100%; width: 38%; background: var(--accent); }
+.dropdown { position: absolute; left: 335px; top: 150px; width: 215px; background: #fff; border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 22px rgba(0,0,0,.14); font-size: 12.5px; }
+.dropdown div { padding: 7px 10px; }
+.dropdown .sel { background: var(--sub); color: var(--onsub); }
+.dropdown .more { color: var(--onsub); border-top: 1px solid var(--border); font-weight: 500; }
+</style>
+</head>
+<body>
+
+<!-- ============================================================ -->
+<section class="cmp" id="fig-resultat">
+  <div class="fig-title">1. Une collègue déplace un cours pendant un calcul fait dans le navigateur (SEP-1)</div>
+  <div class="fig-sub">Pendant un calcul de 2 minutes lancé dans son navigateur par A. Dupont, une collègue déplace un cours de M. Durand. Aujourd'hui, le déplacement passe, puis le résultat du calcul est écrit par-dessus sans contrôle. Proposition retenue : le calcul navigateur prend le même verrou que le calcul serveur (mode exclusif, avec un bail renouvelé chaque minute), après vérification de la version de son moteur.</div>
+  <div class="cols">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Avant — enregistré sans contrôle</div>
+      <div class="panel app" style="height: 380px;">
+        <div class="topbar"><div class="logo"></div><div class="crumb">Visualiseur <span>› M. Durand</span></div><div class="spacer"></div><div class="avatar">AD</div></div>
+        <div class="grid">
+          <div class="h"></div><div class="h">Lundi</div><div class="h">Mardi</div><div class="h">Mercredi</div><div class="h">Jeudi</div>
+          <div class="t">8 h</div><div><div class="card c1"><b>Maths</b>3e A · S12</div></div><div></div><div><div class="card c2"><b>Maths</b>4e B · S12</div></div><div></div>
+          <div class="t">9 h</div><div></div><div class="clash"><div class="card c1"><b>Maths</b>3e A · S12</div><div class="card c3"><b>Maths</b>5e C · S12</div><span class="clash-tag">Chevauchement</span></div><div></div><div><div class="card c4"><b>Maths</b>3e A · S14</div></div>
+          <div class="t">10 h</div><div><div class="card c2"><b>Maths</b>4e B · S12</div></div><div></div><div></div><div></div>
+          <div class="t">11 h</div><div></div><div></div><div><div class="card c3"><b>Maths</b>5e C · S12</div></div><div></div>
+        </div>
+        <div class="toast"><b>Calcul terminé</b><span class="muted small">827 cours placés. Les résultats ont été enregistrés.</span></div>
+      </div>
+      <ul class="notes">
+        <li>Le message annonce un succès : <b>rien ne signale le chevauchement</b> enregistré en base.</li>
+        <li>La règle « jamais de chevauchement strict enregistré » (AGENTS.md) est violée sans bruit.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Après — même verrou que le calcul serveur</div>
+      <div class="panel app" style="height: 380px;">
+        <div class="topbar"><div class="logo"></div><div class="crumb">Visualiseur <span>› M. Durand</span></div><div class="spacer"></div><div class="avatar">CM</div></div>
+        <div class="band">Calcul en cours dans le navigateur de A. Dupont : la grille est en lecture seule jusqu'à la fin.</div>
+        <div class="grid">
+          <div class="h"></div><div class="h">Lundi</div><div class="h">Mardi</div><div class="h">Mercredi</div><div class="h">Jeudi</div>
+          <div class="t">8 h</div><div><div class="card c1"><b>Maths</b>3e A · S12</div></div><div></div><div><div class="card c2"><b>Maths</b>4e B · S12</div></div><div></div>
+          <div class="t">9 h</div><div></div><div><div class="card c1"><b>Maths</b>3e A · S12</div></div><div></div><div><div class="card c4"><b>Maths</b>3e A · S14</div></div>
+          <div class="t">10 h</div><div><div class="card c2"><b>Maths</b>4e B · S12</div></div><div></div><div></div><div></div>
+          <div class="t">11 h</div><div></div><div></div><div><div class="card c3"><b>Maths</b>5e C · S12</div></div><div></div>
+        </div>
+        <div class="toast" style="border-left-color: var(--danger);"><b>Déplacement refusé</b><span class="muted small">Une résolution automatique est en cours : aucune écriture n'est autorisée tant qu'elle n'est pas terminée.</span></div>
+      </div>
+      <ul class="notes">
+        <li>La collègue reçoit <b>le même refus (HTTP 423)</b> que pendant un calcul serveur : un seul mécanisme, le mode exclusif. Le message du refus existe déjà.</li>
+        <li><b>Pas de voile chez elle</b>, seulement un bandeau (proposé) : elle peut toujours consulter. Le voile, la progression et « Arrêter » sont réservés à l'auteur du calcul, dans les deux modes.</li>
+        <li>Un onglet resté sur un <b>ancien moteur</b> est refusé dès la prise du verrou, avant de calculer : il doit recharger la page.</li>
+        <li>Si l'onglet qui calcule est fermé, son bail échoit 3 minutes après son dernier renouvellement : la première écriture qui suit le reprend, et la grille redevient modifiable.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="cmp" id="fig-version">
+  <div class="fig-title">2. Onglet resté ouvert après une mise à jour du serveur (SEP-3)</div>
+  <div class="fig-sub">Le front et le moteur WASM d'un onglet ouvert la veille ne correspondent plus au serveur mis à jour dans la nuit. Proposition : chaque réponse porte <code>X-Skolastix-Build</code> ; en cas d'écart, un bandeau invite à recharger, et le calcul dans le navigateur est bloqué tant que ce n'est pas fait.</div>
+  <div class="cols">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Avant — rien ne le signale</div>
+      <div class="panel app" style="height: 250px;">
+        <div class="topbar"><div class="logo"></div><div class="crumb">Emploi du temps <span>› Calcul</span></div><div class="spacer"></div><div class="avatar">AD</div></div>
+        <div style="padding: 16px 18px;">
+          <div class="row"><b>Placer les cours</b><div class="spacer"></div><button class="btn primary">Lancer le calcul</button></div>
+          <div class="muted small" style="margin-top: 10px;">Moteur : dans ce navigateur (version d'hier)</div>
+          <div style="margin-top: 22px;" class="row small"><svg class="ic" viewBox="0 0 24 24" style="color: var(--danger)"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg><span style="color: var(--danger)">Erreur : champ manquant dans le corps de la requête : 'course_ids'.</span></div>
+        </div>
+      </div>
+      <ul class="notes">
+        <li>Ancien JavaScript, ancien WASM, nouvelle API : l'erreur arrive <b>après</b> plusieurs minutes de calcul, avec un message incompréhensible.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Après — bandeau de version</div>
+      <div class="panel app" style="height: 250px;">
+        <div class="band"><svg class="ic" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg><span><b>Une nouvelle version de Skolastix est disponible.</b> Rechargez la page pour en profiter ; vos modifications enregistrées sont conservées.</span><div class="spacer"></div><button class="btn primary sm">Recharger</button></div>
+        <div class="topbar"><div class="logo"></div><div class="crumb">Emploi du temps <span>› Calcul</span></div><div class="spacer"></div><div class="avatar">AD</div></div>
+        <div style="padding: 16px 18px;">
+          <div class="row"><b>Placer les cours</b><div class="spacer"></div><button class="btn" disabled style="opacity:.55">Lancer le calcul</button></div>
+          <div class="muted small" style="margin-top: 10px;">Le calcul dans le navigateur sera disponible après le rechargement.</div>
+        </div>
+      </div>
+      <ul class="notes">
+        <li>Comparaison de <code>X-Skolastix-Build</code> avec <code>__SKOLASTIX_BUILD_ID__</code>, déjà injecté au build.</li>
+        <li>Le service worker purge déjà ses caches à chaque version : le rechargement suffit.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="cmp" id="fig-liste">
+  <div class="fig-title">3. Liste et choix d'une relation, chargés au serveur (FRONT-1, SEP-5)</div>
+  <div class="fig-sub">Pour l'utilisateur, l'écran ne change presque pas : seule la barre de pagination indique un total. Ce qui change, ce sont les requêtes (mesures de la base de démo, 827 cours ; projection pour un lycée de 3 000 cours).</div>
+  <div class="cols">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Avant — tout est chargé, puis filtré dans le navigateur</div>
+      <div class="panel app" style="height: 372px;">
+        <div class="topbar"><div class="logo"></div><div class="crumb">Cours <span>› Liste</span></div><div class="spacer"></div><div class="avatar">AD</div></div>
+        <div class="progress"><i></i></div>
+        <div class="toolbar"><div class="search">Rechercher…</div><button class="btn sm">Filtres</button><button class="btn sm">Regrouper</button></div>
+        <table>
+          <tr><th>Matière</th><th>Classe</th><th>Professeur</th><th>Salle</th></tr>
+          <tr><td><div class="skel" style="width:70%"></div></td><td><div class="skel" style="width:50%"></div></td><td><div class="skel" style="width:80%"></div></td><td><div class="skel" style="width:40%"></div></td></tr>
+          <tr><td><div class="skel" style="width:60%"></div></td><td><div class="skel" style="width:45%"></div></td><td><div class="skel" style="width:70%"></div></td><td><div class="skel" style="width:35%"></div></td></tr>
+          <tr><td><div class="skel" style="width:75%"></div></td><td><div class="skel" style="width:40%"></div></td><td><div class="skel" style="width:65%"></div></td><td><div class="skel" style="width:45%"></div></td></tr>
+        </table>
+        <div class="netlog">
+          GET /api/generic/courses?skip=0&limit=500 <span class="bad">×2</span> · 2,0 Mo<br>
+          GET /api/generic/courses?skip=500&limit=500 · 1,4 Mo<br>
+          GET /api/generic/students (toute la table) · 1,0 Mo<br>
+          … + 21 autres ressources liées, chargées en entier<br>
+          <span class="bad">30 requêtes · 7,1 Mo · 7,5 s de blocage du thread principal</span>
+        </div>
+      </div>
+      <ul class="notes">
+        <li>Chaque relation de l'écran télécharge <b>toute</b> la ressource liée, et le cache est invalidé à chaque fois.</li>
+        <li>Un lycée de 3 000 cours dépasserait 15 Mo par navigation vers Cours, Classes ou Professeurs.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Après — page, filtre et projection au serveur</div>
+      <div class="panel app" style="height: 372px;">
+        <div class="topbar"><div class="logo"></div><div class="crumb">Cours <span>› Liste</span></div><div class="spacer"></div><div class="avatar">AD</div></div>
+        <div class="toolbar"><div class="search">Rechercher…</div><button class="btn sm">Filtres</button><button class="btn sm">Regrouper</button></div>
+        <table>
+          <tr><th>Matière</th><th>Classe</th><th>Professeur</th><th>Salle</th></tr>
+          <tr><td>Mathématiques</td><td>3e A</td><td>M. Durand <span class="muted">▾</span></td><td>S12</td></tr>
+          <tr><td>Français</td><td>3e A</td><td>Mme Leroy</td><td>S08</td></tr>
+          <tr><td>Histoire-géographie</td><td>4e B</td><td>M. Petit</td><td>S03</td></tr>
+        </table>
+        <div class="dropdown">
+          <div class="sel">Durand, Paul</div><div>Durand-Martin, Léa</div><div>Duranton, Hugo</div>
+          <div class="more">Rechercher plus…</div>
+        </div>
+        <div class="foot"><span>1 – 80 sur 827</span><div class="spacer"></div><button class="btn sm">‹</button><button class="btn sm">›</button></div>
+        <div class="netlog" style="margin-top: 2px;">
+          GET /api/generic/courses?domain=[…]&amp;order=subject&amp;fields=…&amp;limit=80 · ≈ 40 ko<br>
+          GET /api/generic/teachers/name_search?q=dur&amp;limit=8 · &lt; 1 ko<br>
+          <span class="good">2 requêtes · ≈ 40 ko · indépendant de la taille de l'établissement</span>
+        </div>
+      </div>
+      <ul class="notes">
+        <li><code>?domain=</code> compilé par <code>compile_domain</code> (déjà écrit pour les droits), <code>fields=</code> comme le <code>read(fields)</code> d'Odoo, <code>name_search</code> pour les choix.</li>
+        <li>Toutes les listes d'une ressource passent par le serveur, petites tables comprises. Seules les listes intégrées d'un formulaire en cours de saisie restent en mémoire.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+</body>
+</html>
