@@ -11,8 +11,9 @@ Contexte du projet, à lire avant d'intervenir :
     conservée, cellules, catalogue d'instance, connexions bornées, stockage à froid des années
     archivées, lots 0 à 9 ;
   - [reflexion_annees_versions_edt_quotidien.md](specs/reflexion_annees_versions_edt_quotidien.md)
-    — réflexion (non décidée) sur une base par gestionnaire et par année, les photos et versions de
-    l'emploi du temps, l'emploi du temps quotidien en séances datées, les modules à venir ;
+    — réflexion (non décidée) sur une base par gestionnaire et par année, les essais d'emploi du
+    temps par copie de base, l'application datée du modèle annuel à l'emploi du temps quotidien en
+    séances datées, les modules à venir ;
   - [audit_architecture.md](specs/audit_architecture.md) — audit d'architecture du 2026-12-29
     (séparation front/back, modularité, généricité, performances front et back, sécurité) :
     constats mesurés, deux failles critiques de la console d'instance, décisions du 2026-12-29,

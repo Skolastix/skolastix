@@ -38,7 +38,8 @@ plusieurs workers.
 1. **On garde une base par établissement et par année scolaire** (en réalité « par
    gestionnaire » : une base peut contenir plusieurs établissements, `school_id`, par exemple une
    cité scolaire). Pas de base partagée, pas de schéma par établissement, **pas d'UUID**. Les
-   photos et versions de l'emploi du temps vivent dans la base, pas dans des bases à part.
+   essais d'emploi du temps passent par une copie de la base (« Dupliquer »), en général
+   temporaire ; l'emploi du temps quotidien vit dans la base.
 2. **On regroupe les bases en cellules** : quelques milliers de bases par serveur PostgreSQL,
    la taille exacte étant fixée par une mesure (lot 0), pas par intuition.
 3. **On corrige les quatre points du code qui ne passent pas l'échelle** : connexions jamais
@@ -202,7 +203,7 @@ académiques conseillent, à chaque nouvelle année, de supprimer l'accès de l'
 avant d'ajouter le nouveau. Chez nous, le catalogue fait correspondre l'adresse (ou l'UAI) à la
 base de l'année en service : rien à refaire à la rentrée.
 
-Ces notifications viennent après l'emploi du temps quotidien et sa diffusion (étapes 4 et 5 de la
+Ces notifications viennent après l'emploi du temps quotidien et sa diffusion (étapes 3 et 4 de la
 réflexion citée en tête) ; seul le routage du lot 4 doit en tenir compte dès maintenant.
 
 ## 4. Le coût fixe d'une base, chiffré
@@ -314,11 +315,15 @@ source de vérité.
   - si l'on garde les sous-domaines (lot 4), la base est connue par l'adresse ; la reconnexion
     d'un gestionnaire à l'autre est silencieuse par EduConnect ou l'ENT ;
   - un menu « Mes établissements », et la future application des familles (§3.6), se construisent
-    **à la connexion**, à partir des
-    établissements que transmet l'identité nationale (établissement de l'élève ou des enfants pour
-    EduConnect, établissements d'exercice pour la fédération des agents ; à vérifier sur les
-    documents d'interface), croisés avec la table **établissements**. La base reste la référence
-    pour les droits ;
+    **à la connexion**, pour la personne qui a un compte dans plusieurs bases (un enseignant
+    partagé entre deux collèges, un parent dont les enfants sont dans deux établissements), à
+    partir des établissements que transmet l'identité nationale (établissement de l'élève ou des
+    enfants pour EduConnect, établissements d'exercice pour la fédération des agents, attribut
+    `FrEduRne` ; à vérifier sur les documents d'interface lors du raccordement), croisés avec la
+    table **établissements**. La base reste la référence pour les droits : un établissement présent
+    dans l'identité n'implique pas un compte dans la base ;
+  - les **comptes locaux**, sans identité nationale, n'ont pas de liste : ils gardent l'adresse de
+    leur base, sur laquelle ils sont scellés (§3.6) ;
   - sur une petite instance sans catalogue (version Windows), `databases_for_identity` garde son
     parcours des bases, acceptable pour quelques bases.
 - Tenu à jour par la console (créer, dupliquer, préparer l'année suivante, archiver, supprimer une
