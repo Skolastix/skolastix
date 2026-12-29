@@ -1,5 +1,5 @@
 """
-Texte mis en forme (core/richtext.py, specs/proposition_texte_mis_en_forme.md) : nettoyage à chaque
+Texte mis en forme (core/richtext.py, specs/archive/proposition_texte_mis_en_forme.md) : nettoyage à chaque
 écriture par le type de colonne RichText, texte brut hors de la fiche (export, assistant), recherche
 « contient » avec le terme échappé, conversion des colonnes existantes, schéma publié.
 """

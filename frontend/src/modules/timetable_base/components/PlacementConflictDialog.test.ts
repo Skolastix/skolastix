@@ -1,5 +1,5 @@
 /**
- * Fenêtre de conflit au dépôt (specs/proposition_visualiseur_evolutions.md § 3) : liste des cours
+ * Fenêtre de conflit au dépôt (specs/archive/proposition_visualiseur_evolutions.md § 3) : liste des cours
  * gênants, « Retirer N cours et placer » (inactif si un cours épinglé gêne), case « Replacer
  * automatiquement » cochée par défaut, « Échanger » seulement pour un seul cours de même durée.
  */

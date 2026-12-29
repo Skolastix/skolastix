@@ -70,7 +70,7 @@
       <div class="grid-wrapper">
         <slot name="grid-content">
           <!-- Mode: Une grille par ressource (jusqu'à 4) -->
-          <!-- Contenu de chaque grille choisi par l'utilisateur (proposition_visualiseur_evolutions.md
+          <!-- Contenu de chaque grille choisi par l'utilisateur (archive/proposition_visualiseur_evolutions.md
                § 5) : l'en-tête remplace la ressource à la même place, passe à la précédente ou à la
                suivante du même type, ferme la grille ; une ressource glissée depuis la fiche T et
                lâchée n'importe où sur une grille la remplace ; la tuile « Ajouter une grille »

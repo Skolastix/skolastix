@@ -66,6 +66,43 @@ describe('OwnedRelationField — étiquettes et fenêtre de liste', () => {
   });
 });
 
+describe('OwnedRelationField — étiquettes glissables (dragType, dragField)', () => {
+  // Les besoins de salle d'un cours dans la fiche T : la valeur glissée est la salle de la ligne,
+  // pas l'id de la ligne possédée.
+  const besoins = {
+    modelValue: [11, 12],
+    liveSync: true,
+    field: { resource: 'course_classroom_requirements', parentField: 'course_id', label: 'Salles', options: [
+      { value: 11, label: 'Salle 104', classroom_id: 4 },
+      { value: 12, label: 'Labos ×2', classroom_id: 7 },
+    ] },
+  };
+  const glisser = () => {
+    const data: Record<string, string> = {};
+    return { data, dataTransfer: { setData: (type: string, value: string) => { data[type] = value; }, effectAllowed: '' } };
+  };
+
+  it('pose « type:valeur du champ » sur un glisser, en copie', async () => {
+    const w = await monter({ ...besoins, dragType: 'classroom', dragField: 'classroom_id' });
+    const tags = w.findAll('.tag-badge');
+    expect(tags.map(t => t.attributes('draggable'))).toEqual(['true', 'true']);
+    const event = glisser();
+    await tags[1].trigger('dragstart', { dataTransfer: event.dataTransfer });
+    expect(event.data).toEqual({ 'application/x-skolastix-resource': 'classroom:7' });
+    expect(event.dataTransfer.effectAllowed).toBe('copy');
+  });
+
+  it('ne rend rien glissable sans dragType', async () => {
+    const w = await monter(besoins);
+    expect(w.findAll('.tag-badge').every(t => t.attributes('draggable') === undefined)).toBe(true);
+  });
+
+  it('ne rend pas glissable une ligne nouvelle (pas encore de valeur)', async () => {
+    const w = await monter({ dragType: 'student', dragField: 'id' });
+    expect(w.findAll('.tag-badge').map(t => t.attributes('draggable'))).toEqual(['true', undefined]);
+  });
+});
+
 describe('OwnedRelationField — bouton crayon / œil', () => {
   it('est un vrai bouton nommé par aria-label, « Modifier » ou « Consulter »', async () => {
     const w = await monter({ widgetParams: undefined });

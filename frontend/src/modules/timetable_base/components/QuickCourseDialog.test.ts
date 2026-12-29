@@ -1,5 +1,5 @@
 /**
- * Création rapide après une plage dessinée (specs/proposition_visualiseur_evolutions.md § 6) :
+ * Création rapide après une plage dessinée (specs/archive/proposition_visualiseur_evolutions.md § 6) :
  * titre avec la plage, valeurs proposées reprises, semaine modifiable, « Créer et placer » et
  * « Plus d'options… » rendent les valeurs choisies.
  */

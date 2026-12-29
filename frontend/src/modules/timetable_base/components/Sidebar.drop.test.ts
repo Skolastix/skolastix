@@ -1,5 +1,5 @@
 /**
- * Volet des cours à placer, zone de dépose (specs/proposition_visualiseur_evolutions.md § 9) : un
+ * Volet des cours à placer, zone de dépose (specs/archive/proposition_visualiseur_evolutions.md § 9) : un
  * cours posé lâché sur le volet est retiré de la grille ; un cours verrouillé est refusé, et la zone
  * le dit ; un cours qui vient du volet n'en fait pas une zone de dépose.
  */

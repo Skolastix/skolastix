@@ -111,6 +111,8 @@
             liveSync
             highlightField="classroom_id"
             :highlightValues="underventilatedClassroomIds"
+            dragType="classroom"
+            dragField="classroom_id"
             @update:modelValue="onClassroomRequirementIdsUpdated"
           />
         </div>
@@ -135,7 +137,7 @@
       </div>
     </div>
 
-    <!-- Pied : actions sur le cours ou la sélection (proposition_visualiseur_evolutions.md § 1).
+    <!-- Pied : actions sur le cours ou la sélection (archive/proposition_visualiseur_evolutions.md § 1).
          L'en-tête est déjà plein : ici, des libellés, et la suppression isolée à droite. Chaque
          bouton suit les droits de l'utilisateur sur les cours (simple affichage : le serveur
          revérifie). -->
@@ -424,7 +426,9 @@ type ResourceType = typeof RESOURCE_TYPES[number];
 
 // Rubriques facultatives ouvertes par « Ajouter : … » (oubliées au changement de cours).
 const revealed = reactive(new Set<string>());
-// Ressources qu'on peut glisser de la fiche vers une grille par ressource (proposition § 5).
+// Ressources qu'on peut glisser de la fiche vers une grille par ressource (proposition § 5) ; les
+// salles aussi, par la même option du widget des besoins de salle (dragType, dragField) : on glisse
+// la salle ou le groupe de salles demandé, que les grilles affichent comme une salle.
 const RESOURCE_DRAG_TYPES: Record<string, string | undefined> = {
   teacher_ids: 'teacher',
   division_ids: 'division',

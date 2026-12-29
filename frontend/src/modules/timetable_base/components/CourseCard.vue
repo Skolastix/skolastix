@@ -62,7 +62,7 @@
       </div>
     </div>
 
-    <!-- Durée à la souris (proposition_visualiseur_evolutions.md § 8) : tirer le bord haut
+    <!-- Durée à la souris (archive/proposition_visualiseur_evolutions.md § 8) : tirer le bord haut
          (début) ou bas (fin), au pas de la grille. Les poignées n'apparaissent qu'au survol, sur
          un cours redimensionnable (placé, non verrouillé, simple, souris). -->
     <template v-if="resizable">

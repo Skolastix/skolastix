@@ -1,5 +1,5 @@
 <template>
-  <!-- Création rapide après avoir dessiné une plage sur la grille (proposition_visualiseur_evolutions.md
+  <!-- Création rapide après avoir dessiné une plage sur la grille (archive/proposition_visualiseur_evolutions.md
        § 6 ; spec.md, « Créer un cours en dessinant ») : matière, classes, enseignants, semaine ; la
        plage donne le créneau et la durée. « Plus d'options… » ouvre la fiche complète du cours. -->
   <BaseModal

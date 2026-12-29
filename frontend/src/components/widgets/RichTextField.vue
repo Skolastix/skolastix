@@ -1,5 +1,5 @@
 <template>
-  <!-- Texte mis en forme (colonne RichText, ui_type « richtext » ; specs/proposition_texte_mis_en_forme.md,
+  <!-- Texte mis en forme (colonne RichText, ui_type « richtext » ; specs/archive/proposition_texte_mis_en_forme.md,
        proposition B) : une barre fixe au-dessus de la zone, un petit jeu de formats. En lecture
        seule, le HTML nettoyé (utils/richText.ts), sans éditeur ni barre. -->
   <div

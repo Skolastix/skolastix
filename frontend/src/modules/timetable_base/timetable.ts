@@ -33,7 +33,7 @@ export const selectedTeacherIds = ref<number[]>([]);
 export const selectedNonTeachingStaffIds = ref<number[]>([]);
 export const selectedDivisionIds = ref<number[]>([]);
 export const selectedClassroomIds = ref<number[]>([]);
-// Filtre « Élèves » (proposition_visualiseur_evolutions.md § 4) : un élève n'est pas une ressource du
+// Filtre « Élèves » (archive/proposition_visualiseur_evolutions.md § 4) : un élève n'est pas une ressource du
 // placement ; la grille montre les morceaux de son emploi du temps effectif (studentCourses).
 export const selectedStudentIds = ref<number[]>([]);
 export const students = ref<{ id: number; label: string; division: string; school_id: number | null }[]>([]);
@@ -85,7 +85,7 @@ function notifyCourseMoved(courseId: number, timeslotId: number | null, weekType
   for (const hook of getModuleHooks('courseMoved')) hook(courseId, timeslotId, weekType);
 }
 
-// --- Ressources affichées, dans l'ordre (proposition_visualiseur_evolutions.md § 5). Les quatre listes
+// --- Ressources affichées, dans l'ordre (archive/proposition_visualiseur_evolutions.md § 5). Les quatre listes
 // de filtres restent la seule vérité ; `resourceOrder` ne fait que mémoriser l'ordre dans lequel
 // les ressources ont été choisies (clés « type:id »), pour les grilles et colonnes par ressource.
 export type ResourceType = 'teacher' | 'division' | 'classroom' | 'non_teaching_staff' | 'student';
@@ -302,7 +302,7 @@ export async function loadData() {
 }
 
 
-// --- Filtre « Élèves » (proposition_visualiseur_evolutions.md § 4 ; spec.md, « Filtre par élève »).
+// --- Filtre « Élèves » (archive/proposition_visualiseur_evolutions.md § 4 ; spec.md, « Filtre par élève »).
 
 // Liste des élèves, groupée par classe dans le sélecteur ; sans droit de lecture, pas de sélecteur.
 async function loadStudents() {
@@ -374,7 +374,7 @@ export async function refreshScoreAndNotify(oldScore: TimetableScore | null, act
   }
 }
 
-// --- « Annuler » un geste sur la grille (proposition_visualiseur_evolutions.md § 11 ; spec.md,
+// --- « Annuler » un geste sur la grille (archive/proposition_visualiseur_evolutions.md § 11 ; spec.md,
 // « Annuler un geste sur la grille ») : la notification du geste offre « Annuler », et Ctrl+Z annule
 // le dernier. Avant le geste, on note la place des cours touchés (créneau, semaine, durée) ;
 // annuler les y remet en une transaction (POST /courses/restore-places). Une duplication ou une
@@ -572,7 +572,7 @@ export async function onMoveCourse(courseId: number, timeslotId: number, weekTyp
   }
 }
 
-// --- Fenêtre de conflit au dépôt (specs/proposition_visualiseur_evolutions.md § 3 ; spec.md,
+// --- Fenêtre de conflit au dépôt (specs/archive/proposition_visualiseur_evolutions.md § 3 ; spec.md,
 // « Déposer un cours sur un créneau occupé »).
 
 export interface PendingConflict {
@@ -838,7 +838,7 @@ export async function onTogglePinCourse(courseId: number) {
   }
 }
 
-// --- Actions de la Fiche T et du volet des cours à placer (specs/proposition_visualiseur_evolutions.md,
+// --- Actions de la Fiche T et du volet des cours à placer (specs/archive/proposition_visualiseur_evolutions.md,
 // § 1 et § 2 ; spec.md, US 3).
 
 // Écran de la liste des cours (ui.json du module) : « Ouvrir la fiche » dans un nouvel onglet y

@@ -1,17 +1,17 @@
-// Captures « avant » de l'écran réel (reel-*.jpg) pour specs/proposition_texte_mis_en_forme.md :
+// Captures « avant » de l'écran réel (reel-*.jpg) pour specs/archive/proposition_texte_mis_en_forme.md :
 // fiche d'un aménagement, commentaire saisi sur plusieurs lignes (jamais enregistré), et liste des
 // cours avec la colonne Mémo. Contre les serveurs de développement (start_services.sh), compte de
 // démonstration de frontend/scripts/doc-screenshots/lib.mjs.
 // Usage, depuis la racine du dépôt :
-//   node specs/texte_mis_en_forme/capture_reel.mjs [--chromium=/chemin/vers/chromium]
+//   node specs/archive/texte_mis_en_forme/capture_reel.mjs [--chromium=/chemin/vers/chromium]
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const require = createRequire(path.join(here, '../../frontend/package.json'));
+const require = createRequire(path.join(here, '../../../frontend/package.json'));
 const { chromium } = require('playwright-core');
-const { BASE_URL, DEMO_DB, DEMO_IDENTIFIER, DEMO_PASSWORD } = await import('../../frontend/scripts/doc-screenshots/lib.mjs');
+const { BASE_URL, DEMO_DB, DEMO_IDENTIFIER, DEMO_PASSWORD } = await import('../../../frontend/scripts/doc-screenshots/lib.mjs');
 
 const args = process.argv.slice(2);
 const executablePath = (args.find((a) => a.startsWith('--chromium=')) || '--chromium=/usr/bin/chromium-browser').slice('--chromium='.length);

@@ -2,7 +2,7 @@
 Wizard « Optimiser l'emploi du temps » (endpoint 4a/4b, plan salles §4/§5) — enregistrement
 singleton (id=1 fixe, pas de liste), même convention que wizard_course_generation.py. Porte
 uniquement les 3 champs simples décrits au plan §5 ("deux durées + une case à cocher"), les deux
-durées repliées sous « Paramètres avancés » (specs/proposition_assistants_calcul.md) ; les 2
+durées repliées sous « Paramètres avancés » (specs/archive/proposition_assistants_calcul.md) ; les 2
 réglages avancés propres à la phase salles (max_compute_classroom_seconds/
 max_no_progress_classroom_seconds) restent programmatiques, avec repli sur
 SOLVER_TIME_LIMIT_SECONDS/SOLVER_UNIMPROVED_TIME_LIMIT_SECONDS (voir

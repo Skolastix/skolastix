@@ -1,11 +1,12 @@
 # Paramètres système : un écran de réglages au lieu d'une table clé/valeur — proposition
 
-*Statut : **proposition du 28 décembre 2026 ; E livrée le même jour** (voir la mise à jour ci-dessous). Elle porte sur l'écran **Paramètres ›
+*Statut : **proposition du 28 décembre 2026 ; E livrée le même jour** (voir la mise à jour ci-dessous ; archivée le 29 décembre, restes dans
+`roadmap.md`). Elle porte sur l'écran **Paramètres ›
 Config globale** (`system_settings_setting`, `base_school/ui.json`) et sur le mécanisme du socle
 qui l'alimente : `core/models/system_setting.py` (`declare_setting`, `SystemSetting`) et le widget
 `SystemSettingValueField.vue`. Mécanisme actuel : `architecture.md` § 28.I. Les maquettes avant/après
 sont dans [parametres_systeme/](parametres_systeme/) : `maquettes.html` et les images `p1` à `p4`,
-qu'on recapture avec `node specs/parametres_systeme/capture.mjs`. Les « avant » sont des **captures
+qu'on recapture avec `node specs/archive/parametres_systeme/capture.mjs`. Les « avant » sont des **captures
 de l'écran réel** (images `reel-*`, base de démonstration, 1280 × 800) ; les « après » sont dessinés
 à la même échelle. Le texte prime sur le dessin.*
 

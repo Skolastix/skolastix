@@ -154,7 +154,7 @@
             </div>
           </section>
 
-          <!-- Gestes à la souris sur la grille (proposition_visualiseur_evolutions.md § 6 et § 8),
+          <!-- Gestes à la souris sur la grille (archive/proposition_visualiseur_evolutions.md § 6 et § 8),
                désactivables pour qui ne veut que le glisser-déposer. -->
           <section v-if="showAutoTargetToggle" class="gs-section">
             <h3 class="gs-section-title">{{ $gettext('Gestes sur la grille') }}</h3>

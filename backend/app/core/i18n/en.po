@@ -514,7 +514,7 @@ msgid "Nombre maximal de lignes d'un fichier importé. Vide : 10 000."
 msgstr "Maximum number of rows in an imported file. Empty: 10,000."
 
 #: backend/app/core/data_exchange/wizard.py:36
-#: backend/app/modules/base_school_french/wizards/sts_import.py:117
+#: backend/app/modules/base_school_french/wizards/sts_import.py:116
 msgid "Aucun fichier n'a été fourni."
 msgstr "No file was provided."
 
@@ -524,7 +524,7 @@ msgid "Le fichier à importer"
 msgstr "The file to import"
 
 #: backend/app/core/data_exchange/wizard.py:41
-#: backend/app/modules/base_school_french/wizards/sts_import.py:124
+#: backend/app/modules/base_school_french/wizards/sts_import.py:123
 msgid "Le fichier fourni est vide ou illisible."
 msgstr "The file provided is empty or unreadable."
 
@@ -673,7 +673,7 @@ msgid "3. Test"
 msgstr "3. Test"
 
 #: backend/app/core/data_exchange/wizard.py:304
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1097
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1096
 msgid "4. Résultat"
 msgstr "4. Result"
 
@@ -971,17 +971,17 @@ msgstr "Created on"
 msgid "Dernière modification le"
 msgstr "Last modified on"
 
-#: backend/app/core/models/base.py:1452
+#: backend/app/core/models/base.py:1460
 #, python-brace-format
 msgid "La création n'est pas supportée pour la ressource transitoire {value}."
 msgstr "Creation is not supported for the transient resource {value}."
 
-#: backend/app/core/models/base.py:1455
+#: backend/app/core/models/base.py:1463
 #, python-brace-format
 msgid "La mise à jour n'est pas supportée pour la ressource transitoire {value}."
 msgstr "Update is not supported for the transient resource {value}."
 
-#: backend/app/core/models/base.py:1458
+#: backend/app/core/models/base.py:1466
 #, python-brace-format
 msgid "La suppression n'est pas supportée pour la ressource transitoire {value}."
 msgstr "Deletion is not supported for the transient resource {value}."
@@ -1195,7 +1195,7 @@ msgstr "Identity providers"
 #: backend/app/modules/base_school/models/group.py:92
 #: backend/app/modules/base_school/ui.json:1214
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:134
-#: backend/app/modules/base_school_french/wizards/sts_import.py:981
+#: backend/app/modules/base_school_french/wizards/sts_import.py:980
 #: backend/app/modules/timetable_base/models/course.py:177
 #: backend/app/modules/timetable_base/models/course.py:263
 #: backend/app/modules/timetable_base/models/course.py:391

@@ -1,6 +1,6 @@
 <template>
   <!-- Zone de dépose pendant le glisser d'un cours posé : le lâcher ici le retire de la grille
-       (proposition_visualiseur_evolutions.md § 9). Seulement volet affiché : replié, réglé sur
+       (archive/proposition_visualiseur_evolutions.md § 9). Seulement volet affiché : replié, réglé sur
        « jamais », vide et masqué, ou tiroir masqué sur téléphone, il n'y a pas de dépôt. -->
   <aside
     class="app-sidebar"
@@ -16,7 +16,7 @@
         <span class="badge" v-if="unassignedCourses.length > 0">{{ unassignedCourses.length }}</span>
       </h2>
       <!-- Placement automatique des cours du volet : tous, ou ceux sélectionnés dans le volet
-           (proposition_visualiseur_evolutions.md § 2). Proposé seulement si un module le fournit. -->
+           (archive/proposition_visualiseur_evolutions.md § 2). Proposé seulement si un module le fournit. -->
       <button
         v-if="canPlace && placeTargetIds.length > 0"
         type="button"

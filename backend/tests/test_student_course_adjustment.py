@@ -470,7 +470,7 @@ class TestDatesQuiSuiventLeProjet:
 
 
 class TestGrilleDeLEleve:
-    """Filtre « Élèves » du visualiseur (proposition_visualiseur_evolutions.md § 4) : mêmes morceaux
+    """Filtre « Élèves » du visualiseur (archive/proposition_visualiseur_evolutions.md § 4) : mêmes morceaux
     que l'impression, posés sur les créneaux de la grille, date du jour ou premier jour de l'année."""
 
     def test_morceaux_poses_sur_la_grille(self, db_session, ctx):

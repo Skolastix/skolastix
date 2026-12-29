@@ -1,11 +1,12 @@
 # Texte mis en forme : un éditeur pour les commentaires et les notes — proposition
 
-*Statut : **proposition du 28 décembre 2026, décidée et livrée le 29 décembre** (voir les mises à jour ci-dessous). Elle fait suite au texte long sur
+*Statut : **proposition du 28 décembre 2026, décidée et livrée le 29 décembre** (voir les mises à jour ci-dessous ; archivée le même jour, suites
+dans `roadmap.md`). Elle fait suite au texte long sur
 plusieurs lignes, livré le même jour (`architecture.md`, « Texte long » ; commit `4f60712`) : une
 colonne `Text` se saisit dans une zone sur plusieurs lignes, en fiche comme en liste, mais sans
 aucune mise en forme. Les maquettes sont dans [texte_mis_en_forme/](texte_mis_en_forme/) :
 `maquettes.html` et les images `t1` à `t4`, qu'on recapture avec
-`node specs/texte_mis_en_forme/capture.mjs`. L'« avant » est une **capture de l'écran réel**
+`node specs/archive/texte_mis_en_forme/capture.mjs`. L'« avant » est une **capture de l'écran réel**
 (`reel-1-fiche-amenagement.jpg`, base de démonstration, 1280 × 800, `capture_reel.mjs`) ; les
 « après » sont dessinés à la même échelle. Le texte prime sur le dessin.*
 

@@ -92,7 +92,7 @@
         />
       </template>
 
-      <!-- Vue d'un élève (proposition_visualiseur_evolutions.md § 4) : date, élève et groupes, et le
+      <!-- Vue d'un élève (archive/proposition_visualiseur_evolutions.md § 4) : date, élève et groupes, et le
            rappel qu'un déplacement vaut pour tous les élèves du cours. -->
       <template v-if="studentBanner.length" #banner>
         <div class="student-banner" role="status">
@@ -301,7 +301,7 @@ const activeResources = computed(() => {
   return res.map((r, i) => ({ r, i })).sort((a, b) => rank(a.r) - rank(b.r) || a.i - b.i).map(({ r }) => r);
 });
 
-// --- En-têtes des grilles par ressource (proposition_visualiseur_evolutions.md § 5) : toutes les
+// --- En-têtes des grilles par ressource (archive/proposition_visualiseur_evolutions.md § 5) : toutes les
 // ressources, pour le sélecteur qui remplace celle d'une grille, et la précédente / suivante du
 // même type, dans l'ordre alphabétique des sélecteurs de la barre.
 const RESOURCE_TYPE_LABELS: Record<string, string> = {
@@ -642,12 +642,12 @@ function getTimeslot(day: number, hour: number): Timeslot | undefined {
   return dataStore.getTimeslot(day, hour);
 }
 
-// Durée à la souris (proposition_visualiseur_evolutions.md § 8) : réglage « Changer la durée à la
+// Durée à la souris (archive/proposition_visualiseur_evolutions.md § 8) : réglage « Changer la durée à la
 // souris », cours placé, non verrouillé, simple (pas un cours composé parent, dont la durée se déduit
 // de ses enfants), et pointeur précis (pas sur écran tactile : appuyer-étirer y fait défiler).
 const finePointer = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
   ? window.matchMedia('(pointer: fine)').matches : true;
-// --- Créer un cours en dessinant une plage (proposition_visualiseur_evolutions.md § 6) : appuyer dans
+// --- Créer un cours en dessinant une plage (archive/proposition_visualiseur_evolutions.md § 6) : appuyer dans
 // une case vide, étirer dans la même colonne de jour, relâcher. Un simple clic (sans changer de
 // case) garde son sens : il désélectionne. Réglage « Créer un cours en dessinant », droit de créer
 // des cours, pointeur précis.
@@ -762,7 +762,7 @@ const displayedCourses = computed(() => {
   });
 });
 
-// Cours affichés, morceaux des élèves compris (proposition_visualiseur_evolutions.md § 4) : un
+// Cours affichés, morceaux des élèves compris (archive/proposition_visualiseur_evolutions.md § 4) : un
 // morceau ne passe pas par le filtre de granularité (le serveur part des cours simples) ; en vue
 // assemblée, il s'efface devant le cours entier déjà affiché par une autre ressource.
 const displayedItems = computed<Course[]>(() => {

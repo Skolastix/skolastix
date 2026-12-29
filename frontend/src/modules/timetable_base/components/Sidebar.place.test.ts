@@ -1,5 +1,5 @@
 /**
- * Volet des cours à placer : « Placer les N » (specs/proposition_visualiseur_evolutions.md § 2) vise
+ * Volet des cours à placer : « Placer les N » (specs/archive/proposition_visualiseur_evolutions.md § 2) vise
  * les cours du volet sélectionnés, sinon tous les cours du volet ; un cours placé sélectionné sur
  * la grille ne compte pas.
  */

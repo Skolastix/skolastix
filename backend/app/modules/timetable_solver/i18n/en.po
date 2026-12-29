@@ -231,75 +231,75 @@ msgstr "Student group conflict"
 msgid "Conflit de partie de classe"
 msgstr "Class part conflict"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:184
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:185
 msgid "Conflit de personnel"
 msgstr "Staff conflict"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:185
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:186
 msgid "Conflit d'élève détaché"
 msgstr "Detached student conflict"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:186
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:187
 msgid "Salle réservée deux fois"
 msgstr "Room booked twice"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:187
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:188
 msgid "Salle inadaptée"
 msgstr "Unsuitable room"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:188
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:189
 msgid "Pas assez de salles du type demandé"
 msgstr "Not enough rooms of the requested type"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:189
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:190
 msgid "Indisponibilité stricte"
 msgstr "Strict unavailability"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:190
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:191
 msgid "Chevauche une récréation"
 msgstr "Overlaps a break"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:191
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:192
 msgid "Déborde de la journée"
 msgstr "Runs past the end of the day"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:192
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:193
 msgid "Demi-pension : aucun service libre (classe)"
 msgstr "Half board: no free service (class)"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:193
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:194
 msgid "Demi-pension : aucun service libre (enseignant)"
 msgstr "Half board: no free service (teacher)"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:194
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:195
 msgid "Demi-pension : élèves sans place au réfectoire"
 msgstr "Half board: students without a seat in the canteen"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:195
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:196
 msgid "Sites : temps de trajet insuffisant"
 msgstr "Sites: travel time too short"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:196
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:197
 msgid "Sites : changement de site hors pause"
 msgstr "Sites: site change outside a break"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:197
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:198
 msgid "Sites : trop de changements de site"
 msgstr "Sites: too many site changes"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:216
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:217
 msgid "Cours"
 msgstr "Lessons"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:217
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:218
 msgid "Matière, public, créneau"
 msgstr "Subject, audience, slot"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:218
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:219
 msgid "Règles enfreintes"
 msgstr "Rules broken"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:219
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:220
 msgid "Contraintes"
 msgstr "Constraints"
 

@@ -198,6 +198,27 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
   - recherche globale unique dans la barre (« 6A », « Teacher_9 », « Salle 104 »), façon facettes ;
   - infobulle : détail en clair des règles moyennes (trou de 2 h le mardi…), pas seulement des
     conflits de ressource.
+- Visualiseur d'emploi du temps : restes des neuf évolutions livrées du 2026-12-27 au 2026-12-28
+  ([archive/proposition_visualiseur_evolutions.md](archive/proposition_visualiseur_evolutions.md)
+  § 12) :
+  - fenêtre de conflit au dépôt : choisir, cours par cours, lesquels des cours gênants retirer
+    (aujourd'hui il faut tous les retirer) ;
+  - mise en page « une colonne par ressource » : en-têtes modifiables comme en « une grille par
+    ressource », et préremplissage de la colonne à la création en dessinant.
+- Assistants de calcul : restes de la proposition livrée le 2026-12-28
+  ([archive/proposition_assistants_calcul.md](archive/proposition_assistants_calcul.md)) : erreur
+  du serveur rattachée au champ (la contrainte « arrêt ≤ durée maximale » est signalée en bandeau),
+  seconde phrase d'introduction du placement complet (maquette 3).
+- Page de réglages : restes de la proposition E livrée le 2026-12-28
+  ([archive/proposition_parametres_systeme.md](archive/proposition_parametres_systeme.md)) :
+  - créer les lignes manquantes à la mise à niveau (lot 2 ; la valeur par défaut est lue quand la
+    ligne manque, et écrite au premier enregistrement) ;
+  - lien vers l'assistant « Grille horaire » à côté de la durée du créneau ;
+  - réglages d'administration à part (proposition F, question ouverte n° 3).
+- Texte mis en forme : suites de l'éditeur livré le 2026-12-29
+  ([archive/proposition_texte_mis_en_forme.md](archive/proposition_texte_mis_en_forme.md)) :
+  titres, surlignage et couleurs (§ 2), autres champs que la première vague (§ 5), champs de
+  fusion des futurs modèles de publipostage (§ 6).
 
 - Widgets relationnels : options d'Odoo qui manquent encore
   ([archive/proposition_widgets_relationnels.md](archive/proposition_widgets_relationnels.md) § 3.7 ;

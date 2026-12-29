@@ -1,11 +1,12 @@
 # Assistants de calcul (placement, salles, optimisation) : replier les paramètres avancés — proposition et challenge
 
-*Statut : **proposition du 28 décembre 2026, non décidée**. Elle porte sur les trois assistants du
+*Statut : **proposition du 28 décembre 2026, décidée et livrée le même jour** (voir les mises à
+jour ci-dessous ; archivée le 29 décembre, restes dans `roadmap.md`). Elle porte sur les trois assistants du
 module `timetable_solver` : « Placement automatique » (`wizards/course_placement.py`), « Attribuer
 les salles » (`wizards/classroom_assignment.py`) et « Optimiser l'emploi du temps »
 (`wizards/optimize_timetable.py`). Les maquettes sont dans [assistants_calcul/](assistants_calcul/) :
 `maquettes.html`, les images `a1` à `a4`, et on les recapture avec
-`node specs/assistants_calcul/capture.mjs`. Les « avant » sont des **captures de l'écran réel**
+`node specs/archive/assistants_calcul/capture.mjs`. Les « avant » sont des **captures de l'écran réel**
 (images `reel-*`, base de démonstration, 1280 × 800). Les « après » sont dessinés à la même échelle.
 Le texte prime sur le dessin.*
 
@@ -296,7 +297,7 @@ titre au-dessus ; la phrase sur les cours épinglés rejoint l'introduction. Cap
 
 *Ajouté le 28 décembre, à la demande : le texte de l'assistant ouvert sur une sélection est lourd
 (≈ 85 mots avant l'encart). Maquettes dans [assistants_calcul/maquettes_selection.html](assistants_calcul/maquettes_selection.html),
-images `s1` à `s3`, recapture par `node specs/assistants_calcul/capture.mjs maquettes_selection.html`.
+images `s1` à `s3`, recapture par `node specs/archive/assistants_calcul/capture.mjs maquettes_selection.html`.
 La colonne « aujourd'hui » est la capture réelle prise avant le changement de libellé de l'encart
 (« toutes les classes sont peuplées », sans icônes).*
 

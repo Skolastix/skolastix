@@ -1,5 +1,5 @@
 /**
- * Fiche T : pied d'actions (specs/proposition_visualiseur_evolutions.md § 1) — « Ouvrir la fiche »
+ * Fiche T : pied d'actions (specs/archive/proposition_visualiseur_evolutions.md § 1) — « Ouvrir la fiche »
  * (Ctrl+clic : nouvel onglet), « Dupliquer », la corbeille et, en sélection multiple, « Placer les N »
  * quand un module fournit le placement. Chaque bouton suit les droits sur les cours.
  */

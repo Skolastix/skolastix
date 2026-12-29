@@ -1,5 +1,5 @@
 """
-Texte mis en forme (specs/proposition_texte_mis_en_forme.md, architecture.md « Texte mis en forme »).
+Texte mis en forme (specs/archive/proposition_texte_mis_en_forme.md, architecture.md « Texte mis en forme »).
 
 Une colonne `RichText` stocke du **HTML nettoyé**, limité à un petit jeu de formats : paragraphes,
 retours à la ligne, gras, italique, souligné, listes à puces et numérotées, liens. Le nettoyage a

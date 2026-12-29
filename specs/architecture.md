@@ -1286,7 +1286,7 @@ Contrepartie assumée : l'astérisque de champ requis, l'infobulle d'aide (`info
 **Exception : le titre de groupe tient lieu de libellé.** Un groupe titré dont le **seul** élément est un champ sans libellé (`overrideLabel: null`, cas typique d'une liste pleine largeur sous un titre qui la nomme) affiche l'aide du champ à côté de son titre (`groupTitle`, `GenericForm.vue`, rangée `.group-title-row`) : sans quoi le titre ou l'aide devait être sacrifié. L'aide reste hors du `<h3>`, pour ne pas entrer dans le nom accessible du groupe, et garde l'id de l'aide d'un champ libellé (`<champ>-help`) : l'`aria-describedby` du champ la retrouve. Un groupe à plusieurs éléments garde un titre simple. Usage : fiche Élève, onglets Scolarité et Accompagnement. Testé dans `GenericForm.groupTitle.test.ts`.
 
 **Groupe repliable, unité d'un nombre, case en ligne, encart** (`GenericForm.vue`, 28 décembre
-2026 ; [proposition_assistants_calcul.md](proposition_assistants_calcul.md)). Quatre options
+2026 ; [archive/proposition_assistants_calcul.md](archive/proposition_assistants_calcul.md)). Quatre options
 génériques, nées pour les paramètres avancés des assistants de calcul, utilisables par tout
 formulaire et toute étape d'assistant. Testées dans `GenericForm.foldableGroup.test.ts`.
 
@@ -1328,7 +1328,7 @@ formulaire et toute étape d'assistant. Testées dans `GenericForm.foldableGroup
   voir le point suivant. Tests : `test_multiline_text_fields.py`,
   `test_modules_upgrade.py::TestWidenToText`, `GenericForm.multiline.test.ts`,
   `InlineTextArea.test.ts`.
-- **Texte mis en forme** (2026-12-29 ; décisions : `proposition_texte_mis_en_forme.md`) : un **type
+- **Texte mis en forme** (2026-12-29 ; décisions : `archive/proposition_texte_mis_en_forme.md`) : un **type
   de colonne** `RichText` (`core/richtext.py`, `TypeDecorator` sur `Text`), comme le champ `Html`
   d'Odoo. Il stocke du **HTML nettoyé**, limité au jeu de formats (`ALLOWED_TAGS` : `p`, `br`,
   `strong`, `em`, `u`, `ul`, `ol`, `li`, `a`) ; liens `https`, `http`, `mailto` seulement, avec
@@ -1858,13 +1858,17 @@ conflit restant annulé, échange, inversion des semaines, durée) ; `PlacementC
   « Réactiver » — `AppHost.notify` accepte désormais `{ action: { label, handler } }`, déjà géré par
   `stores/notifications.ts`).
 - **Ressource glissée** : `SearchableMultiSelect` accepte `dragType` ; ses étiquettes posent alors
-  `application/x-skolastix-resource` = « type:valeur » (`RESOURCE_DRAG_MIME`), jamais `text/plain`,
+  `application/x-skolastix-resource` = « type:valeur » (`RESOURCE_DRAG_MIME`, par
+  `startResourceDrag`), jamais `text/plain`,
   que les cases lisent comme l'identifiant d'un cours glissé. `GridContainer.vue` n'accepte le dépôt
   sur une grille ou sur la tuile que pour ce type ; `TimetableGrid.vue::onDragOver` ignore tout
   glisser qui n'est pas un cours (pas d'ombre portée). La Fiche T ne se cache plus quand le glisser
-  part d'elle.
+  part d'elle. Une relation possédée a la même option : `OwnedRelationField` accepte `dragType` et
+  `dragField`, et glisse `ligne[dragField]`, pas l'id de la ligne — les besoins de salle de la fiche T
+  glissent ainsi leur salle (`classroom_id`, salle ou groupe de salles, que les grilles affichent
+  comme une salle) ; une ligne nouvelle ou sans valeur ne se glisse pas.
 
-Tests : `GridContainer.resources.test.ts`.
+Tests : `GridContainer.resources.test.ts`, `OwnedRelationField.test.ts`.
 
 **Créer en dessinant** : `TimetableGrid.vue` écoute `cell-mousedown` / `cell-mouseenter` de `BaseGrid`
 (déjà émis pour le pinceau des vœux ; `GridContainer` ajoute la ressource de la grille en mise en
@@ -7554,7 +7558,7 @@ positif dans ses bornes, heure de la journée en minutes après minuit, texte JS
 options ; une valeur vide reste l'affaire de `required`). Un module ajoute donc un paramètre sans
 toucher le frontend.
 
-**Page de réglages** (2026-12-28, [proposition_parametres_systeme.md](proposition_parametres_systeme.md),
+**Page de réglages** (2026-12-28, [archive/proposition_parametres_systeme.md](archive/proposition_parametres_systeme.md),
 proposition E). L'écran **Paramètres › Réglages** (`system_settings_setting`, identifiant gardé :
 l'encart du solveur et l'assistant IA y renvoient) n'est plus une liste de la table, mais une fiche :
 

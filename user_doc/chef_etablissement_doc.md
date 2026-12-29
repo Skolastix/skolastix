@@ -1207,8 +1207,8 @@ semaines en une fois — ce qu'on ne peut pas faire cours par cours.
 Avec la mise en page **« Une grille par ressource »**, chaque grille a son propre en-tête : choisissez
 la ressource à afficher dans la liste, passez à la précédente ou à la suivante avec ◀ ▶, fermez la
 grille avec ×, ou ajoutez-en une avec la tuile **Ajouter une grille** (quatre au plus). Vous pouvez
-aussi glisser un enseignant, une classe ou un personnel depuis la fiche T et le lâcher sur une grille :
-il la remplace. En **ciblage auto**, une puce le rappelle dans la barre ; dès que vous choisissez une
+aussi glisser un enseignant, une classe, une salle ou un personnel depuis la fiche T et le lâcher sur
+une grille : il la remplace. En **ciblage auto**, une puce le rappelle dans la barre ; dès que vous choisissez une
 ressource à la main, le ciblage se coupe (une notification permet de le réactiver).
 
 Pour voir **l'emploi du temps d'un élève**, choisissez-le dans le sélecteur **Élèves** (rangé par

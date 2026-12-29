@@ -93,7 +93,7 @@
         <button type="button" class="filter-chip-x" :aria-label="$gettext('Afficher les deux semaines')" @click="$emit('update:weekType', 'W')"><BaseIcon name="x" /></button>
       </span>
       <!-- Ciblage automatique actif (réglage du panneau) : visible sans l'ouvrir, sa croix le coupe
-           (proposition_visualiseur_evolutions.md § 5). -->
+           (archive/proposition_visualiseur_evolutions.md § 5). -->
       <span v-if="showAutoTargetToggle && gridStore.autoTarget" class="filter-chip">
         {{ $gettext('Ciblage auto') }}
         <button type="button" class="filter-chip-x" :aria-label="$gettext('Désactiver le ciblage auto')" @click="gridStore.autoTarget = false"><BaseIcon name="x" /></button>

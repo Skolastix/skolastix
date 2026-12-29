@@ -208,7 +208,7 @@ function backgroundJobStarted() {
 }
 
 // Placement automatique d'une sélection de cours demandé par la grille (branchement placeCourses,
-// specs/proposition_visualiseur_evolutions.md § 2 et § 3) :
+// specs/archive/proposition_visualiseur_evolutions.md § 2 et § 3) :
 // - par défaut, l'assistant « Placement automatique » s'ouvre sur la sélection (mêmes réglages que
 //   depuis la liste des cours) ; depuis le volet des cours à placer, son texte le dit (`origin`) et
 //   le gel souple est coché d'office ;

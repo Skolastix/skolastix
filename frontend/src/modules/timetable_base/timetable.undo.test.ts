@@ -1,5 +1,5 @@
 /**
- * « Annuler » un geste sur la grille (specs/proposition_visualiseur_evolutions.md § 11 ; spec.md,
+ * « Annuler » un geste sur la grille (specs/archive/proposition_visualiseur_evolutions.md § 11 ; spec.md,
  * « Annuler un geste sur la grille ») : la notification du retrait offre « Annuler », qui rend au
  * cours sa place d'avant par POST /courses/restore-places ; Ctrl+Z (undoLast) annule le dernier.
  */

@@ -13,26 +13,6 @@ Contexte du projet, à lire avant d'intervenir :
   - [reflexion_annees_versions_edt_quotidien.md](specs/reflexion_annees_versions_edt_quotidien.md)
     — réflexion (non décidée) sur une base par gestionnaire et par année, les photos et versions de
     l'emploi du temps, l'emploi du temps quotidien en séances datées, les modules à venir ;
-  - [proposition_visualiseur_evolutions.md](specs/proposition_visualiseur_evolutions.md) —
-    proposition (en partie décidée) de neuf évolutions du visualiseur : actions de la fiche T, bouton
-    « Placer » du volet, fenêtre de conflit au dépôt, filtre par élève, contenu de chaque grille,
-    création en dessinant, semaine A/B et durée à la souris, retrait par glisser vers le volet ; maquettes dans
-    [visualiseur_evolutions/](specs/visualiseur_evolutions/) ;
-  - [proposition_assistants_calcul.md](specs/proposition_assistants_calcul.md) — proposition (livrée
-    le 2026-12-28, sauf variantes) de replier les paramètres avancés des assistants de placement, d'attribution des salles
-    et d'optimisation (groupe repliable générique dans `GenericForm`), plus fenêtre étroite et
-    encart d'information condensé ; maquettes dans [assistants_calcul/](specs/assistants_calcul/) ;
-  - [proposition_parametres_systeme.md](specs/proposition_parametres_systeme.md) — proposition
-    (E livrée le 2026-12-28) de faire de l'écran « Config globale » une page de réglages : rubrique,
-    aide et valeur par défaut déclarées par chaque module, saisie typée, formulaire unique façon
-    `res.config.settings` d'Odoo (**Paramètres › Réglages**) ; restes : lignes créées à la mise à
-    niveau, réglages d'administration à part ; maquettes dans
-    [parametres_systeme/](specs/parametres_systeme/) ;
-  - [proposition_texte_mis_en_forme.md](specs/proposition_texte_mis_en_forme.md) — proposition
-    (décidée et livrée le 2026-12-29) d'un éditeur de texte mis en forme pour les commentaires
-    et les notes : HTML nettoyé par le serveur, barre fixe (B), TipTap, `type: "richtext"`, jeu de
-    formats de base, texte brut hors de la fiche ; champs de fusion des futurs modèles de
-    publipostage ; maquettes dans [texte_mis_en_forme/](specs/texte_mis_en_forme/) ;
   - [archive/](specs/archive/) — documents de chantiers terminés ou de réflexion, dont
     [plan_migration_multi_solver.md](specs/archive/plan_migration_multi_solver.md) (migration vers
     SolverForge, distribution Windows, déploiement…),
@@ -61,7 +41,20 @@ Contexte du projet, à lire avant d'intervenir :
     [proposition_widgets_relationnels.md](specs/archive/proposition_widgets_relationnels.md)
     (widgets many2one / many2many / one2many choisis par une seule règle, comme Odoo : registre
     typé, one2many en liste intégrée, colonnes unifiées, poignée ; maquettes dans
-    [widgets_relationnels/](specs/archive/widgets_relationnels/) ; restes dans `roadmap.md`).
+    [widgets_relationnels/](specs/archive/widgets_relationnels/) ; restes dans `roadmap.md`),
+    et quatre propositions livrées fin décembre 2026, chacune avec ses maquettes dans le dossier
+    du même nom (restes dans `roadmap.md`) :
+    [proposition_visualiseur_evolutions.md](specs/archive/proposition_visualiseur_evolutions.md)
+    (neuf évolutions du visualiseur : actions de la fiche T, « Placer les N », fenêtre de conflit
+    au dépôt, filtre par élève, contenu de chaque grille, création en dessinant, semaine A/B et
+    durée à la souris, retrait par glisser vers le volet),
+    [proposition_assistants_calcul.md](specs/archive/proposition_assistants_calcul.md)
+    (paramètres avancés repliés des assistants de calcul, groupe repliable générique de
+    `GenericForm`),
+    [proposition_parametres_systeme.md](specs/archive/proposition_parametres_systeme.md) (page
+    **Paramètres › Réglages** façon `res.config.settings` d'Odoo) et
+    [proposition_texte_mis_en_forme.md](specs/archive/proposition_texte_mis_en_forme.md) (éditeur
+    de texte mis en forme : HTML nettoyé, barre fixe, TipTap, `type: "richtext"`).
 - Principes de développement : section ci-dessous.
 - Installation et démarrage : `install.sh` (installation et mise à jour), `start_services.sh`
   (développement), `deploy/` (production) — voir [user_doc/superadmin_doc.md](user_doc/superadmin_doc.md).

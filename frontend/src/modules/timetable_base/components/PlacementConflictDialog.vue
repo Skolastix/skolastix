@@ -1,5 +1,5 @@
 <template>
-  <!-- Fenêtre de conflit au dépôt (specs/proposition_visualiseur_evolutions.md § 3 ; spec.md,
+  <!-- Fenêtre de conflit au dépôt (specs/archive/proposition_visualiseur_evolutions.md § 3 ; spec.md,
        « Déposer un cours sur un créneau occupé ») : les cours qui gênent, la ressource qu'ils
        partagent avec le cours déposé, et ce qu'on peut faire — retirer et placer (avec, si un module
        le fournit, le replacement automatique des cours retirés), ou échanger quand un seul cours de

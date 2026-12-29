@@ -39,7 +39,14 @@
       <div class="visually-hidden" aria-live="assertive" aria-atomic="true">{{ announcement }}</div>
     </div>
     <div v-else class="owned-relation-tags">
-      <span v-for="tag in tags" :key="tag.key" class="tag-badge" :class="{ 'tag-badge-highlight': tag.highlighted }">
+      <span
+        v-for="tag in tags"
+        :key="tag.key"
+        class="tag-badge"
+        :class="{ 'tag-badge-highlight': tag.highlighted, 'is-draggable': tag.dragValue != null }"
+        :draggable="tag.dragValue != null ? 'true' : undefined"
+        @dragstart="tag.dragValue != null && startResourceDrag($event, dragType!, tag.dragValue)"
+      >
         <span class="tag-label">{{ tag.label }}</span>
       </span>
       <span v-if="tags.length === 0" class="owned-relation-empty">—</span>
@@ -117,6 +124,7 @@ import { $gettext } from '../../i18n';
 import { relationColumns, listConfigFromColumns, handleColumn, x2manyListConfig } from '../../utils/relationColumns';
 import { contextDefaults, sortByOrder } from '../../utils/fieldExpressions';
 import { useRowReorder } from '../../composables/useRowReorder';
+import { startResourceDrag } from '../../utils/resourceFormatters';
 
 const props = withDefaults(defineProps<{
   modelValue: any[];
@@ -135,6 +143,12 @@ const props = withDefaults(defineProps<{
   // restante est déjà la quantité manquante, pas besoin de la recalculer).
   highlightField?: string;
   highlightValues?: any[];
+  // Étiquettes glissables vers une zone qui accepte ce type de ressource, comme dans
+  // SearchableMultiSelect : la valeur glissée est `row[dragField]` (ex. la salle d'un besoin de
+  // salle, glissée de la fiche T sur une grille par ressource), pas l'id de la ligne possédée.
+  // Une ligne sans valeur (nouvelle, ou champ vide) ne se glisse pas.
+  dragType?: string;
+  dragField?: string;
   // Contrat d'accessibilité commun aux widgets de formulaire (architecture.md § 31).
   inputId?: string;
   labelId?: string;
@@ -482,21 +496,27 @@ function isHighlighted(obj: any): boolean {
   return props.highlightValues.some((v: any) => String(v) === String(obj[props.highlightField!]));
 }
 
+// Valeur glissée d'une étiquette (voir la prop dragType) : null quand rien ne se glisse.
+function dragValueOf(obj: any): any {
+  if (!props.dragType || !props.dragField || !obj) return null;
+  return obj[props.dragField] ?? null;
+}
+
 const tags = computed(() => {
   const options = props.field?.options || [];
   if (props.liveSync) {
     const ids = Array.isArray(props.modelValue) ? props.modelValue : [];
     return ids.map((id: any) => {
       const opt = options.find((o: any) => String(o.value) === String(id));
-      return { key: id, label: opt ? opt.label : String(id), highlighted: isHighlighted(opt) };
+      return { key: id, label: opt ? opt.label : String(id), highlighted: isHighlighted(opt), dragValue: dragValueOf(opt) };
     });
   }
   return draftRows.value.map((row: any, idx: number) => {
     if (typeof row.id === 'number') {
       const opt = options.find((o: any) => String(o.value) === String(row.id));
-      return { key: row.id, label: opt ? opt.label : String(row.id), highlighted: isHighlighted(row) };
+      return { key: row.id, label: opt ? opt.label : String(row.id), highlighted: isHighlighted(row), dragValue: dragValueOf(row) };
     }
-    return { key: `new_${idx}`, label: $gettext('Nouveau'), highlighted: false };
+    return { key: `new_${idx}`, label: $gettext('Nouveau'), highlighted: false, dragValue: null };
   });
 });
 </script>
@@ -574,6 +594,8 @@ const tags = computed(() => {
   font-weight: 500;
   user-select: none;
 }
+
+.tag-badge.is-draggable { cursor: grab; }
 
 /* Même habillage que SearchableMultiSelect.vue::.tag-badge-highlight, pour rester cohérent avec
    le surlignage des ressources insuffisamment ventilées ailleurs dans la Fiche T. */

@@ -24,7 +24,7 @@ export const GRID_PREFERENCE_DEFAULTS = {
   // du site sur les cartes. Proposés seulement s'il existe au moins deux sites.
   courseColorMode: 'subject' as CourseColorMode,
   showSiteOnCards: false,
-  // Gestes sur la grille (specs/proposition_visualiseur_evolutions.md § 6 et § 8) : créer un cours
+  // Gestes sur la grille (specs/archive/proposition_visualiseur_evolutions.md § 6 et § 8) : créer un cours
   // en dessinant une plage, changer la durée d'un cours en tirant son bord haut ou bas.
   drawToCreate: true,
   resizeGestures: true,

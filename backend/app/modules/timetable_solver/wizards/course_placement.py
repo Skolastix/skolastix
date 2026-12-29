@@ -88,11 +88,11 @@ class WizardCoursePlacement(TransientModel):
                     {"key": "intro_unplaced_html", "type": "html", "label": None, "invisibleExpr": "!model.active_ids || model.origin !== 'unplaced_panel'"},
                     # La décision de l'assistant (sur une sélection), en deux boutons radio : les deux
                     # comportements écrits, celui par défaut coché — l'introduction n'a plus à
-                    # expliquer une case (specs/proposition_assistants_calcul.md § 8, variante B).
+                    # expliquer une case (specs/archive/proposition_assistants_calcul.md § 8, variante B).
                     {"key": "soft_freeze", "label": N_("Les autres cours"), "type": "boolean", "widget": "radio",
                      "options": SOFT_FREEZE_OPTIONS, "invisibleExpr": "!model.active_ids"},
                     {"key": "info_html", "type": "html", "label": None},
-                    # Réglage du moteur, replié (proposition_assistants_calcul.md) ; hors sélection,
+                    # Réglage du moteur, replié (archive/proposition_assistants_calcul.md) ; hors sélection,
                     # son seul champ est invisible et le pli n'est pas affiché du tout.
                     {"type": "group", "string": N_("Paramètres avancés"), "foldable": True, "col": 1,
                      "summary": N_("arrêt après {max_no_progress_seconds} sans amélioration"),

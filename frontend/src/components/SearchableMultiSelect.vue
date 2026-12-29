@@ -159,7 +159,7 @@
 </template>
 
 <script setup lang="ts">
-import { RESOURCE_DRAG_MIME } from '../utils/resourceFormatters';
+import { startResourceDrag } from '../utils/resourceFormatters';
 import BaseIcon from './BaseIcon.vue';
 import { ref, computed, watch, onMounted, onUnmounted, useId } from 'vue';
 import { fetchGenericList } from '../services/api';
@@ -219,9 +219,7 @@ const props = defineProps<{
 }>();
 
 function onTagDragStart(value: any, event: DragEvent) {
-  if (!props.dragType || !event.dataTransfer) return;
-  event.dataTransfer.setData(RESOURCE_DRAG_MIME, `${props.dragType}:${value}`);
-  event.dataTransfer.effectAllowed = 'copy';
+  if (props.dragType) startResourceDrag(event, props.dragType, value);
 }
 
 const emit = defineEmits<{

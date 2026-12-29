@@ -1,6 +1,6 @@
 /**
  * Groupe repliable, unité d'un champ nombre et case en ligne (architecture.md, « Groupe
- * repliable » ; specs/proposition_assistants_calcul.md) : les paramètres avancés des assistants de
+ * repliable » ; specs/archive/proposition_assistants_calcul.md) : les paramètres avancés des assistants de
  * calcul, mais utilisables par tout formulaire.
  */
 import { describe, it, expect } from 'vitest';

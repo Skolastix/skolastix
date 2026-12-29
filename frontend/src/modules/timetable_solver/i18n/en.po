@@ -115,149 +115,149 @@ msgstr "Student group conflict"
 msgid "Conflit de partie de classe"
 msgstr "Class part conflict"
 
-#: src/modules/timetable_solver/solver.ts:290
+#: src/modules/timetable_solver/solver.ts:291
 msgid "Conflit de personnel"
 msgstr "Staff conflict"
 
-#: src/modules/timetable_solver/solver.ts:291
+#: src/modules/timetable_solver/solver.ts:292
 msgid "Conflit d'élève détaché"
 msgstr "Detached student conflict"
 
-#: src/modules/timetable_solver/solver.ts:292
+#: src/modules/timetable_solver/solver.ts:293
 msgid "Salle réservée deux fois"
 msgstr "Room booked twice"
 
-#: src/modules/timetable_solver/solver.ts:293
+#: src/modules/timetable_solver/solver.ts:294
 msgid "Salle inadaptée"
 msgstr "Unsuitable room"
 
-#: src/modules/timetable_solver/solver.ts:294
+#: src/modules/timetable_solver/solver.ts:295
 msgid "Pas assez de salles du type demandé"
 msgstr "Not enough rooms of the requested type"
 
-#: src/modules/timetable_solver/solver.ts:295
+#: src/modules/timetable_solver/solver.ts:296
 msgid "Indisponibilité stricte"
 msgstr "Strict unavailability"
 
-#: src/modules/timetable_solver/solver.ts:296
+#: src/modules/timetable_solver/solver.ts:297
 msgid "Chevauche une récréation"
 msgstr "Overlaps a break"
 
-#: src/modules/timetable_solver/solver.ts:297
+#: src/modules/timetable_solver/solver.ts:298
 msgid "Déborde de la journée"
 msgstr "Runs past the end of the day"
 
-#: src/modules/timetable_solver/solver.ts:298
+#: src/modules/timetable_solver/solver.ts:299
 msgid "Demi-pension : aucun service libre (classe)"
 msgstr "Half board: no free service (class)"
 
-#: src/modules/timetable_solver/solver.ts:299
+#: src/modules/timetable_solver/solver.ts:300
 msgid "Demi-pension : aucun service libre (enseignant)"
 msgstr "Half board: no free service (teacher)"
 
-#: src/modules/timetable_solver/solver.ts:300
+#: src/modules/timetable_solver/solver.ts:301
 msgid "Demi-pension : élèves sans place au réfectoire"
 msgstr "Half board: students without a seat in the canteen"
 
-#: src/modules/timetable_solver/solver.ts:301
+#: src/modules/timetable_solver/solver.ts:302
 msgid "Demi-pension : services déséquilibrés"
 msgstr "Half board: unbalanced services"
 
-#: src/modules/timetable_solver/solver.ts:302
+#: src/modules/timetable_solver/solver.ts:303
 msgid "Sites : temps de trajet insuffisant"
 msgstr "Sites: travel time too short"
 
-#: src/modules/timetable_solver/solver.ts:303
+#: src/modules/timetable_solver/solver.ts:304
 msgid "Sites : changement de site hors pause"
 msgstr "Sites: site change outside a break"
 
-#: src/modules/timetable_solver/solver.ts:304
+#: src/modules/timetable_solver/solver.ts:305
 msgid "Sites : trop de changements de site"
 msgstr "Sites: too many site changes"
 
-#: src/modules/timetable_solver/solver.ts:305
+#: src/modules/timetable_solver/solver.ts:306
 msgid "Créneau à éviter pour une ressource"
 msgstr "Slot to avoid for a resource"
 
-#: src/modules/timetable_solver/solver.ts:306
+#: src/modules/timetable_solver/solver.ts:307
 msgid "Créneau souhaité par une ressource"
 msgstr "Slot wished by a resource"
 
-#: src/modules/timetable_solver/solver.ts:307
-#: src/modules/timetable_solver/solver.ts:309
+#: src/modules/timetable_solver/solver.ts:308
+#: src/modules/timetable_solver/solver.ts:310
 msgid "Trou dans la journée de l'enseignant"
 msgstr "Gap in the teacher's day"
 
-#: src/modules/timetable_solver/solver.ts:308
+#: src/modules/timetable_solver/solver.ts:309
 msgid "Trous de l'enseignant au-delà de sa tolérance"
 msgstr "Teacher's gaps beyond their tolerance"
 
-#: src/modules/timetable_solver/solver.ts:310
-#: src/modules/timetable_solver/solver.ts:312
+#: src/modules/timetable_solver/solver.ts:311
+#: src/modules/timetable_solver/solver.ts:313
 msgid "Trou dans la journée de la classe"
 msgstr "Gap in the class's day"
 
-#: src/modules/timetable_solver/solver.ts:311
+#: src/modules/timetable_solver/solver.ts:312
 msgid "Trous de la classe au-delà de la tolérance"
 msgstr "Class's gaps beyond the tolerance"
 
-#: src/modules/timetable_solver/solver.ts:313
+#: src/modules/timetable_solver/solver.ts:314
 msgid "Journée de l'enseignant trop longue"
 msgstr "Teacher's day too long"
 
-#: src/modules/timetable_solver/solver.ts:314
+#: src/modules/timetable_solver/solver.ts:315
 msgid "Demi-journée libre de l'enseignant perdue"
 msgstr "Teacher's free half-day lost"
 
-#: src/modules/timetable_solver/solver.ts:315
+#: src/modules/timetable_solver/solver.ts:316
 msgid "Trop d'heures dans la journée de l'enseignant"
 msgstr "Too many hours in the teacher's day"
 
-#: src/modules/timetable_solver/solver.ts:316
+#: src/modules/timetable_solver/solver.ts:317
 msgid "Trop d'heures dans la journée de la classe"
 msgstr "Too many hours in the class's day"
 
-#: src/modules/timetable_solver/solver.ts:317
+#: src/modules/timetable_solver/solver.ts:318
 msgid "Même matière deux fois de suite"
 msgstr "Same subject twice in a row"
 
-#: src/modules/timetable_solver/solver.ts:318
 #: src/modules/timetable_solver/solver.ts:319
+#: src/modules/timetable_solver/solver.ts:320
 msgid "Trop d'heures de la matière dans la journée"
 msgstr "Too many hours of the subject in the day"
 
-#: src/modules/timetable_solver/solver.ts:320
 #: src/modules/timetable_solver/solver.ts:321
+#: src/modules/timetable_solver/solver.ts:322
 msgid "Trop d'heures de la matière dans la demi-journée"
 msgstr "Too many hours of the subject in the half-day"
 
-#: src/modules/timetable_solver/solver.ts:322
 #: src/modules/timetable_solver/solver.ts:323
+#: src/modules/timetable_solver/solver.ts:324
 msgid "Matières trop rapprochées"
 msgstr "Subjects too close together"
 
-#: src/modules/timetable_solver/solver.ts:324
+#: src/modules/timetable_solver/solver.ts:325
 msgid "Éloigne le cours de son créneau d'origine"
 msgstr "Moves the lesson away from its original slot"
 
-#: src/modules/timetable_solver/solver.ts:347
+#: src/modules/timetable_solver/solver.ts:348
 msgid "Ce déplacement crée un conflit d'emploi du temps pour le professeur."
 msgstr "This move creates a timetable conflict for the teacher."
 
-#: src/modules/timetable_solver/solver.ts:348
+#: src/modules/timetable_solver/solver.ts:349
 msgid "Ce déplacement crée une double réservation pour cette salle."
 msgstr "This move creates a double booking for this room."
 
-#: src/modules/timetable_solver/solver.ts:349
+#: src/modules/timetable_solver/solver.ts:350
 msgid "Ce déplacement crée un conflit pour cette classe (ils ont déjà cours)."
 msgstr ""
 "This move creates a conflict for this class (they already have a lesson)."
 
-#: src/modules/timetable_solver/solver.ts:350
+#: src/modules/timetable_solver/solver.ts:351
 msgid "Vous avez éloigné le cours de son créneau d'origine."
 msgstr "You have moved the lesson away from its original time slot."
 
-#: src/modules/timetable_solver/solver.ts:351
+#: src/modules/timetable_solver/solver.ts:352
 msgid ""
 "Ce déplacement force les élèves à suivre deux cours de suite de la même "
 "matière."
@@ -265,43 +265,43 @@ msgstr ""
 "This move forces students to attend two consecutive lessons of the same "
 "subject."
 
-#: src/modules/timetable_solver/solver.ts:352
+#: src/modules/timetable_solver/solver.ts:353
 msgid "Ce déplacement crée un 'trou' dans l'emploi du temps du professeur."
 msgstr "This move creates a gap in the teacher's timetable."
 
-#: src/modules/timetable_solver/solver.ts:353
+#: src/modules/timetable_solver/solver.ts:354
 msgid "Ce déplacement crée un 'trou' dans l'emploi du temps des élèves."
 msgstr "This move creates a gap in the students' timetable."
 
-#: src/modules/timetable_solver/solver.ts:354
+#: src/modules/timetable_solver/solver.ts:355
 msgid ""
 "Ce déplacement allonge la journée du professeur au-delà de l'amplitude "
 "permise."
 msgstr "This move extends the teacher's day beyond the permitted span."
 
-#: src/modules/timetable_solver/solver.ts:355
+#: src/modules/timetable_solver/solver.ts:356
 msgid "Ce déplacement prive le professeur d'une demi-journée libre garantie."
 msgstr "This move deprives the teacher of a guaranteed free half-day."
 
-#: src/modules/timetable_solver/solver.ts:356
+#: src/modules/timetable_solver/solver.ts:357
 msgid "Ce déplacement rapproche trop deux matières qui doivent être espacées."
 msgstr ""
 "This move brings two subjects too close together when they must be spaced "
 "apart."
 
-#: src/modules/timetable_solver/solver.ts:357
+#: src/modules/timetable_solver/solver.ts:358
 msgid ""
 "Ce déplacement dépasse le volume horaire journalier permis pour cette "
 "matière."
 msgstr "This move exceeds the permitted daily hours for this subject."
 
-#: src/modules/timetable_solver/solver.ts:358
+#: src/modules/timetable_solver/solver.ts:359
 msgid ""
 "Ce déplacement dépasse le volume horaire par demi-journée permis pour cette "
 "matière."
 msgstr "This move exceeds the permitted hours per half-day for this subject."
 
-#: src/modules/timetable_solver/solver.ts:359
+#: src/modules/timetable_solver/solver.ts:360
 msgid ""
 "Ce déplacement prive une classe ou un groupe d'élèves de tout service de "
 "demi-pension libre ce jour-là."
@@ -309,44 +309,44 @@ msgstr ""
 "This move leaves a class or group of students without any free half-board "
 "service that day."
 
-#: src/modules/timetable_solver/solver.ts:360
+#: src/modules/timetable_solver/solver.ts:361
 msgid ""
 "Ce déplacement prive le professeur de tout service de demi-pension libre ce "
 "jour-là."
 msgstr ""
 "This move leaves the teacher without any free half-board service that day."
 
-#: src/modules/timetable_solver/solver.ts:361
+#: src/modules/timetable_solver/solver.ts:362
 msgid ""
 "Ce déplacement laisse des élèves sans place dans les services de demi-"
 "pension ce jour-là."
 msgstr ""
 "This move leaves students without a seat in the half-board services that day."
 
-#: src/modules/timetable_solver/solver.ts:362
+#: src/modules/timetable_solver/solver.ts:363
 msgid ""
 "Ce déplacement déséquilibre la fréquentation des services de demi-pension ce "
 "jour-là."
 msgstr ""
 "This move unbalances attendance across the half-board services that day."
 
-#: src/modules/timetable_solver/solver.ts:377
+#: src/modules/timetable_solver/solver.ts:378
 msgid "Règle enfreinte : %{name}"
 msgstr "Rule broken: %{name}"
 
-#: src/modules/timetable_solver/solver.ts:378
+#: src/modules/timetable_solver/solver.ts:379
 msgid "Le planning a été dégradé."
 msgstr "The timetable has been degraded."
 
-#: src/modules/timetable_solver/solver.ts:380
+#: src/modules/timetable_solver/solver.ts:381
 msgid "Attention : %{message}"
 msgstr "Warning: %{message}"
 
-#: src/modules/timetable_solver/solver.ts:382
+#: src/modules/timetable_solver/solver.ts:383
 msgid "Info : %{message}"
 msgstr "Info: %{message}"
 
-#: src/modules/timetable_solver/solver.ts:385
+#: src/modules/timetable_solver/solver.ts:386
 msgid ""
 "Amélioration du planning ! Nouveau score : %{hard}H / %{medium}M / %{soft}S."
 msgstr "Timetable improved! New score: %{hard}H / %{medium}M / %{soft}S."

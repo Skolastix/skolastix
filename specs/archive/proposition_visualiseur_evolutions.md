@@ -1,11 +1,12 @@
 # Visualiseur d'emploi du temps : neuf évolutions — proposition et challenge
 
-*Statut : **proposition du 27 décembre 2026, non décidée**. Elle porte sur le visualiseur
+*Statut : **proposition du 27 décembre 2026, décidée et livrée du 27 au 28 décembre** (les neuf
+points et le § 10, voir le § 12 ; archivée le 29 décembre, restes dans `roadmap.md`). Elle porte sur le visualiseur
 (`/timetable_root/timetable_viewer`). Elle part du principe que le placement automatique d'une
 sélection de cours (`spec.md`, « Placer une sélection de cours », ligne 2bis ; `architecture.md`,
 `PlacementScope`), y compris sa case de placement souple (`soft_freeze`), fonctionne. Les
 maquettes sont dans [visualiseur_evolutions/](visualiseur_evolutions/) : `maquettes.html`, les images
-`e1` à `e8`, et la recapture se fait avec `node specs/visualiseur_evolutions/capture.mjs`. Les
+`e1` à `e8`, et la recapture se fait avec `node specs/archive/visualiseur_evolutions/capture.mjs`. Les
 « avant » sont des **captures de l'écran réel** (images `reel-*`, base de démonstration, 1280 × 800) ;
 les « après » sont dessinés aux proportions de cet écran. Le texte prime sur le dessin.*
 
@@ -519,7 +520,7 @@ Ce correctif est **indépendant** des évolutions du visualiseur et peut passer 
 | A | Points 1 et 2 ; renommer « Cours à placer » ; libellé de l'assistant ouvert depuis le volet — **fait** (pas encore d'« Annuler » dans les notifications, § 11) | placement d'une sélection, placement souple |
 | B | Point 3 : conflits structurés côté serveur, retrait atomique, fenêtre, échange, replacement — **fait** (sans case par cours gênant : il faut tous les retirer) | A (placement de la sélection depuis la grille) |
 | C | Point 7 version « échanger A et B » (inverser une paire, menu de semaine), puis point 8 (poignées de durée, puce de durée), réglage « Gestes sur la grille » — **fait** ; durée et semaine dans le corps de la fiche T (l'en-tête n'avait pas la place) ; pas d'alerte en rouge pendant le geste, la fenêtre de conflit s'ouvre au relâchement | B (fenêtre de conflit, échange) ; 0 pour les chiffres de volume |
-| D | Point 5 : sélection ordonnée, en-têtes de grille, glisser depuis la fiche T sur toute la grille, puce « Ciblage auto », annonce « +N » — **fait** pour « une grille par ressource » (la mise en page « une colonne par ressource » suit l'ordre, sans en-têtes modifiables ; les salles, relation possédée, ne se glissent pas encore depuis la fiche T) | — |
+| D | Point 5 : sélection ordonnée, en-têtes de grille, glisser depuis la fiche T sur toute la grille, puce « Ciblage auto », annonce « +N » — **fait** pour « une grille par ressource » (la mise en page « une colonne par ressource » suit l'ordre, sans en-têtes modifiables ; les salles, relation possédée, se glissent depuis la fiche T depuis le 29 décembre) | — |
 | E | Point 6 : création en dessinant — **fait** (fenêtre centrée plutôt que fiche flottante ; pas en mise en page « une colonne par ressource » pour le préremplissage de la colonne) | B, C (réglage) |
 | A' | Point 9 : retirer en glissant vers le volet affiché (zone de dépose, refus) — **fait** (sans « Annuler », § 11) | — (peut rejoindre le lot A) |
 | F | Point 4 : route de l'emploi du temps effectif, sélecteur, morceaux de cours selon les règles de l'impression — **fait** (recherche des élèves sur le serveur au-delà d'un seuil : pas encore, voir `roadmap.md`) | — |
@@ -545,6 +546,7 @@ glisser seulement vers le volet affiché, jamais vers la languette ni une bande 
 5. **Point 7** : le besoin est-il d'échanger A et B (préconisation du § 7 : inverser une paire,
    échange, menu de semaine, sans geste sur les bords), ou bien de passer un cours hebdomadaire en
    quinzaine (changement de volume, confirmation) ?
-6. **Point 8** : faut-il aussi « Fusionner » et « Scinder » dans la fiche T ?
+6. **Point 8** : faut-il aussi « Fusionner » et « Scinder » dans la fiche T ? *Abandonné le 29
+   décembre : jugé peu utile par l'utilisateur.*
 7. **Point 9** : glisser un cours d'une sélection multiple vers le volet retire-t-il toute la
    sélection, ou seulement ce cours (proposé pour commencer) ?

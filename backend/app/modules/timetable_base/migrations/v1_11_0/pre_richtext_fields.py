@@ -1,5 +1,5 @@
 """
-Texte mis en forme (specs/proposition_texte_mis_en_forme.md) : le commentaire d'un aménagement et le
+Texte mis en forme (specs/archive/proposition_texte_mis_en_forme.md) : le commentaire d'un aménagement et le
 mémo d'un cours deviennent des colonnes RichText ; leur texte actuel est converti en paragraphes.
 """
 from backend.app.core.richtext import migrate_column_to_richtext

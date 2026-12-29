@@ -1,5 +1,5 @@
 /**
- * Durée à la souris (specs/proposition_visualiseur_evolutions.md § 8) : tirer le bord bas ou haut
+ * Durée à la souris (specs/archive/proposition_visualiseur_evolutions.md § 8) : tirer le bord bas ou haut
  * d'un cours redimensionnable émet le changement en minutes, arrondi au pas de la grille, sans
  * jamais descendre sous un pas ; un cours non redimensionnable n'a pas de poignée.
  */

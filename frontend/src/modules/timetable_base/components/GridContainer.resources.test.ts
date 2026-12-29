@@ -1,5 +1,5 @@
 /**
- * Grilles par ressource (specs/proposition_visualiseur_evolutions.md § 5) : en-tête qui remplace la
+ * Grilles par ressource (specs/archive/proposition_visualiseur_evolutions.md § 5) : en-tête qui remplace la
  * ressource à la même place, précédente / suivante, fermeture, tuile « Ajouter une grille »,
  * annonce des ressources au-delà de 4, dépôt d'une ressource glissée sur toute la grille.
  */
