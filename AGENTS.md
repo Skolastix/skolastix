@@ -19,6 +19,12 @@ Contexte du projet, à lire avant d'intervenir :
     constats mesurés, deux failles critiques de la console d'instance, décisions du 2026-12-29,
     plan d'action par vagues qui range chaque recommandation ; maquettes dans
     [audit_architecture/](specs/audit_architecture/) ;
+  - [proposition_pre_rentree.md](specs/proposition_pre_rentree.md) — proposition en cours sur la
+    rubrique Pré-rentrée (décisions 1, 2, 3, 5 et 9 à 14 prises le 2026-12-29, rien
+    d'implémenté) : enchaînement des écrans et des assistants, comparaison avec le module
+    Prérentrée d'EDT, constats dont le double comptage des spécialités (bug à corriger plus tard),
+    menu par phase, dotation de l'établissement sous le TRMD, recopie champ par champ du MEF ;
+    maquettes dans [proposition_pre_rentree/](specs/proposition_pre_rentree/) ;
   - [archive/](specs/archive/) — documents de chantiers terminés ou de réflexion, dont
     [plan_migration_multi_solver.md](specs/archive/plan_migration_multi_solver.md) (migration vers
     SolverForge, distribution Windows, déploiement…),
