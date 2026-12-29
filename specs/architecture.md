@@ -9703,10 +9703,23 @@ Ajouté par `init_demo.py` par-dessus les imports : réglages (année, récréat
 la pause méridienne), semestres, alternances et vacances, calendrier des semaines, couleurs et
 spécialités des matières, matières enseignées et préférée de chaque enseignant, budgets TRMD (heures
 des cours par discipline), personnels non enseignants, un vœu « Indisponible » par établissement
-(sur un créneau où l'enseignant n'a pas cours), deux élèves de 6e sans classe, salles et groupe
-« Salles science » du lycée (besoins en labo des cours de sciences), deux sites à 10 minutes,
+(sur un créneau où l'enseignant n'a pas cours), deux élèves de 6e sans classe, salles et groupes de
+salles (ci-dessous), deux sites à 10 minutes,
 élèves détachés (ULIS en 6E1 avec AESH, UPE2A en 6E2), sept contraintes entre matières aux vrais
 codes, compte `demo@skolastix.app`.
+
+**Salles et groupes de salles.** Insérés en SQL brut : `add_room` écrit aussi la table d'arbre
+(`classroom_closure`) de chaque salle, sa ligne réflexive comprise, que l'ORM écrirait de lui-même.
+- **Collège** : « Salles banalisées » (22 salles), demandées par tous les cours sauf sciences,
+  technologie, arts, musique et EPS ; « Salles de sciences du collège », avec « Salles de physique-chimie » et
+  « Salles de SVT » (4 salles chacune), demandées par les cours de ces matières. Ces tailles suivent
+  l'emploi du temps placé du fichier `emp_sts` (jusqu'à 19 cours ordinaires, 4 de physique-chimie et 4
+  de SVT en même temps) : la capacité des groupes est respectée et l'attribution des salles du collège
+  se fait entièrement (372 besoins, vérifié le 2026-12-29). Technologie, arts, musique et EPS ont une
+  salle chacune, sans besoin déclaré : plusieurs de ces cours ont lieu en même temps.
+- **Lycée** : 15 salles banalisées sans besoin ; « Salles de sciences », avec « Labos de SVT »,
+  « Labos de physique-chimie » et « Salles informatique » (4 salles chacune), demandées par les cours
+  de ces matières (cours non placés : rien à respecter).
 
 Abandonnés faute d'équivalent dans les fichiers : le cours composé « Pôle Sciences »,
 l'alignement des maths de 6e, les seuils de l'assistant des groupes de spécialité (les groupes du

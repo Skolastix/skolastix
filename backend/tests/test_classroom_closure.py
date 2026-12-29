@@ -114,6 +114,19 @@ def test_reparent_deep_subtree_removes_stale_and_creates_new_rows(db_session: Se
     assert all_rows_for_leaf == {(leaf.id, leaf.id, 0), (mid.id, leaf.id, 1), (other_root.id, leaf.id, 2)}
 
 
+def test_attachment_under_a_room_without_closure_row(db_session: Session):
+    """Salle insérée hors ORM (SQL brut, comme le jeu de démonstration avant correction) : elle
+    n'a aucune ligne dans la closure. Lui rattacher une salle en fait quand même un groupe."""
+    school = db_session.query(School).first()
+    parent = Classroom.create(db_session, {"code": "P1", "name": "Salle P1", "school_id": school.id})
+    db_session.execute(classroom_closure.delete().where(classroom_closure.c.ancestor_id == parent.id))
+    room = Classroom.create(db_session, {"code": "R1", "name": "Salle 1", "school_id": school.id, "parent_classroom_id": parent.id})
+    db_session.commit()
+
+    assert _closure_rows(db_session, descendant_id=room.id) == {(room.id, room.id, 0), (parent.id, room.id, 1)}
+    assert leaf_classroom_ids_under(db_session, parent.id) == [room.id]
+
+
 def test_detach_makes_node_root_again(db_session: Session):
     school = db_session.query(School).first()
     group = Classroom.create(db_session, {"code": "GRP3", "name": "Groupe3", "school_id": school.id})

@@ -74,7 +74,11 @@ def reparent_subtree(db: Session, node_id: int, new_parent_id: "int | None") -> 
         return
 
     # 2. Rattachement : pour chaque ancêtre de new_parent_id (lui inclus) et chaque descendant de
-    # node_id (lui inclus), insère une ligne de profondeur cumulée.
+    # node_id (lui inclus), insère une ligne de profondeur cumulée. La ligne réflexive du nouveau
+    # parent d'abord : une salle insérée hors ORM (SQL brut, import) peut n'en avoir aucune ; ses
+    # ancêtres seraient alors vides et le rattachement n'écrirait rien — le groupe ne contiendrait
+    # aucune salle pour leaf_classroom_ids_under.
+    ensure_reflexive_row(db, new_parent_id)
     ancestors_of_new_parent = db.execute(
         select(classroom_closure.c.ancestor_id, classroom_closure.c.depth).where(
             classroom_closure.c.descendant_id == new_parent_id

@@ -262,59 +262,85 @@ def seed_demo_data():
                      for name in ("SALLE ENS. GENERAL", "SALLE DE TP", "SALLE ENS. TECHNO", "SALLE INFORMATIQUE",
                                   "SALLE D'ARTS", "SALLE DE MUSIQUE", "SALLE PHYS&SPORTIVE")}
 
+        # Arbre des groupes de salles (parent_classroom_id) : la seed insère en SQL brut, donc
+        # classroom_closure — maintenue d'ordinaire par Classroom à chaque écriture ORM — est écrite
+        # ici pour CHAQUE salle : sa ligne réflexive (id, id, 0), que le modèle garantit à toute
+        # salle, puis une ligne par ancêtre. Sans elles, leaf_classroom_ids_under() ne résoudrait
+        # aucune salle sous un groupe.
         def add_room(code, name, school_id, type_name=None, capacity=30, parent_id=None) -> int:
             db.execute(text(
                 "INSERT INTO classrooms (code, name, capacity, school_id, ref_classroom_type_id, parent_classroom_id) "
                 "VALUES (:c, :n, :cap, :s, :t, :p)"
             ), {"c": code, "n": name, "cap": capacity, "s": school_id, "t": room_type.get(type_name), "p": parent_id})
-            return db.execute(text("SELECT id FROM classrooms WHERE code = :c"), {"c": code}).scalar()
+            room_id = db.execute(text("SELECT id FROM classrooms WHERE code = :c"), {"c": code}).scalar()
+            db.execute(text("INSERT INTO classroom_closure (ancestor_id, descendant_id, depth) VALUES (:r, :r, 0)"), {"r": room_id})
+            if parent_id is not None:
+                db.execute(text(
+                    "INSERT INTO classroom_closure (ancestor_id, descendant_id, depth) "
+                    "SELECT ancestor_id, :r, depth + 1 FROM classroom_closure WHERE descendant_id = :p"
+                ), {"r": room_id, "p": parent_id})
+            return room_id
 
-        # Arbre des groupes de salles (parent_classroom_id) : la seed insère en SQL brut, donc
-        # classroom_closure — maintenue d'ordinaire par _validate_and_sync_classroom_tree à chaque
-        # écriture ORM — est reconstituée ici à la main ; sans elle, leaf_classroom_ids_under() ne
-        # résoudrait aucune salle sous ces groupes.
-        def add_closure(ancestor_id, descendant_id, depth):
-            db.execute(text("INSERT INTO classroom_closure (ancestor_id, descendant_id, depth) VALUES (:a, :d, :depth)"),
-                       {"a": ancestor_id, "d": descendant_id, "depth": depth})
+        def add_group(code, name, school_id, parent_id=None) -> int:
+            # Les groupes n'ont ni capacité ni type (réservés aux salles-feuilles,
+            # Classroom._validate_group_has_no_type) ; les salles d'un groupe ont toutes la même
+            # capacité (Classroom._validate_capacity_homogeneity).
+            return add_room(code, name, school_id, capacity=None, parent_id=parent_id)
 
-        rooms = []
+        def require_group(school_id, group_id, subject_codes, exclude=False):
+            """Un besoin d'une salle du groupe pour chaque cours de ces matières (ou de toutes les
+            autres, `exclude`), au choix du placement des salles (CLASSROOM_ASSIGNMENT)."""
+            codes = ", ".join(repr(code) for code in subject_codes)
+            db.execute(text(
+                "INSERT INTO course_classroom_requirements (course_id, classroom_id, quantity) "
+                "SELECT c.id, :g, 1 FROM courses c JOIN subjects s ON s.id = c.subject_id "
+                f"WHERE c.school_id = :school AND s.code_nomenclature {'NOT IN' if exclude else 'IN'} ({codes})"
+            ), {"g": group_id, "school": school_id})
+
+        # Collège. Ses groupes suivent l'emploi du temps placé du fichier emp_sts : jusqu'à 19 cours
+        # en salle ordinaire, 4 de physique-chimie et 4 de SVT en même temps — d'où 22 salles
+        # banalisées et 4 labos de chaque sorte. Technologie, arts, musique et EPS ont chacun leur
+        # salle, sans besoin déclaré (une seule salle, alors que plusieurs de ces cours ont lieu en
+        # même temps).
+        general_group = add_group("CLG_BANAL_GRP", "Salles banalisées", clg_id)
         for i in range(1, 23):
-            rooms.append(add_room(f"C{100 + i}", f"Salle {100 + i}", clg_id, "SALLE ENS. GENERAL"))
-        for code, name, type_name in (("CSCI1", "Salle de sciences 1", "SALLE DE TP"), ("CSCI2", "Salle de sciences 2", "SALLE DE TP"),
-                                      ("CTECH", "Salle de technologie", "SALLE ENS. TECHNO"), ("CARTS", "Salle d'arts plastiques", "SALLE D'ARTS"),
-                                      ("CMUS", "Salle de musique", "SALLE DE MUSIQUE"), ("CGYM", "Gymnase", "SALLE PHYS&SPORTIVE")):
-            rooms.append(add_room(code, name, clg_id, type_name, capacity=60 if code == "CGYM" else 30))
-        for i in range(1, 16):
-            rooms.append(add_room(f"L{200 + i}", f"Salle {200 + i}", lyc_id, "SALLE ENS. GENERAL", capacity=36))
-        # Groupe « Salles science » du lycée : 3 sous-groupes de 4 salles-feuilles. Les groupes
-        # n'ont ni capacité ni type (réservés aux salles-feuilles, Classroom._validate_group_has_no_type).
-        sci_group = add_room("SCI_GRP", "Salles science", lyc_id, capacity=None)
-        add_closure(sci_group, sci_group, 0)
-        science_groups = {}
-        for group_code, group_name, prefix, type_name in (("SCI_SVT_GRP", "Labo SVT", "SVT", "SALLE DE TP"),
-                                                           ("SCI_PHYS_GRP", "Labo Physique", "PHYS", "SALLE DE TP"),
-                                                           ("SCI_INFO_GRP", "Salles informatique", "INFO", "SALLE INFORMATIQUE")):
-            subgroup = add_room(group_code, group_name, lyc_id, capacity=None, parent_id=sci_group)
-            science_groups[group_code] = subgroup
-            add_closure(subgroup, subgroup, 0)
-            add_closure(sci_group, subgroup, 1)
+            add_room(f"C{100 + i}", f"Salle {100 + i}", clg_id, "SALLE ENS. GENERAL", parent_id=general_group)
+        clg_science = add_group("CLG_SCI_GRP", "Salles de sciences du collège", clg_id)
+        clg_labs = {}
+        for group_code, group_name, prefix, room_name in (("CLG_PC_GRP", "Salles de physique-chimie", "CPC", "Salle de physique-chimie"),
+                                                         ("CLG_SVT_GRP", "Salles de SVT", "CSVT", "Salle de SVT")):
+            clg_labs[group_code] = add_group(group_code, group_name, clg_id, parent_id=clg_science)
             for i in range(1, 5):
-                leaf = add_room(f"{prefix}{i}", f"{group_name} {i}", lyc_id, type_name, capacity=36, parent_id=subgroup)
-                add_closure(leaf, leaf, 0)
-                add_closure(subgroup, leaf, 1)
-                add_closure(sci_group, leaf, 2)
+                add_room(f"{prefix}{i}", f"{room_name} {i}", clg_id, "SALLE DE TP", parent_id=clg_labs[group_code])
+        for code, name, type_name in (("CTECH", "Salle de technologie", "SALLE ENS. TECHNO"), ("CARTS", "Salle d'arts plastiques", "SALLE D'ARTS"),
+                                      ("CMUS", "Salle de musique", "SALLE DE MUSIQUE"), ("CGYM", "Gymnase", "SALLE PHYS&SPORTIVE")):
+            add_room(code, name, clg_id, type_name, capacity=60 if code == "CGYM" else 30)
+
+        # Lycée : salles banalisées sans besoin déclaré, et « Salles de sciences » : 3 sous-groupes
+        # de 4 salles-feuilles.
+        for i in range(1, 16):
+            add_room(f"L{200 + i}", f"Salle {200 + i}", lyc_id, "SALLE ENS. GENERAL", capacity=36)
+        sci_group = add_group("SCI_GRP", "Salles de sciences", lyc_id)
+        science_groups = {}
+        for group_code, group_name, prefix, room_name, type_name in (
+            ("SCI_SVT_GRP", "Labos de SVT", "SVT", "Labo de SVT", "SALLE DE TP"),
+            ("SCI_PHYS_GRP", "Labos de physique-chimie", "PHYS", "Labo de physique-chimie", "SALLE DE TP"),
+            ("SCI_INFO_GRP", "Salles informatique", "INFO", "Salle informatique", "SALLE INFORMATIQUE"),
+        ):
+            science_groups[group_code] = add_group(group_code, group_name, lyc_id, parent_id=sci_group)
+            for i in range(1, 5):
+                add_room(f"{prefix}{i}", f"{room_name} {i}", lyc_id, type_name, capacity=36, parent_id=science_groups[group_code])
         db.commit()
-        # Besoins en salle des cours de sciences du lycée : un labo du bon sous-groupe, au choix
-        # du placement des salles (CLASSROOM_ASSIGNMENT).
+
+        # Besoins en salle : un labo du bon sous-groupe pour les sciences, une salle banalisée pour
+        # les autres cours du collège.
+        clg_special = ("062300", "062900", "070800", "081300", "081000", "081100", "084200", "090100", "100100", "101300")
+        require_group(clg_id, general_group, clg_special, exclude=True)
+        require_group(clg_id, clg_labs["CLG_PC_GRP"], ("062300",))
+        require_group(clg_id, clg_labs["CLG_SVT_GRP"], ("062900",))
         for subject_codes, group_code in ((("062300", "065300"), "SCI_PHYS_GRP"), (("062900",), "SCI_SVT_GRP"),
                                           (("074700", "074600"), "SCI_INFO_GRP")):
-            course_ids = [row[0] for row in db.execute(text(
-                f"SELECT c.id FROM courses c JOIN subjects s ON s.id = c.subject_id WHERE c.school_id = :lyc "
-                f"AND s.code_nomenclature IN ({', '.join(repr(c) for c in subject_codes)})"
-            ), {"lyc": lyc_id})]
-            for course_id in course_ids:
-                db.execute(text("INSERT INTO course_classroom_requirements (course_id, classroom_id, quantity) VALUES (:c, :r, 1)"),
-                           {"c": course_id, "r": science_groups[group_code]})
+            require_group(lyc_id, science_groups[group_code], subject_codes)
         db.commit()
         # Sites distants (spec.md BR-007) : le bâtiment du collège et celui du lycée, à 10 minutes à
         # pied, changement permis à tout moment. Le collège est créé en premier : la ligne de trajet
