@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Maquettes — appliquer le modèle annuel au quotidien : validation explicite ou temps réel</title>
+<!--
+  Maquettes de specs/reflexion_annees_versions_edt_quotidien.md, §10.12 (2026-12-29), non décidées.
+  Elles illustrent la question ouverte « une répercussion en temps réel en option ». Rien de cela
+  n'existe encore : ce sont des propositions. Le texte du document prime sur le dessin.
+  Gabarit repris de specs/archive/visualiseur_evolutions/maquettes.html : la page s'ouvre seule
+  (la police Inter locale est facultative). Capture : node specs/reflexion_annees_versions_edt_quotidien/capture.mjs
+-->
+<style>
+@font-face {
+  font-family: 'InterLocal';
+  src: url('../../site/node_modules/vitepress/dist/client/theme-default/fonts/inter-roman-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: block;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #E9EAEC; padding: 24px; font-family: 'InterLocal', 'Inter', system-ui, sans-serif; color: #18181B; }
+
+/* ---------- Cadre ---------- */
+.cmp { background: #fff; border-radius: 12px; padding: 20px 22px 22px; margin-bottom: 32px; width: 1210px; }
+.fig-title { font: 600 17px/1.3 'InterLocal', 'Inter', system-ui, sans-serif; margin-bottom: 4px; }
+.fig-sub { font: 400 13px/1.45 'InterLocal', 'Inter', system-ui, sans-serif; color: #52525B; margin-bottom: 16px; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+.col-label { font: 600 12px/1 'InterLocal', 'Inter', system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+.col-label .dot { width: 8px; height: 8px; border-radius: 50%; }
+.col-label.a { color: #0F766E; } .col-label.a .dot { background: #0F766E; }
+.col-label.n { color: #3F3F46; } .col-label.n .dot { background: #71717A; }
+.panel { border: 1px solid #D4D4D8; border-radius: 8px; overflow: hidden; position: relative; }
+.notes { margin-top: 10px; font: 400 12.5px/1.5 'InterLocal', 'Inter', system-ui, sans-serif; color: #3F3F46; padding-left: 18px; }
+.notes li { margin-bottom: 3px; }
+.notes b { font-weight: 600; }
+.notes code, .fig-sub code { font: 11.5px ui-monospace, 'DejaVu Sans Mono', monospace; background: #F4F4F5; padding: 0 3px; border-radius: 3px; }
+.ic { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; vertical-align: middle; }
+.ic.s14 { width: 14px; height: 14px; } .ic.s12 { width: 12px; height: 12px; }
+.tag-reco { display: inline-block; font: 700 11px/1 'InterLocal', 'Inter', system-ui, sans-serif; color: #fff; background: #0F766E; border-radius: 4px; padding: 4px 7px; margin-left: 8px; vertical-align: 2px; letter-spacing: .03em; }
+.tag-cost { display: inline-block; font: 600 11px/1 'InterLocal', 'Inter', system-ui, sans-serif; color: #3F3F46; background: #F4F4F5; border: 1px solid #E4E4E7; border-radius: 4px; padding: 3px 7px; margin-left: 6px; vertical-align: 2px; }
+.pin { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font: 700 10.5px/1 'InterLocal', 'Inter', system-ui, sans-serif; color: #fff; background: #0F766E; flex: none; }
+.pinned { position: relative; }
+.pinned > .pin { position: absolute; top: -9px; right: -9px; z-index: 6; }
+
+/* ---------- Interface (charte actuelle) ---------- */
+.app {
+  --accent: #0F766E; --sub: #E3F1EF; --onsub: #115E59; --accent-border: #A7D8D1;
+  --border: #E4E4E7; --strong: #D4D4D8; --ctrl: #8A8A93; --muted: #68686F; --text: #18181B; --text2: #3F3F46;
+  --bgm: #F4F4F5; --bgs: #FAFAFA; --danger: #B91C1C; --danger-bg: #FEF2F2; --danger-border: #FECACA;
+  --warning: #B45309; --warning-bg: #FFFBEB; --warning-border: #FDE68A;
+  font: 13px/1.4 'InterLocal', 'Inter', system-ui, sans-serif; color: var(--text); background: #fff; position: relative;
+}
+.row { display: flex; align-items: center; gap: 8px; }
+.spacer { flex: 1; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.h { font-weight: 600; font-size: 13.5px; }
+.lab { font-weight: 500; color: var(--text2); font-size: 12.5px; white-space: nowrap; }
+.fld { min-height: 32px; border: 1px solid var(--ctrl); border-radius: 4px; background: #fff; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; white-space: nowrap; }
+.fld.dis { background: var(--bgm); border-color: var(--border); color: var(--muted); }
+.btn { display: inline-flex; align-items: center; gap: 6px; font: 600 12.5px/1.2 'InterLocal', 'Inter', system-ui, sans-serif; padding: 7px 12px; border-radius: 4px; border: 1px solid var(--strong); background: #fff; color: var(--text); white-space: nowrap; }
+.btn.p { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.sm { padding: 4px 9px; font-size: 12px; }
+.btn.ghost { border-color: transparent; background: transparent; }
+.link { color: var(--accent); font-weight: 600; }
+.radio { width: 15px; height: 15px; border-radius: 50%; border: 1.5px solid var(--ctrl); display: inline-grid; place-items: center; flex: none; background: #fff; margin-top: 2px; }
+.radio.on { border-color: var(--accent); }
+.radio.on::after { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.opt { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; }
+.opt.on { border-color: var(--accent-border); background: #F6FBFA; }
+.opt .t { font-weight: 600; }
+.opt .d { font-size: 12.5px; color: var(--text2); margin-top: 2px; }
+.badge { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 9999px; font-size: 11.5px; font-weight: 600; }
+.badge.warn { background: var(--warning-bg); color: var(--warning); border: 1px solid var(--warning-border); }
+.badge.acc { background: var(--sub); color: var(--onsub); border: 1px solid var(--accent-border); }
+.badge.neu { background: var(--bgm); color: var(--text2); border: 1px solid var(--border); }
+
+/* En-tête de page */
+.topbar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 3px solid var(--accent); font-size: 14px; color: var(--text2); }
+.topbar b { color: var(--text); }
+.band { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--border); font-size: 12.5px; }
+.band.warn { background: var(--warning-bg); color: #78350F; border-bottom-color: var(--warning-border); }
+.band.live { background: var(--sub); color: var(--onsub); border-bottom-color: var(--accent-border); }
+
+/* Grille d'emploi du temps */
+.tt { display: grid; grid-template-columns: 62px repeat(5, 1fr); font-size: 12px; }
+.tt .hd { background: var(--bgs); border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); padding: 6px; font-weight: 600; text-align: center; }
+.tt .hr { border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 6px 4px; color: var(--muted); font-weight: 600; height: 54px; }
+.tt .c { border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); height: 54px; padding: 3px; position: relative; background: #F3FAF8; }
+.card { height: 100%; border-radius: 5px; padding: 4px 6px; font-size: 11.5px; line-height: 1.25; position: relative; border: 1px solid rgba(0,0,0,.06); }
+.card b { font-size: 12px; }
+.card.m { background: #C7D2FE; } .card.f { background: #FBCFE8; } .card.h { background: #FDE68A; } .card.e { background: #BBF7D0; }
+.card.drag { outline: 2px solid var(--accent); outline-offset: 1px; }
+.card .na { position: absolute; top: 4px; right: 4px; width: 9px; height: 9px; border-radius: 50%; background: #D97706; box-shadow: 0 0 0 2px #fff; }
+
+/* Notifications, fenêtres */
+.toast { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 8px; background: #fff; box-shadow: 0 12px 24px -6px rgba(9,9,11,.18); padding: 10px 10px 10px 12px; }
+.toast .t { font-weight: 600; font-size: 13px; }
+.toast .d { font-size: 12.5px; color: var(--text2); margin-top: 2px; }
+.veil { position: absolute; inset: 0; background: rgba(9,9,11,.45); }
+.dialog { position: relative; background: #fff; border-radius: 8px; box-shadow: 0 12px 24px -6px rgba(9,9,11,.25); }
+.dialog .dh { display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 12px 18px; border-bottom: 1px solid var(--border); font-weight: 600; font-size: 15px; }
+.dialog .db { padding: 14px 18px; display: flex; flex-direction: column; gap: 12px; }
+.dialog .df { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 18px; border-top: 1px solid var(--border); background: var(--bgs); border-radius: 0 0 8px 8px; }
+.sumtbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.sumtbl td { padding: 6px 10px; border-bottom: 1px solid var(--border); }
+.sumtbl td.n { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; width: 70px; }
+.sumtbl tr:last-child td { border-bottom: 0; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.tbl th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); padding: 7px 10px; border-bottom: 1px solid var(--border); background: var(--bgs); white-space: nowrap; }
+.tbl td { padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.sect { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.form-row { display: grid; grid-template-columns: 210px 1fr; gap: 10px 16px; align-items: start; }
+.help { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.sb { width: 200px; flex: none; border-right: 1px solid var(--border); background: #fff; padding: 10px 8px; font-size: 13px; }
+.sb .it { padding: 7px 10px; border-radius: 4px; color: var(--text2); }
+.sb .it.on { background: var(--sub); color: var(--onsub); font-weight: 600; }
+.sb .grp { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; padding: 10px 10px 4px; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-zap" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></symbol>
+</svg>
+
+<!-- ===================================================================== -->
+<figure class="cmp" id="t1-reglage">
+  <div class="fig-title">1. Le réglage : un mode pour toute la base</div>
+  <div class="fig-sub">Dans <b>Paramètres › Réglages</b>, section « Emploi du temps quotidien ». La validation explicite reste le défaut ; le temps réel est une option, comme la base commune d'EDT.</div>
+  <div class="panel app" style="display:flex">
+    <div class="sb">
+      <div class="grp">Paramètres</div>
+      <div class="it on">Réglages</div>
+      <div class="it">Établissements</div>
+      <div class="it">Calendrier</div>
+      <div class="it">Grille horaire</div>
+    </div>
+    <div style="flex:1;padding:18px 22px;display:flex;flex-direction:column;gap:16px">
+      <div class="row"><span class="h" style="font-size:16px">Emploi du temps quotidien</span><span class="spacer"></span><span class="muted small">Réglage de la base, commun à ses établissements</span></div>
+      <div class="form-row">
+        <div class="lab" style="padding-top:10px">Report des modifications<br>de l'emploi du temps annuel</div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div class="opt on pinned"><span class="radio on"></span><div><div class="t">Validation explicite <span class="tag-reco">PAR DÉFAUT</span></div><div class="d">Vous modifiez et calculez librement : rien n'atteint le quotidien tant que vous n'avez pas cliqué <b>Appliquer au quotidien</b>, avec un aperçu des séances touchées.</div></div><span class="pin">1</span></div>
+          <div class="opt pinned"><span class="radio"></span><div><div class="t">Temps réel</div><div class="d">Chaque modification enregistrée d'un cours, calcul automatique compris, s'applique aussitôt aux séances.</div></div><span class="pin">2</span></div>
+        </div>
+        <div class="lab" style="padding-top:8px">Regrouper les notifications</div>
+        <div><span class="fld dis">15 minutes après la dernière modification</span><div class="help">Temps réel seulement. Évite d'envoyer une notification à chaque déplacement de cours.</div></div>
+        <div class="lab" style="padding-top:8px">Horizon de diffusion</div>
+        <div><span class="fld">2 semaines</span><div class="help">Les deux modes : seules les séances de cet horizon donnent lieu à une notification.</div></div>
+      </div>
+    </div>
+  </div>
+  <ol class="notes">
+    <li><b>Validation explicite</b> : le modèle annuel reste un atelier. Le planificateur essaie, calcule, revient en arrière ; le quotidien ne change qu'à l'action « Appliquer au quotidien » (figure 3).</li>
+    <li><b>Temps réel</b> : le modèle et le quotidien restent alignés en permanence. Pas d'indicateur « changements non appliqués » : il n'y en a jamais. Les mêmes règles s'appliquent (séances verrouillées protégées, notifications dans l'horizon seulement).</li>
+  </ol>
+</figure>
+
+<!-- ===================================================================== -->
+<figure class="cmp" id="t2-visualiseur">
+  <div class="fig-title">2. Le visualiseur dans chaque mode</div>
+  <div class="fig-sub">Même écran, même geste : le cours de mathématiques de la 4e B est glissé du lundi 9 h au mardi 10 h.</div>
+  <div class="cols">
+    <div>
+      <div class="col-label n"><span class="dot"></span>Validation explicite</div>
+      <div class="panel app">
+        <div class="topbar">Emploi du temps / <b>Visualiseur</b><span class="spacer"></span><span class="badge neu">4e B</span></div>
+        <div class="band warn"><svg class="ic s14"><use href="#i-warn"/></svg><span><b>12 cours</b> ont des changements non appliqués au quotidien.</span><span class="spacer"></span><span class="link">Voir</span><span class="btn p sm">Appliquer au quotidien…</span><span class="pin">1</span></div>
+        <div class="tt">
+          <div class="hd"></div><div class="hd">Lundi</div><div class="hd">Mardi</div><div class="hd">Mercredi</div><div class="hd">Jeudi</div><div class="hd">Vendredi</div>
+          <div class="hr">8h00</div><div class="c"><div class="card f"><b>Français</b><br>Mme Roux</div></div><div class="c"></div><div class="c"><div class="card h"><b>Hist.-géo.</b><br>M. Petit</div></div><div class="c"></div><div class="c"><div class="card e"><b>SVT</b><br>Mme Lin</div></div>
+          <div class="hr">9h00</div><div class="c"></div><div class="c"><div class="card f"><b>Français</b><br>Mme Roux</div></div><div class="c"></div><div class="c"><div class="card m"><b>Maths</b><br>M. Durand</div></div><div class="c"></div>
+          <div class="hr">10h00</div><div class="c"><div class="card h"><b>Hist.-géo.</b><br>M. Petit</div></div><div class="c pinned"><div class="card m drag"><b>Maths</b><br>M. Durand<span class="na"></span></div><span class="pin">2</span></div><div class="c"></div><div class="c"></div><div class="c"><div class="card f"><b>Français</b><br>Mme Roux</div></div>
+          <div class="hr">11h00</div><div class="c"><div class="card e"><b>SVT</b><br>Mme Lin</div></div><div class="c"></div><div class="c"><div class="card f"><b>Français</b><br>Mme Roux</div></div><div class="c"></div><div class="c"><div class="card h"><b>Hist.-géo.</b><br>M. Petit</div></div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li>Un bandeau compte les cours qui diffèrent de leurs séances futures. « Voir » filtre la grille sur ces cours.</li>
+        <li>Le cours déplacé porte une pastille « non appliqué ». Aucune famille ne voit encore le changement.</li>
+      </ol>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Temps réel</div>
+      <div class="panel app">
+        <div class="topbar">Emploi du temps / <b>Visualiseur</b><span class="spacer"></span><span class="badge neu">4e B</span></div>
+        <div class="band live"><svg class="ic s14"><use href="#i-zap"/></svg><span><b>Temps réel</b> : s'applique au quotidien à partir du</span><span class="fld" style="min-height:26px;padding:0 8px;background:#fff"><svg class="ic s14"><use href="#i-cal"/></svg>lundi 4 janvier<svg class="ic s12" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></span><span class="small" style="opacity:.8">(calculée : lundi prochain)</span><span class="spacer"></span><span class="badge warn">1 conflit</span><span class="pin">1</span></div>
+        <div class="tt">
+          <div class="hd"></div><div class="hd">Lundi</div><div class="hd">Mardi</div><div class="hd">Mercredi</div><div class="hd">Jeudi</div><div class="hd">Vendredi</div>
+          <div class="hr">8h00</div><div class="c"><div class="card f"><b>Français</b><br>Mme Roux</div></div><div class="c"></div><div class="c"><div class="card h"><b>Hist.-géo.</b><br>M. Petit</div></div><div class="c"></div><div class="c"><div class="card e"><b>SVT</b><br>Mme Lin</div></div>
+          <div class="hr">9h00</div><div class="c"></div><div class="c"><div class="card f"><b>Français</b><br>Mme Roux</div></div><div class="c"></div><div class="c"><div class="card m"><b>Maths</b><br>M. Durand</div></div><div class="c"></div>
+          <div class="hr">10h00</div><div class="c"><div class="card h"><b>Hist.-géo.</b><br>M. Petit</div></div><div class="c"><div class="card m drag"><b>Maths</b><br>M. Durand</div></div><div class="c"></div><div class="c"></div><div class="c"><div class="card f"><b>Français</b><br>Mme Roux</div></div>
+          <div class="hr">11h00</div><div class="c"><div class="card e"><b>SVT</b><br>Mme Lin</div></div><div class="c"></div><div class="c"><div class="card f"><b>Français</b><br>Mme Roux</div></div><div class="c"></div><div class="c"><div class="card h"><b>Hist.-géo.</b><br>M. Petit</div></div>
+        </div>
+        <div style="position:absolute;right:12px;bottom:12px;width:310px" class="pinned">
+          <div class="toast"><svg class="ic" style="color:var(--accent);margin-top:1px"><use href="#i-check"/></svg><div style="flex:1"><div class="t">Appliqué au quotidien</div><div class="d">Maths 4e B : 22 séances déplacées à partir du 4 janvier, dont 2 diffusées (notification dans 15 min). 1 séance verrouillée laissée telle quelle.</div><div class="row" style="margin-top:6px"><span class="btn sm"><svg class="ic s12"><use href="#i-undo"/></svg>Annuler</span><span class="link small">Voir le conflit</span></div></div></div>
+          <span class="pin">2</span>
+        </div>
+      </div>
+      <ol class="notes">
+        <li>Le bandeau rappelle en permanence que les gestes partent au quotidien, et à partir de quand. La date est <b>calculée</b> (le lundi suivant) et se change ici, pour la session de travail ; la fiche d'un cours porte le même choix. Le compteur ouvre la liste des conflits (figure 4).</li>
+        <li>Chaque enregistrement est suivi d'un bilan. <b>Annuler</b> remet le cours et ses séances dans l'état d'avant tant que la notification n'est pas partie.</li>
+      </ol>
+    </div>
+  </div>
+</figure>
+
+<!-- ===================================================================== -->
+<figure class="cmp" id="t3-appliquer">
+  <div class="fig-title">3. « Appliquer au quotidien » (validation explicite)</div>
+  <div class="fig-sub">Une fenêtre de confirmation, pas un assistant : la date est pré-remplie, l'aperçu tient en deux lignes. Le cas courant : « Appliquer au quotidien » dans le bandeau, puis « Appliquer ».</div>
+  <div class="cols">
+    <div>
+      <div class="col-label a"><span class="dot"></span>La fenêtre</div>
+      <div class="panel app" style="height:330px;background:#F3F5F4">
+        <div class="veil"></div>
+        <div class="dialog" style="width:500px;margin:34px auto 0">
+          <div class="dh">Appliquer 12 cours au quotidien<span class="btn ghost sm"><svg class="ic s14"><use href="#i-x"/></svg></span></div>
+          <div class="db">
+            <div class="row pinned" style="flex-wrap:wrap">À partir du <span class="fld"><svg class="ic s14"><use href="#i-cal"/></svg>lundi 4 janvier<svg class="ic s12" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></span><span class="muted small">calculée : lundi prochain</span><span class="pin">1</span></div>
+            <div class="pinned" style="display:flex;flex-direction:column;gap:6px">
+              <div class="row"><svg class="ic s14" style="color:var(--accent)"><use href="#i-bell"/></svg><span><b>412 séances</b> mises à jour, dont 38 dans les deux semaines diffusées (<b>214 personnes</b> notifiées).</span></div>
+              <div class="row"><svg class="ic s14" style="color:var(--warning)"><use href="#i-lock"/></svg><span>3 conflits avec des séances verrouillées · 2 cours non datables</span><span class="link">Voir</span></div>
+              <span class="pin">2</span>
+            </div>
+          </div>
+          <div class="df"><span class="btn">Annuler</span><span class="btn p">Appliquer</span></div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li>La date est calculée (le lundi suivant) et se change ici ; elle vaut jusqu'à la fin de l'année scolaire.</li>
+        <li>L'aperçu est calculé par différence, cours par cours (§10.7) : les séances identiques au modèle ne comptent pas, elles ne bougent pas.</li>
+      </ol>
+    </div>
+    <div>
+      <div class="col-label n"><span class="dot"></span>Pour n'en appliquer qu'une partie</div>
+      <div class="panel app">
+        <div class="topbar">Emploi du temps / <b>Changements non appliqués</b><span class="spacer"></span><span class="badge warn">10 / 12 cochés</span></div>
+        <table class="tbl">
+          <tr><th style="width:28px"></th><th>Cours</th><th>Ce qui change</th></tr>
+          <tr><td><span class="radio" style="border-radius:3px;background:var(--accent);border-color:var(--accent)"></span></td><td><b>Maths 4e B</b> · M. Durand</td><td>lundi 9 h → mardi 10 h</td></tr>
+          <tr><td><span class="radio" style="border-radius:3px;background:var(--accent);border-color:var(--accent)"></span></td><td><b>Anglais 4e B</b> · Mme Martin</td><td>salle 8 → salle 14</td></tr>
+          <tr class="pinned"><td><span class="radio" style="border-radius:3px"></span></td><td><b>SVT 4e C</b> · Mme Lin</td><td class="muted">non placé (remaniement en cours)</td></tr>
+          <tr><td><span class="radio" style="border-radius:3px"></span></td><td><b>Physique 3e A</b> · M. Blanc</td><td class="muted">semaine A → semaine B (brouillon)</td></tr>
+          <tr><td><span class="radio" style="border-radius:3px;background:var(--accent);border-color:var(--accent)"></span></td><td><b>EPS 5e A</b> · M. Noël</td><td>gymnase → stade</td></tr>
+          <tr><td colspan="3" class="muted small">… 7 autres cours</td></tr>
+        </table>
+        <div class="row" style="padding:10px 12px;border-top:1px solid var(--border)"><span class="spacer"></span><span class="btn p sm pinned">Appliquer 10 cours au quotidien…<span class="pin">3</span></span></div>
+      </div>
+      <ol class="notes" start="3">
+        <li>Ouverte par « Voir » dans le bandeau du visualiseur : tous les cours sont cochés par défaut ; on décoche ceux qu'on garde en réserve (un remaniement, un brouillon), puis la même fenêtre de confirmation s'ouvre.</li>
+      </ol>
+    </div>
+  </div>
+</figure>
+
+<!-- ===================================================================== -->
+<figure class="cmp" id="t4-conflits">
+  <div class="fig-title">4. Les conflits à arbitrer (les deux modes)</div>
+  <div class="fig-sub">Une séance verrouillée (appel fait, travail à faire déposé, modifiée à la main) n'est jamais écrasée. Elle attend une décision, ici ou depuis l'aperçu.</div>
+  <div class="panel app">
+    <div class="topbar">Emploi du temps quotidien / <b>Conflits avec le modèle</b><span class="spacer"></span><span class="badge warn">3</span></div>
+    <table class="tbl">
+      <tr><th>Séance</th><th>Ce que dit le modèle</th><th>Pourquoi elle est verrouillée</th><th></th></tr>
+      <tr><td><b>Maths 4e B</b><br><span class="muted small">lundi 4 janvier, 9 h – 10 h, salle 12</span></td><td>mardi 5 janvier, 10 h – 11 h</td><td><svg class="ic s14" style="color:var(--warning)"><use href="#i-lock"/></svg> Travail à faire déposé par M. Durand</td><td style="text-align:right;white-space:nowrap"><span class="btn sm">Garder</span> <span class="btn sm p">Appliquer le modèle</span></td></tr>
+      <tr><td><b>Anglais 4e B</b><br><span class="muted small">mardi 5 janvier, 14 h – 15 h, salle 8</span></td><td>salle 14</td><td><svg class="ic s14" style="color:var(--warning)"><use href="#i-lock"/></svg> Modifiée à la main (salle) par la vie scolaire</td><td style="text-align:right;white-space:nowrap"><span class="btn sm">Garder</span> <span class="btn sm p">Appliquer le modèle</span></td></tr>
+      <tr><td><b>SVT 4e B</b><br><span class="muted small">vendredi 8 janvier, 8 h – 9 h</span></td><td>supprimée (cours dépositionné)</td><td><svg class="ic s14" style="color:var(--warning)"><use href="#i-lock"/></svg> Travail à faire déposé par Mme Lin</td><td style="text-align:right;white-space:nowrap"><span class="btn sm">Garder</span> <span class="btn sm p">Appliquer le modèle</span></td></tr>
+    </table>
+  </div>
+  <ol class="notes">
+    <li>« Appliquer le modèle » sur une séance qui porte du travail à faire prévient l'enseignant ; le travail suit la séance si elle est seulement déplacée dans la journée.</li>
+    <li>En temps réel, cette liste se remplit au fil des modifications ; en validation explicite, elle reprend les conflits de chaque application.</li>
+  </ol>
+</figure>
+
+</body>
+</html>

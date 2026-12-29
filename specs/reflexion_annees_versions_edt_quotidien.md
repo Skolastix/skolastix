@@ -2,7 +2,8 @@
 
 *Statut : réflexion du 23 décembre 2026, révisée le 29 décembre (plus de tables de versions : on
 applique le modèle annuel directement au quotidien, comme EDT, §5.2 ; plus de photos dans la base :
-les essais passent par la duplication de base, §3), **rien n'est décidé ni implémenté**. Elle
+les essais passent par la duplication de base, §3). Les décisions prises le 29 décembre sont
+rassemblées au §9 et au §10.11 ; le reste est proposé, et **rien n'est implémenté**. Elle
 complète le plan de montée en charge
 ([plan_montee_en_charge_multi_base.md](plan_montee_en_charge_multi_base.md)),
 qu'elle a fait réviser (§7) et qui fait référence pour tout ce qui touche à l'hébergement. Une fois
@@ -140,19 +141,23 @@ EDT ne stocke pas de « version » : la liste des cours montre seulement une col
 d'application ».
 
 **Chez nous : la voie de l'import, sans la copie.** Le modèle annuel joue le rôle de la copie de
-base, les séances datées celui de l'emploi du temps à la semaine, dans la même base. Pas de
-répercussion en temps réel : un calcul déplace des centaines de cours d'un coup, et chaque essai
-partirait chez les familles.
+base, les séances datées celui de l'emploi du temps à la semaine, dans la même base. Par défaut,
+pas de répercussion en temps réel : un calcul déplace des centaines de cours d'un coup, et chaque
+essai partirait chez les familles. Le temps réel reste une option à décider (§10.12).
 
-L'assistant **« Appliquer au quotidien »** reprend celui d'EDT :
+**« Appliquer au quotidien » est une fenêtre de confirmation, pas un assistant.** L'assistant
+d'import d'EDT doit tout demander parce qu'il ramène des données d'une autre base ; chez nous, la
+plupart de ses choix ont une réponse évidente :
 
-| Étape | Ce qu'on choisit |
+| Ce qu'EDT demande | Chez nous |
 |---|---|
-| **Périmètre** | Tout l'établissement, des classes, des enseignants, ou les seuls cours qui diffèrent de leurs séances futures (« changements non appliqués ») |
-| **Date de prise en compte** | À partir de quand le modèle s'applique, **jusqu'à la fin de l'année**. Pas de date de fin : une limite dans le temps se décrit dans le modèle (périodes, alternances), un écart temporaire se fait au quotidien (§10.7) |
-| **Mode** | **Remplacer** les séances générées du périmètre, ou **ajouter** seulement les séances nouvelles |
-| **Aperçu** | Les séances créées, modifiées et supprimées ; les **conflits** avec les séances verrouillées (appel fait, travail à faire déposé, modification à la main) ; les cours ignorés (non placés, semaine Q) |
-| **Validation** | Annuler, ou valider : les séances sont écrites, le journal et les notifications suivent |
+| Les classes à importer | **Les cours qui diffèrent de leurs séances futures** (« changements non appliqués »), tous par défaut. « Tout l'établissement » revient au même : un cours sans changement ne touche aucune séance. Pour n'en appliquer qu'une partie (le cas du brouillon, §10.7), on décoche des cours dans la liste ouverte par « Voir » dans le bandeau du visualiseur |
+| La date de prise en compte | **Pré-remplie**, calculée (le lundi suivant, §10.12), modifiable ; jusqu'à la fin de l'année scolaire. Pas de date de fin : une limite dans le temps se décrit dans le modèle (périodes, alternances), un écart temporaire se fait au quotidien (§10.7) |
+| Remplacer ou ajouter | **Supprimé** : la comparaison cours par cours met à jour, crée et supprime ce qu'il faut ; on ne voit pas de cas où l'on voudrait seulement créer |
+| La liste des cours importés et supprimés | **Un aperçu en deux lignes** : séances mises à jour, dont celles de l'horizon diffusé et le nombre de personnes notifiées ; conflits avec des séances verrouillées et cours non datables, avec « Voir » |
+
+Le cas courant tient en deux clics : « Appliquer au quotidien » dans le bandeau, puis « Appliquer ».
+Valider écrit les séances ; le journal et les notifications suivent.
 
 **Pas de tables de versions.** Ce qu'une version aurait figé est **déjà figé dans les séances** :
 
@@ -197,9 +202,9 @@ séance reste indispensable, c'est lui qui la verrouille contre les applications
   séances du cours disent quand elles ont été générées ou mises à jour ;
 - une ligne de séance par **partie placée** d'un cours composé ;
 - les cours **non placés ou en semaine Q** (quinzaine à déterminer) ne produisent **aucune séance**,
-  puisqu'on ne sait pas les dater ; l'aperçu les liste comme « non datables ». Un cours qui avait des
-  séances et n'est plus datable suit la règle générale : ses séances futures non verrouillées sont
-  supprimées (§10.7). Pas de refus de l'application, pas de règle propre (décidé, §9) ;
+  puisqu'on ne sait pas les dater ; l'aperçu les liste comme « non datables ». Un cours qui avait
+  des séances et n'est plus datable suit la règle générale : ses séances futures non verrouillées
+  sont supprimées (§10.7). Pas de refus de l'application, pas de règle propre (décidé, §9) ;
 - **la rentrée est une application comme une autre** : tout l'établissement, à partir du jour de la
   rentrée ;
 - **une application par établissement** (`school_id`), puisque chaque établissement d'une base a son
@@ -207,14 +212,14 @@ séance reste indispensable, c'est lui qui la verrouille contre les applications
 
 **Préparer le trimestre suivant** se fait au mieux **dans le modèle**, avec les alternances par
 période qui existent déjà (« A-T1 », « A-T2 ») : l'application résout les dates, et le modèle entier
-peut être appliqué sans risque. Le périmètre couvre le reste (§10.7).
+peut être appliqué sans risque. Pour le reste, on décoche des cours avant d'appliquer (§10.7).
 
 ### 5.3 L'emploi du temps quotidien
 
-**Besoin** : l'emploi du temps **réel**, celui dont la vie scolaire et la direction ont besoin chaque
-matin, même si rien n'est diffusé : séances annulées, enseignant remplacé, salle changée, séance
-déplacée ou ajoutée. C'est le « module Gestion par semaine et absences » d'EDT, et le lot 4 de la
-feuille de route (« Emploi du temps opérationnel »).
+**Besoin** : l'emploi du temps **réel**, celui dont la vie scolaire et la direction ont besoin
+chaque matin, même si rien n'est diffusé : séances annulées, enseignant remplacé, salle changée,
+séance déplacée ou ajoutée. C'est le « module Gestion par semaine et absences » d'EDT, et le lot 4
+de la feuille de route (« Emploi du temps opérationnel »).
 
 **Séances matérialisées.** Une ligne par séance et par date, avec ses **valeurs effectives**
 recopiées à la génération puis modifiées sur place. L'autre option, ne stocker que les écarts
@@ -227,12 +232,15 @@ Avec des valeurs effectives :
 
 | Table | Colonnes |
 |---|---|
-| `lessons` (classe `Lesson` ; « session » est écarté : une classe `Session` entrerait en collision avec `sqlalchemy.orm.Session`, importée partout, et avec la session de connexion) | établissement, date, minute de début, durée, matière, séance parente (cours composé), état (prévue, annulée, déplacée), nature (ordinaire, remplacement, rattrapage…), origine (générée ou saisie) — détail au §10.4, cours d'origine, prévu (les valeurs à la génération), modifiée à la main (oui/non), motif ; l'auteur et les dates sont les champs d'audit de l'ORM |
+| `lessons` (classe `Lesson` ; « session » est écarté : une classe `Session` entrerait en collision avec `sqlalchemy.orm.Session`, importée partout, et avec la session de connexion) | établissement, date, minute de début, durée, matière, séance parente (cours composé), état (prévue, annulée, déplacée), nature (ordinaire, remplacement, rattrapage…), origine (générée ou saisie) — détail au §10.4, cours d'origine, enseignement (`service_id`), cause (l'absence qui l'explique), type de remplacement (courte ou longue durée), prévu (les valeurs à la génération), conflit avec le modèle (ce que dit le modèle quand une application l'a laissée de côté, §10.12), modifiée à la main (oui/non), motif ; l'auteur et les dates sont les champs d'audit de l'ORM |
 | sept tables de liens : enseignants, personnels non enseignants, matériels, classes, groupes, parties de classe, salles | les ressources effectives (inventaire au §10.6) |
-| `resource_absence` | ressource (enseignant, salle, classe, groupe, **élève**), début, fin, motif. Pour un élève : stage individuel, sortie, examen, une semaine ou quelques jours, sans toucher à ses aménagements à l'année |
+| `lesson_links`, `student_lesson_adjustments`, `lesson_change` | liens entre séances, ajustements d'un élève sur une séance, journal (§10.4 et §10.6) |
+| `resource_absence` | ressource (enseignant, salle, classe, groupe, partie de classe, **élève**, **établissement** pour une fermeture), début, fin, motif. Pour un enseignant, la liste de ses **remplaçants de longue durée** (`resource_absence_substitutes` : remplaçant, du, au ; §10.4). Pour un élève : stage individuel, sortie, examen, une semaine ou quelques jours, sans toucher à ses aménagements à l'année |
 
-Une absence ne modifie rien d'elle-même : elle **liste les séances touchées**, que la vie scolaire
-traite une à une ou en lot (remplacer, annuler, déplacer).
+À sa saisie, une absence ne modifie rien d'elle-même : elle **liste les séances touchées**, que la
+vie scolaire traite une à une ou en lot (remplacer, annuler, déplacer). Une fois traitées, les
+annulations et les remplacements de longue durée (sa liste de remplaçants) restent **rattachés à
+l'absence** et se recalculent avec elle (§10.4, règle 2).
 
 **Règles proposées** :
 
@@ -240,9 +248,10 @@ traite une à une ou en lot (remplacer, annuler, déplacer).
    différence :
    - les séances **antérieures à D**, et celles du jour déjà commencées, ne bougent jamais ;
    - les séances **non modifiées** sont mises à jour, créées ou supprimées ;
-   - les séances **modifiées à la main**, ou porteuses plus tard d'un appel ou d'un cahier de
-     textes, sont conservées et **listées comme conflits** à arbitrer. C'est ce qui manque à
-     « Réinitialiser les EDT semaines » d'EDT, qui les écrase.
+   - les séances **verrouillées** (modifiées à la main, liées à un remplacement, porteuses d'un
+     appel ou d'un cahier de textes) sont conservées et **listées comme conflits** à arbitrer.
+     C'est ce qui manque à « Réinitialiser les EDT semaines » d'EDT, qui les écrase. Une séance
+     seulement annulée par une absence n'est pas verrouillée : elle est recalculée (§10.4, règle 2).
 2. **Une modification quotidienne ne remonte jamais dans le modèle annuel.** Un changement durable
    se fait dans le modèle, puis par une nouvelle application.
 3. **L'intégrité vaut aussi au quotidien** (contrainte transverse d'AGENTS.md) : aucun chevauchement
@@ -319,8 +328,8 @@ unique des familles (§3.6, lot 3). Les numéros de cette section renvoient au p
 À part, côté hébergement : **« Préparer l'année suivante »** (§3), qui conditionne le catalogue par
 année du plan de montée en charge.
 
-Rangement probable dans les modules : l'application et le quotidien dans un module nouveau qui dépend de `timetable_base` ; l'archivage
-dans `base_school`.
+Rangement probable dans les modules : l'application et le quotidien dans un module nouveau qui
+dépend de `timetable_base` ; l'archivage dans `base_school`.
 
 ## 9. Décisions et questions ouvertes
 
@@ -331,20 +340,20 @@ dans `base_school`.
    distinct séparerait deux gestes qui n'en font qu'un. L'application reste une action explicite
    (§5.2), mais sans droit à part.
 2. **Un groupe « Vie scolaire » modifie le quotidien.** Groupe de droits du module du quotidien,
-   pour les CPE, les assistants d'éducation et les membres de la direction chargés des
-   remplacements : création, modification et annulation des séances (`lessons` et leurs liens),
-   absences (`resource_absence`), ajustements d'élèves par séance (`student_lesson_adjustments`), correction du passé ;
-   lecture seule sur le modèle annuel. Il est impliqué par les groupes Gestionnaire et Admin, comme
-   les autres droits métier.
+   pour les CPE, les assistants d'éducation et les membres de la direction chargés des remplacements
+   : création, modification et annulation des séances (`lessons` et leurs liens), absences
+   (`resource_absence`), ajustements d'élèves par séance (`student_lesson_adjustments`), correction
+   du passé ; lecture seule sur le modèle annuel. Il est impliqué par les groupes Gestionnaire et
+   Admin, comme les autres droits métier.
 3. **Export STS depuis le modèle annuel**, comme aujourd'hui, puisqu'il n'y a plus de version ;
    l'assistant d'export signale les cours qui ont des changements non appliqués.
 4. **Pas de réimport depuis une copie de base** : trop lourd. Une copie sert à essayer (§3) ; ce
    qu'on en retient se refait dans la base en service.
 5. **Cours non datables** (non placés ou en semaine Q) au moment d'appliquer : ni refus, ni règle
-   propre. L'application se fait cours par cours : un cours non datable ne produit simplement
-   aucune séance, et l'aperçu le signale. S'il avait des séances, la règle générale s'applique :
-   ses séances futures non verrouillées sont supprimées, l'aperçu le montre, et l'on retire le
-   cours du périmètre si son dépositionnement n'est que provisoire (le temps d'un remaniement).
+   propre. L'application se fait cours par cours : un cours non datable ne produit simplement aucune
+   séance, et l'aperçu le signale. S'il avait des séances, la règle générale s'applique : ses
+   séances futures non verrouillées sont supprimées, l'aperçu le montre, et l'on décoche ce cours
+   avant d'appliquer si son dépositionnement n'est que provisoire (le temps d'un remaniement).
 
 **Hors de cette réflexion** : la conservation (combien d'années restent en ligne en lecture seule,
 durée légale de chaque catégorie de données au titre du RGPD) n'a pas d'impact technique sur ce
@@ -352,7 +361,7 @@ modèle ; elle se décidera plus tard.
 
 **Encore ouvert :**
 
-6. **Modèle de l'emploi du temps quotidien** : voir les questions du §10.11.
+6. **Modèle de l'emploi du temps quotidien** : voir les décisions et questions du §10.11.
 
 ## 10. Approfondissement : le modèle de l'emploi du temps quotidien
 
@@ -443,33 +452,126 @@ de salle multiplie les lignes et les lectures doivent filtrer « la dernière ve
 | Événement | Traitement |
 |---|---|
 | Changement de salle, d'enseignant pour **le même enseignement** (suppléance dans la discipline), d'horaire **dans la journée** | Même ligne, modifiée sur place ; la différence avec le prévu donne l'étiquette (« changement de salle ») |
+| Séance **écourtée** (enseignant en retard, sortie à 11 h sur un cours de 2 h) | Même ligne, horaire réduit sur place. Les minutes non assurées valent le prévu moins l'effectif. Étiquette « Cours écourté » |
 | Séance supprimée (enseignant absent non remplacé, sortie, stage) | Même ligne, état **annulée**, motif et cause (l'absence qui l'explique) |
-| Séance déplacée à un autre jour, rattrapage | La ligne d'origine passe **déplacée** ; une **nouvelle** séance porte `origin_lesson_id` vers elle |
-| Autre enseignement à la place (remplacement de courte durée par un autre professeur, devoir surveillé, séance exceptionnelle) | La ligne d'origine passe **annulée** ; une **nouvelle** séance de nature « remplacement » pointe vers elle |
-| Remplacement **partiel** (deux remplaçants sur une séance de 2 h) | La séance d'origine est annulée ; chaque remplacement est une séance distincte, sur sa portion d'horaire, qui pointe vers elle |
+| Un enseignant absent sur deux en **co-enseignement** | Séance maintenue, enseignant retiré sur place ; pas d'annulation |
+| Échange d'enseignants entre deux classes au même moment | Deux modifications sur place |
+| Séance déplacée à un autre jour, rattrapage | La ligne d'origine passe **déplacée** ; une **nouvelle** séance la reprend (lien « déplacement » ou « rattrapage ») |
+| Séance déplacée, puis déplacée de nouveau | La séance déplacée (saisie) se modifie sur place ; pas de chaîne |
+| Autre enseignement à la place (remplacement de courte durée par un autre professeur, devoir surveillé, séance exceptionnelle) | La ligne d'origine passe **annulée** ; une **nouvelle** séance de nature « remplacement » la reprend (lien « remplacement ») |
+| Remplacement **partiel** (deux remplaçants sur une séance de 2 h) | La séance d'origine est annulée ; chaque remplacement est une séance distincte, sur sa portion d'horaire, liée à elle |
+| **Regroupement** : M. Durand absent, la 4e B rejoint la 4e C de Mme Martin en mathématiques, à la même heure | La séance de la 4e B est annulée ; la séance **existante** de la 4e C gagne la 4e B dans son public (sur place) et reprend la séance annulée (lien « regroupement ») : l'heure de la 4e B compte comme assurée |
+| **Scission** : une moitié de la classe avec l'enseignant, l'autre au CDI | La séance garde l'enseignant et une partie du public (sur place) ; une nouvelle séance porte l'autre partie (lien « scission ») |
 | Élèves envoyés en permanence plutôt que cours annulé | Séance annulée ; les élèves rejoignent une séance de nature « permanence » (feuille de route : gestion des permanences) |
 | Permutation de deux séances | Deux déplacements |
+| **Événement** qui prend des ressources (conseil de classe, réunion parents-professeurs, brevet blanc) | Séance de nature « événement » ; le contrôle des conflits datés oblige à traiter les séances touchées, en un seul geste ; elles sont annulées et liées à l'événement (lien « événement ») |
+| **Fermeture de l'établissement** (neige, grève, journée banalisée, jour férié ajouté après la rentrée) | Absence de l'**établissement** (`resource_absence`), séances annulées en lot. Étiquette « Établissement fermé » |
 | Séance ajoutée (réunion, devoir commun, rattrapage sans origine) | Nouvelle ligne, origine « saisie », sans cours d'origine |
+| Séance faite mais jamais saisie, découverte après coup | Création dans le passé, sous le droit « corriger le passé » |
+| Changement de grille horaire ou inversion des semaines A/B en cours d'année | Changement du **modèle**, puis application : tous les cours apparaissent modifiés, c'est attendu |
 
-Votre intuition du « remplacé = un autre cours opérationnel pointe vers le cours annulé » est donc
-retenue, **mais seulement quand l'enseignement change** (ou la date). Pour une simple suppléance
-ou un changement de salle, une seule ligne suffit.
+L'intuition de départ, « remplacé = un autre cours opérationnel pointe vers le cours annulé », est
+donc retenue, **mais seulement quand l'enseignement, la date ou le public change**. Pour une simple
+suppléance ou un changement de salle, une seule ligne suffit.
+
+**Les liens entre séances : une table, pas un pointeur.** Un seul pointeur de la nouvelle séance
+vers celle qu'elle reprend ne couvre qu'un sens : une séance reprise par plusieurs (remplacement
+partiel) passe, mais pas une séance qui en reprend plusieurs (regroupement), ni une scission où la
+séance d'origine continue. D'où une table **`lesson_links`** (séance d'origine, séance qui la
+reprend, nature : déplacement, rattrapage, remplacement, regroupement, scission, événement), en
+plusieurs-à-plusieurs. Les minutes réellement assurées se déduisent du chevauchement des horaires.
+C'est structurant : les statistiques de remplacement et le calcul de l'emploi du temps effectif
+reposent dessus.
+
+**Règles qui accompagnent ce tableau** :
+
+1. **Une application ne rapproche que les séances générées.** Une séance saisie (déplacée,
+   rattrapage) garde son `course_id` et son `service_id`, pour que les aménagements des élèves
+   détachés et le cahier de textes la suivent ; mais la règle de rapprochement (cours, date, partie)
+   ne s'applique qu'aux séances d'origine « générée ».
+2. **Ce que porte une absence est recalculé, un remplacement ponctuel est verrouillé.** Une séance
+   seulement annulée par une absence, ou dont l'enseignant est remplacé par un remplaçant de longue
+   durée de la liste de l'absence, n'est pas « modifiée à la main » : une application la met à jour,
+   puis l'absence toujours en cours lui applique de nouveau son traitement. Une séance liée à un
+   remplacement ponctuel, un regroupement ou un événement reste verrouillée. Le même mécanisme vaut
+   quand on **modifie une absence** (dates prolongées ou raccourcies) ou qu'on la **lève** : les
+   séances concernées sont réévaluées, et les remplacements devenus inutiles sont proposés à la
+   suppression, jamais supprimés d'office s'ils sont verrouillés.
+3. **Une absence partielle du public n'annule pas la séance.** Toute la classe absente : la séance
+   est annulée. Un groupe, une partie de classe ou quelques élèves absents : la séance a lieu, la
+   feuille d'appel est réduite. L'absence d'un groupe ou d'une partie de classe agit sur la liste
+   des élèves, pas sur l'état de la séance.
+4. **Une séance parente n'est qu'un conteneur**, comme le cours composé parent. Ce qui arrive se
+   fait sur les parties (un seul professeur de langue absent n'annule que sa partie) ; l'état de la
+   séance parente se déduit de celui de ses parties ; la déplacer déplace toutes ses parties.
+5. **Une séance générée ne se supprime jamais à la main : elle s'annule.** Seule une séance saisie
+   par erreur, sans appel ni contenu, peut être supprimée ; sinon l'historique a des trous.
 
 Trois attributs distincts plutôt qu'un statut fourre-tout, car une séance peut à la fois changer de
 salle et d'enseignant :
 
 - **état** : prévue, annulée, déplacée ;
-- **nature** : ordinaire, remplacement, rattrapage, exceptionnelle, devoir surveillé, événement
-  (réunion, conseil de classe : une séance sans matière, pour que la recherche de salle libre et le
-  contrôle des conflits voient tout) ;
+- **nature** : ordinaire, remplacement, rattrapage, exceptionnelle, devoir surveillé, permanence,
+  événement (réunion, conseil de classe : une séance sans matière, pour que la recherche de salle
+  libre et le contrôle des conflits voient tout) ;
 - **écarts au prévu**, calculés par comparaison avec le **prévu** (`planned`, figé à la
-  génération) : salle changée, enseignant changé, horaire changé.
+  génération) : salle changée, enseignant changé, horaire changé ou écourté, public changé
+  (regroupement, scission).
 
 Les étiquettes affichées (« Prof. absent », « Cours annulé », « Changement de salle »,
-« Remplacement », « Cours déplacé », « Cours exceptionnel ») se **dérivent** de ces trois
-attributs et du motif ; elles ne sont pas stockées. Comme chez Index Éducation, le libellé dépend du
+« Remplacement », « Cours déplacé », « Cours exceptionnel », « Cours écourté », « Regroupement »,
+« Établissement fermé ») se **dérivent** de ces trois attributs, du motif et des liens entre
+séances ; elles ne sont pas stockées. Comme chez Index Éducation, le libellé dépend du
 **public** : « Absence » pour l'enseignant, « Prof. absent » pour l'élève et sa famille, « Annulé »
 dans la grille de la classe. Un paramétrage par motif et par public suffit.
+
+**Remplacements de courte et de longue durée.** La réglementation ne les traite pas de la même
+façon (qui décide, qui remplace, qui paie, ce qui remonte au ministère) ; le modèle doit donc les
+distinguer explicitement.
+
+*Côté réglementation* (à confirmer sur les textes : le seuil exact et les règles de rémunération ne
+sont connus ici que par l'aide d'EDT, dont le tableau des remplacements de courte durée retient les
+absences de moins de 15 jours dont le motif est « exportable ») :
+
+| | **Courte durée (RCD)** | **Longue durée** |
+|---|---|---|
+| Absence visée | Quelques jours, en général moins de deux semaines | Plus longue : congé maladie, maternité, formation longue… |
+| Qui décide | L'établissement (chef d'établissement, vie scolaire) | Le rectorat, qui nomme un remplaçant |
+| Qui remplace | **Un enseignant de l'établissement**, au coup par coup, souvent d'une autre discipline (un professeur d'anglais prend la 4e B pendant l'heure de mathématiques) | **Un remplaçant extérieur** (titulaire sur zone de remplacement, contractuel), de la même discipline |
+| Ce qu'il fait | Une heure ici, une heure là ; il ne reprend pas la progression | Il **reprend le service** du titulaire : ses classes, sa progression, son cahier de textes, ses notes |
+| Rémunération | Par l'établissement, à l'heure (heures supplémentaires, ou mission du pacte) | Par le rectorat, sur le contrat ou le statut du remplaçant |
+| Statistiques | Comptées dans les remplacements de courte durée remontés au ministère (heures non assurées, part remplacée) | Hors de ce décompte |
+
+*Côté modèle* :
+
+| | **Courte durée** | **Longue durée** |
+|---|---|---|
+| Où c'est décidé | **Séance par séance**, par la vie scolaire | **Sur l'absence** : la liste de ses remplaçants (ci-dessous) |
+| Forme dans les séances | Une **nouvelle séance** de nature « remplacement », liée à la séance annulée par `lesson_links` (autre enseignement) ; ou la même séance avec un autre enseignant (même enseignement) | La **même séance**, enseignant changé sur place, en lot, sur la période de chaque remplaçant |
+| Verrouillage | **Verrouillée** : c'est une décision prise à la main, qu'une application ne doit pas défaire | **Pas verrouillée** : elle se recalcule avec l'absence et sa liste de remplaçants (règle 2). Si l'absence est prolongée, le remplacement suit ; si le modèle change, il est réappliqué |
+| Modèle annuel | Inchangé | Inchangé : il **garde le titulaire**, comme l'export STS et le service du titulaire |
+| Cahier de textes | Rattaché à la séance de remplacement | Continue sans rupture, puisqu'il suit l'enseignement (`service_id`) et non l'enseignant ; à la fin de l'absence, les séances suivantes reviennent au titulaire sans rien faire |
+| Type sur la séance (`replacement_kind`) | « courte durée » | « longue durée » |
+
+**Le remplaçant n'arrive pas le premier jour.** C'est le cas courant d'une longue absence : le
+professeur est absent à partir du lundi, le rectorat nomme un remplaçant qui arrive le jeudi de la
+semaine suivante, et un second remplaçant peut prendre la suite du premier. Une seule colonne sur
+l'absence ne le décrit pas ; d'où une **liste des remplaçants de l'absence**,
+`resource_absence_substitutes` (absence, remplaçant, du, au), une ligne par remplaçant successif :
+
+- les séances **antérieures à l'arrivée** du premier remplaçant sont traitées comme pour une absence
+  courte : annulées (recalculées avec l'absence) ou remplacées au coup par coup (verrouillées une à
+  une) ;
+- les séances **couvertes par une ligne de la liste** prennent son remplaçant, sur place, en longue
+  durée, et se recalculent avec la liste : ajouter un remplaçant, décaler une date d'arrivée ou
+  prolonger l'absence met les séances à jour sans conflit ;
+- une séance déjà remplacée à la main en courte durée, puis couverte par une ligne ajoutée après
+  coup, est **verrouillée** : elle passe en conflit à arbitrer, jamais écrasée.
+
+Le type de remplacement porté par la séance (`replacement_kind` : courte ou longue durée, vide
+sinon) est donc posé par le chemin suivi : séance par séance (courte durée) ou liste des
+remplaçants de l'absence (longue durée) ; il reste modifiable. Le remplaçant de longue durée est un
+enseignant de la base comme un autre, créé à son arrivée.
 
 Enfin un **journal** (`lesson_change`) note chaque changement : quoi, avant, après,
 motif, nature (saisie au quotidien, application du modèle, correction) ; qui et quand sont les
@@ -523,26 +625,25 @@ toutes les tables qui pointent vers `courses`.
   extensions (`is_excluded_from_sts`, `election_method_id`, `mission_id`,
   `weighting_coefficient_id`). Si une séance de remplacement doit un jour porter sa propre mission
   du pacte, une extension du modèle séance dans le module concerné s'en chargera ;
-- **nouvelles** : `state`, `kind`, `origin`, `course_id`, `service_id`, `origin_lesson_id`,
-  `absence_id`, `planned`, `manually_modified`, `reason` ; qui et quand sont les champs d'audit de
-  l'ORM.
+- **nouvelles** : `state`, `kind`, `origin`, `course_id`, `service_id`, `replacement_kind`,
+  `absence_id`, `planned`, `model_conflict` (§10.12), `manually_modified`, `reason` ; qui et quand
+  sont les champs d'audit de l'ORM.
 
-**Les tables du cours sans pendant (six)** :
+**Les tables du cours sans pendant (quatre)** :
 
 | Table | Pourquoi |
 |---|---|
 | `course_periods` | Les dates les remplacent |
 | `course_constraint_associations` (`CourseToCourseConstraint`) | Contraintes du solveur |
 | `course_teacher_weightings` | Pondération du service des enseignants, côté préparation |
-| `course_classroom_requirements` | Remplacée par les salles effectives |
 | `student_course_adjustments` (aménagements, élèves détachés) | **Déjà datée** (`begin_date`, `end_date`) : les élèves d'une séance à la date d se calculent avec les aménagements valides ce jour-là, comme les appartenances aux parties de classe (`StudentClassPartLink`), par le `course_id` de la séance (§10.8, « Diffusion ») |
-| `parent_id` / `children` | Une colonne, pas une table : `parent_lesson_id` |
 
-**Les tables vraiment nouvelles** : `student_lesson_adjustments`, `resource_absence` et le journal
-`lesson_change`.
+**Les tables vraiment nouvelles** : `lesson_links` (liens entre séances, §10.4),
+`student_lesson_adjustments`, `resource_absence` et sa liste de remplaçants
+(`resource_absence_substitutes`, §10.4), et le journal `lesson_change`.
 
-`student_lesson_adjustments` est le pendant, pour une seule séance, de `student_course_adjustments` :
-élève, séance (`lesson_id`), **mode** (détaché ou non suivi), motif. Mêmes modes, même règle de
+`student_lesson_adjustments` est le pendant, pour une seule séance, de `student_course_adjustments`
+: élève, séance (`lesson_id`), **mode** (détaché ou non suivi), motif. Mêmes modes, même règle de
 priorité, même calcul de l'emploi du temps effectif (§10.8). Il couvre l'élève ajouté à une séance
 d'une autre classe (détaché), l'élève dispensé d'une séance (non suivi) et les groupes à effectif
 variable (« participants à la semaine »). Il ne concerne que les élèves : les enseignants, les
@@ -567,15 +668,15 @@ Ce qui est vraiment commun :
 
 - **six relations de ressources, sous les mêmes noms** (`teachers`, `divisions`, `groups`,
   `class_parts`, `non_teaching_staffs`, `materials`) ; les salles restent propres à chaque modèle
-  (`classroom_requirements` pour le cours, `classrooms` pour la séance). C'est l'argument décisif : le
-  moteur de droits traverse des chemins par nom (« un élève ne voit que ses cours » passe par
+  (`classroom_requirements` pour le cours, `classrooms` pour la séance). C'est l'argument décisif :
+  le moteur de droits traverse des chemins par nom (« un élève ne voit que ses cours » passe par
   `class_parts.students.user_id`, `core/access_control.py`) ; avec les mêmes noms, les mêmes règles
   valent pour les séances. De même pour les widgets génériques et les métadonnées `info` ;
-- **les colonnes simples** : `school_id`, `subject_id`, `duration_minutes`, `is_co_teaching`,
-  `name` ;
+- **les colonnes simples** : `school_id`, `subject_id`, `duration_minutes`, `is_co_teaching`, `name`
+  ;
 - **la logique liée aux ressources** : nom calculé (`compute_name`, `_default_name`,
-  `display_name`), règle « au moins une ressource » (`validate_has_at_least_one_resource`),
-  cascade entre groupes et parties de classe (`_apply_group_class_part_cascade`), photographie des
+  `display_name`), règle « au moins une ressource » (`validate_has_at_least_one_resource`), cascade
+  entre groupes et parties de classe (`_apply_group_class_part_cascade`), photographie des
   ressources (`_resource_ids_snapshot`), élèves de la structure (`_resolve_structural_students`), à
   condition de lui passer **une date**.
 
@@ -690,20 +791,20 @@ la découverte des champs par le moteur générique (`Base.registry.mappers`, pu
 
 ### 10.7 Appliquer le modèle « à partir du »
 
-L'assistant est décrit au §5.2. Ses règles de fond :
+La fenêtre « Appliquer au quotidien » est décrite au §5.2. Les règles de fond :
 
-1. **La date de début D peut être aujourd'hui** : seules les séances **non commencées** au moment
-   de valider sont touchées ; l'interface propose le lundi suivant. Les séances antérieures à D, et
+1. **La date de début D peut être aujourd'hui** : seules les séances **non commencées** au moment de
+   valider sont touchées ; l'interface propose le lundi suivant. Les séances antérieures à D, et
    celles du jour déjà commencées, ne bougent jamais.
-2. **L'application vaut de D à la fin de l'année, sans date de fin.** Une date de fin laisserait
-   les séances d'après avec l'ancienne valeur alors que le modèle porte la nouvelle : le cours
-   resterait indéfiniment « non appliqué », et la prochaine application propagerait le changement
-   au-delà de la date de fin. Une limite dans le temps se décrit donc **dans le modèle** : un cours
-   par période grâce aux périodes et alternances (« A-T1 », « A-T2 »), dont l'application résout
-   les dates, comme l'« import d'une nouvelle période » d'EDT crée une période dans l'annuel. Un
-   écart temporaire se fait **au quotidien** (ci-dessous).
-3. **Mise à jour par différence, pas « tout supprimer, tout recréer »** : pour chaque cours du
-   périmètre, on rapproche ses séances générées de ce que donne le modèle, par (`course_id`, date,
+2. **L'application vaut de D à la fin de l'année scolaire, sans date de fin** (décidé, §10.11). Une
+   date de fin laisserait les séances d'après avec l'ancienne valeur alors que le modèle porte la
+   nouvelle : le cours resterait indéfiniment « non appliqué », et la prochaine application
+   propagerait le changement au-delà de la date de fin. Une limite dans le temps se décrit donc
+   **dans le modèle** : un cours par période grâce aux périodes et alternances (« A-T1 », « A-T2 »),
+   dont l'application résout les dates, comme l'« import d'une nouvelle période » d'EDT crée une
+   période dans l'annuel. Un écart temporaire se fait **au quotidien** (ci-dessous).
+3. **Mise à jour par différence, pas « tout supprimer, tout recréer »** : pour chaque cours
+   appliqué, on rapproche ses séances générées de ce que donne le modèle, par (`course_id`, date,
    partie) :
    - séance identique au modèle ⇒ **on ne touche à rien** (son identifiant, et donc le travail à
      faire déjà déposé, survivent) ;
@@ -711,17 +812,18 @@ L'assistant est décrit au §5.2. Ses règles de fond :
    - séance sans équivalent ⇒ supprimée, y compris quand le cours a été dépositionné ou passé en
      semaine Q (il ne produit plus de séances) ;
    - date sans séance ⇒ séance créée.
-   En mode **ajouter**, seules les créations ont lieu.
-4. **Séances verrouillées** : une séance modifiée à la main, ou qui porte un appel, un contenu de
-   cahier de textes ou du travail à faire, n'est **jamais** modifiée par une application. Elle
-   rejoint la **liste des conflits** à arbitrer dans l'aperçu (garder, appliquer le modèle,
-   annuler). C'est la différence avec « Réinitialiser les EDT semaines », qui écrase tout.
+4. **Séances verrouillées** : une séance modifiée à la main, liée à un remplacement ponctuel, un
+   regroupement ou un événement, ou qui porte un appel, un contenu de cahier de textes ou du travail
+   à faire, n'est **jamais** modifiée par une application : elle rejoint la **liste des conflits**
+   à arbitrer dans l'aperçu (garder, appliquer le modèle, annuler). C'est la différence avec
+   « Réinitialiser les EDT semaines », qui écrase tout. Ce que porte une absence (annulation,
+   remplaçants de longue durée) ne verrouille pas : c'est recalculé (§10.4, règle 2).
 5. **L'horizon de diffusion ne joue que sur les notifications** : les séances futures se traitent
    toutes de la même façon, qu'elles soient dans deux jours ou dans trois mois ; seules celles de
    l'horizon diffusé donnent lieu à une notification, regroupée par personne (« votre emploi du
-   temps change à partir du 3 février »), pas une par séance. L'aperçu montre de toute façon
-   toutes les séances supprimées avant de valider, et une séance proche que quelqu'un a préparée
-   est verrouillée.
+   temps change à partir du 3 février »), pas une par séance. L'aperçu montre de toute façon toutes
+   les séances supprimées avant de valider, et une séance proche que quelqu'un a préparée est
+   verrouillée.
 
 **Se tromper de date.** EDT propose trois remèdes (fiche 507-2056) : défaire et refaire avec la
 bonne date, dupliquer les modifications sur les semaines manquantes, ou en dernier recours
@@ -750,19 +852,20 @@ modèle ferait partir le brouillon avec. Deux parades, sans réimport depuis une
   trimestre coexistent avec ceux du premier, et l'application résout les dates ; il n'y a plus de
   brouillon à protéger. La correction urgente porte sur un cours du premier trimestre : on
   l'applique à partir de lundi, et elle s'arrête d'elle-même à la fin de sa période ;
-- **limiter le périmètre** aux cours que le brouillon ne touche pas. Si la correction porte sur un
-  cours en cours de remaniement, il faut d'abord finir ou défaire ce remaniement.
+- **n'appliquer que les cours que le brouillon ne touche pas**, en décochant les autres dans la
+  liste des changements non appliqués. Si la correction porte sur un cours en cours de remaniement,
+  il faut d'abord finir ou défaire ce remaniement.
 
 ### 10.8 Ce que les besoins à venir demandent au modèle
 
 | Besoin | Exigence sur le modèle |
 |---|---|
-| **Diffusion** aux élèves, aux familles, aux enseignants (ENT, application des familles, flux iCalendar personnel) | Pas de matérialisation par élève. L'emploi du temps d'un élève à la date d suit **la règle de l'emploi du temps effectif** de la spec (« Élèves détachés et aménagements d'emploi du temps », § « Emploi du temps effectif d'un élève »), déjà appliquée à l'impression et aux droits, et qui doit rester **le seul calcul, partout** : les séances de sa structure à cette date (classe, parties de classe, groupes ; appartenances datées, `StudentClassPartLink`), **plus** les séances des cours où il est détaché, **moins** leur plage commune avec les séances de sa structure, **moins** les séances des cours non suivis, selon les lignes de `student_course_adjustments` actives à cette date ; **moins** les séances couvertes par une **indisponibilité ponctuelle de l'élève** (`resource_absence` sur l'élève : X en stage la semaine du 9 mars), affichées avec leur motif plutôt que retirées sans explication ; enfin les ajustements propres à une séance (`student_lesson_adjustments`) : un élève en mode **détaché** sur une séance la suit comme un élève détaché (même règle de priorité : la plage commune est retirée des séances de sa structure, et il ne peut pas être détaché dans deux séances qui se chevauchent), un élève en mode **non suivi** ne la suit pas. Les aménagements visent des cours : ils s'appliquent aux séances par leur `course_id`, et à une séance de remplacement ou déplacée par sa séance d'origine (`origin_lesson_id`). Le calcul d'aujourd'hui (`effective_roster`, `student_timetable.py`) raisonne en jours, heures et semaines ; il sera à généraliser aux séances datées. Horizon par public, étiquettes dérivées, motif d'absence jamais diffusé |
+| **Diffusion** aux élèves, aux familles, aux enseignants (ENT, application des familles, flux iCalendar personnel) | Pas de matérialisation par élève. L'emploi du temps d'un élève à la date d suit **la règle de l'emploi du temps effectif** de la spec (« Élèves détachés et aménagements d'emploi du temps », § « Emploi du temps effectif d'un élève »), déjà appliquée à l'impression et aux droits, et qui doit rester **le seul calcul, partout** : les séances de sa structure à cette date (classe, parties de classe, groupes ; appartenances datées, `StudentClassPartLink`), **plus** les séances des cours où il est détaché, **moins** leur plage commune avec les séances de sa structure, **moins** les séances des cours non suivis, selon les lignes de `student_course_adjustments` actives à cette date ; **moins** les séances couvertes par une **indisponibilité ponctuelle de l'élève** (`resource_absence` sur l'élève : X en stage la semaine du 9 mars), affichées avec leur motif plutôt que retirées sans explication ; enfin les ajustements propres à une séance (`student_lesson_adjustments`) : un élève en mode **détaché** sur une séance la suit comme un élève détaché (même règle de priorité : la plage commune est retirée des séances de sa structure, et il ne peut pas être détaché dans deux séances qui se chevauchent), un élève en mode **non suivi** ne la suit pas. Les aménagements visent des cours : ils s'appliquent aux séances par leur `course_id`, et à une séance de remplacement ou déplacée par la séance qu'elle reprend (`lesson_links`). Le calcul d'aujourd'hui (`effective_roster`, `student_timetable.py`) raisonne en jours, heures et semaines ; il sera à généraliser aux séances datées. Horizon par public, étiquettes dérivées, motif d'absence jamais diffusé |
 | **Notifications** | Le journal des changements, filtré par horizon et par personne concernée |
 | **Appel** | Une ligne par (séance, élève) ; la liste des élèves attendus suit la même règle (emploi du temps effectif à la date de la séance), avec les **participants à la semaine** des groupes à effectif variable (feuille de route, lot 4), saisis comme des ajustements par séance (`student_lesson_adjustments`). Un élève en indisponibilité ponctuelle (stage) figure sur la feuille d'appel avec ce motif, sans être compté absent, comme le fait Skolengo pour les élèves en stage |
 | **Cahier de textes** | Contenu et travail à faire rattachés à la séance ; progression suivie par **enseignement** (`service_id`), qui survit à un changement d'enseignant (remplaçant de longue durée) |
-| **Heures non assurées**, taux de remplacement (export hebdomadaire au ministère) | Séances annulées avec leur cause ; l'absence porte sa durée et un motif marqué « exportable » ; séances de nature « remplacement », par enseignement et par classe |
-| **Rémunération** des remplacements de courte durée, missions du pacte | L'enseignant effectif sur chaque séance ; son rôle (titulaire, remplaçant) se déduit de l'écart au prévu et de la nature de la séance |
+| **Heures non assurées**, taux de remplacement (export hebdomadaire au ministère) | Séances annulées avec leur cause ; l'absence porte sa durée et un motif marqué « exportable » ; minutes reprises par d'autres séances, d'après `lesson_links` et le chevauchement des horaires (remplacement, regroupement) ; minutes perdues des séances écourtées (prévu moins effectif) ; par enseignement et par classe |
+| **Rémunération** des remplacements, missions du pacte | L'enseignant effectif sur chaque séance ; son rôle (titulaire, remplaçant) se déduit de l'écart au prévu et de la nature de la séance ; le type de remplacement (`replacement_kind`, courte ou longue durée) sépare les deux régimes |
 | **Salles libres, remplaçant libre** | Index par (ressource, date) ; les réunions et conseils de classe sont des séances de nature « événement » |
 | **Interopérabilité** (ENT tiers, export) | Identifiant stable de séance et flux des changements (le journal) |
 | **Préparer l'année suivante** | Rien du quotidien ne passe dans N+1 (§5.3, règle 6) |
@@ -813,16 +916,17 @@ class Lesson {
   +LessonKind kind
   +LessonOrigin origin
   +int course_id
-  +int origin_lesson_id
+  +ReplacementKind replacement_kind
   +int absence_id
   +json planned
+  +json model_conflict
   +bool manually_modified
   +str reason
   +classrooms
   +labels() list
   +is_locked() bool
 }
-class LessonLinks {
+class LessonResourceLinks {
   <<sept tables de liens>>
   lesson_teachers
   lesson_non_teaching_staffs
@@ -831,6 +935,12 @@ class LessonLinks {
   lesson_groups
   lesson_class_parts
   lesson_classrooms
+}
+class LessonLink {
+  <<liens entre séances>>
+  +int from_lesson_id
+  +int to_lesson_id
+  +LinkKind kind
 }
 class StudentLessonAdjustment {
   <<ajustement d'un élève sur une séance>>
@@ -857,8 +967,15 @@ class ResourceAbsence {
   +int reason_id
   +bool reason_exportable
 }
+class ResourceAbsenceSubstitute {
+  <<remplaçants de longue durée>>
+  +int absence_id
+  +int teacher_id
+  +date date_from
+  +date date_to
+}
 class PublicationSetting {
-  +int school_id
+  <<réglage de la base, par public>>
   +Audience audience
   +int weeks_ahead
 }
@@ -897,12 +1014,14 @@ CourseResourcesMixin <|-- Course
 CourseResourcesMixin <|-- Lesson
 Course "0..1" <.. "n" Lesson : générée depuis, rapprochement
 Service "0..1" <-- "n" Lesson : enseignement
-Lesson "0..1" <-- "n" Lesson : origin_lesson_id
+Lesson "1" <-- "n" LessonLink : from_lesson_id
+Lesson "1" <-- "n" LessonLink : to_lesson_id
 Lesson "0..1" <-- "n" Lesson : parent_lesson_id
-Lesson "1" *-- "n" LessonLinks
+Lesson "1" *-- "n" LessonResourceLinks
 Lesson "1" *-- "n" StudentLessonAdjustment
 Lesson "1" *-- "n" LessonChange
 ResourceAbsence "0..1" <-- "n" Lesson : cause
+ResourceAbsence "1" *-- "n" ResourceAbsenceSubstitute
 Lesson "1" <-- "n" Attendance
 Lesson "1" <-- "n" LessonLog
 ```
@@ -920,12 +1039,13 @@ Annulee --> Prevue : absence levée
 Deplacee --> Prevue : déplacement annulé
 Prevue --> [*] : nouvelle application (non verrouillée)
 note right of Annulee
-  une séance de nature « remplacement »
-  peut pointer vers elle
+  reprise par d'autres séances
+  (lesson_links : remplacement,
+  regroupement, événement)
 end note
 note right of Deplacee
-  la nouvelle séance pointe vers elle
-  (origin_lesson_id)
+  reprise par la nouvelle séance
+  (lesson_links : déplacement)
 end note
 ```
 
@@ -967,18 +1087,19 @@ LessonOverride "0..1" <-- "n" ExtraLesson : remplace
 **S1. Un enseignant absent deux jours.** On saisit l'absence de M. Durand mardi et mercredi.
 L'écran liste ses six séances. Mardi 10 h, Mme Martin (anglais) prend la 4e B : la séance de
 mathématiques passe « annulée » (cause : l'absence) et une séance « remplacement » d'anglais est
-créée, qui pointe vers elle ; l'appel de 10 h se fait sur la séance d'anglais. Les cinq autres sont
-annulées en lot. Les familles voient « Prof. absent » sur les cinq, « Remplacement » mardi 10 h ;
-le motif n'apparaît nulle part. Si l'absence est levée, les séances annulées par elle repassent
-« prévues ».
+créée, qui la reprend (`lesson_links`) ; l'appel de 10 h se fait sur la séance d'anglais. Les cinq
+autres sont annulées en lot. Les familles voient « Prof. absent » sur les cinq, « Remplacement »
+mardi 10 h ; le motif n'apparaît nulle part. Si l'absence est levée, les séances annulées par elle
+repassent « prévues », et la séance d'anglais est proposée à la suppression (elle est verrouillée
+par le remplacement, donc jamais supprimée d'office).
 
-**S2. Changement de salle ponctuel.** Jeudi, la salle 12 est indisponible (travaux) : indisponibilité
-de la salle, séances listées, salle 14 affectée sur place. Étiquette « Changement de salle », écart
-calculé avec le prévu ; notification si jeudi est dans l'horizon diffusé.
+**S2. Changement de salle ponctuel.** Jeudi, la salle 12 est indisponible (travaux) :
+indisponibilité de la salle, séances listées, salle 14 affectée sur place. Étiquette « Changement de
+salle », écart calculé avec le prévu ; notification si jeudi est dans l'horizon diffusé.
 
 **S3. Rattrapage.** La séance annulée de mardi est rattrapée le vendredi suivant à 16 h : nouvelle
-séance de nature « rattrapage », `origin_lesson_id` vers la séance annulée ; les statistiques
-d'heures non assurées la décomptent.
+séance de nature « rattrapage », liée à la séance annulée (`lesson_links`, rattrapage) ; les
+statistiques d'heures non assurées la décomptent.
 
 **S4. Le modèle modifié, appliqué le 20 janvier à partir du lundi 3 février.** L'aperçu liste les
 séances créées, modifiées et supprimées. Toutes les séances non verrouillées à partir du 3 février
@@ -989,11 +1110,10 @@ planificateur choisit de la garder ou d'appliquer le modèle (le travail à fair
 elle est seulement déplacée dans la journée, sinon on prévient l'enseignant). Les familles reçoivent
 une notification par personne.
 
-**S5. Erreur découverte après coup.** L'application du 3 février mettait la 4e B en salle 12 au
-lieu de 14 ; on est le 12. On corrige le modèle, on applique à partir du 13, pour la seule 4e B ; les
-séances du 3 au 12
-restent fausses dans l'historique, sauf correction séance par séance (droit dédié, motif), utile
-seulement si cela compte (appel saisi par un autre enseignant, par exemple).
+**S5. Erreur découverte après coup.** L'application du 3 février mettait la 4e B en salle 12 au lieu
+de 14 ; on est le 12. On corrige le modèle, on applique à partir du 13, pour la seule 4e B ; les
+séances du 3 au 12 restent fausses dans l'historique, sauf correction séance par séance (droit
+dédié, motif), utile seulement si cela compte (appel saisi par un autre enseignant, par exemple).
 
 **S6. Stage de troisième, deux semaines.** Indisponibilité des quatre classes de 3e : leurs séances
 sont annulées en lot (motif « stage »), les enseignants libérés apparaissent disponibles pour des
@@ -1001,8 +1121,8 @@ remplacements. Le modèle annuel ne bouge pas.
 
 **S7. Un enseignant quitte l'établissement en février.** Il est **archivé** (§6), jamais supprimé :
 ses séances passées le gardent. Son successeur reprend ses enseignements (`Service`) dans le
-modèle, puis on applique ses cours à partir de la date de prise de fonction. Le cahier de textes continue,
-puisqu'il suit l'enseignement et non l'enseignant.
+modèle, puis on applique ses cours à partir de la date de prise de fonction. Le cahier de textes
+continue, puisqu'il suit l'enseignement et non l'enseignant.
 
 **S8. Une famille consulte l'application.** Elle voit les deux semaines diffusées de chacun de ses
 enfants : les séances de leurs classes et groupes à chaque date, avec les étiquettes dérivées.
@@ -1011,22 +1131,139 @@ Elle est notifiée des changements du journal qui touchent ces séances.
 **S9. Un élève accueilli dans une autre classe.** La 4e B va au musée mardi matin : une séance de
 nature « événement » (« Sortie au musée »), pour la classe, remplace ses cours de la matinée. Y ne
 peut pas y aller : on le **détache** dans la séance de mathématiques de la 4e C de 10 h
-(`student_lesson_adjustments`, mode détaché). Par la règle de priorité, cette séance retire de son emploi du
-temps la plage commune avec la sortie de sa classe : un seul geste suffit, sans le retirer à la
-main de la sortie. Il figure sur la feuille d'appel de la 4e C avec la mention « détaché », et sa
-famille voit « Mathématiques, 4e C » mardi à 10 h. Le contrôle des conflits l'empêche d'être ajouté
-au même moment à une autre séance. Rien ne change dans le modèle annuel ni dans ses aménagements à
-l'année.
+(`student_lesson_adjustments`, mode détaché). Par la règle de priorité, cette séance retire de son
+emploi du temps la plage commune avec la sortie de sa classe : un seul geste suffit, sans le retirer
+à la main de la sortie. Il figure sur la feuille d'appel de la 4e C avec la mention « détaché », et
+sa famille voit « Mathématiques, 4e C » mardi à 10 h. Le contrôle des conflits l'empêche d'être
+ajouté au même moment à une autre séance. Rien ne change dans le modèle annuel ni dans ses
+aménagements à l'année.
 
-### 10.11 Questions ouvertes ajoutées
+**S10. Un regroupement.** M. Durand est absent mardi à 10 h ; sa 4e B rejoint la 4e C de Mme Martin,
+en mathématiques elle aussi, à la même heure. La séance de la 4e B passe « annulée » (cause :
+l'absence) ; la séance de la 4e C, qui existait déjà, gagne la 4e B dans son public, sur place, et
+la reprend (`lesson_links`, regroupement). L'appel de la 4e B se fait sur la séance de la 4e C ; les
+familles de la 4e B voient « Regroupement avec la 4e C, salle 14 » ; l'heure compte comme assurée
+dans les statistiques. Si l'absence est levée avant, la 4e B est proposée au retrait de la séance de
+la 4e C (elle est verrouillée par le regroupement), et sa propre séance repasse « prévue ».
 
-1. **Une répercussion en temps réel en option**, comme la base commune d'EDT, pour les
-   établissements qui la préfèrent à la validation explicite ?
-2. **Rémunération des remplacements** : la nature de la séance (remplacement, ou même séance avec
-   un enseignant changé) et l'écart au prévu suffisent-ils à distinguer la suppléance dans la
-   discipline du remplacement de courte durée, dont les règles de rémunération diffèrent ?
-3. **Horizon de génération** : générer jusqu'à la fin de l'année, ou seulement jusqu'à la fin de
-   la période (trimestre) en cours ?
-4. **Périmètre « cours modifiés »** : comment détecter de façon fiable qu'un cours diffère de ses
-   séances futures quand ses séances ont été modifiées au quotidien (le prévu `planned` sert de
-   référence, à confirmer) ?
+### 10.11 Décisions et questions sur le modèle du quotidien
+
+1. **Une répercussion en temps réel en option**, comme la base commune d'EDT, pour les bases qui
+   la préfèrent à la validation explicite ? Proposition et maquettes au §10.12 ; la validation
+   explicite reste le défaut (décidé) ; l'option elle-même est **à décider**.
+
+Décidé le 29 décembre 2026 :
+
+2. **Distinguer les remplacements de courte et de longue durée**, que la réglementation ne traite
+   pas de la même façon (§10.4, « Remplacements de courte et de longue durée ») ; seuils et règles
+   de rémunération à vérifier sur les textes.
+3. **Horizon de génération : la fin de l'année scolaire.** Une application génère les séances
+   jusqu'au dernier jour de l'année scolaire, pas seulement jusqu'à la fin du trimestre.
+4. **Le prévu (`planned`) sert de référence** pour savoir si un cours diffère de ses séances
+   futures. Le doute portait sur autre chose : la **clé de rapprochement** (`course_id`, date,
+   partie). Quand un cours est recréé (assistant de génération des cours) ou recomposé (ses parties
+   régénérées), il change d'identifiant : ses séances apparaissent alors comme supprimées et
+   recréées plutôt que modifiées. C'est sans perte pour les séances ordinaires, et les séances
+   verrouillées restent protégées (elles passent en conflits), mais l'aperçu est plus bruyant. Un
+   rapprochement de secours par enseignement, date et heure (`service_id`, `date`, `start_minutes`)
+   pourra le corriger si le cas se révèle fréquent.
+
+**À fixer tôt** (revue du 29 décembre 2026 : bon marché maintenant, coûteux une fois des séances
+enregistrées) :
+
+5. **Le fuseau horaire par établissement.** Une séance garde une date et des minutes depuis minuit,
+   en heure locale ; un établissement d'outre-mer n'est pas à l'heure de Paris. Le fuseau est un
+   réglage de l'établissement, utilisé pour les notifications et le flux iCalendar.
+6. **Les temps de trajet entre sites** (sites distants, BR-007) : le contrôle des conflits datés
+   reprend la règle de l'annuel, sinon un changement de salle peut rendre un enchaînement
+   impossible.
+7. **Le verrouillage optimiste** : deux personnes qui modifient la même séance en même temps (la
+   vie scolaire, le matin, au moment des absences) ; l'enregistrement vérifie `write_date`. C'est
+   un mécanisme générique de l'ORM, critique ici.
+
+**Hors du modèle, assumé** :
+
+- **l'enseignant partagé entre deux bases** : son absence se saisit dans chacune, et les conflits
+  entre bases restent invisibles ; c'est la conséquence d'une base par gestionnaire ;
+- **la demi-pension** : ses services ne sont pas des séances.
+
+### 10.12 Une répercussion en temps réel, en option : la proposition
+
+Maquettes dans [reflexion_annees_versions_edt_quotidien/](reflexion_annees_versions_edt_quotidien/)
+(`maquettes.html`, images `t1` à `t4` ; recapture :
+`node specs/reflexion_annees_versions_edt_quotidien/capture.mjs`).
+
+**Le réglage.** Un mode pour toute la base (pas un par établissement : une base réunit au plus
+quelques établissements d'un même gestionnaire, qui travaillent de la même façon), dans
+**Paramètres › Réglages** : **validation explicite** (par défaut) ou **temps réel**. En temps réel,
+un **délai de regroupement des notifications** s'ajoute. L'horizon de diffusion vaut pour les deux
+modes.
+
+**La date de prise en compte n'est pas un réglage.** C'est une valeur **calculée** : par défaut le
+**lundi suivant**, pour que la semaine en cours ne soit jamais touchée par une modification de
+l'annuel. Elle est **modifiable là où l'on travaille** : en temps réel, dans le bandeau du
+visualiseur (au-dessus de la grille, comme le menu déroulant d'EDT) et dans la fiche d'un cours ;
+en validation explicite, dans la fenêtre « Appliquer au quotidien ». Elle ne descend jamais sous
+« maintenant » (les séances non commencées). Un choix fait par l'utilisateur vaut pour sa session
+de travail, puis le calcul par défaut reprend : une date choisie un jour ne s'applique pas, oubliée,
+des semaines plus tard.
+
+![Le réglage](reflexion_annees_versions_edt_quotidien/t1-reglage.png)
+
+**Ce qui change au visualiseur.** En validation explicite, un bandeau compte les cours qui ont des
+changements non appliqués et ouvre la fenêtre d'application ; le cours déplacé porte une pastille.
+En temps réel, le bandeau rappelle que les gestes partent au quotidien et à partir de quand ; chaque
+enregistrement est suivi d'un bilan (séances touchées, conflits), avec **Annuler** tant que la
+notification n'est pas partie.
+
+![Le visualiseur dans chaque mode](reflexion_annees_versions_edt_quotidien/t2-visualiseur.png)
+
+**La fenêtre « Appliquer au quotidien »** (§5.2) : une date pré-remplie, un aperçu en deux lignes,
+« Appliquer ». La liste des changements non appliqués, ouverte par « Voir », sert à décocher des
+cours.
+
+![Appliquer au quotidien](reflexion_annees_versions_edt_quotidien/t3-appliquer.png)
+
+**Un calcul automatique suit le mode, sans étape de plus** (décidé le 29 décembre 2026). En
+validation explicite, le calcul écrit dans le modèle et l'on applique ensuite, comme toute autre
+modification. En temps réel, il s'applique aussitôt, comme un glisser-déposer : la fin du calcul
+affiche un bilan (séances touchées, dont celles de l'horizon diffusé, conflits), pas une demande
+de confirmation. Les garde-fous sont ceux du mode : la date de prise en compte calculée au lundi
+suivant et le regroupement des notifications. Un calcul appliqué ne s'annule pas d'un clic : pour
+un essai risqué, on duplique la base avant (§3).
+
+**Les conflits à arbitrer** sont communs aux deux modes : une séance verrouillée n'est jamais
+écrasée, elle attend « Garder » ou « Appliquer le modèle ».
+
+![Conflits à arbitrer](reflexion_annees_versions_edt_quotidien/t4-conflits.png)
+
+**Uniquement avec les mécanismes génériques.** Ces écrans ne doivent pas donner lieu à des
+composants dédiés : chacun s'écrit avec ce qui existe déjà (architecture.md §5.F, §15.AK, §15.M,
+§33.E) :
+
+| Écran | Mécanisme générique |
+|---|---|
+| **Conflits à arbitrer** (figure 4) | Pas de table de conflits : une colonne de la séance (`model_conflict`), renseignée par l'application quand elle laisse une séance verrouillée de côté (ce que dit le modèle, en JSON), et un champ calculé « pourquoi elle est verrouillée ». La liste est une **liste générique** des séances (`ui.json`) filtrée par un domaine (« a un conflit avec le modèle ») ; « Garder » et « Appliquer le modèle » sont des **actions par ligne** (`listConfig.rowActions`, appel de méthode avec les droits habituels) ; les mêmes, sur une sélection, des actions groupées (`__actions__`, type `bulk_api`, paramètre `ids`) |
+| **Changements non appliqués** (figure 3, à droite) | Liste générique des cours filtrée par un domaine (« diffère de ses séances futures », champ calculé) ; la sélection et le menu « Actions » de la liste lancent l'application sur les cours cochés (`bulk_api`) |
+| **Fenêtre « Appliquer au quotidien »** (figure 3, à gauche) | Un **assistant générique** (`TransientModel`, `GenericWizard.vue` / `GenericForm.vue`) : la date en champ, l'aperçu en champs calculés, « Appliquer » en action |
+| **Bandeau du visualiseur** (figure 2) et compteur de conflits | Un compte par domaine sur l'API générique ; le bandeau reprend le composant de bandeau existant |
+| **Réglage du mode** (figure 1) | Une entrée de **Paramètres › Réglages** (`SystemSettingsForm`) |
+
+Un manque éventuel se comble dans le mécanisme générique (une option de plus), jamais par un écran à
+part.
+
+**Ce que coûte le temps réel**, en plus de la validation explicite :
+
+- **une mise à jour à chaque enregistrement** d'un cours : la différence porte sur un seul cours
+  (une trentaine de séances), donc rapide, mais elle passe par tous les chemins d'écriture des cours
+  (fiche, grille, glisser-déposer, outils de l'assistant IA, imports, écriture du résultat d'un
+  calcul, `write_back_course_placement_assignments`) ;
+- **des notifications regroupées** par délai, pour ne pas en envoyer une par déplacement ;
+- **« Annuler »** après coup, tant que les notifications ne sont pas parties ;
+- **un risque d'usage** : un glisser-déposer maladroit, ou un calcul lancé trop tôt, atteint tout
+  de suite les emplois du temps diffusés. La date de prise en compte calculée au lundi suivant le
+  limite.
+
+**Recommandation** : construire d'abord la validation explicite, seule ; elle sert aussi de socle au
+temps réel (même différence, mêmes conflits, mêmes notifications). Ajouter le temps réel ensuite,
+si des établissements le demandent.
