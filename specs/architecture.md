@@ -2528,7 +2528,11 @@ pour la réorganisation des colonnes). Chaque bucket regroupe les lignes dont la
 troncature pour un champ date+granularité) est identique — `null`/`undefined` forme toujours un
 bucket dédié, libellé **"Aucune valeur"**, dépliable comme n'importe quel autre. Les buckets frères
 sont triés par libellé résolu (pas par valeur brute — un id de clé étrangère n'a aucun sens de tri
-humain), le bucket "Aucune valeur" toujours en dernier. Chaque nœud porte :
+humain), le bucket "Aucune valeur" toujours en dernier. Le libellé d'une relation vient des
+options du champ ; tant qu'elles ne sont pas chargées (une grande ressource, comme les élèves d'une
+cité scolaire, met plusieurs secondes à arriver en entier), le groupe affiche « … » et la liste
+demande le nom de ses seules valeurs au serveur (`resolvedGroupLabels`, `services/displayNames.ts`,
+comme une cellule), jamais l'identifiant brut (`GenericList.groupLabels.test.ts`). Chaque nœud porte :
 - `directChildCount` : **exactement** le nombre d'éléments du niveau immédiatement inférieur (sous-
   groupes si ce n'est pas le dernier niveau de regroupement, lignes du bucket sinon) — pas un total
   récursif de lignes descendantes, affiché entre parenthèses à côté du libellé.

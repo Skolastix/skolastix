@@ -478,6 +478,7 @@ import { isoWeekOf, localDateOfTimestamp, mondayOfWeek } from '../utils/date';
 import { evaluateDomain, isFieldFilterableInDomain, type DomainNode } from '../utils/domain';
 import { rowDecorationClasses, sortByOrder } from '../utils/fieldExpressions';
 import { richTextToPlain } from '../utils/richText';
+import { fetchDisplayName } from '../services/displayNames';
 import { buildDomainContext, type ResolveResourceFields } from '../utils/domainContext';
 import * as api from '../services/api';
 import { getAppHost } from '../modules/registry';
@@ -2121,6 +2122,40 @@ function formatDateGroupLabel(truncated: string, granularity: DateGroupGranulari
 // valeur "brute" normalisée (tronquée pour un champ date+granularité, telle quelle sinon) à partir
 // de la valeur brute stockée sur la ligne — null/undefined devient toujours un bucket dédié
 // "Aucune valeur", dépliable comme n'importe quel autre (jamais exclu du regroupement).
+// Libellés de groupe d'une relation (many2one, many2many) dont les options ne sont pas encore
+// chargées : une grande ressource (les élèves d'une cité scolaire) met parfois plusieurs secondes à
+// arriver en entier, alors que la cellule affiche déjà son nom (services/displayNames.ts). Le
+// regroupement demande donc lui aussi le nom des seules valeurs présentes, sans attendre la liste
+// complète ; clé `ressource/id`. Réassigné, jamais muté (le computed groupTree en dépend).
+const resolvedGroupLabels = ref<Record<string, string>>({});
+
+function hasOptionFor(field: FormField | undefined, value: any): boolean {
+  return !!field?.options?.some(o => String(o.value) === String(value));
+}
+
+watch([isGrouped, internalGroupBy, filteredItems, () => props.fields], () => {
+  if (!isGrouped.value) return;
+  for (const level of internalGroupBy.value) {
+    const field = getFieldDef(level.key);
+    const resource = field?.resource;
+    if (!resource) continue;
+    const missing = new Set<string>();
+    for (const row of filteredItems.value) {
+      const raw = row[level.key];
+      for (const value of Array.isArray(raw) ? raw : [raw]) {
+        if (value === null || value === undefined || value === '') continue;
+        const key = `${resource}/${value}`;
+        if (!hasOptionFor(field, value) && !(key in resolvedGroupLabels.value)) missing.add(String(value));
+      }
+    }
+    for (const id of missing) {
+      fetchDisplayName(resource, id).then((label) => {
+        resolvedGroupLabels.value = { ...resolvedGroupLabels.value, [`${resource}/${id}`]: label };
+      });
+    }
+  }
+}, { immediate: true });
+
 function resolveGroupBucket(level: GroupByLevel, rawValue: any): { bucketKey: string; label: string; value: any } {
   if (rawValue === null || rawValue === undefined) {
     return { bucketKey: NULL_GROUP_BUCKET_KEY, label: $gettext('Aucune valeur'), value: null };
@@ -2131,6 +2166,12 @@ function resolveGroupBucket(level: GroupByLevel, rawValue: any): { bucketKey: st
     const day = field?.dateTime ? localDateOfTimestamp(String(rawValue)) : String(rawValue);
     const truncated = truncateDateForGrouping(day, level.granularity);
     return { bucketKey: truncated, label: formatDateGroupLabel(truncated, level.granularity), value: truncated };
+  }
+  if (field?.resource && !hasOptionFor(field, rawValue)) {
+    // Relation dont les options ne sont pas encore là : le nom demandé au serveur, « … » en attendant
+    // (jamais l'identifiant brut, qui ne dit rien à l'utilisateur).
+    const label = resolvedGroupLabels.value[`${field.resource}/${rawValue}`] ?? '…';
+    return { bucketKey: String(rawValue), label, value: rawValue };
   }
   const label = getDisplayValue({ [level.key]: rawValue }, level.key) || String(rawValue);
   return { bucketKey: String(rawValue), label, value: rawValue };
