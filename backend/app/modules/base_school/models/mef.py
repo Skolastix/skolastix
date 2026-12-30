@@ -1,7 +1,7 @@
 from datetime import date, datetime, time
 from typing import Optional, Any
 from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, false as sa_false
+from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, false as sa_false, true as sa_true
 from sqlalchemy.orm import relationship, Session
 from backend.app.core.models.base import Base, batch_value, exposed, related_field
 from backend.app.core.i18n import N_
@@ -31,6 +31,7 @@ class Mef(Base):
                     {"key": "subject_id", "label": N_("Matière")},
                     {"key": "discipline_id", "label": N_("Discipline"), "resource": "disciplines"},
                     {"key": "student_count", "label": N_("Effectif")},
+                    {"key": "generates_class_services", "label": N_("Service par classe")},
                     # Services de la ligne qui s'écartent du gabarit (retouches gardées par la
                     # recopie champ par champ, spec.md § 4bis).
                     {"key": "diverging_service_count", "label": N_("Services retouchés")},
@@ -69,6 +70,10 @@ class MefService(Base):
     discipline_id: Mapped[int] = mapped_column(Integer, ForeignKey("disciplines.id", ondelete="RESTRICT"), nullable=False, info={"label": N_("Discipline")})
 
     student_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": N_("Effectif attendu par division"), "min": 0, "max": 50})
+    # Ligne d'une spécialité enseignée en groupes (spec.md § 4bis, « Ligne sans service par
+    # classe ») : à False, aucun Service de classe n'est généré pour cette ligne — ni pour les
+    # classes déjà rattachées, ni pour une classe rattachée plus tard.
+    generates_class_services: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=sa_true(), info={"label": N_("Service par classe")})
 
     # is_excluded_from_sts : ajouté par le module timetable_french (exclusion de la remontée STS).
 
@@ -103,6 +108,8 @@ class MefService(Base):
             if subject:
                 vals["discipline_id"] = subject.discipline_id
         instance = super().create(db, vals)
+        if not instance.generates_class_services:
+            return instance
         from backend.app.modules.base_school.models.service import Service
         mef_divisions = db.query(MefDivision).filter(MefDivision.mef_id == instance.mef_id).all()
         for mef_division in mef_divisions:
@@ -120,10 +127,15 @@ class MefService(Base):
         unique : modifier un Service n'impacte jamais son MefService.
         """
         before = self._service_snapshot()
+        generated_class_services = self.generates_class_services
         instance = super().update(db, vals)
         changed = {name for name, value in before.items() if getattr(self, name) != value}
         if changed:
             self._propagate_to_services(db, before, changed)
+        if generated_class_services and not self.generates_class_services:
+            from backend.app.modules.base_school.models.service import Service
+            class_services = db.query(Service).filter(Service.mef_service_id == self.id, Service.mef_division_id.isnot(None)).all()
+            self._retire_class_services(db, class_services)
         return instance
 
     def _service_snapshot(self, **kwargs) -> dict:
@@ -154,6 +166,13 @@ class MefService(Base):
         Point d'extension : corrige le plan de recopie (`plan` : id du Service → valeurs à écrire)
         avant qu'il ne soit appliqué — timetable_preparation y applique la règle des alignements et
         recalcule l'effectif réduit.
+        """
+
+    def _retire_class_services(self, db, class_services: list, **kwargs) -> None:
+        """
+        Point d'extension, appelé quand la ligne passe à « pas de service par classe » : que faire
+        des services de classe déjà créés. Rien ici (le socle n'a pas d'heures) ;
+        timetable_preparation les met à 0 h (spec.md § 4bis).
         """
 
     @exposed(info={"label": N_("Services retouchés"), "readOnly": True})
@@ -202,7 +221,7 @@ class MefDivision(Base):
         """
         instance = super().create(db, vals)
         from backend.app.modules.base_school.models.service import Service
-        mef_services = db.query(MefService).filter(MefService.mef_id == instance.mef_id).all()
+        mef_services = db.query(MefService).filter(MefService.mef_id == instance.mef_id, MefService.generates_class_services.is_(True)).all()
         for mef_service in mef_services:
             Service.generate_from_mef_service(db, mef_service, instance)
         return instance

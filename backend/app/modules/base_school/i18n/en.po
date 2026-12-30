@@ -2446,3 +2446,6 @@ msgstr "Edited services"
 
 msgid "Réinitialiser depuis le MEF"
 msgstr "Reset from MEF"
+
+msgid "Service par classe"
+msgstr "One service per class"

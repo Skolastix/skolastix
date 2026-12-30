@@ -65,6 +65,14 @@ class MefServicePlanning(ModelExtension):
         snapshot["reduced_group_student_count"] = self.reduced_group_student_count
         return snapshot
 
+    def _retire_class_services(self, db, class_services: list, **kwargs) -> None:
+        # Mis à 0 h (spec.md § 4bis, « Ligne sans service par classe ») : gardés, grisés, comptés
+        # nulle part — l'équivalent de la désactivation d'EDT, réversible par « Réinitialiser
+        # depuis le MEF ».
+        super()._retire_class_services(db, class_services, **kwargs)
+        for service in class_services:
+            service.update(db, {field: 0 for field in self._ALIGNMENT_BOUND_FIELDS})
+
     def _adjust_propagation(self, db, services: list, before: dict, changed: set, plan: dict, **kwargs) -> None:
         super()._adjust_propagation(db, services, before, changed, plan, **kwargs)
         from backend.app.modules.base_school.models.service import Service

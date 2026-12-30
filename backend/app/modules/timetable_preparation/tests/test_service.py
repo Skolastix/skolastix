@@ -437,6 +437,30 @@ class TestFieldByFieldPropagation:
         assert service.is_synced_with_mef_service is True
         assert mef_service.diverging_service_count == 0
 
+    def test_line_without_class_services_generates_none(self, db_session):
+        school, discipline, _, mef, _, _, _, _ = _base_fixtures(db_session)
+        from backend.app.modules.base_school.models.mef import MefService
+        line = MefService.create(db_session, {"mef_id": mef.id, "subject_id": _extra_subject(db_session, discipline).id, "generates_class_services": False})
+        assert self._services(db_session, line) == []
+        # Une classe rattachée plus tard n'en reçoit pas non plus.
+        self._second_division(db_session, school, mef)
+        assert self._services(db_session, line) == []
+
+    def test_switching_a_line_off_sets_its_class_services_to_zero(self, db_session):
+        school, _, _, mef, _, _, mef_service, _ = _base_fixtures(db_session)
+        self._second_division(db_session, school, mef)
+        mef_service.update(db_session, {"weekly_duration_full_class_minutes": 240})
+
+        mef_service.update(db_session, {"generates_class_services": False})
+
+        services = self._services(db_session, mef_service)
+        assert len(services) == 2
+        assert all(s.total_weekly_duration_minutes == 0 for s in services)
+        assert all(not s.repartitions for s in services)
+        # Réversible : « Réinitialiser depuis le MEF » rend les heures du gabarit.
+        Service.revert_to_mef_bulk(db_session, [services[0].id])
+        assert services[0].weekly_duration_full_class_minutes == 240
+
     def test_revert_to_mef_is_offered_on_services(self):
         ids = [action["id"] for action in Service.__actions__]
         assert ids[0] == "revert_to_mef_bulk" and "align_bulk" in ids
