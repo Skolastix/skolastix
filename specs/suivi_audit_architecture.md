@@ -1532,3 +1532,122 @@ préalable par `ensure_database_ready`, avec sauvegarde) :
     l'évaluateur du navigateur a besoin d'un contexte pour eux (`DomainContext`) ; ils sont couverts
     côté serveur par `test_generic_search.py` ;
   - suite complète du back non lancée (consigne : le coordinateur la lance une fois par vague).
+
+### 19. SEP-5 temps 2 (côté front) : toutes les listes d'une ressource servies par le serveur, `read_group` pour les tableaux de bord et le tableau croisé — vague 2 — fait
+
+- **Une interface de source de données, deux implémentations** (`composables/listData.ts`,
+  `useServerListData.ts`, `useMemoryListData.ts`, nouveaux ; architecture.md § 15.AT). `GenericList`
+  décrit son état (domaine, tri ou `defaultOrder`, page, regroupement, arbre, sous-totaux, nœuds
+  dépliés) et lit les mêmes sorties (page, total, groupes, arbre, `allIds`, `loadMore`) ; elle porte les
+  deux sources (`pickListData`), seule la source active travaille. **Serveur** (prop `source`) : toute
+  liste d'une ressource, petites tables comprises, sans seuil — page (`?domain=&order=&skip=&limit=&fields=`,
+  « Tout » par pages de 1 000), groupes et sous-totaux par `read_group`, sous-groupes et lignes d'un
+  groupe au dépliage (80 lignes, « Voir plus »), vue arbre (racines de la page dont le parent est vide ou
+  hors filtre, enfants au dépliage, `read_group` sur le parent pour savoir qui a des enfants), date-heure
+  filtrée par jour envoyée en bornes UTC du jour local. **Mémoire** (prop `items`) : liste intégrée d'un
+  formulaire, lignes d'un assistant, ressource virtuelle (TRMD, qualité, audit STS — pas de route
+  `read_group`, `ResourceSchema.isSearchable`). Le choix attend le schéma (`useSchemaReady`, état
+  `pending` de la liste principale) : sans lui, une ressource réelle aurait été prise pour une virtuelle
+  et lue entière (constaté pendant les mesures, corrigé).
+- **Cache** : clés `['genericList', r, {…}]` (page, `readGroup`, `tree`, `total`, `count`), toutes sous le
+  préfixe de la ressource (l'invalidation existante couvre tout) ; page affichée gardée pendant le
+  chargement (`keepPreviousData`, même ressource), page suivante préchargée, `staleTime` de 30 s ; pas de
+  `signal` sur les pages (une liste démontée puis remontée au chargement réutilise la requête au lieu d'en
+  relancer une — doublon constaté puis supprimé) ; première requête après la lecture des filtres
+  enregistrés appliqués d'office (`filtersReady`). Relectures en double après une écriture supprimées
+  (`refreshActiveGenericPanelIfMatches`, suppression, création, duplication s'en remettent à
+  `resource:mutated`) : une suppression relit la page une fois (trois avant ce correctif).
+- **Sélection sur le domaine** : « Sélectionner les N lignes correspondantes » (et Ctrl+A sur la liste
+  active) lit les identifiants du filtre (`fields=id`) ; suppression et duplication reçoivent les lignes
+  non chargées comme `{id}`, la modification groupée relit jusqu'à 200 fiches (au-delà : pas de valeur
+  commune affichée), export et impression reçoivent les identifiants (sans sélection : tout le filtre),
+  copie Ctrl+C relue par identifiants ; sélection vérifiée au serveur après une écriture (au lieu d'être
+  purgée à chaque page). Ligne modifiée : patch des pages en cache (`services/listCache.ts`), puis la page
+  relue peut la faire sortir — comportement d'Odoo, documenté (§ 15.AT, FR-025).
+- **Capacités et filtres** : colonne non triable au serveur (sans champ, champ calculé sans SQL) plus
+  présentée comme triable ; sous-totaux seulement pour un champ publié agrégeable (`aggregator`, ajouté
+  aux champs par `App.vue`) ; pas de trimestre au regroupement (prop `granularities` du sélecteur) ;
+  « correspond à » proposé seulement pour une liste servie par le serveur ; filtres enregistrés envoyés tels
+  quels ; facettes en OU ramenées chacune à une expression (`normalizeDomain` — corrige `[A, B] | C`
+  évalué `(A | B) & C`) ; **filtre refusé (400)** : « Ce filtre ne peut pas être appliqué : <message> » et
+  « Retirer les filtres » à la place des lignes (`ApiRequestError`).
+- **Listes de l'application** : liste principale (`masterListSource`, lignes de la page remontées par
+  `rows-change` dans `genericItems`, brouillons `mainDraftRows`, `updateMainRow`, relecture par
+  identifiant par paquets de 200), liste détail (`detailListSource`, domaine des valeurs du maître),
+  `GenericListModal` (cellule de pivot, enfants, « Rechercher plus… » avec recherche par nom après
+  300 ms de pause). Inchangées (mémoire) : `OwnedRelationField`, `ListPreviewField`, brouillons de la
+  fenêtre. La grille n'est pas touchée.
+- **Tableaux de bord, menu guidé, tableau croisé** : une étape ou un point à traiter ne lit qu'un nombre
+  de lignes (`utils/tiles.ts::tileCountRequests`, `stepState`/`stepDetail` sur `countOf`), demandé au
+  serveur (`services/tileData.ts::countQueryOptions`, `?domain=&fields=id&limit=1`) ; repli sur les seules
+  colonnes du domaine (champ calculé non filtrable, ou 400), ressource virtuelle lue entière ; anneau et
+  statistiques (ressources virtuelles) inchangés. `useMenuGuidance` : mêmes comptages par `useQueries`.
+  `GenericPivot` : pivot informatif entièrement par `read_group` (croisements et lignes, `lazy: false`),
+  pivot avec sélection ou couleurs par les seules colonnes utiles (`?fields=`), noms par `relation_names` —
+  plus aucune ressource liée chargée entière.
+- **`utils/domain.ts` réduit** aux conditions sur un enregistrement en mémoire (formulaire, source mémoire,
+  repli des tuiles) : `DomainContext` ne garde que `isDateTime`, `any` n'est plus évalué dans le navigateur,
+  `utils/domainContext.ts` et l'injection `loadResourceRecords` supprimés ; types de l'éditeur
+  (`ResolveResourceFields`) rangés dans `domain.ts`. Retirés de `GenericList` : `filteredItems`, le
+  regroupement, l'arbre et les sous-totaux en mémoire (déplacés dans la source mémoire), la lecture des
+  ressources liées d'un `any`.
+- **Mesures** (copie de la base de démo dans le dossier temporaire de la session, uvicorn sur la copie
+  avec le bundle construit — avant : front du commit `6375bd4` extrait par `git archive`, après : l'arbre
+  de travail —, administrateur local ajouté à la copie, Chromium du système sans tête, chaque écran dans un
+  contexte neuf, octets décodés ; un seul serveur à la fois, arrêté ensuite ; scripts non versionnés) :
+
+  | Écran | Avant | Après |
+  |---|---|---|
+  | Cours › Liste : requêtes d'API / octets | 45 / 6,38 Mo | 47 / 5,67 Mo |
+  | dont API générique | 24 / 2,24 Mo | 26 / 1,53 Mo |
+  | dont la liste des cours | 2 pages, 757 Ko | 1 page (30 racines), 27 Ko |
+  | premières lignes / réseau calme | 4,0 s / 6,7 s | 2,5 s / 6,4 s |
+  | Élèves : requêtes d'API / octets | 47 / 11,62 Mo | 53 / 5,67 Mo |
+  | dont API générique | 29 / 7,48 Mo | 35 / 1,52 Mo |
+  | dont la liste des élèves | 2 pages, 175 Ko | page et suivante, 10 Ko |
+  | dont le menu guidé | cours, élèves, services… entiers, ≈ 6 Mo | 13 comptages (0,6 Ko), 2 replis (2 × 5 Ko) |
+  | premières lignes / réseau calme | 1,6 s / 5,7 s | 1,05 s / 4,5 s |
+  | Tableau de bord : requêtes d'API / octets | 48 / 11,94 Mo | 60 / 6,33 Mo |
+  | dont API générique | 32 / 7,80 Mo | 44 / 2,19 Mo |
+  | chiffres du tableau de bord | — | identiques (texte du panneau comparé avant / après) |
+
+  Parcours vérifiés dans ce navigateur, sans erreur de console : Cours › Liste (arbre, liste plate, tri,
+  page suivante, regroupement par matière et dépliage, sélection des 827 lignes et menu « Actions »),
+  filtre enregistré rendu invalide (inséré dans la copie : message, puis retrait), Élèves, Salles (arbre),
+  Services par classe (détail filtré par le maître), MEF (deux niveaux de regroupement), TRMD (mémoire),
+  Enseignants (fiche ouverte depuis une ligne, y compris page 2), Civilités (ajout en saisie directe,
+  suppression), tableau de bord, trois des quatre tableaux croisés (le quatrième, « Répartitions par
+  discipline / division », suit le même chemin que le troisième).
+- **Tests** : nouveaux `composables/listData.test.ts` (7), `components/GenericList.server.test.ts` (8),
+  `services/tileData.test.ts` (5), `components/GenericPivot.readGroup.test.ts` (2) ; complétés
+  `GenericListModal.selection.test.ts` (source serveur, recherche après une pause), `utils/tiles.test.ts`
+  (comptages), `utils/domain.test.ts` (évaluateur réduit), `GenericList.columnFilter.test.ts` (« correspond
+  à » absent d'une liste en mémoire). **Vitest : 928 réussis, 153 fichiers ; typecheck OK.** Bout en bout du
+  bundle (`SKOLASTIX_E2E_BUNDLE=1 SKOLASTIX_E2E_DIST=<bundle neuf> … test_spa_bundle_e2e.py`) : **1 réussi**.
+  Back non touché : pytest non relancé. Catalogue anglais : 7 textes. Cliquet : ruff 1 131, mypy 203
+  (inchangés), ESLint 1 393 → 1 369 (référence resserrée), knip 0.
+- **Documentation** : `architecture.md` § 15.AT (nouveau) ; renvois et corrections : § 5.I (le front
+  utilise la recherche, bornes du jour local), § 15.AO (`any` au serveur seulement), ordre côté interface,
+  § 15.R (regroupement en mémoire seulement, effectif en lignes), mailles du sélecteur, liste détail,
+  § 28.Q (tuiles et menu guidé par comptages) ; `spec.md` FR-025 (comportement visible).
+- **Écarts et restes** :
+  - **groupes dépliés d'office** (`autoExpandLevel`, ex. Cours › Liste regroupée : 2 niveaux) : une
+    requête par groupe déplié (30 groupes de matières = 30 requêtes de 80 lignes au plus), là où Odoo 17 lit
+    les lignes des groupes ouverts avec les groupes ; un `read_group` qui renverrait les premières lignes de
+    chaque groupe ouvert le réglerait (côté serveur) ;
+  - **champs calculés sans SQL** : leurs colonnes ne se trient plus, n'ont plus de sous-total ; un point à
+    traiter qui porte dessus (heures des enseignants, salles à attribuer, élèves d'une classe, « conforme »
+    d'un service de demi-pension, cours d'accompagnement) est compté dans le navigateur sur ses colonnes
+    (≈ 200 Ko au tableau de bord) — une expression SQL ou une valeur stockée (inventaire § 5.I) les ferait
+    compter au serveur ;
+  - une fiche groupée de plus de 200 lignes n'affiche pas de valeur commune ; la condition d'une action
+    groupée n'est évaluée que sur les lignes chargées ;
+  - le regroupement d'une date-heure se fait par période UTC au serveur ; pas de trimestre ;
+  - l'arbre lit au plus 1 000 enfants par nœud et repère au plus 1 000 parents ;
+  - **reste lourd hors listes** (déjà noté à l'entrée 17) : schéma 2,9 Mo à froid, problème du calcul
+    1,1 Mo, données de la grille chargées au démarrage quel que soit l'écran (≈ 1,4 Mo) ;
+  - le menu guidé lit deux fois la même colonne de repli (`divisions?fields=id,student_ids`, 5 Ko) : non
+    expliqué, sans effet sur les chiffres ;
+  - ressources virtuelles toujours lues entières (TRMD, qualité, audit STS, lignes de demi-pension :
+    ≈ 400 Ko au tableau de bord), décision de l'entrée 18 confirmée : une autre source de données ;
+  - suite complète du back non lancée (back non touché, consigne).

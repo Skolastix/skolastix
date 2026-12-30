@@ -581,8 +581,8 @@ démo) : la projection l'évite dans une liste qui ne l'affiche pas. Budgets : �
 
 Audit d'architecture du 2026-12-29, [SEP-5](audit_architecture.md#sep-5) temps 2, **côté serveur**.
 Le serveur sait désormais filtrer, trier, paginer et regrouper toute ressource lui-même, avec le
-langage de domaines des droits ; l'étape suivante fait passer `GenericList` en mode serveur unique
-(le navigateur ne filtre, ne trie ni ne regroupe plus en TypeScript). Le code : `core/api/search.py`
+langage de domaines des droits ; depuis le temps 2 côté front (§ 15.AT), toute liste d'une ressource
+passe par lui (le navigateur ne filtre, ne trie ni ne regroupe plus en TypeScript). Le code : `core/api/search.py`
 (capacités publiées, garde des domaines), `core/api/read_group.py`, `access_control.py`
 (`compile_search_domain`), `models/base.py` (`field_sql_expression`, ordre).
 
@@ -615,9 +615,9 @@ l'évaluateur du navigateur (`domain.parity.test.ts`). Ajouts au langage, côté
 - un domaine mal formé (JSON invalide, terme incomplet, opérateur inconnu, `any` sans liste, date
   illisible) est refusé en 400, jamais en erreur interne.
 
-Une **date-heure** (`create_date`…) se compare sur sa valeur stockée, en UTC : la liste du navigateur
-compare le **jour local** (§ 15.AO) ; en mode serveur, le navigateur enverra les bornes du jour
-(`>=` et `<`) plutôt qu'une égalité. Une **ressource virtuelle** (`TransientModel`, ex. la TRMD)
+Une **date-heure** (`create_date`…) se compare sur sa valeur stockée, en UTC : le navigateur envoie
+les bornes du **jour local** (`>=` et `<`, `listData.ts::serverDomainOf`, § 15.AT) plutôt qu'une
+égalité, comme l'évaluateur en mémoire compare le jour local (§ 15.AO). Une **ressource virtuelle** (`TransientModel`, ex. la TRMD)
 calcule ses lignes en Python : `domain` et `order` y sont refusés (400).
 
 **2. Ordre.** `order=` accepte les champs **publiés triables** : une colonne, ou un champ calculé qui a
@@ -3075,7 +3075,8 @@ Bénéfice concret : `invalidateFkCache('teachers')` (qui invalide déjà `query
 
 **Piège rencontré en généralisant aux 7 autres caches "globaux" (`schoolsList`, `periodTypesList`, `periodsList`, `groupsList`, `classPartsList`, `materialsList`, `subjectsList`) — fait, via le même `bindGenericListQuery()`.** Appeler explicitement un refresh de ces 7 au montage (`reloadAllData()`, comme avant ce second passage) entrait en course avec DEUX autres déclencheurs simultanés visant la même clé de cache : le fetch automatique de `useQuery` lui-même (sans `enabled: false`, il fetch dès sa création) et `loadFkOptionsForModel()` (`watch` `immediate` sur `activeAdminModel`). TanStack Query annule tout fetch déjà en vol dès qu'un second est déclenché pour la même clé, peu importe le mécanisme (`refetch()` ou même `invalidateQueries()`) — observé en conditions réelles sous forme de `CancelledError` répétées au montage (bénignes, rattrapées par le `try/catch` de `refreshFkOptionsForResource`, mais bruyantes et révélatrices d'un vrai problème de conception). Correctif retenu, pas une rustine : supprimer purement et simplement l'appel explicite de `reloadAllData()` pour ces 7 — le fetch automatique de `useQuery` suffit au chargement initial, et une mutation externe reste rafraîchie via `resource:mutated` → `invalidateFkCache` (même clé exacte). Bénéfice additionnel identifié en creusant : un solve (déclencheur de `write-token:stale`, l'autre appelant de `reloadAllData()`) ne touche de toute façon jamais ces 7 ressources — les rafraîchir à cette occasion était un travail inutile depuis le début, pas seulement une source de bug.
 
-`detailListItems` (panneau détail) reste, lui, sur son fetch impératif `api.fetchAllGenericItems()` classique — non converti en `useQuery()` réactif (son filtrage dépend de `genericItems`/`selectedParentIds`, une dérivation plus complexe qu'une simple clé de ressource ; resterait un candidat pour une prochaine itération si besoin).
+*(Depuis le 2026-12-30, § 15.AT : la liste détail d'une ressource est servie par le serveur, avec le
+domaine des valeurs du maître.)* `detailListItems` (panneau détail) restait, lui, sur son fetch impératif `api.fetchAllGenericItems()` classique — non converti en `useQuery()` réactif (son filtrage dépend de `genericItems`/`selectedParentIds`, une dérivation plus complexe qu'une simple clé de ressource ; resterait un candidat pour une prochaine itération si besoin).
 
 **Chargement paresseux des 7 caches globaux, réellement au moment où la grille EDT en a besoin plutôt qu'à l'ouverture de l'app.** Les 7 (`schoolsList`, `periodTypesList`, `periodsList`, `groupsList`, `classPartsList`, `materialsList`, `subjectsList`) se chargeaient jusque-là inconditionnellement au montage, alors que 6 d'entre eux ne servent qu'à la grille EDT et aux panneaux admin qui la préparent — pas à l'écran d'accueil ni aux autres panneaux admin (Enseignants, Établissements, etc.), et rien ne garantit que la grille EDT restera la page d'accueil. `bindGenericListQuery()` accepte désormais un paramètre `enabled` optionnel : 6 des 7 appels passent `enabled: timetableTabActive` (`computed(() => activeTab.value === 'timetable')`) ; `schoolsList` reste inconditionnel — consommé aussi par `PreferenceGrid`/`PeriodTransitionManager`, deux panneaux de l'onglet admin, pas seulement de la grille EDT.
 
@@ -3374,8 +3375,11 @@ jusqu'au 2ᵉ niveau au chargement (`autoExpandLevel: 2`).
   regroupement (voir plus bas).
 
 **Regroupe sur l'intégralité du jeu de données, pas seulement la page affichée** — contrairement à
-la ligne de total de pied de page (section W, scopée à `displayedItems`). Ceci ne nécessite AUCUN
-changement backend : `props.items` reçu par `GenericList.vue` contient déjà l'intégralité de la
+la ligne de total de pied de page (section W, scopée à `displayedItems`). *Depuis le 2026-12-30
+(§ 15.AT), une liste d'une ressource demande ses groupes au serveur (`read_group`), et les lignes d'un
+groupe quand on le déplie ; ce qui suit ne vaut plus que pour une liste en mémoire
+(`useMemoryListData.ts`), dont l'effectif d'un groupe compte désormais ses lignes, comme Odoo.* Ceci ne
+nécessitait AUCUN changement backend : `props.items` reçu par `GenericList.vue` contient déjà l'intégralité de la
 ressource en mémoire (`App.vue` charge via `api.fetchAllGenericItems`, qui boucle des pages de 500
 côté serveur jusqu'à épuisement et concatène tout) — le regroupement est un calcul 100% client, sur
 `filteredItems` (donc après les filtres texte et le tri mono-colonne existants, jamais un
@@ -3486,7 +3490,8 @@ compris ceux dont la colonne n'est pas affichée (candidats = `props.fields` en 
 `visibleColumns`). Un champ date fait exception, comme chez Odoo : il revient à autant de niveaux
 que l'utilisateur le souhaite, chacun avec sa maille (année > mois > jour, année > semaine…), dans
 l'ordre choisi — `?groupBy=create_date:year,create_date:week`. Ses mailles s'affichent dans l'ordre
-d'Odoo (année, trimestre, mois, semaine, jour) ; celles déjà prises par un autre niveau du même
+d'Odoo (année, trimestre, mois, semaine, jour — sans le trimestre pour une liste servie par le
+serveur, que `read_group` ne sait pas faire, prop `granularities`, § 15.AT) ; celles déjà prises par un autre niveau du même
 champ sont désactivées, un nouveau niveau reçoit le mois s'il est libre, sinon la première maille
 libre, et le champ n'est plus proposé une fois ses cinq mailles prises
 (`GenericListGroupByPicker.test.ts`). Émet vers `internalGroupBy`, jamais vers `props.listConfig`. Positionné dans la
@@ -4206,19 +4211,17 @@ filtrable avec six opérateurs, au sens d'Odoo :
 
 L'entonnoir d'une liste multiple propose « contient le texte » : on tape un bout de nom puis Entrée.
 
-*Dans le navigateur* (`evaluateDomain`, `utils/domain.ts`), la liste ne porte que des numéros
-(`teacher_ids: [12, 15]`). Le nom d'usage, pour « contient le texte », est celui que la ligne porte
-(`relation_names`, § 18.D). L'enregistrement complet, pour un `any`, vient des options du champ quand
-l'appelant en fournit, sinon des enregistrements de la ressource liée, **lus à la demande, une fois,
-seulement quand un filtre « correspond à » est appliqué** (injection `loadResourceRecords`
-d'`App.vue`, `GenericList.vue::anyResourcesOf` ; plus de ressource liée préchargée depuis le
-2026-12-30, § 15.AS) : `GenericList` en fait un `DomainContext` (`relation(champ)` → enregistrements
-liés par numéro, et le contexte de leur propre ressource, pour un `any` imbriqué).
+*Dans le navigateur* (`evaluateDomain`, `utils/domain.ts`), pour une liste en mémoire seulement
+(§ 15.AT), la ligne ne porte que des numéros (`teacher_ids: [12, 15]`). Le nom d'usage, pour
+« contient le texte », est celui que la ligne porte (`relation_names`, § 18.D). **`any` n'est évalué
+que par le serveur** (depuis le 2026-12-30, § 15.AT) : l'opérateur n'est proposé que pour une liste
+servie par le serveur, qui l'envoie tel quel ; plus de ressource liée lue entière pour l'évaluer
+(`loadResourceRecords`, `DomainContext.relation` et `utils/domainContext.ts` sont supprimés).
 Le sous-filtre d'`any` est un domaine complet sur la ressource liée : dans l'arbre de l'éditeur, la
 valeur de la condition est un groupe ET/OU, converti en notation préfixée imbriquée
 (`["teacher_ids", "any", [["first_name", "ilike", "Jean"]]]`). Ses champs sont ceux de la ressource
 liée, fournis par `App.vue::getFormFieldsConfig` (injection `resolveResourceFields`) ; sans ce
-fournisseur (liste montée ailleurs), l'opérateur n'est pas proposé.
+fournisseur (liste montée ailleurs), ou pour une liste en mémoire, l'opérateur n'est pas proposé.
 
 *Sur le serveur* (`access_control.compile_domain`, qui valide un filtre enregistré et compile les
 domaines de droits), mêmes sens :
@@ -4332,11 +4335,10 @@ colonne du modèle (extensions de module comprises) ; un champ dérivé ou un ch
 `browse()` garde l'ordre des ids désignés (§ 18.I), et une ressource virtuelle (`TransientModel`)
 calcule ses lignes elle-même : `?order=` y répond 400.
 
-**Côté interface** : les listes chargent toutes leurs lignes (`fetchAllGenericItems`) et
-affichent celles-ci dans l'ordre reçu, donc dans l'ordre du modèle, accents compris, sans rien
-recevoir de plus ; un `defaultOrder` de vue ou un clic sur une colonne les retrie dans le
-navigateur (`localeCompare`). Aucun écran n'envoie donc `?order=` aujourd'hui : il sert aux
-lectures partielles (API, `fetchGenericList(…, { order })`, qui le transmet comme tout paramètre).
+**Côté interface** : depuis le 2026-12-30 (§ 15.AT), une liste servie par le serveur envoie
+`?order=` — la colonne triée, sinon le `defaultOrder` de la vue —, et reçoit ses lignes dans cet
+ordre, accents compris ; seule une liste en mémoire (liste intégrée, assistant, ressource virtuelle)
+trie encore dans le navigateur (`localeCompare`).
 
 Modèles ordonnés : `RefCountry` (`"name"` : un pays créé avant la liste ISO, par un import SIECLE,
 garde un petit id mais pas la tête de liste), `HalfBoardService`
@@ -4673,6 +4675,195 @@ nom lu par identifiant ; many2many : exclusion au serveur, couleur), `widgets/re
 (« correspond à » : ressource liée lue une fois, au filtre appliqué), `Many2ManyOrderedList.test.ts`,
 `Many2ManyCheckboxes.test.ts`, `OwnedRelationField.test.ts`, `GenericListModal.selection.test.ts`,
 `timetable.targeted.test.ts` (projection `grid`).
+
+
+### AT. Toutes les listes d'une ressource servies par le serveur (audit SEP-5 temps 2, côté front, 2026-12-30)
+
+**Le problème** ([SEP-5](audit_architecture.md#sep-5)). `GenericList` recevait **toute** la ressource
+(`fetchAllGenericItems`, pages de 500) puis filtrait, triait, regroupait, totalisait et paginait dans le
+navigateur, avec un portage TypeScript du langage de domaines : une charge proportionnelle à la taille
+de la base, et deux sémantiques du même langage. Le tableau de bord, le menu guidé et le tableau croisé
+téléchargeaient de même des ressources entières pour les compter (≈ 7,6 Mo sur une copie de la démo).
+Le serveur sait désormais tout cela (§ 5.I) : `?domain=`, `order=`, `skip/limit`, `fields=`,
+`read_group`.
+
+**1. Une interface de source de données, deux implémentations** (`composables/listData.ts`). La liste
+décrit son état — domaine, tri (ou `defaultOrder`), page, lignes par page (`null` : « Tout »),
+regroupement, arbre, colonnes à sous-totaliser, groupes et nœuds dépliés (`ListDataState`, des
+*getters* réactifs) — et lit les mêmes sorties (`ListData`) : lignes de la page, total, groupes de
+premier niveau (`ListGroupNode` : libellé, effectif en **lignes** comme Odoo, sous-totaux, puis
+`children` ou `rows` une fois chargés), lignes de l'arbre et ses métadonnées, `loading`, `fetching`,
+`error`, `allIds()` (toutes les lignes du filtre) et `loadMore(groupe)`.
+- **Serveur** (`useServerListData.ts`) : **toute liste d'une ressource que le serveur sait chercher,
+  petites tables comprises**, sans seuil. `GenericList` la reçoit par sa prop `source`
+  (`ServerListSource` : ressource, filtres d'égalité et `ids` de l'écran — `listConfig.filters`, popin
+  d'une cellule de pivot —, domaine imposé — liste détail, mode sélection —, projection `fields`).
+- **Mémoire** (`useMemoryListData.ts`) : des lignes déjà dans le navigateur, passées par `items` — liste
+  intégrée d'un formulaire en cours de saisie (`OwnedRelationField`, ses lignes ne sont pas en base),
+  lignes d'un assistant (`ListPreviewField`), ressource **virtuelle** que le serveur ne sait pas
+  chercher (TRMD, lignes de qualité, lignes de l'audit STS… : `TransientModel`, sans route
+  `read_group`). Petits volumes par nature : filtre (conditions simples, § 2 ci-dessous), tri,
+  regroupement, pagination, dans le navigateur. Ce n'est pas un second mode de la même liste : une
+  autre source.
+- **Qui décide** : le schéma. `ResourceSchema.isSearchable(r)` (`services/resourceSchema.ts`) est vrai
+  quand la route `GET /api/generic/{r}/read_group` est publiée — elle ne l'est que pour un modèle réel.
+  Un composant qui choisit au montage attend le schéma (`useSchemaReady()`), sans quoi il prendrait une
+  ressource réelle pour une virtuelle et la téléchargerait entière ; la liste principale d'`App.vue`
+  reste sous l'indicateur de chargement tant que le schéma manque (`masterListMode` : `pending`,
+  `server`, `memory`). `GenericList` porte les deux sources (`pickListData`) : la même instance passe
+  d'une ressource virtuelle à une réelle ; la source inactive ne fait aucune requête.
+- **La grille horaire n'est pas une `GenericList`** : elle garde ses données (projection `grid`,
+  § 15.AS point 6).
+
+**2. Ce que fait la source serveur.**
+- **Page** : `searchGenericList(r, {domain, order, offset, limit, fields, filters})`
+  (`services/api.ts`) ; « Tout » (`enableFrontEndPagination: false` compris) lit toutes les pages
+  (`searchAllGenericList`, pages de 1 000), rendues par le fenêtrage virtuel (§ 15.C). L'ordre est
+  celui de la colonne triée (`name desc`), sinon `listConfig.defaultOrder` (`orderString`) ; un lien se
+  trie sur le nom de l'enregistrement lié, une énumération sur sa valeur (comme Odoo), les vides en
+  dernier.
+- **Regroupement** : `read_group(groupby=[premier niveau], fields=["col:sum"|"col:avg"…], offset,
+  limit)` — les groupes de premier niveau sont paginés comme avant. Un groupe déplié charge ses
+  sous-groupes (`read_group` sur son `__domain`, niveau suivant) ou ses lignes (`?domain=__domain`,
+  **80 lignes**, puis « Voir plus (N autres lignes) », comme Odoo). Libellés : `[id, nom]` d'un lien,
+  période d'une date (`formatDateGroupLabel`, le serveur renvoie le premier jour : semaine ISO « W53
+  2026 », « Mars 2026 »), libellé d'option, « Aucune valeur ». Granularités : jour, semaine, mois, année
+  — pas de **trimestre** au serveur, le sélecteur ne le propose plus pour ces listes
+  (`GenericListGroupByPicker`, prop `granularities`). **Sous-totaux** : calculés par la base, seulement
+  pour une colonne dont le champ est publié agrégeable (`aggregator` du schéma, recopié dans les champs
+  par `App.vue::getFormFieldsConfig`) — un champ calculé sans expression SQL n'a plus de sous-total ; la
+  ligne de total du pied de tableau reste la somme des lignes affichées (§ 15.W). Le total de lignes
+  d'une liste groupée ou en arbre est un comptage à part (une ligne d'un lien multiple appartient à
+  plusieurs groupes).
+- **Vue arbre** (`listConfig.treeBy`) : les racines de la page — sans parent, **ou dont le parent ne
+  vérifie pas le filtre** (`[parent, '=', false] | !(parent any <filtre>)`, même règle que la mémoire :
+  une ligne ne disparaît jamais parce que son parent est filtré) ; un `read_group` sur le champ parent
+  dit quelles lignes ont des enfants ; les enfants d'un nœud se lisent quand on le déplie (1 000 au
+  plus).
+- **Date-heure filtrée par jour** (`create_date = 28/12`) : envoyée comme l'intervalle de ce jour en
+  heure locale, exprimé en UTC (`serverDomainOf`), le serveur comparant des horodatages UTC (§ 5.I).
+  Le regroupement d'une date-heure par période reste celui du serveur, en UTC.
+- **Brouillons** : une ligne ajoutée en saisie directe et pas encore enregistrée (id « new_… ») est
+  passée par `draftRows` et affichée en tête de la page, hors domaine et hors ordre. Enregistrée, elle
+  quitte les brouillons et revient avec la page rechargée, à sa place.
+- **Une ligne modifiée peut sortir de la page** (comportement d'Odoo, documenté comme tel) : la
+  réponse du serveur à une saisie remplace aussitôt la ligne dans les pages en cache
+  (`services/listCache.ts::patchCachedRows`) ; l'invalidation qui suit (`resource:mutated`) relit la
+  page, et une ligne qui ne vérifie plus le filtre, ou que le nouveau tri place ailleurs, en disparaît.
+  La fiche ouverte, elle, reste sur l'enregistrement.
+
+**3. Cache** (TanStack Query, § 15.T). Clés `['genericList', r, {filters, domain, order, offset,
+limit, fields}]` (page), `{readGroup: …}` (groupes), `{tree: …}` (racines), `{total: domaine}`
+(nombre de lignes d'une liste groupée), `{count: domaine}` (tuiles, ci-dessous) : **toutes sous le
+préfixe de la ressource**, si bien que l'invalidation par préfixe déjà en place
+(`invalidateResourceCache`, après toute écriture) marque tout périmé et ne recharge que ce qui est
+affiché. La page affichée **reste à l'écran pendant le chargement** de la suivante (`placeholderData`
+= `keepPreviousData`, pour la même ressource seulement, le tableau à demi transparent) ; la **page
+suivante est préchargée** (`prefetchQuery`). Une page reste fraîche 30 secondes (`staleTime`) : une
+liste remontée ou la page préchargée ne sont pas relues ; une écriture invalide de toute façon. Les
+requêtes de page ne transmettent pas de `signal` : une liste démontée puis remontée aussitôt (au
+chargement d'un écran) réutilise la requête en cours au lieu de l'abandonner et d'en relancer une. La
+première requête attend que les filtres enregistrés de la ressource soient lus et, s'ils s'appliquent
+d'office, appliqués (`filtersReady`) : pas de page sans filtre aussitôt remplacée. Plus de rechargement
+en double après une écriture : `refreshActiveGenericPanelIfMatches` n'invalide plus ce que le
+gestionnaire de `resource:mutated` vient d'invalider, et la suppression, la création et la duplication
+d'une liste servie par le serveur s'en remettent à cet événement.
+
+**4. Sélection.** La case de l'en-tête sélectionne la page ; le lien **« Sélectionner les N lignes
+correspondantes »** (et Ctrl+A sur la liste active) étend la sélection au **domaine** : la source lit
+les identifiants de toutes les lignes du filtre (`allIds()`, une requête `fields=id` au serveur), chargées
+ou non. Les actions la reçoivent telle quelle : suppression groupée et duplication (les lignes non
+chargées passent comme `{id}`), modification groupée (la fiche groupée relit les enregistrements jusqu'à
+200 ; au-delà, elle ne montre pas de valeur commune et écrit la valeur saisie sur toute la sélection),
+export et impression (les identifiants), actions métier (`active_ids`). La condition d'une action
+groupée ne s'évalue que sur les lignes chargées (le serveur vérifie chaque enregistrement). Sans
+sélection, l'export porte sur toutes les lignes du filtre (`allIds()`). La copie (Ctrl+C) relit par
+identifiants les lignes sélectionnées non chargées. Une liste servie par le serveur ne purge plus sa
+sélection à chaque page : après une écriture sur sa ressource, elle vérifie au serveur
+(`ids=…&fields=id`) que les lignes sélectionnées existent encore.
+
+**5. Capacités et filtres.** Une colonne n'est triable que si son champ est publié triable — dans une
+liste servie par le serveur, une colonne sans champ ou un champ calculé sans expression SQL n'est plus
+présenté comme triable, même si l'écran le déclare ; l'entonnoir et le sélecteur de regroupement suivent
+déjà `filterable` et `groupable` (§ 15.X). Les filtres enregistrés et prédéfinis sont envoyés **tels
+quels** au serveur ; les facettes cochées se combinent en OU, chacune ramenée à une expression
+(`normalizeDomain` : un filtre `[A, B]` reste « A et B » dans un OU — la combinaison précédente le
+déformait en `(A ou B) et …`). **Un filtre que le serveur refuse** (400 : filtre enregistré sur un champ
+qui n'est plus filtrable, valeur mal formée) affiche à la place des lignes « Ce filtre ne peut pas être
+appliqué : <message du serveur> », avec « Retirer les filtres » (les facettes sont décochées, rien
+n'est supprimé) — `ApiRequestError {status, message}` (`services/api.ts`). « Correspond à » (`any`)
+n'est proposé que pour une liste servie par le serveur, qui l'évalue.
+
+**6. L'évaluateur du navigateur réduit** (`utils/domain.ts`). Il évalue une condition sur **un**
+enregistrement en mémoire : conditions d'un formulaire en cours de saisie (§ 5.F, SEP-2), lignes d'une
+source mémoire, repli du comptage d'une tuile. Plus de contexte de relations : `DomainContext` ne porte
+que `isDateTime` ; `any` n'est évalué que par le serveur (faux dans le navigateur) ;
+`utils/domainContext.ts`, l'injection `loadResourceRecords` et la lecture d'une ressource liée entière
+pour un sous-filtre sont supprimés. Le jeu de cas commun (`domain.parity.test.ts`) garde les deux
+évaluateurs d'accord.
+
+**7. Les autres listes.**
+- **Liste principale** (`App.vue`) : `masterListSource` (ressource, `listConfig.filters`, projection
+  `listProjection`, § 15.AS point 5). Les lignes de la page reviennent par `rows-change` dans
+  `genericItems` (largeur des colonnes, maître d'une liste détail) ; une ligne d'une autre page
+  (sélection sur le domaine, URL) est relue par son identifiant (`readFullRecords`, par paquets de 200).
+  Ressource virtuelle : `genericListQuery`, comme avant.
+- **Liste détail** : `detailListSource`, domaine `[[filterByField, 'in', valeurs du maître]]` (les
+  valeurs lues sur la ligne du maître, sinon sur l'enregistrement relu) ; liste annexe : toute la
+  ressource. Plus de ressource entière téléchargée puis filtrée.
+- **`GenericListModal`** : fenêtre d'une cellule de pivot (`ids`), enfants d'un parent
+  (`filterField`), « Rechercher plus… » (domaine du champ, identifiants exclus, recherche par nom
+  `display_name ilike` **après 300 ms de pause de frappe**) ; les lignes choisies sont rendues avec
+  leur nom (lignes vues). Brouillon (`draftItems`) : mémoire.
+
+**8. Tableau de bord, menu guidé, tableau croisé** (§ 28.Q, § 15.L). Une étape ou un point à traiter
+ne lit qu'un **nombre de lignes** (`utils/tiles.ts` : `tileCountRequests`, `stepState(step, countOf,
+…)`, `stepDetail(step, countOf)`), demandé au serveur avec le domaine de la tuile
+(`services/tileData.ts::countQueryOptions` : `?domain=&fields=id&limit=1`, son `total`). Replis, sans
+changer le chiffre : un domaine sur un champ que le serveur ne filtre pas (ou un 400) lit les seules
+colonnes du domaine (`?fields=`) et les compte avec l'évaluateur ; une ressource virtuelle est lue
+entière, une fois. L'anneau et les statistiques (ressources virtuelles) lisent toujours des
+enregistrements (`tileRecordResources`). Le menu guidé demande les mêmes comptages
+(`useMenuGuidance`, `useQueries`, `staleTime` de 30 s). Le **tableau croisé** informatif (cellules
+agrégées, ni sélection ni couleur) vient entièrement de `read_group` (croisements et lignes, `lazy:
+false`) ; un tableau croisé qui sélectionne ou colore lit les seules colonnes utiles (`?fields=`), les
+noms dans `relation_names` — plus aucune ressource liée chargée entière pour nommer ses axes.
+
+**Mesures** (copie de la base de démo, serveur uvicorn lancé sur la copie avec le bundle construit —
+avant : le front du commit `6375bd4`, après : l'arbre de travail —, administrateur local connecté,
+Chromium du système sans tête, chaque écran dans un contexte neuf, octets décodés ; un seul serveur à
+la fois) :
+
+| Écran | Avant | Après |
+|---|---|---|
+| Cours › Liste : requêtes d'API / octets | 45 / 6,38 Mo | 47 / 5,67 Mo |
+| dont API générique | 24 / 2,24 Mo | 26 / 1,53 Mo |
+| dont la liste des cours | 2 pages, 757 Ko | 1 page de 30 racines, 27 Ko |
+| premières lignes affichées | 4,0 s | 2,5 s |
+| Élèves : requêtes d'API / octets | 47 / 11,62 Mo | 53 / 5,67 Mo |
+| dont API générique | 29 / 7,48 Mo | 35 / 1,52 Mo |
+| dont la liste des élèves | 2 pages, 175 Ko | page et page suivante, 10 Ko |
+| dont le menu guidé (Pré-rentrée) | cours, élèves, services… entiers, ≈ 6 Mo | 13 comptages (0,6 Ko en tout) et 2 lectures de repli (2 × 5 Ko) |
+| premières lignes affichées | 1,6 s | 1,05 s |
+| Tableau de bord : requêtes d'API / octets | 48 / 11,94 Mo | 60 / 6,33 Mo |
+| dont API générique | 32 / 7,80 Mo | 44 / 2,19 Mo |
+| chiffres affichés | — | identiques (texte du panneau comparé) |
+
+Le temps du tableau de bord (≈ 75 s sur cette machine, avant comme après) est celui des tuiles
+différées calculées par le moteur. Reste, sur chaque écran : le schéma (2,9 Mo décodés, gardé par le
+navigateur, § 15.AQ), le problème du calcul pour le score local (1,1 Mo) et les données que le module
+de la grille charge au démarrage quel que soit l'écran (cours en projection `grid`, enseignants, salles
+requises, classes, élèves : ≈ 1,4 Mo).
+
+**Tests** : `composables/listData.test.ts` (combinaison des domaines en OU, ordre, date-heure par jour
+local, libellés des périodes), `components/GenericList.server.test.ts` (page, projection et total ;
+tri au serveur, colonne non triable ; page suivante préchargée ; « Sélectionner les N lignes
+correspondantes » et suppression groupée de lignes non chargées ; groupes et sous-totaux par
+`read_group`, lignes au dépliage, « Voir plus » ; filtre refusé, message et retrait ; « correspond à »
+envoyé tel quel ; brouillons), `services/tileData.test.ts` (comptage au serveur, replis),
+`GenericPivot.readGroup.test.ts`, `GenericListModal.selection.test.ts` (source, recherche après une
+pause), `utils/tiles.test.ts`, `utils/domain.test.ts` (évaluateur réduit) ; les tests des listes en
+mémoire restent ceux de `GenericList.*.test.ts`.
 
 ## 16. Architecture Multi-Base et Routage HTTP
 
@@ -10295,12 +10486,16 @@ utiles (lot 8). Ensuite, les pièces jointes en lecture (lot 9), converties dans
 Il n'y a ni route ni registre Python propres au tableau de bord : une tuile lit une ressource de
 l'API générique, comme une liste.
 
-**Le constat qui le permet : les domaines sont évalués dans le navigateur.** Une liste charge tous les
-enregistrements que l'utilisateur a le droit de lire (`fetchAllGenericItems`, mis en cache par TanStack
-Query, § 15.B), puis les filtre avec `utils/domain.ts::evaluateDomain` ; l'assistant compte et agrège de
-la même façon (`llm_base/tools/generic.ts`). Une tuile qui compte avec la même ressource, le même domaine
-et la même fonction obtient donc **le même nombre que la liste qu'elle ouvre**, par construction : c'est
-l'invariant fonctionnel de la spec (« le nombre affiché égale le nombre de lignes de la liste ouverte »).
+**Le constat qui le permet : la tuile et la liste qu'elle ouvre posent la même question au serveur.**
+Depuis le 2026-12-30 (§ 15.AT), une liste d'une ressource envoie son domaine au serveur
+(`?domain=`), et une tuile demande le nombre de lignes du même domaine à la même route
+(`services/tileData.ts` : `?domain=&fields=id&limit=1`, son `total`). Elle obtient donc **le même
+nombre que la liste qu'elle ouvre**, par construction : c'est l'invariant fonctionnel de la spec (« le
+nombre affiché égale le nombre de lignes de la liste ouverte »). Un domaine sur un champ que le serveur
+ne filtre pas (champ calculé sans expression SQL) est compté dans le navigateur sur les seules colonnes
+du domaine, avec `utils/domain.ts::evaluateDomain` ; une ressource virtuelle (TRMD…), lue entière.
+*(Avant le 2026-12-30, la tuile téléchargeait toute la ressource et la filtrait dans le navigateur,
+comme la liste.)*
 `evaluateDomain` suit la sémantique d'Odoo sur une relation multiple (`*_ids`) : `["teacher_ids", "=",
 false]` trouve les services sans enseignant, sans champ calculé supplémentaire.
 
@@ -10316,10 +10511,11 @@ App.vue
 
 - `components/GenericDashboard.vue` — **le panneau**. App.vue le reconnaît comme `GenericPivot`
   (`panel.component === 'GenericDashboard'`, `defineAsyncComponent`) et lui passe `panel.tiles`. Il
-  rassemble les ressources de ses tuiles (`utils/tiles.ts::tileResources` : `resourceKey`, et celle de
-  la comparaison d'un anneau), charge chacune **une seule fois** par le cache partagé avec les listes
-  (`queryClient.fetchQuery({queryKey: genericCacheKey(r), queryFn: fetchAllGenericItems})`), puis
-  passe à chaque tuile les enregistrements de sa ressource. Un `TileHost` interne isole chaque tuile :
+  rassemble ce que lisent ses tuiles — les nombres de lignes des étapes et des points à traiter
+  (`utils/tiles.ts::tileCountRequests`, demandés au serveur par `services/tileData.ts`, § 15.AT) et
+  les enregistrements des tuiles qui en ont besoin (`tileRecordResources` : anneau, statistiques, sur
+  des ressources virtuelles, lus entiers une fois par le cache partagé avec les listes) —, attend le
+  schéma (`useSchemaReady`), puis passe à chaque tuile son nombre ou ses enregistrements. Un `TileHost` interne isole chaque tuile :
   type inconnu ou ressource illisible (403, erreur du moteur) affichent une ligne d'erreur nommée, sans
   faire tomber le panneau.
 - `components/tiles/*Tile.vue` — **l'affichage seul**. Contrat commun : props `{ tile, records,
@@ -10328,9 +10524,11 @@ App.vue
   pour une étape, `select(id)`. Une tuile n'appelle jamais le serveur. `components/tiles/format.ts`
   formate une valeur selon son unité (`minutes`, `hours`, `count`) avec `utils/format.ts`.
 - `utils/tiles.ts` — **les calculs**, en fonctions pures sans Vue, dans l'esprit de `utils/domain.ts` :
-  `countMatching`, `stepState`/`stepDetail`, `sortCounters`, `donutData`, `statsRows` (moyenne pondérée
-  dont le dénominateur est la somme des poids de TOUTES les lignes du groupe). Testées par Vitest sans
-  monter de composant (`utils/tiles.test.ts`).
+  `tileCountRequests` (les nombres de lignes d'une tuile), `stepState`/`stepDetail` (sur une fonction
+  `countOf(ressource, domaine)`, que le panneau et le menu nourrissent des nombres demandés au
+  serveur), `countMatching`, `sortCounters`, `donutData`, `statsRows` (moyenne pondérée dont le
+  dénominateur est la somme des poids de TOUTES les lignes du groupe). Testées par Vitest sans monter
+  de composant (`utils/tiles.test.ts`).
 - `components/tiles/registry.ts` — correspondance `type` → composant, sur le modèle de
   `components/widgets/registry.ts` : les quatre types du socle, puis ceux qu'un module déclare sous la
   clé `tiles` de son dossier miroir (`modules/registry.ts::getModuleTile`).
@@ -10528,14 +10726,17 @@ désigne une tuile `step` par son `id`, et un compteur s'affiche à côté de l'
   menu filtré (le tableau de bord, l'écran « Qualité »…), dédoublonnées par `id` ; `guidedPlan(root,
   tiles)` en tire, pour une rubrique guidée, les étapes de ses sous-groupes, les compteurs utiles
   (ceux qui pèsent sur l'état d'une de ces étapes — `blocking` et `error` — et ceux dont l'écran est une
-  feuille de la rubrique) et la liste des ressources à charger. Fonctions pures, testées par Vitest.
+  feuille de la rubrique) et les nombres de lignes à demander (`counts`). Fonctions pures, testées par
+  Vitest.
   Les tuiles `deferred` (calcul coûteux du moteur) sont ignorées : le menu ne lance jamais ce calcul.
-- `composables/useMenuGuidance.ts` charge ces ressources avec `useQueries` sur le cache partagé
-  (`genericCacheKey`, `fetchAllGenericItems`), seulement tant qu'une rubrique guidée est dépliée ou
-  affichée en fenêtre (menu replié). Comme les listes, il suit donc toute invalidation du cache
-  (`resource:mutated`, assistants qui déclarent `mutated_resources`) sans écouteur propre. Les états
-  viennent de `stepState`, les nombres de `countMatching` : **mêmes fonctions, mêmes chiffres que le
-  tableau de bord**. Une ressource illisible ou pas encore chargée ne donne ni pastille ni compteur.
+- `composables/useMenuGuidance.ts` demande ces nombres de lignes avec `useQueries`
+  (`services/tileData.ts::countQueryOptions`, clés `['genericList', r, {count: domaine}]`), seulement
+  tant qu'une rubrique guidée est dépliée ou affichée en fenêtre (menu replié), et une fois le schéma
+  chargé. Comme les listes, il suit donc toute invalidation du cache (`resource:mutated`, assistants
+  qui déclarent `mutated_resources`) sans écouteur propre. Les états viennent de `stepState`, avec les
+  mêmes comptages : **mêmes fonctions, mêmes chiffres que le tableau de bord**. Un nombre illisible ou
+  pas encore connu ne donne ni pastille ni compteur. *(Avant le 2026-12-30, le menu téléchargeait les
+  ressources entières : cours, élèves, services… ≈ 6 Mo sur la démo, § 15.AT.)*
 - **Une entrée du menu = un composant, `components/MenuEntry.vue`**, employé par `NotebooksTree.vue`
   (racines) et `MenuBranch.vue` (tout le reste, § 15.S « Menu latéral récursif ») pour chaque entrée, à tous les niveaux (rubrique, sous-groupe, écran) et dans les deux affichages
   (menu déplié, fenêtre du menu replié). Il rend le libellé, la pastille d'état et le compteur qu'on

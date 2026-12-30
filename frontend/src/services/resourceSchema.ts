@@ -12,7 +12,7 @@
 //   format et sa ressource liée sont dans la branche non nulle ;
 // - `resource` nomme la ressource liée d'une relation ; `options`, les valeurs d'une liste fixe ;
 //   `ui_type`, le type d'interface quand il diffère du type JSON (durée, couleur, texte riche…).
-import { computed, inject, provide, shallowRef, type InjectionKey, type Ref } from 'vue';
+import { computed, inject, provide, shallowRef, watch, type InjectionKey, type Ref } from 'vue';
 
 /** Valeur d'une liste fixe publiée (`options` d'un champ). */
 export interface SchemaOption {
@@ -125,6 +125,15 @@ export interface ResourceSchema {
   relationFields(resource: string | null | undefined, kind?: SchemaKind): Array<{ key: string; resource: string }>;
   /** La ressource se duplique-t-elle (pas de `copyable: false` publié) ? */
   isCopyable(resource: string | null | undefined): boolean;
+  /** Le serveur cherche-t-il dans la ressource (domaine, ordre, `read_group`) ? Faux pour une
+   *  ressource virtuelle (TRMD, lignes de qualité…), qui calcule ses lignes elle-même : ses listes
+   *  restent une source « mémoire » (composables/listData.ts). */
+  isSearchable(resource: string | null | undefined): boolean;
+}
+
+/** La ressource a-t-elle la route `read_group` (publiée pour les seuls modèles réels) ? */
+export function isSearchableResource(spec: OpenApiSpec | null | undefined, resource: string | null | undefined): boolean {
+  return !!resource && !!spec?.paths?.[`/api/generic/${resource}/read_group`];
 }
 
 export function createResourceSchema(spec: Ref<OpenApiSpec | null>): ResourceSchema {
@@ -139,6 +148,7 @@ export function createResourceSchema(spec: Ref<OpenApiSpec | null>): ResourceSch
     relationOf: (resource, key, kind) => relationTarget(schema(resource, kind)?.properties?.[key]),
     relationFields: (resource, kind) => relationFieldsOf(schema(resource, kind)),
     isCopyable: (resource) => schema(resource)?.copyable !== false,
+    isSearchable: (resource) => isSearchableResource(spec.value, resource),
   };
 }
 
@@ -155,4 +165,24 @@ export function provideResourceSchema(spec: Ref<OpenApiSpec | null>): ResourceSc
 /** Le service de schéma ; hors de l'application (test isolé), un service sans schéma. */
 export function useResourceSchema(): ResourceSchema {
   return inject(RESOURCE_SCHEMA_KEY, null) ?? createResourceSchema(shallowRef<OpenApiSpec | null>(null));
+}
+
+/**
+ * Attente du schéma : un composant qui décide, au montage, entre le serveur et la mémoire
+ * (`isSearchable`) attend qu'il soit chargé — sans quoi il prendrait une ressource réelle pour une
+ * ressource virtuelle et la téléchargerait entière. Hors de l'application (aucun service posé :
+ * tests, aperçus), tout de suite.
+ */
+export function useSchemaReady(): () => Promise<void> {
+  const provided = inject(RESOURCE_SCHEMA_KEY, null);
+  return () => {
+    if (!provided || provided.loaded.value) return Promise.resolve();
+    return new Promise((resolve) => {
+      const stop = watch(provided.loaded, (loaded) => {
+        if (!loaded) return;
+        stop();
+        resolve();
+      });
+    });
+  };
 }

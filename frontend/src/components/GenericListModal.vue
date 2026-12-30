@@ -41,7 +41,10 @@
             :columns="columns"
             :fields="listFields"
             :items="displayedItems"
+            :source="serverSource"
+            :draft-rows="serverDrafts"
             :listConfig="effectiveListConfig"
+            @rows-change="onRowsChange"
             @add="onAdd"
             @update-item="onUpdateItem"
             @delete="onDelete"
@@ -73,7 +76,7 @@
 // une dérivation de fields/columns à partir du schéma OpenAPI similaire à celle d'App.vue, mais
 // volontairement minimale (pas de gestion des colonnes "time", tri, largeur dynamique... ) puisque
 // ces popins affichent typiquement une poignée de lignes.
-import { ref, computed, onMounted, watch } from 'vue';
+import { ref, shallowRef, computed, onMounted, onBeforeUnmount, watch } from 'vue';
 import BaseModal from './BaseModal.vue';
 import GenericList from './GenericList.vue';
 import SearchableSelect from './SearchableSelect.vue';
@@ -82,7 +85,9 @@ import { useNotificationStore } from '../stores/notifications';
 import { $gettext } from '../i18n';
 import { normalizeForSearch } from '../utils/searchText';
 import { evaluateDomain, type DomainNode } from '../utils/domain';
-import { interfaceTypeOf, useResourceSchema } from '../services/resourceSchema';
+import { interfaceTypeOf, useResourceSchema, useSchemaReady } from '../services/resourceSchema';
+import { andDomain, type ListRow } from '../composables/listData';
+import type { ServerListSource } from '../composables/useServerListData';
 import type { RelationConfig } from '../composables/useRelationAutocomplete';
 
 const notificationStore = useNotificationStore();
@@ -236,10 +241,58 @@ const effectiveListConfig = computed(() => (props.selectMode ? {
   disableDelete: props.readOnly ? true : !!props.listConfig?.disableDelete,
 }));
 
+// --- Liste servie par le serveur (audit SEP-5 temps 2, architecture.md § 15.AT) ---
+// Hors brouillon, la popin montre des enregistrements en base : le serveur cherche, trie et pagine
+// (filtre d'égalité, `ids` d'une cellule de pivot, domaine du champ et recherche du mode sélection).
+// Ressource virtuelle : lignes lues en entier (loadItems), comme avant.
+const useServer = computed(() => !isDraftMode.value && resourceSchema.isSearchable(props.resourceKey));
+
+// Recherche du mode sélection, envoyée au serveur après une courte pause de frappe.
+const SEARCH_DEBOUNCE_MS = 300;
+const debouncedSearch = ref((props.initialSearch || '').trim());
+let searchTimer: ReturnType<typeof setTimeout> | null = null;
+
+const serverSource = computed<ServerListSource | null>(() => {
+  if (!useServer.value) return null;
+  if (!props.selectMode) {
+    return {
+      resource: props.resourceKey,
+      filters: props.ids ? { ids: props.ids.join(',') } : { [props.filterField as string]: props.filterValue },
+    };
+  }
+  const excluded = (props.excludeIds || []).filter((id) => typeof id === 'number');
+  // Sans colonnes d'écran, seul le nom s'affiche : seul le nom est demandé.
+  return {
+    resource: props.resourceKey,
+    domain: andDomain(
+      props.domain,
+      props.ids ? [['id', 'in', props.ids]] : null,
+      excluded.length ? [['id', 'not in', excluded]] : null,
+      debouncedSearch.value ? [['display_name', 'ilike', debouncedSearch.value]] : null,
+    ),
+    fields: selectionNameOnly.value ? ['display_name'] : null,
+  };
+});
+// Lignes ajoutées et pas encore enregistrées (liste servie par le serveur) : en tête de la page.
+const serverDrafts = shallowRef<ListRow[]>([]);
+// Lignes déjà vues (toutes pages) : `select` rend les lignes choisies avec leur nom.
+const seenRows = new Map<unknown, ListRow>();
+function onRowsChange(rows: ListRow[]) {
+  if (!useServer.value) return;
+  for (const row of rows) seenRows.set(row.id, row);
+  items.value = rows;
+}
+
 // --- Mode sélection ---
 const selectionSearch = ref(props.initialSearch || '');
+watch(selectionSearch, (value) => {
+  if (searchTimer) clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => { debouncedSearch.value = value.trim(); }, SEARCH_DEBOUNCE_MS);
+});
+onBeforeUnmount(() => { if (searchTimer) clearTimeout(searchTimer); });
 const selectedIds = ref<any[]>([]);
 const displayedItems = computed(() => {
+  if (useServer.value) return [];
   if (!props.selectMode) return items.value;
   const excluded = new Set((props.excludeIds || []).map(String));
   const q = normalizeForSearch(selectionSearch.value);
@@ -249,7 +302,8 @@ const displayedItems = computed(() => {
 
 function emitSelect(ids: any[]) {
   const wanted = new Set(ids.map(String));
-  emit('select', ids, items.value.filter((item: any) => wanted.has(String(item.id))));
+  const known = useServer.value ? [...seenRows.values()] : items.value;
+  emit('select', ids, known.filter((item) => wanted.has(String(item.id))));
 }
 
 function onRowClick(item: any) {
@@ -283,8 +337,12 @@ watch(() => props.draftItems, (val) => {
   if (isDraftMode.value) items.value = val || [];
 }, { immediate: true });
 
+const schemaReady = useSchemaReady();
+
 async function loadItems() {
-  if (isDraftMode.value) return;
+  // Ressource cherchée au serveur ou non : le schéma le dit (sinon, elle serait lue entière).
+  await schemaReady();
+  if (isDraftMode.value || useServer.value) return;
   // En sélection, `ids` restreint les choix (liste d'options fournie par l'appelant, filtrée par le
   // domaine du champ) ; une liste vide ne propose rien.
   if (props.selectMode && props.ids && props.ids.length === 0) {
@@ -322,7 +380,12 @@ function onAdd() {
   fields.value.forEach((f: any) => {
     if (f.default !== undefined) defaults[f.key] = f.default;
   });
-  items.value.unshift({ ...defaults, id: 'new_' + Date.now() });
+  const draft = { ...defaults, id: 'new_' + Date.now() };
+  if (useServer.value) {
+    serverDrafts.value = [draft, ...serverDrafts.value];
+    return;
+  }
+  items.value.unshift(draft);
   if (isDraftMode.value) emit('update:draftItems', items.value);
 }
 
@@ -345,6 +408,25 @@ async function onAttachExisting(id: any) {
 }
 
 async function onUpdateItem(item: any) {
+  // Liste servie par le serveur : écriture, puis la page se recharge (resource:mutated) ; un
+  // brouillon créé disparaît, la ligne créée arrive avec la page.
+  if (useServer.value) {
+    const isDraft = String(item.id).startsWith('new_');
+    try {
+      if (isDraft) {
+        const payload = { ...item };
+        delete payload.id;
+        await api.createGenericItem(props.resourceKey, payload);
+        serverDrafts.value = serverDrafts.value.filter((x) => x.id !== item.id);
+      } else {
+        await api.updateGenericItem(props.resourceKey, item.id, item);
+      }
+      notifyResourceMutated();
+    } catch (err) {
+      notificationStore.showNotification('error', (err as Error).message || $gettext('Échec de l\'enregistrement.'));
+    }
+    return;
+  }
   const idx = items.value.findIndex((x: any) => x.id === item.id);
 
   if (isDraftMode.value && !props.manageMembership) {
@@ -381,6 +463,10 @@ async function onUpdateItem(item: any) {
 }
 
 async function onDelete(item: any) {
+  if (String(item?.id).startsWith('new_') && serverDrafts.value.some((x) => x.id === item.id)) {
+    serverDrafts.value = serverDrafts.value.filter((x) => x.id !== item.id);
+    return;
+  }
   if (isDraftMode.value) {
     items.value = items.value.filter((x: any) => x.id !== item.id);
     emit('update:draftItems', items.value);

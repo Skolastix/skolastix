@@ -70,7 +70,7 @@ import {
   domainTreeToPrefix, prefixToDomainTree, isFieldFilterableInDomain, asFilterField, appendConditionWithAnd, operatorsForFieldType,
   type DomainGroupNode, type DomainNode, type DomainConditionNode,
 } from '../utils/domain';
-import type { ResolveResourceFields } from '../utils/domainContext';
+import type { ResolveResourceFields } from '../utils/domain';
 
 interface FilterableField {
   key: string;

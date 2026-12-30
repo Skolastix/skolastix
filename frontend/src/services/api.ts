@@ -482,6 +482,132 @@ export async function fetchAllGenericItems(
   return { total, items: [first.items, ...pages.map(page => page.items)].flat() };
 }
 
+// ==========================================
+// RECHERCHE AU SERVEUR (audit SEP-5 temps 2, architecture.md § 5.I et § 15.AT)
+// ==========================================
+// Domaine, ordre, page et projection calculés par le serveur (`?domain=`, `order=`, `skip/limit`,
+// `fields=`), groupes et agrégats par `read_group` : les listes d'une ressource ne téléchargent plus
+// la ressource entière pour la filtrer, la trier ou la regrouper dans le navigateur.
+
+/** Échec d'une requête de recherche : le statut HTTP et le message du serveur (déjà traduit). Un 400
+ *  signale une demande que le serveur refuse (filtre enregistré devenu invalide, champ non filtrable…). */
+export class ApiRequestError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = 'ApiRequestError';
+  }
+}
+
+async function requestError(response: Response, fallback: string): Promise<ApiRequestError> {
+  const data = await response.json().catch(() => ({}));
+  const detail = data?.detail;
+  const message = typeof detail === 'string' ? detail
+    : Array.isArray(detail) ? detail.map((e: { msg?: string }) => e?.msg || String(e)).join('\n')
+    : (detail?.message as string | undefined) || fallback;
+  return new ApiRequestError(message, response.status);
+}
+
+/** Une recherche de lignes : tout est facultatif, la page par défaut est celle du serveur. */
+export interface GenericSearchParams {
+  /** Domaine à la façon d'Odoo, compilé au serveur (champs publiés filtrables). */
+  domain?: unknown[] | null;
+  /** Ordre à la façon d'Odoo (« name, begin_date desc ») ; champs publiés triables. */
+  order?: string | null;
+  offset?: number;
+  limit?: number;
+  /** Projection (`?fields=`) ; `null` : tous les champs. */
+  fields?: string[] | null;
+  /** Filtres d'égalité et `ids` de la route de liste (ceux d'un écran, `listConfig.filters`). */
+  filters?: Record<string, unknown> | null;
+  signal?: AbortSignal;
+}
+
+/** Taille d'une page de la route de liste (plafond du serveur, audit BACK-4). */
+export const MAX_SEARCH_LIMIT = 1000;
+
+function appendSearchParams(query: URLSearchParams, params: GenericSearchParams) {
+  if (params.domain && params.domain.length) query.set('domain', JSON.stringify(params.domain));
+  if (params.order) query.set('order', params.order);
+  if (params.fields && params.fields.length) query.set('fields', params.fields.join(','));
+  for (const [key, value] of Object.entries(params.filters || {})) {
+    if (value === undefined || value === null) continue;
+    query.set(key, typeof value === 'string' ? value : JSON.stringify(value));
+  }
+}
+
+/** Une ligne de l'API générique : ses champs, connus à l'exécution. */
+export type GenericRow = Record<string, unknown>;
+
+/** Une page de lignes et le nombre total de lignes qui vérifient le domaine. */
+export async function searchGenericList(resource: string, params: GenericSearchParams = {}): Promise<{ total: number; items: GenericRow[] }> {
+  const query = new URLSearchParams();
+  query.set('skip', String(params.offset ?? 0));
+  query.set('limit', String(Math.min(params.limit ?? 100, MAX_SEARCH_LIMIT)));
+  appendSearchParams(query, params);
+  const response = await apiFetch(`/api/generic/${resource}?${query}`, { signal: params.signal });
+  if (!response.ok) throw await requestError(response, $gettext('Erreur lors du chargement de la ressource %{name}', { name: resource }));
+  return response.json();
+}
+
+/** Toutes les lignes qui vérifient le domaine, par pages de 1 000 (la première donne le total, les
+ *  suivantes partent ensemble) : l'option « Tout » d'une liste, ou l'ensemble d'une sélection. */
+export async function searchAllGenericList(resource: string, params: Omit<GenericSearchParams, 'offset' | 'limit'> = {}): Promise<{ total: number; items: GenericRow[] }> {
+  const first = await searchGenericList(resource, { ...params, offset: 0, limit: MAX_SEARCH_LIMIT });
+  if (first.items.length === 0 || first.items.length >= first.total) return first;
+  const offsets: number[] = [];
+  for (let offset = MAX_SEARCH_LIMIT; offset < first.total; offset += MAX_SEARCH_LIMIT) offsets.push(offset);
+  const pages = await Promise.all(offsets.map(offset => searchGenericList(resource, { ...params, offset, limit: MAX_SEARCH_LIMIT })));
+  return { total: first.total, items: [first.items, ...pages.map(page => page.items)].flat() };
+}
+
+/** Identifiants de toutes les lignes qui vérifient le domaine (« sélectionner les N lignes »). */
+export async function searchGenericIds(resource: string, params: Omit<GenericSearchParams, 'offset' | 'limit' | 'fields'> = {}): Promise<number[]> {
+  const { items } = await searchAllGenericList(resource, { ...params, fields: ['id'] });
+  return items.map(item => item.id as number);
+}
+
+/** Nombre de lignes qui vérifient le domaine (une page d'une ligne, sans autre champ que `id`). */
+export async function countGenericList(resource: string, params: Omit<GenericSearchParams, 'offset' | 'limit' | 'fields' | 'order'> = {}): Promise<number> {
+  const { total } = await searchGenericList(resource, { ...params, offset: 0, limit: 1, fields: ['id'] });
+  return total;
+}
+
+/** Un groupe de `read_group` : valeur de chaque regroupement demandé (`[id, nom]` pour un lien),
+ *  effectif (`__count`), agrégats (`champ:fonction`) et domaine de ses lignes (`__domain`). */
+export interface ReadGroupGroup {
+  __count: number;
+  __domain: unknown[];
+  [key: string]: unknown;
+}
+
+export interface ReadGroupParams {
+  domain?: unknown[] | null;
+  /** Regroupements (`champ`, ou `date:week`…), un au moins. */
+  groupby: string[];
+  /** Agrégats : `champ` (agrégat déclaré) ou `champ:sum|avg|min|max|count`. */
+  aggregates?: string[];
+  orderby?: string | null;
+  lazy?: boolean;
+  offset?: number;
+  limit?: number;
+  signal?: AbortSignal;
+}
+
+/** Groupes, effectifs et agrégats calculés par la base (`GET …/read_group`). */
+export async function readGroup(resource: string, params: ReadGroupParams): Promise<{ length: number; groups: ReadGroupGroup[] }> {
+  const query = new URLSearchParams();
+  if (params.domain && params.domain.length) query.set('domain', JSON.stringify(params.domain));
+  query.set('groupby', params.groupby.join(','));
+  if (params.aggregates?.length) query.set('fields', params.aggregates.join(','));
+  if (params.orderby) query.set('orderby', params.orderby);
+  if (params.lazy === false) query.set('lazy', 'false');
+  if (params.offset) query.set('offset', String(params.offset));
+  if (params.limit) query.set('limit', String(Math.min(params.limit, MAX_SEARCH_LIMIT)));
+  const response = await apiFetch(`/api/generic/${resource}/read_group?${query}`, { signal: params.signal });
+  if (!response.ok) throw await requestError(response, $gettext('Erreur lors du regroupement de la ressource %{name}', { name: resource }));
+  return response.json();
+}
+
 /** Un enregistrement par son id (GET /api/generic/{ressource}/{id}), ex. la page de réglages. */
 export async function fetchGenericItem(resourceName: string, id: number): Promise<any> {
   const response = await apiFetch(`/api/generic/${resourceName}/${id}`);

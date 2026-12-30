@@ -24,7 +24,10 @@
             :columns="detailColumnsConfig"
             :fields="getFormFieldsConfig(panel.resourceKey, panel)"
             :items="detailListItems"
+            :source="detailListSource"
+            :draft-rows="detailDraftRows"
             :listConfig="accessAwareListConfig(panel)"
+            @rows-change="detailListItems = $event"
             @add="onAddDetailGeneric"
             @update-item="onUpdateDetailGenericInline"
             @delete="onDeleteDetailGeneric"
@@ -43,6 +46,8 @@
             :columns="columnsConfig"
             :fields="formFieldsConfig"
             :items="genericItems"
+            :source="masterListSource"
+            :draft-rows="mainDraftRows"
             :listConfig="accessAwareListConfig(panel)"
             :initial-selected-ids="urlSelectedIds"
             :initial-list-state="urlListState"
@@ -57,6 +62,7 @@
             @update-item="onUpdateGenericInline"
             @row-click="onRowClickGeneric"
             @needed-fields="onListNeededFields"
+            @rows-change="genericItems = $event"
             @selection-change="onSelectionChangeGeneric"
             @initial-selection-applied="urlSelectedIds = []"
             @initial-list-state-applied="onInitialListStateApplied"
@@ -245,6 +251,9 @@ import { loadUiSchema } from './services/uiSchema';
 import { interfaceTypeOf, jsonTypeOf, provideResourceSchema, relationTarget, type ObjectSchema, type OpenApiSpec } from './services/resourceSchema';
 import { relationNameOf } from './utils/relationNames';
 import { initialListProjection } from './utils/listFields';
+import { patchCachedRows } from './services/listCache';
+import type { ServerListSource } from './composables/useServerListData';
+import type { ListRow } from './composables/listData';
 import { useNotificationStore } from './stores/notifications';
 import { getSelectedDatabase } from './services/dbSession';
 import { useQueryClient, useQuery } from '@tanstack/vue-query';
@@ -549,6 +558,42 @@ function onListNeededFields(names: string[]) {
 // Les lignes affichées sont-elles partielles (projection) ?
 const isListProjected = computed(() => listProjection.value !== null);
 
+// Liste principale servie par le serveur (audit SEP-5 temps 2, architecture.md § 15.AT) : toute
+// ressource que le serveur sait chercher — domaine, ordre, page, groupes calculés par lui, GenericList
+// ne charge que la page affichée. Une ressource virtuelle (TRMD, lignes de qualité…), qui calcule ses
+// lignes elle-même, est lue en entière (genericListQuery, source « mémoire »). Rien tant que le
+// schéma n'est pas chargé : c'est lui qui le dit.
+const masterListMode = computed<'pending' | 'server' | 'memory'>(() => {
+  if (!resourceSchema.loaded.value) return 'pending';
+  return resourceSchema.isSearchable(activeAdminModel.value) ? 'server' : 'memory';
+});
+const masterListSource = computed<ServerListSource | null>(() => {
+  if (masterListMode.value !== 'server') return null;
+  const filters = activeLeaf.value?.panels?.find((p: { component?: string; role?: string }) => p.component === 'GenericList' && p.role !== 'detail')?.listConfig?.filters;
+  return { resource: activeAdminModel.value, filters: filters || null, fields: listProjection.value };
+});
+// Lignes ajoutées en saisie directe, pas encore enregistrées (id « new_… ») : en tête de la page.
+const mainDraftRows = shallowRef<ListRow[]>([]);
+watch(() => `${activeLeaf.value?.id ?? ''}|${activeAdminModel.value ?? ''}`, () => { mainDraftRows.value = []; });
+
+// Une ligne de la liste principale remplacée sur place (réponse du serveur à une saisie, valeur
+// d'avant après un échec) : le brouillon, la page en cache (liste servie par le serveur), ou le tableau
+// en mémoire.
+function updateMainRow(id: unknown, patch: (row: ListRow) => ListRow) {
+  const draftIdx = mainDraftRows.value.findIndex(x => x.id === id);
+  if (draftIdx !== -1) {
+    const next = [...mainDraftRows.value];
+    next[draftIdx] = patch(next[draftIdx]);
+    mainDraftRows.value = next;
+    return;
+  }
+  if (masterListMode.value === 'server') {
+    patchCachedRows(queryClient, activeAdminModel.value, id, patch);
+    return;
+  }
+  setGenericItemAt(genericItems.value.findIndex(x => x.id === id), patch(genericItems.value.find(x => x.id === id)));
+}
+
 const genericListQueryKey = computed(() => {
   const filters = activeLeaf.value?.panels?.find((p: any) => p.component === 'GenericList')?.listConfig?.filters;
   const projection = listProjection.value;
@@ -574,7 +619,9 @@ const genericListQuery = useQuery({
     genericListQueryKey.value[2] as Record<string, any> | undefined,
     { signal },
   ),
-  enabled: computed(() => activeTab.value === 'admin'),
+  // Ressource virtuelle seulement (source « mémoire ») : une ressource que le serveur sait chercher
+  // est servie page par page par GenericList elle-même (masterListSource ci-dessous).
+  enabled: computed(() => activeTab.value === 'admin' && masterListMode.value === 'memory'),
   // Résultat non enveloppé dans des proxys profonds (voir genericItems) : TanStack Query le rendait
   // `readonly(reactive(…))`, suivi champ par champ à chaque lecture.
   shallow: true,
@@ -612,7 +659,9 @@ watch(() => genericListQuery.data.value, (val) => {
 // ne démarre qu'au tick suivant. Entre les deux, isLoading valait faux, si bien que GenericList était
 // montée une première fois, vide, puis démontée sous le spinner et remontée à l'arrivée des données :
 // deux montages (actions et filtres de la liste chargés deux fois) pour un seul affichage.
-watch(() => activeTab.value === 'admin' && genericListQuery.isPending.value, (val) => {
+watch(() => activeTab.value === 'admin' && (
+  masterListMode.value === 'pending' || (masterListMode.value === 'memory' && genericListQuery.isPending.value)
+), (val) => {
   genericLoading.value = val;
 }, { immediate: true });
 
@@ -707,6 +756,11 @@ bindGenericListQuery('period_types', periodTypesList, modulePageActive);
 // automatiquement via les watch() qui l'accompagnent, plus besoin de le faire ici à la main.
 async function loadGenericItems() {
   try {
+    // Liste servie par le serveur : ses pages en cache sont périmées, celle affichée se recharge.
+    if (masterListMode.value === 'server') {
+      await invalidateResourceCache(activeAdminModel.value);
+      return;
+    }
     await genericListQuery.refetch();
   } catch (err: any) {
     showNotification('error', err.message || $gettext('Erreur lors du chargement des ressources'));
@@ -722,17 +776,6 @@ async function loadGenericItems() {
 // Filtre d'une liste multiple (architecture.md § 15.AO) : champs d'une autre ressource, pour le
 // sous-filtre « correspond à » (`any`). Fonction hissée, définie plus bas.
 provide('resolveResourceFields', (resource: string) => getFormFieldsConfig(resource));
-// Enregistrements d'une ressource liée qu'un sous-filtre « correspond à » (`any`) évalue : lus à la
-// demande, seulement quand un tel filtre est appliqué (GenericList.vue), par le cache partagé des
-// listes — jamais pour remplir une liste de choix.
-provide('loadResourceRecords', async (resource: string): Promise<any[]> => {
-  const data = await queryClient.fetchQuery({
-    queryKey: genericCacheKey(resource),
-    queryFn: ({ signal }) => api.fetchAllGenericItems(resource, undefined, undefined, { signal }),
-  });
-  return data?.items || [];
-});
-
 // Une ressource modifiée : ses listes en cache sont marquées périmées, et seules celles qu'un écran
 // affiche se rechargent (TanStack Query, invalidation par préfixe `['genericList', ressource]`).
 // Plus de rechargement forcé d'une ressource que personne n'affiche (audit FRONT-1) : elle se relira
@@ -904,7 +947,9 @@ async function onAddGeneric() {
   isEditing.value = false;
 
   if (isListEditableInline.value) {
-    genericItems.value = [{ ...defaults, id: 'new_' + Date.now() }, ...genericItems.value];
+    const draft = { ...defaults, id: 'new_' + Date.now() };
+    if (masterListMode.value === 'server') mainDraftRows.value = [draft, ...mainDraftRows.value];
+    else genericItems.value = [draft, ...genericItems.value];
     return;
   }
 
@@ -920,16 +965,22 @@ async function onAddGeneric() {
 // pour les champs binaires (§ 15.AR). Une ligne complète sert telle quelle, sans requête.
 // Une même relecture demandée deux fois en même temps (clic sur une ligne : `row-click` puis
 // `selection-change`) ne part qu'une fois.
+// Liste servie par le serveur : la ligne cliquée peut n'être qu'un identifiant (sélection « les N
+// lignes correspondantes ») — l'enregistrement est toujours relu. Par paquets de 200 identifiants
+// (longueur de l'adresse).
 const fullRecordReads = new Map<string, Promise<any[]>>();
+const FULL_READ_CHUNK = 200;
 async function readFullRecords(items: any[]): Promise<any[]> {
   const ids = items.map((item) => item?.id).filter((id) => typeof id === 'number');
-  if (!isListProjected.value || !ids.length) return items.map((item) => ({ ...item }));
+  if ((!isListProjected.value && masterListMode.value !== 'server') || !ids.length) return items.map((item) => ({ ...item }));
   const resource = activeAdminModel.value;
   const key = `${resource}|${ids.join(',')}`;
   let read = fullRecordReads.get(key);
   if (!read) {
-    read = api.fetchGenericList(resource, 0, ids.length, undefined, { ids: ids.join(',') })
-      .then((res) => res.items || [])
+    const chunks: number[][] = [];
+    for (let i = 0; i < ids.length; i += FULL_READ_CHUNK) chunks.push(ids.slice(i, i + FULL_READ_CHUNK));
+    read = Promise.all(chunks.map((chunk) => api.searchGenericList(resource, { offset: 0, limit: chunk.length, filters: { ids: chunk.join(',') } })))
+      .then((pages) => pages.flatMap((res) => res.items || []))
       .finally(() => fullRecordReads.delete(key));
     fullRecordReads.set(key, read);
   }
@@ -958,7 +1009,7 @@ function onEditGeneric(item: any) {
       showFormModal.value = true;
     }
   };
-  if (isListProjected.value && typeof item?.id === 'number') {
+  if ((isListProjected.value || masterListMode.value === 'server') && typeof item?.id === 'number') {
     void readFullRecords([item]).then(([record]) => open(record));
     return;
   }
@@ -995,16 +1046,23 @@ async function onSelectionChangeGeneric(ids: any[]) {
       }
     } else {
       // Lignes projetées : les enregistrements complets (valeurs communes de la fiche groupée).
-      const rows = ids.map(id => genericItems.value.find(x => x.id === id)).filter(Boolean);
+      // Une ligne d'une autre page (sélection « les N lignes correspondantes ») n'est qu'un
+      // identifiant : relue comme les autres.
+      const rows = ids.map(id => genericItems.value.find(x => x.id === id) ?? (typeof id === 'number' ? { id } : null)).filter(Boolean);
       const seq = ++editRequestSeq;
-      const records = await readFullRecords(rows);
+      // Au-delà de 200 lignes (sélection « les N lignes correspondantes »), les enregistrements ne
+      // sont pas relus : la fiche groupée montre les champs vides (pas de valeur commune affichée) et
+      // écrit la valeur saisie sur toute la sélection — relire des centaines de fiches complètes
+      // coûterait plusieurs mégaoctets.
+      const records = rows.length > FULL_READ_CHUNK ? rows.map((row) => ({ ...row })) : await readFullRecords(rows);
       if (seq !== editRequestSeq) return;
       selectedRelatedRecords.value = records;
     }
     formModel.value = {};
   } else if (ids.length === 1) {
     selectedRelatedRecords.value = [];
-    const item = genericItems.value.find(x => x.id === ids[0]);
+    const item = genericItems.value.find(x => x.id === ids[0])
+      ?? (masterListMode.value === 'server' && typeof ids[0] === 'number' ? { id: ids[0] } : undefined);
     if (item) {
       if (formPanel && formPanel.relationName) {
         try {
@@ -1088,10 +1146,7 @@ async function onSubmitGeneric(value: Record<string, any>): Promise<boolean> {
       // Update local state directly instead of full reload if we modified the main resource
       if (targetResource === activeAdminModel.value) {
         selectedParentIds.value.forEach((id, index) => {
-          const idx = genericItems.value.findIndex(x => x.id === id);
-          if (idx !== -1) {
-            setGenericItemAt(idx, { ...genericItems.value[idx], ...(updatedItems[index] || value) });
-          }
+          updateMainRow(id, (row) => ({ ...row, ...(updatedItems[index] || value) }));
         });
       }
 
@@ -1113,10 +1168,7 @@ async function onSubmitGeneric(value: Record<string, any>): Promise<boolean> {
 
       // Update local state directly instead of full reload if we modified the main resource
       if (targetResource === activeAdminModel.value) {
-        const idx = genericItems.value.findIndex(x => x.id === value.id);
-        if (idx !== -1) {
-          setGenericItemAt(idx, { ...genericItems.value[idx], ...updated });
-        }
+        updateMainRow(value.id, (row) => ({ ...row, ...updated }));
       }
 
       if (isInlineMode.value) {
@@ -1146,7 +1198,8 @@ async function onSubmitGeneric(value: Record<string, any>): Promise<boolean> {
       // juste en dessous s'en charge déjà (voir la même remarque plus haut dans cette fonction).
 
       // Full reload on creation since there might be server-generated fields or ordering changes
-      await loadGenericItems();
+      // (liste servie par le serveur : `resource:mutated`, en fin de fonction, la recharge).
+      if (masterListMode.value !== 'server') await loadGenericItems();
 
       showFormModal.value = false;
       if (isInlineMode.value) {
@@ -1179,20 +1232,21 @@ async function onSubmitGeneric(value: Record<string, any>): Promise<boolean> {
 
 async function onUpdateGenericInline(item: any) {
   // Optimistic UI update: on applique la modif localement tout de suite
-  const idx = genericItems.value.findIndex(x => x.id === item.id);
-  let oldItem = null;
-  if (idx !== -1) {
-    oldItem = { ...genericItems.value[idx] };
-    setGenericItemAt(idx, item);
-  }
+  const current = mainDraftRows.value.find(x => x.id === item.id) ?? genericItems.value.find(x => x.id === item.id);
+  const oldItem = current ? { ...current } : null;
+  if (current) updateMainRow(item.id, () => item);
 
   try {
     if (String(item.id).startsWith('new_')) {
       const payload = { ...item };
       delete payload.id;
       const created = await api.createGenericItem(activeAdminModel.value, payload);
-      if (idx !== -1) {
-        setGenericItemAt(idx, created);
+      if (mainDraftRows.value.some(x => x.id === item.id)) {
+        // Liste servie par le serveur : le brouillon disparaît, la ligne créée arrive avec la page
+        // rechargée (resource:mutated), à sa place dans l'ordre de la liste — comme Odoo.
+        mainDraftRows.value = mainDraftRows.value.filter(x => x.id !== item.id);
+      } else if (current) {
+        updateMainRow(item.id, () => created);
       }
       // Pas d'invalidation directe ici : le dispatch resource:mutated en fin de fonction
       // s'en charge déjà (voir la même remarque dans onSubmitGeneric plus haut).
@@ -1203,9 +1257,7 @@ async function onUpdateGenericInline(item: any) {
       // Service.weekly_duration_split_minutes régénère ses ServiceRepartition liées, dont les IDs
       // changent) — s'en tenir au payload soumis laissait genericItems[idx] à jamais périmé.
       const updated = await api.updateGenericItem(activeAdminModel.value, item.id, item);
-      if (idx !== -1) {
-        setGenericItemAt(idx, updated);
-      }
+      if (current) updateMainRow(item.id, () => updated);
       // Pas d'invalidation directe ici non plus (voir juste au-dessus dans cette même fonction) :
       // le dispatch resource:mutated en fin de fonction s'en charge déjà. Le nom des lignes liées
       // régénérées arrive avec l'enregistrement renvoyé (`relation_names`).
@@ -1218,8 +1270,8 @@ async function onUpdateGenericInline(item: any) {
   } catch (err: any) {
     showNotification('error', err.message || $gettext('Échec de l\'enregistrement en ligne.'));
     // En cas d'erreur, on restaure l'ancienne valeur, sauf si c'est une nouvelle ligne (pour ne pas perdre la saisie)
-    if (idx !== -1 && oldItem && !String(item.id).startsWith('new_')) {
-      setGenericItemAt(idx, oldItem);
+    if (oldItem && !String(item.id).startsWith('new_')) {
+      updateMainRow(item.id, () => oldItem);
     }
   }
 }
@@ -1229,7 +1281,8 @@ async function onUpdateGenericInline(item: any) {
 async function onDeleteDetailGeneric(item: any) {
   const detailPanel = getDetailPanel();
   if (!detailPanel?.resourceKey) return;
-  await deleteRecords([item], { resource: detailPanel.resourceKey, list: detailListItems, isMain: false });
+  const server = isDetailServerList(detailPanel);
+  await deleteRecords([item], { resource: detailPanel.resourceKey, list: server ? detailDraftRows : detailListItems, isMain: false, server });
 }
 
 async function onDeleteGeneric(item: any) {
@@ -1251,9 +1304,17 @@ function recordLabel(item: any): string {
 // plusieurs ; l'impact éventuel est annoncé et appliqué par le serveur (voir performDelete).
 // Liste visée par une suppression : la liste principale (ressource affichée, fiche associée), ou
 // celle du panneau détail (`isMain` faux : ni la fiche ni la liste principale ne sont touchées).
-interface DeleteTarget { resource: string; list: Ref<any[]>; isMain: boolean }
+// `server` : liste servie par le serveur — `list` n'en porte que les brouillons, ses pages se
+// rechargent par l'invalidation de la ressource.
+interface DeleteTarget { resource: string; list: Ref<any[]>; isMain: boolean; server?: boolean }
 
-async function deleteRecords(items: any[], target: DeleteTarget = { resource: activeAdminModel.value, list: genericItems, isMain: true }) {
+// Liste principale : ses brouillons (liste servie par le serveur) ou ses lignes en mémoire.
+function mainDeleteTarget(): DeleteTarget {
+  const server = masterListMode.value === 'server';
+  return { resource: activeAdminModel.value, list: server ? mainDraftRows : genericItems, isMain: true, server };
+}
+
+async function deleteRecords(items: any[], target: DeleteTarget = mainDeleteTarget()) {
   // Lignes pas encore enregistrées (id provisoire « new_… », saisie directe) : leur ajout est
   // annulé — retirées de la page, sans confirmation ni appel au serveur. Sans ce tri, la corbeille
   // (devenue « Annuler l'ajout », GenericListRow.vue) d'une telle ligne ne faisait rien.
@@ -1282,8 +1343,11 @@ async function deleteRecords(items: any[], target: DeleteTarget = { resource: ac
     if (target.isMain) {
       showFormModal.value = false;
       formModel.value = {};
-      await loadGenericItems();
-    } else {
+      // Liste servie par le serveur : `resource:mutated` (juste après) la recharge.
+      if (!target.server) await loadGenericItems();
+    } else if (!target.server) {
+      // Liste détail en mémoire : les lignes supprimées en sont retirées ; servie par le serveur,
+      // sa page se recharge par l'invalidation de la ressource.
       const deleted = new Set<any>(ids);
       target.list.value = target.list.value.filter(item => !deleted.has(item.id));
     }
@@ -1356,7 +1420,8 @@ async function duplicateRecords(items: any[]) {
       ? $gettext('%{count} éléments dupliqués.', { count: copies.length })
       : $gettext('Élément dupliqué.'));
     showFormModal.value = false;
-    await loadGenericItems();
+    // Liste servie par le serveur : `resource:mutated` (juste après) la recharge.
+    if (masterListMode.value !== 'server') await loadGenericItems();
     window.dispatchEvent(new CustomEvent('resource:mutated', { detail: { resource_name: resource } }));
     if (isInlineMode.value) {
       // GenericList applique cette sélection (voir son watch sur initialSelectedIds), puis
@@ -1489,6 +1554,28 @@ const columnsConfig = computed(() => buildColumnsConfig(
 // la sélection courante du panneau "maître" (ex: Services par classe -> Divisions | Services).
 const detailListItems = ref<any[]>([]);
 const detailListLoading = ref(false);
+// Liste détail servie par le serveur (ressource qu'il sait chercher, audit SEP-5 temps 2) : son
+// domaine — les valeurs du champ du maître (`filterFromMasterField`) dans `filterByField` —, ses
+// brouillons de saisie directe. `null` : pas de maître choisi (rien à afficher) ; liste annexe (sans
+// filtre) : tout.
+const detailFilterValues = shallowRef<unknown[] | null>(null);
+const detailDraftRows = shallowRef<ListRow[]>([]);
+// Ce que la liste détail lit de son panneau (ui.json).
+interface DetailPanelLike {
+  resourceKey?: string;
+  listConfig?: { filterFromMasterField?: string; filterByField?: string };
+}
+function isDetailServerList(panel: DetailPanelLike | undefined = getDetailPanel()): boolean {
+  return !!panel?.resourceKey && resourceSchema.isSearchable(panel.resourceKey);
+}
+const detailListSource = computed<ServerListSource | null>(() => {
+  const panel = getDetailPanel();
+  if (!panel || !isDetailServerList(panel)) return null;
+  if (isUnfilteredDetail(panel)) return { resource: panel.resourceKey };
+  const field = panel.listConfig?.filterByField;
+  return { resource: panel.resourceKey, domain: [[field, 'in', detailFilterValues.value || []]] };
+});
+watch(() => getDetailPanel()?.resourceKey, () => { detailDraftRows.value = []; });
 
 function getDetailPanel() {
   return activeLeaf.value?.panels?.find((p: any) => p.component === 'GenericList' && p.role === 'detail');
@@ -1511,6 +1598,16 @@ async function loadDetailListItems() {
   const detailPanel = getDetailPanel();
   if (!detailPanel) {
     detailListItems.value = [];
+    return;
+  }
+  // Schéma pas encore chargé : on ne sait pas si le serveur cherche dans la ressource (sinon, elle
+  // serait lue entière) — relancé à son arrivée (watch plus bas).
+  if (!resourceSchema.loaded.value) return;
+  // Liste servie par le serveur : GenericList charge ses pages (source detailListSource) ; il ne
+  // reste ici qu'à lire les valeurs du maître qui la filtrent.
+  // Ses écritures la rechargent par l'invalidation de sa ressource (resource:mutated).
+  if (isDetailServerList(detailPanel)) {
+    detailFilterValues.value = isUnfilteredDetail(detailPanel) ? null : await masterFilterValues(detailPanel);
     return;
   }
   if (isUnfilteredDetail(detailPanel)) {
@@ -1563,11 +1660,25 @@ async function loadDetailListItems() {
 }
 
 watch(activeLeaf, () => { detailListItems.value = []; });
-watch([genericItems, activeLeaf], loadDetailListItems);
+watch([genericItems, activeLeaf, () => resourceSchema.loaded.value], loadDetailListItems);
 // La sélection ne filtre pas une liste annexe : inutile de la recharger.
 watch(selectedParentIds, () => {
   if (!isUnfilteredDetail(getDetailPanel())) loadDetailListItems();
 });
+
+// Valeurs du champ du maître qui filtrent la liste détail (ex. tous les service_ids d'une classe) :
+// lues sur la ligne du maître affichée, sinon sur l'enregistrement relu par son id (ligne d'une autre
+// page). `null` : pas exactement un maître choisi.
+async function masterFilterValues(detailPanel: DetailPanelLike): Promise<unknown[] | null> {
+  if (selectedParentIds.value.length !== 1) return null;
+  const masterField = detailPanel.listConfig?.filterFromMasterField;
+  if (!masterField || !detailPanel.listConfig?.filterByField) return null;
+  const id = selectedParentIds.value[0];
+  let master = genericItems.value.find(x => x.id === id);
+  if ((!master || !(masterField in master)) && typeof id === 'number') [master] = await readFullRecords([{ id }]);
+  const value = master?.[masterField];
+  return Array.isArray(value) ? value : (value !== undefined && value !== null ? [value] : []);
+}
 
 // Ajout d'une ligne dans le panneau détail : crée un brouillon local (id "new_...", non
 // persisté), pré-rempli avec les valeurs par défaut OpenAPI puis serveur (voir CRUDMixin.default_get,
@@ -1589,11 +1700,31 @@ async function onAddDetailGeneric() {
       newItem[field.key] = field.default;
     }
   });
-  const context = masterPanel && masterItem ? { resource: masterPanel.resourceKey, id: masterItem.id } : {};
+  const masterId = masterItem?.id ?? (selectedParentIds.value.length === 1 ? selectedParentIds.value[0] : undefined);
+  const context = masterPanel && masterId !== undefined ? { resource: masterPanel.resourceKey, id: masterId } : {};
   const serverDefaults = await api.fetchDefaults(detailPanel.resourceKey, context);
   Object.assign(newItem, serverDefaults);
 
-  detailListItems.value.unshift({ ...newItem, id: 'new_' + Date.now() });
+  const draft = { ...newItem, id: 'new_' + Date.now() };
+  if (isDetailServerList(detailPanel)) detailDraftRows.value = [draft, ...detailDraftRows.value];
+  else detailListItems.value.unshift(draft);
+}
+
+// Une ligne de la liste détail remplacée sur place : brouillon, page en cache, ou tableau en mémoire.
+function updateDetailRow(resource: string, id: unknown, patch: (row: ListRow) => ListRow) {
+  const draftIdx = detailDraftRows.value.findIndex(x => x.id === id);
+  if (draftIdx !== -1) {
+    const next = [...detailDraftRows.value];
+    next[draftIdx] = patch(next[draftIdx]);
+    detailDraftRows.value = next;
+    return;
+  }
+  if (isDetailServerList()) {
+    patchCachedRows(queryClient, resource, id, patch);
+    return;
+  }
+  const idx = detailListItems.value.findIndex(x => x.id === id);
+  if (idx !== -1) detailListItems.value[idx] = patch(detailListItems.value[idx]);
 }
 
 async function onUpdateDetailGenericInline(item: any) {
@@ -1601,29 +1732,27 @@ async function onUpdateDetailGenericInline(item: any) {
   if (!detailPanel) return;
 
   // Optimistic UI update: on applique la modif localement tout de suite
-  const idx = detailListItems.value.findIndex(x => x.id === item.id);
-  let oldItem = null;
-  if (idx !== -1) {
-    oldItem = { ...detailListItems.value[idx] };
-    detailListItems.value[idx] = item;
-  }
+  const resource = detailPanel.resourceKey;
+  const current = detailDraftRows.value.find(x => x.id === item.id) ?? detailListItems.value.find(x => x.id === item.id);
+  const oldItem = current ? { ...current } : null;
+  if (current) updateDetailRow(resource, item.id, () => item);
 
   try {
     if (String(item.id).startsWith('new_')) {
       const payload = { ...item };
       delete payload.id;
-      const created = await api.createGenericItem(detailPanel.resourceKey, payload);
-      if (idx !== -1) {
-        detailListItems.value[idx] = created;
+      const created = await api.createGenericItem(resource, payload);
+      if (detailDraftRows.value.some(x => x.id === item.id)) {
+        detailDraftRows.value = detailDraftRows.value.filter(x => x.id !== item.id);
+      } else if (current) {
+        updateDetailRow(resource, item.id, () => created);
       }
       showNotification('success', $gettext('Élément créé directement !'));
     } else {
       // Capture et réutilise la réponse serveur (pas le payload envoyé) — voir même correctif dans
       // onUpdateGenericInline juste au-dessus.
-      const updated = await api.updateGenericItem(detailPanel.resourceKey, item.id, item);
-      if (idx !== -1) {
-        detailListItems.value[idx] = updated;
-      }
+      const updated = await api.updateGenericItem(resource, item.id, item);
+      if (current) updateDetailRow(resource, item.id, () => updated);
       showNotification('success', $gettext('Élément mis à jour directement !'));
     }
     window.dispatchEvent(new CustomEvent('resource:mutated', {
@@ -1631,8 +1760,8 @@ async function onUpdateDetailGenericInline(item: any) {
     }));
   } catch (err: any) {
     showNotification('error', err.message || $gettext('Échec de l\'enregistrement en ligne.'));
-    if (idx !== -1 && oldItem && !String(item.id).startsWith('new_')) {
-      detailListItems.value[idx] = oldItem;
+    if (oldItem && !String(item.id).startsWith('new_')) {
+      updateDetailRow(resource, item.id, () => oldItem);
     }
   }
 }
@@ -1838,6 +1967,8 @@ function reloadAllData() {
 async function refreshActiveGenericPanel() {
   if (activeTab.value !== 'admin') return;
   await queryClient.invalidateQueries({ queryKey: ['genericList', activeAdminModel.value] });
+  const detailResource = getDetailPanel()?.resourceKey;
+  if (detailResource && detailResource !== activeAdminModel.value) await invalidateResourceCache(detailResource);
   await loadDetailListItems();
 }
 
@@ -1848,7 +1979,8 @@ async function refreshActiveGenericPanel() {
 async function refreshActiveGenericPanelIfMatches(resource: string) {
   if (activeTab.value !== 'admin') return;
   if (resource === activeAdminModel.value) {
-    await queryClient.invalidateQueries({ queryKey: ['genericList', resource] });
+    // Pas de seconde invalidation : le gestionnaire de `resource:mutated` (seul appelant) vient
+    // d'invalider la ressource — une seconde relancerait la relecture en cours.
     // Le formulaire ouvert (formModel) est un INSTANTANÉ pris à la sélection (onSelectionChangeGeneric/
     // onEditGeneric), jamais lui-même relié à la query — une mutation hors du cycle submit/update
     // habituel (ex: le wizard "Décomposer le cours", dont chaque étape écrit directement en base via
@@ -1858,7 +1990,9 @@ async function refreshActiveGenericPanelIfMatches(resource: string) {
     // flush:'sync' sur genericListQuery.data, voir plus haut) : on y relit la copie fraîche plutôt que
     // de refaire un appel réseau dédié.
     if (formModel.value?.id != null) {
-      const fresh = genericItems.value.find((x: any) => x.id === formModel.value.id);
+      // Liste servie par le serveur : la fiche ouverte peut venir d'une autre page — relue par son id.
+      const fresh = genericItems.value.find((x) => x.id === formModel.value.id)
+        ?? (masterListMode.value === 'server' && typeof formModel.value.id === 'number' ? { id: formModel.value.id } : undefined);
       if (fresh) {
         const id = fresh.id;
         const [record] = await readFullRecords([fresh]);

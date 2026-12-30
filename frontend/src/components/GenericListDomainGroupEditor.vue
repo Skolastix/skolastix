@@ -140,7 +140,7 @@ import {
   type DomainGroupNode, type DomainConditionNode, type DomainOperator,
   isDomainGroupNode, operatorsForFieldType, isFieldFilterableInDomain, asFilterField,
 } from '../utils/domain';
-import type { ResolveResourceFields } from '../utils/domainContext';
+import type { ResolveResourceFields } from '../utils/domain';
 import { $gettext } from '../i18n';
 
 interface FilterableField {

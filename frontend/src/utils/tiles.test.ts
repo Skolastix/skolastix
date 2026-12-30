@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { evaluateDomain } from './domain';
 import {
-  countMatching, donutData, fillTemplate, guidedPlan, menuTiles, screenBadge, sortCounters, statsRows, stepDetail,
-  stepState, tileResources, trailLayout, trailPerRow,
+  countKey, countMatching, donutData, fillTemplate, guidedPlan, menuTiles, recordsCountOf, screenBadge, sortCounters, statsRows, stepDetail,
+  stepState, tileCountRequests, tileRecordResources, tileResources, trailLayout, trailPerRow,
   type GuidedMenuNode, type TileConfig,
 } from './tiles';
 
@@ -26,14 +26,33 @@ describe('tuiles du tableau de bord', () => {
   });
 
   it("déduit l'état d'une étape de ses points à traiter", () => {
-    const step: TileConfig = { id: 'placement', type: 'step', startedDomain: [['status', '=', 'PLACED']] };
+    const step: TileConfig = { id: 'placement', type: 'step', resourceKey: 'courses', startedDomain: [['status', '=', 'PLACED']] };
     const unplaced: TileConfig = { id: 'unplaced', type: 'counter', step: 'placement', severity: 'error' };
     const check: TileConfig = { id: 'check', type: 'counter', step: 'placement', severity: 'warning' };
-    expect(stepState(step, [], [])).toBe('todo');
-    expect(stepState(step, courses, [{ tile: unplaced, count: 2 }])).toBe('running');
-    expect(stepState(step, courses, [{ tile: unplaced, count: 0 }, { tile: check, count: 5 }])).toBe('done');
+    expect(stepState(step, recordsCountOf({ courses: [] }), [])).toBe('todo');
+    expect(stepState(step, recordsCountOf({ courses }), [{ tile: unplaced, count: 2 }])).toBe('running');
+    expect(stepState(step, recordsCountOf({ courses }), [{ tile: unplaced, count: 0 }, { tile: check, count: 5 }])).toBe('done');
     const detail: TileConfig = { ...step, detail: { label: '%{count} / %{total}', domain: [['status', '=', 'PLACED']] } };
-    expect(stepDetail(detail, courses)).toBe('1 / 3');
+    expect(stepDetail(detail, recordsCountOf({ courses }))).toBe('1 / 3');
+  });
+
+  it('une étape et un point à traiter ne demandent que des nombres de lignes (audit SEP-5 temps 2)', () => {
+    const step: TileConfig = { id: 's', type: 'step', resourceKey: 'courses', startedDomain: [['status', '=', 'PLACED']],
+      detail: { label: '%{count} / %{total}', domain: [['status', '=', 'PLACED']], totalDomain: [] } };
+    // Le domaine de départ et celui du détail sont les mêmes : un seul comptage.
+    expect(tileCountRequests(step)).toEqual([
+      { resource: 'courses', domain: [['status', '=', 'PLACED']] },
+      { resource: 'courses', domain: [] },
+    ]);
+    expect(tileCountRequests({ id: 'c', type: 'counter', resourceKey: 'services', domain: [['teacher_ids', '=', false]] }))
+      .toEqual([{ resource: 'services', domain: [['teacher_ids', '=', false]] }]);
+    expect(tileRecordResources(step)).toEqual([]);
+    // Un anneau lit les enregistrements de sa ressource et de sa comparaison.
+    expect(tileRecordResources({ id: 'd', type: 'donut', resourceKey: 'trmd_syntheses', compare: { resourceKey: 'schools' } as TileConfig['compare'] }))
+      .toEqual(['trmd_syntheses', 'schools']);
+    // Un nombre inconnu (pas encore chargé) n'est jamais pris pour zéro par l'appelant.
+    expect(recordsCountOf({})('courses', [])).toBeUndefined();
+    expect(countKey('courses', null)).toBe(countKey('courses', []));
   });
 
   it('trie les points à traiter par gravité puis par étape, sans ceux à zéro', () => {
@@ -164,14 +183,14 @@ describe('menu guidé (rubrique `guided`)', () => {
     // pas « teachers_under_service » (à vérifier, écran hors de la rubrique).
     expect(plan.counters.map((tile) => tile.id)).toEqual(['divisions_without_mef', 'services_without_teacher', 'hsa']);
     expect(Object.keys(plan.screenCounters)).toEqual(['services_list_setting', 'trmd_setting']);
-    expect(plan.resources.sort()).toEqual(['divisions', 'mefs', 'services', 'trmd_syntheses']);
+    expect([...new Set(plan.counts.map((request) => request.resource))].sort()).toEqual(['divisions', 'mefs', 'services', 'trmd_syntheses']);
   });
 
   it("donne le même état d'étape que le tableau de bord", () => {
     const plan = guidedPlan(root, tiles);
     const services = [{ id: 1, teacher_ids: [3] }, { id: 2, teacher_ids: [] }];
     const counters = [{ tile: plan.counters[1], count: countMatching(services, [['teacher_ids', '=', false]]) }];
-    expect(stepState(plan.steps.services_group, services, counters)).toBe('running');
+    expect(stepState(plan.steps.services_group, recordsCountOf({ services }), counters)).toBe('running');
   });
 
   it("additionne les points d'un écran et garde la plus forte gravité", () => {

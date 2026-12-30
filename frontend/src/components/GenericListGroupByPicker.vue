@@ -74,14 +74,17 @@ interface GroupByLevel {
 
 // Ordre d'Odoo (INTERVAL_OPTIONS du client web) : de la plus large à la plus fine. Fonction plutôt
 // que constante : les libellés doivent être traduits après le chargement des catalogues.
+// `granularities` (prop) : celles que la source sait faire — `read_group` ne regroupe pas par
+// trimestre (liste servie par le serveur).
 function granularityOptions(): Array<{ value: Granularity; label: string }> {
-  return [
+  const all: Array<{ value: Granularity; label: string }> = [
     { value: 'year', label: $gettext('Année') },
     { value: 'quarter', label: $gettext('Trimestre') },
     { value: 'month', label: $gettext('Mois') },
     { value: 'week', label: $gettext('Semaine') },
     { value: 'day', label: $gettext('Jour') },
   ];
+  return props.granularities ? all.filter(option => props.granularities!.includes(option.value)) : all;
 }
 
 const props = defineProps<{
@@ -89,6 +92,8 @@ const props = defineProps<{
   // Champs compatibles avec le regroupement (voir isFieldGroupable dans GenericList.vue) — déjà
   // filtrés par l'appelant, y compris les champs dont la colonne n'est pas affichée.
   candidateFields: Array<{ key: string; label: string; type: string; dateTime?: boolean }>;
+  // Granularités proposées pour un champ date (toutes par défaut).
+  granularities?: Granularity[];
 }>();
 
 const emit = defineEmits<{

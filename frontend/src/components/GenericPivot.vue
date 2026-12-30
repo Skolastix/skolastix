@@ -33,7 +33,7 @@
             <tr v-for="row in pivotRows" :key="row.key">
               <td v-for="(label, i) in row.labels" :key="'label-' + i" class="pivot-label-cell">{{ label }}</td>
               <td v-for="col in fixedColumns" :key="col.key" class="pivot-measure-cell">
-                {{ formatAggregateValue(row.recordIds, col.field, col.agg) }}
+                {{ formatMeasure(rowMeasure(row, col), col.field) }}
               </td>
               <td
                 v-for="colVal in sortedColValues"
@@ -51,7 +51,7 @@
                     @change="toggleCell(row.key, colVal)"
                   />
                   <template v-if="matrixCell.type === 'aggregate'">
-                    <span class="pivot-cell-value">{{ formatAggregateValue(cellRecordIdsFor(row.key, colVal), matrixCell.field, matrixCell.agg) }}</span>
+                    <span class="pivot-cell-value">{{ formatMeasure(cellMeasure(row.key, colVal), matrixCell.field) }}</span>
                   </template>
                   <template v-else>
                     <span class="pivot-cell-value pivot-cell-list-summary">{{ listCellSummary(row.key, colVal).label }}</span>
@@ -99,7 +99,7 @@ import BaseIcon from './BaseIcon.vue';
 // serveur sur les axes ligne/colonne : ce sont souvent des champs dérivés (related_field, ex:
 // division_id/mef_id) non filtrables en SQL.
 import { ref, computed, onMounted } from 'vue';
-import { useResourceSchema } from '../services/resourceSchema';
+import { useResourceSchema, useSchemaReady } from '../services/resourceSchema';
 import { useQueryClient } from '@tanstack/vue-query';
 import * as api from '../services/api';
 import BaseButton from './BaseButton.vue';
@@ -108,6 +108,7 @@ import { genericCacheKey } from '../composables/useGenericCache';
 import { formatDuration, formatNumber } from '../utils/format';
 import { $gettext, $ngettext } from '../i18n';
 import { selectionConditionMet } from '../utils/fieldExpressions';
+import { fallbackRelationLabel, relationNamesOf } from '../utils/relationNames';
 
 const queryClient = useQueryClient();
 
@@ -138,13 +139,19 @@ const props = defineProps<{
 }>();
 
 const resourceSchema = useResourceSchema();
+const schemaReady = useSchemaReady();
 
 const loading = ref(true);
 const error = ref<string | null>(null);
 const actionError = ref<string | null>(null);
 const actionLoading = ref(false);
 const records = ref<any[]>([]);
-const optionMaps = ref<Record<string, Record<number, string>>>({});
+// Noms des enregistrements liés, par champ puis identifiant : lus dans les lignes (`relation_names`)
+// ou dans les groupes de `read_group` (`[id, nom]`) — plus aucune ressource liée chargée entière.
+const nameMaps = ref<Record<string, Record<string, string>>>({});
+// Mode `read_group` : effectifs et agrégats des croisements (clé `ligne colonne`) et des lignes.
+const groupedCells = ref<Map<string, { count: number; value: number }>>(new Map());
+const groupedRows = ref<Array<{ key: string; combo: unknown[]; measures: Record<string, number> }>>([]);
 const genericActions = ref<any[]>([]);
 const selectedCells = ref<Set<string>>(new Set());
 const cellPopin = ref<{ resourceKey: string; ids: number[]; title: string; listConfig: any; readOnly: boolean } | null>(null);
@@ -175,24 +182,25 @@ function dimHeaderLabel(dim: RowDim): string {
   return dim.overrideLabel || fieldLabel(dim.field);
 }
 
-function dimLabel(dim: RowDim, value: any): string {
-  const resource = fieldResource(dim.field);
-  if (resource) {
-    const map = optionMaps.value[resource] || {};
-    return map[Number(value)] ?? String(value);
-  }
-  return String(value);
+function nameOf(field: string, value: unknown): string {
+  if (!fieldResource(field)) return String(value);
+  return nameMaps.value[field]?.[String(value)] ?? fallbackRelationLabel(value);
 }
 
-const matrixResource = computed(() => (matrixField.value ? fieldResource(matrixField.value) : null));
+function dimLabel(dim: RowDim, value: unknown): string {
+  return nameOf(dim.field, value);
+}
 
 function colLabel(rawVal: string): string {
-  if (matrixResource.value) {
-    const map = optionMaps.value[matrixResource.value] || {};
-    return map[Number(rawVal)] ?? rawVal;
-  }
-  return rawVal;
+  return matrixField.value ? nameOf(matrixField.value, rawVal) : rawVal;
 }
+
+// Pivot purement informatif (cellules agrégées, ni sélection ni couleur) sur une ressource que le
+// serveur sait regrouper : tout vient de `read_group` (audit SEP-5 temps 2), aucun enregistrement
+// n'est téléchargé. Sinon, les seules colonnes utiles des lignes (`?fields=`) : il faut alors les
+// identifiants de chaque croisement (sélection, couleur, fenêtre d'une cellule « liste »).
+const useReadGroup = computed(() => matrixCell.value.type === 'aggregate' && !colorField.value
+  && !selectionEnabled.value && resourceSchema.isSearchable(props.resourceKey));
 
 function cartesian(arrays: any[][]): any[][] {
   return arrays.reduce((acc: any[][], curr: any[]) => acc.flatMap(a => curr.map(c => [...a, c])), [[]] as any[][]);
@@ -200,6 +208,12 @@ function cartesian(arrays: any[][]): any[][] {
 
 const grouped = computed(() => {
   const rowRecordIds = new Map<string, Set<number>>();
+  if (useReadGroup.value) {
+    const rowLabelParts = new Map(groupedRows.value.map((row) => [row.key, row.combo]));
+    for (const row of groupedRows.value) rowRecordIds.set(row.key, new Set());
+    const colValuesSet = new Set<string>([...groupedCells.value.keys()].map((key) => key.split(' ').pop() as string));
+    return { rowRecordIds, rowLabelParts, cellRecordIds: new Map<string, Set<number>>(), colValuesSet };
+  }
   const rowLabelParts = new Map<string, any[]>();
   const cellRecordIds = new Map<string, Set<number>>();
   const colValuesSet = new Set<string>();
@@ -259,6 +273,7 @@ function cellRecordIdsFor(rowKey: string, colVal: string): number[] {
 }
 
 function hasCellContent(rowKey: string, colVal: string): boolean {
+  if (useReadGroup.value) return (groupedCells.value.get(rowKey + ' ' + colVal)?.count ?? 0) > 0;
   return cellRecordIdsFor(rowKey, colVal).length > 0;
 }
 
@@ -268,25 +283,34 @@ function aggregateValue(recordIds: number[], field: string, agg?: string): numbe
   return 0;
 }
 
+// Mesure d'une colonne fixe pour une ligne, et d'un croisement : calculées par `read_group`, ou
+// sommées sur les lignes lues.
+function rowMeasure(row: { key: string; recordIds: number[] }, col: { field: string; agg: string }): number {
+  if (useReadGroup.value) return groupedRows.value.find((r) => r.key === row.key)?.measures[col.field] ?? 0;
+  return aggregateValue(row.recordIds, col.field, col.agg);
+}
+
+function cellMeasure(rowKey: string, colVal: string): number {
+  if (useReadGroup.value) return groupedCells.value.get(rowKey + ' ' + colVal)?.value ?? 0;
+  return aggregateValue(cellRecordIdsFor(rowKey, colVal), matrixCell.value.field, matrixCell.value.agg);
+}
+
 function isDurationField(field: string): boolean {
   return fieldSchemaProp(field)?.ui_type === 'duration';
 }
 
-// Le total agrégé (ex: somme de duration_minutes) reste calculé en minutes brutes (aggregateValue,
-// seule unité cohérente pour une somme) ; seul l'AFFICHAGE bascule en Xh/XhYY pour un champ de type
-// duration — même principe que formatColumnTotal dans GenericList.vue.
-function formatAggregateValue(recordIds: number[], field: string, agg?: string): string | number {
-  const total = aggregateValue(recordIds, field, agg);
+// Le total agrégé (ex: somme de duration_minutes) reste calculé en minutes brutes (seule unité
+// cohérente pour une somme) ; seul l'AFFICHAGE bascule en Xh/XhYY pour un champ de type duration —
+// même principe que formatColumnTotal dans GenericList.vue.
+function formatMeasure(total: number, field: string): string | number {
   return isDurationField(field) ? formatDuration(total) : formatNumber(total);
 }
 
 function listCellSummary(rowKey: string, colVal: string): { label: string; childIds: number[] } {
   const svcIds = cellRecordIdsFor(rowKey, colVal);
   const childField = matrixCell.value.field;
-  const childResource = fieldResource(childField);
-  const map = childResource ? (optionMaps.value[childResource] || {}) : {};
   const childIds = Array.from(new Set(svcIds.flatMap(id => recordsById.value[id]?.[childField] || [])));
-  const labels = childIds.map(cid => map[cid] ?? String(cid));
+  const labels = childIds.map(cid => nameOf(childField, cid));
   const joined = labels.join(', ');
   const label = joined.length > 40 ? $ngettext('%{count} valeur(s)', '%{count} valeur(s)', labels.length, { count: labels.length }) : (joined || '—');
   return { label, childIds };
@@ -362,6 +386,8 @@ async function runAction(action: any) {
     selectedCells.value = new Set();
     window.dispatchEvent(new CustomEvent('resource:mutated', { detail: { resource_name: props.resourceKey } }));
     window.dispatchEvent(new CustomEvent('resource:mutated', { detail: { resource_name: 'alignments' } }));
+    // Les lignes en cache viennent d'être invalidées (resource:mutated) : relues.
+    await queryClient.invalidateQueries({ queryKey: ['genericList', props.resourceKey] });
     await loadRecords();
   } catch (e: any) {
     actionError.value = e.message || $gettext("Échec de l'action.");
@@ -386,39 +412,98 @@ function openCell(rowKey: string, colVal: string) {
   };
 }
 
-const neededResources = computed(() => {
-  const list = [
-    ...rowDims.value.map(d => fieldResource(d.field)),
-    matrixField.value ? fieldResource(matrixField.value) : null,
-    matrixCell.value.type === 'list' ? fieldResource(matrixCell.value.field) : null,
-  ].filter((r): r is string => !!r);
-  return Array.from(new Set(list));
-});
-
-// resources dynamique (dérivé de la config du pivot) : pas de clé statique possible pour une
-// useQuery() dédiée par ressource — queryClient.fetchQuery() partage néanmoins la même entrée de
-// cache que le reste de l'app (voir useGenericCache, architecture.md §15.T) sans imposer de
-// réactivité complète ici (comportement inchangé : un seul chargement, au montage).
-async function loadOptionMaps() {
-  const resources = neededResources.value;
-  const results = await Promise.all(resources.map(r => queryClient.fetchQuery({ queryKey: genericCacheKey(r), queryFn: ({ signal }) => api.fetchAllGenericItems(r, undefined, undefined, { signal }) })));
-  const maps: Record<string, Record<number, string>> = {};
-  resources.forEach((r, i) => {
-    maps[r] = Object.fromEntries((results[i].items || []).map((it: any) => [it.id, it.display_name || it.name || String(it.id)]));
-  });
-  optionMaps.value = maps;
+// Noms des liens lus dans les lignes (`relation_names`) : axes, colonnes, cellules « liste ».
+function collectNames(rows: Array<Record<string, unknown>>) {
+  const fields = [...rowDims.value.map(d => d.field), matrixField.value, matrixCell.value.type === 'list' ? matrixCell.value.field : null]
+    .filter((field): field is string => !!field && !!fieldResource(field));
+  const maps: Record<string, Record<string, string>> = {};
+  for (const field of fields) {
+    const map: Record<string, string> = (maps[field] = {});
+    for (const row of rows) Object.assign(map, relationNamesOf(row, field));
+  }
+  nameMaps.value = maps;
 }
 
+// Colonnes lues sur chaque ligne (mode « lignes ») : axes, colonnes fixes, cellule, couleur.
+const neededFields = computed(() => [...new Set([
+  'id',
+  ...rowDims.value.map(d => d.field),
+  ...fixedColumns.value.map(c => c.field),
+  matrixField.value,
+  matrixCell.value.field,
+  colorField.value,
+].filter((field): field is string => !!field))].sort());
+
+// Groupe de `read_group` : la valeur d'un regroupement (`[id, nom]` pour un lien), son nom retenu.
+function groupValue(field: string, raw: unknown, names: Record<string, Record<string, string>>): unknown {
+  if (Array.isArray(raw)) {
+    (names[field] ||= {})[String(raw[0])] = String(raw[1]);
+    return raw[0];
+  }
+  return raw;
+}
+
+// Mode `read_group` : les croisements (axes des lignes et colonne) et les lignes (axes seuls), avec
+// leurs agrégats, en deux requêtes groupées.
+async function loadGrouped() {
+  const rowFields = rowDims.value.map(d => d.field);
+  const cell = matrixCell.value;
+  const fetchGroups = (groupby: string[], aggregates: string[]) => queryClient.fetchQuery({
+    queryKey: ['genericList', props.resourceKey, { readGroup: { groupby, aggregates, lazy: false } }],
+    queryFn: ({ signal }) => api.readGroup(props.resourceKey, { groupby, aggregates, lazy: false, limit: 1000, signal }),
+  });
+  const cellAggregate = `${cell.field}:${cell.agg || 'sum'}`;
+  const rowAggregates = [...new Set(fixedColumns.value.map(c => `${c.field}:${c.agg || 'sum'}`))];
+  const [cells, rows] = await Promise.all([
+    fetchGroups([...rowFields, matrixField.value as string], [cellAggregate]),
+    fetchGroups(rowFields, rowAggregates),
+  ]);
+  const names: Record<string, Record<string, string>> = {};
+  const cellMap = new Map<string, { count: number; value: number }>();
+  for (const group of cells.groups) {
+    const combo = rowFields.map(field => groupValue(field, group[field], names));
+    const col = groupValue(matrixField.value as string, group[matrixField.value as string], names);
+    if (combo.some(v => v === null || v === undefined) || col === null || col === undefined) continue;
+    cellMap.set(`${combo.join(' ')} ${col}`, { count: group.__count, value: Number(group[cellAggregate]) || 0 });
+  }
+  groupedRows.value = rows.groups.flatMap((group) => {
+    const combo = rowFields.map(field => groupValue(field, group[field], names));
+    if (combo.some(v => v === null || v === undefined)) return [];
+    const measures = Object.fromEntries(fixedColumns.value.map(c => [c.field, Number(group[`${c.field}:${c.agg || 'sum'}`]) || 0]));
+    return [{ key: combo.join(' '), combo, measures }];
+  });
+  groupedCells.value = cellMap;
+  nameMaps.value = names;
+}
+
+// Mode « lignes » : les seules colonnes utiles (une ressource virtuelle, que le serveur ne sait pas
+// projeter ni regrouper, est lue entière, comme avant).
 async function loadRecords() {
-  const res = await queryClient.fetchQuery({ queryKey: genericCacheKey(props.resourceKey), queryFn: ({ signal }) => api.fetchAllGenericItems(props.resourceKey, undefined, undefined, { signal }) });
+  if (useReadGroup.value) {
+    await loadGrouped();
+    return;
+  }
+  const searchable = resourceSchema.isSearchable(props.resourceKey);
+  const res = searchable
+    ? await queryClient.fetchQuery({
+      queryKey: ['genericList', props.resourceKey, { fields: neededFields.value }],
+      queryFn: ({ signal }) => api.searchAllGenericList(props.resourceKey, { fields: neededFields.value, signal }),
+    })
+    : await queryClient.fetchQuery({
+      queryKey: genericCacheKey(props.resourceKey),
+      queryFn: ({ signal }) => api.fetchAllGenericItems(props.resourceKey, undefined, undefined, { signal }),
+    });
   records.value = res.items || [];
+  collectNames(records.value);
 }
 
 async function loadAll() {
   loading.value = true;
   error.value = null;
   try {
-    await Promise.all([loadRecords(), loadOptionMaps()]);
+    // `read_group` ou lignes projetées : le schéma le dit (sinon, la ressource serait lue entière).
+    await schemaReady();
+    await loadRecords();
     genericActions.value = await api.fetchGenericActions(props.resourceKey).catch(() => []);
   } catch (e: any) {
     error.value = e.message || $gettext('Erreur lors du chargement du pivot.');

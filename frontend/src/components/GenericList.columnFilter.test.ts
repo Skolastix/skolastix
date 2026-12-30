@@ -134,41 +134,15 @@ describe('entonnoir de l\'en-tête de colonne', () => {
     wrapper.unmount();
   });
 
-  async function appliquerCorrespondA(provide: Record<string, unknown>, withOptions: boolean) {
-    const wrapper = await monter({ resolveResourceFields: (r: string) => (r === 'tags' ? TAG_FIELDS : []), ...provide }, withOptions);
+  // « Correspond à » (`any`, sous-filtre sur la ressource liée) n'est évalué que par le serveur
+  // (audit SEP-5 temps 2) : une liste en mémoire ne le propose pas, même quand l'application fournit
+  // les champs de la ressource liée. Liste servie par le serveur : GenericList.server.test.ts.
+  it('liste en mémoire : pas de « correspond à », même avec les champs de la ressource liée', async () => {
+    const wrapper = await monter({ resolveResourceFields: (r: string) => (r === 'tags' ? TAG_FIELDS : []) });
     await wrapper.findAll('.th-filter-btn')[2].trigger('click');
     await flushPromises();
     const operator = document.querySelector<HTMLSelectElement>('.domain-operator-select')!;
-    expect(Array.from(operator.options).map(o => o.textContent)).toContain('correspond à');
-    operator.value = 'any';
-    operator.dispatchEvent(new Event('change'));
-    await flushPromises();
-    // Sous-filtre : champs de la ressource liée ; « Couleur contient bleu ».
-    const subRow = document.querySelector('.domain-any-block .domain-condition-row')!;
-    const subField = subRow.querySelector<HTMLSelectElement>('.domain-field-select')!;
-    expect(Array.from(subField.options).map(o => o.textContent)).toEqual(['Nom', 'Couleur']);
-    subField.value = 'color';
-    subField.dispatchEvent(new Event('change'));
-    await flushPromises();
-    const subInput = document.querySelector<HTMLInputElement>('.domain-any-block input.domain-value-input')!;
-    subInput.value = 'bleu';
-    subInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-    await flushPromises();
-    return wrapper;
-  }
-
-  it('liste multiple : « correspond à » ouvre un sous-filtre sur la ressource liée', async () => {
-    const wrapper = await appliquerCorrespondA({}, true);
-    expect(lignesAffichees(wrapper)).toEqual(['Supprimer « Annexe »']);
-    wrapper.unmount();
-  });
-
-  it('« correspond à » sans options : la ressource liée est lue une fois, quand le filtre s\'applique (audit FRONT-1)', async () => {
-    const load = vi.fn(async () => TAGS.map(tag => ({ ...tag.rawData, display_name: tag.label })));
-    const wrapper = await appliquerCorrespondA({ loadResourceRecords: load }, false);
-    expect(load).toHaveBeenCalledTimes(1);
-    expect(load).toHaveBeenCalledWith('tags');
-    expect(lignesAffichees(wrapper)).toEqual(['Supprimer « Annexe »']);
+    expect(Array.from(operator.options).map(o => o.textContent)).not.toContain('correspond à');
     wrapper.unmount();
   });
 });

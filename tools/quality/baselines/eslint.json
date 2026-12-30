@@ -15,7 +15,7 @@
    "@typescript-eslint/no-explicit-any": 1
   },
   "frontend/src/App.vue": {
-   "@typescript-eslint/no-explicit-any": 105,
+   "@typescript-eslint/no-explicit-any": 103,
    "@typescript-eslint/no-unused-vars": 3,
    "no-useless-assignment": 1
   },
@@ -113,7 +113,7 @@
    "@typescript-eslint/no-explicit-any": 7
   },
   "frontend/src/components/GenericList.vue": {
-   "@typescript-eslint/no-explicit-any": 89,
+   "@typescript-eslint/no-explicit-any": 81,
    "@typescript-eslint/no-unused-vars": 7
   },
   "frontend/src/components/GenericListCustomFilterModal.vue": {
@@ -133,14 +133,14 @@
    "@typescript-eslint/no-explicit-any": 1
   },
   "frontend/src/components/GenericListModal.vue": {
-   "@typescript-eslint/no-explicit-any": 32
+   "@typescript-eslint/no-explicit-any": 31
   },
   "frontend/src/components/GenericListRow.vue": {
    "@typescript-eslint/no-explicit-any": 2,
    "@typescript-eslint/no-unused-vars": 1
   },
   "frontend/src/components/GenericPivot.vue": {
-   "@typescript-eslint/no-explicit-any": 19
+   "@typescript-eslint/no-explicit-any": 17
   },
   "frontend/src/components/ModulePanel.vue": {
    "@typescript-eslint/no-explicit-any": 1
@@ -281,7 +281,7 @@
    "@typescript-eslint/no-explicit-any": 5
   },
   "frontend/src/composables/useMenuGuidance.ts": {
-   "@typescript-eslint/no-explicit-any": 2
+   "@typescript-eslint/no-explicit-any": 1
   },
   "frontend/src/composables/useRelationAutocomplete.test.ts": {
    "@typescript-eslint/no-explicit-any": 1
@@ -546,13 +546,10 @@
    "@typescript-eslint/no-explicit-any": 1
   },
   "frontend/src/utils/domain.test.ts": {
-   "@typescript-eslint/no-explicit-any": 6
+   "@typescript-eslint/no-explicit-any": 2
   },
   "frontend/src/utils/domain.ts": {
-   "@typescript-eslint/no-explicit-any": 11
-  },
-  "frontend/src/utils/domainContext.ts": {
-   "@typescript-eslint/no-explicit-any": 2
+   "@typescript-eslint/no-explicit-any": 8
   },
   "frontend/src/utils/fieldExpressions.test.ts": {
    "@typescript-eslint/no-explicit-any": 3
@@ -573,12 +570,12 @@
    "@typescript-eslint/no-explicit-any": 3
   },
   "frontend/src/utils/tiles.ts": {
-   "@typescript-eslint/no-explicit-any": 12
+   "@typescript-eslint/no-explicit-any": 11
   },
   "frontend/src/utils/touchDragBridge.test.ts": {
    "@typescript-eslint/no-explicit-any": 2
   }
  },
  "tool": "eslint",
- "total": 1393
+ "total": 1369
 }

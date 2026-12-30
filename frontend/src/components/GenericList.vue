@@ -20,17 +20,19 @@
             v-if="canExtendSelectionToAllFiltered"
             type="button"
             class="select-all-link"
-            :title="$gettext('Tout sélectionner %{count}', { count: filteredItems.length })"
+            :disabled="selectingAll"
+            :title="$gettext('Sélectionner les %{count} lignes correspondantes', { count: listTotal })"
             @click="selectAllFiltered"
           >
-            <span class="toolbar-label">{{ $gettext('Tout sélectionner %{count}', { count: filteredItems.length }) }}</span>
-            <span class="toolbar-compact-only">{{ $gettext('Tout (%{count})', { count: filteredItems.length }) }}</span>
+            <span class="toolbar-label">{{ $gettext('Sélectionner les %{count} lignes correspondantes', { count: listTotal }) }}</span>
+            <span class="toolbar-compact-only">{{ $gettext('Tout (%{count})', { count: listTotal }) }}</span>
           </button>
         </span>
         <GenericListGroupByPicker
           v-if="listConfig?.showGroupByWidget !== false && !isTreeMode"
           :modelValue="internalGroupBy"
           :candidateFields="groupableFields"
+          :granularities="GROUP_BY_GRANULARITIES"
           @update:modelValue="internalGroupBy = $event"
         />
         <GenericListFilterPicker
@@ -79,8 +81,21 @@
       </DropdownMenuButton>
     </div>
 
+    <!-- Demande que le serveur refuse (architecture.md § 15.AT) : un filtre enregistré devenu invalide
+         (champ qui n'est plus filtrable, valeur mal formée…) affiche ce message à la place des lignes,
+         avec de quoi retirer les filtres — jamais un écran cassé. -->
+    <div v-if="listError" class="list-error" role="alert">
+      <BaseIcon name="alert-triangle" />
+      <span class="list-error-text">{{ listError.status === 400
+        ? $gettext('Ce filtre ne peut pas être appliqué : %{message}', { message: listError.message })
+        : listError.message }}</span>
+      <button v-if="listError.status === 400 && activeDomain.length" type="button" class="list-error-action" @click="clearFilters">
+        {{ $gettext('Retirer les filtres') }}
+      </button>
+    </div>
+
     <!-- Conteneur de table avec scroll -->
-    <div class="table-wrapper" :class="{ 'is-scrolled': tableScrolled }" ref="tableWrapperRef" @scroll="onScroll">
+    <div v-else class="table-wrapper" :class="{ 'is-scrolled': tableScrolled, 'is-fetching': listData.fetching.value }" ref="tableWrapperRef" @scroll="onScroll">
       <table class="premium-table" :style="{ minWidth: totalTableWidth + 'px' }">
         <!-- table-layout: fixed résout normalement les largeurs de colonnes à partir des cellules de
              la PREMIÈRE ligne — avec un en-tête à sur-en-têtes (plusieurs <tr>, rowspan/colspan
@@ -281,7 +296,7 @@
 
           <tr v-if="!isGrouped && displayedItems.length === 0" class="empty-tr">
             <td :colspan="visibleColumns.length + (isMultiSelectAllowed ? 2 : 1) + (isTreeMode ? 1 : 0)" class="empty-td">
-              {{ $gettext('Aucune donnée à afficher.') }}
+              {{ listData.loading.value ? $gettext('Chargement en cours...') : $gettext('Aucune donnée à afficher.') }}
             </td>
           </tr>
           <!-- Corps plat (regroupement inactif) : ligne de donnée extraite dans GenericListRow.vue,
@@ -305,7 +320,7 @@
             </GenericListGroupHeaderRow>
             <tr v-if="pagedGroupTree.length === 0" class="empty-tr">
               <td :colspan="visibleColumns.length + (isMultiSelectAllowed ? 2 : 1) + (isTreeMode ? 1 : 0)" class="empty-td">
-                {{ $gettext('Aucune donnée à afficher.') }}
+                {{ listData.loading.value ? $gettext('Chargement en cours...') : $gettext('Aucune donnée à afficher.') }}
               </td>
             </tr>
           </template>
@@ -351,7 +366,7 @@
          choisir). -->
     <div v-if="listConfig?.enableFrontEndPagination !== false" class="list-pagination">
       <div class="pagination-left">
-        <span class="toolbar-badge">{{ displayedCount > 1 ? $gettext('%{count} éléments sur %{total}', { count: displayedCount, total: filteredItems.length }) : $gettext('%{count} élément sur %{total}', { count: displayedCount, total: filteredItems.length }) }}</span>
+        <span class="toolbar-badge">{{ displayedCount > 1 ? $gettext('%{count} éléments sur %{total}', { count: displayedCount, total: listTotal }) : $gettext('%{count} élément sur %{total}', { count: displayedCount, total: listTotal }) }}</span>
         <label class="per-page-selector">
           <span class="per-page-text">{{ $gettext('Afficher') }}</span>
           <select v-model="perPage" class="select-custom">
@@ -449,7 +464,7 @@
 
 <script setup lang="ts">
 import BaseIcon from './BaseIcon.vue';
-import { ref, shallowRef, reactive, computed, watch, nextTick, onMounted, onUnmounted, provide, inject } from 'vue';
+import { ref, reactive, computed, watch, nextTick, onMounted, onUnmounted, provide, inject } from 'vue';
 import { listReadFields } from '../utils/listFields';
 import DurationInput from './DurationInput.vue';
 import SearchableSelect from './SearchableSelect.vue';
@@ -474,12 +489,13 @@ import { GENERIC_LIST_ROW_CONTEXT, type RowAction } from './genericListRowContex
 import { GENERIC_LIST_GROUP_CONTEXT } from './genericListGroupContext';
 import { resolveWidget } from './widgets/registry';
 import { formatDuration, formatNumber } from '../utils/format';
-import { isoWeekOf, localDateOfTimestamp, mondayOfWeek } from '../utils/date';
-import { evaluateDomain, isFieldFilterableInDomain, type DomainNode } from '../utils/domain';
-import { conditionOf, evaluateCondition, rowDecorationClasses, selectionConditionMet, sortByOrder, type UiCondition } from '../utils/fieldExpressions';
+import { evaluateDomain, isFieldFilterableInDomain, type DomainNode, type ResolveResourceFields } from '../utils/domain';
+import { conditionOf, evaluateCondition, rowDecorationClasses, selectionConditionMet, type UiCondition } from '../utils/fieldExpressions';
 import { richTextToPlain } from '../utils/richText';
-import { fallbackRelationLabel, relationNameOf, relationNamesOf } from '../utils/relationNames';
-import { buildDomainContext, type ResolveResourceFields } from '../utils/domainContext';
+import { relationNameOf } from '../utils/relationNames';
+import { andDomain, orDomain, pickListData, serverDomainOf, type DateGroupGranularity, type GroupByLevel, type ListData, type ListDataState, type ListGroupNode } from '../composables/listData';
+import { useMemoryListData } from '../composables/useMemoryListData';
+import { useServerListData, type ServerListSource } from '../composables/useServerListData';
 import * as api from '../services/api';
 import { getAppHost } from '../modules/registry';
 import { $gettext, $ngettext } from '../i18n';
@@ -530,6 +546,11 @@ interface FormField {
   // Capacité publiée par le modèle (generic.py::_publish_capabilities) ; sortable et filterable
   // sont plus haut.
   groupable?: boolean;
+  // Agrégat publié par le modèle (`sum`, `avg`…) : le serveur sait calculer le sous-total d'un
+  // groupe sur ce champ (`read_group`) ; une colonne qui n'en a pas n'a pas de sous-total dans une
+  // liste servie par le serveur.
+  aggregator?: string;
+  hideTotal?: boolean;
   // Champ technique (audit) : champ du modèle comme un autre, absent seulement de la fiche générée
   // sans mise en page (GenericForm.vue).
   technical?: boolean;
@@ -676,17 +697,8 @@ interface ListConfig {
   treeBy?: string;
 }
 
-// Granularités de troncature disponibles pour regrouper par un champ "date" (suffixe
-// "field:granularité" dans ListConfig.groupBy, voir GroupByLevel/parseGroupByLevel) — "month" est la
-// maille par défaut si omise sur un champ date, comme Odoo (DEFAULT_INTERVAL du client web).
-type DateGroupGranularity = 'day' | 'week' | 'month' | 'quarter' | 'year';
-
-// Un niveau de regroupement résolu (une entrée de `internalGroupBy`, dérivée d'une chaîne
-// ListConfig.groupBy) — `granularity` n'a de sens que pour un champ FormField.type === 'date'.
-interface GroupByLevel {
-  key: string;
-  granularity?: DateGroupGranularity;
-}
+// Granularités de regroupement d'un champ date et niveau de regroupement : composables/listData.ts
+// (« month » par défaut sur un champ date, comme Odoo).
 
 function renderMarkdown(md: string | undefined): string {
   if (!md) return '';
@@ -741,7 +753,15 @@ const props = defineProps<{
   rowActionHandler?: (action: RowAction, item: any) => Promise<void>;
   title: string;
   columns: ColumnDef[];
-  items: any[];
+  // Source « mémoire » (composables/listData.ts) : des lignes déjà dans le navigateur — liste
+  // intégrée d'un formulaire en cours de saisie, lignes d'un assistant, ressource virtuelle.
+  items?: any[];
+  // Source « serveur » : la liste d'une ressource (toutes, petites tables comprises — audit SEP-5
+  // temps 2) ; le serveur filtre, trie, pagine et regroupe. Prioritaire sur `items`.
+  source?: ServerListSource | null;
+  // Lignes ajoutées mais pas encore enregistrées (id « new_… », saisie directe) d'une liste servie
+  // par le serveur : affichées en tête de la page, hors du domaine et de l'ordre.
+  draftRows?: any[];
   fields?: FormField[];
   listConfig?: ListConfig;
   // Restauration de sélection depuis l'URL (voir architecture.md, "URLs profondes") — appliquée
@@ -808,11 +828,17 @@ const emit = defineEmits<{
   // qui charge des lignes projetées (`?fields=`, App.vue) les redemande avec ceux qui manquent
   // (utils/listFields.ts, audit FRONT-1).
   (e: 'needed-fields', names: string[]): void;
+  // Lignes de la page affichée (liste servie par le serveur) : le parent qui en a besoin (largeur des
+  // colonnes, enregistrement du maître d'une liste détail) les lit ici, sans requête.
+  (e: 'rows-change', rows: any[]): void;
 }>();
 
 const isMultiSelectAllowed = computed(() => {
   return props.listConfig?.allowMultiSelect !== false;
 });
+
+// Liste d'une ressource, servie par le serveur (composables/listData.ts) — sinon des lignes en mémoire.
+const isServerList = computed(() => !!props.source?.resource);
 
 const isEditableInline = computed(() => {
   return props.listConfig?.editableInline !== false;
@@ -881,11 +907,16 @@ function isColumnReadOnly(key: string, item?: any): boolean {
 // Capacité publiée par le modèle pour chaque champ (generic.py::_publish_capabilities : jamais une
 // relation multiple, qui n'a pas d'ordre), que ce panneau peut surcharger
 // (listConfig.columns[key].sortable, prioritaire).
+// Une liste servie par le serveur ne trie que ce que le serveur sait trier : un champ du modèle publié
+// triable — une colonne sans champ (décorative) ou un champ calculé sans expression SQL n'est pas
+// présenté comme triable, quelle que soit la configuration de l'écran.
 function isColumnSortable(key: string): boolean {
   const colConf = props.listConfig?.columns?.[key];
+  const field = getFieldDef(key);
+  if (isServerList.value && (!field || field.sortable === false)) return false;
   if (colConf?.sortable === false) return false;
   if (colConf?.sortable === true) return true;
-  return getFieldDef(key)?.sortable !== false;
+  return field?.sortable !== false;
 }
 
 function isColumnRequired(key: string): boolean {
@@ -1046,13 +1077,6 @@ function getWidgetName(key: string): string | undefined {
   return resolvedCellWidget(key)?.name;
 }
 
-// Colonne triée sur ce qu'elle affiche et non sur sa valeur : une liste de choix (libellé de
-// l'option) ou une relation (nom de l'enregistrement lié, lu dans `relation_names`) — trier une
-// colonne « Professeur » par identifiant donnait un ordre sans rapport avec les noms affichés.
-function sortsByLabel(fieldDef: FormField | undefined): boolean {
-  return Boolean(fieldDef && (fieldDef.type === 'select' || fieldDef.options || fieldDef.resource));
-}
-
 function getDisplayValue(item: any, key: string): string {
   const val = item[key];
   if (val === undefined || val === null) return '';
@@ -1078,7 +1102,11 @@ function isFieldGroupable(field: FormField): boolean {
   return field.groupable !== false;
 }
 
-const GROUP_BY_GRANULARITIES: DateGroupGranularity[] = ['day', 'week', 'month', 'quarter', 'year'];
+// Le trimestre n'existe que pour une liste en mémoire : `read_group` regroupe par jour, semaine, mois
+// ou année.
+const GROUP_BY_GRANULARITIES = computed<DateGroupGranularity[]>(() => (
+  isServerList.value ? ['day', 'week', 'month', 'year'] : ['day', 'week', 'month', 'quarter', 'year']
+));
 
 // Parse une entrée ListConfig.groupBy ("field" ou "field:granularité") en GroupByLevel, en
 // ignorant silencieusement une clé de champ inconnue ou non regroupable (voir isFieldGroupable) —
@@ -1088,7 +1116,7 @@ function parseGroupByEntry(entry: string): GroupByLevel | null {
   const field = getFieldDef(key);
   if (!field || !isFieldGroupable(field)) return null;
   if (!isDateGroupField(field)) return { key };
-  const granularity = GROUP_BY_GRANULARITIES.includes(granRaw as DateGroupGranularity)
+  const granularity = GROUP_BY_GRANULARITIES.value.includes(granRaw as DateGroupGranularity)
     ? (granRaw as DateGroupGranularity)
     : 'month';
   return { key, granularity };
@@ -1262,27 +1290,9 @@ const treeModeEnabled = ref(true);
 // jamais les deux rendus en même temps (voir ListConfig.treeBy).
 const isTreeMode = computed(() => !!props.listConfig?.treeBy && treeModeEnabled.value && !isGrouped.value);
 
-const TREE_ROOT_KEY = '__tree_root__';
-
-// Regroupe filteredItems par valeur du champ treeBy — une ligne dont la valeur ne pointe vers
-// AUCUNE autre ligne du jeu filtré (parent hors filtre/recherche, ou valeur nulle) est promue
-// racine plutôt qu'orpheline invisible : le filtrage/tri texte existant (filteredItems) reste donc
-// utilisable tel quel en amont, sans jamais faire disparaître silencieusement une ligne enfant.
-const treeChildrenMap = computed(() => {
-  const map = new Map<any, any[]>();
-  if (!isTreeMode.value) return map;
-  const field = props.listConfig!.treeBy!;
-  const idsInSet = new Set(filteredItems.value.map(r => r.id));
-  for (const row of filteredItems.value) {
-    const parentId = row[field];
-    const key = (parentId === null || parentId === undefined || !idsInSet.has(parentId)) ? TREE_ROOT_KEY : parentId;
-    if (!map.has(key)) map.set(key, []);
-    map.get(key)!.push(row);
-  }
-  return map;
-});
-
-const treeRootRows = computed(() => treeChildrenMap.value.get(TREE_ROOT_KEY) || []);
+// Racines, enfants et métadonnées de l'arbre : la source de données (composables/listData.ts) — en
+// mémoire, une ligne dont le parent n'est pas dans le jeu filtré devient une racine ; au serveur, les
+// enfants d'un nœud se chargent quand on le déplie.
 
 // État de dépli/repli par id de ligne (pas par path comme manuallyToggledPaths : un id de ligne
 // réelle est déjà une clé stable à travers les reconstructions, contrairement à un bucket de
@@ -1317,27 +1327,8 @@ function toggleTreeNode(id: any) {
   treeExpandedIds.value = next;
 }
 
-interface TreeMeta { level: number; hasChildren: boolean; expanded: boolean; }
-
-// Métadonnées (profondeur, présence d'enfants, état déplié) par id de ligne — calculées sur
-// L'INTÉGRALITÉ de l'arbre (pas seulement la page courante, voir pagedTreeRootRows) : une ligne
-// doit connaître son niveau même repliée, pour l'indentation au moment où son parent est déplié.
-const treeMetaById = computed(() => {
-  const metaMap = new Map<any, TreeMeta>();
-  if (!isTreeMode.value) return metaMap;
-  const childrenMap = treeChildrenMap.value;
-  function walk(parentKey: any, level: number) {
-    for (const row of (childrenMap.get(parentKey) || [])) {
-      metaMap.set(row.id, { level, hasChildren: childrenMap.has(row.id), expanded: isTreeNodeExpanded(row.id, level) });
-      walk(row.id, level + 1);
-    }
-  }
-  walk(TREE_ROOT_KEY, 0);
-  return metaMap;
-});
-
-function treeMetaFor(id: any): TreeMeta | null {
-  return treeMetaById.value.get(id) || null;
+function treeMetaFor(id: any) {
+  return listData.treeMeta(id);
 }
 
 // Dropdown colonnes
@@ -1454,12 +1445,8 @@ const hasAppliedInitialSelection = ref(false);
 watch(() => props.initialSelectedIds, (ids, previous) => {
   if (!ids || ids.length === 0 || ids === previous) return;
   hasAppliedInitialSelection.value = false;
-  applyInitialSelection(props.items);
+  applyInitialSelection(selectionSourceRows());
 });
-// Panneaux empilés (téléphone, usePanelFocus.ts) : une liste détail se montre quand une nouvelle
-// sélection du maître lui donne ses lignes. Une liste maître ne demande rien (premier panneau).
-useRevealInPanel(() => (props.listConfig?.filterFromMasterField ? props.items : null));
-watch(() => props.items, (newItems) => applyInitialSelection(newItems), { immediate: true });
 
 function applyInitialSelection(newItems: any[] | undefined) {
   if (hasAppliedInitialSelection.value) return;
@@ -1527,25 +1514,11 @@ const activeCustomIds = ref<Set<number>>(new Set());
 const adhocCustomDomain = ref<DomainNode>([]);
 const showCustomFilterModal = ref(false);
 // Champs d'une autre ressource (App.vue::getFormFieldsConfig) : sous-filtre d'un `any` sur une liste
-// multiple, et contexte d'évaluation imbriqué. Absent hors de l'application (tests, aperçus) :
-// l'opérateur « correspond à » n'est alors pas proposé.
-const resolveResourceFields = inject<ResolveResourceFields | null>('resolveResourceFields', null);
-// Enregistrements d'une ressource liée, lus à la demande pour un sous-filtre « correspond à »
-// (`any`) appliqué (App.vue) : plus aucune ressource liée préchargée (audit FRONT-1).
-const loadResourceRecords = inject<((resource: string) => Promise<Array<Record<string, unknown>>>) | null>('loadResourceRecords', null);
-const relatedRecordsByResource = shallowRef<Record<string, Array<Record<string, unknown>>>>({});
-const requestedRelatedResources = new Set<string>();
-// Ressources liées que les `any` du filtre appliqué parcourent (sous-filtres imbriqués compris).
-function anyResourcesOf(domain: unknown, fields: Array<{ key: string; resource?: string }> | undefined, found: Set<string>) {
-  if (!Array.isArray(domain)) return;
-  for (const token of domain) {
-    if (!Array.isArray(token) || token[1] !== 'any') continue;
-    const resource = fields?.find(f => f.key === token[0])?.resource;
-    if (!resource) continue;
-    found.add(resource);
-    anyResourcesOf(token[2], resolveResourceFields?.(resource), found);
-  }
-}
+// multiple (« correspond à »). Proposé seulement pour une liste servie par le serveur, qui l'évalue
+// (le navigateur n'évalue plus que des conditions simples, sur des lignes en mémoire) ; absent hors
+// de l'application (tests, aperçus).
+const injectedResolveResourceFields = inject<ResolveResourceFields | null>('resolveResourceFields', null);
+const resolveResourceFields = computed<ResolveResourceFields | null>(() => (isServerList.value ? injectedResolveResourceFields : null));
 
 // Colonne dont l'entonnoir a ouvert la popin (null : bouton « Filtre personnalisé… »).
 const customFilterAppendField = ref<string | null>(null);
@@ -1564,6 +1537,10 @@ function isColumnFilterable(key: string): boolean {
   return !!field && isFieldFilterableInDomain(field);
 }
 const hasAppliedAutoFilters = ref(false);
+// Filtres enregistrés lus (et appliqués s'ils s'appliquent d'office) : une liste servie par le
+// serveur attend ce moment pour sa première requête — sans quoi elle chargerait une page sans le
+// filtre automatique, aussitôt remplacée.
+const filtersReady = ref(false);
 
 const capabilities = ref<{ export: boolean; import: boolean }>({ export: false, import: false });
 api.fetchWhoAmICached().then(who => {
@@ -1577,12 +1554,25 @@ api.fetchWhoAmICached().then(who => {
 const notificationStore = useNotificationStore();
 const dataExchangePending = ref(false);
 
-// Lignes concernées, dans l'ordre affiché (filtres et tri appliqués, toutes pages confondues) : la
-// sélection si elle existe, sinon toute la liste filtrée. Toujours des identifiants désignés : le
-// filtrage de l'écran est évalué côté navigateur, le serveur ne pourrait pas le reproduire.
-function displayedTargetItems(): any[] {
-  if (selectedIds.value.size === 0) return filteredItems.value;
-  return filteredItems.value.filter(item => selectedIds.value.has(item.id));
+// Identifiants concernés par un export : la sélection si elle existe (chargée ou non : « les N lignes
+// correspondantes »), sinon toutes les lignes du filtre, lues par la source (une requête `fields=id`
+// pour une liste servie par le serveur). Toujours des identifiants désignés.
+async function targetIds(): Promise<number[]> {
+  const ids = selectedIds.value.size ? [...selectedIds.value] : await listData.allIds();
+  return ids.map(Number).filter(id => !Number.isNaN(id));
+}
+
+// Lignes sélectionnées, avec leurs valeurs (copie dans le presse-papiers) : celles déjà chargées, et
+// les autres relues par identifiants (sélection « les N lignes correspondantes »).
+async function selectedRowsWithValues(): Promise<any[]> {
+  const loaded = loadedRowsById.value;
+  const missing = [...selectedIds.value].filter(id => !loaded.has(id) && typeof id === 'number');
+  let fetched: any[] = [];
+  if (missing.length && isServerList.value) {
+    fetched = (await api.searchAllGenericList(props.title, { filters: { ids: missing.join(',') }, fields: props.source?.fields ?? null })).items;
+  }
+  const byId = new Map([...loaded, ...fetched.map(row => [row.id, row] as [any, any])]);
+  return [...selectedIds.value].map(id => byId.get(id)).filter(Boolean);
 }
 
 // Colonnes exportables : les colonnes visibles qui correspondent à un champ du modèle (les
@@ -1633,9 +1623,11 @@ async function onDataMenuSelect(item: DropdownMenuItem) {
 // Un seul menu, comme l'en-tête de la fiche (§ AH) : actions groupées métier, impression, export /
 // import, puis Supprimer la sélection en dernière entrée, à part et en rouge.
 
-// Enregistrements sélectionnés (objets complets), pour les conditions des actions groupées.
+// Enregistrements sélectionnés déjà chargés, pour les conditions des actions groupées. Une sélection
+// « les N lignes correspondantes » compte des lignes non chargées : la condition d'une action n'est
+// évaluée que sur les lignes chargées (le serveur vérifie de toute façon chaque enregistrement).
 const selectedRecords = computed(() => {
-  const byId = new Map(props.items.map((item: any) => [item.id, item]));
+  const byId = loadedRowsById.value;
   return [...selectedIds.value].map(id => byId.get(id)).filter(Boolean);
 });
 
@@ -1756,11 +1748,15 @@ async function runBulkAction(action: any) {
 // Export avec choix des colonnes et modèles d'export (DataExportDialog.vue).
 const exportDialog = ref<{ ids: number[]; columns: { path: string; label: string }[] } | null>(null);
 
-function openExportDialog() {
-  exportDialog.value = {
-    ids: displayedTargetItems().map(item => Number(item.id)).filter(id => !Number.isNaN(id)),
-    columns: exportableColumns().map(column => ({ path: column.key, label: column.label })),
-  };
+async function openExportDialog() {
+  try {
+    exportDialog.value = {
+      ids: await targetIds(),
+      columns: exportableColumns().map(column => ({ path: column.key, label: column.label })),
+    };
+  } catch (error: any) {
+    notificationStore.showNotification('error', error?.message || $gettext("Erreur lors de l'export."));
+  }
 }
 
 // Ctrl+V (Cmd+V) : des lignes copiées depuis un tableur ouvrent l'assistant d'import, avec le
@@ -1817,7 +1813,7 @@ async function exportList(format: api.ExportFormat, importCompatible = false) {
       format,
       fields: columns.map(column => column.key),
       labels: Object.fromEntries(columns.map(column => [column.key, column.label])),
-      ids: displayedTargetItems().map(item => Number(item.id)).filter(id => !Number.isNaN(id)),
+      ids: await targetIds(),
       ...(importCompatible ? { import_compatible: true } : {}),
     });
   } catch (error: any) {
@@ -1842,8 +1838,8 @@ async function copySelectionToClipboard(event: KeyboardEvent) {
   if (window.getSelection()?.toString()) return;
   event.preventDefault();
   const columns = visibleColumns.value;
-  const rows = displayedTargetItems().map(item => columns.map(column => getDisplayValue(item, column.key)));
   try {
+    const rows = (await selectedRowsWithValues()).map(item => columns.map(column => getDisplayValue(item, column.key)));
     await navigator.clipboard.writeText(tableToTsv(columns.map(column => column.label), rows));
     notificationStore.showNotification('success', $gettext('%{count} ligne(s) copiée(s) : collez-les dans un tableur.', { count: rows.length }));
   } catch {
@@ -1888,13 +1884,6 @@ function onCustomFilterSaved(record: CustomFilterRecord) {
   adhocCustomDomain.value = [];
 }
 
-function combineDomains(domains: DomainNode[], connector: '&' | '|'): DomainNode {
-  const nonEmpty = domains.filter(d => d && d.length > 0);
-  if (nonEmpty.length === 0) return [];
-  if (nonEmpty.length === 1) return nonEmpty[0];
-  return [...new Array(nonEmpty.length - 1).fill(connector), ...nonEmpty.flat()];
-}
-
 const activeDomain = computed<DomainNode>(() => {
   const orTerms: DomainNode[] = [];
   for (const f of props.listConfig?.predefinedFilters || []) {
@@ -1909,22 +1898,17 @@ const activeDomain = computed<DomainNode>(() => {
       }
     }
   }
-  return combineDomains([combineDomains(orTerms, '|'), adhocCustomDomain.value], '&');
+  // Facettes cochées en OU (chacune ramenée à une expression), puis en ET avec le filtre personnalisé.
+  return andDomain(orDomain(...orTerms), adhocCustomDomain.value);
 });
 
-// Sous-filtre « correspond à » appliqué : les enregistrements de la ressource liée, une fois.
-watch(() => activeDomain.value, (domain) => {
-  if (!loadResourceRecords) return;
-  const found = new Set<string>();
-  anyResourcesOf(domain, props.fields, found);
-  for (const resource of found) {
-    if (requestedRelatedResources.has(resource)) continue;
-    requestedRelatedResources.add(resource);
-    loadResourceRecords(resource).then((records) => {
-      relatedRecordsByResource.value = { ...relatedRecordsByResource.value, [resource]: records };
-    }, (error) => console.error(`Lecture de ${resource} impossible`, error));
-  }
-}, { immediate: true });
+// Filtres retirés d'un coup (message d'un filtre que le serveur refuse) : rien n'est supprimé des
+// filtres enregistrés, ils sont seulement décochés.
+function clearFilters() {
+  activePredefinedNames.value = new Set();
+  activeCustomIds.value = new Set();
+  adhocCustomDomain.value = [];
+}
 
 // Tri
 const sortBy = ref<string | null>(null);
@@ -2014,7 +1998,11 @@ watch(() => props.title, async (resourceKey) => {
   // 2. Filtres personnalisés (custom_filters) de cette ressource.
   customFilters.value = [];
   hasAppliedAutoFilters.value = false;
-  if (!resourceKey) return;
+  filtersReady.value = false;
+  if (!resourceKey) {
+    filtersReady.value = true;
+    return;
+  }
   try {
     const { items } = await api.fetchAllGenericItems('custom_filters', undefined, { resource: resourceKey });
     customFilters.value = items as CustomFilterRecord[];
@@ -2030,263 +2018,8 @@ watch(() => props.title, async (resourceKey) => {
     const autoIds = customFilters.value.filter(f => f.is_auto_apply).map(f => f.id);
     if (autoIds.length) activeCustomIds.value = new Set(autoIds);
   }
+  if (props.title === resourceKey) filtersReady.value = true;
 }, { immediate: true });
-
-// Filtrage et Tri
-const filteredItems = computed(() => {
-  let result: any[];
-
-  // 1. Filtrage (voir activeDomain ci-dessus) — un domaine malformé (URL bricolée à la main,
-  // conversion arbre<->préfixe en échec) ne doit jamais vider silencieusement toute la liste : on
-  // retombe sur l'ensemble non filtré plutôt que de laisser planter tout le composant.
-  if (activeDomain.value.length === 0) {
-    result = [...props.items];
-  } else {
-    try {
-      // Enregistrements liés des listes multiples (ilike, any) : options fournies, sinon les
-      // enregistrements lus à la demande pour un `any` (voir loadResourceRecords) ; le nom d'une
-      // valeur, pour `ilike`, est aussi celui de la ligne (`relation_names`).
-      const related = relatedRecordsByResource.value;
-      const ctx = buildDomainContext(() => props.fields, resolveResourceFields, (resource) => related[resource]);
-      result = props.items.filter(item => evaluateDomain(item, activeDomain.value, ctx));
-    } catch (e) {
-      console.warn('Domaine de filtre invalide, filtrage ignoré.', e);
-      result = [...props.items];
-    }
-  }
-
-  // 2. Tri — sans tri choisi, l'ordre par défaut de la liste (listConfig.defaultOrder).
-  if (!sortBy.value && props.listConfig?.defaultOrder) {
-    result = sortByOrder(result, props.listConfig.defaultOrder, (item, key) => (
-      sortsByLabel(getFieldDef(key)) ? getDisplayValue(item, key) : item[key]
-    ));
-  }
-  if (sortBy.value) {
-    const key = sortBy.value;
-    const isSelect = sortsByLabel(getFieldDef(key));
-
-    result.sort((a, b) => {
-      let valA = a[key];
-      let valB = b[key];
-
-      if (valA === undefined || valA === null) return 1;
-      if (valB === undefined || valB === null) return -1;
-
-      if (isSelect) {
-        const displayA = getDisplayValue(a, key);
-        const displayB = getDisplayValue(b, key);
-        return sortDesc.value 
-          ? displayB.localeCompare(displayA)
-          : displayA.localeCompare(displayB);
-      }
-
-      if (typeof valA === 'string') {
-        return sortDesc.value 
-          ? valB.localeCompare(valA)
-          : valA.localeCompare(valB);
-      } else {
-        return sortDesc.value 
-          ? (valB - valA)
-          : (valA - valB);
-      }
-    });
-  }
-
-  return result;
-});
-
-// --- Regroupement de lignes (voir listConfig.groupBy / architecture.md) ---
-
-interface GroupNode {
-  level: number;
-  fieldKey: string;
-  rawValue: any;
-  label: string;
-  // Clé stable identifiant ce nœud à travers les reconstructions de l'arbre (computed re-exécuté à
-  // chaque changement de filteredItems, y compris une simple édition en ligne sans rapport avec le
-  // regroupement) — JSON.stringify de la liste ordonnée des valeurs BRUTES des ancêtres + celle-ci,
-  // jamais des libellés résolus (résolus en asynchrone après montage, voir loadFkOptionsForModel
-  // côté App.vue) ni une simple concaténation (collisions possibles entre chaînes différentes).
-  path: string;
-  // Nombre d'éléments du niveau IMMÉDIATEMENT inférieur — sous-groupes si ce n'est pas le dernier
-  // niveau, lignes du bucket sinon. Jamais un total récursif de lignes descendantes.
-  directChildCount: number;
-  children: GroupNode[] | null; // non-null sauf au dernier niveau de regroupement
-  rows: any[] | null;           // non-null seulement au dernier niveau de regroupement
-  subtotals: Record<string, number>;
-}
-
-const NULL_GROUP_BUCKET_KEY = '\u0000__null__';
-
-function truncateDateForGrouping(iso: string, granularity: DateGroupGranularity): string {
-  const d = new Date(iso + 'T00:00:00');
-  if (isNaN(d.getTime())) return iso;
-  switch (granularity) {
-    case 'day':
-      return iso;
-    case 'week':
-      return mondayOfWeek(iso);
-    case 'month':
-      return iso.slice(0, 7);
-    case 'quarter':
-      return `${d.getFullYear()}-T${Math.floor(d.getMonth() / 3) + 1}`;
-    case 'year':
-      return String(d.getFullYear());
-  }
-}
-
-const MONTH_LABELS = [$gettext('Janvier'), $gettext('Février'), $gettext('Mars'), $gettext('Avril'), $gettext('Mai'), $gettext('Juin'), $gettext('Juillet'), $gettext('Août'), $gettext('Septembre'), $gettext('Octobre'), $gettext('Novembre'), $gettext('Décembre')];
-
-function formatDateGroupLabel(truncated: string, granularity: DateGroupGranularity): string {
-  switch (granularity) {
-    case 'day':
-      return truncated;
-    case 'week': {
-      // Libellé d'Odoo (READ_GROUP_DISPLAY_FORMAT, "'W'w YYYY") : « W53 2026 », semaine ISO.
-      const { week, year } = isoWeekOf(truncated);
-      return $gettext('W%{week} %{year}', { week: String(week), year: String(year) });
-    }
-    case 'month': {
-      const [y, m] = truncated.split('-');
-      return `${MONTH_LABELS[Number(m) - 1] || m} ${y}`;
-    }
-    case 'quarter': {
-      const [year, quarter] = truncated.split('-T');
-      return $gettext('%{year} - T%{quarter}', { year, quarter });
-    }
-    case 'year':
-      return truncated;
-  }
-}
-
-// Résout la clé de bucket (regroupe deux valeurs équivalentes ensemble), le libellé affiché et la
-// valeur "brute" normalisée (tronquée pour un champ date+granularité, telle quelle sinon) à partir
-// de la valeur brute stockée sur la ligne — null/undefined devient toujours un bucket dédié
-// "Aucune valeur", dépliable comme n'importe quel autre (jamais exclu du regroupement).
-// Libellés de groupe d'une relation (many2one, many2many) dont les options ne sont pas encore
-// chargées (une grande ressource, les élèves d'une cité scolaire, met parfois plusieurs secondes à
-// arriver en entier) ou ne contiennent pas la valeur (droit de lecture restreint) : le nom lu dans
-// les lignes elles-mêmes (`relation_names`, utils/relationNames.ts), comme la cellule. Aucune
-// requête : clé `champ/id`, calculée seulement pour les niveaux de regroupement sur une relation.
-const rowRelationLabels = computed<Record<string, string>>(() => {
-  const labels: Record<string, string> = {};
-  if (!isGrouped.value) return labels;
-  const keys = internalGroupBy.value.map(level => level.key).filter(key => !!getFieldDef(key)?.resource);
-  if (!keys.length) return labels;
-  for (const row of filteredItems.value) {
-    for (const key of keys) {
-      for (const [id, name] of Object.entries(relationNamesOf(row, key))) labels[`${key}/${id}`] = name;
-    }
-  }
-  return labels;
-});
-
-function hasOptionFor(field: FormField | undefined, value: any): boolean {
-  return !!field?.options?.some(o => String(o.value) === String(value));
-}
-
-function resolveGroupBucket(level: GroupByLevel, rawValue: any): { bucketKey: string; label: string; value: any } {
-  if (rawValue === null || rawValue === undefined) {
-    return { bucketKey: NULL_GROUP_BUCKET_KEY, label: $gettext('Aucune valeur'), value: null };
-  }
-  const field = getFieldDef(level.key);
-  if (isDateGroupField(field) && level.granularity) {
-    // Une date-heure est en UTC (horodatage du serveur) : son jour est celui de l'heure locale.
-    const day = field?.dateTime ? localDateOfTimestamp(String(rawValue)) : String(rawValue);
-    const truncated = truncateDateForGrouping(day, level.granularity);
-    return { bucketKey: truncated, label: formatDateGroupLabel(truncated, level.granularity), value: truncated };
-  }
-  if (field?.resource && !hasOptionFor(field, rawValue)) {
-    // Relation dont les options n'ont pas la valeur : le nom lu dans les lignes, « Élément n° 12 »
-    // à défaut (jamais l'identifiant brut, qui ne dit rien à l'utilisateur).
-    const label = rowRelationLabels.value[`${level.key}/${rawValue}`] ?? fallbackRelationLabel(rawValue);
-    return { bucketKey: String(rawValue), label, value: rawValue };
-  }
-  const label = getDisplayValue({ [level.key]: rawValue }, level.key) || String(rawValue);
-  return { bucketKey: String(rawValue), label, value: rawValue };
-}
-
-interface GroupBucket { value: any; label: string; rows: any[]; }
-
-// Regroupe `rows` par la valeur résolue de `level`, en préservant l'ordre de première apparition
-// (cohérent avec le tri global actif, voir filteredItems) puis en plaçant le bucket "Aucune valeur"
-// toujours en dernier — les autres, par libellé (cohérent avec un regroupement humainement lisible,
-// ex: noms d'établissement, plutôt que par id brut).
-// Un many2many (liste de valeurs) met la ligne dans le groupe de CHACUNE de ses valeurs, et dans
-// « Aucune valeur » s'il est vide — comme le regroupement par many2many d'Odoo (jointure sur la
-// table de liaison, `_field_to_sql`).
-function bucketRows(rows: any[], level: GroupByLevel): GroupBucket[] {
-  const buckets = new Map<string, GroupBucket>();
-  const isMultiValued = getFieldDef(level.key)?.type === 'multiselect';
-  for (const row of rows) {
-    const raw = row[level.key];
-    const values = isMultiValued ? (Array.isArray(raw) && raw.length > 0 ? raw : [null]) : [raw];
-    for (const rawValue of values) {
-      const { bucketKey, label, value } = resolveGroupBucket(level, rawValue);
-      let bucket = buckets.get(bucketKey);
-      if (!bucket) {
-        bucket = { value, label, rows: [] };
-        buckets.set(bucketKey, bucket);
-      }
-      bucket.rows.push(row);
-    }
-  }
-  return Array.from(buckets.values()).sort((a, b) => {
-    if (a.value === null && b.value === null) return 0;
-    if (a.value === null) return 1;
-    if (b.value === null) return -1;
-    return a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: 'base' });
-  });
-}
-
-function buildGroupNode(level: number, bucket: GroupBucket, ancestorValues: any[], levels: GroupByLevel[]): GroupNode {
-  const currentLevel = levels[level];
-  const thisPath = [...ancestorValues, bucket.value];
-  const path = JSON.stringify(thisPath);
-  const isLastLevel = level === levels.length - 1;
-  const subtotals: Record<string, number> = {};
-  let children: GroupNode[] | null = null;
-  let leafRows: any[] | null = null;
-  let directChildCount: number;
-
-  if (isLastLevel) {
-    leafRows = bucket.rows;
-    directChildCount = bucket.rows.length;
-    for (const col of visibleColumns.value) {
-      if (!isSummableColumn(col.key)) continue;
-      subtotals[col.key] = aggregateColumn(col.key, bucket.rows);
-    }
-  } else {
-    const childBuckets = bucketRows(bucket.rows, levels[level + 1]);
-    children = childBuckets.map(b => buildGroupNode(level + 1, b, thisPath, levels));
-    directChildCount = children.length;
-    // Bas en haut, un seul passage : somme des subtotals déjà calculés des enfants, jamais un
-    // nouveau parcours du sous-arbre complet à ce niveau. Une moyenne, elle, ne se compose pas :
-    // elle est recalculée sur toutes les lignes du groupe.
-    for (const col of visibleColumns.value) {
-      if (!isSummableColumn(col.key)) continue;
-      subtotals[col.key] = columnAggregator(col.key) === 'avg'
-        ? aggregateColumn(col.key, bucket.rows)
-        : children.reduce((acc, c) => acc + (c.subtotals[col.key] || 0), 0);
-    }
-  }
-
-  return {
-    level, fieldKey: currentLevel.key, rawValue: bucket.value, label: bucket.label,
-    path, directChildCount, children, rows: leafRows, subtotals,
-  };
-}
-
-// Arbre de regroupement — construit sur filteredItems (après filtres texte + tri existants, sur
-// l'INTÉGRALITÉ du jeu de données déjà chargé, pas seulement la page affichée : voir le contexte du
-// plan, props.items contient déjà toute la ressource). Racine = tableau de nœuds de premier niveau,
-// paginé séparément (voir pagedGroupTree) — la pagination porte sur le NOMBRE DE GROUPES de premier
-// niveau, pas sur les lignes, quand le regroupement est actif.
-const groupTree = computed<GroupNode[]>(() => {
-  if (!isGrouped.value) return [];
-  const levels = internalGroupBy.value;
-  return bucketRows(filteredItems.value, levels[0]).map(b => buildGroupNode(0, b, [], levels));
-});
 
 // État de dépli/repli — volontairement PAS une propriété sur les nœuds de groupTree : ce dernier
 // est un computed(), reconstruit (nouvelles instances d'objets) à chaque changement de
@@ -2302,13 +2035,17 @@ const manuallyToggledPaths = ref<Set<string>>(new Set());
 // buckets existent toujours après une édition.
 const autoExpandLevel = computed(() => props.listConfig?.autoExpandLevel ?? 0);
 
-function isNodeExpanded(node: GroupNode): boolean {
-  const manuallyToggled = manuallyToggledPaths.value.has(node.path);
-  const defaultExpanded = node.level < autoExpandLevel.value;
+function isPathExpanded(path: string, level: number): boolean {
+  const manuallyToggled = manuallyToggledPaths.value.has(path);
+  const defaultExpanded = level < autoExpandLevel.value;
   return manuallyToggled ? !defaultExpanded : defaultExpanded;
 }
 
-function toggleNodeExpanded(node: GroupNode) {
+function isNodeExpanded(node: ListGroupNode): boolean {
+  return isPathExpanded(node.path, node.level);
+}
+
+function toggleNodeExpanded(node: ListGroupNode) {
   const next = new Set(manuallyToggledPaths.value);
   if (next.has(node.path)) {
     next.delete(node.path);
@@ -2359,21 +2096,28 @@ function isNumericColumn(key: string): boolean {
   return type === 'number' || type === 'duration';
 }
 
+// Lignes de la page (toutes avec « Tout ») : celles de la source, précédées des brouillons d'une
+// liste servie par le serveur (lignes pas encore enregistrées, hors domaine et hors ordre).
+const pageRows = computed<any[]>(() => {
+  const drafts = isServerList.value ? props.draftRows || [] : [];
+  return drafts.length ? [...drafts, ...listData.rows.value] : listData.rows.value;
+});
+
 const virtualStartIndex = computed(() => {
   if (!isVirtualMode.value) return 0;
   return Math.max(0, Math.floor(scrollTop.value / rowHeight) - overscan);
 });
 
 const virtualVisibleCount = computed(() => {
-  if (!isVirtualMode.value) return filteredItems.value.length;
+  if (!isVirtualMode.value) return pageRows.value.length;
   // Suppose container height ~800px if not perfectly measured
   const containerHeight = tableWrapperRef.value ? tableWrapperRef.value.clientHeight : 800;
   return Math.ceil(containerHeight / rowHeight) + (overscan * 2);
 });
 
 const virtualEndIndex = computed(() => {
-  if (!isVirtualMode.value) return filteredItems.value.length;
-  return Math.min(filteredItems.value.length, virtualStartIndex.value + virtualVisibleCount.value);
+  if (!isVirtualMode.value) return pageRows.value.length;
+  return Math.min(pageRows.value.length, virtualStartIndex.value + virtualVisibleCount.value);
 });
 
 const virtualPaddingTop = computed(() => {
@@ -2381,66 +2125,28 @@ const virtualPaddingTop = computed(() => {
 });
 
 const virtualPaddingBottom = computed(() => {
-  return (filteredItems.value.length - virtualEndIndex.value) * rowHeight;
+  return (pageRows.value.length - virtualEndIndex.value) * rowHeight;
 });
 
+// Pagination : sur les groupes de premier niveau quand le regroupement est actif, sur les racines en
+// vue arbre (un enfant déplié n'est jamais coupé sur la page suivante), sur les lignes sinon.
 const totalPages = computed(() => {
-  if (isGrouped.value) {
-    if (isUnlimitedPerPage.value) return 1;
-    return Math.ceil(groupTree.value.length / perPage.value) || 1;
-  }
-  if (isTreeMode.value) {
-    if (isUnlimitedPerPage.value) return 1;
-    return Math.ceil(treeRootRows.value.length / perPage.value) || 1;
-  }
-  if (isVirtualMode.value) return 1;
-  return Math.ceil(filteredItems.value.length / perPage.value);
+  if (isUnlimitedPerPage.value) return 1;
+  if (isGrouped.value) return Math.ceil(listData.groupTotal.value / perPage.value) || 1;
+  if (isTreeMode.value) return Math.ceil(listData.treeRootTotal.value / perPage.value) || 1;
+  return Math.ceil(listTotal.value / perPage.value);
 });
 
-const paginatedItems = computed(() => {
-  if (isVirtualMode.value) {
-    return filteredItems.value.slice(virtualStartIndex.value, virtualEndIndex.value);
-  }
-  const start = (currentPage.value - 1) * perPage.value;
-  return filteredItems.value.slice(start, start + perPage.value);
-});
+const paginatedItems = computed(() => (
+  isVirtualMode.value ? pageRows.value.slice(virtualStartIndex.value, virtualEndIndex.value) : pageRows.value
+));
 
-// Pagination en mode arbre : porte sur le NOMBRE DE RACINES, pas sur le nombre de lignes affichées
-// (même principe que pagedGroupTree pour le regroupement) — un enfant déplié d'une racine de la
-// page courante ne se retrouve donc jamais coupé sur la page suivante.
-const pagedTreeRootRows = computed(() => {
-  if (isUnlimitedPerPage.value) return treeRootRows.value;
-  const start = (currentPage.value - 1) * perPage.value;
-  return treeRootRows.value.slice(start, start + perPage.value);
-});
+const displayedItems = computed(() => (isTreeMode.value ? listData.treeRows.value : paginatedItems.value));
 
-const treeOrderedItems = computed(() => {
-  if (!isTreeMode.value) return [];
-  const childrenMap = treeChildrenMap.value;
-  const result: any[] = [];
-  function walk(row: any, level: number) {
-    result.push(row);
-    if (childrenMap.has(row.id) && isTreeNodeExpanded(row.id, level)) {
-      for (const child of childrenMap.get(row.id)!) walk(child, level + 1);
-    }
-  }
-  for (const root of pagedTreeRootRows.value) walk(root, 0);
-  return result;
-});
+// Groupes de premier niveau de la page (la source pagine les groupes).
+const pagedGroupTree = computed<ListGroupNode[]>(() => listData.groups.value);
 
-const displayedItems = computed(() => (isTreeMode.value ? treeOrderedItems.value : paginatedItems.value));
-
-// Pagination en mode groupé : porte sur le NOMBRE DE GROUPES DE PREMIER NIVEAU, pas sur le nombre
-// de lignes (demandé explicitement) — même calcul de tranche que le mode plat (paginatedItems),
-// appliqué à groupTree plutôt qu'à filteredItems. perPage === 10000 ("Tout") : tous les groupes de
-// premier niveau sur une page unique (voir isVirtualMode ci-dessus, jamais actif en mode groupé).
-const pagedGroupTree = computed<GroupNode[]>(() => {
-  if (isUnlimitedPerPage.value) return groupTree.value;
-  const start = (currentPage.value - 1) * perPage.value;
-  return groupTree.value.slice(start, start + perPage.value);
-});
-
-function flattenVisibleLeafRows(nodes: GroupNode[]): any[] {
+function flattenVisibleLeafRows(nodes: ListGroupNode[]): any[] {
   const result: any[] = [];
   for (const node of nodes) {
     if (!isNodeExpanded(node)) continue;
@@ -2455,22 +2161,18 @@ function flattenVisibleLeafRows(nodes: GroupNode[]): any[] {
 
 // Ordre RÉEL d'affichage des lignes feuilles actuellement visibles (page de groupes courante,
 // groupes dépliés uniquement) — nécessaire pour le shift-clic (voir onRowClick) : en mode groupé,
-// deux lignes visuellement adjacentes ne sont PLUS adjacentes dans filteredItems (le regroupement
-// les réordonne/éclate en buckets), un shift-clic basé sur filteredItems sélectionnerait donc une
-// plage arbitraire et fausse.
+// deux lignes visuellement adjacentes ne le sont pas dans l'ordre de la source.
 const visibleLeafRowsFlat = computed<any[]>(() => {
   if (!isGrouped.value) return [];
   return flattenVisibleLeafRows(pagedGroupTree.value);
 });
 
-// Ensemble sur lequel calculer une plage de shift-clic (voir onRowClick) — les lignes feuilles
-// visibles aplaties en mode groupé, l'ordre arbre affiché (page de racines courante, nœuds
-// dépliés uniquement, même raisonnement que visibleLeafRowsFlat) en mode arbre, filteredItems
-// sinon (comportement inchangé).
+// Ensemble sur lequel calculer une plage de shift-clic (voir onRowClick) : les lignes affichées —
+// feuilles dépliées en mode groupé, ordre de l'arbre, lignes de la page sinon.
 function rangeSelectableItems(): any[] {
   if (isGrouped.value) return visibleLeafRowsFlat.value;
-  if (isTreeMode.value) return treeOrderedItems.value;
-  return filteredItems.value;
+  if (isTreeMode.value) return listData.treeRows.value;
+  return pageRows.value;
 }
 
 // Prédicat partagé : une colonne est "à totaliser" si son type déclaré est 'number', OU par repli
@@ -2490,9 +2192,98 @@ function isSummableColumn(key: string): boolean {
   if (props.listConfig?.columns?.[key]?.hideTotal || (getFieldDef(key) as any)?.hideTotal) return false;
   const declaredType = getFieldDef(key)?.type;
   if (declaredType === 'select' || declaredType === 'multiselect') return false;
-  if (declaredType === 'number') return true;
-  return filteredItems.value.some(item => typeof item[key] === 'number');
+  if (declaredType === 'number' || declaredType === 'duration') return true;
+  // Repli sur le type réel des valeurs : lignes en mémoire seulement (une liste servie par le
+  // serveur s'en tient au type déclaré — ses sous-totaux viennent de `read_group`).
+  return !isServerList.value && (props.items || []).some(item => typeof item[key] === 'number');
 }
+
+// Colonnes dont un groupe affiche le sous-total : les colonnes à totaliser visibles — et, pour une
+// liste servie par le serveur, seulement celles dont le champ est publié agrégeable (`aggregator`,
+// calculé par `read_group`) : un champ calculé sans expression SQL n'a pas de sous-total.
+const subtotalColumns = computed<string[]>(() => visibleColumns.value
+  .map(col => col.key)
+  .filter(key => isSummableColumn(key) && (!isServerList.value || !!getFieldDef(key)?.aggregator)));
+
+// ==========================================
+// SOURCE DE DONNÉES (composables/listData.ts, architecture.md § 15.AT)
+// ==========================================
+// Une seule interface, deux implémentations : le serveur (liste d'une ressource : domaine, ordre,
+// page, groupes et sous-totaux calculés par lui) ou la mémoire (lignes déjà dans le navigateur). La
+// liste décrit son état (domaine, tri, page, regroupement, arbre déplié) et lit les mêmes sorties.
+const listState: ListDataState = {
+  // Au serveur, une date-heure filtrée par jour devient l'intervalle de ce jour local (en UTC).
+  domain: () => (isServerList.value ? serverDomainOf(activeDomain.value, (key) => getFieldDef(key)?.dateTime === true) : activeDomain.value),
+  sort: () => (sortBy.value ? { key: sortBy.value, desc: sortDesc.value } : null),
+  defaultOrder: () => props.listConfig?.defaultOrder,
+  page: () => currentPage.value,
+  perPage: () => (isUnlimitedPerPage.value ? null : perPage.value),
+  groupBy: () => internalGroupBy.value,
+  treeBy: () => (isTreeMode.value ? props.listConfig?.treeBy ?? null : null),
+  subtotalColumns: () => (isGrouped.value ? subtotalColumns.value : []),
+  aggregatorOf: (key: string) => columnAggregator(key),
+  isGroupExpanded: (path: string, level: number) => isPathExpanded(path, level),
+  isTreeNodeExpanded: (id: unknown, level: number) => isTreeNodeExpanded(id, level),
+};
+// Les deux sources existent ; seule celle qui sert la liste travaille (pickListData) : la même
+// instance peut passer d'une ressource virtuelle à une ressource réelle.
+const listData: ListData = pickListData(
+  () => isServerList.value,
+  useServerListData(() => props.source ?? { resource: '' }, listState, {
+    displayValue: (key, value) => getDisplayValue({ [key]: value }, key),
+  }, () => isServerList.value && filtersReady.value),
+  useMemoryListData(() => (isServerList.value ? [] : props.items || []), listState, {
+    field: (key) => getFieldDef(key),
+    displayValue: getDisplayValue,
+  }),
+);
+
+// Nombre de lignes qui vérifient le filtre (badge « N éléments sur T », « Tout sélectionner T »).
+const listTotal = computed(() => listData.total.value + (isServerList.value ? (props.draftRows || []).length : 0));
+// Filtre que le serveur refuse (400 : filtre enregistré devenu invalide, champ qui n'est plus
+// filtrable…) : un message clair à la place des lignes, jamais un écran cassé.
+const listError = computed(() => listData.error.value);
+
+// Lignes chargées, par identifiant (page, lignes des groupes dépliés, nœuds de l'arbre, brouillons) :
+// la sélection, les actions groupées et la copie les lisent sans requête.
+const loadedRowsById = computed(() => {
+  const map = new Map<any, any>();
+  for (const row of props.draftRows || []) map.set(row.id, row);
+  for (const row of listData.rows.value) map.set(row.id, row);
+  for (const row of listData.treeRows.value) map.set(row.id, row);
+  const walk = (nodes: ListGroupNode[]) => {
+    for (const node of nodes) {
+      for (const row of node.rows || []) map.set(row.id, row);
+      if (node.children) walk(node.children);
+    }
+  };
+  walk(listData.groups.value);
+  return map;
+});
+
+// Lignes de la page annoncées au parent (liste servie par le serveur, voir l'émission `rows-change`).
+watch(() => listData.rows.value, (rows) => {
+  if (isServerList.value) emit('rows-change', rows);
+}, { immediate: true });
+
+// Lignes sur lesquelles la sélection restaurée (URL, copies d'une duplication) est vérifiée : celles
+// de la page, et pour une liste servie par le serveur, les identifiants demandés tels quels (une ligne
+// d'une autre page reste sélectionnée — la fiche relit l'enregistrement par son identifiant).
+function selectionSourceRows(): any[] {
+  if (!isServerList.value) return props.items || [];
+  if (listData.loading.value) return [];
+  const known = new Set(listData.rows.value.map(row => String(row.id)));
+  const requested = (props.initialSelectedIds || [])
+    .filter(id => !known.has(String(id)))
+    .map(id => ({ id: typeof id === 'string' && /^\d+$/.test(id) ? Number(id) : id }));
+  return [...listData.rows.value, ...requested];
+}
+
+// Panneaux empilés (téléphone, usePanelFocus.ts) : une liste détail se montre quand une nouvelle
+// sélection du maître lui donne ses lignes. Une liste maître ne demande rien (premier panneau).
+useRevealInPanel(() => (props.listConfig?.filterFromMasterField ? (isServerList.value ? listData.rows.value : props.items) : null));
+watch(() => (isServerList.value ? listData.rows.value : props.items), () => applyInitialSelection(selectionSourceRows()), { immediate: true });
+
 
 // Agrégat d'une colonne (ColumnConfig.aggregator, sur le panneau ou sur la colonne d'un widget
 // relationnel) : somme par défaut, ou moyenne des valeurs renseignées.
@@ -2612,13 +2403,12 @@ const headerRows = computed<HeaderCell[][]>(() => {
 
 // Multisélection (Actions groupées & Raccourcis EDT p.41) — la case à cocher d'en-tête ne porte que
 // sur ce qui est RÉELLEMENT affiché à l'écran (page courante en mode plat, feuilles dépliées de la
-// page de groupes/racines courante sinon — même ensemble que rangeSelectableItems, hors mode plat où
-// celui-ci reste sciemment filteredItems pour le shift-clic, une notion différente) : façon Odoo, la
-// case ne sélectionne que la page, un lien dédié (voir canExtendSelectionToAllFiltered) permet
-// d'étendre à tout l'ensemble filtré.
+// page de groupes/racines courante sinon — même ensemble que rangeSelectableItems) : façon Odoo, la
+// case ne sélectionne que la page, un lien dédié (voir canExtendSelectionToAllFiltered) étend la
+// sélection à toutes les lignes qui vérifient le filtre, chargées ou non.
 const pageSelectableItems = computed(() => {
   if (isGrouped.value) return visibleLeafRowsFlat.value;
-  if (isTreeMode.value) return treeOrderedItems.value;
+  if (isTreeMode.value) return listData.treeRows.value;
   return paginatedItems.value;
 });
 
@@ -2627,7 +2417,7 @@ const pageSelectableItems = computed(() => {
 // pageSelectableItems ne reflète que la fenêtre DOM rendue pour la performance (quelques dizaines
 // de lignes), jamais l'intégralité : "Tout" doit afficher le total filtré comme compte affiché,
 // pas la taille de cette fenêtre technique.
-const displayedCount = computed(() => (isVirtualMode.value ? filteredItems.value.length : pageSelectableItems.value.length));
+const displayedCount = computed(() => (isVirtualMode.value ? pageRows.value.length : pageSelectableItems.value.length));
 
 const isAllSelected = computed(() => {
   if (pageSelectableItems.value.length === 0) return false;
@@ -2652,18 +2442,28 @@ function toggleSelectAll(checked: boolean) {
   }
 }
 
-// "Tout sélectionner Y" (voir badge de sélection, barre du haut) : n'apparaît que si toute la page
-// courante est cochée ET qu'il reste au moins une ligne filtrée non encore sélectionnée (pas
-// seulement "hors de cette page" — sans quoi le lien resterait affiché même après avoir cliqué
-// dessus, une fois les autres pages déjà toutes sélectionnées une à une).
+// « Sélectionner les N lignes correspondantes » (badge de sélection, barre du haut) : la sélection
+// porte alors sur le DOMAINE, pas sur les lignes chargées — comme Odoo. N'apparaît que si toute la
+// page courante est cochée ET qu'il reste des lignes du filtre non sélectionnées.
 const canExtendSelectionToAllFiltered = computed(() =>
-  isAllSelected.value && selectedIds.value.size < filteredItems.value.length
+  isAllSelected.value && selectedIds.value.size < listTotal.value
 );
 
-function selectAllFiltered() {
-  filteredItems.value.forEach(item => {
-    selectedIds.value.add(item.id);
-  });
+// Identifiants de toutes les lignes du filtre, lus par la source (une requête `fields=id` pour une
+// liste servie par le serveur) : les actions qui travaillent sur une sélection (suppression,
+// modification groupée, duplication, export, impression, actions métier) la reçoivent telle quelle.
+const selectingAll = ref(false);
+async function selectAllFiltered() {
+  if (selectingAll.value) return;
+  selectingAll.value = true;
+  try {
+    const ids = await listData.allIds();
+    selectedIds.value = new Set([...selectedIds.value, ...ids]);
+  } catch (error: any) {
+    notificationStore.showNotification('error', error?.message || $gettext('Sélection impossible.'));
+  } finally {
+    selectingAll.value = false;
+  }
 }
 
 function toggleSelectRow(item: any, checked: boolean) {
@@ -2693,11 +2493,9 @@ function handleGlobalKeyDown(event: KeyboardEvent) {
   }
 
   // Ctrl+A ou Cmd+A
-  if ((event.ctrlKey || event.metaKey) && (event.key === 'a' || event.key === 'A') && isMultiSelectAllowed.value) {
+  if ((event.ctrlKey || event.metaKey) && (event.key === 'a' || event.key === 'A') && isMultiSelectAllowed.value && isActiveList.value) {
     event.preventDefault();
-    filteredItems.value.forEach(item => {
-      selectedIds.value.add(item.id);
-    });
+    void selectAllFiltered();
   }
 }
 
@@ -2716,10 +2514,13 @@ watch(() => props.title, () => {
   hasAppliedInitialSelection.value = false;
 });
 
-// Sélection purgée des lignes disparues. Sans `deep` (audit FRONT-2 : 363 à 436 ms à chaque
-// remplacement de la liste des cours) : seuls les identifiants comptent, et le tableau est remplacé
-// à chaque rechargement ; sa longueur est suivie en plus, pour une ligne retirée sur place.
-watch([() => props.items, () => props.items.length], ([newItems]) => {
+// Sélection purgée des lignes disparues (liste en mémoire). Sans `deep` (audit FRONT-2 : 363 à 436 ms
+// à chaque remplacement de la liste des cours) : seuls les identifiants comptent, et le tableau est
+// remplacé à chaque rechargement ; sa longueur est suivie en plus, pour une ligne retirée sur place.
+// Une liste servie par le serveur ne charge qu'une page : sa sélection est vérifiée au serveur après
+// une écriture sur sa ressource (voir onResourceMutated).
+watch([() => props.items, () => props.items?.length], ([newItems]) => {
+  if (isServerList.value || !newItems) return;
   const validIds = new Set(newItems.map(item => item.id));
   const toDelete: any[] = [];
   selectedIds.value.forEach(id => {
@@ -2757,7 +2558,29 @@ function handleMousedownOutsideList(event: MouseEvent) {
   }
 }
 
+// Liste servie par le serveur : après une écriture sur sa ressource (suppression…), la sélection ne
+// garde que les lignes qui existent encore — une requête `ids=…&fields=id`, seulement s'il y a une
+// sélection.
+async function onResourceMutated(event: Event) {
+  if (!isServerList.value || (event as CustomEvent).detail?.resource_name !== props.title) return;
+  const ids = [...selectedIds.value].filter(id => typeof id === 'number');
+  if (!ids.length) return;
+  try {
+    const { items } = await api.searchAllGenericList(props.title, { filters: { ids: ids.join(',') }, fields: ['id'] });
+    const existing = new Set(items.map(item => item.id));
+    const gone = ids.filter(id => !existing.has(id));
+    if (!gone.length) return;
+    const next = new Set(selectedIds.value);
+    gone.forEach(id => next.delete(id));
+    selectedIds.value = next;
+    if (lastClickedItem.value && gone.includes(lastClickedItem.value.id)) lastClickedItem.value = null;
+  } catch {
+    // Vérification impossible (réseau) : la sélection reste telle quelle.
+  }
+}
+
 onMounted(() => {
+  window.addEventListener('resource:mutated', onResourceMutated);
   document.addEventListener('mousedown', handleClickOutside);
   document.addEventListener('mousedown', handleMousedownOutsideList, true);
   window.addEventListener('keydown', handleGlobalKeyDown);
@@ -2766,6 +2589,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  window.removeEventListener('resource:mutated', onResourceMutated);
   document.removeEventListener('pointerdown', trackActiveList, true);
   document.removeEventListener('paste', onPaste);
   document.removeEventListener('mousedown', handleClickOutside);
@@ -2928,9 +2752,11 @@ const canBulkDelete = computed(() =>
   !!props.bulkDelete && !props.listConfig?.disableDelete && selectedIds.value.size > 0
 );
 
+// Lignes sélectionnées remises au parent (suppression, duplication) : la ligne chargée, sinon son
+// seul identifiant (sélection « les N lignes correspondantes » : le parent ne lit que `id`).
 function selectedRows(): any[] {
-  const byId = new Map(props.items.map((item: any) => [item.id, item]));
-  return [...selectedIds.value].map(id => byId.get(id)).filter(Boolean);
+  const byId = loadedRowsById.value;
+  return [...selectedIds.value].map(id => byId.get(id) ?? { id });
 }
 
 function emitDeleteSelection() {
@@ -3059,10 +2885,34 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   toggleNodeExpanded,
   isSummableColumn,
   formatSubtotal,
+  loadMore: (node: ListGroupNode) => listData.loadMore(node),
 });
 </script>
 
 <style scoped>
+.list-error {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  margin: var(--spacing-md);
+  padding: var(--spacing-sm) var(--spacing-md);
+  border: 1px solid var(--color-danger-border);
+  border-left-width: 4px;
+  border-radius: var(--radius-control);
+  background: var(--color-danger-bg);
+  color: var(--color-text);
+}
+.list-error-text { flex: 1; }
+.list-error-action {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+.table-wrapper.is-fetching tbody { opacity: 0.7; transition: opacity 0.15s ease 0.2s; }
 /* Barre d'actions de liste — `flex-shrink: 0` pour ne jamais se faire comprimer par la table, qui
    occupe le reste de la hauteur du conteneur flex. Toujours visible désormais (porte aussi le badge
    de sélection, "Regrouper par" et "Filtrer" — voir GenericListFilterPicker.vue) ; même padding que

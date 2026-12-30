@@ -1,10 +1,11 @@
 // Calculs des tuiles du tableau de bord (panneau GenericDashboard, architecture.md § 28.Q).
 //
-// Fonctions pures, sans Vue, dans l'esprit de utils/domain.ts : une tuile reçoit les enregistrements
-// de sa ressource (déjà chargés par le cache partagé avec les listes, et déjà filtrés par les droits)
-// et en tire ses chiffres avec `evaluateDomain` — la fonction même qui filtre les listes. Une tuile
-// qui compte avec la même ressource et le même domaine que la liste qu'elle ouvre affiche donc
-// toujours le nombre de lignes de cette liste.
+// Fonctions pures, sans Vue. Une étape et un point à traiter ne lisent que des NOMBRES de lignes
+// (`CountOf` : la ressource et un domaine) : le tableau de bord et le menu guidé les demandent au
+// serveur (services/tileData.ts, audit SEP-5 temps 2), avec le domaine même que la liste qu'ouvre la
+// tuile — une tuile affiche donc toujours le nombre de lignes de cette liste. Un anneau ou des
+// statistiques lisent les enregistrements d'une ressource virtuelle (TRMD, lignes de qualité), que le
+// serveur ne sait pas regrouper : ils restent calculés ici, avec `evaluateDomain`.
 import { evaluateDomain, type DomainNode } from './domain';
 
 export type TileType = 'step' | 'counter' | 'donut' | 'stats';
@@ -48,6 +49,53 @@ export interface TileConfig {
 
 export type StepState = 'todo' | 'running' | 'done';
 
+/** Nombre de lignes de `resource` qui vérifient `domain` ; `undefined` : pas (encore) connu. */
+export type CountOf = (resource: string | undefined, domain?: DomainNode | null) => number | undefined;
+
+/** Un nombre de lignes à demander : la ressource et le domaine. */
+export interface CountRequest {
+  resource: string;
+  domain: DomainNode;
+}
+
+/** Clé d'un comptage (ressource et domaine), pour le retrouver. */
+export function countKey(resource: string | undefined, domain?: DomainNode | null): string {
+  return `${resource ?? ''}|${JSON.stringify(domain || [])}`;
+}
+
+/** Les comptages d'une étape (commencée, détail, total) ou d'un point à traiter ; rien pour les
+ *  autres tuiles, qui lisent des enregistrements (`tileRecordResources`). */
+export function tileCountRequests(tile: TileConfig): CountRequest[] {
+  if (!tile.resourceKey) return [];
+  const resource = tile.resourceKey;
+  if (tile.type === 'counter') return [{ resource, domain: tile.domain || [] }];
+  if (tile.type !== 'step') return [];
+  const requests: CountRequest[] = [{ resource, domain: tile.startedDomain || [] }];
+  if (tile.detail?.label) {
+    requests.push({ resource, domain: tile.detail.domain || [] }, { resource, domain: tile.detail.totalDomain || [] });
+  }
+  const seen = new Set<string>();
+  return requests.filter((request) => {
+    const key = countKey(request.resource, request.domain);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/** Ressources dont une tuile lit les enregistrements (anneau, statistiques, types des modules). */
+export function tileRecordResources(tile: TileConfig): string[] {
+  return tile.type === 'step' || tile.type === 'counter' ? [] : tileResources(tile);
+}
+
+/** Comptage sur des enregistrements déjà chargés (ressource → lignes). */
+export function recordsCountOf(records: Record<string, any[] | undefined>): CountOf {
+  return (resource, domain) => {
+    const rows = resource ? records[resource] : undefined;
+    return rows ? countMatching(rows, domain) : undefined;
+  };
+}
+
 const SEVERITY_ORDER: Record<string, number> = { blocking: 0, error: 1, warning: 2 };
 
 /** Ressources lues par une tuile (la sienne et, pour un anneau, celle de la comparaison). */
@@ -89,18 +137,18 @@ export interface CounterResult {
  * qu'aucun point à traiter bloquant ou à corriger de cette étape n'est au-dessus de zéro ; *en
  * cours* sinon. Les points « à vérifier » n'empêchent pas une étape d'être terminée.
  */
-export function stepState(step: TileConfig, records: any[], counters: CounterResult[]): StepState {
-  if (countMatching(records, step.startedDomain) === 0) return 'todo';
+export function stepState(step: TileConfig, countOf: CountOf, counters: CounterResult[]): StepState {
+  if ((countOf(step.resourceKey, step.startedDomain) ?? 0) === 0) return 'todo';
   const open = counters.some((counter) => counter.tile.step === step.id && counter.count > 0
     && (counter.tile.severity === 'blocking' || counter.tile.severity === 'error'));
   return open ? 'running' : 'done';
 }
 
 /** Ligne de détail d'une étape : « %{count} / %{total} cours placés ». */
-export function stepDetail(step: TileConfig, records: any[]): string {
+export function stepDetail(step: TileConfig, countOf: CountOf): string {
   if (!step.detail?.label) return '';
-  const count = countMatching(records, step.detail.domain);
-  const total = countMatching(records, step.detail.totalDomain);
+  const count = countOf(step.resourceKey, step.detail.domain) ?? 0;
+  const total = countOf(step.resourceKey, step.detail.totalDomain) ?? 0;
   return fillTemplate(step.detail.label, { count, total });
 }
 
@@ -312,8 +360,8 @@ export interface GuidedPlan {
   counters: TileConfig[];
   /** Feuille de la rubrique → tuiles `counter` dont c'est l'écran. */
   screenCounters: Record<string, TileConfig[]>;
-  /** Ressources à charger pour tout calculer. */
-  resources: string[];
+  /** Nombres de lignes à demander pour tout calculer (étapes et points à traiter). */
+  counts: CountRequest[];
 }
 
 function leafIds(node: GuidedMenuNode, into: Set<string> = new Set()): Set<string> {
@@ -347,8 +395,14 @@ export function guidedPlan(root: GuidedMenuNode, tiles: TileConfig[]): GuidedPla
   for (const tile of counters) {
     if (tile.screen && leaves.has(tile.screen)) (screenCounters[tile.screen] ||= []).push(tile);
   }
-  const resources = [...new Set([...Object.values(steps), ...counters].flatMap(tileResources))];
-  return { steps, counters, screenCounters, resources };
+  const seen = new Set<string>();
+  const counts = [...Object.values(steps), ...counters].flatMap(tileCountRequests).filter((request) => {
+    const key = countKey(request.resource, request.domain);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return { steps, counters, screenCounters, counts };
 }
 
 /** Compteur affiché à côté d'un écran : la somme de ses points à traiter, et la plus forte gravité. */

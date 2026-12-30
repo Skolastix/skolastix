@@ -6,7 +6,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
+import { ref } from 'vue';
 import GenericListModal from './GenericListModal.vue';
+import { RESOURCE_SCHEMA_KEY, createResourceSchema } from '../services/resourceSchema';
 
 const ROWS = [
   { id: 1, display_name: 'Élèves de 6A', kind: 'class' },
@@ -16,14 +18,17 @@ const ROWS = [
 const fetchAllGenericItems = vi.fn<(...args: unknown[]) => Promise<{ total: number; items: typeof ROWS }>>(async () => ({ total: ROWS.length, items: ROWS.map(row => ({ ...row })) }));
 vi.mock('../services/api', () => ({ fetchAllGenericItems: (...args: unknown[]) => fetchAllGenericItems(...args) }));
 
-function monter(props: Record<string, unknown>) {
+function monter(props: Record<string, unknown>, searchable = false) {
   setActivePinia(createPinia());
+  // Ressource que le serveur sait chercher (route `read_group` publiée) : liste servie par lui.
+  const spec = searchable ? { paths: { '/api/generic/groups/read_group': {} }, components: { schemas: {} } } : { components: { schemas: {} } };
   return mount(GenericListModal, {
     props: { resourceKey: 'groups', ...props },
     global: {
+      provide: { [RESOURCE_SCHEMA_KEY as symbol]: createResourceSchema(ref(spec) as never) },
       stubs: {
         BaseModal: { template: '<div><slot /><slot name="footer" /></div>' },
-        GenericList: { name: 'GenericList', props: ['items', 'listConfig'], emits: ['row-click', 'selection-change'], template: '<ul><li v-for="i in items" :key="i.id">{{ i.display_name }}</li></ul>' },
+        GenericList: { name: 'GenericList', props: ['items', 'listConfig', 'source'], emits: ['row-click', 'selection-change', 'rows-change'], template: '<ul><li v-for="i in items" :key="i.id">{{ i.display_name }}</li></ul>' },
       },
     },
   });
@@ -67,5 +72,30 @@ describe('GenericListModal — mode sélection', () => {
     await flushPromises();
     expect(fetchAllGenericItems).toHaveBeenLastCalledWith('groups', undefined, {});
     expect(w.findAll('li').map(li => li.text())).toEqual(['Élèves de 6A', 'Eleves de 6B']);
+  });
+
+  it('ressource cherchée au serveur : domaine du champ, exclusions et recherche (après une pause de frappe) dans la source', async () => {
+    fetchAllGenericItems.mockClear();
+    const w = monter({ selectMode: 'multiple', domain: [['kind', '=', 'class']], excludeIds: [3], initialSearch: 'élè' }, true);
+    await flushPromises();
+    expect(fetchAllGenericItems).not.toHaveBeenCalled();
+    const list = w.findComponent({ name: 'GenericList' });
+    expect(list.props('source')).toEqual({
+      resource: 'groups',
+      domain: [['kind', '=', 'class'], ['id', 'not in', [3]], ['display_name', 'ilike', 'élè']],
+      fields: ['display_name'],
+    });
+    await w.find('input[type="search"]').setValue('lat');
+    // Pas de requête à chaque touche : la source change après la pause.
+    expect((list.props('source') as { domain: unknown[] }).domain.at(-1)).toEqual(['display_name', 'ilike', 'élè']);
+    await new Promise(resolve => setTimeout(resolve, 350));
+    await flushPromises();
+    expect((list.props('source') as { domain: unknown[] }).domain.at(-1)).toEqual(['display_name', 'ilike', 'lat']);
+    // Les lignes vues (page affichée) donnent le nom des lignes choisies.
+    list.vm.$emit('rows-change', [ROWS[1]]);
+    list.vm.$emit('selection-change', [2]);
+    await flushPromises();
+    await w.findAll('button').find(b => b.text() === 'Ajouter (1)')!.trigger('click');
+    expect(w.emitted('select')?.[0]).toEqual([[2], [ROWS[1]]]);
   });
 });
