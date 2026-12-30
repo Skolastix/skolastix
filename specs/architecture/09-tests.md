@@ -611,6 +611,12 @@ classe, 43 + 0 (borne 46 ; 35 sans les écouteurs du recalcul), la durée d'un c
 (`set_placement`, 69 + 0 à sa création) mesure 74 + 0 depuis le contrôle des parties de classe au
 placement (commit `a56c056a`), à l'identique sans les écouteurs : sa borne passe à 77.
 
+**Champ calculé à méthode de recherche** (§ 5.I, point 6, décision n° 20 du suivi de l'audit,
+2026-12-30) : le comptage du point à traiter « Projets d'accompagnement dont des cours n'ont aucun
+accompagnant » (`student_accompaniment_projects?domain=[["unaccompanied_course_count", ">", 0]]&fields=id&limit=1`),
+sur l'établissement de test augmenté d'un projet par unité (un accompagnant actif, affecté au premier
+cours de la classe) : 29 + 0 (borne 32). La méthode calcule tous les projets lisibles en lot.
+
 ### M. Analyseurs statiques : un cliquet, seules les nouvelles erreurs bloquent (2026-12-29)
 
 Audit d'architecture du 2026-12-29, [TRANS-2](../audit_architecture.md#trans-2) point 1. Quatre

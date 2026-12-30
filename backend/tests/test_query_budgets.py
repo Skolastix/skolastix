@@ -29,7 +29,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
-from typing import Callable
+from typing import Callable, Optional
 
 import pytest
 from fastapi.testclient import TestClient
@@ -113,6 +113,12 @@ BUDGETS: dict[str, Budget] = {
     "liste courses (domaine et tri)": Budget(fixed=25, per_unit=0.5),
     "read_group courses (many2one)": Budget(fixed=18, per_unit=0.5),
     "read_group courses (many2many)": Budget(fixed=18, per_unit=0.5),
+    # Champ calculé à méthode de recherche (décision n° 20 du suivi de l'audit, architecture.md § 5.I
+    # point 6) : le comptage du point à traiter des projets d'accompagnement sans accompagnant, un
+    # projet par unité ; la méthode calcule tous les projets lisibles en lot. Mesuré le 2026-12-30 :
+    # 29 + 0 (avant le calcul en lot des heures d'accompagnement, la liste des 3 projets de la base de
+    # démo coûtait 322 requêtes ; 40 après).
+    "liste student_accompaniment_projects (méthode de recherche)": Budget(fixed=32, per_unit=0.5),
     # `read_group` avec `expand` (groupes dépliés d'office d'une liste, architecture.md § 5.I) : les
     # groupes et toutes leurs lignes complètes (les lignes de la liste des cours), lues pour tous les
     # groupes en une requête (fonction de fenêtre), puis comme une page de la liste (une requête par
@@ -246,8 +252,10 @@ def _count(client: TestClient, url: str) -> int:
     return len(statements)
 
 
-def _measure(client: TestClient, url_for: Callable[[int], str]) -> tuple[int, int]:
-    """Requêtes de la route aux deux tailles, sur deux bases reconstruites de zéro."""
+def _measure(client: TestClient, url_for: Callable[[int], str],
+             extra: Optional[Callable[[Session], None]] = None) -> tuple[int, int]:
+    """Requêtes de la route aux deux tailles, sur deux bases reconstruites de zéro. `extra` : données
+    de plus, ajoutées à l'établissement de test (une par unité)."""
     counts = []
     for units in (UNITS_SMALL, UNITS_LARGE):
         Base.metadata.create_all(bind=test_engine)
@@ -255,6 +263,8 @@ def _measure(client: TestClient, url_for: Callable[[int], str]) -> tuple[int, in
             session = TestSessionLocal()
             try:
                 school_id = _build_school(session, units)
+                if extra is not None:
+                    extra(session)
             finally:
                 session.close()
             counts.append(_count(client, url_for(school_id)))
@@ -307,6 +317,42 @@ def test_filtered_list_query_budget(client):
         f"/api/generic/courses?skip=0&limit=500&order=subject_id%20desc&domain={domain}"
         "&fields=subject_id,teacher_ids,division_ids,display_name"))
     _check("liste courses (domaine et tri)", small, large)
+
+
+def _accompaniment_projects(session: Session) -> None:
+    """Un projet d'accompagnement par classe, pour son premier élève, avec un accompagnant actif
+    affecté au premier cours de la classe : les autres cours de l'élève sont « sans accompagnant »."""
+    from backend.app.modules.base_school.models.division import Division
+    from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
+    from backend.app.modules.base_school.models.ref_accompaniment_project_type import RefAccompanimentProjectType
+    from backend.app.modules.base_school.models.student import (
+        Student,
+        StudentAccompanimentProject,
+        StudentAccompanimentStaffLink,
+    )
+    from backend.app.modules.timetable_base.models.course import Course
+
+    project_type = RefAccompanimentProjectType.create(session, {"code": "PPS", "name": "PPS", "has_timetable_adjustment": True})
+    for division in session.query(Division).order_by(Division.id).all():
+        student = session.query(Student).filter(Student.division_id == division.id).order_by(Student.id).first()
+        staff = NonTeachingStaff.create(session, {"first_name": "AESH", "last_name": division.code, "role": "AESH",
+                                                  "school_id": division.school_id})
+        project = StudentAccompanimentProject.create(session, {"student_id": student.id, "project_type_id": project_type.id})
+        StudentAccompanimentStaffLink.create(session, {"project_id": project.id, "non_teaching_staff_id": staff.id})
+        course = session.query(Course).filter(Course.divisions.any(Division.id == division.id)).order_by(Course.id).first()
+        course.update(session, {"non_teaching_staff_ids": [staff.id]})
+    session.commit()
+
+
+def test_computed_search_method_query_budget(client):
+    """Filtre sur un champ calculé à méthode de recherche (`@exposed(search=…)`, architecture.md § 5.I
+    point 6) : le comptage du point à traiter « Projets d'accompagnement dont des cours n'ont aucun
+    accompagnant » (`?domain=&fields=id&limit=1`). La méthode calcule en lot, sans pente."""
+    domain = '[["unaccompanied_course_count", ">", 0]]'
+    small, large = _measure(
+        client, lambda school_id: f"/api/generic/student_accompaniment_projects?domain={domain}&fields=id&limit=1",
+        extra=_accompaniment_projects)
+    _check("liste student_accompaniment_projects (méthode de recherche)", small, large)
 
 
 @pytest.mark.parametrize("groupby, name", [("subject_id", "many2one"), ("teacher_ids", "many2many")])

@@ -222,6 +222,9 @@ class DomainGuard(Protocol):
     - `restrict(model)` : condition de lecture de l'utilisateur sur un modèle traversé par le
       domaine (`subject_id.name`, `any`, recherche par nom d'un lien), pour qu'un filtre ne teste
       jamais des lignes qu'il ne peut pas lire. None : aucune restriction.
+    - `computed_clause(model, name, op, value)` (facultatif) : condition d'un terme sur un champ
+      calculé à méthode de recherche (`@exposed(search=…)`, core/models/computed_search.py) — la
+      garde porte la session dont la méthode a besoin. Sans elle, un tel champ est refusé.
     """
     def check(self, model, name: str) -> None: ...
 
@@ -333,6 +336,12 @@ def _field_clause(model, name: str, op: str, value, guard=None):
         return _name_search_clause(model, op, value)
     column = field_sql_expression(model, name)
     if column is None:
+        from backend.app.core.models.computed_search import search_method
+
+        computed_clause = getattr(guard, "computed_clause", None)
+        if computed_clause is not None and search_method(model, name) is not None:
+            # Champ calculé à méthode de recherche, le `search=` d'Odoo : `id in (…)` calculé en Python.
+            return computed_clause(model, name, op, value)
         attribute = getattr(model, name, None)
         if attribute is None:
             raise ValueError(_("« {value} » n'existe pas sur {name} (chemin de domaine invalide).", value=name, name=model.__name__))

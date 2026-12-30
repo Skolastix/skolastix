@@ -1263,12 +1263,13 @@ Depuis le 2026-12-30 (§ 15.AT), une liste d'une ressource envoie son domaine au
 (`services/tileData.ts` : `?domain=&fields=id&limit=1`, son `total`). Elle obtient donc **le même
 nombre que la liste qu'elle ouvre**, par construction : c'est l'invariant fonctionnel de la spec (« le
 nombre affiché égale le nombre de lignes de la liste ouverte »). Un domaine sur un champ que le serveur
-ne filtre pas (champ calculé sans expression SQL ni valeur stockée, § 5.I : aujourd'hui les seuls cours
-sans accompagnant d'un projet d'accompagnement) est compté dans le navigateur sur les seules colonnes
-du domaine, avec `utils/domain.ts::evaluateDomain` ; une ressource virtuelle (TRMD…), lue entière.
+ne filtre pas (champ calculé sans expression SQL, ni valeur stockée, ni méthode de recherche, § 5.I :
+aucun point à traiter aujourd'hui) serait compté dans le navigateur sur les seules colonnes du
+domaine, avec `utils/domain.ts::evaluateDomain` ; une ressource virtuelle (TRMD…), lue entière.
 Les heures des enseignants, les salles à attribuer d'un cours, les effectifs des classes et la
-conformité d'un service de demi-pension sont des champs stockés depuis le 2026-12-30 : comptés au
-serveur, et leurs listes s'ouvrent filtrées.
+conformité d'un service de demi-pension sont des champs stockés depuis le 2026-12-30, et les cours
+sans accompagnant d'un projet d'accompagnement déclarent une méthode de recherche (§ 5.I point 6,
+décision n° 20 du suivi de l'audit) : tous comptés au serveur, et leurs listes s'ouvrent filtrées.
 *(Avant le 2026-12-30, la tuile téléchargeait toute la ressource et la filtrait dans le navigateur,
 comme la liste.)*
 `evaluateDomain` suit la sémantique d'Odoo sur une relation multiple (`*_ids`) : `["teacher_ids", "=",

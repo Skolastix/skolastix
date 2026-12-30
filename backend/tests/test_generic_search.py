@@ -465,6 +465,12 @@ def test_computed_fields_publish_their_server_capabilities():
     half_board = field_capabilities(MODEL_MAP["half_board_services"])
     assert half_board["end_minutes_after_midnight"]["sortable"] is True
     assert field_capabilities(MODEL_MAP["services"])["total_weekly_duration_minutes"]["aggregator"] == "sum"
+    # Méthode de recherche (`@exposed(search=…)`, le `search=` d'Odoo) : filtrable, et seulement filtrable.
+    projects = field_capabilities(MODEL_MAP["student_accompaniment_projects"])
+    assert {k: projects["unaccompanied_course_count"][k] for k in ("sortable", "filterable", "groupable")} == \
+        {"sortable": False, "filterable": True, "groupable": False}
+    assert "aggregator" not in projects["unaccompanied_course_count"]
+    assert projects["accompanied_minutes"]["filterable"] is False
 
 
 def _real_models():
@@ -475,12 +481,17 @@ def _real_models():
 def test_every_published_capability_works_on_the_server(data):
     """Tout champ publié triable se trie, tout champ publié filtrable se filtre (`!= false`), tout
     champ publié regroupable se regroupe, au serveur, sur chaque modèle : une colonne qui se
-    présente comme triable l'est vraiment (tables vides, requêtes exécutées)."""
+    présente comme triable l'est vraiment (tables vides, requêtes exécutées). Le filtre passe par la
+    garde de la recherche d'une liste (`ListDomainGuard`), comme au serveur : un champ calculé à
+    méthode de recherche (`@exposed(search=…)`) y est filtrable, et seulement filtrable."""
     from backend.app.core.access_control import compile_search_domain
     from backend.app.core.api.read_group import _parse_groupby, ranked_rows_query, read_group
+    from backend.app.core.api.search import ListDomainGuard
+    from backend.app.core.models.computed_search import search_method
 
     db = TestSessionLocal()
     failures = []
+    by_search_method = []
     try:
         for name, model in _real_models():
             groupable = [f for f, p in field_capabilities(model).items() if p.get("groupable") is not False]
@@ -492,8 +503,10 @@ def test_every_published_capability_works_on_the_server(data):
                     if published.get("filterable") is not False:
                         operator = "ilike" if field == "display_name" else "!="
                         value = "x" if field == "display_name" else False
-                        clause = compile_search_domain(model, [[field, operator, value]], None)
+                        clause = compile_search_domain(model, [[field, operator, value]], None, ListDomainGuard(db))
                         db.execute(select(model.id).where(clause).limit(1)).all()
+                        if search_method(model, field) is not None:
+                            by_search_method.append(f"{name}.{field}")
                     if published.get("groupable") is not False:
                         read_group(db, model, groupby=[field], limit=1)
                         # `expand` : la requête des premières lignes de chaque groupe (fonction de
@@ -510,3 +523,5 @@ def test_every_published_capability_works_on_the_server(data):
         db.rollback()
         db.close()
     assert failures == []
+    # Le cas des champs filtrables par une méthode de recherche est bien couvert.
+    assert "student_accompaniment_projects.unaccompanied_course_count" in by_search_method

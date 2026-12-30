@@ -5,12 +5,13 @@
 // du suivi de l'audit).
 //
 // Deux replis, sans rien changer au chiffre affiché :
-// - un domaine qui porte sur un champ que le serveur ne filtre pas (champ calculé ni stocké ni
-//   `hybrid_property` : cours sans accompagnant d'un projet d'accompagnement, qui dépend du jour) :
-//   seules les colonnes de ce domaine sont lues (`?fields=`), puis comptées par l'évaluateur des
-//   conditions (utils/domain.ts). Les heures des enseignants, les salles à attribuer d'un cours, les
-//   effectifs des classes et la conformité d'un service de demi-pension sont stockés (§ 5.I) : comptés
-//   au serveur ;
+// - un domaine qui porte sur un champ que le serveur ne filtre pas (champ calculé ni stocké, ni
+//   `hybrid_property`, ni à méthode de recherche ; aucun point à traiter aujourd'hui) : seules les
+//   colonnes de ce domaine sont lues (`?fields=`), puis comptées par l'évaluateur des conditions
+//   (utils/domain.ts). Les heures des enseignants, les salles à attribuer d'un cours, les effectifs des
+//   classes et la conformité d'un service de demi-pension sont stockés, et les cours sans accompagnant
+//   d'un projet d'accompagnement (qui dépendent du jour) déclarent une méthode de recherche (§ 5.I,
+//   point 6) : tous publiés `filterable`, donc comptés au serveur ;
 // - une ressource virtuelle (TRMD, lignes de l'audit STS…), qui calcule ses lignes elle-même : elle
 //   est lue en entier, une fois, par le cache partagé avec les listes — un anneau ou des statistiques
 //   en lisent de toute façon les enregistrements.

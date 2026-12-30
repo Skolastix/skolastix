@@ -8,7 +8,8 @@ garde pour un domaine écrit par l'utilisateur :
 - seuls les champs que le modèle **publie** filtrables (`filterable` du schéma, comme le
   `searchable` de `fields_get` d'Odoo) entrent dans un domaine, et seuls les champs publiés
   triables dans un ordre (`sortable`) : jamais un champ privé (`password_hash`), jamais un champ
-  calculé sans expression SQL ;
+  calculé sans expression SQL, sauf s'il déclare une méthode de recherche (`@exposed(search=…)`,
+  core/models/computed_search.py : filtrable, jamais triable) ;
 - une relation traversée (`subject_id.name`, `any`, recherche par nom d'un lien) ne teste que les
   lignes de la cible que l'utilisateur a le droit de lire.
 
@@ -88,6 +89,15 @@ class ListDomainGuard:
 
         has_access, clause = access_domain_clause(self.db, model, self.user, "read")
         return clause if has_access else false()
+
+    def computed_clause(self, model: type, name: str, op: str, value):
+        """Terme sur un champ calculé à méthode de recherche (`@exposed(search=…)`) : la méthode est
+        appelée dans la session de l'utilisateur, avec ses règles de lecture, et rend `id in (…)` —
+        combiné ensuite, comme tout le domaine, au filtre de lecture de la liste
+        (core/models/computed_search.py)."""
+        from backend.app.core.models.computed_search import computed_search_clause
+
+        return computed_search_clause(self.db, model, name, op, value, guard=self)
 
 
 def search_clause(db: Session, model: type, domain) -> Optional[Any]:

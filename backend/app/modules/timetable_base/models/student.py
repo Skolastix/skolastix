@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session, object_session, relationship
 
 from backend.app.core.html_text import esc
 from backend.app.core.i18n import N_, _, ngettext
-from backend.app.core.models.base import exposed, requires_access
+from backend.app.core.models.base import batch_value, exposed, requires_access
 from backend.app.core.modules import ModelExtension
 from backend.app.modules.base_school.models.student import Student, StudentAccompanimentProject
 
@@ -215,38 +215,63 @@ class StudentAccompanimentProjectTimetable(ModelExtension):
                 line._check_detached_conflicts(db)
         return result
 
-    def _hours(self):
-        """Recalculé à chaque lecture (jamais mis en cache sur l'objet, qui survit aux modifications
-        de l'emploi du temps dans la même session)."""
-        from backend.app.modules.timetable_base.models.accompaniment import AccompanimentHours, accompaniment_hours
-        db = object_session(self)
-        return accompaniment_hours(db, self) if db else AccompanimentHours()
+    # Suivi des heures d'accompagnement : quatre champs calculés EN LOT par une seule méthode
+    # (`@exposed(batch=…)`, architecture.md § 5.H) — une page de projets en quelques requêtes, et la
+    # même méthode pour un projet seul (`batch_value`). Recalculé à chaque lecture, jamais stocké :
+    # la valeur dépend du jour (accompagnants actifs, aménagements en cours).
 
-    @exposed(info={"after": None, "label": N_("Heures de cours"), "type": "duration", "readOnly": True, "help": N_("Heures hebdomadaires de l'élève, aménagements compris (moyenne des semaines A et B). Zéro sans accompagnant actif.")})
+    @classmethod
+    def _compute_accompaniment_hours(cls, db: Session, records: list, fields) -> dict:
+        from backend.app.modules.timetable_base.models.accompaniment import accompaniment_hours_batch
+        hours = accompaniment_hours_batch(db, records)
+        values: dict = {field: {} for field in fields}
+        for project, project_hours in zip(records, hours):
+            notified = project.notified_accompaniment_minutes
+            computed = {
+                "course_minutes": project_hours.course_minutes,
+                "accompanied_minutes": project_hours.accompanied_minutes,
+                "unaccompanied_course_count": len(project_hours.unaccompanied_course_ids),
+                "below_notification": bool(notified) and project_hours.accompanied_minutes < notified,
+            }
+            for field in fields:
+                values[field][project.id] = computed[field]
+        return values
+
+    @classmethod
+    def _search_unaccompanied_course_count(cls, db: Session, operator: str, value) -> list:
+        """Recherche du nombre de cours sans accompagnant (décision n° 20 du suivi de l'audit) : le
+        calcul de la colonne, en lot, pour tous les projets lisibles, comparé en Python — le point à
+        traiter « Projets d'accompagnement dont des cours n'ont aucun accompagnant » et son lien
+        « Ouvrir » (`> 0`) se servent au serveur."""
+        from backend.app.core.models.computed_search import search_by_values
+        return search_by_values(cls, db, "unaccompanied_course_count", operator, value)
+
+    @exposed(batch="_compute_accompaniment_hours", info={"after": None, "label": N_("Heures de cours"), "type": "duration", "readOnly": True, "help": N_("Heures hebdomadaires de l'élève, aménagements compris (moyenne des semaines A et B). Zéro sans accompagnant actif.")})
     @property
     def course_minutes(self) -> int:
-        return self._hours().course_minutes
+        return batch_value(self, "course_minutes", 0)
 
-    @exposed(info={"after": "course_minutes", "label": N_("Heures accompagnées"), "type": "duration", "readOnly": True, "help": N_("Part des heures de cours où au moins un accompagnant actif du projet est affecté au cours.")})
+    @exposed(batch="_compute_accompaniment_hours", info={"after": "course_minutes", "label": N_("Heures accompagnées"), "type": "duration", "readOnly": True, "help": N_("Part des heures de cours où au moins un accompagnant actif du projet est affecté au cours.")})
     @property
     def accompanied_minutes(self) -> int:
-        return self._hours().accompanied_minutes
+        return batch_value(self, "accompanied_minutes", 0)
 
-    @exposed(info={"after": "accompanied_minutes", "label": N_("Cours sans accompagnant"), "type": "number", "readOnly": True})
+    @exposed(batch="_compute_accompaniment_hours", search="_search_unaccompanied_course_count",
+             info={"after": "accompanied_minutes", "label": N_("Cours sans accompagnant"), "type": "number", "readOnly": True})
     @property
     def unaccompanied_course_count(self) -> int:
-        return len(self._hours().unaccompanied_course_ids)
+        return batch_value(self, "unaccompanied_course_count", 0)
 
-    @exposed(info={"after": "unaccompanied_course_count", "label": N_("En dessous de la notification"), "type": "boolean", "readOnly": True, "help": N_("Heures accompagnées inférieures aux heures notifiées.")})
+    @exposed(batch="_compute_accompaniment_hours", info={"after": "unaccompanied_course_count", "label": N_("En dessous de la notification"), "type": "boolean", "readOnly": True, "help": N_("Heures accompagnées inférieures aux heures notifiées.")})
     @property
     def below_notification(self) -> bool:
-        notified = self.notified_accompaniment_minutes
-        return bool(notified) and self._hours().accompanied_minutes < notified
+        return batch_value(self, "below_notification", False)
 
     @exposed(info={"after": None, "label": " ", "type": "html", "readOnly": True, "hidden": True})
     @property
     def accompaniment_intro_html(self) -> str:
         from datetime import date as _date
+
         from backend.app.modules.timetable_base.models.accompaniment import active_staff_links
         links = active_staff_links(self, _date.today())
         if not links:

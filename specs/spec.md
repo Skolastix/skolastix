@@ -249,9 +249,9 @@ quand plus aucun cours n'est non placé ni en violation d'une règle stricte.
 
 Une liste d'anomalies. Chaque ligne donne un libellé, un nombre, sa gravité et son étape, et ouvre, d'un
 clic, **la liste filtrée exactement sur les éléments comptés** : le nombre affiché et le nombre de lignes
-de la liste ouverte sont toujours égaux (le serveur compte et filtre ; seul le point « Projets
-d'accompagnement dont des cours n'ont aucun accompagnant », qui dépend du jour, est encore compté dans le
-navigateur et ouvre sa liste non filtrée — voir `architecture.md` § 5.I). Quand un écran permet de corriger directement (assistant de
+de la liste ouverte sont toujours égaux (le serveur compte et filtre, y compris pour le point « Projets
+d'accompagnement dont des cours n'ont aucun accompagnant », qui dépend du jour et se calcule à chaque
+filtre — voir `architecture.md` § 5.I, point 6). Quand un écran permet de corriger directement (assistant de
 ventilation, de génération…), la ligne propose cette action en plus du lien. Une anomalie à zéro n'est
 pas affichée ; sans aucune anomalie, le bloc affiche « Rien à traiter ». Pendant le chargement, une
 anomalie encore en calcul occupe déjà sa place, avec « … » à la place du nombre et sans lien, et les
@@ -1168,8 +1168,9 @@ par accompagnant sur chaque lien, la couleur selon l'écart à la notification.
 **Point à traiter.** « Projets d'accompagnement dont des cours n'ont aucun accompagnant »
 (*à vérifier* : la notification ne couvre pas forcément toutes les heures), module `timetable_base`.
 C'est un compteur ordinaire sur les projets d'accompagnement, avec un domaine sur le champ calculé
-`nombre de cours sans accompagnant > 0`, évalué dans le navigateur comme tous les domaines du
-tableau de bord, et marqué *différé* (calcul serveur plus coûteux). Il ouvre l'écran « Projets
+`nombre de cours sans accompagnant > 0`, compté par le serveur comme tous les domaines du tableau de
+bord (le champ, calculé chaque jour à nouveau, déclare une méthode de recherche : `architecture.md`
+§ 5.I, point 6), et marqué *différé* (calcul serveur plus coûteux). Il ouvre l'écran « Projets
 d'accompagnement » filtré sur ces projets : même ressource, même domaine, donc même nombre.
 
 **Cours sans accompagnant.** L'onglet « Emploi du temps aménagé » de la fiche de l'élève liste, dans

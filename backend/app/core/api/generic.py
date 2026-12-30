@@ -270,7 +270,7 @@ def _apply_label(info, field_kwargs: dict, json_schema_extra: dict):
 
 def _publish_capabilities(json_schema_extra: dict, *, multiple: bool = False, owned: bool = False,
                           blob: bool = False, long_text: bool = False, sql: bool = True,
-                          name_search: bool = False) -> None:
+                          name_search: bool = False, search_method: bool = False) -> None:
     """
     Capacités d'un champ dans une liste — `sortable`, `filterable`, `groupable` —, publiées pour
     CHAQUE champ, comme `fields_get` d'Odoo (`sortable`, `searchable`, `groupable`) : l'interface
@@ -288,11 +288,13 @@ def _publish_capabilities(json_schema_extra: dict, *, multiple: bool = False, ow
       ni triable, ni filtrable, ni regroupable, comme un champ calculé non stocké d'Odoo — la liste
       trie, filtre et regroupe au serveur (audit SEP-5 temps 2, architecture.md § 5.I). Exception,
       `name_search` : le nom d'usage (`display_name`) d'un modèle qui a des colonnes de nom reste
-      filtrable, par `ilike`/`like` (recherche par nom).
+      filtrable, par `ilike`/`like` (recherche par nom). Autre exception, `search_method` : un champ
+      calculé qui déclare une méthode de recherche (`@exposed(search=…)`, le `search=` d'Odoo,
+      core/models/computed_search.py) est **filtrable**, et seulement filtrable.
     """
     if not sql:
         json_schema_extra["sortable"] = False
-        json_schema_extra["filterable"] = name_search and json_schema_extra.get("filterable", True) is not False
+        json_schema_extra["filterable"] = (name_search or search_method) and json_schema_extra.get("filterable", True) is not False
         json_schema_extra["groupable"] = False
         json_schema_extra.pop("aggregator", None)
         return
@@ -519,10 +521,12 @@ def make_pydantic_model(model, all_optional=False, include_id=False, binaries=Tr
         # Champ calculé : capable au serveur seulement s'il a une expression SQL (architecture.md § 5.I).
         from backend.app.core.access_control import name_searchable
         from backend.app.core.models.base import field_sql_expression
+        from backend.app.core.models.computed_search import search_method
         _publish_capabilities(
             json_schema_extra, multiple=(info or {}).get("type") == "multiselect", blob=_is_blob_info(info),
             sql=field_sql_expression(model, field) is not None,
             name_search=field == "display_name" and name_searchable(model),
+            search_method=search_method(model, field) is not None,
         )
         field_kwargs["json_schema_extra"] = json_schema_extra
         fields[field] = (Optional[field_type], Field(None, **field_kwargs))

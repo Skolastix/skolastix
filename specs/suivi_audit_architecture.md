@@ -2839,7 +2839,7 @@ Rien n'a changé à l'écran. La question, pour chacun : faut-il l'activer ?
 | 17 | Purge de `revoked_sessions` sans déconnexion | Proposée (au démarrage ou par une tâche régulière) ; aujourd'hui, chaque déconnexion purge — décidé le 2026-12-30 : au démarrage du serveur, dans chaque base, avec la même règle que la purge d'une déconnexion — **fait le 2026-12-30** (entrée 36) : une seule fonction, `session_revocation.py::purge_expired`, appelée par la déconnexion et par `main.py::lifespan` juste après la mise à niveau des bases (`purge_at_startup`, bases prêtes seulement) ; une entrée dont la session vit encore n'est jamais supprimée, une base en panne est journalisée et sautée | 28, 36 |
 | 18 | Contrôle de la paire de sites | Devenu redondant (la paire est toujours rangée dans le même ordre) ; il pourrait être retiré — **à faire (décidé le 2026-12-30)** : retirer le `@constrains` de la paire de sites (`site.py`) et le remplacer par une règle `_unique` sur la paire rangée (`_order_sites` et le CHECK garantissent déjà l'ordre), après avoir vérifié qu'aucune écriture ne passe à côté de ce rangement — **fait le 2026-12-30** (entrée 37) : la règle `uq_site_travel_pair` existait déjà (entrée 26), avec le même message ; seul `_refuse_duplicate_pair` (contrôle écrit à la main dans `create()`/`update()`, pas un `@constrains`) a été retiré. Toutes les écritures passent par `create()`/`update()` (route générique, import, listes intégrées ; copie interdite ; assistant IA en lecture seule ; SQL brut de la démonstration déjà rangé) et le CHECK `from_site_id < to_site_id` est en base depuis la création de la table (vérifié sur une copie de `timetable.db` et sur les 4 sauvegardes de `logs/db_backups/`) : aucune migration, aucune montée de version | 26, 37 |
 | 19 | Fraîcheur des données en cache côté navigateur | **À faire (décidé le 2026-12-30)** : passer le `staleTime` des **données** (pages de liste, groupes, comptages : `LIST_STALE_TIME` de `composables/useServerListData.ts`, `COUNT_STALE_TIME` de `services/tileData.ts`, défaut de 60 s de `main.ts` pour les requêtes de données) à **0**, comme Odoo qui relit les données à chaque ouverture de vue : la version en mémoire s'affiche aussitôt, puis le serveur est relu en arrière-plan et l'écran mis à jour (plus de données vieilles de 30 à 60 s modifiées par un autre utilisateur). Les **métadonnées** (schéma, menus, actions : `staleTime: Infinity`) restent en cache pour la session — **fait le 2026-12-30** (entrée 38) : défaut du client à 0 (`services/queryClientConfig.ts`, lu par `main.ts`), `LIST_STALE_TIME` et `COUNT_STALE_TIME` à 0 ; schéma et actions gardent leur `Infinity` explicite (menus, traductions, droits ne passent pas par TanStack). Écran revisité affiché aussitôt depuis le cache puis relu (listes, sous-groupes, tableau de bord, tableau croisé), tableau grisé seulement quand il montre une autre vue ; page suivante préchargée fraîche 10 s (pas relue au clic) ; lectures de l'assistant IA gardées 60 s ; pas de relecture au retour sur l'onglet (comme Odoo). Mesuré : un retour sur une liste coûte 1 lecture de plus (4 pour la vue arbre des cours), un retour au tableau de bord 27 au lieu de 4 | 38 |
-| 20 | Lien « Ouvrir » des projets d'accompagnement sans accompagnant | **À faire (décidé le 2026-12-30)**. `student_accompaniment_projects.unaccompanied_course_count` dépend du jour (accompagnants actifs, aménagements en cours) et de tout l'emploi du temps de l'élève : il ne peut pas être stocké (entrée 30), et le serveur refuse donc le filtre du point à traiter. Mécanisme générique, le `search=` d'Odoo : le champ déclare une **méthode de recherche** qui calcule en Python les enregistrements vérifiant la condition et rend `[("id", "in", ids)]` ; le champ devient **filtrable** (pas triable ni regroupable), publié comme tel dans ses capacités. Pas de calcul écrit en SQL | 30 |
+| 20 | Lien « Ouvrir » des projets d'accompagnement sans accompagnant | **À faire (décidé le 2026-12-30)**. `student_accompaniment_projects.unaccompanied_course_count` dépend du jour (accompagnants actifs, aménagements en cours) et de tout l'emploi du temps de l'élève : il ne peut pas être stocké (entrée 30), et le serveur refuse donc le filtre du point à traiter. Mécanisme générique, le `search=` d'Odoo : le champ déclare une **méthode de recherche** qui calcule en Python les enregistrements vérifiant la condition et rend `[("id", "in", ids)]` ; le champ devient **filtrable** (pas triable ni regroupable), publié comme tel dans ses capacités. Pas de calcul écrit en SQL — **fait le 2026-12-30** (entrée 39) : `@exposed(search="_search_x", search_operators=…)` (`core/models/computed_search.py`), méthode de classe `(cls, db, operator, value)` qui rend des identifiants (ou un domaine) ; la garde de la recherche (`ListDomainGuard.computed_clause`) remplace le terme par `id in (…)` (liste, `read_group`, comptage d'une tuile) ; publié filtrable seulement ; opérateur non accepté refusé (400) ; `!=`/`not in` et `!` gardent les valeurs vides ; la méthode lit **avec les droits de l'utilisateur** (valeur comparée = valeur affichée), et le terme est combiné au filtre de lecture. Premier usage : `unaccompanied_course_count` (`timetable_base`), calculé **en lot** avec les trois autres champs du suivi des heures (`effective_timetables`). Sur une copie de la démo : lien « Ouvrir » et tuile **200** (1 projet ; avant : 400), tuile comptée au serveur (`filterable`), liste des 3 projets 322 → 40 requêtes | 30, 39 |
 
 ### À faire ou à vérifier par l'utilisateur
 
@@ -3684,3 +3684,117 @@ Rien n'a changé à l'écran. La question, pour chacun : faut-il l'activer ?
   retour au tableau de bord relit tous les comptages, tuiles différées comprises (calculées par le
   moteur), et la fiche d'un cours relit la liste des élèves à chaque ouverture (`CoursePopin`,
   `useGenericCache('students')`, ressource entière).
+
+### 39. Décision n° 20 — méthode de recherche des champs calculés non stockés (`@exposed(search=…)`, le `search=` d'Odoo), lien « Ouvrir » des projets d'accompagnement sans accompagnant — suites du bilan — fait
+
+- **Le mécanisme** (`core/models/computed_search.py`, nouveau ; architecture § 5.I, **point 6**).
+  `@exposed(search="_search_x", search_operators=(…))` sur une propriété : méthode de **classe**
+  `(cls, db, operator, value)` qui rend les **identifiants** des enregistrements qui vérifient le terme
+  (itérable d'entiers ; vide : aucun) ou un **domaine** (liste de termes non vide, compilée à son tour :
+  champs non publiés admis, relations traversées limitées aux lignes lisibles). Le compilateur
+  (`access_control._field_clause`) appelle la garde de la recherche (`ListDomainGuard.computed_clause`,
+  qui porte la session) et remplace le terme par `id in (…)` (`false()` si aucun) : liste (`?domain=`),
+  `read_group`, comptage d'une tuile. Corps courant fourni : `search_by_values(cls, db, champ, op,
+  valeur)` — tous les enregistrements lisibles (une requête, filtre de lecture), la valeur par la
+  méthode `batch=` du champ (à défaut la propriété, une à une ; une règle qui refuse pendant le lot fait
+  retomber sur la propriété, valeur vide pour la ligne concernée, comme une page de liste), puis
+  `values_matching`. Refusés à la déclaration : `search` avec `store=True`, sur une `hybrid_property`,
+  `search_operators` sans `search` ; au démarrage (le schéma la lit) : méthode introuvable, opérateur
+  déclaré inconnu. **Aucun calcul écrit en SQL.**
+- **Sémantique** (`values_matching`, alignée sur `_scalar_clause` et `utils/domain.ts`) : `= false` =
+  valeur vide (et `False` d'un booléen), `!= false` = renseignée (0 est renseigné) ; `!=` et `not in`
+  **retiennent les valeurs vides** (n° 4 du tableau) ; les autres comparaisons les écartent (comme
+  `NULL`) ; `!` d'un terme remplacé = `NOT (id IN …)`, valeurs vides comprises, comme Odoo.
+  **Opérateurs** : déclarés, à défaut `=`, `!=`, `>`, `<`, `>=`, `<=`, `in`, `not in` (`like`/`ilike`
+  possibles sur déclaration) ; tout autre → 400 « L'opérateur « ilike » ne s'applique pas au champ …
+  (opérateurs acceptés : …) », **avant** le calcul ; `in`/`not in` sans liste → 400 ; valeur
+  incomparable (`> "abc"`) → 400.
+- **Capacités** : `_publish_capabilities(…, search_method=True)` → `filterable` vrai, `sortable` et
+  `groupable` faux, pas d'`aggregator`. `order=` et `groupby=` le refusent (400) ; il reste filtrable
+  dans le `domain` d'un `read_group`. Le front n'a rien à changer : `tileData.ts::serverCanCount` lit
+  `filterable` (seul son commentaire est mis à jour), le filtre personnalisé le propose, le tri et le
+  regroupement non.
+- **Droits — choix : la méthode lit avec les droits de l'utilisateur**, dans sa session (règles de
+  lecture de l'ORM, § 18.M). Raison : la valeur comparée est alors **celle que la colonne lui affiche**
+  (la propriété est calculée dans la même session) ; en mode système, un compte restreint verrait un
+  projet retenu par `> 0` afficher 0. Le terme est en plus combiné, comme tout le domaine, au filtre de
+  lecture de la requête : aucun identifiant illisible ne sort, ni par la négation. Vérifié par un test
+  (compte qui lit 2 projets sur 4 et 1 cours sur 2) et par contre-épreuve : la méthode passée en mode
+  système (`sudo`) fait échouer ce test.
+- **Où il ne s'applique pas** : domaines compilés sans session — droits (`ir.model.access`), `domain`
+  d'un many2one dans `name_search` — qui le refusent comme avant (« calculé : il ne se filtre pas côté
+  serveur »).
+- **Premier usage : `student_accompaniment_projects.unaccompanied_course_count`** (module
+  `timetable_base`, extension `StudentAccompanimentProjectTimetable`) :
+  `_search_unaccompanied_course_count` = `search_by_values(…)`. Pour que la recherche calcule **en lot**,
+  les quatre champs du suivi des heures (`course_minutes`, `accompanied_minutes`,
+  `unaccompanied_course_count`, `below_notification`) passent par une méthode par lot,
+  `_compute_accompaniment_hours` (`@exposed(batch=…)`, `batch_value` pour un projet seul), sur
+  `accompaniment.py::accompaniment_hours_batch` (accompagnants et élèves de tous les projets en une
+  requête chacun, personnels des cours en une) et `student_timetable.py::effective_timetables`
+  (nouveau : aménagements de tous les élèves en une requête, cours de leur structure en une avec leurs
+  classes, parties de classe, périodes et créneau chargés en lot, partage par `follows_structurally`).
+  `effective_timetable` et `structural_courses` en sont le cas d'un élève : **une seule implémentation**
+  (`_hours()` retiré). Comparé à l'ancienne fonction sur une copie de la démo : morceaux **identiques**
+  pour 30 élèves (693 morceaux) ; 52 → 11 requêtes pour un élève, 1 483 → 247 pour 30 élèves un par un
+  (l'impression et la grille en profitent).
+- **Vérifié par l'API sur une copie de `timetable.db`** (API de sauvegarde de SQLite, dossier temporaire
+  de la session, administrateur de test ajouté à la copie, `TestClient` sur la copie ; 3 projets, dont
+  un avec un accompagnant actif et 23 cours sans accompagnant) :
+
+  | Requête | Avant | Après |
+  |---|---|---|
+  | Lien « Ouvrir » (`> 0`, page de 80) | **400** « ne se filtre pas côté serveur » | **200**, le projet 2 (23), 54 requêtes, 28 ms |
+  | Tuile (`?domain=…&fields=id&limit=1`) | **400** (comptée dans le navigateur) | **200**, `total` 1, 35 requêtes, 19 ms |
+  | `= 0` / `!` de `> 0` / `!= false` | 400 | les projets 1 et 3 / les mêmes / les 3 |
+  | `ilike`, `order=`, `groupby=` | 400 | 400 (opérateur non accepté ; tri ; regroupement) |
+  | Liste des projets, toutes colonnes | 322 requêtes | 40 requêtes |
+  | Capacités publiées | rien | `filterable` seul |
+
+  Recherche seule (`_search_unaccompanied_course_count(db, ">", 0)`) : 58 requêtes avant le calcul en
+  lot de l'emploi du temps (périodes et créneau de chaque cours lus un à un), 16 après. Valeurs de la
+  propriété : 0, 23, 0 — les mêmes que la liste filtrée.
+- **Tests.** Nouveau `backend/tests/test_computed_search.py` (39) : comparaison en Python (13 cas
+  d'opérateurs dont valeurs vides et `!= false`, booléens et texte, valeur incomparable), déclarations
+  refusées (stocké, `hybrid_property`, opérateurs sans méthode, méthode introuvable, opérateur
+  inconnu) ; par l'API sur 4 projets (1, 2, 0 et 0 cours sans accompagnant, dont un lien d'accompagnant
+  clos : la valeur dépend du jour) — capacités du schéma servi à l'interface, 11 domaines (comparaisons,
+  `in`, `not in`, `!`, `|` avec un autre terme, `!= false`, `= false`) avec `total` et valeurs affichées,
+  tuile et lien « Ouvrir », 5 refus (400), `read_group` (refusé en regroupement, filtrable dans son
+  domaine), méthode qui rend un domaine (et sa négation), **droits**, **lot** (même nombre de requêtes
+  avec 0 et 6 projets de plus). `test_generic_search.py` : capacités du champ (filtrable seulement, les
+  heures accompagnées sans capacité) ; **l'invariant `test_every_published_capability_works_on_the_server`
+  filtre désormais par la garde de la liste**, comme le serveur, et vérifie qu'il a couvert le champ à
+  méthode de recherche (`!= false`). `test_query_budgets.py` : nouveau budget « liste
+  student_accompaniment_projects (méthode de recherche) », un projet par unité : **29 + 0** (borne 32) ;
+  aucun autre budget changé (mesures identiques). Résultats (pytest ciblé, un lot à la fois) :
+  `test_computed_search` **39 réussis** ; recherche, parité des domaines, préchargement des listes,
+  confirmations, champs stockés, projection, élève sans classe, règles de lecture de l'ORM, sessions du
+  mode système, capacités, i18n, textes non traduits **264 réussis** ; `test_computed_search` et
+  `test_generic_search` **sous PostgreSQL : 132 réussis** ; `timetable_base` (module entier) **351
+  réussis** ; `test_reports_timetable`, aménagements, élève sans classe **107** ; budgets **25 réussis** ;
+  `test_generic`, `test_api`, contrat de l'API, renvois de l'architecture, i18n **293 réussis**. Contrat
+  typé inchangé (les capacités n'y figurent pas : `test_api_contract.py` réussi sans régénération).
+  Front (commentaire de `tileData.ts` seulement) : **vitest 176 fichiers, 1 056 réussis ; typecheck sans
+  erreur**. Catalogue anglais du socle : 3 messages traduits à la main (`core/i18n/en.po` : opérateur non
+  accepté, liste attendue, valeur invalide ; le catalogue avait déjà été réextrait par ailleurs, avec
+  ces entrées vides ou approximatives). Cliquet : mypy 203 (= référence), knip 0 ; ruff 1 091 pour 1 087
+  et ESLint 1 048 pour 1 046 — hausses toutes dans des fichiers de l'autre session
+  (`base_school/models/student.py`, `base_school/wizards/optional_link_removal.py` et son test,
+  `timetable_preparation/wizards/specialty_group_generation.py`, `useListFilters.test.ts`) ; références
+  non resserrées (total au-dessus de la référence).
+- **Documentation** : architecture **§ 5.I** (point 1 : la garde ; point 4 : l'exception ; inventaire ;
+  « Non stockable » ; « Ce que voit l'utilisateur » ; **point 6, nouveau** : mécanisme, sémantique,
+  opérateurs, capacités, droits, portée, coût, champs concernés, mesures), § 5.H (champs par lot), § 9.L
+  (budget), § 28.Q (la tuile se compte au serveur), § 33.G (calcul en lot, recherche) ; `spec.md`
+  (« 2. Points à traiter » : plus d'exception ; « Point à traiter » des accompagnants : compté par le
+  serveur) ; ligne 20 du tableau des décisions ; docstrings d'`exposed`, `_publish_capabilities`,
+  `DomainGuard`, `search.py`.
+- **Écarts et restes** : (1) un seul champ déclare une méthode de recherche ; les heures de cours et
+  accompagnées et `below_notification` n'en ont pas (aucun écran ne les filtre) — une ligne chacune le
+  jour où on en a besoin ; (2) coût : chaque filtre qui cite le champ recalcule tous les projets
+  lisibles (pas de cache, la valeur dépend du jour) — quelques requêtes, sans pente ; (3) les domaines
+  des droits et le `domain` d'un many2one (`name_search`) ne l'acceptent pas (pas de session dans leur
+  compilateur) ; (4) vérifié par l'API et le schéma, pas dans un navigateur (le comptage de la tuile
+  suit la capacité `filterable`, testée côté front par les tests existants de `tileData`) ; (5) suite
+  complète du back non lancée (consigne).

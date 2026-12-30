@@ -161,38 +161,87 @@ def _split_lines(lines: list, on_date: date) -> tuple[list, set[int]]:
 
 
 def structural_courses(db: Session, student, on_date: date) -> list:
-    from backend.app.modules.base_school.models.group import ClassPart
-    from backend.app.modules.base_school.models.division import Division
-    from backend.app.modules.timetable_base.models.course import Course
+    """Cours de la structure de l'élève actifs à cette date : `_structural_courses_of_students` pour
+    ce seul élève."""
+    return _structural_courses_of_students(db, [student], on_date).get(student.id, [])
 
-    part_ids = [cp.id for cp in student.class_parts]
-    conditions = [Course.divisions.any(Division.id == student.division_id)]
+
+def _structural_courses_of_students(db: Session, students: list, on_date: date, course_options: tuple = ()) -> dict[int, list]:
+    """
+    Cours de la structure de plusieurs élèves (`{id de l'élève: [cours]}`), mêmes règles que
+    `structural_courses` : une requête pour tous les élèves (classes et parties de classe de tous),
+    relations lues par la règle chargées en lot, puis le partage élève par élève en mémoire
+    (`follows_structurally`). `course_options` : chargements en lot en plus (personnels…).
+    """
+    from sqlalchemy import select
+    from sqlalchemy.orm import selectinload
+
+    from backend.app.modules.base_school.models.division import Division
+    from backend.app.modules.base_school.models.group import ClassPart
+    from backend.app.modules.base_school.models.student import Student
+
+    Course = _course_model()
+    # Parties de classe actuelles des élèves, en une requête (relation filtrée sur le rattachement
+    # en cours, voir StudentClassPartLink).
+    db.execute(select(Student).where(Student.id.in_(sorted(s.id for s in students))).options(selectinload(Student.class_parts))).scalars().all()
+    division_ids = sorted({s.division_id for s in students if s.division_id is not None})
+    part_ids = sorted({cp.id for s in students for cp in s.class_parts})
+    conditions = []
+    if division_ids:
+        conditions.append(Course.divisions.any(Division.id.in_(division_ids)))
     if part_ids:
         conditions.append(Course.class_parts.any(ClassPart.id.in_(part_ids)))
-    courses = db.query(Course).filter(Course.is_composed == False, or_(*conditions)).all()  # noqa: E712
-    return [c for c in courses if is_course_active_on(c, on_date)]
+    if not conditions:
+        return {s.id: [] for s in students}
+    courses = db.query(Course).filter(Course.is_composed == False, or_(*conditions)).options(  # noqa: E712
+        selectinload(Course.divisions), selectinload(Course.class_parts),
+        selectinload(Course.periods), selectinload(Course.timeslot), *course_options,
+    ).all()
+    active = [course for course in courses if is_course_active_on(course, on_date)]
+    return {student.id: [course for course in active if follows_structurally(student, course)] for student in students}
+
+
+def effective_timetables(db: Session, students: list, on_date: Optional[date] = None,
+                         course_options: tuple = ()) -> dict[int, list[TimetableFragment]]:
+    """
+    Morceaux de cours suivis par chaque élève à cette date (`{id de l'élève: [morceaux]}`, cours
+    placés seulement, triés par jour et heure). Calculé EN LOT : les lignes d'aménagement de tous
+    les élèves en une requête, les cours de leur structure en une (et leurs relations en lot),
+    jamais une requête par élève — le suivi des heures d'accompagnement d'une liste de projets et sa
+    recherche (`accompaniment_hours_batch`) en dépendent. `effective_timetable` en est le cas d'un
+    seul élève. `course_options` : chargements en lot en plus sur les cours de la structure.
+    """
+    on_date = on_date or date.today()
+    students = [student for student in students if getattr(student, "id", None) is not None]
+    if not students:
+        return {}
+    adjustments = active_adjustments(db, [student.id for student in students], on_date)
+    structural = _structural_courses_of_students(db, students, on_date, course_options)
+
+    result: dict[int, list[TimetableFragment]] = {}
+    for student in students:
+        detached, not_followed = _split_lines(adjustments.get(student.id, []), on_date)
+        detached_slots = [s for s in (course_slot(c) for c in detached) if s is not None]
+        fragments: list[TimetableFragment] = []
+        for course in structural[student.id]:
+            if course.id in not_followed:
+                continue
+            slot = course_slot(course)
+            if slot is None:
+                continue
+            fragments += _fragments_from_remaining(course, slot, remaining_intervals(slot, detached_slots))
+        for course in detached:
+            slot = course_slot(course)
+            if slot is not None:
+                fragments.append(TimetableFragment(course, slot.day_of_week, slot.start, slot.end, slot.weeks, KIND_DETACHED))
+        result[student.id] = sorted(fragments, key=lambda f: (f.day_of_week, f.start, sorted(f.weeks)))
+    return result
 
 
 def effective_timetable(db: Session, student, on_date: Optional[date] = None) -> list[TimetableFragment]:
-    """Morceaux de cours suivis par l'élève à cette date (cours placés seulement), triés par jour et heure."""
-    on_date = on_date or date.today()
-    lines = active_adjustments(db, [student.id], on_date).get(student.id, [])
-    detached, not_followed = _split_lines(lines, on_date)
-    detached_slots = [s for s in (course_slot(c) for c in detached) if s is not None]
-
-    fragments: list[TimetableFragment] = []
-    for course in structural_courses(db, student, on_date):
-        if course.id in not_followed:
-            continue
-        slot = course_slot(course)
-        if slot is None:
-            continue
-        fragments += _fragments_from_remaining(course, slot, remaining_intervals(slot, detached_slots))
-    for course in detached:
-        slot = course_slot(course)
-        if slot is not None:
-            fragments.append(TimetableFragment(course, slot.day_of_week, slot.start, slot.end, slot.weeks, KIND_DETACHED))
-    return sorted(fragments, key=lambda f: (f.day_of_week, f.start, sorted(f.weeks)))
+    """Morceaux de cours suivis par l'élève à cette date (cours placés seulement), triés par jour et
+    heure : `effective_timetables` pour ce seul élève."""
+    return effective_timetables(db, [student], on_date).get(student.id, [])
 
 
 def timetable_date(db: Session) -> date:
@@ -200,6 +249,7 @@ def timetable_date(db: Session) -> date:
     grille (spec.md, « Emploi du temps imprimé de l'élève ») : aujourd'hui, ou le premier jour de
     l'année scolaire (début de la plus ancienne période) si elle n'a pas commencé."""
     from sqlalchemy import func as sa_func
+
     from backend.app.modules.base_school.models.period import Period
     today = date.today()
     first = db.query(sa_func.min(Period.start_date)).scalar()

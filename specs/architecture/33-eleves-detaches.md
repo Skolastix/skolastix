@@ -152,12 +152,15 @@ en couleur d'alerte. Usage : cours retirés de la grille par la suppression d'un
 
 ### G. Accompagnants (`timetable_base/models/accompaniment.py`)
 
-- `accompaniment_hours(db, project)` : heures de cours (moyenne des semaines A et B), heures
-  accompagnées (un accompagnant actif du projet sur le cours), cours sans accompagnant — champs
-  calculés du projet (`course_minutes`, `accompanied_minutes`, `unaccompanied_course_count`,
-  `below_notification`), recalculés à chaque lecture (jamais mis en cache sur l'objet, qui survit aux
-  modifications dans la même session). Compteur différé du tableau de bord sur
-  `unaccompanied_course_count > 0`, évalué dans le navigateur (§ 28.Q) ;
+- `accompaniment_hours_batch(db, projects)` (`accompaniment_hours(db, project)` pour un seul) :
+  heures de cours (moyenne des semaines A et B), heures accompagnées (un accompagnant actif du projet
+  sur le cours), cours sans accompagnant — champs calculés du projet (`course_minutes`,
+  `accompanied_minutes`, `unaccompanied_course_count`, `below_notification`), calculés **en lot** pour
+  une page (`_compute_accompaniment_hours`, sur `student_timetable.effective_timetables`, § 5.H) et
+  recalculés à chaque lecture (jamais stockés : ils dépendent du jour). Compteur différé du tableau de
+  bord sur `unaccompanied_course_count > 0`, compté au serveur par la **méthode de recherche** du
+  champ (`_search_unaccompanied_course_count`, § 5.I point 6), et son lien « Ouvrir » ouvre la liste
+  filtrée (§ 28.Q) ;
 - `accompaniment_plan(db, project)` : affectations, cours laissés de côté (suivi en partie,
   accompagnant déjà pris — `staff_busy`, même requête de chevauchement —, indisponible —
   `staff_unavailable`, vœu `Unsuited` sur un créneau du cours), retraits proposés. Assistant

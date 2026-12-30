@@ -1677,3 +1677,17 @@ msgstr "{label} exceeds the maximum allowed size ({max_upload_mb} MB, see server
 msgid "Requête trop volumineuse (maximum {limit_mb} Mo)."
 msgstr "Request too large (maximum {limit_mb} MB)."
 
+#: backend/app/core/models/computed_search.py:107
+#, python-brace-format
+msgid "L'opérateur « {op} » ne s'applique pas au champ « {field} » (opérateurs acceptés : {operators})."
+msgstr "The “{op}” operator does not apply to the field “{field}” (accepted operators: {operators})."
+
+#: backend/app/core/models/computed_search.py:111
+#, python-brace-format
+msgid "L'opérateur « {op} » attend une liste de valeurs."
+msgstr "The “{op}” operator expects a list of values."
+
+#: backend/app/core/models/computed_search.py:186
+#, python-brace-format
+msgid "Valeur « {value} » invalide pour ce champ."
+msgstr "Invalid value “{value}” for this field."

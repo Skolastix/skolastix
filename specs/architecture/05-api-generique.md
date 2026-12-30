@@ -306,7 +306,12 @@ déclarations de `@exposed` (`core/models/base.py`) :
   ligne concernée (§ 18.M). Champs par lot : `Course.student_ids` et `Course.student_previews`
   (`_compute_rosters`, sur `student_timetable.effective_rosters` : élèves de la structure de tous
   les cours en une requête, lignes d'aménagement de ces élèves en une, élèves détachés en une),
-  `Course.course_constraint_ids`. Un champ **stocké** peut aussi déclarer `batch=` : la méthode sert
+  `Course.course_constraint_ids`, et les quatre champs du suivi des heures d'un projet d'accompagnement
+  (`course_minutes`, `accompanied_minutes`, `unaccompanied_course_count`, `below_notification` :
+  `_compute_accompaniment_hours`, sur `accompaniment.py::accompaniment_hours_batch` et
+  `student_timetable.py::effective_timetables` — accompagnants, aménagements et cours de la structure
+  de tous les élèves en quelques requêtes ; la liste des 3 projets de la base de démo passe de 322 à 40
+  requêtes, 2026-12-30, point 6 du § 5.I). Un champ **stocké** peut aussi déclarer `batch=` : la méthode sert
   alors à son recalcul (§ 5.I, point 5), pas à la lecture — `Division.total_computed_student_count`
   et `MefDivision.computed_student_count` (une requête groupée par classe et MEF).
 
@@ -381,7 +386,8 @@ même compilateur que les droits (`access_control.compile_search_domain`), avec 
 (`search.ListDomainGuard`) qu'un domaine d'administrateur n'a pas :
 - seuls les champs que le modèle **publie filtrables** entrent dans un domaine (capacités relevées sur
   le schéma de la ligne de liste, `register_capabilities`) : un champ privé (`password_hash`), un
-  champ non publié ou un champ calculé sans expression SQL est refusé (400) ;
+  champ non publié ou un champ calculé sans expression SQL est refusé (400) — sauf s'il déclare une
+  méthode de recherche (point 6), que la garde appelle (`ListDomainGuard.computed_clause`) ;
 - une relation traversée (`subject_ids.code`, `any`, recherche par nom d'un lien) ne teste que les
   lignes de la cible que l'utilisateur **lit** : la condition de lecture de la cible est ajoutée dans
   la sous-requête. C'est nécessaire, et vérifié par un test : les règles de lecture de l'ORM
@@ -483,7 +489,8 @@ l'établissement des budgets, quelle que soit sa taille).
 regroupe que ce qu'il peut écrire en SQL. Comme pour un champ calculé non stocké d'Odoo, un champ
 calculé **sans expression SQL** est publié **ni triable, ni filtrable, ni regroupable**
 (`_publish_capabilities(…, sql=False)` ; un `info` du modèle ne peut pas le rendre capable) : une
-colonne qui ne se trie pas au serveur ne se présente pas comme triable. **Jamais de calcul écrit deux
+colonne qui ne se trie pas au serveur ne se présente pas comme triable. Seule exception, un champ qui
+déclare une **méthode de recherche** (point 6) : filtrable, et seulement filtrable. **Jamais de calcul écrit deux
 fois** (décision du 2026-12-30) : pas d'expression SQL écrite à côté d'une propriété Python qui
 calcule la même chose ; un champ calculé obtient ses capacités par une `hybrid_property` (un seul
 calcul, valable sur les deux) ou en étant **stocké** (point 5). `field_sql_expression(modèle, champ)`
@@ -535,7 +542,8 @@ défaut ou masquée ; toute autre colonne reste proposée par le sélecteur de c
 | `half_board_services` | `is_conform` | — | **stocké** : colonnes du service, et toute écriture des réglages de la grille (`GridDaySettings`) ou d'un paramètre système (`depends_models`) |
 | `subject_to_subject_constraints` | `summary` | par défaut | aucune capacité : texte traduit, composé en Python |
 | `student_course_adjustments` | `effective_begin_date`, `effective_end_date`, `state` | masquées | aucune capacité : lisent le projet d'accompagnement ; `state` dépend du jour |
-| `student_accompaniment_projects` | `unaccompanied_course_count`, heures de cours et accompagnées, `below_notification` | — | aucune capacité, **non stockables** : dépendent du **jour** (accompagnants actifs, aménagements en cours) et de tout l'emploi du temps de l'élève ; voir la proposition plus bas |
+| `student_accompaniment_projects` | `unaccompanied_course_count` | — | **méthode de recherche** (point 6) : filtrable seulement ; non stockable (dépend du **jour** : accompagnants actifs, aménagements en cours, et de tout l'emploi du temps de l'élève) ; calculé par lot |
+| `student_accompaniment_projects` | heures de cours et accompagnées, `below_notification` | — | aucune capacité, non stockables (mêmes raisons) ; calculés par lot avec le précédent |
 | `alternations`, `courses`, `subjects` | `week_calendar_ids`, `course_constraint_ids`, `student_ids`, `student_previews`, `subject_constraint_ids` | masquée (alternances) | aucune capacité : listes calculées |
 | `courses` | `weighted_duration_minutes`, `weekly_average_duration_minutes`, `composition_mode`, `composition_mapping`, `has_heterogeneous_weighting`, `is_exported_to_sts` | — | aucune capacité : calcul Python sur les relations et les réglages |
 | autres | `classroom_is_group`, `is_synced_with_mef_service`, `unaccompanied_courses`, `criterion_city_id`, 4 champs des créneaux, `week_calendars.end_date` | — | aucune capacité : calcul Python (réglages, calendrier, relations) |
@@ -545,10 +553,12 @@ Python, elles restent une autre source de données pour la liste (SEP-5 : comme 
 assistant).
 
 **Ce que voit l'utilisateur.** Le navigateur lit ces capacités telles quelles (§ 15.X) : une
-colonne calculée sans expression SQL (résumé d'une règle entre matières, cours sans accompagnant…)
-ne se trie pas au clic et ne se propose ni dans le filtre personnalisé ni dans le regroupement. Les
-effectifs des classes et les heures des enseignants, qui ne se triaient plus depuis l'entrée 18 du
-suivi de l'audit, se trient, se filtrent et se regroupent de nouveau depuis qu'ils sont stockés.
+colonne calculée sans expression SQL (résumé d'une règle entre matières, heures accompagnées d'un
+projet…) ne se trie pas au clic et ne se propose ni dans le filtre personnalisé ni dans le
+regroupement. Les effectifs des classes et les heures des enseignants, qui ne se triaient plus depuis
+l'entrée 18 du suivi de l'audit, se trient, se filtrent et se regroupent de nouveau depuis qu'ils sont
+stockés ; les cours sans accompagnant d'un projet se proposent au filtre (méthode de recherche,
+point 6), pas au tri ni au regroupement.
 
 **5. Champs calculés stockés : `@exposed(store=True)`, le `store=True` d'Odoo** (`core/models/stored.py`,
 décision du 2026-12-30, n° 5 du suivi de l'audit). Un champ qui lit d'autres lignes (effectifs d'une
@@ -660,14 +670,9 @@ tous les élèves de la classe — un one2many (`student_ids`) n'est pas filtrab
 d'accompagnement dont des cours n'ont aucun accompagnant »). Le calcul dépend du **jour** (accompagnants
 actifs aujourd'hui, aménagements en cours) et de tout l'emploi du temps de l'élève (structure de la
 classe, groupes, aménagements, personnels des cours) : aucune écriture ne signale le passage d'un jour,
-et la liste des dépendances serait aussi longue que l'emploi du temps. Il reste compté dans le
-navigateur sur ses colonnes (repli de `services/tileData.ts`), et sa liste ne s'ouvre toujours pas
-filtrée. **Proposition** (non faite, à décider) : une **méthode de recherche** déclarée par le champ,
-le `search=` d'Odoo pour un champ calculé non stocké — `@exposed(search="_search_unaccompanied")`, une
-méthode qui reçoit l'opérateur et la valeur, calcule en Python, par lot, les projets qui vérifient la
-condition et rend un domaine `[("id", "in", ids)]`. Le calcul reste écrit une fois ; le champ devient
-filtrable (pas triable). Le coût est celui d'un calcul complet à chaque filtre (deux projets dans la
-démo).
+et la liste des dépendances serait aussi longue que l'emploi du temps. Il déclare donc une **méthode
+de recherche** (point 6, décision n° 20 du suivi de l'audit, faite le 2026-12-30) : il se filtre au
+serveur, le point à traiter se compte au serveur et son lien « Ouvrir » ouvre la liste filtrée.
 
 **Coût en écriture** (budgets du § 9.L) : un élève qui change de classe, 43 requêtes dont 8 de
 recalcul (deux classes et leurs liens MEF–classe) ; la durée d'un cours, 65 dont 12 (ses enseignants :
@@ -688,6 +693,82 @@ puis une lecture par groupe déplié d'office, **32 requêtes HTTP et 1 010 requ
 par groupe, 710 lignes, 657 Ko ; 1 002 SQL à 30 lignes par groupe) ; **après**, `read_group` avec
 `expand` et le nombre de lignes, **2 requêtes HTTP et 52 requêtes SQL** (30 lignes par groupe,
 449 lignes, 422 Ko ; 61 SQL à 80 lignes par groupe), 91 ms de traitement contre 527 ms.
+
+**6. Méthode de recherche : `@exposed(search=…)`, le `search=` d'Odoo** (`core/models/computed_search.py`,
+décision n° 20 du suivi de l'audit, 2026-12-30). Un champ calculé qui ne peut être ni une expression
+SQL (point 4) ni stocké (point 5) — il dépend du jour, ou de trop de données pour qu'une liste de
+dépendances le suive — peut encore être **filtré** au serveur. Il déclare une méthode de recherche,
+qui calcule **en Python** les enregistrements qui vérifient la condition ; le compilateur de domaine
+remplace le terme par `id in (…)`. Le calcul reste écrit une seule fois, jamais recopié en SQL.
+
+```python
+@exposed(batch="_compute_accompaniment_hours", search="_search_unaccompanied_course_count",
+         info={"label": N_("Cours sans accompagnant"), "type": "number", "readOnly": True})
+@property
+def unaccompanied_course_count(self) -> int:
+    return batch_value(self, "unaccompanied_course_count", 0)
+
+@classmethod
+def _search_unaccompanied_course_count(cls, db, operator, value) -> list:
+    return search_by_values(cls, db, "unaccompanied_course_count", operator, value)
+```
+
+- **La méthode** : méthode de **classe** `(cls, db, operator, value)`, qui rend les **identifiants**
+  des enregistrements qui vérifient `[champ, operator, value]` (un itérable d'entiers ; vide : aucun),
+  ou un **domaine** (une liste de termes non vide, compilée à son tour : les champs qu'il cite n'ont
+  pas à être publiés, il est écrit par le développeur, mais une relation traversée reste limitée aux
+  lignes que l'utilisateur lit). Elle calcule **en lot**. `search_by_values(cls, db, champ, operator,
+  value)` est le corps courant : la valeur du champ pour **tous** les enregistrements lisibles (une
+  requête, filtre de lecture), par sa méthode `batch=` (§ 5.H) — à défaut, sa propriété
+  enregistrement par enregistrement —, puis comparée en Python par `values_matching`. Méthode
+  introuvable, opérateur déclaré inconnu : refusés au démarrage (le schéma les lit).
+- **Sémantique** : `values_matching` compare comme le compilateur SQL (`_scalar_clause`) et
+  l'évaluateur du navigateur (`utils/domain.ts`) : `= false` désigne une valeur vide (et `False`
+  d'un booléen), `!= false` une valeur renseignée (0 est renseigné) ; `!=` et `not in` **retiennent les
+  valeurs vides** (décision n° 4 du tableau, comme Odoo) ; toute autre comparaison les écarte. La
+  négation `!` d'un terme remplacé garde tout ce que la méthode n'a pas rendu, valeurs vides comprises
+  (`NOT (id IN …)`), comme `!` d'Odoo ; `&` et `|` combinent le terme aux autres comme une colonne.
+- **Opérateurs** : ceux que le champ déclare (`search_operators=(…)`, parmi les comparaisons, `in`,
+  `not in`, `like`, `ilike`), à défaut les comparaisons `=`, `!=`, `>`, `<`, `>=`, `<=`, `in`,
+  `not in`. Un autre opérateur (`ilike`, `any` sur un nombre) est refusé (400 : « L'opérateur « ilike »
+  ne s'applique pas au champ … (opérateurs acceptés : …) ») **avant** tout calcul ; `in` et `not in`
+  exigent une liste ; une valeur incomparable (`> "abc"` sur un nombre) est refusée (400).
+- **Capacités publiées** : `filterable` vrai, `sortable` et `groupable` faux, aucun `aggregator`
+  (`_publish_capabilities(…, search_method=True)`). L'interface le propose donc au filtre
+  personnalisé, pas au tri ni au regroupement, et le tableau de bord compte au serveur
+  (`tileData.ts::serverCanCount` lit `filterable`, § 28.Q) ; `order=` et `groupby=` le refusent (400).
+  Il reste filtrable dans le `domain` d'un `read_group`. Le test des capacités
+  (`test_every_published_capability_works_on_the_server`) filtre `!= false` par la garde de la liste,
+  comme le serveur, et vérifie que ce cas est couvert.
+- **Droits : la méthode lit avec les droits de l'utilisateur.** Elle est appelée dans sa session
+  (règles de lecture de l'ORM, § 18.M) : elle ne voit que ce qu'il lit, et la valeur comparée est
+  **celle que la colonne lui affiche** — la propriété est calculée dans la même session. Le terme est
+  de plus combiné, comme tout le domaine, au filtre de lecture de la requête de la liste : un
+  identifiant illisible ne sort jamais, ni par la négation. Le mode système (calculer pour tous puis
+  filtrer les identifiants) est écarté : un compte restreint verrait un projet retenu par `> 0`
+  afficher 0 (vérifié par un test, qui échoue si la méthode passe en mode système). Une règle de
+  lecture qui refuse pendant le calcul en lot fait retomber chaque enregistrement sur sa propriété,
+  valeur vide pour celui qui refuse (comme une page de liste, § 5.H).
+- **Où** : dans un domaine de **recherche** écrit par l'utilisateur — liste (`?domain=`), `read_group`,
+  comptage d'une tuile —, par la garde `search.ListDomainGuard`, qui porte la session. Les domaines
+  compilés sans session (droits `ir.model.access`, `domain` d'un many2one dans `name_search`)
+  le refusent comme avant (« calculé : il ne se filtre pas côté serveur »).
+- **Coût** : un calcul complet du champ à chaque filtre qui le cite, sans cache (la valeur dépend du
+  jour et de tout ce qu'elle lit) ; d'où l'exigence du lot.
+
+**Champs à méthode de recherche aujourd'hui** : `student_accompaniment_projects.unaccompanied_course_count`
+(point à traiter « Projets d'accompagnement dont des cours n'ont aucun accompagnant », domaine
+`[["unaccompanied_course_count", ">", 0]]`, `timetable_base/ui.json`). Ses heures de cours et
+accompagnées et `below_notification` n'en déclarent pas (aucun écran ne les filtre).
+
+**Mesures** (copie de la base de démo, 3 projets dont un avec un accompagnant actif et 23 cours sans
+accompagnant, administrateur de test, à chaud) : lien « Ouvrir » (`> 0`, page de 80) **200**, 1 projet,
+54 requêtes, 28 ms ; comptage de la tuile (`fields=id&limit=1`) **200**, `total` 1, 35 requêtes,
+19 ms — avant, **400** « ne se filtre pas côté serveur » pour les deux ; `= 0` → les 2 autres, `!` de
+`> 0` → les mêmes, `!= false` → les 3. La recherche seule : 58 requêtes avant le calcul en lot de
+l'emploi du temps (cours de la structure lus un à un : périodes et créneau de chacun), 16 après, quel
+que soit le nombre de projets. La liste des 3 projets avec toutes ses colonnes : 322 → 40 requêtes.
+Budget (§ 9.L) : 29 + 0.
 
 ### J. Contrat typé de l'API : types TypeScript générés (`core/api/contract.py`, 2026-12-30)
 

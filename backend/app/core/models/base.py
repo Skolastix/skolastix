@@ -1542,7 +1542,8 @@ class Base(DeclarativeBase, CRUDMixin):
             info={"label": N_("Identifiant externe"), "readOnly": True},
         )
 
-def exposed(attr=None, *, info=None, depends=None, batch=None, store=False, depends_models=None):
+def exposed(attr=None, *, info=None, depends=None, batch=None, store=False, depends_models=None,
+            search=None, search_operators=None):
     """
     Décorateur pour exposer un champ virtuel (@property ou @hybrid_property) dans la
     sérialisation automatique du CRUDMixin / API générique. Utilisable nu (@exposed) ou avec
@@ -1577,13 +1578,27 @@ def exposed(attr=None, *, info=None, depends=None, batch=None, store=False, depe
       relations, terminés au besoin par une colonne : `courses.duration_minutes`) et
       `depends_models` (noms de classes de modèles dont toute écriture recalcule tous les
       enregistrements, pour une dépendance qui n'est pas un chemin : réglages de la grille…).
+
+    Un champ qui ne peut être ni l'un ni l'autre (il dépend du jour, de tout l'emploi du temps…)
+    peut encore être **filtrable** : `search="_search_x"`, le `search=` d'Odoo
+    (core/models/computed_search.py, architecture.md § 5.I point 6). Méthode de CLASSE
+    `(cls, db, operator, value)` qui calcule en Python, par lot, les enregistrements qui vérifient
+    la condition et rend leurs identifiants (ou un domaine) ; le domaine de recherche la remplace
+    par `id in (…)`. Ni triable, ni regroupable, ni agrégeable. `search_operators` : les opérateurs
+    acceptés (par défaut les comparaisons, `computed_search.DEFAULT_SEARCH_OPERATORS`) ; tout
+    autre est refusé (400).
     """
     meta = {
         "depends": tuple(depends or ()), "batch": batch, "store": bool(store),
-        "depends_models": tuple(depends_models or ()),
+        "depends_models": tuple(depends_models or ()), "search": search,
+        "search_operators": tuple(search_operators) if search_operators is not None else None,
     }
     if store and depends is None and depends_models is None:
         raise TypeError("@exposed(store=True) : déclarer `depends` (ou `depends_models`) — sans eux, rien ne recalculerait le champ.")
+    if search is not None and store:
+        raise TypeError("@exposed(search=…) : un champ stocké se filtre déjà comme une colonne.")
+    if search_operators is not None and search is None:
+        raise TypeError("@exposed(search_operators=…) sans `search` : aucune méthode de recherche à qui les appliquer.")
     if attr is not None:
         return _exposed_impl(attr, info, meta)
 
@@ -1592,13 +1607,13 @@ def exposed(attr=None, *, info=None, depends=None, batch=None, store=False, depe
     return decorator
 
 
-_META_KEYS = ("depends", "batch", "store", "depends_models")
+_META_KEYS = ("depends", "batch", "store", "depends_models", "search", "search_operators")
 
 
 def _exposed_impl(attr, info, meta=None):
     from sqlalchemy.ext.hybrid import hybrid_property
 
-    meta = meta or {"depends": (), "batch": None, "store": False, "depends_models": ()}
+    meta = meta or {"depends": (), "batch": None, "store": False, "depends_models": (), "search": None, "search_operators": None}
 
     def put_meta(target):
         for key in _META_KEYS:
@@ -1617,6 +1632,8 @@ def _exposed_impl(attr, info, meta=None):
     if isinstance(attr, hybrid_property):
         if meta["store"]:
             raise TypeError("@exposed(store=True) s'applique à une propriété, pas à une hybrid_property.")
+        if meta["search"]:
+            raise TypeError("@exposed(search=…) s'applique à une propriété, pas à une hybrid_property (elle se filtre déjà en SQL).")
         try:
             attr._is_exposed = True
             attr.info = info or {}
@@ -1660,7 +1677,7 @@ def zero_if_null(value):
 
 def field_declaration(model: type, name: str, key: str):
     """
-    Déclaration `key` (`depends`, `batch`, `store`, `depends_models`) d'un champ dérivé de `model` : portée par le descripteur
+    Déclaration `key` (`depends`, `batch`, `store`, `depends_models`, `search`, `search_operators`) d'un champ dérivé de `model` : portée par le descripteur
     (`@exposed` au-dessus de `@property`) ou par sa fonction de lecture (`@exposed` en dessous).
     Lue sur la classe, sans jamais exécuter le champ.
     """
