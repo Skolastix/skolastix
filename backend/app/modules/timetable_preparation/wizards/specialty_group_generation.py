@@ -16,18 +16,25 @@ non-collision entre spécialités d'un même élève repose sur les liens entre 
 (ClassPartLink) et sur le moteur. Relancer remplace la répartition précédente de la spécialité.
 """
 from datetime import date
+
 from sqlalchemy.orm import Session
+
+from backend.app.core.html_text import esc, warnings_html
+from backend.app.core.i18n import N_, _, ngettext
 from backend.app.core.models.base import TransientModel, requires_access
+from backend.app.modules.base_school.models.group import (
+    ClassPart,
+    Group,
+    Partition,
+    ensure_specialty_class_parts,
+    find_or_create_specialty_partition,
+    partition_code,
+)
+from backend.app.modules.base_school.models.mef import Mef
 from backend.app.modules.base_school.models.ref_grade import RefGrade
 from backend.app.modules.base_school.models.student import Student, StudentClassPartLink
-from backend.app.modules.timetable_preparation.models.specialty_group_config import SpecialtyGroupConfig
 from backend.app.modules.base_school.models.subject import Subject
-from backend.app.modules.base_school.models.mef import Mef
-from backend.app.modules.base_school.models.group import (
-    ClassPart, Group, Partition, partition_code, find_or_create_specialty_partition, ensure_specialty_class_parts,
-)
-from backend.app.core.html_text import esc, warnings_html
-from backend.app.core.i18n import _, N_, ngettext
+from backend.app.modules.timetable_preparation.models.specialty_group_config import SpecialtyGroupConfig
 
 
 def _distribute(students: list[Student], capacities: list[int]) -> tuple[list[list[Student]], list[Student]]:
@@ -323,7 +330,9 @@ class WizardSpecialtyGroupGeneration(TransientModel):
                 result["parts_removed"], count=result["parts_removed"],
             )) + "</p>"
         if remove_optional_links:
-            from backend.app.modules.base_school.wizards.optional_link_removal import remove_optional_links as remove_links
+            from backend.app.modules.base_school.wizards.optional_link_removal import (
+                remove_optional_links as remove_links,
+            )
             division_ids = {division_id for (division_id,) in db.query(Student.division_id).join(Mef, Student.mef_id == Mef.id)
                             .filter(Mef.ref_grade_id == ref_grade_id, Student.division_id.isnot(None)).distinct()}
             removed = remove_links(db, division_ids)

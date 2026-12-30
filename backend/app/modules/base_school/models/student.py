@@ -1,14 +1,16 @@
 from datetime import date
 from typing import Optional
-from sqlalchemy import JSON, Integer, String, Boolean, Date, ForeignKey, Enum, false as sa_false
-from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy.orm import Session
-from backend.app.modules.base_school.models.gender import Gender, gender_field_info
+
+from sqlalchemy import JSON, Boolean, Date, Enum, ForeignKey, Integer, String
+from sqlalchemy import false as sa_false
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
+
+from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, constrains, exposed
 from backend.app.core.models.user import HasUserAccount
-from backend.app.core.i18n import _, N_
 from backend.app.core.richtext import RichText
 from backend.app.modules.base_school.models.document_language import HasDocumentLanguage, document_language_column
+from backend.app.modules.base_school.models.gender import Gender, gender_field_info
 
 
 class Student(HasUserAccount, HasDocumentLanguage, Base):
@@ -198,6 +200,7 @@ class Student(HasUserAccount, HasDocumentLanguage, Base):
         tard (ils n'ont jamais eu cours). Cascade en mode système, comme toute contrainte.
         """
         from datetime import timedelta
+
         from backend.app.modules.base_school.models.group import ClassPart
         today = date.today()
         open_links = db.query(StudentClassPartLink).join(ClassPart, ClassPart.id == StudentClassPartLink.class_part_id).filter(
@@ -353,7 +356,11 @@ class StudentAccompanimentProject(Base):
     def update(self, db: Session, vals: dict, **kwargs):
         """Applique les choix confirmés (`_save_confirmation_answers`, posé par l'appel générique)
         APRÈS la mise à jour du projet, puis vérifie qu'aucune ligne ne sort plus de ses dates."""
-        from backend.app.modules.base_school.models.dated_periods import apply_period_change, outside_lines, period_change_items
+        from backend.app.modules.base_school.models.dated_periods import (
+            apply_period_change,
+            outside_lines,
+            period_change_items,
+        )
         if "start_date" not in vals and "end_date" not in vals:
             return super().update(db, vals, **kwargs)
         old_begin, old_end = self.start_date, self.end_date
@@ -591,6 +598,7 @@ class StudentClassPartLink(Base):
         if self.end_date is not None:
             return
         from sqlalchemy import and_, or_
+
         from backend.app.modules.base_school.models.group import ClassPart, ClassPartLink
         part = db.get(ClassPart, self.class_part_id)
         if part is None:

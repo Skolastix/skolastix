@@ -1166,6 +1166,7 @@ export interface components {
             mef_link_ids?: number[] | null;
             partition_ids?: number[] | null;
             course_ids?: number[] | null;
+            class_part_link_ids?: number[] | null;
             student_ids?: number[] | null;
             mef_ids?: number[] | null;
             service_ids?: number[] | null;

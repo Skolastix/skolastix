@@ -13,9 +13,10 @@ par un par `ClassPartLink.delete`, qui revérifie les élèves en commun.
 inutiles » (Index). « Répartir les élèves dans les groupes » le propose aussi en option.
 """
 from sqlalchemy.orm import Session
-from backend.app.core.models.base import TransientModel, requires_access
+
 from backend.app.core.html_text import esc
-from backend.app.core.i18n import _, N_, ngettext
+from backend.app.core.i18n import N_, _, ngettext
+from backend.app.core.models.base import TransientModel, requires_access
 from backend.app.modules.base_school.models.division import Division
 from backend.app.modules.base_school.models.group import ClassPartLink, common_student_counts
 

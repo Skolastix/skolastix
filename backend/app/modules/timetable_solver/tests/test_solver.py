@@ -784,14 +784,15 @@ def test_student_and_link_constraints(db_session: Session):
 
     db_session.commit()
 
-    # 1. Vérifier que modifier un ClassPartLink lève une ValueError
+    # 1. Vérifier que changer les parties d'un ClassPartLink lève une ValueError (ce qui définit le
+    # lien ; réécrire le reste est accepté depuis le lot 5, test_student_class_part_link.py).
     link = db_session.query(ClassPartLink).filter_by(class_part_a_id=min(cp1_a_id, cp2_a_id), class_part_b_id=max(cp1_a_id, cp2_a_id)).first()
     assert link is not None
     link_id = link.id
 
     with pytest.raises(ValueError, match="strictly forbidden|strictement interdit"):
         link_to_up = db_session.get(ClassPartLink, link_id)
-        link_to_up.update(db_session, {"is_system_generated": False})
+        link_to_up.update(db_session, {"class_part_b_id": cp1_b_id if link_to_up.class_part_b_id != cp1_b_id else cp1_a_id})
 
     db_session.commit()
 
@@ -2085,7 +2086,8 @@ def test_calculate_heatmap_java_propagates_errors_instead_of_swallowing_them(db_
     journal : l'ancien `{"error": ..., "traceback": ...}` envoyait la pile d'appels du serveur au
     navigateur (audit d'architecture du 2026-12-29, MOD-4).
     """
-    import _jpyinterpreter
+    # Timefold est une option (requirements-with-timefold.txt) : la CI ne l'installe pas.
+    _jpyinterpreter = pytest.importorskip("_jpyinterpreter")
     from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import calculate_course_heatmap
 
     school = db_session.query(School).first()

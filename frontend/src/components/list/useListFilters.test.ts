@@ -7,16 +7,17 @@ import { describe, it, expect } from 'vitest';
 import { computed, defineComponent, h } from 'vue';
 import { mount } from '@vue/test-utils';
 import { useListFilters } from './useListFilters';
+import type { ListConfig } from './listTypes';
 
 const SIMPLE = [['is_composed', '=', false]];
 const PARENTS = [['is_composed', '=', true]];
 const INCOMPLETE = [['decomposition_status', '!=', 'FULLY_VENTILATED']];
 
-function filters(predefinedFilters: any[]) {
+function filters(predefinedFilters: { name: string; domain: unknown; group?: string }[]) {
   let api: ReturnType<typeof useListFilters> | undefined;
   mount(defineComponent({
     setup() {
-      api = useListFilters({ title: '', listConfig: { predefinedFilters } as any }, computed(() => false));
+      api = useListFilters({ title: '', listConfig: { predefinedFilters } as ListConfig }, computed(() => false));
       return () => h('div');
     },
   }));

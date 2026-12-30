@@ -37,7 +37,7 @@ from backend.app.modules.timetable_base.models.classroom import Classroom
 from backend.app.modules.timetable_base.models.course import Course
 from backend.app.modules.timetable_base.models.timeslot import Timeslot
 from backend.app.modules.timetable_solver.solver_routes import server_engine_version
-from backend.tests.db_test_utils import make_test_engine
+from backend.tests.db_test_utils import foreign_keys_enforced_in_tests, is_postgres_backend, make_test_engine
 
 pytestmark = pytest.mark.requires_modules("base_school_french", "timetable_solver")
 
@@ -498,10 +498,32 @@ def test_resume_is_refused_after_another_solve_took_the_base(db):
     assert refused.status_code == 409 and refused.json()["details"]["taken_by_name"] == "Claire Martin"
 
 
-def test_only_one_of_two_simultaneous_resumes_succeeds(db):
+@pytest.fixture
+def db_one_connection_per_thread(request, tmp_path, monkeypatch):
+    """
+    La base `db`, mais sur un fichier SQLite où chaque requête a sa propre connexion. La base en
+    mémoire des autres tests (`StaticPool`) n'a qu'UNE connexion : deux requêtes simultanées s'y
+    croisaient (`sqlite3.InterfaceError: bad parameter or other API misuse`), selon l'ordre où les
+    fils d'exécution passaient — un échec intermittent, et pas la concurrence qu'on veut éprouver.
+    PostgreSQL a déjà une connexion par session.
+    """
+    if not is_postgres_backend():
+        from sqlalchemy import create_engine, event
+
+        engine = create_engine(f"sqlite:///{tmp_path / 'resume.db'}", connect_args={"check_same_thread": False})
+        if not foreign_keys_enforced_in_tests():  # comme make_test_engine
+            event.listen(engine, "connect", lambda connection, _record: connection.execute("PRAGMA foreign_keys = OFF"))
+        monkeypatch.setitem(globals(), "test_engine", engine)
+        monkeypatch.setitem(globals(), "TestSessionLocal", sessionmaker(autocommit=False, autoflush=False, bind=engine))
+        request.addfinalizer(engine.dispose)
+    return request.getfixturevalue("db")
+
+
+def test_only_one_of_two_simultaneous_resumes_succeeds(db_one_connection_per_thread):
     from concurrent.futures import ThreadPoolExecutor
     from threading import Barrier
 
+    db = db_one_connection_per_thread
     lease = _claim().json()["lease_id"]
     _expire_lease(db)
     barrier = Barrier(2)

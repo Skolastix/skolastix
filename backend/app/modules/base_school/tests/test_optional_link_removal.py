@@ -4,17 +4,24 @@ proposition_pre_rentree.md) : seuls les liens créés automatiquement et sans é
 ôtés ; un lien saisi à la main, ou qui a des élèves en commun, reste.
 """
 from datetime import date
+
 import pytest
+
 from backend.app.modules.base_school.models.group import ClassPartLink
 from backend.app.modules.base_school.models.student import StudentClassPartLink
-from backend.app.modules.base_school.tests.test_student_class_part_link import (  # noqa: F401
-    _auto_link, _scaffold, db_session,
-)
+from backend.app.modules.base_school.tests import test_student_class_part_link as _links
+from backend.app.modules.base_school.tests.test_student_class_part_link import _scaffold
 from backend.app.modules.base_school.wizards.optional_link_removal import (
-    WizardOptionalLinkRemoval, link_summary, remove_optional_links,
+    WizardOptionalLinkRemoval,
+    link_summary,
+    remove_optional_links,
 )
 
 pytestmark = pytest.mark.requires_modules("base_school_french")
+
+# Fixture reprise de test_student_class_part_link.py (affectée, pas importée : ruff prenait chaque
+# paramètre `db_session` pour la redéfinition d'un import inutilisé, F811).
+db_session = _links.db_session
 
 
 def _setup(db):

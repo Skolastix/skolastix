@@ -260,8 +260,7 @@
   },
   "backend/app/modules/base_school/models/student.py": {
    "F401": 1,
-   "F821": 16,
-   "I001": 3
+   "F821": 16
   },
   "backend/app/modules/base_school/models/subject.py": {
    "F401": 7,
@@ -754,9 +753,6 @@
   "backend/app/modules/timetable_preparation/wizards/course_generation.py": {
    "I001": 1
   },
-  "backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py": {
-   "I001": 1
-  },
   "backend/app/modules/timetable_preparation/wizards/student_class_assignment.py": {
    "I001": 1
   },
@@ -1119,5 +1115,5 @@
   }
  },
  "tool": "ruff",
- "total": 1087
+ "total": 1083
 }
