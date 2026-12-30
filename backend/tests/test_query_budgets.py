@@ -82,25 +82,30 @@ class Budget:
 
 
 # Mesures du 2026-12-29 (fixe / par unité), resserrées après BACK-1 point 2 (collecte du solveur en
-# lot) et BACK-8 point 3 (surcoût fixe) ; la marge est de 3 requêtes sur le fixe et d'une
-# demi-requête sur la pente (un N+1 sur une relation de cours, à 5 cours par unité, en ajoute au
-# moins 5 par unité). Score et problème : plus aucune pente (36 + 45 et 41 + 54 avant), le fixe
-# monte d'une requête par relation chargée en lot. `teachers` et `courses` gardent leur pente
-# (champs calculés ligne par ligne : BACK-2, vague 2).
+# lot) et BACK-8 point 3 (surcoût fixe), puis après BACK-2 et GEN-6 point 3 (2026-12-30 : champs
+# calculés par lot, relations lues par les champs calculés chargées en lot, ligne de contraintes
+# devenue une relation) ; la marge est de 3 requêtes sur le fixe et d'une demi-requête sur la pente
+# (un N+1 sur une relation de cours, à 5 cours par unité, en ajoute au moins 5 par unité). Plus
+# aucune liste n'a de pente : `teachers` 28 + 51 → 31 + 0, `courses` 45 + 42 → 50 + 0, `divisions`
+# 25 + 15 → 26 + 0, `course_classroom_requirements` 18 + 2 → 19 + 0 ; le fixe monte d'une requête
+# par relation chargée en lot. Score et problème : 36 + 45 et 41 + 54 avant BACK-1, 48 + 0 et 55 + 0.
 BUDGETS: dict[str, Budget] = {
     # Ouverture de la grille et filtre par élève.
-    "liste teachers": Budget(fixed=30, per_unit=51.5),
+    "liste teachers": Budget(fixed=34, per_unit=0.5),
     "liste classrooms": Budget(fixed=21, per_unit=0.5),
-    "liste divisions": Budget(fixed=27, per_unit=15.5),
+    "liste divisions": Budget(fixed=29, per_unit=0.5),
     "liste non_teaching_staffs": Budget(fixed=18, per_unit=0.5),
-    "liste courses": Budget(fixed=47, per_unit=42.5),
+    "liste courses": Budget(fixed=53, per_unit=0.5),
     "liste timeslots": Budget(fixed=20, per_unit=0.5),
-    "liste course_classroom_requirements": Budget(fixed=20, per_unit=2.5),
+    "liste course_classroom_requirements": Budget(fixed=22, per_unit=0.5),
     "liste sites": Budget(fixed=18, per_unit=0.5),
     "liste students": Budget(fixed=29, per_unit=0.5),
+    # Projection légère de la grille (`?projection=grid`, architecture.md § 5.H) : 34 + 0, contre
+    # 50 + 0 pour la liste complète.
+    "liste courses (projection grid)": Budget(fixed=37, per_unit=0.5),
     # Calcul.
-    "score": Budget(fixed=53, per_unit=0.5),
-    "problème du solveur": Budget(fixed=60, per_unit=0.5),
+    "score": Budget(fixed=51, per_unit=0.5),
+    "problème du solveur": Budget(fixed=58, per_unit=0.5),
 }
 
 
@@ -255,6 +260,13 @@ def test_grid_and_resource_lists_query_budget(client, resource):
     suffix = f"&{query}" if query else ""
     small, large = _measure(client, lambda school_id: f"/api/generic/{path}?skip=0&limit=500{suffix}")
     _check(f"liste {path}", small, large)
+
+
+def test_grid_projection_query_budget(client):
+    """`GET /api/generic/courses?projection=grid` : les cours de la grille sans leurs champs coûteux
+    (élèves, contraintes entre cours, durées pondérées…), à utiliser par la grille (SEP-5 temps 1)."""
+    small, large = _measure(client, lambda school_id: "/api/generic/courses?skip=0&limit=500&projection=grid")
+    _check("liste courses (projection grid)", small, large)
 
 
 def test_score_query_budget(client):

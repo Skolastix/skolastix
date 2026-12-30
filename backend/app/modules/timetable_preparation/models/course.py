@@ -35,7 +35,8 @@ class CoursePlanning(ModelExtension):
         info={"copy": True, "after": "children_ids", "label": N_("Pondérations par intervenant"), "help": N_("À ne renseigner que pour les intervenants dont la pondération diffère de celle du cours.")},
     )
 
-    @exposed(info={"after": "display_name", "label": N_("Durée pondérée"), "type": "duration", "readOnly": True})
+    @exposed(info={"after": "display_name", "label": N_("Durée pondérée"), "type": "duration", "readOnly": True},
+             depends=("weighting_coefficient_ref",))
     @property
     def weighted_duration_minutes(self) -> int:
         coefficient = self.weighting_coefficient_ref.weighting_coefficient if self.weighting_coefficient_ref else 1.0
@@ -68,7 +69,8 @@ class CoursePlanning(ModelExtension):
         return fraction
 
     @exposed(info={"after": "weighted_duration_minutes", "label": N_("Durée hebdomadaire moyenne"), "type": "duration", "readOnly": True,
-                   "help": N_("Durée comptée dans le service de l'enseignant : la moitié pour un cours une semaine sur deux (A, B ou quinzaine), et la part de l'année couverte par ses périodes s'il n'a pas lieu toute l'année.")})
+                   "help": N_("Durée comptée dans le service de l'enseignant : la moitié pour un cours une semaine sur deux (A, B ou quinzaine), et la part de l'année couverte par ses périodes s'il n'a pas lieu toute l'année.")},
+             depends=("periods", "period_type.periods"))
     @property
     def weekly_average_duration_minutes(self) -> int:
         return round(self.duration_minutes * self.week_fraction())
@@ -84,7 +86,8 @@ class CoursePlanning(ModelExtension):
                 return ligne.weighting_coefficient_ref.weighting_coefficient if ligne.weighting_coefficient_ref else 1.0
         return self.weighting_coefficient_ref.weighting_coefficient if self.weighting_coefficient_ref else 1.0
 
-    @exposed(info={"after": "composition_mode", "label": N_("Pondérations hétérogènes"), "readOnly": True})
+    @exposed(info={"after": "composition_mode", "label": N_("Pondérations hétérogènes"), "readOnly": True},
+             depends=("teachers", "teacher_weightings.weighting_coefficient_ref", "weighting_coefficient_ref"))
     @property
     def has_heterogeneous_weighting(self) -> bool:
         """

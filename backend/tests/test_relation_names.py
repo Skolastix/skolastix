@@ -242,10 +242,10 @@ class TestCost:
         def count(conn, cursor, statement, parameters, context, executemany):
             statements.append(statement)
 
-        def measured(db, records, rows):
+        def measured(db, records, rows, **kwargs):
             event.listen(test_engine, "before_cursor_execute", count)
             try:
-                original(db, records, rows)
+                original(db, records, rows, **kwargs)
             finally:
                 event.remove(test_engine, "before_cursor_execute", count)
 

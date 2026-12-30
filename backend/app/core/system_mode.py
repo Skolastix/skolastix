@@ -333,9 +333,10 @@ def prefetch_for_serialization(db: Session, records: list) -> None:
         if hasattr(getattr(cls, name, None), "relation_name")
     }
     # Seules les vraies relations de l'ORM se préchargent : un champ lié peut passer par une
-    # propriété Python (`constraint_record` de Teacher ou Division), que `selectinload` refuse
-    # (ArgumentError, donc erreur 500 de la liste pour un utilisateur restreint, audit BACK-5).
-    # Une telle propriété est simplement lue ligne par ligne à la sérialisation.
+    # propriété Python, que `selectinload` refuse (ArgumentError, donc erreur 500 de la liste pour
+    # un utilisateur restreint, audit BACK-5 — c'était le cas de `constraint_record` de Teacher et
+    # Division, devenu une relation, audit GEN-6). Une telle propriété est simplement lue ligne
+    # par ligne à la sérialisation.
     orm_relations = set(sa_inspect(cls).relationships.keys())
     options = [selectinload(getattr(cls, relation)) for relation in sorted(relations & orm_relations)]
     ids = [record.id for record in records if getattr(record, "id", None) is not None]

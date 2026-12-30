@@ -3,7 +3,7 @@ from typing import Optional, Any
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, false as sa_false
 from sqlalchemy.orm import relationship, Session
-from backend.app.core.models.base import Base, constrains, exposed, related_field
+from backend.app.core.models.base import Base, batch_value, constrains, exposed, related_field
 from backend.app.core.i18n import _, N_
 
 class Mef(Base):
@@ -199,15 +199,36 @@ class MefDivision(Base):
         division_name = self.division.name if self.division else str(self.division_id)
         return f"{mef_name} - {division_name}"
 
-    @exposed
+    @exposed(batch="_compute_student_counts")
     @property
     def computed_student_count(self) -> int:
-        from sqlalchemy.orm import object_session
+        """Élèves de la classe inscrits dans ce MEF — calculé par lot (audit BACK-2)."""
+        return batch_value(self, "computed_student_count", 0)
+
+    @classmethod
+    def _compute_student_counts(cls, db: Session, records: list, fields: set) -> dict:
+        counts = cls.student_counts(db, [link.division_id for link in records if link.division_id])
+        return {"computed_student_count": {
+            link.id: counts.get((link.division_id, link.mef_id), 0) if link.division_id else 0 for link in records
+        }}
+
+    @staticmethod
+    def student_counts(db: Session, division_ids) -> dict:
+        """
+        Élèves par (classe, MEF) pour ces classes, en UNE requête groupée — la source des effectifs
+        calculés des liens MEF–classe et des classes (`Division.total_computed_student_count`).
+        Requête de l'ORM ordinaire : les règles de lecture de l'utilisateur s'y appliquent, comme au
+        comptage ligne par ligne qu'elle remplace.
+        """
+        from sqlalchemy import func, select
         from backend.app.modules.base_school.models.student import Student
-        session = object_session(self)
-        if not session or not self.division_id:
-            return 0
-        return session.query(Student).filter(
-            Student.division_id == self.division_id,
-            Student.mef_id == self.mef_id
-        ).count()
+
+        ids = sorted(set(division_ids))
+        if not ids:
+            return {}
+        rows = db.execute(
+            select(Student.division_id, Student.mef_id, func.count(Student.id))
+            .where(Student.division_id.in_(ids))
+            .group_by(Student.division_id, Student.mef_id)
+        ).all()
+        return {(division_id, mef_id): count for division_id, mef_id, count in rows}

@@ -262,7 +262,12 @@ class TeacherPlanning(ModelExtension):
     def other_school_duration_minutes(self) -> int:
         return self._sum_lines_by_discipline_majeure(self.other_school_lines)
 
-    @exposed(info={"after": "other_school_duration_minutes", "label": N_("Heures enseignées (brutes)"), "type": "duration", "readOnly": True})
+    # Relations lues par les heures enseignées (Course.week_fraction compris) : chargées en lot pour
+    # toute une liste d'enseignants (`depends`, audit BACK-2), au lieu de quatre requêtes par cours.
+    _TAUGHT_DEPENDS = ("courses.children", "courses.periods", "courses.period_type.periods")
+
+    @exposed(info={"after": "other_school_duration_minutes", "label": N_("Heures enseignées (brutes)"), "type": "duration", "readOnly": True},
+             depends=_TAUGHT_DEPENDS)
     @property
     def taught_raw_duration_minutes(self) -> int:
         """Moyenne hebdomadaire des cours réels (placés ou non) rattachés au professeur, hors cours
@@ -272,14 +277,16 @@ class TeacherPlanning(ModelExtension):
         répartition « une semaine sur deux » pour moitié. Arrondi une seule fois, sur la somme."""
         return round(sum(c.duration_minutes * c.week_fraction() for c in self.courses if not c.children))
 
-    @exposed(info={"after": "taught_raw_duration_minutes", "label": N_("Heures enseignées (pondérées)"), "type": "duration", "readOnly": True})
+    @exposed(info={"after": "taught_raw_duration_minutes", "label": N_("Heures enseignées (pondérées)"), "type": "duration", "readOnly": True},
+             depends=_TAUGHT_DEPENDS + ("courses.weighting_coefficient_ref",))
     @property
     def taught_weighted_duration_minutes(self) -> int:
         def coefficient(course) -> float:
             return course.weighting_coefficient_ref.weighting_coefficient if course.weighting_coefficient_ref else 1.0
         return round(sum(c.duration_minutes * c.week_fraction() * coefficient(c) for c in self.courses if not c.children))
 
-    @exposed(info={"after": "taught_weighted_duration_minutes", "label": N_("HSA (surservice, si > 0) / Sous-service (si < 0)"), "type": "duration", "readOnly": True})
+    @exposed(info={"after": "taught_weighted_duration_minutes", "label": N_("HSA (surservice, si > 0) / Sous-service (si < 0)"), "type": "duration", "readOnly": True},
+             depends=_TAUGHT_DEPENDS + ("courses.weighting_coefficient_ref",))
     @property
     def hsa_duration_minutes(self) -> int:
         """

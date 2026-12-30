@@ -5,7 +5,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import Column, Integer, Float, String, ForeignKey, Boolean, select, Enum, Table, event, JSON, false as sa_false
 from sqlalchemy.orm import relationship, Session
 from sqlalchemy.ext.hybrid import hybrid_property
-from backend.app.core.models.base import Base, exposed, constrains, onchange, requires_access
+from backend.app.core.models.base import Base, batch_value, exposed, constrains, onchange, requires_access
 from backend.app.core.i18n import _, N_
 from backend.app.core.richtext import RichText
 
@@ -128,6 +128,21 @@ class PlacementConflictError(ValueError):
 
 class Course(Base):
     __tablename__ = "courses"
+
+    # Projection légère de la grille (`GET /api/generic/courses?projection=grid`, architecture.md
+    # § 5.H ; audit SEP-5, BACK-2) : ce que lit le visualiseur d'emploi du temps — placement,
+    # durée, semaines et périodes, ressources, statut, nom. Ni la liste des élèves, ni les
+    # contraintes entre cours, ni les durées pondérées ou les champs STS, coûteux et inutiles à la
+    # grille. Un champ dont la grille a besoin s'ajoute ici.
+    _projections = {
+        "grid": (
+            "parent_id", "subject_id", "timeslot_id", "is_pinned", "parent_timeslot_offset", "week_type",
+            "period_type_id", "is_co_teaching", "duration_minutes", "name", "is_composed", "lock_structure",
+            "status", "decomposition_status", "underventilated_resource_ids", "school_id", "display_name",
+            "children_ids", "teacher_ids", "non_teaching_staff_ids", "classroom_requirement_ids", "material_ids",
+            "division_ids", "period_ids", "class_part_ids", "group_ids", "detached_student_ids",
+        ),
+    }
     # "component" absent : GenericForm.vue route par défaut vers GenericWizard.vue (mécanisme
     # générique piloté par "steps", voir architecture.md) plutôt qu'un composant bespoke —
     # componentsMap reste un échappatoire pour un futur wizard qui ne rentrerait pas dans ce moule.
@@ -428,59 +443,53 @@ class Course(Base):
         except ValueError:
             return True
 
-    def _resolve_students(self) -> list:
+    # Relations lues par le calcul des élèves d'un cours (structure, créneau, composition) : une
+    # liste les charge en lot pour toute la page avant d'appeler `_compute_rosters`.
+    _ROSTER_DEPENDS = ("class_parts", "divisions", "timeslot")
+
+    @classmethod
+    def _compute_rosters(cls, db: Session, records: list, fields: set) -> dict:
         """
-        Élèves du cours aujourd'hui, aménagements compris (spec.md, « Élèves détachés et
-        aménagements d'emploi du temps ») : voir student_timetable.effective_roster, qui part de
-        _resolve_structural_students ci-dessous. Factorisé entre student_ids (juste les ids) et
-        student_previews (onglet "Élèves" du formulaire).
+        Élèves de chaque cours aujourd'hui, aménagements compris (spec.md, « Élèves détachés et
+        aménagements d'emploi du temps » ; student_timetable.effective_rosters), calculés UNE fois
+        pour toute une page de cours et partagés par `student_ids` et `student_previews` (champs
+        « par lot », audit BACK-2). Un cours composé n'est qu'un conteneur : les élèves de sa
+        structure, les aménagements visent ses enfants.
         """
-        return [student for student, _mention in self._resolve_roster()]
+        from backend.app.modules.timetable_base.models.student_timetable import effective_rosters
 
-    def _resolve_roster(self) -> list:
-        """(élève, mention) — mention : "detached", "partial" ou None (student_timetable.py)."""
-        from sqlalchemy.orm import object_session
-        from backend.app.modules.timetable_base.models.student_timetable import effective_roster
+        rosters = effective_rosters(db, records, structure_only=frozenset(c.id for c in records if c.is_composed))
+        values: dict = {}
+        if "student_ids" in fields:
+            values["student_ids"] = {course_id: [s.id for s, _mention in roster] for course_id, roster in rosters.items()}
+        if "student_previews" in fields:
+            labels = {"detached": _("détaché"), "partial": _("partiel")}
+            divisions = cls._roster_division_names(db, rosters)
+            values["student_previews"] = {
+                course_id: [
+                    {
+                        "id": s.id, "last_name": s.last_name, "first_name": s.first_name,
+                        "division_name": divisions.get(s.division_id),
+                        "mention": labels.get(mention) if mention else None,
+                    }
+                    for s, mention in roster
+                ]
+                for course_id, roster in rosters.items()
+            }
+        return values
 
-        db = object_session(self)
-        if not db:
-            return []
-        if self.is_composed:
-            # Un cours composé n'est qu'un conteneur : les aménagements visent ses enfants.
-            return [(student, None) for student in self._resolve_structural_students()]
-        return effective_roster(db, self)
+    @staticmethod
+    def _roster_division_names(db: Session, rosters: dict) -> dict:
+        """Nom de la classe de chaque élève des listes, en une requête."""
+        from backend.app.modules.base_school.models.division import Division
 
-    def _resolve_structural_students(self) -> list:
-        """
-        Élèves de la STRUCTURE du cours, avant aménagements — calculé à la demande, jamais stocké :
-        union des élèves des parties de classe et des divisions entières associées au cours (deux
-        façons distinctes de rattacher un cours à des élèves, voir Course.divisions/
-        Course.class_parts). Le moteur de droits (voir architecture.md) traverse class_parts/
-        divisions directement, il ne dépend pas de ce champ.
-        """
-        from sqlalchemy import or_
-        from sqlalchemy.orm import object_session
-        from backend.app.modules.base_school.models.student import Student
-        from backend.app.modules.base_school.models.group import ClassPart
+        ids = {s.division_id for roster in rosters.values() for s, _mention in roster if s.division_id}
+        if not ids:
+            return {}
+        return dict(db.execute(select(Division.id, Division.name).where(Division.id.in_(sorted(ids)))).all())
 
-        db = object_session(self)
-        if not db:
-            return []
-        class_part_ids = [cp.id for cp in self.class_parts]
-        division_ids = [d.id for d in self.divisions]
-        if not class_part_ids and not division_ids:
-            return []
-        conditions = []
-        if class_part_ids:
-            # Student.class_parts est un viewonly filtré sur le rattachement ACTUEL (end_date NULL,
-            # voir StudentClassPartLink) : un élève qui a quitté la partie de classe ne remonte pas
-            # dans le roster du cours.
-            conditions.append(Student.class_parts.any(ClassPart.id.in_(class_part_ids)))
-        if division_ids:
-            conditions.append(Student.division_id.in_(division_ids))
-        return list(db.execute(select(Student).where(or_(*conditions)).distinct()).scalars().all())
-
-    @exposed(info={"label": N_("Salles à attribuer"), "readOnly": True})
+    @exposed(info={"label": N_("Salles à attribuer"), "readOnly": True},
+             depends=("classroom_requirements.classroom.children_classrooms",))
     @property
     def unassigned_classroom_count(self) -> int:
         """
@@ -498,7 +507,7 @@ class Course(Base):
     @exposed(info={
         "label": N_("Contraintes entre cours"), "readOnly": True,
         "resource": "course_to_course_constraints", "type": "multiselect",
-    })
+    }, batch="_compute_course_constraint_ids")
     @property
     def course_constraint_ids(self) -> list:
         """
@@ -506,26 +515,37 @@ class Course(Base):
         PLUSIEURS cours (dans un ordre donné), elle n'appartient à aucun d'eux et se gère dans son
         propre écran (« Cours › Contraintes »), comme les contraintes 2 à 2 des matières
         (Subject.subject_constraint_ids). Ce champ ne sert qu'à les afficher depuis la fiche du
-        cours, en lecture seule. Requête ORM ordinaire : les règles de lecture de l'utilisateur s'y
-        appliquent (il ne voit que les contraintes qu'il peut lire).
+        cours, en lecture seule. Calculé par lot (`_compute_course_constraint_ids`).
         """
-        from sqlalchemy.orm import object_session
-        session = object_session(self)
-        if session is None or self.id is None:
-            return []
-        from backend.app.modules.timetable_base.models.constraint import CourseToCourseConstraint as Constraint
+        return batch_value(self, "course_constraint_ids", [])
 
-        return list(session.scalars(
-            select(Constraint.id)
-            .where(Constraint.courses.any(type(self).id == self.id))
+    @classmethod
+    def _compute_course_constraint_ids(cls, db: Session, records: list, fields: set) -> dict:
+        """
+        Contraintes entre cours de chaque cours de la page, en une requête (audit BACK-2). Requête
+        de l'ORM ordinaire : les règles de lecture de l'utilisateur s'y appliquent (il ne voit que
+        les contraintes qu'il peut lire).
+        """
+        from backend.app.modules.timetable_base.models.constraint import (
+            CourseToCourseConstraint as Constraint, course_constraint_associations as links,
+        )
+
+        values: dict = {course.id: [] for course in records}
+        rows = db.execute(
+            select(links.c.course_id, Constraint.id)
+            .join(links, links.c.constraint_id == Constraint.id)
+            .where(links.c.course_id.in_(list(values)))
             .order_by(Constraint.id)
-        ))
+        ).all()
+        for course_id, constraint_id in rows:
+            values[course_id].append(constraint_id)
+        return {"course_constraint_ids": values}
 
-    @exposed
+    @exposed(batch="_compute_rosters", depends=_ROSTER_DEPENDS)
     @property
     def student_ids(self) -> list[int]:
-        """Voir _resolve_students — ne garde que les ids (roster léger, utilisé par les tests)."""
-        return [s.id for s in self._resolve_students()]
+        """Élèves du cours aujourd'hui (voir _compute_rosters) — seulement leurs identifiants."""
+        return batch_value(self, "student_ids", [])
 
     @exposed(info={
         "label": N_("Élèves"), "readOnly": True, "fullWidth": True,
@@ -539,20 +559,12 @@ class Course(Base):
             ],
             "listConfig": {"editableInline": False, "disableAdd": True, "disableEditModal": True, "allowMultiSelect": False},
         },
-    })
+    }, batch="_compute_rosters", depends=_ROSTER_DEPENDS)
     @property
     def student_previews(self) -> list[dict]:
         """Aperçu en lecture seule des élèves du cours (nom, prénom, division, mention « détaché » ou
-        « partiel ») — onglet "Élèves" du formulaire, voir _resolve_roster."""
-        labels = {"detached": _("détaché"), "partial": _("partiel")}
-        return [
-            {
-                "id": s.id, "last_name": s.last_name, "first_name": s.first_name,
-                "division_name": s.division.name if s.division else None,
-                "mention": labels.get(mention) if mention else None,
-            }
-            for s, mention in self._resolve_roster()
-        ]
+        « partiel ») — onglet "Élèves" du formulaire, voir _compute_rosters."""
+        return batch_value(self, "student_previews", [])
 
     @exposed(info={"label": N_("Répartition initiale"), "readOnly": True})
     @property

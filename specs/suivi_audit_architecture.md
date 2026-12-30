@@ -1232,3 +1232,103 @@ préalable par `ensure_database_ready`, avec sauvegarde) :
 - back : `pytest` — 2 540 réussis, 3 ignorés, en 9 min 33 ;
 - front : `vitest run` — 873 réussis, 143 fichiers ; `npm run typecheck` sans erreur.
 
+
+### 16. SEP-5 temps 1 (côté serveur), BACK-2, GEN-6 point 3 (mixin `HasResourceConstraint`) — vague 2 — fait
+
+- **Projection `?fields=`** (`core/api/generic.py` : `requested_fields`, `serialization_loader_options`,
+  `serialize_records(…, fields=…)`, `_record_to_dict`) sur la liste et la lecture : seuls les champs
+  demandés sont sérialisés, un champ calculé non demandé n'est pas évalué, une collection non demandée
+  n'est pas chargée ; `id` et `relation_names` (des seuls liens demandés, `attach_relation_names(…,
+  fields=…)`) toujours fournis ; nom inconnu → 400. Réponse projetée encodée sans le schéma complet
+  (`_projected_response`), qui exigerait les champs obligatoires et remettrait les autres à `null` ;
+  sans `fields`, réponse inchangée (vérifié à l'octet sur la base de démo, 8 listes).
+- **Projection nommée** `?projection=<nom>` (`_projections` du modèle) ; `Course._projections["grid"]`,
+  projection légère de la grille (27 champs : placement, durée, semaines, périodes, ressources,
+  statut, nom). 827 cours : 3,6 Mo → 680 ko, 74 → 48 requêtes. Non utilisée par le front (étape
+  suivante).
+- **Champs calculés par lot et dépendances** (`core/models/base.py`) : `@exposed(depends=…)` (chemins
+  des relations lues, chargées en lot avec la page ; un champ lié dépend de sa relation, le nom de
+  `display_name_depends`) et `@exposed(batch="_methode")` (méthode de classe `(cls, db, records,
+  fields) → {champ: {id: valeur}}`, appelée une fois par page par `serialize_records` ; la propriété
+  appelle la même méthode pour son seul enregistrement, `batch_value`). Appliqués : `Course.student_ids`
+  et `student_previews` (`_compute_rosters` sur `student_timetable.effective_rosters`, calcul unique
+  partagé ; `effective_roster` en est le cas d'un cours), `Course.course_constraint_ids`,
+  `Division.total_computed_student_count` et `MefDivision.computed_student_count` (une requête
+  groupée) ; `depends` sur les heures enseignées des professeurs, les durées pondérées, la pondération
+  hétérogène, « remonté vers STS », les salles à attribuer d'un cours, `classroom_is_group`,
+  `criterion_city_id` ; `active_adjustments` charge aussi cours, périodes et créneau de ses lignes.
+  Pas de cache maison (écarté).
+- **`name_search`** : `GET /api/generic/{ressource}/name_search?q=&limit=&domain=` → `[[id, nom]]`,
+  mot à mot dans `_rec_names_search` (à défaut `name` ; sinon filtre Python sur `display_name`),
+  `domain` JSON compilé comme les droits, filtre de lecture ordinaire, nom lu par `_read_names`.
+  Déclarée avant `/{id}`, absente des ressources virtuelles.
+- **GEN-6 point 3 — `HasResourceConstraint`** (`timetable_base/models/constraint.py`) : relation
+  `constraint_record` (`viewonly`, `uselist=False`, jointure sur type et identifiant), champs liés
+  générés à partir des colonnes de `ResourceConstraint` marquées `info["resources"]` (libellé propre
+  dans `info["related_info"]` ; clés non publiées), `_ensure_constraint_record`, suppression de la
+  ligne avec la ressource (écouteur `after_delete`). Le mixin pose ses membres sur la classe de
+  l'extension (`__init_subclass__`), une extension n'apportant au modèle que son propre `__dict__`.
+  `TeacherTimetable` et `DivisionTimetable` en héritent (18 et 14 champs). Schémas publiés
+  (lecture, création, modification de `teachers`, `divisions`, `resource_constraints`) identiques à
+  avant, ordre compris (comparés). **Risque de l'audit vérifié** : ligne orpheline, et SQLite réattribue
+  l'identifiant le plus haut — le nouvel enseignant héritait des contraintes (test ; contre-épreuve :
+  sans l'écouteur, le test échoue). Migration `timetable_base` 1.12.0
+  (`post_delete_orphan_resource_constraints`) : orphelines et doublons retirés (la plus ancienne
+  gardée). La base de démo n'a aucune ligne de contraintes (vérifié). En passant :
+  `_required_relation_keys` ne retient plus que les vrais many2one ; l'import générique type
+  désormais les champs liés des contraintes (la relation est connue de l'ORM).
+- **Mesures** (copie de la base de démo, administrateur de test, à chaud ; avant = commit `7453cfe`
+  dans un arbre de travail séparé, sur une seconde copie) :
+
+  | Liste | Avant | Après |
+  |---|---|---|
+  | `courses`, page 1 (500) | 3 854 requêtes, 1,27 s | 58, 0,19 s |
+  | `courses`, page 2 (327 ; audit 2 368 / 15 s) | 2 374, 1,01 s | 57, 0,15 s |
+  | `teachers` (89 ; audit 3 292) | 3 291, 0,55 s | 40, 0,07 s |
+  | `divisions` (33) | 544, 0,15 s | 43, 0,09 s |
+  | `students`, pages 1 et 2 | 682 et 489 | 183 et 35 |
+  | `mef_divisions` (41) | 109 | 23 |
+
+  Réponses identiques à l'octet avant et après. `name_search` : 17 requêtes pour 20 noms.
+- **Budgets** (`test_query_budgets.py`) : toutes les listes à 0,5 par unité ; `teachers` 31 + 0
+  (avant 28 + 51), `courses` 50 + 0 (45 + 42), `divisions` 26 + 0 (25 + 15),
+  `course_classroom_requirements` 19 + 0 (18 + 2), nouvelle route `courses?projection=grid` 34 + 0 ;
+  score 48 et problème 55 (bornes 51 et 58). Contre-épreuve : calcul par lot désactivé → `courses`
+  « par unité 50 », `divisions` « par unité 1 », échec.
+- **Tests :** nouveau `backend/tests/test_generic_projection.py` (22 : projection, champs non évalués,
+  projection complète = liste sans projection, lecture projetée, refus, grille, filtres ; valeurs par
+  lot = valeurs d'un enregistrement isolé, méthode appelée une fois par page, effectifs ;
+  `name_search` mot à mot, `limit`, `domain`, modèle sans colonne de nom, droits ; mixin : champs
+  générés, ligne créée à l'écriture et lue en lot, supprimée avec l'enseignant et la classe, non
+  héritée, migration). `test_relation_names.py` : l'espion d'`attach_relation_names` relaie les
+  arguments nommés ; `test_related_field_types.py` : commentaire (la cible se lit désormais par la
+  relation). Résultats (pytest ciblé, un lot à la fois) : projection, noms des liens, coût des listes,
+  budgets, listes restreintes, aménagements, `test_api.py`, types des champs liés, i18n, droits :
+  **286 réussis** ; avatars, duplication, import/export (4 fichiers), impact des suppressions, noms
+  d'usage, modèles d'export, identifiants externes, `test_generic.py`, demi-pension, règles de lecture
+  de l'ORM, texte mis en forme, sites, résumé des contraintes, comptes, activation des modules :
+  **334 réussis, 1 ignoré** ; `timetable_preparation`, `timetable_french`, `base_school_french`,
+  `base_school` : **390 réussis** ; `timetable_solver` (collecte demi-pension et sites, qualité,
+  parité du score WASM, périmètre, masques de périodes, règles des deux moteurs) : **126 réussis** ;
+  `test_solver.py` et moteurs demi-pension et sites : **294 réussis** (dont le test sur la vraie base
+  de démo, en échec à l'entrée 15) ; i18n, textes non traduits, architecture, mécanisme et mise à
+  niveau des modules : 131 réussis + catalogue relancé après extraction, réussi. Front non touché :
+  vitest et typecheck non relancés (aucun contrat changé sans `fields`). Cliquet : ruff 1 131
+  (référence resserrée de 1 138), mypy 203 (= référence), ESLint 1 445 et knip 0 (inchangés).
+- **Documentation :** `architecture.md` nouveau § 5.H, § 9.L (bornes), § 18.D (projection,
+  `name_search`), § 18.M (coût d'une liste, champ lié, préchargement) ; `audit_architecture.md` GEN-6
+  point 3 (vérification notée) ; catalogue anglais du socle (4 messages).
+- **Écarts et restes :**
+  - **front non touché** : `fields=`, `projection=grid` et `name_search` ne sont pas encore utilisés
+    (étape suivante : FRONT-1, fin de l'invalidation forcée) ;
+  - `Student.unaccompanied_courses` et les heures accompagnées restent calculés élève par élève (une
+    quarantaine de requêtes par élève accompagné, deux dans la base de démo : 183 requêtes pour la
+    page 1 des élèves) ; la projection les évite dans une liste qui ne les affiche pas ;
+  - la projection `grid` est une liste explicite : un champ dont la grille a besoin s'y ajoute ;
+  - pas de contrainte d'unicité `(resource_type, resource_id)` sur `resource_constraints` (GEN-6
+    point 2, unicité déclarative, vague 2) : la migration retire les doublons existants ;
+  - une ressource supprimée hors de l'ORM (SQL brut) laisse sa ligne de contraintes ;
+  - `name_search` sur un modèle sans colonne de nom lit tous ses enregistrements lisibles (petites
+    tables de liaison) ;
+  - la mesure passe par l'administrateur de test, pas par la chaîne d'authentification réelle (coût
+    fixe de l'ordre de 16 requêtes, voir § 9.N) ; suite complète du back non lancée (consigne).

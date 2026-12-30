@@ -329,8 +329,12 @@ class CRUDMixin:
             table = cls.__table__
             column_order = list(table.columns.keys())
             found = []
+            from sqlalchemy.orm import MANYTOONE
             for rel in mapper.relationships:
-                if rel.uselist:
+                # Un vrai many2one seulement : une relation un-à-un « inverse » (`uselist=False`
+                # vers une ligne qui pointe sur nous, ex. `constraint_record`) a pour colonne locale
+                # la clé primaire, qui n'est pas un rattachement obligatoire.
+                if rel.uselist or rel.direction is not MANYTOONE:
                     continue
                 local = [column.key for column in rel.local_columns]
                 if not local or any(name not in table.columns for name in local):
@@ -1493,7 +1497,7 @@ class Base(DeclarativeBase, CRUDMixin):
             info={"label": N_("Identifiant externe"), "readOnly": True},
         )
 
-def exposed(attr=None, *, info=None):
+def exposed(attr=None, *, info=None, depends=None, batch=None):
     """
     Décorateur pour exposer un champ virtuel (@property ou @hybrid_property) dans la
     sérialisation automatique du CRUDMixin / API générique. Utilisable nu (@exposed) ou avec
@@ -1501,17 +1505,33 @@ def exposed(attr=None, *, info=None):
     Column(info=...)/related_field(info=...), lue par generic.py via le même mécanisme de
     passthrough générique déjà en place pour les champs virtuels (descriptor.info, voir
     make_pydantic_model, branche _extra_fields) : aucun changement requis côté generic.py.
+
+    Règle (audit d'architecture BACK-2, architecture.md § 5.H) : **une propriété exposée ne fait
+    pas de requête**. Elle lit des relations, que SQLAlchemy garde en mémoire et charge en lot, ou
+    elle passe par une méthode « par lot ». Deux déclarations le permettent :
+
+    - `depends=("courses.children", "courses.periods")` : chemins des relations que la propriété
+      lit (le `@api.depends` d'Odoo). Une liste les charge en lot pour toute la page
+      (`selectinload`), avant de sérialiser ; la propriété ne déclenche plus aucun chargement.
+    - `batch="_compute_rosters"` : nom d'une méthode de CLASSE `(cls, db, records, fields)` qui
+      calcule le champ pour TOUTES les lignes d'une page et renvoie `{champ: {id: valeur}}` (une
+      même méthode peut servir plusieurs champs, calculés à partir du même résultat : `fields` dit
+      lesquels sont demandés). La sérialisation l'appelle une fois par page ; la propriété, elle,
+      l'appelle pour son seul enregistrement (`batch_value`).
     """
+    meta = {"depends": tuple(depends or ()), "batch": batch}
     if attr is not None:
-        return _exposed_impl(attr, info)
+        return _exposed_impl(attr, info, meta)
 
     def decorator(inner_attr):
-        return _exposed_impl(inner_attr, info)
+        return _exposed_impl(inner_attr, info, meta)
     return decorator
 
 
-def _exposed_impl(attr, info):
+def _exposed_impl(attr, info, meta=None):
     from sqlalchemy.ext.hybrid import hybrid_property
+
+    meta = meta or {"depends": (), "batch": None}
 
     # 1. Si c'est un property natif (qui n'autorise pas les attributs dynamiques en C)
     if isinstance(attr, property) and not type(attr).__name__.endswith("exposed_property"):
@@ -1519,6 +1539,7 @@ def _exposed_impl(attr, info):
             _is_exposed = True
         result = custom_exposed_property(attr.fget, attr.fset, attr.fdel, attr.__doc__)
         result.info = info or {}
+        result.depends, result.batch = meta["depends"], meta["batch"]
         return result
 
     # 2. Si c'est une hybrid_property
@@ -1539,6 +1560,7 @@ def _exposed_impl(attr, info):
     if callable(attr):
         attr._is_exposed = True
         attr.info = info or {}
+        attr.depends, attr.batch = meta["depends"], meta["batch"]
         return attr
 
     # 4. Par défaut, on tente de poser l'attribut
@@ -1548,6 +1570,89 @@ def _exposed_impl(attr, info):
     except AttributeError:
         pass
     return attr
+
+
+def field_declaration(model: type, name: str, key: str):
+    """
+    Déclaration `key` (`depends`, `batch`) d'un champ dérivé de `model` : portée par le descripteur
+    (`@exposed` au-dessus de `@property`) ou par sa fonction de lecture (`@exposed` en dessous).
+    Lue sur la classe, sans jamais exécuter le champ.
+    """
+    descriptor = getattr(model, name, None)
+    if isinstance(descriptor, property) or hasattr(descriptor, "fget"):
+        value = getattr(descriptor, key, None)
+        if value is None:
+            value = getattr(getattr(descriptor, "fget", None), key, None)
+        return value
+    return None
+
+
+def field_depends(model: type, name: str) -> tuple:
+    """
+    Relations lues par le champ `name` de `model`, en chemins à points : `depends` d'un champ
+    exposé, la relation d'un champ lié (`related_field`), `display_name_depends` pour le nom.
+    Une liste les précharge en lot (generic.py) ; un chemin qui ne désigne pas une relation est
+    ignoré au chargement.
+    """
+    if name == "display_name":
+        return tuple(model.display_name_depends()) if hasattr(model, "display_name_depends") else ()
+    descriptor = getattr(model, name, None)
+    if isinstance(descriptor, related_field):
+        return (descriptor.relation_name,)
+    return tuple(field_declaration(model, name, "depends") or ())
+
+
+_BATCH_METHODS: "weakref.WeakKeyDictionary[type, dict]" = weakref.WeakKeyDictionary()
+
+
+def batch_fields(model: type) -> dict:
+    """
+    `{méthode: (champs…)}` : les champs calculés « par lot » de `model` (`@exposed(batch=…)`),
+    regroupés par méthode — calculé une fois par modèle, une fois tous les modules chargés.
+    """
+    cached = _BATCH_METHODS.get(model)
+    if cached is not None:
+        return cached
+    found: dict = {}
+    for name in getattr(model, "_extra_fields", []) or []:
+        method = field_declaration(model, name, "batch")
+        if method:
+            if not callable(getattr(model, method, None)):
+                raise TypeError(f"{model.__name__}.{name} : méthode par lot « {method} » introuvable.")
+            found.setdefault(method, []).append(name)
+    result = {method: tuple(names) for method, names in found.items()}
+    _BATCH_METHODS[model] = result
+    return result
+
+
+def compute_batch(model: type, db: Session, records: list, fields) -> dict:
+    """
+    Valeurs des champs « par lot » de `fields` pour `records` (tous de `model`, enregistrés) :
+    `{champ: {id: valeur}}`, une seule exécution de chaque méthode concernée pour toute la liste.
+    """
+    wanted = set(fields)
+    values: dict = {}
+    for method, names in batch_fields(model).items():
+        asked = wanted.intersection(names)
+        if asked:
+            values.update(getattr(model, method)(db, records, asked))
+    return values
+
+
+def batch_value(record, field: str, default=None):
+    """
+    Valeur d'un champ « par lot » pour UN enregistrement (la propriété d'un enregistrement isolé :
+    une fiche, un appel interne) : la même méthode, appelée pour ce seul enregistrement — une
+    seule implémentation du calcul. Sans session ou sans identifiant : `default`.
+    """
+    from sqlalchemy.orm import object_session
+
+    session = object_session(record)
+    if session is None or getattr(record, "id", None) is None:
+        return default
+    values = compute_batch(type(record), session, [record], (field,))
+    return values.get(field, {}).get(record.id, default)
+
 
 def _write_related_values(db: Session, related_obj, values: dict) -> None:
     """
@@ -1615,10 +1720,10 @@ class related_field(property):
         résolution des champs `related` d'Odoo, faite à froid sur les classes, sans requête :
 
         - une vraie relation SQLAlchemy : son modèle cible, lu dans le mapper ;
-        - une propriété Python (lien sans clé étrangère, ex. `Teacher.constraint_record`, qui
-          cherche la `ResourceConstraint` par type et identifiant de ressource) : l'annotation de
-          son type de retour, `Optional["ResourceConstraint"]` compris. Sans annotation, la cible
-          reste inconnue — on n'exécute jamais la propriété pour la deviner.
+        - une propriété Python : l'annotation de son type de retour, `Optional["Cible"]` compris.
+          Sans annotation, la cible reste inconnue — on n'exécute jamais la propriété pour la
+          deviner. (`Teacher.constraint_record`, lien sans clé étrangère, était une telle propriété ;
+          c'est devenu une relation filtrée par `HasResourceConstraint`, audit GEN-6.)
         """
         from sqlalchemy import inspect as sa_inspect
         from sqlalchemy.exc import NoInspectionAvailable

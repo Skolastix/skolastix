@@ -84,7 +84,7 @@ class CourseClassroomRequirement(Base):
     # info={"hidden": True} : marqueur générique (pas un nom de champ en dur côté frontend, voir
     # GenericListModal.vue) — jamais sa propre colonne visible, seulement une donnée de support
     # pour la condition readOnlyExpr d'un AUTRE champ.
-    @exposed(info={"hidden": True})
+    @exposed(info={"hidden": True}, depends=("classroom.children_classrooms",))
     @property
     def classroom_is_group(self) -> bool:
         return bool(self.classroom.children_classrooms)

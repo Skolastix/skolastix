@@ -1320,7 +1320,9 @@ vérifier au passage : `ResourceConstraint` est reliée par `resource_type` et `
 clé étrangère. Rien ne semble supprimer sa ligne quand on supprime le professeur ou la classe.
 Sous SQLite, un identifiant libéré peut être réattribué : un nouveau professeur hériterait alors
 des contraintes de l'ancien. Le mixin est le bon endroit pour supprimer la ligne avec sa
-ressource.
+ressource. *Vérifié le 2026-12-30 :* le risque est réel (un enseignant supprimé puis un nouveau :
+même identifiant, mêmes contraintes) ; corrigé avec le mixin, et une migration retire les
+orphelines existantes (`architecture.md` § 5.H).
 
 **4. Du code utilitaire recopié dans le front.**
 - **`SearchableSelect` et `SearchableMultiSelect`** (881 et 934 lignes) ont 13 fonctions du même

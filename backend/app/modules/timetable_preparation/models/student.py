@@ -37,7 +37,8 @@ class StudentPlanning(ModelExtension):
 
     # Masqué : un identifiant de ville sans ressource liée n'a rien à faire dans une fiche ou une
     # liste — il n'apparaissait que faute de libellé (« Criterion City Id »).
-    @exposed(info={"after": "display_name", "label": N_("Ville (critère de répartition)"), "hidden": True})
+    @exposed(info={"after": "display_name", "label": N_("Ville (critère de répartition)"), "hidden": True},
+             depends=("parent_links.parent", "parent_links.legal_guardian"))
     @property
     def criterion_city_id(self) -> Optional[int]:
         """

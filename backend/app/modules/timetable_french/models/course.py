@@ -48,7 +48,8 @@ class CourseSts(ModelExtension):
             return False
         return True
 
-    @exposed(info={"label": N_("Remonté vers STS"), "readOnly": True, "after": "has_heterogeneous_weighting"})
+    @exposed(info={"label": N_("Remonté vers STS"), "readOnly": True, "after": "has_heterogeneous_weighting"},
+             depends=("subject_relation", "divisions", "weighting_coefficient_ref", "modality", "election_method"))
     @property
     def is_exported_to_sts(self) -> bool:
         """

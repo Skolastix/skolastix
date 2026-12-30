@@ -3,7 +3,7 @@ from sqlalchemy import JSON as SqlJSON, LargeBinary as SqlLargeBinary, Text as S
 from backend.app.core.richtext import RichText
 from sqlalchemy.orm import Session
 from datetime import datetime, date
-from typing import Dict, Any, List, Optional, Union
+from typing import Collection, Dict, Any, List, Optional, Union
 import inspect
 from pydantic import BaseModel, ConfigDict
 
@@ -62,7 +62,8 @@ def sqla_to_dict(obj) -> Dict[str, Any]:
     return serialize_records([obj], binaries=True)[0]
 
 
-def serialize_records(records: list, db: Optional[Session] = None, *, binaries: bool = False) -> List[Dict[str, Any]]:
+def serialize_records(records: list, db: Optional[Session] = None, *, binaries: bool = False,
+                      fields: Optional[Collection[str]] = None) -> List[Dict[str, Any]]:
     """
     Lignes de plusieurs enregistrements, avec le nom de leurs enregistrements liés lu EN LOT : une
     requête par modèle cible pour toute la liste, jamais une par ligne (architecture.md § 18.D).
@@ -73,27 +74,71 @@ def serialize_records(records: list, db: Optional[Session] = None, *, binaries: 
     base (chargées à la demande), une image n'y laisse que l'empreinte de sa vignette
     (core/images.py, architecture.md § 15.AR). `binaries=True` : la fiche, lecture d'UN
     enregistrement (`sqla_to_dict`).
+
+    `fields` : projection, comme le `read(fields)` d'Odoo (audit SEP-5, BACK-2 ; architecture.md
+    § 5.H) — seuls ces champs sont sérialisés, et un champ calculé non demandé n'est **pas
+    évalué** ; `id` et les noms des liens demandés (`relation_names`) sont toujours fournis. None :
+    tous les champs. Les champs calculés « par lot » (`@exposed(batch=…)`) sont calculés une fois
+    pour toute la liste, avant les lignes.
     """
     from backend.app.core.api.relation_names import attach_relation_names
 
-    rows = [_record_to_dict(record, binaries=binaries) for record in records]
+    wanted = None if fields is None else set(fields) | {"id"}
     by_model: Dict[type, List[int]] = {}
     for index, record in enumerate(records):
         if record is not None:
             by_model.setdefault(type(record), []).append(index)
+    precomputed: Dict[type, Dict[str, Dict[int, Any]]] = {}
+    for model, indexes in by_model.items():
+        precomputed[model] = _batch_values(model, [records[i] for i in indexes], db, wanted)
+    rows = [
+        _record_to_dict(record, binaries=binaries, fields=wanted, precomputed=precomputed.get(type(record)))
+        for record in records
+    ]
     for indexes in by_model.values():
         first = records[indexes[0]]
         session = db if db is not None else (object_session(first) if hasattr(first, "__mapper__") else None)
         if session is not None:
-            attach_relation_names(session, [records[i] for i in indexes], [rows[i] for i in indexes])
+            attach_relation_names(session, [records[i] for i in indexes], [rows[i] for i in indexes], fields=wanted)
     return rows
 
 
-def _record_to_dict(obj, *, binaries: bool = True) -> Dict[str, Any]:
+def _batch_values(model: type, records: list, db: Optional[Session], wanted: Optional[set]) -> Dict[str, Dict[int, Any]]:
+    """
+    Champs « par lot » (`@exposed(batch=…)`, core/models/base.py) des lignes d'une page : une
+    exécution de chaque méthode pour toute la page. Pour un utilisateur restreint, une règle de
+    lecture qui refuse en cours de calcul fait retomber chaque ligne sur sa propriété, qui rend
+    alors une valeur vide pour la seule ligne concernée (§ 18.M).
+    """
+    from backend.app.core.models.base import AccessDeniedError, batch_fields, compute_batch
+
+    methods = batch_fields(model) if hasattr(model, "__mapper__") else {}
+    if not methods:
+        return {}
+    names = {name for names in methods.values() for name in names}
+    if wanted is not None:
+        names &= wanted
+    saved = [record for record in records if getattr(record, "id", None) is not None]
+    session = db if db is not None else (object_session(saved[0]) if saved else None)
+    if not names or not saved or session is None:
+        return {}
+    try:
+        return compute_batch(model, session, saved, names)
+    except AccessDeniedError:
+        return {}
+
+
+def _record_to_dict(obj, *, binaries: bool = True, fields: Optional[set] = None,
+                    precomputed: Optional[Dict[str, Dict[int, Any]]] = None) -> Dict[str, Any]:
+    """
+    Ligne d'un enregistrement. `fields` : les seuls champs à sérialiser (None : tous) ;
+    `precomputed` : valeurs des champs « par lot » déjà calculées pour la page (`{champ: {id:
+    valeur}}`), lues à la place de la propriété.
+    """
     if obj is None:
         return {}
     
-    fields = []
+    names = []
     if hasattr(obj, "__table__"):
         # info={"private": True} (voir base.py) : jamais sérialisé par l'API générique, quel que
         # soit l'appelant — réservé aux colonnes qui ne doivent JAMAIS transiter par une réponse
@@ -101,7 +146,7 @@ def _record_to_dict(obj, *, binaries: bool = True) -> Dict[str, Any]:
         # défaut comme readOnly.
         # Colonne binaire hors de la fiche (`binaries=False`, voir serialize_records) : ni lue ni
         # renvoyée — la lire déclencherait son chargement, une requête par ligne.
-        fields = [
+        names = [
             c.name for c in obj.__table__.columns
             if not (c.info or {}).get("private") and (binaries or not is_binary_info(c.info))
         ]
@@ -111,13 +156,16 @@ def _record_to_dict(obj, *, binaries: bool = True) -> Dict[str, Any]:
         # Pour un TransientModel, _fields/extra_fields est la source principale, pour les autres c'est en plus des colonnes
         from backend.app.core.models.base import TransientModel
         if isinstance(obj, TransientModel):
-            fields = list(extra_fields)
+            names = list(extra_fields)
         else:
             # Ordre stable (colonnes puis champs dérivés, dédoublonnés) : un `set` rendait l'ordre
             # des clés de la réponse aléatoire d'un démarrage à l'autre.
-            fields = list(dict.fromkeys(fields + list(extra_fields)))
-        
-    if not fields:
+            names = list(dict.fromkeys(names + list(extra_fields)))
+    if fields is not None:
+        # Projection : un champ non demandé n'est pas même lu (un champ calculé n'est pas évalué).
+        names = [name for name in names if name in fields]
+
+    if not names and fields is None:
         return {}
         
     from backend.app.core.models.base import AccessDeniedError
@@ -126,9 +174,13 @@ def _record_to_dict(obj, *, binaries: bool = True) -> Dict[str, Any]:
     session = object_session(obj) if hasattr(obj, "__mapper__") else None
     restricted = session is not None and getattr(obj, "id", None) is not None and is_restricted(session)
     column_names = {c.name for c in obj.__table__.columns} if hasattr(obj, "__table__") else set()
+    record_id = getattr(obj, "id", None)
     d = {}
-    for field in fields:
-        if restricted and field == "display_name":
+    for field in names:
+        batch = (precomputed or {}).get(field)
+        if batch is not None and record_id in batch:
+            val = batch[record_id]
+        elif restricted and field == "display_name":
             # Le nom d'un enregistrement reste toujours visible (architecture.md § 18.D), même
             # quand il se compose de champs d'une cible que l'utilisateur ne lit pas.
             with sudo(session) as sdb:  # mode système délibéré : seul le nom sort
@@ -151,13 +203,9 @@ def _record_to_dict(obj, *, binaries: bool = True) -> Dict[str, Any]:
     if hasattr(obj, "__mapper__"):
         for rel in obj.__mapper__.relationships:
             if rel.uselist:
-                # Déterminer la clé du champ virtuel
-                field_name = f"{rel.key}_ids"
-                if rel.key.endswith("s"):
-                    field_name = f"{rel.key[:-1]}_ids"
-                if rel.key.endswith("ies"):
-                    field_name = f"{rel.key[:-3]}y_ids"
-                
+                field_name = _collection_field_name(rel.key)
+                if fields is not None and field_name not in fields:
+                    continue
                 related_objs = getattr(obj, rel.key, [])
                 d[field_name] = [item.id for item in related_objs if hasattr(item, "id")]
 
@@ -166,10 +214,11 @@ def _record_to_dict(obj, *, binaries: bool = True) -> Dict[str, Any]:
     from backend.app.core.i18n import translate_delivered_values
     d = translate_delivered_values(getattr(obj, "__tablename__", None), d)
     # Valeurs qui ne quittent jamais le serveur en clair (ex. paramètre système secret, voir
-    # SystemSetting._api_masked_values) : remplacées par leur masque.
+    # SystemSetting._api_masked_values) : remplacées par leur masque — seulement pour les champs
+    # sérialisés (une projection n'en ajoute aucun).
     masked_values = getattr(obj, "_api_masked_values", None)
     if masked_values is not None:
-        d.update(masked_values())
+        d.update({key: value for key, value in masked_values().items() if fields is None or key in d})
     return d
 
 # Clés de `info` jamais publiées telles quelles dans le schéma : le libellé et le type ont leur
@@ -179,7 +228,9 @@ def _record_to_dict(obj, *, binaries: bool = True) -> Dict[str, Any]:
 # propriété JSON-Schema valide à ce niveau.
 # `copy` (duplication, architecture.md § 15.AM) : une décision du serveur, parfois une fonction —
 # rien que l'interface ait à lire champ par champ.
-_SCHEMA_PRIVATE_INFO_KEYS = ("label", "type", "after", "before", "required", "python_type", "copy")
+# `resources` et `related_info` (colonnes de ResourceConstraint, voir HasResourceConstraint) : la
+# déclaration des champs liés générés sur les ressources, pas une propriété de la colonne elle-même.
+_SCHEMA_PRIVATE_INFO_KEYS = ("label", "type", "after", "before", "required", "python_type", "copy", "resources", "related_info")
 
 
 def _collection_field_name(key: str) -> str:
@@ -472,15 +523,96 @@ def make_pydantic_model(model, all_optional=False, include_id=False, binaries=Tr
 MAX_LIST_LIMIT = 1000
 
 
-def make_list_endpoint(model):
+# Paramètres de la route de liste qui ne sont jamais des filtres.
+_LIST_PARAMS = ("skip", "limit", "order", "school_id", "ids", "fields", "projection")
+
+_FIELDS_DESCRIPTION = (
+    "Projection, comme le `read(fields)` d'Odoo : noms des champs à renvoyer, séparés par des virgules. "
+    "Un champ calculé non demandé n'est pas évalué ; `id` et `relation_names` (noms des liens demandés) "
+    "sont toujours fournis. Sans ce paramètre : tous les champs."
+)
+_PROJECTION_DESCRIPTION = (
+    "Projection nommée déclarée par le modèle (`_projections`, ex. `grid` pour les cours de la grille), "
+    "à la place de `fields`."
+)
+
+
+def requested_fields(model, fields: Optional[str], projection: Optional[str], allowed: Collection[str]) -> Optional[set]:
+    """
+    Champs demandés par `?fields=` ou `?projection=` (architecture.md § 5.H), validés contre les
+    champs que la route sait renvoyer (`allowed`, ceux de son schéma) : un nom inconnu est une
+    erreur 400, jamais ignoré en silence. None : pas de projection, tous les champs.
+    """
+    if fields is not None and projection is not None:
+        raise HTTPException(status_code=400, detail=_("Les paramètres « fields » et « projection » ne se combinent pas."))
+    if projection is not None:
+        declared = (getattr(model, "_projections", None) or {}).get(projection)
+        if declared is None:
+            raise HTTPException(status_code=400, detail=_("Projection « {projection} » inconnue pour cette ressource.", projection=projection))
+        names = list(declared)
+    elif fields is not None:
+        names = [name.strip() for name in fields.split(",") if name.strip()]
+    else:
+        return None
+    from backend.app.core.api.relation_names import RELATION_NAMES_FIELD
+
+    names = [name for name in names if name != RELATION_NAMES_FIELD]
+    unknown = sorted(set(names) - set(allowed))
+    if unknown:
+        raise HTTPException(status_code=400, detail=_("Champs inconnus : {fields}.", fields=", ".join(unknown)))
+    return set(names) | {"id"}
+
+
+def serialization_loader_options(model, fields: Optional[Collection[str]]) -> list:
+    """
+    Options de chargement d'une page de `model` avant sa sérialisation : les collections publiées
+    (`*_ids`) et les relations que lisent les champs calculés et liés (`field_depends`), chargées
+    en une requête par relation pour toute la page (`selectinload`) au lieu d'une par ligne — pour
+    les seuls champs demandés (`fields`, None : tous). Les règles de lecture s'y appliquent comme à
+    un chargement à la demande (§ 18.M).
+    """
+    from backend.app.core.api.relation_names import relation_path_options
+    from backend.app.core.models.base import field_depends
+
+    mapper = sa_inspect(model, raiseerr=False)
+    if mapper is None or not hasattr(model, "__mapper__"):
+        return []
+    options = [
+        selectinload(rel.class_attribute) for rel in mapper.relationships
+        if rel.uselist and (fields is None or _collection_field_name(rel.key) in fields)
+    ]
+    derived = list(getattr(model, "_fields", [])) + list(getattr(model, "_extra_fields", []))
+    paths: list = []
+    for name in derived:
+        if fields is None or name in fields:
+            paths.extend(path for path in field_depends(model, name) if path not in paths)
+    return options + relation_path_options(model, paths)
+
+
+def _projected_response(payload):
+    """
+    Réponse d'une lecture projetée (`?fields=`) : encodée telle quelle, sans passer par le schéma
+    complet de la ressource, qui exigerait ses champs obligatoires et remettrait à `null` tous les
+    champs non demandés. Les noms ont été validés contre ce même schéma (`requested_fields`).
+    """
+    from fastapi.encoders import jsonable_encoder
+    from fastapi.responses import JSONResponse
+
+    return JSONResponse(jsonable_encoder(payload))
+
+
+def make_list_endpoint(model, allowed_fields: Collection[str] = ()):
     def list_endpoint(
         request: Request,
         school_id: Optional[int] = None,
         skip: int = Query(0, ge=0),
         limit: int = Query(100, ge=1, le=MAX_LIST_LIMIT),
         order: Optional[str] = Query(None, description="Ordre de tri à la façon d'Odoo (« name, start_date desc »), à la place de l'ordre du modèle."),
+        fields: Optional[str] = Query(None, description=_FIELDS_DESCRIPTION),
+        projection: Optional[str] = Query(None, description=_PROJECTION_DESCRIPTION),
         db: Session = Depends(get_db)
     ):
+        wanted = requested_fields(model, fields, projection, allowed_fields)
         # Un champ est "filtrable" s'il correspond à un attribut de classe réel (colonne, related_field,
         # relation...) ou à un champ déclaré par un TransientModel (_fields) — une seule condition
         # valable pour les deux types de modèle, pas besoin de savoir lequel on a en face.
@@ -506,7 +638,7 @@ def make_list_endpoint(model):
                 raise HTTPException(status_code=400, detail=_("Le paramètre 'ids' doit être une liste d'entiers séparés par des virgules."))
 
         for key, value in request.query_params.items():
-            if key in ["skip", "limit", "order", "school_id", "ids"] or not is_filterable(key):
+            if key in _LIST_PARAMS or not is_filterable(key):
                 continue
             # Cast du type Python de l'attribut (ex: "true" -> bool, "3" -> int) quand SQLAlchemy
             # sait en exposer un — vraie colonne SQL, mais aussi hybrid_property avec .expression
@@ -528,34 +660,97 @@ def make_list_endpoint(model):
                 raise ValueError(_("La ressource « {resource} » ne se trie pas côté serveur.", resource=getattr(model, "__tablename__", model.__name__)))
             model.order_clauses(order)  # valide l'ordre avant tout comptage : 400 sur une clé inconnue
             read_kwargs["order"] = order
-        # Collections lues par sqla_to_dict sur chaque ligne (listes `*_ids`) : chargées en une
-        # requête par relation pour toute la page (`selectinload`), au lieu d'une par ligne.
-        # Les règles de lecture s'y appliquent comme à un chargement à la demande (§ 18.M).
-        mapper = sa_inspect(model, raiseerr=False)
-        if mapper is not None:
-            read_kwargs["options"] = [selectinload(rel.class_attribute) for rel in mapper.relationships if rel.uselist]
+        # Collections (listes `*_ids`) et relations lues par les champs calculés et liés, des seuls
+        # champs demandés : chargées en une requête par relation pour toute la page.
+        options = serialization_loader_options(model, wanted)
+        if options:
+            read_kwargs["options"] = options
         total = model.count(db, domain)
         items = model.read(db, domain=domain, limit=limit, offset=skip, **read_kwargs)
         from backend.app.core.system_mode import prefetch_for_serialization
         prefetch_for_serialization(db, items)
-        return {
+        payload = {
             "total": total,
-            "items": serialize_records(items, db),
+            "items": serialize_records(items, db, fields=wanted),
         }
+        return payload if wanted is None else _projected_response(payload)
     return list_endpoint
 
-def make_get_endpoint(model):
-    def get_endpoint(item_id: int, db: Session = Depends(get_db)):
+def make_get_endpoint(model, allowed_fields: Collection[str] = ()):
+    def get_endpoint(
+        item_id: int,
+        fields: Optional[str] = Query(None, description=_FIELDS_DESCRIPTION),
+        db: Session = Depends(get_db),
+    ):
+        wanted = requested_fields(model, fields, None, allowed_fields)
         # La fiche est la seule lecture qui renvoie les colonnes binaires (photo…), chargées sinon à
-        # la demande (core/images.py) : lues avec la ligne, dans la même requête.
-        # Une ressource virtuelle (TransientModel) n'a ni colonne ni options de chargement.
-        options = tuple(undefer(getattr(model, name)) for name in binary_columns(model))
+        # la demande (core/images.py) : lues avec la ligne, dans la même requête — si elles sont
+        # demandées. Une ressource virtuelle (TransientModel) n'a ni colonne ni options de chargement.
+        options = tuple(undefer(getattr(model, name)) for name in binary_columns(model) if wanted is None or name in wanted)
         items = model.read(db, domain={"id": item_id}, **({"options": options} if options else {}))
         item = items[0] if items else None
         if not item:
             raise HTTPException(status_code=404, detail=_("Élément introuvable."))
-        return sqla_to_dict(item)
+        if wanted is None:
+            return sqla_to_dict(item)
+        return _projected_response(serialize_records([item], db, binaries=True, fields=wanted)[0])
     return get_endpoint
+
+
+NAME_SEARCH_LIMIT = 20
+
+
+def make_name_search_endpoint(model):
+    """
+    `GET /api/generic/{ressource}/name_search?q=&limit=&domain=` — le `name_search` d'Odoo (audit
+    SEP-5 temps 1, FRONT-1 ; architecture.md § 5.H) : les `[id, display_name]` des enregistrements
+    LISIBLES dont le nom correspond à `q`, pour les listes de choix d'une relation, sans charger
+    toute la ressource liée. Droits de lecture ordinaires (filtre de lecture de l'utilisateur) ;
+    le nom lui-même est lu comme les noms des liens d'une ligne (mode système, en lot, traduit).
+
+    - `q` : chaque mot doit figurer (sans tenir compte de la casse) dans au moins une des colonnes
+      de nom du modèle (`_rec_names_search`, à défaut `name`) — « dupont jean » trouve « DUPONT
+      Jean ». Vide : les premiers enregistrements dans l'ordre du modèle.
+    - `domain` : domaine JSON à la façon d'Odoo, en plus (le `domain` d'un champ many2one).
+    - Un modèle sans colonne de nom filtre sur son `display_name`, calculé en Python, parmi ses
+      enregistrements lisibles (petites tables de liaison) ; sans `q`, aucune différence.
+    """
+    def name_search_endpoint(
+        q: str = Query("", description="Texte cherché dans le nom."),
+        limit: int = Query(NAME_SEARCH_LIMIT, ge=1, le=MAX_LIST_LIMIT),
+        domain: Optional[str] = Query(None, description="Domaine JSON à la façon d'Odoo, ajouté à la recherche."),
+        db: Session = Depends(get_db),
+    ):
+        import json
+
+        from sqlalchemy import and_, select
+
+        from backend.app.core.access_control import _compile_domain_list, _name_search_clause, current_user
+        from backend.app.core.api.relation_names import _read_names
+
+        query = select(model.id)
+        if domain:
+            try:
+                decoded = json.loads(domain)
+            except ValueError:
+                raise HTTPException(status_code=400, detail=_("Le paramètre « domain » doit être un domaine JSON."))
+            if decoded:
+                query = query.where(_compile_domain_list(model, decoded, current_user(db)))
+        words = q.split()
+        searchable = bool(getattr(model, "_rec_names_search", None)) or "name" in model.__table__.columns
+        if words and searchable:
+            query = query.where(and_(*[_name_search_clause(model, "ilike", word) for word in words]))
+        query = model._apply_access_read_filter(db, query).order_by(*model.order_clauses())
+        if words and not searchable:
+            ids = list(db.scalars(query))
+            names = _read_names(db, {model: set(ids)}).get(model, {}) if ids else {}
+            folded = [word.casefold() for word in words]
+            ids = [i for i in ids if i in names and all(word in names[i].casefold() for word in folded)][:limit]
+        else:
+            ids = list(db.scalars(query.limit(limit)))
+            names = _read_names(db, {model: set(ids)}).get(model, {}) if ids else {}
+        return [[i, names.get(i, str(i))] for i in ids]
+    return name_search_endpoint
 
 def make_create_endpoint(model, payload_schema):
     def create_endpoint(payload: payload_schema, db: Session = Depends(get_db)):
@@ -1017,10 +1212,14 @@ for resource_name, model in MODEL_MAP.items():
         items=(List[row_schema], ...)
     )
     
+    # Champs qu'une projection (`?fields=`) peut demander : ceux du schéma de la réponse.
+    row_fields = [name for name in row_schema.model_fields if name != "relation_names"]
+    read_fields = [name for name in read_schema.model_fields if name != "relation_names"]
+
     # 1. Lister les ressources (GET /api/generic/{resource_name})
     router.add_api_route(
         path=f"/{resource_name}",
-        endpoint=make_list_endpoint(model),
+        endpoint=make_list_endpoint(model, row_fields),
         methods=["GET"],
         response_model=list_schema,
         summary=f"Lister les {resource_name}",
@@ -1038,6 +1237,20 @@ for resource_name, model in MODEL_MAP.items():
         dependencies=guard,
     )
     
+    # 1.55. Recherche par nom pour les listes de choix (GET /api/generic/{resource_name}/name_search),
+    # avant la route `/{item_id}` — sinon « name_search » serait pris pour un identifiant. Modèles
+    # réels seulement : une ressource virtuelle n'a pas de requête SQL à filtrer.
+    if not issubclass(model, TransientModel):
+        router.add_api_route(
+            path=f"/{resource_name}/name_search",
+            endpoint=make_name_search_endpoint(model),
+            methods=["GET"],
+            response_model=List[List[Union[int, str]]],
+            summary=f"Rechercher des {resource_name} par leur nom ([id, nom])",
+            tags=[resource_name],
+            dependencies=guard,
+        )
+
     # 1.6. Import et export génériques (architecture.md § 29) — avant les routes `/{item_id}`,
     # sinon « exchange_fields » serait pris pour un identifiant. Modèles réels seulement.
     if not issubclass(model, TransientModel):
@@ -1082,7 +1295,7 @@ for resource_name, model in MODEL_MAP.items():
     # 2. Obtenir une ressource spécifique (GET /api/generic/{resource_name}/{item_id})
     router.add_api_route(
         path=f"/{resource_name}/{{item_id}}",
-        endpoint=make_get_endpoint(model),
+        endpoint=make_get_endpoint(model, read_fields),
         methods=["GET"],
         response_model=read_schema,
         summary=f"Obtenir un(e) {resource_name} par ID",

@@ -3,7 +3,7 @@ from typing import Optional, Any
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, false as sa_false
 from sqlalchemy.orm import relationship, Session
-from backend.app.core.models.base import Base, related_field, exposed, constrains, mark_as_copy
+from backend.app.core.models.base import Base, batch_value, related_field, exposed, constrains, mark_as_copy
 from backend.app.core.i18n import N_
 
 class Division(Base):
@@ -60,10 +60,22 @@ class Division(Base):
     def total_forecast_student_count(self) -> int:
         return sum((link.forecast_student_count or 0) for link in self.mef_links)
 
-    @exposed
+    @exposed(batch="_compute_student_counts")
     @property
     def total_computed_student_count(self) -> int:
-        return sum((link.computed_student_count or 0) for link in self.mef_links)
+        """Élèves répartis dans la classe, tous MEF liés confondus — calculé par lot (audit BACK-2) :
+        une requête groupée pour toute une liste de classes, au lieu d'une par lien MEF."""
+        return batch_value(self, "total_computed_student_count", 0)
+
+    @classmethod
+    def _compute_student_counts(cls, db: Session, records: list, fields: set) -> dict:
+        from backend.app.modules.base_school.models.mef import MefDivision
+
+        counts = MefDivision.student_counts(db, [division.id for division in records])
+        return {"total_computed_student_count": {
+            division.id: sum(counts.get((division.id, link.mef_id), 0) for link in division.mef_links)
+            for division in records
+        }}
 
     # Limites horaires (max_hours_per_day…), tirées de ResourceConstraint : ajoutées par le module
     # timetable_base.

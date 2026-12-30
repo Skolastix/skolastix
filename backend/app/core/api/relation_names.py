@@ -41,7 +41,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Collection, Dict, Iterable, List, Optional
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
@@ -170,6 +170,34 @@ def _translated_name(record: Any) -> str:
     return translate_delivered_values(record.__tablename__, values)["display_name"]
 
 
+def _path_loader(model: type, path: str):
+    """`(selectinload(…).selectinload(…), modèle au bout du chemin)` pour un chemin de relations
+    à points (« partition.division ») ; None si un maillon n'est pas une relation de l'ORM."""
+    current, loader = model, None
+    for key in path.split("."):
+        prop = getattr(getattr(current, key, None), "property", None)
+        if prop is None or not hasattr(prop, "mapper"):
+            return None
+        attribute = getattr(current, key)
+        loader = selectinload(attribute) if loader is None else loader.selectinload(attribute)
+        current = prop.mapper.class_
+    return (loader, current) if loader is not None else None
+
+
+def relation_path_options(model: type, paths: Iterable[str]) -> list:
+    """
+    Options de chargement en lot (`selectinload`) des relations désignées par des chemins à points
+    — celles que lisent les champs calculés d'une liste (`depends`, champs liés, voir
+    `core/models/base.py::field_depends`). Un chemin qui ne désigne pas une relation est ignoré.
+    """
+    options = []
+    for path in paths:
+        found = _path_loader(model, path)
+        if found is not None:
+            options.append(found[0])
+    return options
+
+
 def display_name_loader_options(model: type, depth: int = 2) -> list:
     """
     Options de chargement des relations que lit le `display_name` de `model`
@@ -181,17 +209,10 @@ def display_name_loader_options(model: type, depth: int = 2) -> list:
         return []
     options = []
     for path in model.display_name_depends():
-        current, loader = model, None
-        for key in path.split("."):
-            prop = getattr(getattr(current, key, None), "property", None)
-            if prop is None or not hasattr(prop, "mapper"):
-                loader = None
-                break
-            attribute = getattr(current, key)
-            loader = selectinload(attribute) if loader is None else loader.selectinload(attribute)
-            current = prop.mapper.class_
-        if loader is None:
+        found = _path_loader(model, path)
+        if found is None:
             continue
+        loader, current = found
         nested = display_name_loader_options(current, depth - 1)
         options.append(loader.options(*nested) if nested else loader)
     return options
@@ -217,27 +238,31 @@ def _read_names(db: Session, wanted: Dict[type, set]) -> Dict[type, Dict[int, st
     return names
 
 
-def attach_relation_names(db: Session, records: list, rows: List[Dict[str, Any]]) -> None:
+def attach_relation_names(db: Session, records: list, rows: List[Dict[str, Any]], fields: Optional[Collection[str]] = None) -> None:
     """
     Ajoute `relation_names` à chaque ligne sérialisée (`rows[i]` est celle de `records[i]`, tous du
     même modèle), et, pour un utilisateur restreint, remplace les identifiants des many2many par
     ceux lus en mode système. Coût fixe pour la page : une requête par relation many2many (si
-    l'utilisateur est restreint) et une par modèle cible.
+    l'utilisateur est restreint) et une par modèle cible. `fields` : projection de la liste — seuls
+    les liens demandés sont nommés (None : tous).
     """
     if not records:
         return
-    fields = relation_fields(type(records[0]))
-    if not fields:
+    named_fields = tuple(field for field in relation_fields(type(records[0])) if fields is None or field.name in fields)
+    if not named_fields:
+        if fields is not None:
+            for row in rows:
+                row[RELATION_NAMES_FIELD] = {}
         return
     from backend.app.core.system_mode import is_restricted
 
-    links = [field for field in fields if field.link]
+    links = [field for field in named_fields if field.link]
     system_links = _system_link_ids(db, type(records[0]), records, links) if links and is_restricted(db) else {}
 
     wanted: Dict[type, set] = defaultdict(set)
     for record, row in zip(records, rows):
         row_links = system_links.get(getattr(record, "id", None))
-        for field in fields:
+        for field in named_fields:
             if row_links is not None and field.name in row_links:
                 row[field.name] = row_links[field.name]
             wanted[field.target].update(_ids_in(row.get(field.name)))
@@ -246,7 +271,7 @@ def attach_relation_names(db: Session, records: list, rows: List[Dict[str, Any]]
 
     for row in rows:
         named: Dict[str, Any] = {}
-        for field in fields:
+        for field in named_fields:
             value = row.get(field.name)
             known = names.get(field.target, {})
             if isinstance(value, (list, tuple)):

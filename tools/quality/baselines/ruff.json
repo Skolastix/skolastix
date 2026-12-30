@@ -171,7 +171,7 @@
    "I001": 1
   },
   "backend/app/modules/base_school/models/division.py": {
-   "F401": 10,
+   "F401": 9,
    "F821": 7,
    "I001": 1
   },
@@ -487,7 +487,7 @@
   "backend/app/modules/timetable_base/models/course.py": {
    "F401": 11,
    "F821": 17,
-   "I001": 11
+   "I001": 10
   },
   "backend/app/modules/timetable_base/models/course_classroom_requirement.py": {
    "F401": 2,
@@ -495,8 +495,7 @@
    "I001": 1
   },
   "backend/app/modules/timetable_base/models/division.py": {
-   "F821": 1,
-   "I001": 4
+   "I001": 3
   },
   "backend/app/modules/timetable_base/models/family.py": {
    "I001": 1
@@ -546,7 +545,7 @@
    "I001": 1
   },
   "backend/app/modules/timetable_base/models/student_timetable.py": {
-   "I001": 3
+   "I001": 2
   },
   "backend/app/modules/timetable_base/models/subject.py": {
    "I001": 1
@@ -556,8 +555,7 @@
    "I001": 4
   },
   "backend/app/modules/timetable_base/models/teacher.py": {
-   "F821": 1,
-   "I001": 4
+   "I001": 3
   },
   "backend/app/modules/timetable_base/models/timeslot.py": {
    "F401": 7,
@@ -1151,5 +1149,5 @@
   }
  },
  "tool": "ruff",
- "total": 1138
+ "total": 1131
 }

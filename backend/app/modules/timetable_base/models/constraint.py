@@ -57,6 +57,12 @@ SITE_CHANGES_PER_WEEK_INFO = {
     "min": 0, "max": 100,
 }
 
+# Ressources dont la fiche montre une colonne de ResourceConstraint (info["resources"], voir
+# HasResourceConstraint).
+_TEACHER_AND_DIVISION = ("Teacher", "Division")
+_TEACHER_ONLY = ("Teacher",)
+
+
 class ResourceConstraint(Base):
     __tablename__ = "resource_constraints"
     # Jamais dupliqué seul (architecture.md § 15.AM) : une ligne de contraintes par ressource.
@@ -66,31 +72,35 @@ class ResourceConstraint(Base):
     resource_type: Mapped[str] = mapped_column(String(30), nullable=False) # 'Teacher', 'Division', 'Classroom'
     resource_id: Mapped[int] = mapped_column(Integer, nullable=False, info={"label": N_("ID ressource")})
 
-    # Attributs Profs et Classes (Teacher / Division)
-    max_hours_per_day: Mapped[Optional[float]] = mapped_column(Float, nullable=True, info={"min": 0, "label": N_("Heures max par jour"), "help": N_("Nombre maximum d'heures travaillées par jour.")})
-    max_hours_per_am: Mapped[Optional[float]] = mapped_column(Float, nullable=True, info={"min": 0, "label": N_("Heures max matin"), "help": N_("Nombre maximum d'heures travaillées en matinée (avant 12h).")})
-    max_hours_per_pm: Mapped[Optional[float]] = mapped_column(Float, nullable=True, info={"min": 0, "label": N_("Heures max après-midi"), "help": N_("Nombre maximum d'heures travaillées l'après-midi (après 12h).")})
-    max_presence_days_per_week: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, info={"min": 0, "label": N_("Jours de présence max"), "help": N_("Nombre maximum de jours de présence par semaine.")})
-    max_presence_hours_per_day: Mapped[Optional[float]] = mapped_column(Float, nullable=True, info={"min": 0, "label": N_("Amplitude horaire max par jour"), "help": N_("Nombre maximum d'heures écoulées entre le premier et le dernier cours de la journée.")})
-    late_start_days_per_week: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, info={"min": 0, "label": N_("Nombre de jours avec arrivée tardive"), "help": N_("Garantit de ne pas commencer avant l'heure définie.")})
-    late_start_time: Mapped[Optional[str]] = mapped_column(String(5), nullable=True, info={"label": N_("Heure d'arrivée tardive"), "help": N_("Heure minimum pour commencer, ex: 09:00"), "placeholder": "09:00"})
-    early_end_days_per_week: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, info={"min": 0, "label": N_("Nombre de jours avec départ anticipé"), "help": N_("Garantit de terminer au plus tard à l'heure définie.")})
-    early_end_time: Mapped[Optional[str]] = mapped_column(String(5), nullable=True, info={"label": N_("Heure de départ anticipé"), "help": N_("Heure maximum pour terminer, ex: 16:30"), "placeholder": "16:30"})
-    min_free_days_per_week: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, info={"min": 0, "label": N_("Jours libres garantis"), "help": N_("Nombre minimum de jours sans aucun cours dans la semaine.")})
-    min_free_half_days_per_week: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, info={"min": 0, "label": N_("Demi-journées libres garanties"), "help": N_("Nombre minimum de demi-journées sans aucun cours dans la semaine.")})
-    max_worked_am_per_week: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, info={"min": 0, "label": N_("Matins travaillés max"), "help": N_("Nombre maximum de matinées avec au moins un cours.")})
-    max_worked_pm_per_week: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, info={"min": 0, "label": N_("Après-midis travaillés max"), "help": N_("Nombre maximum d'après-midis avec au moins un cours.")})
-    only_one_half_day_per_day: Mapped[Optional[bool]] = mapped_column(Boolean, default=False, info={"label": N_("N'avoir cours qu'une demi-journée par jour"), "help": N_("Si coché, la ressource ne travaillera jamais le matin et l'après-midi le même jour.")})
-    max_gap_hours_per_week: Mapped[Optional[int]] = mapped_column(Integer, default=2, info={"min": 0, "label": N_("Heures de trou tolérées par semaine"), "help": N_("Nombre d'heures creuses tolérées entre deux cours sur une semaine complète.")})
+    # Attributs Profs et Classes (Teacher / Division). `resources` : les ressources dont la fiche
+    # montre la colonne, par un champ lié généré (`HasResourceConstraint`, plus bas) ;
+    # `related_info` : libellé et bornes de ce champ lié, quand ils diffèrent de ceux de la colonne
+    # (sans elle, le champ lié reprend le libellé et l'aide de la colonne). Ajouter une contrainte
+    # horaire à l'enseignant ou à la classe, c'est ajouter ici une colonne marquée.
+    max_hours_per_day: Mapped[Optional[float]] = mapped_column(Float, nullable=True, info={"min": 0, "label": N_("Heures max par jour"), "help": N_("Nombre maximum d'heures travaillées par jour."), "resources": _TEACHER_AND_DIVISION, "related_info": {"label": N_("Max Heures par Jour"), "min": 0, "max": 12, "step": "0.5"}})
+    max_hours_per_am: Mapped[Optional[float]] = mapped_column(Float, nullable=True, info={"min": 0, "label": N_("Heures max matin"), "help": N_("Nombre maximum d'heures travaillées en matinée (avant 12h)."), "resources": _TEACHER_AND_DIVISION, "related_info": {"label": N_("Max Heures par Matinée"), "min": 0, "max": 8, "step": "0.5"}})
+    max_hours_per_pm: Mapped[Optional[float]] = mapped_column(Float, nullable=True, info={"min": 0, "label": N_("Heures max après-midi"), "help": N_("Nombre maximum d'heures travaillées l'après-midi (après 12h)."), "resources": _TEACHER_AND_DIVISION, "related_info": {"label": N_("Max Heures par Après-midi"), "min": 0, "max": 8, "step": "0.5"}})
+    max_presence_days_per_week: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, info={"min": 0, "label": N_("Jours de présence max"), "help": N_("Nombre maximum de jours de présence par semaine."), "resources": _TEACHER_ONLY, "related_info": {"label": N_("Max Jours Présence par Semaine"), "min": 0, "max": 6}})
+    max_presence_hours_per_day: Mapped[Optional[float]] = mapped_column(Float, nullable=True, info={"min": 0, "label": N_("Amplitude horaire max par jour"), "help": N_("Nombre maximum d'heures écoulées entre le premier et le dernier cours de la journée."), "resources": _TEACHER_ONLY, "related_info": {"label": N_("Max Heures Présence par Jour"), "min": 0, "max": 12, "step": "0.5"}})
+    late_start_days_per_week: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, info={"min": 0, "label": N_("Nombre de jours avec arrivée tardive"), "help": N_("Garantit de ne pas commencer avant l'heure définie."), "resources": _TEACHER_AND_DIVISION, "related_info": {"label": N_("Jours de démarrage tardif par Semaine"), "min": 0, "max": 6}})
+    late_start_time: Mapped[Optional[str]] = mapped_column(String(5), nullable=True, info={"label": N_("Heure d'arrivée tardive"), "help": N_("Heure minimum pour commencer, ex: 09:00"), "placeholder": "09:00", "resources": _TEACHER_AND_DIVISION, "related_info": {"label": N_("Heure de démarrage au plus tôt"), "type": "time", "placeholder": N_("ex: 08h30")}})
+    early_end_days_per_week: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, info={"min": 0, "label": N_("Nombre de jours avec départ anticipé"), "help": N_("Garantit de terminer au plus tard à l'heure définie."), "resources": _TEACHER_AND_DIVISION, "related_info": {"label": N_("Jours de fin précoce par Semaine"), "min": 0, "max": 6}})
+    early_end_time: Mapped[Optional[str]] = mapped_column(String(5), nullable=True, info={"label": N_("Heure de départ anticipé"), "help": N_("Heure maximum pour terminer, ex: 16:30"), "placeholder": "16:30", "resources": _TEACHER_AND_DIVISION, "related_info": {"label": N_("Heure de fin au plus tard"), "type": "time", "placeholder": N_("ex: 16h30")}})
+    min_free_days_per_week: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, info={"min": 0, "label": N_("Jours libres garantis"), "help": N_("Nombre minimum de jours sans aucun cours dans la semaine."), "resources": _TEACHER_ONLY, "related_info": {"label": N_("Jours libres minimum par Semaine"), "min": 0, "max": 6}})
+    min_free_half_days_per_week: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, info={"min": 0, "label": N_("Demi-journées libres garanties"), "help": N_("Nombre minimum de demi-journées sans aucun cours dans la semaine."), "resources": _TEACHER_ONLY, "related_info": {"label": N_("Demi-jours libres minimum par Semaine"), "min": 0, "max": 12}})
+    max_worked_am_per_week: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, info={"min": 0, "label": N_("Matins travaillés max"), "help": N_("Nombre maximum de matinées avec au moins un cours."), "resources": _TEACHER_AND_DIVISION, "related_info": {"label": N_("Max Matinées travaillées par Semaine"), "min": 0, "max": 6}})
+    max_worked_pm_per_week: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, info={"min": 0, "label": N_("Après-midis travaillés max"), "help": N_("Nombre maximum d'après-midis avec au moins un cours."), "resources": _TEACHER_AND_DIVISION, "related_info": {"label": N_("Max Après-midis travaillées par Semaine"), "min": 0, "max": 6}})
+    only_one_half_day_per_day: Mapped[Optional[bool]] = mapped_column(Boolean, default=False, info={"label": N_("N'avoir cours qu'une demi-journée par jour"), "help": N_("Si coché, la ressource ne travaillera jamais le matin et l'après-midi le même jour."), "resources": _TEACHER_AND_DIVISION, "related_info": {"label": N_("Ne travailler qu'une demi-journée par jour")}})
+    max_gap_hours_per_week: Mapped[Optional[int]] = mapped_column(Integer, default=2, info={"min": 0, "label": N_("Heures de trou tolérées par semaine"), "help": N_("Nombre d'heures creuses tolérées entre deux cours sur une semaine complète."), "resources": _TEACHER_AND_DIVISION, "related_info": {"label": N_("Max heures creuses (trous) par Semaine"), "min": 0, "max": 20}})
 
     # Demi-pension (spec.md BR-006) : dispense la ressource de la règle « un service libre » (un
     # enseignant qui ne travaille que le matin, une classe d'externes). Sans service, sans effet.
-    half_board_exempt: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info=dict(HALF_BOARD_EXEMPT_INFO))
+    half_board_exempt: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={**HALF_BOARD_EXEMPT_INFO, "resources": _TEACHER_AND_DIVISION})
 
     # Sites distants (spec.md BR-007, règle 2) : nombre maximal de changements de site, propre à
     # chaque enseignant et à chaque classe (pas de valeur par défaut globale). Vide : pas de limite.
-    max_site_changes_per_day: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, info=dict(SITE_CHANGES_PER_DAY_INFO))
-    max_site_changes_per_week: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, info=dict(SITE_CHANGES_PER_WEEK_INFO))
+    max_site_changes_per_day: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, info={**SITE_CHANGES_PER_DAY_INFO, "resources": _TEACHER_AND_DIVISION})
+    max_site_changes_per_week: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, info={**SITE_CHANGES_PER_WEEK_INFO, "resources": _TEACHER_AND_DIVISION})
 
     @property
     def display_name(self) -> str:
@@ -99,6 +109,147 @@ class ResourceConstraint(Base):
         from backend.app.modules.timetable_base.models.resource_names import resource_display_name
         resource = resource_display_name(self, self.resource_type, self.resource_id)
         return _("Contraintes de {resource}", resource=resource) if resource else str(self.id or "")
+
+
+# --- Lignes de contraintes d'une ressource (audit d'architecture GEN-6 point 3, BACK-2) -----------
+
+#: Nom de la relation vers la ligne de contraintes, sur chaque ressource qui en a une.
+CONSTRAINT_RELATION = "constraint_record"
+
+
+def resource_constraint_columns(resource_type: str) -> list:
+    """Colonnes de ResourceConstraint montrées par la fiche de `resource_type` (info["resources"]),
+    dans l'ordre de la table."""
+    return [column for column in ResourceConstraint.__table__.columns if resource_type in (column.info or {}).get("resources", ())]
+
+
+def _related_info(column) -> dict:
+    """Libellé, aide et bornes du champ lié qui montre `column` sur la fiche de la ressource."""
+    info = column.info or {}
+    if "related_info" in info:
+        return dict(info["related_info"])
+    return {key: value for key, value in info.items() if key not in ("resources", "related_info")}
+
+
+def _column_default(column):
+    default = getattr(column.default, "arg", None)
+    return None if callable(default) else default
+
+
+def _constraint_members(target: type, resource_type: str) -> dict:
+    """
+    Membres qu'une ressource reçoit de `HasResourceConstraint` : la relation vers sa ligne de
+    contraintes, un champ lié par colonne marquée pour son type, et la création de la ligne.
+    """
+    from sqlalchemy import and_
+    from sqlalchemy.orm import foreign
+    from sqlalchemy.orm.attributes import set_committed_value
+
+    from backend.app.core.models.base import related_field
+
+    def join():
+        return and_(foreign(ResourceConstraint.resource_id) == target.id, ResourceConstraint.resource_type == resource_type)
+
+    members: dict = {
+        # Une relation de l'ORM, et non plus une propriété qui interroge la base à chaque lecture :
+        # SQLAlchemy la garde en mémoire, et une liste la charge en lot pour toute la page
+        # (`selectinload`, generic.py::serialization_loader_options). Lecture seule
+        # (`viewonly`) : la ligne se crée par `_ensure_constraint_record`, elle est supprimée avec
+        # la ressource (`_delete_constraint_rows`).
+        CONSTRAINT_RELATION: relationship(
+            ResourceConstraint, primaryjoin=join, viewonly=True, uselist=False,
+            info={"after": None, "copy": False},
+        ),
+    }
+    previous = None
+    for column in resource_constraint_columns(resource_type):
+        place = {"before": "display_name"} if previous is None else {"after": previous}
+        members[column.name] = related_field(
+            CONSTRAINT_RELATION, column.name, default=_column_default(column), info={**place, **_related_info(column)},
+        )
+        previous = column.name
+
+    def _ensure_constraint_record(self):
+        """
+        Ligne de contraintes de la ressource, créée si elle n'existe pas encore — appelée par le
+        CRUDMixin (`ensure_related_record`) avant d'écrire un champ lié, et par le formulaire pour
+        afficher l'onglet des contraintes.
+        """
+        from sqlalchemy.orm import object_session
+
+        session = object_session(self)
+        if session is None:
+            return None
+        constraint = getattr(self, CONSTRAINT_RELATION)
+        if constraint is None:
+            constraint = ResourceConstraint(resource_type=resource_type, resource_id=self.id)
+            constraint._via_crud_mixin_create = True
+            session.add(constraint)
+            # La relation est en lecture seule : la nouvelle ligne y est posée à la main, pour que
+            # les champs liés lus ou écrits ensuite la trouvent.
+            set_committed_value(self, CONSTRAINT_RELATION, constraint)
+        return constraint
+
+    members["_ensure_constraint_record"] = _ensure_constraint_record
+    return members
+
+
+def _delete_constraint_rows(resource_type: str):
+    """
+    Après la suppression d'une ressource, sa ligne de contraintes (sans clé étrangère : reliée par
+    type et identifiant) part avec elle, dans la même transaction. Sans cela, elle restait
+    orpheline, et sous SQLite, qui réattribue l'identifiant le plus haut une fois libéré, la
+    ressource créée ensuite en héritait (vérifié par un test). Écouteur de l'ORM : toute
+    suppression d'un enregistrement passe par lui, quel que soit le chemin (route générique,
+    suppression groupée, cascade d'un établissement).
+    """
+    from sqlalchemy import delete
+
+    def after_delete(_mapper, connection, record):
+        connection.execute(delete(ResourceConstraint.__table__).where(
+            ResourceConstraint.__table__.c.resource_type == resource_type,
+            ResourceConstraint.__table__.c.resource_id == record.id,
+        ))
+    return after_delete
+
+
+class HasResourceConstraint:
+    """
+    Ressource qui a une ligne de contraintes horaires (`ResourceConstraint`) : l'enseignant, la
+    classe. Le mixin porte une seule fois ce que `Teacher` et `Division` recopiaient chacun
+    (audit d'architecture GEN-6 point 3) :
+
+    - la **relation** `constraint_record`, filtrée sur `resource_type`, chargée en lot par les
+      listes (elle remplace une propriété qui refaisait sa requête à chaque lecture : 18 requêtes
+      par enseignant d'une liste, audit BACK-2) ;
+    - les **champs liés**, générés à partir des colonnes de `ResourceConstraint` marquées pour ce
+      type (`info={"resources": ("Teacher", "Division")}`), dans l'ordre de la table : ajouter une
+      contrainte horaire, c'est ajouter une colonne marquée ;
+    - la **création** de la ligne (`_ensure_constraint_record`) et sa **suppression** avec la
+      ressource.
+
+    S'utilise sur l'extension d'un modèle (ou sur un modèle) qui déclare `_resource_type` :
+
+        class TeacherTimetable(HasResourceConstraint, ModelExtension):
+            __extends__ = Teacher
+            _resource_type = "Teacher"
+
+    Les membres sont posés sur la classe elle-même à sa déclaration (une extension n'apporte au
+    modèle que ce qu'elle définit, voir core/modules/extension.py).
+    """
+
+    _resource_type: str
+
+    def __init_subclass__(cls, **kwargs):
+        resource_type = cls.__dict__.get("_resource_type")
+        if resource_type:
+            target = cls.__dict__.get("__extends__", cls)
+            for name, value in _constraint_members(target, resource_type).items():
+                setattr(cls, name, value)
+            from sqlalchemy import event
+
+            event.listen(target, "after_delete", _delete_constraint_rows(resource_type))
+        super().__init_subclass__(**kwargs)
 
 
 from sqlalchemy import Table

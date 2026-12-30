@@ -462,6 +462,120 @@ Quand une cascade fait plusieurs écritures successives (ex: supprimer puis recr
 
 **Implémentation de référence** : `_sync_aligned_repartitions` / `_recompute_service_weekly_durations` (`backend/app/modules/base_school/models/service.py`) combinent les trois techniques ci-dessus — garde par identifiant (`db._weekly_duration_sync_service_id`) pour la réentrance directe, garde booléenne (`db._syncing_alignment_repartitions`) pour suspendre un recalcul dérivé pendant toute une cascade multi-écritures, puis appel explicite unique de ce recalcul une fois la cascade terminée.
 
+### H. Projection `fields=`, champs calculés par lot, recherche par nom (2026-12-30)
+
+Audit d'architecture du 2026-12-29, [SEP-5](audit_architecture.md#sep-5) temps 1,
+[BACK-2](audit_architecture.md#back-2), [FRONT-1](audit_architecture.md#front-1) (côté serveur) et
+[GEN-6](audit_architecture.md#gen-6) point 3. Le but : rendre chaque lecture bon marché, quelle que
+soit la taille de la page — c'est le préalable du mode serveur unique des listes (SEP-5 temps 2).
+
+**1. Projection, comme le `read(fields)` d'Odoo.** `GET /api/generic/{ressource}?fields=a,b,c` et
+`GET /api/generic/{ressource}/{id}?fields=a,b,c` :
+- ne sérialisent **que** les champs demandés, et un champ calculé non demandé **n'est pas évalué** ;
+  les collections (`*_ids`) non demandées ne sont même pas chargées ;
+- renvoient toujours `id`, et `relation_names` limité aux liens demandés (`{}` sans lien demandé,
+  § 18.D) ;
+- refusent un nom inconnu (400, jamais ignoré en silence) : les noms valides sont ceux du schéma de
+  la réponse (la ligne de liste n'a pas de colonne binaire, la fiche oui) ;
+- sans `fields`, la réponse est **inchangée**, à l'octet (vérifié sur la base de démo pour les
+  listes des cours, professeurs, classes, élèves, liens MEF–classe et salles demandées).
+
+Une lecture projetée n'est pas validée par le schéma complet de la ressource, qui exigerait ses
+champs obligatoires et remettrait à `null` tous les autres : elle est encodée telle quelle
+(`_projected_response`), après validation des noms. `requested_fields`, `serialization_loader_options`
+et `serialize_records(…, fields=…)` (`core/api/generic.py`) portent le mécanisme ; `fields` et les
+filtres (`?ids=`, égalités, `order`) se combinent.
+
+**2. Projections nommées.** Un modèle déclare `_projections = {"nom": (champs…)}`, demandé par
+`?projection=nom` (400 si inconnu, ou combiné à `fields`). `Course._projections["grid"]` est la
+projection légère de la grille : placement, durée, semaines et périodes, ressources, statut, nom —
+ni les élèves, ni les contraintes entre cours, ni les durées pondérées ni les champs STS. Sur la
+base de démo, les 827 cours passent de 3,6 Mo à 680 ko et de 74 à 48 requêtes. **Un champ dont la
+grille a besoin s'ajoute à cette liste.** Le front ne s'en sert pas encore (étape suivante).
+
+**3. La règle : une propriété exposée ne fait pas de requête.** Elle lit des relations, que
+SQLAlchemy garde en mémoire et que la liste charge en lot, ou elle passe par une méthode « par lot ».
+Pas de cache maison (décision du 2026-12-29, BACK-2 : la mémoïsation par requête est écartée) :
+SQLAlchemy garde déjà chaque enregistrement une fois par clé et chaque relation chargée. Deux
+déclarations de `@exposed` (`core/models/base.py`) :
+
+- **`depends=("courses.children", "courses.periods")`** — les chemins des relations que lit la
+  propriété, comme le `@api.depends` d'Odoo. La liste les ajoute à sa requête (`selectinload`, une
+  requête par relation pour toute la page) ; un champ lié (`related_field`) dépend de sa relation
+  sans rien déclarer, `display_name` de `display_name_depends`. Un chemin qui ne désigne pas une
+  relation est ignoré. Exemples : heures enseignées d'un professeur (`courses.children`,
+  `courses.periods`, `courses.period_type.periods`, `courses.weighting_coefficient_ref`), salles à
+  attribuer d'un cours, ville du responsable d'un élève (`parent_links.parent`).
+- **`batch="_compute_x"`** — un champ calculé **par lot** : une méthode de **classe**
+  `(cls, db, records, fields)` qui reçoit **toutes** les lignes de la page et renvoie
+  `{champ: {id: valeur}}`. Une même méthode peut servir plusieurs champs, calculés à partir du même
+  résultat (`fields` dit lesquels sont demandés). `serialize_records` l'appelle **une fois par
+  page**, avant les lignes (`compute_batch`) ; la propriété, pour un enregistrement isolé (fiche,
+  appel interne), appelle la même méthode pour ce seul enregistrement (`batch_value(self, champ,
+  défaut)`) : **une seule implémentation** du calcul. Une `AccessDeniedError` levée pendant le calcul
+  d'une page fait retomber chaque ligne sur sa propriété, qui rend une valeur vide pour la seule
+  ligne concernée (§ 18.M). Champs par lot : `Course.student_ids` et `Course.student_previews`
+  (`_compute_rosters`, sur `student_timetable.effective_rosters` : élèves de la structure de tous
+  les cours en une requête, lignes d'aménagement de ces élèves en une, élèves détachés en une),
+  `Course.course_constraint_ids`, `Division.total_computed_student_count` et
+  `MefDivision.computed_student_count` (une requête groupée par classe et MEF).
+
+**4. Recherche par nom.** `GET /api/generic/{ressource}/name_search?q=&limit=&domain=` renvoie les
+`[id, display_name]` des enregistrements **lisibles** dont le nom correspond — le `name_search`
+d'Odoo, pour les listes de choix d'une relation, sans télécharger toute la ressource liée (FRONT-1 ;
+le front s'en servira à l'étape suivante). Chaque mot de `q` doit figurer (casse ignorée) dans au
+moins une des colonnes de nom (`_rec_names_search`, à défaut `name` ; « dupont jean » trouve
+« DUPONT Jean »). `domain` : un domaine JSON en plus (le `domain` d'un champ many2one), compilé par
+`access_control` comme les droits. `limit` : 20 par défaut, 1 000 au plus. Ordre : celui du modèle.
+Les droits sont ceux d'une lecture ordinaire (filtre de lecture de l'utilisateur ; sans droit de
+lecture, une liste vide, comme la route de liste) ; le nom se lit comme les noms des liens d'une
+ligne (§ 18.D : en lot, traduit). Un modèle sans colonne de nom filtre sur son `display_name`,
+calculé en Python, parmi ses enregistrements lisibles — réservé de fait aux petites tables de
+liaison. Route déclarée avant `/{id}` ; absente d'une ressource virtuelle (`TransientModel`).
+
+**5. Ligne de contraintes d'une ressource : `HasResourceConstraint`**
+(`timetable_base/models/constraint.py`, GEN-6 point 3). L'enseignant et la classe recopiaient 18 et
+14 champs liés vers `ResourceConstraint`, et une propriété `constraint_record` qui refaisait sa
+requête à chaque lecture (18 requêtes par professeur d'une liste). Le mixin porte une seule fois :
+- la **relation** `constraint_record` (`viewonly`, `uselist=False`, jointure sur `resource_type` et
+  `resource_id`, sans clé étrangère), chargée en lot par les listes ;
+- les **champs liés**, générés à partir des colonnes de `ResourceConstraint` marquées
+  `info={"resources": ("Teacher", "Division")}`, dans l'ordre de la table, avec leur libellé propre
+  (`info["related_info"]`, à défaut celui de la colonne) — ajouter une contrainte horaire, c'est
+  ajouter une colonne marquée ; ces deux clés ne sont pas publiées dans le schéma ;
+- la **création** de la ligne (`_ensure_constraint_record`, appelée avant d'écrire un champ lié) ;
+- sa **suppression** avec la ressource (écouteur `after_delete` de l'ORM, même transaction, quel que
+  soit le chemin). Risque vérifié : la ligne restait orpheline, et SQLite réattribue l'identifiant
+  le plus haut une fois libéré — l'enseignant créé ensuite en héritait. La migration
+  `timetable_base` 1.12.0 (`post_delete_orphan_resource_constraints`) retire les orphelines déjà
+  présentes et les doublons (la plus ancienne ligne est gardée) ; une orpheline dont l'identifiant a
+  déjà été réattribué n'est plus reconnaissable.
+
+S'utilise sur l'extension d'un modèle : `class TeacherTimetable(HasResourceConstraint,
+ModelExtension)` avec `_resource_type = "Teacher"`. Une extension n'apporte au modèle que ce
+qu'elle définit elle-même (`core/modules/extension.py`) : le mixin pose donc ses membres sur la
+classe de l'extension à sa déclaration (`__init_subclass__`). Schéma publié inchangé (vérifié :
+schémas de lecture, création et modification des professeurs, classes et contraintes identiques).
+`CRUDMixin._required_relation_keys` ne retient plus que les vrais many2one (une relation un-à-un
+« inverse » a la clé primaire pour colonne locale).
+
+**Mesures** (copie de la base de démo, administrateur de test, à chaud ; réponses identiques à
+l'octet avant et après) :
+
+| Liste | Avant | Après |
+|---|---|---|
+| `courses`, page 1 (500 lignes) | 3 854 requêtes, 1,27 s | 58, 0,19 s |
+| `courses`, page 2 (327 lignes ; audit : 2 368, 15 s) | 2 374, 1,01 s | 57, 0,15 s |
+| `teachers` (89 ; audit : 3 292) | 3 291, 0,55 s | 40, 0,07 s |
+| `divisions` (33) | 544, 0,15 s | 43, 0,09 s |
+| `students`, page 1 (500) | 682, 0,22 s | 183, 0,14 s |
+| `students`, page 2 (457) | 489, 0,19 s | 35, 0,12 s |
+| `mef_divisions` (41) | 109 | 23 |
+
+Reste sur la page 1 des élèves le calcul des cours sans accompagnant (`unaccompanied_courses`,
+heures accompagnées), une quarantaine de requêtes par élève accompagné (deux dans la base de
+démo) : la projection l'évite dans une liste qui ne l'affiche pas. Budgets : § 9.L.
+
 ---
 
 ## 6. Bibliothèques Frontend Tierces Adoptées
@@ -1225,6 +1339,14 @@ test, `test_simple_read_fixed_overhead_with_real_authentication` (§ N, « Surco
 (mesuré 50 + 0), problème `60 + 0,5` (57 + 0) — plus aucune pente, le coût fixe monte d'une requête
 par relation chargée en lot ; les listes perdent 4 requêtes fixes chacune (surcoût fixe). `teachers`
 (51 par unité) et `courses` (42) gardent leur pente : champs calculés ligne par ligne, BACK-2.
+
+**Bornes resserrées le 2026-12-30** (BACK-2, GEN-6 point 3, § 5.H) : **plus aucune liste n'a de
+pente**, toutes bornées à 0,5 par unité. Mesures (fixe + par unité) : `teachers` 28 + 51 → 31 + 0,
+`courses` 45 + 42 → 50 + 0, `divisions` 25 + 15 → 26 + 0, `course_classroom_requirements` 18 + 2 →
+19 + 0 ; le fixe monte d'une requête par relation chargée en lot. Nouvelle route mesurée : la
+projection de la grille (`courses?projection=grid`), 34 + 0. Score 48 + 0 et problème 55 + 0
+(bornes 51 et 58). Contre-épreuve : sans le calcul par lot (chaque ligne calcule ses champs), la
+liste `courses` échoue (« N+1 ? … par unité 50 ; budget 0,5 »), comme `divisions` (1 par unité).
 
 ### M. Analyseurs statiques : un cliquet, seules les nouvelles erreurs bloquent (2026-12-29)
 
@@ -5192,6 +5314,15 @@ classe) : elles sont chargées en lot avec les cibles, d'après les relations qu
 boucle qui sérialise plusieurs enregistrements doit appeler `serialize_records`, jamais
 `sqla_to_dict` ligne par ligne.
 
+**Projection** (`?fields=`, § 5.H) : seuls les liens demandés sont nommés ; une lecture projetée
+sans lien porte `relation_names: {}`.
+
+**Recherche par nom** (`GET /{ressource}/name_search`, § 5.H, 2026-12-30) : le pendant, pour une
+liste de choix, de ce qui précède. Elle ne nomme que des enregistrements **que l'utilisateur a le
+droit de lire** (filtre de lecture ordinaire, domaine du champ en plus) ; le nom lui-même se lit par
+le même chemin (`_read_names` : mode système pour le seul nom, en lot, traduit). Aucun nom d'un
+enregistrement illisible ne sort par ce chemin : sans droit de lecture, la réponse est vide.
+
 **Côté front** (`utils/relationNames.ts`) : `relationNamesOf(ligne, champ)` donne les noms par
 identifiant. Ils servent :
 - aux widgets de relation (`widgets/registry.ts` les passe dans `relation.labels`, lus par
@@ -5739,10 +5870,10 @@ valeurs qui changent sont écrites, et le droit d'écriture sur la cible est con
 
 **Type d'un champ lié : celui de la colonne qu'il recopie, comme un `related` d'Odoo.**
 `related_field.target_model(owner)` résout à froid, sans requête, le modèle désigné par la relation :
-une vraie relation SQLAlchemy est lue dans le mapper ; une propriété Python (lien sans clé étrangère,
-ex. `Teacher.constraint_record`, qui cherche la `ResourceConstraint` par type et identifiant de
-ressource) est lue dans l'annotation de son type de retour — `-> Optional["ResourceConstraint"]`,
-une chaîne résolue parmi les modèles mappés. Sans annotation, la cible reste inconnue : on n'exécute
+une vraie relation SQLAlchemy est lue dans le mapper ; une propriété Python est lue dans
+l'annotation de son type de retour — `-> Optional["Cible"]`, une chaîne résolue parmi les modèles
+mappés (`Teacher.constraint_record`, lien sans clé étrangère vers `ResourceConstraint`, était une
+telle propriété ; c'est devenu une relation filtrée, § 5.H). Sans annotation, la cible reste inconnue : on n'exécute
 jamais la propriété pour la deviner. `target_column(owner)` en déduit la colonne recopiée, en
 remontant une chaîne de champs liés (`School.academie_id` → `RefCity.academie_id` →
 `RefDepartement.academie_id`) ;
@@ -5772,9 +5903,12 @@ modèle (listes `_ids`). La liste générique les demande donc dans sa propre re
 lieu d'une par ligne. Les règles de lecture s'y appliquent par la branche « chargement d'une
 relation » de `_apply_read_rules`. Mesure sur la page de 500 élèves de la base de démonstration :
 3 671 → 677 requêtes, 1,2 s → 0,3 s, réponse identique à l'octet. Les champs calculés qui suivent
-des relations (`criterion_city_id`, `unaccompanied_courses`) coûtent encore une requête par ligne :
-choix assumé, un mécanisme de dépendances déclarées (façon `@api.depends`) a été écarté comme trop
-complexe pour le gain. Garde-fou : `test_list_prefetch.py` (coût indépendant du nombre de lignes).
+des relations coûtaient encore une requête par ligne ; depuis le 2026-12-30 (audit BACK-2, § 5.H),
+un champ calculé déclare les relations qu'il lit (`@exposed(depends=…)`, chargées en lot avec la
+page) ou se calcule pour toute la page (`@exposed(batch=…)`), et la liste ne charge que ce que
+demande sa projection (`?fields=`). Page de 500 élèves : 682 → 183 requêtes (restent les élèves
+accompagnés, `unaccompanied_courses`). Garde-fous : `test_list_prefetch.py` (coût indépendant du
+nombre de lignes), `test_query_budgets.py` (§ 9.L).
 
 **Taille de page plafonnée** (audit d'architecture du 2026-12-29, BACK-4) : `limit` vaut au plus
 1 000 (`generic.py::MAX_LIST_LIMIT`, `Query(le=…)` : 422 au-delà). Sans borne, un seul
@@ -5785,11 +5919,11 @@ demande 1 000 par défaut et les autres appels moins.
 **Préchargement pour un utilisateur restreint** (`system_mode.prefetch_for_serialization`, audit
 BACK-5) : avant de sérialiser une page, les cibles des champs liés sont chargées en mode système,
 une requête par relation. Seules les vraies relations de l'ORM se préchargent
-(`sa_inspect(cls).relationships`) : un champ lié peut passer par une propriété Python
-(`constraint_record` de `Teacher` et `Division`), que `selectinload` refusait (`ArgumentError`) —
-d'où une erreur 500 des listes Professeurs et Classes pour les groupes « Consultation » et
-« Gestionnaire », les seuls dont une lecture est filtrée. Une telle propriété est lue ligne par
-ligne à la sérialisation. Garde-fou : `test_restricted_lists.py` ouvre **chaque** route de liste
+(`sa_inspect(cls).relationships`) : un champ lié peut passer par une propriété Python, que
+`selectinload` refusait (`ArgumentError`) — d'où une erreur 500 des listes Professeurs et Classes
+pour les groupes « Consultation » et « Gestionnaire », les seuls dont une lecture est filtrée (c'était
+`constraint_record` de `Teacher` et `Division`, devenu une relation, § 5.H : elle se précharge
+désormais). Une telle propriété est lue ligne par ligne à la sérialisation. Garde-fou : `test_restricted_lists.py` ouvre **chaque** route de liste
 de `MODEL_MAP` pour un membre de chacun des deux groupes (contre-épreuve faite : sans le correctif,
 `teachers` et `divisions` répondent 500).
 
