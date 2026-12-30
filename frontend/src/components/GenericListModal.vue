@@ -159,8 +159,18 @@ const fields = computed(() => {
   if (!schema?.properties) return [];
   const requiredFields = schema.required || [];
   const result: any[] = [];
+  // Le schéma de création ne porte pas les champs calculés (heures d'un enseignant…) : une colonne
+  // déclarée sur l'un d'eux (`listConfig.columns`, ex. les loupes du TRMD) le prend dans le schéma
+  // de lecture, en lecture seule. Seulement les colonnes déclarées : une fenêtre sans colonnes
+  // garde les champs du schéma de création.
+  const declared = Object.keys(props.listConfig?.columns || {});
+  const readProperties: Record<string, any> = declared.length ? resourceSchema.listProperties(props.resourceKey) : {};
+  const properties: Record<string, any> = { ...schema.properties };
+  for (const key of declared) {
+    if (!(key in properties) && key in readProperties) properties[key] = { ...readProperties[key], readOnly: true };
+  }
 
-  for (const [key, prop] of Object.entries(schema.properties)) {
+  for (const [key, prop] of Object.entries(properties)) {
     // info={"hidden": True} (backend) : donnée de support pour une expression readOnlyExpr d'un
     // AUTRE champ (voir CourseClassroomRequirement.classroom_is_group) — jamais sa propre colonne,
     // marqueur générique plutôt qu'un nom de champ en dur ici.

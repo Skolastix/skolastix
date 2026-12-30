@@ -336,12 +336,17 @@ export interface components {
         /**
          * RowAction
          * @description Bouton sur chaque ligne d'une liste (`listConfig.rowActions`) : appelle la méthode `method`
-         *     du modèle ; `domain` : la ligne doit le satisfaire ; `confirm` : question posée avant l'appel.
+         *     du modèle, **ou** ouvre l'enregistrement de la ligne (`open` : `new` en fenêtre, `current` sur
+         *     l'écran de la ressource, comme `open_form_view` et le `target` des actions d'Odoo ; architecture.md
+         *     § « Actions par ligne des listes ») ; `domain` : la ligne doit le satisfaire ; `confirm` :
+         *     question posée avant l'appel.
          */
         RowAction: {
             id: string;
             label: string;
-            method: string;
+            method?: string;
+            /** @enum {string} */
+            open?: "new" | "current";
             icon?: string;
             domain?: components["schemas"]["Domain"];
             confirm?: string;

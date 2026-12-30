@@ -127,3 +127,19 @@ def test_malformed_container_is_refused(container, message):
     with pytest.raises(UiSchemaError) as error:
         assemble([("mon_module", _nested_screen(container))])
     assert message in str(error.value)
+
+
+@pytest.mark.parametrize("action, ok", [
+    ({"id": "open", "label": "Ouvrir la fiche", "open": "current"}, True),
+    ({"id": "assign", "label": "Affecter", "method": "rpc_assign"}, True),
+    ({"id": "both", "label": "?", "method": "rpc_assign", "open": "new"}, False),
+    ({"id": "none", "label": "?"}, False),
+])
+def test_row_action_calls_a_method_or_opens_the_row(action, ok):
+    """Actions par ligne : `method` ou `open` (lot 6 de proposition_pre_rentree.md), jamais les deux."""
+    tree = _screen({"component": "GenericList", "listConfig": {"rowActions": [action]}})
+    if ok:
+        assemble([("mon_module", tree)])
+    else:
+        with pytest.raises(UiSchemaError, match="« method », soit « open »"):
+            assemble([("mon_module", tree)])

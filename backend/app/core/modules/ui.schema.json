@@ -890,7 +890,7 @@
     },
     "RowAction": {
       "additionalProperties": false,
-      "description": "Bouton sur chaque ligne d'une liste (`listConfig.rowActions`) : appelle la méthode `method`\ndu modèle ; `domain` : la ligne doit le satisfaire ; `confirm` : question posée avant l'appel.",
+      "description": "Bouton sur chaque ligne d'une liste (`listConfig.rowActions`) : appelle la méthode `method`\ndu modèle, **ou** ouvre l'enregistrement de la ligne (`open` : `new` en fenêtre, `current` sur\nl'écran de la ressource, comme `open_form_view` et le `target` des actions d'Odoo ; architecture.md\n§ « Actions par ligne des listes ») ; `domain` : la ligne doit le satisfaire ; `confirm` :\nquestion posée avant l'appel.",
       "properties": {
         "id": {
           "type": "string"
@@ -899,6 +899,13 @@
           "type": "string"
         },
         "method": {
+          "type": "string"
+        },
+        "open": {
+          "enum": [
+            "new",
+            "current"
+          ],
           "type": "string"
         },
         "icon": {
@@ -913,8 +920,7 @@
       },
       "required": [
         "id",
-        "label",
-        "method"
+        "label"
       ],
       "title": "RowAction",
       "type": "object"

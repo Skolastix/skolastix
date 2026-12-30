@@ -113,6 +113,24 @@ le même évaluateur que les filtres). Au clic (`list/useListActions.ts::onRowAc
 Premier usage : « Affecter » sur la liste des cours sans accompagnant (§ 33.G). Tests :
 `GenericList.rowActions.test.ts`.
 
+**Ouvrir l'enregistrement de la ligne (`open`, 2026-12-30, lot 6 de `proposition_pre_rentree.md`)** :
+une action porte soit `method`, soit `open` (`new` : la fiche en fenêtre, `AppHost.openRecordForm` ;
+`current` : l'écran de la ressource, sur cette ligne, `screenForResource` + `navigate`, en fenêtre à
+défaut d'écran) — jamais les deux ni aucun (contrôlé par le schéma). Équivalent déclaratif de
+`open_form_view` et du `target` des actions d'Odoo, sans code serveur ; même chemin que l'ouverture
+d'une fiche depuis un champ de relation (`useRelationAutocomplete.ts::openRecord`). Les actions par
+ligne d'une fenêtre de liste (`GenericListModal`, loupes d'un `relation_browser`) se déclarent avec
+ses colonnes, dans les `widgetParams` du champ (`rowActions`, transmises par
+`utils/relationColumns.ts::listConfigFromColumns`). Premier usage : « Ouvrir la fiche » des trois
+loupes du TRMD (`TrmdLine._field_info`), sur l'écran de la ressource (le retour recharge le TRMD).
+Dans une liste `list_preview`, sans enregistrements, `open` n'a pas de sens et reste sans effet.
+
+**Colonnes calculées d'une fenêtre de liste** (même date) : `GenericListModal` construit ses champs
+à partir du schéma de **création** de la ressource, qui ne porte pas les champs calculés ; une
+colonne déclarée (`listConfig.columns`) sur un champ calculé le prend dans le schéma de **lecture**,
+en lecture seule (heures d'un enseignant dans les loupes du TRMD). Une fenêtre sans colonnes
+déclarées n'en reçoit pas davantage. Test : `GenericListModal.columns.test.ts`.
+
 ### F. Confirmation à l'enregistrement (mécanisme générique)
 
 Un modèle peut déclarer `save_confirmations(self, db, vals) -> dict | None` : les effets d'une

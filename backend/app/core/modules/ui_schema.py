@@ -103,14 +103,24 @@ class ColumnConfig(UiModel):
 
 class RowAction(UiModel):
     """Bouton sur chaque ligne d'une liste (`listConfig.rowActions`) : appelle la méthode `method`
-    du modèle ; `domain` : la ligne doit le satisfaire ; `confirm` : question posée avant l'appel."""
+    du modèle, **ou** ouvre l'enregistrement de la ligne (`open` : `new` en fenêtre, `current` sur
+    l'écran de la ressource, comme `open_form_view` et le `target` des actions d'Odoo ; architecture.md
+    § « Actions par ligne des listes ») ; `domain` : la ligne doit le satisfaire ; `confirm` :
+    question posée avant l'appel."""
 
     id: str
     label: str
-    method: str
+    method: Optional[str] = None
+    open: Optional[Literal["new", "current"]] = None
     icon: Optional[str] = None
     domain: Optional[Domain] = None
     confirm: Optional[str] = None
+
+    @model_validator(mode="after")
+    def _method_or_open(self) -> RowAction:
+        if (self.method is None) == (self.open is None):
+            raise ValueError("une action par ligne porte soit « method », soit « open », jamais les deux ni aucun")
+        return self
 
 
 class ListConfig(UiModel):

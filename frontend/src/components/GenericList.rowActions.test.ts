@@ -18,6 +18,17 @@ vi.mock('../services/api', async (importOriginal) => ({
   callInstanceMethod: (...args: any[]) => callInstanceMethod(...(args as [])),
 }));
 
+const navigate = vi.fn();
+const openRecordForm = vi.fn(async () => null);
+vi.mock('../modules/registry', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
+  getAppHost: () => ({ navigate, openRecordForm }),
+}));
+vi.mock('../services/screens', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
+  loadScreens: async () => [{ id: 'teachers_setting', path: ['ressources_root', 'teachers_setting'], title: 'Enseignants', resources: ['teachers'], panels: [] }],
+}));
+
 import GenericList from './GenericList.vue';
 
 const ITEMS = [
@@ -73,5 +84,27 @@ describe('GenericList — actions par ligne', () => {
     await flushPromises();
     expect(handler).toHaveBeenCalledWith(ACTION, ITEMS[0]);
     expect(callInstanceMethod).not.toHaveBeenCalled();
+  });
+
+  it('ouvre l’enregistrement de la ligne sur l’écran de sa ressource (open: current)', async () => {
+    // Loupes du TRMD (proposition_pre_rentree.md, lot 6) : « Ouvrir la fiche », sans code serveur.
+    navigate.mockClear(); openRecordForm.mockClear();
+    const open = { id: 'open', label: 'Ouvrir la fiche', open: 'current' };
+    const w = await monter({ title: 'teachers', listConfig: { disableDelete: true, rowActions: [open] } });
+    await w.find('.btn-row-action').trigger('click');
+    await flushPromises();
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate.mock.calls[0][0]).toContain('teachers_setting');
+    expect(navigate.mock.calls[0][0]).toContain('id=1');
+    expect(callInstanceMethod).not.toHaveBeenCalled();
+  });
+
+  it('ouvre la ligne en fenêtre (open: new), ou à défaut d’écran', async () => {
+    navigate.mockClear(); openRecordForm.mockClear();
+    const w = await monter({ title: 'courses', listConfig: { disableDelete: true, rowActions: [{ id: 'open', label: 'Voir', open: 'current' }] } });
+    await w.find('.btn-row-action').trigger('click');
+    await flushPromises();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(openRecordForm).toHaveBeenCalledWith('courses', { id: 1 });
   });
 });

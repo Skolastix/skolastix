@@ -32,6 +32,26 @@ def _dedup_shared_reduced_repartitions(rows: list) -> list:
     return kept
 
 
+# Colonnes des fenêtres « N éléments » du TRMD, et leur action par ligne (RowAction `open`).
+_OPEN_ROW = [{"id": "open", "label": N_("Ouvrir la fiche"), "open": "current", "icon": "external-link"}]
+_TEACHER_COLUMNS = [
+    {"key": "last_name", "label": N_("Nom"), "width": 150},
+    {"key": "first_name", "label": N_("Prénom"), "width": 130},
+    {"key": "is_temporary_support", "label": N_("Provisoire"), "width": 90},
+    {"key": "discipline_duration_minutes", "label": N_("Heures par discipline"), "width": 120},
+    {"key": "taught_weighted_duration_minutes", "label": N_("Heures enseignées pondérées"), "width": 120},
+    {"key": "hsa_duration_minutes", "label": N_("HSA"), "width": 90},
+]
+_NEED_COLUMNS = [
+    {"key": "service_id", "label": N_("Service"), "resource": "services", "width": 240},
+    {"key": "group_type", "label": N_("Découpage"), "width": 120},
+    {"key": "occurrence_count", "label": N_("Occurrences"), "width": 100},
+    {"key": "duration_minutes", "label": N_("Durée"), "width": 90},
+    {"key": "raw_need_weekly_duration_minutes", "label": N_("Besoin brut"), "width": 100},
+    {"key": "weighted_need_weekly_duration_minutes", "label": N_("Besoin pondéré"), "width": 110},
+]
+
+
 class TrmdLine(TransientModel):
     """
     Modèle virtuel (transitoire) calculé pour la synthèse TRMD (Tableau de Répartition des Moyens
@@ -59,9 +79,15 @@ class TrmdLine(TransientModel):
     _field_info = {
         "school_id": {"label": N_("Établissement"), "resource": "schools", "type": "select", "readOnly": True},
         "discipline_id": {"label": N_("Discipline"), "resource": "disciplines", "type": "select", "readOnly": True},
-        "need_ids": {"label": N_("Besoins"), "resource": "service_repartitions", "type": "multiselect", "readOnly": True, "widget": "relation_browser"},
-        "def_teacher_ids": {"label": N_("Moyens définitifs"), "resource": "teachers", "type": "multiselect", "readOnly": True, "widget": "relation_browser"},
-        "temp_teacher_ids": {"label": N_("Moyens provisoires"), "resource": "teachers", "type": "multiselect", "readOnly": True, "widget": "relation_browser"},
+        # Loupes du TRMD (proposition_pre_rentree.md, P5, lot 6) : colonnes déclarées — sans elles,
+        # la fenêtre affichait tous les champs de la ressource (87 pour un enseignant) — et « Ouvrir
+        # la fiche » sur chaque ligne, sur l'écran de la ressource (le retour recharge le TRMD).
+        "need_ids": {"label": N_("Besoins"), "resource": "service_repartitions", "type": "multiselect", "readOnly": True, "widget": "relation_browser",
+                     "widgetParams": {"columns": _NEED_COLUMNS, "rowActions": _OPEN_ROW}},
+        "def_teacher_ids": {"label": N_("Moyens définitifs"), "resource": "teachers", "type": "multiselect", "readOnly": True, "widget": "relation_browser",
+                            "widgetParams": {"columns": _TEACHER_COLUMNS, "rowActions": _OPEN_ROW}},
+        "temp_teacher_ids": {"label": N_("Moyens provisoires"), "resource": "teachers", "type": "multiselect", "readOnly": True, "widget": "relation_browser",
+                             "widgetParams": {"columns": _TEACHER_COLUMNS, "rowActions": _OPEN_ROW}},
         "need_raw_duration_minutes": {"label": N_("Heures enseignées (besoin brut)"), "type": "duration", "readOnly": True},
         "need_weighted_duration_minutes": {"label": N_("Heures pondérées (besoin)"), "type": "duration", "readOnly": True},
         "are_duration_minutes": {"label": N_("ARE"), "type": "duration", "readOnly": True},

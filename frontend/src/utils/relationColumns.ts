@@ -73,5 +73,6 @@ export function listConfigFromColumns(widgetParams: any): any {
       ...(column.aggregator ? { aggregator: column.aggregator } : (hasAggregates ? { hideTotal: true } : {})),
     };
   }
-  return { ...(base || {}), columns: config };
+  // Actions par ligne déclarées avec les colonnes (ex. « Ouvrir la fiche » des loupes du TRMD).
+  return { ...(base || {}), columns: config, ...(widgetParams?.rowActions ? { rowActions: widgetParams.rowActions } : {}) };
 }

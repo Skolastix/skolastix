@@ -9,6 +9,7 @@ import * as api from '../../services/api';
 import { runReportAction } from '../../services/reportPrint';
 import type { ModelAction } from '../../services/genericActions';
 import { getAppHost } from '../../modules/registry';
+import { loadScreens, screenForResource, screenUrl } from '../../services/screens';
 import { $gettext, $ngettext } from '../../i18n';
 import { useNotificationStore } from '../../stores/notifications';
 import { errorMessage } from '../../services/apiError';
@@ -186,15 +187,32 @@ export function useListActions(props: ListActionsSource, emit: GenericListEmits,
     return actions.filter(action => !action.domain || evaluateDomain(item, action.domain));
   }
 
+  // `open` : ouvre l'enregistrement de la ligne, en fenêtre (`new`) ou sur l'écran de sa ressource
+  // (`current`, à défaut d'écran : en fenêtre) — même chemin que l'ouverture d'une fiche depuis un
+  // champ de relation (useRelationAutocomplete.ts::openRecord).
+  async function openRowRecord(action: RowAction, item: ListItem) {
+    const appHost = getAppHost();
+    if (action.open === 'current') {
+      const screen = screenForResource(await loadScreens(), props.title);
+      if (screen) {
+        appHost.navigate(screenUrl(screen, { ids: [item.id as number] }));
+        return;
+      }
+    }
+    await appHost.openRecordForm(props.title, { id: item.id as number });
+  }
+
   async function onRowAction(action: RowAction, item: ListItem) {
     if (rowActionPending.value) return;
     if (action.confirm && !window.confirm(action.confirm)) return;
     rowActionPending.value = `${action.id}:${item.id}`;
     try {
-      if (props.rowActionHandler) {
+      if (action.open) {
+        await openRowRecord(action, item);
+      } else if (props.rowActionHandler) {
         await props.rowActionHandler(action, item);
       } else {
-        await api.callInstanceMethod(props.title, item.id, action.method);
+        await api.callInstanceMethod(props.title, item.id, action.method as string);
         notifyResourceMutated(props.title);
       }
     } catch (error) {

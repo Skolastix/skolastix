@@ -1434,3 +1434,18 @@ msgstr "Choose a school in the list above to see its TRMD."
 
 msgid "Établissements dont les HSA nécessaires dépassent la DHG"
 msgstr "Schools whose needed HSA exceed the DHG"
+
+msgid "Ouvrir la fiche"
+msgstr "Open the record"
+
+msgid "Provisoire"
+msgstr "Temporary"
+
+msgid "Heures par discipline"
+msgstr "Hours by subject area"
+
+msgid "Heures enseignées pondérées"
+msgstr "Weighted taught hours"
+
+msgid "Découpage"
+msgstr "Split"

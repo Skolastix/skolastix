@@ -131,6 +131,7 @@ async function runRowAction(action: RowAction, item: any) {
   if (!props.parentResource || props.parentRecord?.id == null) {
     throw new Error($gettext("Enregistrez d'abord la fiche."));
   }
+  if (!action.method) return;  // `open` n'a pas de sens ici : ces lignes ne sont pas des enregistrements
   const result = await api.callInstanceMethod(props.parentResource, props.parentRecord.id, action.method, { kwargs: { row: item } });
   const mutated = new Set<string>([props.parentResource, ...((result && Array.isArray(result.mutated)) ? result.mutated : [])]);
   for (const resource of mutated) {
