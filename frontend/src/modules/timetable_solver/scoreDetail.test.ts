@@ -1,5 +1,5 @@
 // Score du mode client (architecture.md § 26.I ; audit d'architecture BACK-1) : le détail brut du
-// moteur WASM est mis dans la forme de GET /api/timetable/score — règles déclenchées seules, de la
+// moteur WASM est mis dans la forme de GET /api/solver/score — règles déclenchées seules, de la
 // plus grave à la moins grave, comme `_explain_timetable_score_solverforge` — et le résumé de
 // l'infobulle est rédigé côté navigateur.
 import { describe, it, expect } from 'vitest';

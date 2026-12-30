@@ -82,10 +82,11 @@ def assert_unique_routes(app) -> None:
     """
     Lève au démarrage si deux routes ont la même méthode et le même chemin (audit d'architecture
     MOD-4). FastAPI n'y voit pas d'erreur : il sert la première enregistrée et ignore l'autre, en
-    silence — or plusieurs modules montent leurs routeurs sous le même préfixe (`timetable_base` et
-    `timetable_solver` sous `/api/timetable`). Les noms des paramètres ne comptent pas :
-    `/x/{id}` et `/x/{name}` désignent la même adresse. Appelé depuis le `lifespan`, comme
-    `assert_all_routes_scoped`.
+    silence — or deux modules peuvent monter leurs routeurs sous le même préfixe (`timetable_base` et
+    `timetable_solver` partageaient `/api/timetable` jusqu'au 2026-12-30). Les noms des paramètres
+    ne comptent pas : `/x/{id}` et `/x/{name}` désignent la même adresse. Une route à paramètre qui
+    capterait une adresse fixe (`/x/{kind}` avant `/x/status`) n'est pas un doublon : elle n'est pas
+    vue ici. Appelé depuis le `lifespan`, comme `assert_all_routes_scoped`.
     """
     import re
 

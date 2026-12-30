@@ -142,7 +142,7 @@ def test_deux_routes_de_meme_methode_et_meme_chemin_font_echouer_le_controle():
     from fastapi import APIRouter
 
     app = FastAPI()
-    first, second = APIRouter(prefix="/api/timetable"), APIRouter(prefix="/api/timetable")
+    first, second = APIRouter(prefix="/api/solver"), APIRouter(prefix="/api/solver")
 
     @first.get("/courses/{course_id}/heatmap")
     def heatmap():
@@ -156,7 +156,7 @@ def test_deux_routes_de_meme_methode_et_meme_chemin_font_echouer_le_controle():
     app.include_router(second)
     with pytest.raises(RuntimeError) as exc:
         assert_unique_routes(app)
-    assert "GET /api/timetable/courses/{id}/heatmap" in str(exc.value)
+    assert "GET /api/solver/courses/{id}/heatmap" in str(exc.value)
     assert "heatmap puis" in str(exc.value) and "other_heatmap" in str(exc.value)
 
 
@@ -178,3 +178,45 @@ def test_application_reelle_sans_route_en_double():
     from backend.app.main import app
 
     assert_unique_routes(app)
+
+
+@pytest.mark.requires_modules("timetable_solver")
+@pytest.mark.parametrize("method, path, endpoint", [
+    ("GET", "/api/solver/status", "get_status"),
+    ("GET", "/api/solver/score", "get_score"),
+    ("GET", "/api/solver/courses/7/heatmap", "get_course_heatmap"),
+    ("POST", "/api/solver/stop", "stop_solve"),
+    ("GET", "/api/solver/mode", "get_solver_mode"),
+    ("GET", "/api/solver/COURSE_PLACEMENT/problem", "get_solver_problem"),
+    ("POST", "/api/solver/COURSE_PLACEMENT/claim", "claim_client_solve"),
+    ("POST", "/api/solver/lease/renew", "renew_client_solve_lease"),
+])
+def test_routes_du_calcul_servies_par_la_bonne_fonction(method, path, endpoint):
+    """Les quatre routes de `timetable_solver` passées de /api/timetable à /api/solver (décision n° 12
+    du suivi de l'audit, 2026-12-30) : aucune n'est captée par une route à paramètre du même préfixe
+    (`/{kind}/problem`, `/{kind}/claim`…), ni ne capte les leurs. `assert_unique_routes` ne voit que
+    les doublons exacts : ici, la route qui sert vraiment l'adresse (la première qui la reconnaît
+    entièrement, comme Starlette) est vérifiée."""
+    from fastapi.routing import APIRoute
+    from starlette.routing import Match
+
+    from backend.app.main import app
+
+    scope = {"type": "http", "method": method, "path": path, "root_path": ""}
+    served = next(route for route in app.routes
+                  if isinstance(route, APIRoute) and route.matches(scope)[0] == Match.FULL)
+    assert served.endpoint.__name__ == endpoint
+    assert served.endpoint.__module__.startswith("backend.app.modules.timetable_solver.")
+
+
+@pytest.mark.requires_modules("timetable_solver")
+def test_api_timetable_reste_a_timetable_base():
+    """/api/timetable n'est plus partagé : aucune route d'un autre module que `timetable_base`."""
+    from fastapi.routing import APIRoute
+
+    from backend.app.main import app
+
+    foreign = [f"{sorted(route.methods)} {route.path} ({route.endpoint.__module__})" for route in app.routes
+               if isinstance(route, APIRoute) and route.path.startswith("/api/timetable/")
+               and not route.endpoint.__module__.startswith("backend.app.modules.timetable_base.")]
+    assert foreign == []

@@ -1,7 +1,7 @@
 // Score de l'emploi du temps (badge de la grille, alertes après une modification à la main) —
 // architecture.md § 26.I. En mode client, le Worker de la heatmap renvoie le détail brut du moteur
 // (`course_placement_score`, le même code Rust que le serveur) ; il est mis ici dans la forme de
-// `GET /api/timetable/score` (`solverforge_engine/course_placement_adapter.py::
+// `GET /api/solver/score` (`solverforge_engine/course_placement_adapter.py::
 // _explain_timetable_score_solverforge`) : seules les règles déclenchées, de la plus grave à la moins
 // grave. Le résumé de l'infobulle du badge est rédigé ici, dans la langue de l'interface, dans les
 // deux modes.
@@ -49,7 +49,7 @@ export function scoreSummary(score: Pick<TimetableScore, 'hard_score' | 'medium_
   return lines.join('\n');
 }
 
-/** Détail brut du moteur → forme de `GET /api/timetable/score`. */
+/** Détail brut du moteur → forme de `GET /api/solver/score`. */
 export function timetableScoreFromDetail(detail: ScoreDetail): TimetableScore {
   const triggered = detail.constraints
     .filter((c) => c.count || c.hard || c.medium || c.soft)

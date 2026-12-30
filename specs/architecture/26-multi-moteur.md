@@ -483,7 +483,7 @@ Le binaire WASM est servi par le backend avec un cache d'un an (nom de fichier v
     §26.H), le même que les Workers de calcul ;
   - le hook Java (`timefold_engine/java_heatmap_hook/`) ne sert plus qu'au moteur Timefold.
 - **Score détaillé** (badge de la grille et alertes après une modification à la main) :
-  - en mode serveur, `GET /api/timetable/score` passe par `resolve_engine` comme le reste.
+  - en mode serveur, `GET /api/solver/score` passe par `resolve_engine` comme le reste.
     SolverForge le calcule avec `score_course_placement` ; le détail par contrainte est trié de la
     plus grave à la moins grave, sans les contraintes non déclenchées ;
   - en mode client (2026-12-29, audit d'architecture

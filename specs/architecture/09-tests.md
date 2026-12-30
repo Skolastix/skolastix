@@ -115,7 +115,7 @@ qu'APRÈS cette attente, jamais avant. Deux raisons :
    FRAÎCHES à cet instant précis — jamais un instantané pris au moment de la demande, potentiellement
    périmé après une longue attente derrière d'autres bases.
 
-**Annulation d'une résolution encore en file** (`SolverState.stop_solving`) : `POST /api/timetable/
+**Annulation d'une résolution encore en file** (`SolverState.stop_solving`) : `POST /api/solver/
 stop` essaie d'abord `request_cancel_queued(slug)` — si la base est encore dans `_queue_order`, son
 attente est interrompue (la boucle `acquire(timeout=0.5)` sort dès que `is_cancel_requested` devient
 vrai) SANS jamais avoir lu la base ni bloqué son écriture ; sinon (déjà en cours), retombe sur
@@ -123,7 +123,7 @@ vrai) SANS jamais avoir lu la base ni bloqué son écriture ; sinon (déjà en c
 base encore `QUEUED` la ramène directement à `NOT_SOLVING`, sans qu'aucune ligne `Solving started`
 n'apparaisse jamais pour elle dans les logs Timefold.
 
-**IHM** (`App.vue::checkStatus`, `TimetableGrid.vue`) : `/api/timetable/status` expose désormais
+**IHM** (`App.vue::checkStatus`, `TimetableGrid.vue`) : `/api/solver/status` expose désormais
 `queue_position`/`queue_length` en plus de `status` (`NOT_SOLVING`/`QUEUED`/`SOLVING`). L'overlay de
 chargement affiche « En file d'attente... » + la position pendant `QUEUED`, bascule sur le message de
 calcul + score/temps écoulé une fois `SOLVING`. Un bouton « Arrêter le calcul » apparaît directement
@@ -141,7 +141,7 @@ choix pour l'instant, tout reste dans le même process.
 Revu depuis (§9.J) : avec `timetable_solver.server_executor: separate`, les calculs tournent dans le
 service de calcul, à qui son unité systemd donne une priorité plus basse (`Nice=`, `CPUWeight=`).
 
-**La heatmap (`GET /courses/{id}/heatmap`, `calculate_course_heatmap`) NE PASSE JAMAIS par
+**La heatmap (`GET /api/solver/courses/{id}/heatmap`, `calculate_course_heatmap`) NE PASSE JAMAIS par
 `_SOLVE_SEMAPHORE`/cette file d'attente** — délibéré, question posée explicitement avant de conclure
 (pas juste supposé) : elle n'exécute aucune résolution complète (jamais `solver.solve()`), seulement
 un calcul de score répété sur chaque créneau candidat via `HeatmapEvaluator.
@@ -189,7 +189,7 @@ résolution est active sur cette même base ; aucune `ExclusiveModeActiveError`/
 **Deuxième erreur, distincte de celle du § H, sur le même champ** : le correctif du § H avait bien
 réglé le blocage par le mode exclusif, mais laissait intacte la cause racine du problème —
 `current_db_user` (`database.py`) mettait à jour `last_login_at` sur **CHAQUE requête authentifiée**
-pour une identité déjà connue de la base, y compris un simple `GET /api/timetable/status` pollé
+pour une identité déjà connue de la base, y compris un simple `GET /api/solver/status` pollé
 toutes les 3 secondes. Signalé en relecture : `last_login_at` désigne la date du dernier PARCOURS DE
 CONNEXION (soumission du formulaire local, ou retour du fournisseur OIDC) — jamais une date
 "dernière requête vue", que `current_db_user` (une dépendance qui tourne sur PRESQUE toutes les
@@ -514,7 +514,7 @@ progression (`executor_channel._status_from_base`, préfixe `client:` retiré). 
 (tous ses onglets) ; le calcul navigateur n'a de voile que dans l'onglet qui calcule. Ailleurs : le
 bandeau `SolverRunningBanner.vue` (registre des modules, nouvelle entrée `banners`, montés sous la
 barre du haut par `NotebooksTree.vue`), sondé toutes les 45 s, qui recharge les données à la fin.
-**Arrêt** : `POST /api/timetable/stop` accepte l'auteur et, en recours, les membres du groupe « Admin »
+**Arrêt** : `POST /api/solver/stop` accepte l'auteur et, en recours, les membres du groupe « Admin »
 de la base (`user_has_group(db, "Admin")`), 403 `SOLVE_STOP_FORBIDDEN` sinon, et toujours pour un calcul
 navigateur ; il note `job_stop_requested_by`, que `_notify_job_end` nomme (« calcul arrêté par … »)
 quand ce n'est pas l'auteur. Le bandeau porte, pour l'administrateur, « Arrêter le calcul de … » avec
@@ -563,7 +563,7 @@ l'écouteur `before_cursor_execute` du moteur de test. Des deux comptes, le test
 **Les routes.** Les huit listes de l'ouverture de la grille (`timetable.ts::loadData` : `teachers`,
 `classrooms`, `divisions`, `non_teaching_staffs`, `courses`, `timeslots?active=true`,
 `course_classroom_requirements`, `sites`) et la liste des élèves (filtre par élève), à la taille de
-page du front (500) ; `GET /api/timetable/score` ; `GET /api/solver/COURSE_PLACEMENT/problem`
+page du front (500) ; `GET /api/solver/score` ; `GET /api/solver/COURSE_PLACEMENT/problem`
 (lecture sans bail, `preview=true`).
 
 **Les bornes** (`BUDGETS`) sont celles **mesurées le 2026-12-29**, plus une marge de 3 requêtes sur le
@@ -671,7 +671,7 @@ administrateur connecté par la vraie chaîne d'authentification (cookie signé)
 | Lecture simple (`GET timeslots/1`) | 23 requêtes, dont 7 doublons exacts | **12**, aucune en double |
 | Ouverture de la grille (8 listes) | 10 223 requêtes, 19,95 s | 10 124 requêtes, **3,0 s** |
 | Liste `courses` (2 pages) | 6 244 requêtes, 14,9 s | 6 216 requêtes, **2,2 s** |
-| Score (`GET /api/timetable/score`) | 10 115 requêtes, 2,70 s | **99 requêtes, 0,80 s** |
+| Score (`GET /api/solver/score`) | 10 115 requêtes, 2,70 s | **99 requêtes, 0,80 s** |
 | Problème du solveur (`preview=true`) | 11 114 requêtes, 2,47 s | **112 requêtes, 0,69 s** |
 | Aide au placement serveur, un cours | 10 115 requêtes, 16,2 s | 99 requêtes, 9,5 s (le calcul domine) |
 

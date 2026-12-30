@@ -509,9 +509,9 @@ distincts, sans les traces de pile, dont les noms de fichiers changent à chaque
   octet ;
 - **les trois assistants** (placement des cours, attribution des salles, optimisation —
   `wizards/`) et leurs entrées de menu ;
-- **les routes du calcul** — `timetable_routes.py` (`/api/timetable/status`, `score`,
-  `courses/{id}/heatmap`, `stop`) et `solver_routes.py` (`/api/solver/*`, calcul dans le
-  navigateur), mêmes adresses et mêmes noms de fonctions, donc même schéma publié ;
+- **les routes du calcul**, toutes sous `/api/solver`, son espace de noms — `timetable_routes.py`
+  (`status`, `score`, `courses/{id}/heatmap`, `stop` : sous `/api/timetable` jusqu'au 2026-12-30,
+  voir « Routes en double » au § 28.S) et `solver_routes.py` (calcul dans le navigateur) ;
 - **ses points d'entrée** (`hooks.py`) : contrôle de cohérence du moteur et du mode d'exécution au
   démarrage, arrêt propre des calculs en cours à l'arrêt (appelé dans un thread) ;
 - **ses réglages** (`models/config.py`), section `timetable_solver:` d'`instance.yaml` ;
@@ -1679,14 +1679,25 @@ temps d'un élève : `require_model_access(db, Course, "read"|"write")`). Il rem
 sous un nom privé. Règles inchangées (§ 18.F) : lecture permise même avec un domaine, écriture
 refusée si le droit porte un domaine, refus si le drapeau d'utilisateur manque.
 
-**Routes en double.** Plusieurs modules montent leurs routeurs sous le même préfixe
-(`timetable_base` et `timetable_solver` sous `/api/timetable`). FastAPI ne refuse pas deux routes de
-même méthode et même chemin : il sert la première, en silence. `core/route_guard.py::
-assert_unique_routes(app)`, appelé par le `lifespan` après `assert_all_routes_scoped`, refuse le
-démarrage en nommant les deux fonctions (les noms des paramètres ne comptent pas : `/x/{id}` et
-`/x/{name}` sont la même adresse). Le préfixe propre à chaque module (`/api/timetable_solver/…`)
-reste à faire : il change les adresses lues par l'interface, le Worker du calcul et les tests de
-bout en bout, et demande de décider du sort des onglets ouverts sur l'ancienne version.
+**Routes en double.** Deux modules peuvent monter leurs routeurs sous le même préfixe. FastAPI ne
+refuse pas deux routes de même méthode et même chemin : il sert la première, en silence.
+`core/route_guard.py::assert_unique_routes(app)`, appelé par le `lifespan` après
+`assert_all_routes_scoped`, refuse le démarrage en nommant les deux fonctions (les noms des
+paramètres ne comptent pas : `/x/{id}` et `/x/{name}` sont la même adresse).
+
+**Un espace de noms par module, sans préfixe par module** (décision du 2026-12-30). L'audit
+proposait un préfixe tiré du nom du module (`/api/timetable_solver/…`) ; il n'est pas retenu. Les
+quatre routes de `timetable_solver` qui partageaient `/api/timetable` avec `timetable_base` sont
+passées sous `/api/solver`, où vivaient déjà ses routes du calcul dans le navigateur :
+`GET /api/solver/status`, `GET /api/solver/score`, `GET /api/solver/courses/{course_id}/heatmap`,
+`POST /api/solver/stop`. `/api/timetable` reste au seul `timetable_base`. Pas d'alias des anciennes
+adresses : un onglet resté sur l'ancienne interface reçoit un 404 jusqu'à son rechargement, que le
+bandeau de nouvelle version propose (§ 15). Aucune ne recouvre une route à paramètre du même
+préfixe : celles de `solver_routes.py` ont deux segments (`/{kind}/problem`, `/{kind}/claim`,
+`/{kind}/result`, `/lease/…`) ou un nom fixe (`/mode`), et `{kind}` ne capte donc jamais `status`,
+`score` ni `stop`. `assert_unique_routes` ne voit que les doublons exacts : `test_route_guard.py`
+vérifie, pour ces adresses, la fonction qui les sert vraiment (première route reconnue en entier,
+comme Starlette), et qu'aucune route d'un autre module ne reste sous `/api/timetable`.
 
 **3. Ce qui est français et pourtant « socle scolaire ».** Plusieurs notions viennent de
 l'Éducation nationale mais vivent hors des modules `*_french`, par choix

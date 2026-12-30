@@ -139,7 +139,7 @@ pub fn course_placement_heatmap(json: &str, course_id: usize, overrides_json: &s
 /// Score détaillé de l'emploi du temps (mode client, audit d'architecture BACK-1 ; architecture.md
 /// § 26.I) — relais direct vers `klepsydrix_solver_core::course_placement::score::score_detail`, LA
 /// MÊME fonction que le binding PyO3 serveur (`klepsydrix_solver_py::score_course_placement`, route
-/// `GET /api/timetable/score`) : le score affiché est identique par construction. `json` et
+/// `GET /api/solver/score`) : le score affiché est identique par construction. `json` et
 /// `overrides_json` : exactement ceux de `course_placement_heatmap` ci-dessus (le `Schedule` mis en
 /// cache par le Worker, et les déplacements confirmés depuis), appliqués par la même fonction
 /// (`heatmap::apply_overrides`). Renvoie le JSON de `ScoreDetail` : total, puis détail de chaque

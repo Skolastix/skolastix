@@ -100,17 +100,17 @@ Ne pas modifier à la main : `backend/.venv/bin/python tools/docs/architecture_r
 
 **timetable_solver**
 
+- `GET /api/solver/courses/{course_id}/heatmap`
 - `POST /api/solver/lease/release`
 - `POST /api/solver/lease/renew`
 - `POST /api/solver/lease/resume`
 - `GET /api/solver/mode`
+- `GET /api/solver/score`
+- `GET /api/solver/status`
+- `POST /api/solver/stop`
 - `POST /api/solver/{kind}/claim`
 - `GET /api/solver/{kind}/problem`
 - `POST /api/solver/{kind}/result`
-- `GET /api/timetable/courses/{course_id}/heatmap`
-- `GET /api/timetable/score`
-- `GET /api/timetable/status`
-- `POST /api/timetable/stop`
 
 ## Ressources virtuelles (`TransientModel`)
 

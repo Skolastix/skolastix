@@ -3,7 +3,7 @@ Parité du score entre le serveur et le navigateur (audit d'architecture BACK-1 
 § 26.I) : en mode client, le badge de la grille est calculé par le binaire WASM, dans le Worker de la
 heatmap, sur le problème de `GET /api/solver/COURSE_PLACEMENT/problem` et les déplacements confirmés
 depuis (surcharges). Ce test exécute ce binaire sous Node (`wasm_score_harness.mjs`) et compare son
-score à celui de `GET /api/timetable/score` (`_explain_timetable_score_solverforge`) :
+score à celui de `GET /api/solver/score` (`_explain_timetable_score_solverforge`) :
 
 - sur l'emploi du temps tel qu'enregistré ;
 - après un déplacement, déclaré en surcharge côté navigateur et réellement enregistré côté serveur

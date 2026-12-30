@@ -91,8 +91,8 @@ def explain_timetable_score(db, school_id: Optional[int] = None) -> dict:
     SolverEngine.explain). Corrigé comme `calculate_course_heatmap` ci-dessous : appelait
     `TIMEFOLD_COURSE_PLACEMENT.explain` EN DUR — avec `SOLVER_ENGINE="solverforge"`, le score affiché
     venait donc de Timefold/Java, et sans le paquet `timefold` (distribution Windows autonome, §3.3)
-    la route `GET /api/timetable/score` répondait 500. Passe maintenant par le même registre
-    (engine_protocol.resolve_engine) que la résolution et la heatmap."""
+    la route du score (`GET /api/solver/score`, alors sous /api/timetable) répondait 500. Passe
+    maintenant par le même registre (engine_protocol.resolve_engine) que la résolution et la heatmap."""
     engine = resolve_engine(COURSE_PLACEMENT)
     return engine.explain(db, school_id)
 

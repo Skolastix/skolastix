@@ -125,7 +125,7 @@ class TestRpcGuard:
 
 class TestTimetableEndpointsGuard:
     """
-    Les routes /api/timetable/* (score, calcul…) et `Course.reset_placements` (remise à zéro de la
+    Les routes du calcul (/api/solver/score, heatmap, stop…) et `Course.reset_placements` (remise à zéro de la
     grille, appelée par le mécanisme générique des méthodes) portent sur TOUS les cours — voir
     architecture.md, "audit des contournements". `require_model_access(db, Course, …)`
     (core/access_control.py) y est appelé explicitement ; ce test vérifie qu'il bloque bien plutôt que de se fier à la seule

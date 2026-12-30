@@ -1,6 +1,11 @@
 """
-Routes du calcul sous /api/timetable (état, score, aide au placement, arrêt) — venues de
-api/endpoints.py, mêmes adresses et mêmes noms de fonctions (donc même schéma publié).
+Routes du calcul sous /api/solver, l'espace de noms du module (état, score, aide au placement,
+arrêt) : `GET /status`, `GET /score`, `GET /courses/{course_id}/heatmap`, `POST /stop`. Elles
+étaient sous /api/timetable jusqu'au 2026-12-30 (audit d'architecture MOD-4, décision n° 12 du
+suivi) : /api/timetable reste au seul `timetable_base`. Aucune ne recouvre une route de
+`solver_routes.py` : celles-ci ont deux segments après le préfixe (`/{kind}/problem`,
+`/{kind}/claim`, `/{kind}/result`, `/lease/…`) ou un nom fixe (`/mode`) ; `{kind}` ne capture
+donc jamais `status`, `score` ni `stop` (vérifié par `test_route_guard.py`).
 """
 from datetime import timezone
 from typing import Optional
@@ -17,7 +22,7 @@ from backend.app.core.i18n import _, N_
 from backend.app.modules.timetable_base.models.course import Course
 from backend.app.modules.timetable_solver.models.executor import get_client
 
-router = APIRouter(prefix="/api/timetable")
+router = APIRouter(prefix="/api/solver")
 
 # Arrêt d'un calcul réservé à son auteur et aux administrateurs de la base (audit SEP-1 point 8).
 SOLVE_STOP_FORBIDDEN = declare_error_code(

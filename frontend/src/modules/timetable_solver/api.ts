@@ -1,6 +1,7 @@
-// Appels aux routes du module backend timetable_solver (/api/timetable/status, score, stop,
-// courses/{id}/heatmap et /api/solver/*). Ce module frontend n'est activé que si le serveur charge
-// ce module (voir modules/registry.ts) : ces routes existent donc toujours quand on les appelle.
+// Appels aux routes du module backend timetable_solver, toutes sous /api/solver (status, score,
+// stop, courses/{id}/heatmap, et celles du calcul dans le navigateur). Ce module frontend n'est
+// activé que si le serveur charge ce module (voir modules/registry.ts) : ces routes existent donc
+// toujours quand on les appelle.
 import { apiFetch } from '../../services/api';
 import { ApiError, isApiError } from '../../services/apiError';
 import { getSelectedDatabase } from '../../services/dbSession';
@@ -65,17 +66,17 @@ export async function fetchTimetableStatus(): Promise<Partial<SolverJobOverview>
   stop_rule?: StopRule | null;
   report?: SolverReport | null;
 }> {
-  const response = await solverFetch('/api/timetable/status');
+  const response = await solverFetch('/api/solver/status');
   return response.json();
 }
 
 export async function fetchTimetableScore(): Promise<{ hard_score: number; medium_score: number; soft_score: number; summary: string; matches: Record<string, { hard: number; medium: number; soft: number; count: number }> } | null> {
-  const response = await solverFetch('/api/timetable/score');
+  const response = await solverFetch('/api/solver/score');
   return response.json();
 }
 
 export async function stopTimetable(): Promise<{ status: string; message: string }> {
-  const response = await solverFetch('/api/timetable/stop', {
+  const response = await solverFetch('/api/solver/stop', {
     method: 'POST',
   });
   // Un refus lève une `ApiError` avec le message du serveur : « le service de calcul ne répond pas »
@@ -88,7 +89,7 @@ export async function stopTimetable(): Promise<{ status: string; message: string
 // valeur = { hard, medium, soft, reasons } — même forme que la heatmap locale (useLocalHeatmap.ts).
 export async function fetchCourseHeatmap(courseId: number): Promise<Record<string, any> | null> {
   try {
-    const response = await solverFetch(`/api/timetable/courses/${courseId}/heatmap`);
+    const response = await solverFetch(`/api/solver/courses/${courseId}/heatmap`);
     return await response.json();
   } catch (error) {
     if (error instanceof ApiError) return null; // aide indisponible : la grille fait sans

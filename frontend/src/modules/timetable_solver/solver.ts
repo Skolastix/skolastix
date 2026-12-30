@@ -17,7 +17,7 @@ import { reportPlacement, takePlacementSnapshot, type PlacementSnapshot } from '
 import type { ProgressMetrics, SolverReport, StopRule } from './progress';
 
 // État d'un calcul en cours, lu par SolverProgressOverlay.vue — que le calcul tourne sur le serveur
-// (sondage de GET /api/timetable/status) ou dans le navigateur (useClientSolve.ts).
+// (sondage de GET /api/solver/status) ou dans le navigateur (useClientSolve.ts).
 export const solverProgress = ref<{ hard_score: number; medium_score?: number; soft_score: number } | null>(null);
 export const solverElapsedSeconds = ref<number | null>(null);
 export const solverTimeLimitSeconds = ref<number | null>(null);
@@ -68,7 +68,7 @@ export const BANNER_REFRESH_SECONDS = 45;
 
 // Mode client (navigateur/WASM, plan_migration_multi_solver.md §5.x) — `clientSolveActive`
 // distingue, pour stopSolve ci-dessous, lequel des deux chemins est actuellement en cours (annuler
-// un Worker local n'a rien à voir avec POST /api/timetable/stop) ; les refs ci-dessus restent la
+// un Worker local n'a rien à voir avec POST /api/solver/stop) ; les refs ci-dessus restent la
 // SEULE source de vérité pour SolverProgressOverlay.vue, quel que soit le chemin. Exporté pour le
 // seul bandeau « gardez l'onglet ouvert » de cette couche (architecture.md § 26.H).
 export const clientSolveActive = ref<boolean>(false);
@@ -424,7 +424,7 @@ async function checkStatus() {
 // `!clientSolveActive.value` : en mode client, ce flag est déjà vrai à cet instant précis (posé de
 // façon SYNCHRONE dans rpcOverride avant son retour, donc avant même que ce branchement ne soit
 // appelé) — le calcul réel se déroule dans le navigateur, jamais côté serveur. Sans cette garde,
-// checkStatus() interrogerait GET /api/timetable/status, qui ne verrait qu'un serveur inactif, et
+// checkStatus() interrogerait GET /api/solver/status, qui ne verrait qu'un serveur inactif, et
 // couperait `loading` — donc SolverProgressOverlay — IMMÉDIATEMENT, en pleine résolution côté
 // navigateur. Le chemin client gère déjà entièrement sa propre fin (voir rpcOverride).
 function backgroundJobStarted() {
@@ -495,7 +495,7 @@ export async function stopOthersSolve() {
 /** Bouton « Arrêter le calcul » de SolverProgressOverlay.vue. */
 export async function stopSolve() {
   if (clientSolveActive.value) {
-    // Annuler un Worker local n'a rien à voir avec POST /api/timetable/stop (aucune résolution
+    // Annuler un Worker local n'a rien à voir avec POST /api/solver/stop (aucune résolution
     // serveur n'est en cours) : le meilleur résultat trouvé jusqu'ici sera quand même persisté
     // (voir useClientSolve.runSolve). Notification immédiate, même esprit que le chemin serveur
     // ci-dessous (ack de la DEMANDE, pas du résultat final — l'annulation réelle n'est effective
@@ -513,7 +513,7 @@ export async function stopSolve() {
 }
 
 // Aide au placement : calcul local (WASM) en mode client, route serveur
-// GET /api/timetable/courses/{id}/heatmap en mode serveur.
+// GET /api/solver/courses/{id}/heatmap en mode serveur.
 async function fetchHeatmap(courseId: number): Promise<Record<string, any> | null> {
   const mode = await api.fetchSolverMode();
   const data = mode.execution_mode !== 'client' ? await api.fetchCourseHeatmap(courseId) : await localHeatmap.getHeatmap(courseId);
@@ -523,7 +523,7 @@ async function fetchHeatmap(courseId: number): Promise<Record<string, any> | nul
 // Score de l'emploi du temps (badge, alertes après une modification à la main) : calculé par le
 // Worker de la heatmap en mode client — le même code Rust que le serveur, sur le problème déjà en
 // cache, sans requête au serveur à chaque dépôt (audit d'architecture BACK-1) —, route serveur
-// GET /api/timetable/score en mode serveur. Le résumé de l'infobulle est rédigé ici dans les deux
+// GET /api/solver/score en mode serveur. Le résumé de l'infobulle est rédigé ici dans les deux
 // modes, dans la langue de l'interface (scoreDetail.ts). Si le calcul local échoue (problème
 // refusé par le serveur — services de demi-pension non conformes à la grille —, Worker en panne),
 // la route serveur prend le relais : le badge reste juste.

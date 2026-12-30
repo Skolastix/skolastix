@@ -426,7 +426,7 @@ def _calculate_course_heatmap_solverforge(db: Session, course_id: int, school_id
 
 def _explain_timetable_score_solverforge(db: Session, school_id: Optional[int] = None) -> dict:
     """Implémentation SolverForge de `SolverEngine.explain` (engine_protocol.py) — le score détaillé
-    de l'EDT persisté, lu par `GET /api/timetable/score` (badge de score de la grille, alertes
+    de l'EDT persisté, lu par `GET /api/solver/score` (badge de score de la grille, alertes
     « 🚨 Règle enfreinte » après chaque déplacement manuel, `App.vue::refreshScoreAndNotify`).
 
     Comblait le même manquement que `compute_heatmap` ci-dessus : `explain` valait `None` et la

@@ -344,7 +344,7 @@ def test_stale_lease_not_taken_over_is_renewed_and_the_result_saved(db):
     payload = _solved(lease)
     _expire_lease(db)
     # /status ne reprend rien : il signale seulement le bail échu.
-    status = client.get("/api/timetable/status", headers=_as("martin")).json()
+    status = client.get("/api/solver/status", headers=_as("martin")).json()
     assert status["status"] == "SOLVING" and status["lease_stale"] is True
     assert client.post("/api/solver/lease/renew", headers=_as("dupont"), json={"lease_id": lease}).status_code == 200
     assert read_job(db)["lease_expires_at"] > utcnow()
@@ -564,8 +564,8 @@ def test_abandoning_a_resumable_solve_releases_it_as_interrupted(db):
 
 def test_status_tells_whose_browser_solve_it_is(db):
     _claim()
-    mine = client.get("/api/timetable/status", headers=_as("dupont")).json()
-    theirs = client.get("/api/timetable/status", headers=_as("martin")).json()
+    mine = client.get("/api/solver/status", headers=_as("dupont")).json()
+    theirs = client.get("/api/solver/status", headers=_as("martin")).json()
     for status in (mine, theirs):
         assert status["status"] == "SOLVING" and status["mode"] == "client"
         assert status["kind"] == "COURSE_PLACEMENT" and status["progress"] is None
@@ -601,9 +601,9 @@ def stub_executor(monkeypatch):
 
 def test_status_tells_whose_server_solve_it_is(db, stub_executor):
     _server_job(db, "dupont")
-    mine = client.get("/api/timetable/status", headers=_as("dupont")).json()
-    theirs = client.get("/api/timetable/status", headers=_as("martin")).json()
-    admin = client.get("/api/timetable/status", headers=_as("admin")).json()
+    mine = client.get("/api/solver/status", headers=_as("dupont")).json()
+    theirs = client.get("/api/solver/status", headers=_as("martin")).json()
+    admin = client.get("/api/solver/status", headers=_as("admin")).json()
     assert mine["mode"] == "server" and mine["is_mine"] is True and mine["can_stop"] is True
     assert theirs["is_mine"] is False and theirs["can_stop"] is False
     assert admin["is_mine"] is False and admin["can_stop"] is True
@@ -611,11 +611,11 @@ def test_status_tells_whose_server_solve_it_is(db, stub_executor):
 
 def test_stop_is_reserved_to_the_author_and_the_base_admins(db, stub_executor):
     _server_job(db, "dupont")
-    refused = client.post("/api/timetable/stop", headers=_as("martin"))
+    refused = client.post("/api/solver/stop", headers=_as("martin"))
     assert refused.status_code == 403 and refused.json()["code"] == "SOLVE_STOP_FORBIDDEN"
     assert stub_executor == []
-    assert client.post("/api/timetable/stop", headers=_as("dupont")).status_code == 200
-    assert client.post("/api/timetable/stop", headers=_as("admin")).status_code == 200
+    assert client.post("/api/solver/stop", headers=_as("dupont")).status_code == 200
+    assert client.post("/api/solver/stop", headers=_as("admin")).status_code == 200
     assert len(stub_executor) == 2
     assert read_job(db)["stop_requested_by"] == _user_id(db, "admin")
 
@@ -623,7 +623,7 @@ def test_stop_is_reserved_to_the_author_and_the_base_admins(db, stub_executor):
 def test_a_browser_solve_cannot_be_stopped_from_elsewhere(db, stub_executor):
     _claim()
     for login in ("dupont", "martin", "admin"):
-        refused = client.post("/api/timetable/stop", headers=_as(login))
+        refused = client.post("/api/solver/stop", headers=_as(login))
         assert refused.status_code == 403
     assert stub_executor == []
 

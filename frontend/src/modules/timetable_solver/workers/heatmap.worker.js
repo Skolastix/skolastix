@@ -12,7 +12,7 @@
 //
 // Deux requêtes (`type`) sur le même `Schedule` en cache et les mêmes surcharges (déplacements
 // confirmés depuis la mise en cache) : `heatmap` d'un cours, et `score` de tout l'emploi du temps
-// (`course_placement_score`, le même code Rust que `GET /api/timetable/score` — audit
+// (`course_placement_score`, le même code Rust que `GET /api/solver/score` — audit
 // d'architecture BACK-1, architecture.md § 26.I).
 //
 // Moteur : instancié depuis le module déjà compilé par la page (message `init`, audit d'architecture

@@ -186,9 +186,10 @@ comportement réel d'Odoo, pas un simple alignement dessus.
 
 ### F. Audit des contournements du CRUD (`backend/app/modules/timetable_base/timetable_routes.py`)
 
-`/api/timetable/*` (score, heatmap, solve/stop ; `reset` et les routes de placement jusqu'à leur
+Les routes du calcul (score, heatmap, solve/stop — sous `/api/timetable/*` jusqu'au 2026-12-30,
+aujourd'hui `/api/solver/*`, § 28.S) et celles de `/api/timetable/*` (`reset` et les routes de placement jusqu'à leur
 remplacement par des méthodes de `Course`, audit GEN-5, § 15.O bis ; `structures/simulate-change`/`apply-change`
-jusqu'à leur suppression, audit SEP-4, § 15.AJ) ne passe jamais par le CRUD générique — deux traitements distincts, selon que la route mute des
+jusqu'à leur suppression, audit SEP-4, § 15.AJ) ne passent jamais par le CRUD générique — deux traitements distincts, selon que la route mute des
 données ou non :
 - **Gestes qui mutent via `Course.update()`** (placement de la grille) : devenus des méthodes de
   `Course` appelées par `/call/` (GEN-5) ; le cours visé est lu par `Course.read()` (filtre de lecture
@@ -737,8 +738,8 @@ with sudo(db) as sdb:   # mode système délibéré : <pourquoi> (exigé par tes
 - **Les paramètres système** (`SystemSetting.get_system_setting_value`), comme
   `ir.config_parameter.get_param` chez Odoo : un paramètre sert le calcul de l'application, quel que
   soit le droit de l'utilisateur sur l'écran des paramètres.
-- **Le score et la carte de chaleur** (`timetable_solver/timetable_routes.py`) : agrégats sur tous les
-  cours, limite assumée (§ F).
+- **Le score et la carte de chaleur** (`GET /api/solver/score` et `…/courses/{id}/heatmap`,
+  `timetable_solver/timetable_routes.py`) : agrégats sur tous les cours, limite assumée (§ F).
 - **Le problème du calcul** (`GET /api/solver/{kind}/problem`, `solver_routes.py`, depuis le
   2026-12-30) : filtré par les droits, il était partiel (élèves, enseignants ou contraintes illisibles
   pour l'utilisateur), et le calcul, le score et l'aide au placement faits dans le navigateur

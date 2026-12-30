@@ -178,7 +178,7 @@ export function useLocalHeatmap() {
     return heatmap;
   }
 
-  // Score détaillé, dans la forme de `GET /api/timetable/score` (voir scoreDetail.ts).
+  // Score détaillé, dans la forme de `GET /api/solver/score` (voir scoreDetail.ts).
   async function getScore(): Promise<TimetableScore> {
     const { resultJson } = await run({ type: 'score' });
     return timetableScoreFromDetail(JSON.parse(resultJson) as ScoreDetail);

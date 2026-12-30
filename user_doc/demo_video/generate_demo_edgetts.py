@@ -439,7 +439,7 @@ async def stop_solver_if_running(page, timeout=2000, wait_gone_timeout=25000, wa
     naviguer dans le menu — timeout 30s). close_modal() ne suffit pas ici : cet overlay n'a pas de
     .btn-close, seulement ce bouton dédié.
 
-    L'arrêt est ASYNCHRONE côté backend (endpoint POST /api/timetable/stop, message "Résolution
+    L'arrêt est ASYNCHRONE côté backend (endpoint POST /api/solver/stop, message "Résolution
     annulée" mais `terminate_early()` de Timefold met un moment à réellement s'arrêter — piège
     découvert lui aussi en testant : un clic sur "Arrêter le calcul" suivi d'une pause fixe de
     0.5s ne suffit pas, l'overlay reste affiché et bloque le segment suivant, voire fuit jusqu'à
@@ -455,7 +455,7 @@ async def stop_solver_if_running(page, timeout=2000, wait_gone_timeout=25000, wa
     `if SolverState.get_status(slug) in ("SOLVING", "QUEUED"): return` — mais le RPC appelant
     répond quand même {"status": "success"} sans jamais avoir rien démarré. Rien ne le signale
     côté IHM : le wizard suivant reste simplement ouvert, aucun overlay solveur n'apparaît jamais.
-    D'où le sondage explicite de GET /api/timetable/status ci-dessous, jusqu'à lire "NOT_SOLVING"
+    D'où le sondage explicite de GET /api/solver/status ci-dessous, jusqu'à lire "NOT_SOLVING"
     côté backend — la disparition de l'overlay ne suffit pas à le garantir."""
     try:
         overlay = page.locator(".solver-overlay-fullscreen")
@@ -471,7 +471,7 @@ async def stop_solver_if_running(page, timeout=2000, wait_gone_timeout=25000, wa
         deadline = time.time() + wait_backend_timeout / 1000
         while time.time() < deadline:
             resp = await page.request.get(
-                f"{BASE_URL}/api/timetable/status",
+                f"{BASE_URL}/api/solver/status",
                 headers={"X-Skolastix-Database": DEMO_DB},
             )
             if resp.ok:

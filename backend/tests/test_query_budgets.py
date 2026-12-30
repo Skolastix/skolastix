@@ -310,8 +310,8 @@ def test_read_group_query_budget(client, groupby, name):
 
 
 def test_score_query_budget(client):
-    """`GET /api/timetable/score` : appelé après chaque dépôt en mode serveur (BACK-1)."""
-    small, large = _measure(client, lambda school_id: f"/api/timetable/score?school_id={school_id}")
+    """`GET /api/solver/score` : appelé après chaque dépôt en mode serveur (BACK-1)."""
+    small, large = _measure(client, lambda school_id: f"/api/solver/score?school_id={school_id}")
     _check("score", small, large)
 
 

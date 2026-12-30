@@ -1,6 +1,6 @@
 //! Score détaillé d'un emploi du temps COURSE_PLACEMENT : le total et le détail par règle —
 //! partagé par le serveur (`klepsydrix_solver_py::score_course_placement`, route
-//! `GET /api/timetable/score`) ET par le navigateur (`klepsydrix_solver_wasm::course_placement_score`,
+//! `GET /api/solver/score`) ET par le navigateur (`klepsydrix_solver_wasm::course_placement_score`,
 //! Worker de la heatmap en mode client, architecture.md § 26.I). Un seul code pour les deux chemins :
 //! le score affiché en mode client est identique, par construction, à celui du serveur (audit
 //! d'architecture, BACK-1).

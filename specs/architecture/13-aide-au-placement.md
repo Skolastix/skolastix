@@ -22,7 +22,7 @@ sequenceDiagram
     participant API as FastAPI (Heatmap Endpoint)
     participant SD as Timefold ScoreDirector (RAM)
 
-    UI->>API: GET /api/courses/{id}/heatmap
+    UI->>API: GET /api/solver/courses/{id}/heatmap
     API->>API: Lecture DB & Construction Problem (RAM)
     API->>SD: Initialisation du ScoreDirector
     loop Pour chaque Timeslot (ex: 120)
@@ -36,7 +36,7 @@ sequenceDiagram
 
 ### B. Explicabilité des Contraintes (Tooltips)
 
-*Mise à jour (décembre 2026)* : le score détaillé de la grille (`GET /api/timetable/score`) suit le
+*Mise à jour (décembre 2026)* : le score détaillé de la grille (`GET /api/solver/score`) suit le
 moteur configuré (`resolve_engine`) ; avec SolverForge, il vient de `score_course_placement`, trié
 de la contrainte la plus grave à la moins grave. En mode client, il est calculé dans le navigateur
 par le même code Rust (§ 26.I). Après un déplacement manuel, l'interface compare

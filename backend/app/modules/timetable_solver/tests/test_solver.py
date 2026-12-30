@@ -2660,9 +2660,9 @@ def test_solverforge_heatmap_matches_timefold_heatmap(db_session: Session):
 
 def test_solverforge_explain_matches_timefold_explain(db_session: Session):
     """`SOLVERFORGE_COURSE_PLACEMENT.explain` comblait le même manquement que `compute_heatmap` :
-    `GET /api/timetable/score` appelait Timefold en dur — score calculé par Java avec
-    SOLVER_ENGINE="solverforge", et 500 sans le paquet `timefold` (distribution Windows, §3.3).
-    Compare les DEUX adaptateurs réels sur l'EDT entier de la fixture, enrichi de plusieurs
+    la route du score (`GET /api/solver/score`, alors sous /api/timetable) appelait Timefold en dur —
+    score calculé par Java avec SOLVER_ENGINE="solverforge", et 500 sans le paquet `timefold`
+    (distribution Windows, §3.3). Compare les DEUX adaptateurs réels sur l'EDT entier de la fixture, enrichi de plusieurs
     contraintes réellement déclenchées (hard : salle-feuille en double réservation et inadaptée,
     cours non placé) : mêmes totaux, et même détail par contrainte déclenchée."""
     from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import TIMEFOLD_COURSE_PLACEMENT

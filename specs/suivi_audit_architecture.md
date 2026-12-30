@@ -2831,7 +2831,7 @@ Rien n'a changé à l'écran. La question, pour chacun : faut-il l'activer ?
 
 | N° | Sujet | Pourquoi ce n'est pas fait | Entrée |
 |---|---|---|---|
-| 12 | Préfixe des routes par module (`/api/timetable_solver/…`) | Les onglets restés sur l'ancienne version recevraient des 404 ; le risque de collision est déjà couvert par un contrôle au démarrage — **à faire (décidé le 2026-12-30), sous une forme plus simple que l'audit** : pas de préfixe par module. Les 4 routes de `timetable_solver` encore sous `/api/timetable/` (`GET …/courses/{course_id}/heatmap`, `GET …/score`, `GET …/status`, `POST …/stop`) passent sous `/api/solver/`, son espace de noms ; `/api/timetable/` reste au seul `timetable_base`. Adapter les appels du front, le client du calcul, les tests et le contrat typé ; le bandeau de nouvelle version couvre les onglets restés ouverts. Les routes génériques (`/api/generic/{ressource}`) ne sont pas concernées | 25 |
+| 12 | Préfixe des routes par module (`/api/timetable_solver/…`) | Les onglets restés sur l'ancienne version recevraient des 404 ; le risque de collision est déjà couvert par un contrôle au démarrage — **à faire (décidé le 2026-12-30), sous une forme plus simple que l'audit** : pas de préfixe par module. Les 4 routes de `timetable_solver` encore sous `/api/timetable/` (`GET …/courses/{course_id}/heatmap`, `GET …/score`, `GET …/status`, `POST …/stop`) passent sous `/api/solver/`, son espace de noms ; `/api/timetable/` reste au seul `timetable_base`. Adapter les appels du front, le client du calcul, les tests et le contrat typé ; le bandeau de nouvelle version couvre les onglets restés ouverts. Les routes génériques (`/api/generic/{ressource}`) ne sont pas concernées — **fait le 2026-12-30** (entrée 32) : `GET /api/solver/status`, `GET /api/solver/score`, `GET /api/solver/courses/{course_id}/heatmap`, `POST /api/solver/stop` ; aucun recouvrement avec `/{kind}/…` (vérifié par un test de la route qui sert chaque adresse) ; pas d'alias, l'ancienne adresse répond 404 avec l'identifiant de compilation (bandeau) ; seul appelant hors de l'interface : le script de la vidéo de démonstration (`user_doc/demo_video/`) | 25, 32 |
 | 13 | Route de l'emploi du temps d'un élève | C'est une lecture, hors du périmètre de GEN-5 — **à faire (décidé le 2026-12-30)** : `GET /api/timetable/students/{student_id}/timetable` devient une méthode de **lecture** de l'élève, appelée par le mécanisme générique (`/api/generic/students/{id}/call/timetable`, droit de lecture de `students`). Plus aucune route propre à `timetable_base` ; adapter `modules/timetable_base/api.ts` (`fetchStudentTimetable`), les tests et le contrat typé | 20 |
 | 14 | Erreurs de validation champ par champ dans la fiche (`details.fields`) | Le serveur les envoie, la fiche ne les affiche pas encore — **à faire (décidé le 2026-12-30)** : la fiche lit `details.fields` d'une erreur `VALIDATION_ERROR` et, pour chaque champ, l'entoure de rouge avec son message en dessous ; elle ouvre l'onglet du premier champ en erreur et y place le curseur, comme pour les champs obligatoires qu'elle vérifie elle-même avant l'envoi. Les erreurs métier sans champ (chevauchement, doublon, `@constrains`) restent en notification | 20 |
 | 15 | Restauration d'une base PostgreSQL avec plusieurs processus | Il faut une vraie instance PostgreSQL pour la traiter — **laissé de côté le 2026-12-30**, noté « à tester » dans `roadmap.md` (§ 11) | 29 |
@@ -3091,4 +3091,65 @@ Rien n'a changé à l'écran. La question, pour chacun : faut-il l'activer ?
     `CONFIRMATION_REQUIRED` affiché comme un message) — sans objet pour `Course` aujourd'hui ;
   - l'édition groupée de plusieurs cours (`Promise.all`) : un seul conflit attend à la fois, les autres
     restent des messages ;
+  - suite complète du back non lancée (consigne).
+
+### 32. Décision n° 12 — les routes de `timetable_solver` sous `/api/solver`, `/api/timetable` au seul `timetable_base` — suites du bilan — fait
+
+- **Serveur.** `timetable_solver/timetable_routes.py` change de préfixe (`/api/timetable` →
+  `/api/solver`) ; fonctions, corps et réponses inchangés. Les quatre adresses : `GET /api/solver/status`,
+  `GET /api/solver/score`, `GET /api/solver/courses/{course_id}/heatmap`, `POST /api/solver/stop`.
+  Pas de préfixe par module (`/api/timetable_solver/…`), pas d'alias des anciennes adresses
+  (décision). Le fichier garde son nom (`timetable_routes.py` : catalogues `.po`, cliquet ruff et
+  renvois de la documentation le citent ; sa docstring dit ce qu'il sert).
+- **Recouvrement avec `/api/solver/{kind}/…` : aucun.** Les routes de `solver_routes.py` ont deux
+  segments après le préfixe (`POST /{kind}/claim`, `GET /{kind}/problem`, `POST /{kind}/result`,
+  `POST /lease/renew|resume|release`) ou un nom fixe (`GET /mode`) : `{kind}` ne capte jamais
+  `status`, `score` ni `stop`, et `/courses/{id}/heatmap` (trois segments) ne ressemble à aucune.
+  L'ordre de déclaration (`routes.py` inclut `timetable_routes` avant `solver_routes`) n'a donc pas
+  d'effet. `assert_unique_routes` ne voit que les doublons exacts (même méthode, même chemin) : il ne
+  dirait rien d'une route à paramètre qui en capterait une autre ; sa docstring le précise désormais.
+  D'où deux tests dans `test_route_guard.py` : pour huit adresses (les quatre déplacées et quatre de
+  `solver_routes.py`), la route qui les sert vraiment — la première reconnue en entier, comme
+  Starlette — est la bonne fonction de `timetable_solver` ; aucune route d'un autre module que
+  `timetable_base` ne reste sous `/api/timetable/`.
+- **Onglets restés sur l'ancienne interface** : vérifié par `TestClient`, `GET /api/timetable/status`
+  répond 404 `NOT_FOUND` en JSON **avec** `X-Skolastix-Build` (posé sur toute réponse de `/api/…`) :
+  `apiFetch` compare cet identifiant et affiche le bandeau « Une nouvelle version… [Recharger] »
+  dès le premier appel (architecture § 32).
+- **Appelants hors de l'interface** (cherchés par `git grep` : `deploy/` — Caddy, fail2ban, systemd,
+  paquet —, `desktop/`, `frontend/e2e/`, `frontend/scripts/`, `site/`, `tools/`, scripts `.sh`, service
+  worker) : un seul, `user_doc/demo_video/generate_demo_edgetts.py` (sondage de l'état et commentaire
+  de l'arrêt), adapté. Les tests de bout en bout n'appellent ni ne simulent ces adresses.
+- **Front** : `modules/timetable_solver/api.ts` (les quatre appels, en-tête) ; commentaires de
+  `solver.ts`, `scoreDetail.ts`, `scoreComparison.ts`, `useLocalHeatmap.ts`,
+  `workers/heatmap.worker.js`, `scoreDetail.test.ts`. Le Worker du calcul et `useClientSolve.ts`
+  n'appelaient aucune de ces adresses (seulement `/api/solver/{kind}/…` et `/lease/…`), rien à
+  changer. **Contrat typé régénéré** (`npm run api:types`) : seuls les quatre chemins et leurs
+  `operationId` changent dans `api.contract.json` et `api.generated.ts` ; aucun code ne les lisait
+  par leur chemin.
+- **Commentaires du code** : `course_placement_adapter.py`, `course_placement_solver.py`, deux
+  commentaires Rust (`klepsydrix_solver_core/.../score.rs`, `klepsydrix_solver_wasm/src/lib.rs`,
+  commentaires seuls : ni recompilation, ni changement de `RULES_VERSION`), `core/route_guard.py`.
+- **Tests adaptés** : `test_client_solve_lease.py` (10 appels à `status`/`stop`), `test_query_budgets.py`
+  (score, budget inchangé), `test_route_guard.py` (exemple synthétique sous `/api/solver`, +9 cas),
+  docstrings de `test_access_control.py`, `test_solver.py`, `test_wasm_score_parity.py`.
+- **Tests et résultats** : `test_route_guard.py`, `test_api_contract.py`, `test_architecture_docs.py`,
+  `test_modules_activation.py` **59 réussis** ; `test_client_solve_lease.py`, `test_access_control.py`,
+  `test_query_budgets.py` **117 réussis** ; `backend/app/modules/timetable_solver/tests` (statut,
+  arrêt, aide au placement, score, calcul) **519 réussis** ; `test_i18n.py`, `test_error_codes.py`,
+  `test_spa_and_lazy_engines.py` **41 réussis** ; `test_api.py` **94 réussis**. Suite complète non
+  lancée (consigne). Front : **vitest 1 011 réussis (168 fichiers), typecheck sans erreur.** Cliquet :
+  mypy 203, ESLint 1 047, knip 0 (= références) ; ruff 1 108 pour 1 106, les deux `I001` de plus
+  étant ceux de l'autre session déjà relevés aux entrées 30 et 31 (`course.py`,
+  `test_placement_class_parts.py`), aucun dans les fichiers touchés ici.
+- **Documentation** : architecture § 28 (liste des routes du module ; § 28.S « Routes en double »
+  allégé et nouveau paragraphe « Un espace de noms par module, sans préfixe par module »), § 18.F et
+  § 18 (contournements, score et carte de chaleur), § 4, § 9, § 13, § 26 (adresses) ;
+  `reference-genere.md` régénéré ; ligne 12 du tableau des décisions.
+- **Écarts et restes** :
+  - un onglet ouvert sur l'ancienne interface, **sous Vite** (développement, pas de
+    `build-id.txt`, donc pas d'en-tête), ne voit pas le bandeau : il reçoit des 404 jusqu'au
+    rechargement ;
+  - les documents d'archive et l'audit (`specs/archive/`, `audit_architecture.md`) gardent les
+    anciennes adresses : ils racontent l'état d'alors ;
   - suite complète du back non lancée (consigne).

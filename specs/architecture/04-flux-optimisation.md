@@ -43,7 +43,7 @@ sequenceDiagram
     API->>DB: Lecture des données (DTOs neutres)
     API->>SV: run_solve(problème, politique de terminaison)
     loop Recherche en mémoire
-        SV-->>API: Progression (lue par l'interface via /api/timetable/status)
+        SV-->>API: Progression (lue par l'interface via /api/solver/status)
     end
     SV-->>API: Meilleure solution
     API->>DB: Écriture commune de la solution

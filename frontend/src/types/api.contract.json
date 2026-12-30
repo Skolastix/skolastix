@@ -872,6 +872,46 @@
     }
    }
   },
+  "/api/solver/courses/{course_id}/heatmap": {
+   "get": {
+    "operationId": "get_course_heatmap_api_solver_courses__course_id__heatmap_get",
+    "parameters": [
+     {
+      "name": "course_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "school_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/solver/lease/release": {
    "post": {
     "operationId": "release_client_solve_lease_api_solver_lease_release_post",
@@ -971,6 +1011,68 @@
         "schema": {
          "$ref": "#/components/schemas/SolverModeResponse"
         }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/solver/score": {
+   "get": {
+    "operationId": "get_score_api_solver_score_get",
+    "parameters": [
+     {
+      "name": "school_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/solver/status": {
+   "get": {
+    "operationId": "get_status_api_solver_status_get",
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/solver/stop": {
+   "post": {
+    "operationId": "stop_solve_api_solver_stop_post",
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {}
        }
       }
      }
@@ -1186,108 +1288,6 @@
         "schema": {
          "$ref": "#/components/schemas/SolverResultResponse"
         }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/timetable/courses/{course_id}/heatmap": {
-   "get": {
-    "operationId": "get_course_heatmap_api_timetable_courses__course_id__heatmap_get",
-    "parameters": [
-     {
-      "name": "course_id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "integer"
-      }
-     },
-     {
-      "name": "school_id",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "integer"
-        },
-        {
-         "type": "null"
-        }
-       ]
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "",
-      "content": {
-       "application/json": {
-        "schema": {}
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/timetable/score": {
-   "get": {
-    "operationId": "get_score_api_timetable_score_get",
-    "parameters": [
-     {
-      "name": "school_id",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "integer"
-        },
-        {
-         "type": "null"
-        }
-       ]
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "",
-      "content": {
-       "application/json": {
-        "schema": {}
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/timetable/status": {
-   "get": {
-    "operationId": "get_status_api_timetable_status_get",
-    "responses": {
-     "200": {
-      "description": "",
-      "content": {
-       "application/json": {
-        "schema": {}
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/timetable/stop": {
-   "post": {
-    "operationId": "stop_solve_api_timetable_stop_post",
-    "responses": {
-     "200": {
-      "description": "",
-      "content": {
-       "application/json": {
-        "schema": {}
        }
       }
      }

@@ -20,7 +20,7 @@ export function compareScore(a: ScoreLevels, b: ScoreLevels): number {
   return (a.hard - b.hard) || (a.medium - b.medium) || (a.soft - b.soft);
 }
 
-/** Les trois niveaux d'une réponse de `GET /api/timetable/score` (champ absent = 0). */
+/** Les trois niveaux d'une réponse de `GET /api/solver/score` (champ absent = 0). */
 export function scoreLevels(score: { hard_score?: number; medium_score?: number; soft_score?: number }): ScoreLevels {
   return { hard: score.hard_score ?? 0, medium: score.medium_score ?? 0, soft: score.soft_score ?? 0 };
 }
