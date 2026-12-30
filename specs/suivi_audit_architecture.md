@@ -2818,7 +2818,7 @@ Rien n'a changé à l'écran. La question, pour chacun : faut-il l'activer ?
 
 | N° | Sujet | Choix retenu | Entrée |
 |---|---|---|---|
-| 4 | Opérateurs `!=` et `not in` | Ils incluent les valeurs vides, comme dans Odoo, règles de droits comprises | 8 |
+| 4 | Opérateurs `!=` et `not in` | Ils incluent les valeurs vides, comme dans Odoo, règles de droits comprises — **validé le 2026-12-30** | 8 |
 | 5 | Colonnes calculées sans expression SQL | Elles ne se trient plus et n'ont plus de sous-total | 18-19 |
 | 6 | Unicité et valeurs vides | Deux valeurs vides sont distinctes (ville sans code postal, enseignant sans prénom) ; le code INSEE ne fait plus partie de la règle des villes ; un lien MEF/classe ne se duplique plus seul | 26 |
 | 7 | Base qui contient des doublons | Sa mise à niveau est refusée, avec la liste des doublons ; la correction se fait en SQL, l'application n'a pas d'outil | 26 |
