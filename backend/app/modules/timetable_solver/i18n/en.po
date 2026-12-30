@@ -316,65 +316,65 @@ msgstr "Rules broken"
 msgid "Contraintes"
 msgstr "Constraints"
 
-#: backend/app/modules/timetable_solver/solver_routes.py:66
+#: backend/app/modules/timetable_solver/solver_routes.py:67
 msgid "Le calcul a été interrompu : le verrou de la grille a été repris."
 msgstr "The calculation was interrupted: the timetable lock was taken over."
 
-#: backend/app/modules/timetable_solver/solver_routes.py:68
+#: backend/app/modules/timetable_solver/solver_routes.py:69
 msgid "Cette opération demande l'identifiant du bail du calcul."
 msgstr "This operation requires the calculation lease identifier."
 
-#: backend/app/modules/timetable_solver/solver_routes.py:70
+#: backend/app/modules/timetable_solver/solver_routes.py:71
 msgid "Une nouvelle version du moteur de calcul est disponible : rechargez la page."
 msgstr "A new version of the calculation engine is available: reload the page."
 
-#: backend/app/modules/timetable_solver/solver_routes.py:72
+#: backend/app/modules/timetable_solver/solver_routes.py:73
 msgid "Seul l'auteur d'un calcul peut le reprendre."
 msgstr "Only the author of a calculation can resume it."
 
-#: backend/app/modules/timetable_solver/solver_routes.py:101
+#: backend/app/modules/timetable_solver/solver_routes.py:102
 msgid "Une nouvelle version du moteur de calcul est disponible : rechargez la page, puis relancez le calcul."
 msgstr "A new version of the calculation engine is available: reload the page, then start the calculation again."
 
-#: backend/app/modules/timetable_solver/solver_routes.py:115
+#: backend/app/modules/timetable_solver/solver_routes.py:116
 #, python-brace-format
 msgid "Le calcul a été interrompu : {name} a repris la main sur la grille pendant qu'il ne donnait plus de nouvelles. Le résultat n'est pas enregistré."
 msgstr "The calculation was interrupted: {name} took over the timetable while it was not responding. The result is not saved."
 
-#: backend/app/modules/timetable_solver/solver_routes.py:118
+#: backend/app/modules/timetable_solver/solver_routes.py:119
 msgid "Le calcul a été interrompu : le verrou de la grille a été repris pendant qu'il ne donnait plus de nouvelles. Le résultat n'est pas enregistré."
 msgstr "The calculation was interrupted: the timetable lock was taken over while it was not responding. The result is not saved."
 
-#: backend/app/modules/timetable_solver/solver_routes.py:237
-#: backend/app/modules/timetable_solver/solver_routes.py:443
+#: backend/app/modules/timetable_solver/solver_routes.py:238
+#: backend/app/modules/timetable_solver/solver_routes.py:444
 #: backend/app/modules/timetable_solver/solver_routes.py:510
 #, python-brace-format
 msgid "Domaine solveur inconnu ou non WASM-portable : {kind!r}."
 msgstr "Unknown solver domain or domain not portable to WASM: {kind!r}."
 
-#: backend/app/modules/timetable_solver/solver_routes.py:243
+#: backend/app/modules/timetable_solver/solver_routes.py:244
 #, python-brace-format
 msgid "Un calcul lancé par {name} est déjà en cours sur cette base : réessayez quand il sera terminé."
 msgstr "A calculation started by {name} is already running on this database: try again when it is over."
 
-#: backend/app/modules/timetable_solver/solver_routes.py:244
+#: backend/app/modules/timetable_solver/solver_routes.py:245
 msgid "Un calcul est déjà en cours sur cette base : réessayez quand il sera terminé."
 msgstr "A calculation is already running on this database: try again when it is over."
 
-#: backend/app/modules/timetable_solver/solver_routes.py:281
+#: backend/app/modules/timetable_solver/solver_routes.py:282
 msgid "Ce calcul a été lancé par un autre utilisateur : seul son auteur peut le reprendre."
 msgstr "This calculation was started by another user: only its author can resume it."
 
-#: backend/app/modules/timetable_solver/solver_routes.py:372
+#: backend/app/modules/timetable_solver/solver_routes.py:373
 msgid "OPTIMIZE_COURSE_PLACEMENT exige max_compute_seconds et max_no_progress_seconds en query params."
 msgstr "OPTIMIZE_COURSE_PLACEMENT requires max_compute_seconds and max_no_progress_seconds as query params."
 
-#: backend/app/modules/timetable_solver/solver_routes.py:414
+#: backend/app/modules/timetable_solver/solver_routes.py:415
 #, python-brace-format
 msgid "Liste de cours illisible : {raw!r}."
 msgstr "Unreadable course list: {raw!r}."
 
-#: backend/app/modules/timetable_solver/solver_routes.py:448
+#: backend/app/modules/timetable_solver/solver_routes.py:449
 msgid "Le problème d'un calcul se lit après la prise du verrou (identifiant de bail manquant)."
 msgstr "A calculation's problem is read after taking the lock (lease identifier missing)."
 
@@ -382,25 +382,25 @@ msgstr "A calculation's problem is read after taking the lock (lease identifier 
 msgid "Le résultat d'un calcul s'enregistre avec son identifiant de bail."
 msgstr "A calculation's result is saved with its lease identifier."
 
-#: backend/app/modules/timetable_solver/timetable_routes.py:23
+#: backend/app/modules/timetable_solver/timetable_routes.py:24
 msgid "Seuls l'auteur du calcul et les administrateurs de la base peuvent l'arrêter."
 msgstr "Only the author of the calculation and the database administrators can stop it."
 
-#: backend/app/modules/timetable_solver/timetable_routes.py:123
+#: backend/app/modules/timetable_solver/timetable_routes.py:124
 #, python-brace-format
 msgid "Ce calcul tourne dans le navigateur de {name} : seul son onglet peut l'arrêter."
 msgstr "This calculation runs in {name}'s browser: only that tab can stop it."
 
-#: backend/app/modules/timetable_solver/timetable_routes.py:126
+#: backend/app/modules/timetable_solver/timetable_routes.py:127
 #, python-brace-format
 msgid "Seuls l'auteur du calcul ({name}) et les administrateurs de la base peuvent l'arrêter."
 msgstr "Only the author of the calculation ({name}) and the database administrators can stop it."
 
-#: backend/app/modules/timetable_solver/timetable_routes.py:134
+#: backend/app/modules/timetable_solver/timetable_routes.py:135
 msgid "Le service de calcul ne répond pas : le calcul en cours n'a pas pu être arrêté."
 msgstr "The calculation service is not responding: the running calculation could not be stopped."
 
-#: backend/app/modules/timetable_solver/timetable_routes.py:140
+#: backend/app/modules/timetable_solver/timetable_routes.py:141
 msgid "Résolution annulée."
 msgstr "Solving cancelled."
 

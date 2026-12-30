@@ -6,7 +6,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from backend.app.core.config import settings
 from backend.app.core.database import check_write_token, current_db_user
 from backend.app.core.log_context import attach_to_handlers, DbSlugContextMiddleware
-from backend.app.core.route_guard import assert_all_routes_scoped, system_scoped
+from backend.app.core.route_guard import assert_all_routes_scoped, assert_unique_routes, system_scoped
 from backend.app.core.error_handlers import register_exception_handlers
 from backend.app.core.startup_checks import assert_safe_configuration
 from backend.app.core.csrf import OriginCheckMiddleware
@@ -60,6 +60,9 @@ async def lifespan(app: FastAPI):
     # elle répond en mode système avec toutes les données). Ici plutôt qu'au niveau module : les
     # include_router() ont déjà tous été exécutés à l'import, l'inventaire des routes est complet.
     assert_all_routes_scoped(app)
+    # Deux routes de même méthode et même chemin (deux modules sous le même préfixe) : FastAPI ne
+    # servirait que la première, sans rien dire. Refus au démarrage (audit MOD-4).
+    assert_unique_routes(app)
 
     # Même esprit que la ligne ci-dessus, appliqué à la configuration plutôt qu'aux routes : une
     # instance exposée avec la clé de signature de démonstration (ou sans https) ne doit pas

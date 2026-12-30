@@ -8,10 +8,15 @@ import pytest
 from datetime import date
 from sqlalchemy.orm import sessionmaker
 from backend.app.core.models.base import Base
-from backend.app.core.models import (
-    School, Teacher, RefAra, RefAre, RefCity, RefCountry, TeacherAra, TeacherAre, TeacherDiscipline,
-    Discipline, SystemSetting,
-)
+from backend.app.core.models import SystemSetting
+from backend.app.modules.base_school.models.discipline import Discipline
+from backend.app.modules.base_school.models.ref_city import RefCity
+from backend.app.modules.base_school.models.ref_country import RefCountry
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.teacher import Teacher, TeacherDiscipline
+from backend.app.modules.timetable_preparation.models.ref_ara import RefAra
+from backend.app.modules.timetable_preparation.models.ref_are import RefAre
+from backend.app.modules.timetable_preparation.models.teacher import TeacherAra, TeacherAre
 from backend.tests.db_test_utils import make_test_engine
 
 # Données de départ qui utilisent des champs des modules base_school_french (codes nationaux…)

@@ -76,7 +76,7 @@ def make_admin_user_override(get_db_dependency):
     s'exécutaient alors en MODE SYSTÈME, moteur de droits entièrement désactivé (voir
     base.py::_apply_access_read_filter). Elles ne validaient donc rien du comportement réel des
     routes vis-à-vis des droits, et obligeaient les vérifications explicites (ex:
-    endpoints.py::_require_course_access) à tolérer un drapeau absent plutôt qu'à refuser.
+    core/access_control.py::require_model_access) à tolérer un drapeau absent plutôt qu'à refuser.
 
     L'utilisateur posé est un admin complet, via le MÊME amorçage qu'en production
     (`init_db.seed_admin_access`) : ce que les tests existants observent est inchangé — un admin

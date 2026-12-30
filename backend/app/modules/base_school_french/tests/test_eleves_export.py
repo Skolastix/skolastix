@@ -8,9 +8,12 @@ from sqlalchemy.orm import sessionmaker
 from xml.etree import ElementTree as ET
 
 from backend.app.core.models.base import Base
-from backend.app.core.models import (
-    School, Division, Mef, MefDivision, RefGrade, SystemSetting, Student,
-)
+from backend.app.core.models import SystemSetting
+from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.base_school.models.mef import Mef, MefDivision
+from backend.app.modules.base_school.models.ref_grade import RefGrade
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.student import Student
 from backend.app.modules.base_school.models.group import Partition, ClassPart, Group
 from backend.app.modules.base_school.models.student import StudentClassPartLink
 from backend.app.modules.base_school_french.models.eleves_export import (

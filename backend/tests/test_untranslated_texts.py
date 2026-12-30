@@ -48,7 +48,6 @@ EXCLUDED = (
     "demo/",                     # données et scénarios de démonstration (init_demo.py compris)
     "core/i18n/",                # le mécanisme de traduction lui-même, et sa ligne de commande
     "core/init_db.py",           # ligne de commande d'initialisation, seeds SQL bruts
-    "modules/timetable_solver/models/compare_solver_engines.py",  # script de mesure (argparse)
 )
 # Ligne de commande des modules (`python -m backend.app.core.modules`) et manifestes.
 EXCLUDED_NAMES = frozenset({"__manifest__.py", "__main__.py"})
@@ -62,7 +61,7 @@ ALLOWED: dict[tuple[str, str], str] = {
     ("modules/timetable_base/models/time_utils.py", "{} min"):
         "unité identique dans les langues proposées, options évaluées au chargement",
     ("modules/base_school/models/group.py", "SPEC_{}"):
-        "code technique de partition (paramètre nommé `label` de _partition_code), jamais affiché",
+        "code technique de partition (paramètre nommé `label` de partition_code), jamais affiché",
 }
 
 _TAG = re.compile(r"<[^>]*>|&[a-zA-Z#0-9]+;")

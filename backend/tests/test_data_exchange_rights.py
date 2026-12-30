@@ -11,11 +11,13 @@ from sqlalchemy.orm import sessionmaker
 
 from backend.app.core.data_exchange import formats
 from backend.app.core.database import get_db
-from backend.app.core.models import IrModelAccess, ResGroup, School, SystemSetting, Teacher, User
+from backend.app.core.models import IrModelAccess, ResGroup, SystemSetting, User
 from backend.app.core.models.base import Base
 from backend.app.core.models.user import UserIdentityProvider
 from backend.app.core.modules.security import ADMIN, EXPORT_GROUP, IMPORT_GROUP, compute_rights
 from backend.app.main import app
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.teacher import Teacher
 from backend.tests.db_test_utils import make_test_engine
 
 # Données de départ propres au module français (`School.uai`, ajouté par base_school_french) :

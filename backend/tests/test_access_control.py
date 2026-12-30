@@ -7,10 +7,18 @@ import json
 import pytest
 from sqlalchemy.orm import sessionmaker
 from backend.app.core.models.base import Base, AccessDeniedError
-from backend.app.core.models import (
-    School, Discipline, Subject, Division, Mef, MefDivision, RefGrade, Student, Course,
-    User, ResGroup, IrModelAccess, SystemSetting, Teacher, Modality, RefWeightingCoefficient,
-)
+from backend.app.core.models import User, ResGroup, IrModelAccess, SystemSetting
+from backend.app.modules.base_school.models.discipline import Discipline
+from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.base_school.models.mef import Mef, MefDivision
+from backend.app.modules.base_school.models.ref_grade import RefGrade
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.student import Student
+from backend.app.modules.base_school.models.subject import Subject
+from backend.app.modules.base_school.models.teacher import Teacher
+from backend.app.modules.timetable_base.models.course import Course
+from backend.app.modules.timetable_base.models.modality import Modality
+from backend.app.modules.timetable_preparation.models.ref_weighting_coefficient import RefWeightingCoefficient
 from backend.tests.db_test_utils import make_test_engine
 
 # Données de départ qui utilisent des champs des modules base_school_french (codes nationaux…)
@@ -119,8 +127,8 @@ class TestTimetableEndpointsGuard:
     """
     Les routes /api/timetable/* (score, calcul…) et `Course.reset_placements` (remise à zéro de la
     grille, appelée par le mécanisme générique des méthodes) portent sur TOUS les cours — voir
-    architecture.md, "audit des contournements". `require_course_access()` (models/course_access.py)
-    y est appelé explicitement ; ce test vérifie qu'il bloque bien plutôt que de se fier à la seule
+    architecture.md, "audit des contournements". `require_model_access(db, Course, …)`
+    (core/access_control.py) y est appelé explicitement ; ce test vérifie qu'il bloque bien plutôt que de se fier à la seule
     lecture du code.
     """
     @pytest.mark.requires_modules("timetable_solver")
@@ -167,7 +175,7 @@ class TestTimetableEndpointsGuard:
 
     def test_write_endpoint_refused_when_write_right_carries_a_domain(self, db_session):
         """
-        Cœur du traitement dissymétrique (voir endpoints.py::_require_course_access) : `perm_write`
+        Cœur du traitement dissymétrique (voir core/access_control.py::require_model_access) : `perm_write`
         assorti d'un domaine signifie « vous pouvez écrire sur CE sous-ensemble ». Or /reset écrit
         sur TOUS les cours et ne sait pas se restreindre — le laisser passer ferait déborder
         l'écriture hors du domaine, exactement ce que le domaine interdit.
@@ -188,7 +196,7 @@ class TestTimetableEndpointsGuard:
         with pytest.raises(AccessDeniedError) as exc_info:
             reset(db_session)
         assert exc_info.value.status == 403
-        assert "ensemble des cours" in exc_info.value.message
+        assert "tous les enregistrements de courses" in exc_info.value.message
 
     @pytest.mark.requires_modules("timetable_solver")
 
@@ -245,7 +253,7 @@ class TestTimetableEndpointsGuard:
 
     def test_endpoint_refuses_when_user_flag_is_absent(self, db_session):
         """
-        Fail-closed, contrairement au reste du moteur de droits : `_require_course_access` n'est
+        Fail-closed, contrairement au reste du moteur de droits : `require_model_access` n'est
         appelée que depuis des routes HTTP, où `current_db_user` (dépendance de routeur, garantie
         au démarrage par core/route_guard.py) a toujours posé le drapeau. Son absence ne peut donc
         signaler qu'un câblage cassé — pas un mode système légitime, et surtout pas une raison de
@@ -565,7 +573,7 @@ class TestLastAdminGuard:
 
     def test_deleting_a_person_record_linked_to_the_last_admin_is_blocked(self, db_session):
         """HasUserAccount.delete() (Teacher/Student/...) route par User.delete() — même garde-fou."""
-        from backend.app.core.models import Teacher
+        from backend.app.modules.base_school.models.teacher import Teacher
 
         admin_group = self._admin_group(db_session)
         school = School.create(db_session, {"uai": "1234567A", "name": "Collège Test"})

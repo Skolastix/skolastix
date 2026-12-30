@@ -7,9 +7,14 @@ from datetime import date
 import pytest
 from sqlalchemy.orm import sessionmaker
 from backend.app.core.models.base import Base
-from backend.app.core.models import (
-    School, Division, Mef, MefDivision, RefGrade, SystemSetting, Student, Subject, Discipline,
-)
+from backend.app.core.models import SystemSetting
+from backend.app.modules.base_school.models.discipline import Discipline
+from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.base_school.models.mef import Mef, MefDivision
+from backend.app.modules.base_school.models.ref_grade import RefGrade
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.student import Student
+from backend.app.modules.base_school.models.subject import Subject
 from backend.app.modules.base_school.models.group import Partition, ClassPart, Group, ClassPartLink
 from backend.app.modules.base_school.models.student import StudentClassPartLink
 from backend.tests.db_test_utils import make_test_engine

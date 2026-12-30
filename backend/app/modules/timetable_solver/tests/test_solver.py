@@ -2824,7 +2824,8 @@ def test_non_teaching_staff_conflict_matches_rust_port(db_session: Session):
 
 def _detached_student(db_session, school, first_name="Paul"):
     """Élève d'une classe (avec son MEF), à détacher dans des cours hors de sa classe."""
-    from backend.app.core.models import Mef, MefDivision, RefGrade
+    from backend.app.modules.base_school.models.mef import Mef, MefDivision
+    from backend.app.modules.base_school.models.ref_grade import RefGrade
     grade = db_session.query(RefGrade).first() or RefGrade.create(db_session, {"name": "4EME"})
     mef = db_session.query(Mef).first() or Mef.create(db_session, {
         "school_id": school.id, "code_national": "MEF4", "name": "4e", "ref_grade_id": grade.id,

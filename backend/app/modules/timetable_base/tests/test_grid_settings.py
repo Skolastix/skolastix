@@ -8,9 +8,13 @@ import json
 import pytest
 from sqlalchemy.orm import sessionmaker
 from backend.app.core.models.base import Base
-from backend.app.core.models import (
-    School, Discipline, Subject, SystemSetting, GridDaySettings, Timeslot, Course,
-)
+from backend.app.core.models import SystemSetting
+from backend.app.modules.base_school.models.discipline import Discipline
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.subject import Subject
+from backend.app.modules.timetable_base.models.course import Course
+from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
+from backend.app.modules.timetable_base.models.timeslot import Timeslot
 from backend.app.modules.timetable_base.wizards.grid_settings import WizardGridSettings, _display_bounds
 from backend.app.modules.timetable_base.models.time_utils import get_standard_timeslot_duration_options
 from backend.tests.db_test_utils import make_test_engine

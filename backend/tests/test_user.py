@@ -6,11 +6,18 @@ destiné à accueillir tout futur test lié à l'authentification/aux comptes ut
 import pytest
 from sqlalchemy.orm import sessionmaker
 from backend.app.core.models.base import Base
-from backend.app.core.models import (
-    School, Teacher, NonTeachingStaff, Student, Parent, User, UserIdentityProvider,
-    Division, Mef, MefDivision, RefGrade, SystemSetting, Course, Subject, Discipline,
-    StudentParentLink,
-)
+from backend.app.core.models import User, UserIdentityProvider, SystemSetting
+from backend.app.modules.base_school.models.discipline import Discipline
+from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.base_school.models.mef import Mef, MefDivision
+from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
+from backend.app.modules.base_school.models.parent import Parent
+from backend.app.modules.base_school.models.ref_grade import RefGrade
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.student import Student, StudentParentLink
+from backend.app.modules.base_school.models.subject import Subject
+from backend.app.modules.base_school.models.teacher import Teacher
+from backend.app.modules.timetable_base.models.course import Course
 from backend.tests.db_test_utils import make_test_engine
 
 # Données de départ qui utilisent des champs du module base_school_french (codes nationaux…) :

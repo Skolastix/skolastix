@@ -204,13 +204,13 @@ class CoursePlacementActions:
         """
         « Réinitialiser » la grille : tous les cours retirés et désépinglés. Porte sur TOUS les cours :
         refusée si le droit d'écriture est restreint à une partie d'entre eux
-        (`require_course_access`, architecture.md § 18.F).
+        (`require_model_access`, architecture.md § 18.F).
         """
         from sqlalchemy import select
 
-        from backend.app.modules.timetable_base.models.course_access import require_course_access
+        from backend.app.core.access_control import require_model_access
 
-        require_course_access(db, "write")
+        require_model_access(db, cls, "write")
         for course in db.execute(select(cls)).scalars().unique().all():
             course.update(db, {"timeslot_id": None, "is_pinned": False})
         return {"status": "success"}

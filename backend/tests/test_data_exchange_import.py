@@ -14,9 +14,11 @@ from backend.app.core.data_exchange.importer import (
     ImportMappingError, convert_scalar, import_table, suggest_mapping,
 )
 from backend.app.core.data_exchange.fields import field_map
-from backend.app.core.models import (
-    ClassPart, Division, Group, IrModelAccess, Partition, ResGroup, School, SystemSetting, Teacher, User,
-)
+from backend.app.core.models import IrModelAccess, ResGroup, SystemSetting, User
+from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.base_school.models.group import ClassPart, Group, Partition
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.teacher import Teacher
 from backend.app.core.models.base import Base
 from backend.tests.db_test_utils import is_postgres_backend, make_test_engine
 

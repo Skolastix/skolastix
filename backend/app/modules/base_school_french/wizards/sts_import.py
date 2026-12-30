@@ -50,7 +50,7 @@ from backend.app.core.models.base import TransientModel, requires_access
 from backend.app.modules.base_school.models.discipline import Discipline
 from backend.app.modules.base_school.models.gender import GENDER_FROM_STS
 from backend.app.modules.base_school.models.division import Division
-from backend.app.modules.base_school.models.group import ClassPart, Group, Partition, _partition_code
+from backend.app.modules.base_school.models.group import ClassPart, Group, Partition, partition_code
 from backend.app.modules.base_school.models.mef import Mef, MefDivision, MefService
 from backend.app.modules.base_school.models.ref_city import RefCity
 from backend.app.modules.base_school_french.models.ref_function import RefFunction
@@ -713,7 +713,7 @@ def _attach_group_divisions(db: Session, group, groupe: dict, divisions_par_code
         if not division:
             continue
 
-        code_partition = _partition_code(db, division.id, f"STS_{group.name}")
+        code_partition = partition_code(db, division.id, f"STS_{group.name}")
         partition = db.query(Partition).filter(Partition.code == code_partition).first()
         if not partition:
             partition = Partition.create(db, {

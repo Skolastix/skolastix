@@ -36,16 +36,21 @@ from backend.app.core.modules import load_modules  # noqa: E402
 load_modules()
 
 
-def __getattr__(name):
+def __getattr__(name: str) -> object:
     """
-    Compatibilité : une classe de modèle déplacée dans un module (voir architecture.md § 28) reste
-    importable depuis ce paquet — `from backend.app.core.models import RefWeightingCoefficient` —
-    pourvu que son module soit chargé par l'instance. Rien n'est importé d'avance : la recherche
-    se fait parmi les classes déjà enregistrées.
+    Ce paquet ne donne que les modèles **du socle** (importés ci-dessus). Un modèle métier s'importe
+    depuis son module (`from backend.app.modules.base_school.models.teacher import Teacher`) : le test
+    d'architecture (`test_architecture.py`) voit alors la dépendance et la compare aux manifestes
+    (audit MOD-4, architecture.md § 28.S). Demander ici un modèle métier lève une `ImportError` qui
+    donne le bon chemin — `ImportError` et non `AttributeError`, que `from … import …` remplacerait
+    par un message sans ce chemin.
     """
-    from backend.app.core.models.base import Base
-
     for mapper in Base.registry.mappers:
-        if mapper.class_.__name__ == name:
-            return mapper.class_
+        model = mapper.class_
+        if model.__name__ == name:
+            raise ImportError(
+                f"{name} est un modèle métier : l'importer depuis son module, "
+                f"« from {model.__module__} import {name} », et non depuis backend.app.core.models "
+                "(réservé aux modèles du socle)."
+            )
     raise AttributeError(f"module 'backend.app.core.models' has no attribute {name!r}")

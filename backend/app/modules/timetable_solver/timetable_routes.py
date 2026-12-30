@@ -8,12 +8,13 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from backend.app.modules.timetable_base.models.course_access import require_course_access as _require_course_access
+from backend.app.core.access_control import require_model_access
 from backend.app.core import db_registry
 from backend.app.core.database import get_db
 from backend.app.core.system_mode import sudo
 from backend.app.core.errors import AppError, declare_error_code
 from backend.app.core.i18n import _, N_
+from backend.app.modules.timetable_base.models.course import Course
 from backend.app.modules.timetable_solver.models.executor import get_client
 
 router = APIRouter(prefix="/api/timetable")
@@ -49,7 +50,7 @@ def _job_overview(db: Session, job: Optional[dict], client_job: bool, active: bo
     l'onglet qui calcule.
     """
     from backend.app.core.access_control import user_has_group
-    from backend.app.core.exclusive_mode import _utcnow, lease_is_stale, user_display_name
+    from backend.app.core.exclusive_mode import lease_is_stale, user_display_name, utcnow
 
     if not active or job is None:
         return {"mode": None, "is_mine": False, "requested_by_name": None, "requested_at": None,
@@ -58,7 +59,7 @@ def _job_overview(db: Session, job: Optional[dict], client_job: bool, active: bo
     mine = user is not None and job["requested_by"] == user
     silent = None
     if client_job and job["lease_renewed_at"] is not None:
-        silent = max(0, round((_utcnow() - job["lease_renewed_at"]).total_seconds()))
+        silent = max(0, round((utcnow() - job["lease_renewed_at"]).total_seconds()))
     return {
         "mode": "client" if client_job else "server",
         "is_mine": mine,
@@ -90,7 +91,7 @@ from backend.app.modules.timetable_solver.models.course_placement_solver import 
 
 @router.get("/score")
 def get_score(school_id: Optional[int] = None, db: Session = Depends(get_db)):
-    _require_course_access(db, "read")
+    require_model_access(db, Course, "read")
     # Mode système délibéré : le score est un agrégat sur TOUS les cours, limite assumée et
     # documentée (architecture.md § 18.F) ; seul le résultat calculé (un dictionnaire) repart.
     with sudo(db) as sdb:
@@ -98,7 +99,7 @@ def get_score(school_id: Optional[int] = None, db: Session = Depends(get_db)):
 
 @router.get("/courses/{course_id}/heatmap")
 def get_course_heatmap(course_id: int, school_id: Optional[int] = None, db: Session = Depends(get_db)):
-    _require_course_access(db, "read")
+    require_model_access(db, Course, "read")
     # Mode système délibéré : même limite assumée que le score (agrégat sur tous les cours).
     with sudo(db) as sdb:
         return calculate_course_heatmap(sdb, course_id, school_id)
@@ -109,7 +110,7 @@ def stop_solve(db: Session = Depends(get_db)):
     en recours, aux membres du groupe « Admin » de la base : 403 `SOLVE_STOP_FORBIDDEN` à tout
     autre (audit d'architecture SEP-1 point 8). Un calcul fait dans le navigateur ne s'arrête que
     depuis l'onglet qui calcule : aucune route ne permet à un autre de le faire."""
-    _require_course_access(db, "write")
+    require_model_access(db, Course, "write")
     from backend.app.core.access_control import user_has_group
     from backend.app.core.exclusive_mode import (
         CLIENT_KIND_PREFIX, JOB_QUEUED, JOB_RUNNING, read_job, record_stop_request, user_display_name,

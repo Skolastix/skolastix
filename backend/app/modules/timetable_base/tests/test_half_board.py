@@ -6,7 +6,9 @@ services non conformes dans l'assistant « Grille horaire » et refus de démarr
 import pytest
 from sqlalchemy.orm import sessionmaker
 from backend.app.core.models.base import Base
-from backend.app.core.models import School, SystemSetting, GridDaySettings
+from backend.app.core.models import SystemSetting
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
 from backend.app.modules.timetable_base.models.half_board import (
     HalfBoardService, assert_half_board_services_conform, non_conforming_services, service_problems,
 )

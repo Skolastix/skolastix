@@ -54,7 +54,7 @@ from backend.app.core.html_text import callout_html, esc
 from backend.app.core.models.base import TransientModel, requires_access
 from backend.app.modules.base_school.models.gender import GENDER_FROM_STS
 from backend.app.modules.base_school.models.division import Division
-from backend.app.modules.base_school.models.group import Group, Partition, ClassPart, _partition_code
+from backend.app.modules.base_school.models.group import Group, Partition, ClassPart, partition_code
 from backend.app.modules.base_school.models.mef import Mef, MefDivision
 from backend.app.modules.base_school.models.parent import Parent
 from backend.app.modules.base_school.models.ref_city import RefCity
@@ -542,7 +542,7 @@ def _apply_groups(db: Session, students_flux, students_par_eleve_id: dict, selec
             else:
                 compteurs["updated"] += 1
 
-            code_partition = _partition_code(db, division.id, f"SIECLE_{group.name}")
+            code_partition = partition_code(db, division.id, f"SIECLE_{group.name}")
             partition = db.query(Partition).filter(Partition.code == code_partition).first()
             if not partition:
                 partition = Partition.create(db, {

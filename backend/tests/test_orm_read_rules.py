@@ -13,9 +13,11 @@ import pytest
 from sqlalchemy import event, select
 from sqlalchemy.orm import sessionmaker
 
-from backend.app.core.models import (
-    ClassPart, Division, IrModelAccess, Partition, ResGroup, School, SystemSetting, Teacher, User,
-)
+from backend.app.core.models import IrModelAccess, ResGroup, SystemSetting, User
+from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.base_school.models.group import ClassPart, Partition
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.teacher import Teacher
 from backend.app.core.models.base import AccessDeniedError, Base
 from backend.app.core.system_mode import is_restricted, read_rules, sudo, system_copy, system_session
 from backend.tests.db_test_utils import make_test_engine

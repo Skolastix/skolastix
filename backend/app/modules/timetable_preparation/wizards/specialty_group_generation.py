@@ -25,7 +25,7 @@ from backend.app.modules.base_school.models.subject import Subject
 from backend.app.modules.base_school.models.mef import Mef, MefService
 from backend.app.modules.base_school.models.group import (
     Partition, find_or_create_group,
-    _find_or_create_specialty_partition, _ensure_specialty_class_parts,
+    find_or_create_specialty_partition, ensure_specialty_class_parts,
 )
 from backend.app.modules.base_school.models.service import Service
 from backend.app.core.html_text import esc, warnings_html
@@ -171,8 +171,8 @@ def _apply_specialty_plan(db: Session, plan: dict) -> dict:
 
             class_part_ids = []
             for division_id, div_students in students_by_division.items():
-                partition = _find_or_create_specialty_partition(db, division_id, subject)
-                parts = _ensure_specialty_class_parts(db, partition, subject, len(bins))
+                partition = find_or_create_specialty_partition(db, division_id, subject)
+                parts = ensure_specialty_class_parts(db, partition, subject, len(bins))
                 class_part = parts[bin_index]
                 class_part.update(db, {"student_ids": [s.id for s in div_students]})
                 class_part_ids.append(class_part.id)

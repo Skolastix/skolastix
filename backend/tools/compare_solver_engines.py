@@ -26,9 +26,13 @@ chaque session est explicitement `rollback()`ée avant fermeture, jamais committ
 
 Usage :
     PYO3_PYTHON="$PWD/backend/.venv/bin/python" \\
-    backend/.venv/bin/python -m backend.app.modules.timetable_solver.models.compare_solver_engines \\
+    backend/.venv/bin/python -m backend.tools.compare_solver_engines \\
         [--repetitions 3] [--course-placement-seconds 15] [--classroom-assignment-seconds 15] \\
         [--teachers 8] [--courses 25] [--classrooms 6] [--real-demo-data]
+
+Outil de développement, rangé hors de `backend/app` (audit d'architecture MOD-4) : il importe
+Timefold dès son chargement et n'est donc jamais livré (paquet `.deb`, distribution Windows), sans
+exclusion à écrire dans leurs scripts.
 
 Précondition : `klepsydrix_solver_py` doit être installé en mode `--release` (voir
 plan_migration_multi_solver.md, règle de build Rust — un vrai solve SolverForge sur un build debug

@@ -12,15 +12,22 @@ from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
 from backend.app.core.database import current_db_user, get_db
+from backend.app.core.models.base import Base
 from backend.app.core.modules import ModuleError, loaded_modules
 from backend.app.core.modules.activation import (
-    active_attribute, filter_openapi, inactive_modules, inactive_field_names, module_states,
-    read_inactive, resource_owners, set_module_active, strip_inactive_fields,
+    active_attribute,
+    filter_openapi,
+    inactive_field_names,
+    inactive_modules,
+    module_states,
+    read_inactive,
+    resource_owners,
+    set_module_active,
+    strip_inactive_fields,
 )
 from backend.app.core.modules.state import ir_modules
 from backend.app.core.modules.ui import MODULE_KEY, assembled_ui
 from backend.app.main import app
-from backend.app.core.models.base import Base
 from backend.tests.db_test_utils import make_admin_user_override, make_test_engine
 
 pytestmark = pytest.mark.requires_modules("timetable_french", "timetable_solver")
@@ -234,7 +241,8 @@ class TestApi:
             app.dependency_overrides.pop(current_db_user, None)
 
     def test_deactivated_module_disappears_then_comes_back(self, client, db_session):
-        from backend.app.core.models import Discipline, Subject
+        from backend.app.modules.base_school.models.discipline import Discipline
+        from backend.app.modules.base_school.models.subject import Subject
 
         client.get("/api/ui/whoami")  # amorce l'administrateur de test et ses droits
         discipline = Discipline.create(db_session, {"code": "SCI", "name": "Sciences"})
@@ -308,13 +316,17 @@ class TestInactiveModuleRules:
         return TestSessionLocal()
 
     def test_controls_of_an_active_module_apply(self, db_session):
-        from backend.app.core.models import School
+        from backend.app.modules.base_school.models.school import School
 
         with pytest.raises(ValueError, match="UAI"):
             School.create(db_session, {"name": "Collège sans UAI"})
 
     def test_controls_of_an_inactive_module_are_ignored(self, db_session):
-        from backend.app.core.models import Discipline, Mef, RefGrade, School, Subject
+        from backend.app.modules.base_school.models.discipline import Discipline
+        from backend.app.modules.base_school.models.mef import Mef
+        from backend.app.modules.base_school.models.ref_grade import RefGrade
+        from backend.app.modules.base_school.models.school import School
+        from backend.app.modules.base_school.models.subject import Subject
 
         self._deactivate(db_session, "base_school_french")
         db = self._fresh()
@@ -331,8 +343,8 @@ class TestInactiveModuleRules:
 
     def test_constraints_of_core_layers_still_apply(self, db_session):
         """Seules les couches du module inactif sont sautées : les contrôles des autres restent."""
-        from backend.app.core.models import RefCountry
         from backend.app.modules.base_school.models.ref_city import RefCity
+        from backend.app.modules.base_school.models.ref_country import RefCountry
 
         self._deactivate(db_session, "base_school_french")
         db = self._fresh()
@@ -344,8 +356,8 @@ class TestInactiveModuleRules:
             db.close()
 
     def test_write_overrides_of_an_inactive_module_hand_over_to_super(self, db_session):
-        from backend.app.core.models import RefCountry
         from backend.app.modules.base_school.models.ref_city import RefCity
+        from backend.app.modules.base_school.models.ref_country import RefCountry
 
         france = RefCountry.create(db_session, {"code": "FR", "name": "France"})
         db_session.commit()

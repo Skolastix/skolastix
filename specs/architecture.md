@@ -1032,7 +1032,7 @@ par intermittence sans que le moteur ni la contrainte soient en cause. SolverFor
 même problème en une fraction de ce budget.
 
 ### D. Comparer les deux moteurs
-`python -m backend.app.modules.timetable_solver.models.compare_solver_engines` résout plusieurs fois le même jeu de données (synthétique, ou la base de démonstration avec `--real-demo-data`) avec les deux moteurs, à budget égal, et affiche temps et scores (hard, medium, soft) côte à côte. Il exige Timefold. Résultats de référence : §26.F.
+`python -m backend.tools.compare_solver_engines` résout plusieurs fois le même jeu de données (synthétique, ou la base de démonstration avec `--real-demo-data`) avec les deux moteurs, à budget égal, et affiche temps et scores (hard, medium, soft) côte à côte. Il exige Timefold. Résultats de référence : §26.F. Outil de développement, il vit dans `backend/tools/`, hors de `backend/app` : jamais livré, sans exclusion à écrire dans les scripts de paquetage (audit MOD-4).
 
 ### E. Mesure de couverture
 Possible avec `coverage.py` et `pytest-cov` (non installé par défaut). Les anciens chiffres (88 % du backend, 98 % de `constraints.py`) datent de l'époque où Timefold était le seul moteur et ne sont plus à jour.
@@ -1851,7 +1851,7 @@ générique, un import ou l'assistant IA pouvaient écrire un calendrier troué.
 - **Limite assumée** : un calendrier de plusieurs périodes ne s'importe pas ligne à ligne (la première
   ligne seule ne couvre pas l'année) ; les tests qui posent des périodes isolées sans calendrier
   complet le font sous `period_calendar_batch`.
-- Tests : `backend/tests/test_period_calendar.py` (code par calendrier, règles, suppression, cascade,
+- Tests : `backend/app/modules/base_school/tests/test_period_calendar.py` (code par calendrier, règles, suppression, cascade,
   `set_calendar` direct et par la route — refus sans écriture partielle —, dates de l'établissement,
   migration et rejeu) ; `frontend/src/modules/base_school/PeriodTransitionManager.test.ts` (panneau du module frontend `base_school` depuis l'audit MOD-2, § 15.AV).
 
@@ -2739,8 +2739,8 @@ TanStack Query passe à sa `queryFn`.
   `set_placement` n'accepte que `timeslot_id`, `is_pinned`, `classroom_requirement_ids`,
   `week_type`, `duration_minutes` (le reste passe par la fiche, PATCH générique) ; une erreur de
   validation y est un 400 (`VALIDATION_ERROR`) comme partout, et non plus le 409 de l'ancienne route.
-  `reset_placements` garde le contrôle « tous les cours » (`models/course_access.py::
-  require_course_access`, § 18.F). Budget de requêtes : `test_query_budgets.py::
+  `reset_placements` garde le contrôle « tous les cours » (`require_model_access(db,
+  Course, "write")` du socle, § 18.F). Budget de requêtes : `test_query_budgets.py::
   test_grid_gesture_query_budget` (69 requêtes pour placer un cours, sans pente).
 - **Réponse et fenêtre de conflit** : le front (`services/api.ts`) reçoit une `ApiError` de code
   `PLACEMENT_CONFLICT` ; le module `timetable_base` a enregistré pour ce code le comportement
@@ -3941,7 +3941,7 @@ direct n'appliquait pas la règle. Désormais :
   (et avec eux le dédoublonnage par `session.id` d'`App.vue`, jamais effectif puisque la route
   renvoyait `session_id` — bogue de la section 1.4 de l'audit).
 
-Tests : `backend/tests/test_delete_impact.py` (pour chacune des cinq ressources : 409 sans rien
+Tests : `backend/app/modules/timetable_base/tests/test_delete_impact.py` (pour chacune des cinq ressources : 409 sans rien
 modifier, puis suppression confirmée qui retire le cours ; sans impact, pas de confirmation ;
 sélection aux effets fusionnés ; suppression refusée qui laisse la grille intacte ; règle appliquée
 par un appel Python direct ; cours illisible compté sans être nommé ; anciennes routes en 404).
@@ -6300,9 +6300,10 @@ données ou non :
   cours d'un geste aussi (`CoursePlacementActions._readable`), et `update()` vérifie le domaine
   d'écriture de chaque cours modifié.
 - **Routes sans équivalent CRUD** (`score`, `heatmap`, `solve`, `stop`) et `Course.reset_placements` :
-  vérification explicite (`models/course_access.py::require_course_access(db, "read"|"write")`,
-  qui lève `AccessDeniedError`, 403 `ACCESS_DENIED`), portant sur le MODÈLE
-  Course et non par enregistrement — ces routes agissent sur **tous** les cours à la fois, jamais
+  vérification explicite par le contrôle public du socle
+  (`core/access_control.py::require_model_access(db, Course, "read"|"write")`, audit MOD-4 ; avant,
+  `timetable_base/models/course_access.py::require_course_access`), qui lève `AccessDeniedError`,
+  403 `ACCESS_DENIED`, portant sur le MODÈLE Course et non par enregistrement — ces routes agissent sur **tous** les cours à la fois, jamais
   sur un cours précis. D'où un traitement **dissymétrique entre lecture et écriture** :
   - *lecture* (`score`, `heatmap`) : `perm_read` suffit, un domaine restrictif
     n'est pas appliqué. Ces routes renvoient des agrégats calculés sur l'ensemble des cours — un
@@ -6317,7 +6318,7 @@ données ou non :
     `ir_model_access` sans domaine (même venue d'un autre groupe) suffit à autoriser l'action,
     cohérent avec la combinaison en OR appliquée partout ailleurs.
 
-`require_course_access` est par ailleurs **fail-closed sur le drapeau `db.skolastix_user_id`
+`require_model_access` est par ailleurs **fail-closed sur le drapeau `db.skolastix_user_id`
 absent** (`RuntimeError`), contrairement au reste du moteur de droits (`base.py`,
 `generic.py::_check_rpc_access`) qui traite cette absence comme un mode système légitime. La
 différence tient au point d'appel : ces fonctions-là sont aussi traversées par du code interne
@@ -6348,7 +6349,7 @@ hors du périmètre "droits par modèle" retenu ici (pas de droit au niveau cham
 effectif d'un élève (`GET /api/timetable/students/{id}/timetable`), citée par GEN-5 mais sans
 décision : c'est une lecture calculée (morceaux suivis, cours partiellement remplacés) qui n'est pas
 un enregistrement d'une ressource ; elle reste une route (lecture de l'élève par `Student.read()`,
-`require_course_access(db, "read")`).
+`require_model_access(db, Course, "read")`).
 
 **Routes de changement de structure** (`simulate-change`, `apply-change`) : **supprimées** (audit
 d'architecture du 2026-12-29, SEP-4). La règle qu'elles orchestraient depuis l'interface — retirer de
@@ -6503,7 +6504,7 @@ en plus un code non déclaré. Codes livrés :
 |---|---|---|---|
 | `VALIDATION_ERROR` | 400 / 422 | socle | `ValueError` (validation métier, convention du projet) ; erreurs de Pydantic (422) avec `details.fields` |
 | `INTEGRITY_ERROR` | 400 | socle | contrainte SQL — message générique, le SQL est journalisé, jamais renvoyé |
-| `ACCESS_DENIED` | 403 | socle | `AccessDeniedError` (moteur de droits, `browse()`, `require_course_access`) |
+| `ACCESS_DENIED` | 403 | socle | `AccessDeniedError` (moteur de droits, `browse()`, `require_model_access`) |
 | `UNSUPPORTED_OPERATION` | 405 | socle | `UnsupportedOperationError` (opération interdite sur ce modèle) |
 | `CONFIRMATION_REQUIRED` | 409 | socle | effets à confirmer avant d'écrire (`details.confirmation_required`) |
 | `WRITE_TOKEN_STALE` | 409 | socle | jeton d'écriture périmé (`database.py::check_write_token`) |
@@ -7394,7 +7395,7 @@ résultat), `rpc_preview` en dry-run suivi de `rpc_generate`, deux fois le **mê
   `part_count` (réutiliserait n'importe quelle `Partition` de la division au même nombre de
   parties, sans lien avec la matière). Un code déterministe (`f"SPEC_{subject.code}"`) identifie
   sans ambiguïté la `Partition` propre à cette matière dans cette division — un petit résolveur
-  dédié (`_find_or_create_specialty_partition`/`_ensure_specialty_class_parts`, `group.py`, juste
+  dédié (`find_or_create_specialty_partition`/`ensure_specialty_class_parts`, `group.py`, juste
   après `find_or_create_partition`) plutôt qu'un mésusage des deux stratégies génériques
   existantes.
 - **`Group` cross-division** : `find_or_create_group` (§6), déjà générique, sans changement.
@@ -8432,10 +8433,12 @@ backend/app/modules/timetable_solver/models/     (module timetable_solver, § 28
 ├── solverforge_engine/             # adaptateurs Python + workspace Rust
 │   └── rust/  klepsydrix_solver_core (modèle + contraintes), klepsydrix_solver_py (PyO3),
 │              klepsydrix_solver_wasm (wasm-bindgen), build_solverforge.sh
-├── timefold_engine/                # adaptateurs Timefold, constraints.py, room_constraints.py,
+└── timefold_engine/                # adaptateurs Timefold, constraints.py, room_constraints.py,
 │                                   # java_heatmap_hook/
-└── compare_solver_engines.py       # outil de comparaison des deux moteurs (§26.F)
 ```
+
+L'outil de comparaison des deux moteurs (§26.F) est un outil de développement : il vit hors du
+module, dans `backend/tools/compare_solver_engines.py` (audit MOD-4).
 
 L'affectation des enseignants (algorithme classique, hors moteurs, §20) vit dans le module
 `timetable_preparation` (`models/teacher_assignment_solver.py`).
@@ -8757,7 +8760,7 @@ lot 2, 2026-12-24 ; les contraintes des moteurs viennent aux lots 3 et 4).
 
 ### F. Pourquoi SolverForge par défaut
 
-Mesures de l'outil `python -m backend.app.modules.timetable_solver.models.compare_solver_engines` (plan §3.1), même jeu
+Mesures de l'outil `python -m backend.tools.compare_solver_engines` (plan §3.1), même jeu
 de données et même budget pour les deux moteurs :
 
 | Domaine | Moteur | Temps moyen | Score final |
@@ -10052,7 +10055,7 @@ La CI fait les deux passes à chaque poussée (§ 27.K) : la passe réduite y ch
 `timetable_base`. Un fichier de tests dont les données de départ supposent un module (par exemple
 `School.uai`, ajouté par `base_school_french`) le déclare par `requires_modules`, au niveau du
 fichier (`pytestmark = pytest.mark.requires_modules(...)`, il n'est alors même pas importé) ou du
-test.
+test. Où ranger un test (module ou `backend/tests/`) : § 28.S, point 4.
 
 La suite de tests désactive la mise à niveau automatique (`backend/conftest.py`) : les tests qui
 démarrent l'application réelle vérifient les bases du dossier configuré — en développement, celles du
@@ -10179,8 +10182,10 @@ plus lointain : l'ordre d'origine se reconstitue quel que soit le jeu de modules
 d'un écran de préparation est insérée par `timetable_french`, qui dépend des deux. Un test démarre
 chaque combinaison valide de modules (`test_every_valid_module_combination_starts`).
 
-**Compatibilité.** `backend.app.core.models` retrouve, à la demande, une classe déplacée dans un module
-chargé (`from backend.app.core.models import RefWeightingCoefficient` continue de fonctionner, PEP 562).
+**Plus de compatibilité (audit MOD-4).** `backend.app.core.models` retrouvait, à la demande, une classe
+déplacée dans un module chargé (PEP 562). Cette porte est réservée depuis le 2026-12-30 aux modèles du
+socle : un modèle métier s'importe depuis son module, et demander un modèle métier à `core.models` lève
+une `ImportError` qui donne le bon chemin (§ 28.S).
 
 **Tests.** Six fichiers de tests propres à la préparation ont rejoint le module. Un fichier dont le
 marqueur de niveau module `requires_modules` n'est pas satisfait n'est même pas importé (ses imports
@@ -10372,7 +10377,7 @@ l'encart du solveur et l'assistant IA y renvoient) n'est plus une liste de la ta
   dans une liste, et la liste brute elle-même. La partie secrète est devenue le widget générique
   `secret` (`SecretField.vue`).
 
-Tests : `backend/tests/test_settings_form.py`, `test_secret_settings.py`, `test_half_board.py`
+Tests : `backend/tests/test_settings_form.py`, `test_secret_settings.py`, `timetable_base/tests/test_half_board.py`
 (types publiés) ; `GenericForm.outline.test.ts`, `SingleRecordForm.test.ts`, `SecretField.test.ts`.
 
 **Paramètres secrets** (`declare_setting(..., secret=True)`, ex. une clé d'API) : la valeur ne quitte
@@ -11369,6 +11374,111 @@ api:types`, commiter les fichiers régénérés.
 l'enveloppe ; l'arbre assemblé ; schéma commité à jour ; faute de frappe, synonyme retiré, libellé
 nul, domaine mal formé, clé d'opération inconnue, module fautif nommé ; aucun synonyme restant),
 `frontend/src/types/codegen.test.ts`.
+
+### S. Frontières entre modules : imports, API publiques, routes, règle France, tests (2026-12-30)
+
+Audit d'architecture MOD-4 (points 1 à 5). Le test d'architecture
+(`backend/tests/test_architecture.py`) vérifie que les dépendances vont vers le bas : le socle
+n'importe aucun module, un module n'importe que lui-même et ses dépendances (`depends` du
+manifeste, transitivement), **tests du module compris**. Ce paragraphe rassemble les règles qui lui
+permettent de tout voir.
+
+**1. Un modèle métier s'importe depuis son module.** `backend.app.core.models` ne donne que les
+modèles du socle (ceux que son `__init__.py` importe : `User`, `ResGroup`, `IrModelAccess`,
+`SystemSetting`…). `from backend.app.modules.base_school.models.teacher import Teacher`, jamais
+`from backend.app.core.models import Teacher` : l'ancien `__getattr__` de compatibilité (PEP 562)
+cherchait le nom dans le registre des modèles, si bien que 328 noms importés par 59 instructions
+(tous dans des tests) échappaient au test. Ils ont été réécrits par un script (analyse `ast` des
+`from backend.app.core.models import …`, imports dans des fonctions compris, chaque nom envoyé vers
+le fichier qui définit sa classe). Le `__getattr__` lève maintenant une `ImportError` (et non
+`AttributeError`, que `from … import …` remplacerait par un message sans le chemin) :
+« Teacher est un modèle métier : l'importer depuis son module, « from
+backend.app.modules.base_school.models.teacher import Teacher »… ». Le test
+`test_no_business_model_imported_from_core_models` attrape aussi, sans les exécuter, les imports
+écrits dans une fonction, un outil ou un test ignoré (`backend/`, `desktop/`, `tools/`).
+
+**Ordre de chargement.** Importer d'abord un fichier de module (premier import d'un test, `python -m
+backend.app.modules.timetable_solver.executor`) commençait l'import du module avant celui du socle,
+et l'import circulaire échouait (« partially initialized module »). Le paquet
+`backend/app/modules/__init__.py` importe donc `backend.app.core.models` en premier : les modèles du
+socle, puis les modules de l'instance dans l'ordre de leurs dépendances (`load_modules`, idempotent ;
+pendant `load_modules`, le paquet est déjà dans `sys.modules` et la ligne ne fait rien).
+
+**2. Les noms en `_x` restent privés à leur module.** Un nom dont un autre module a besoin devient
+une **API publique** : sans tiret bas, documentée comme telle dans sa docstring. Ainsi
+`base_school.models.group` publie `partition_code` (code déterministe d'une partition générée, lu par
+les imports SIECLE et STS de `base_school_french`), `find_or_create_specialty_partition` et
+`ensure_specialty_class_parts` (assistant des groupes de spécialité de `timetable_preparation`) ; le
+socle publie `exclusive_mode.utcnow` et `reports.base.report_stylesheet`. Le test
+`test_no_private_name_imported_from_another_module` refuse tout `from <autre module ou socle> import
+_x` (le `_` de la traduction n'est pas un nom privé), tests des modules compris.
+
+**Contrôle de droit sur tout un modèle.** `core/access_control.py::require_model_access(db, Model,
+operation)` est le contrôle public du socle pour une opération qui porte sur tous les
+enregistrements d'un modèle à la fois (score, aide au placement, calcul, remise à zéro, emploi du
+temps d'un élève : `require_model_access(db, Course, "read"|"write")`). Il remplace
+`timetable_base/models/course_access.py::require_course_access`, que `timetable_solver` importait
+sous un nom privé. Règles inchangées (§ 18.F) : lecture permise même avec un domaine, écriture
+refusée si le droit porte un domaine, refus si le drapeau d'utilisateur manque.
+
+**Routes en double.** Plusieurs modules montent leurs routeurs sous le même préfixe
+(`timetable_base` et `timetable_solver` sous `/api/timetable`). FastAPI ne refuse pas deux routes de
+même méthode et même chemin : il sert la première, en silence. `core/route_guard.py::
+assert_unique_routes(app)`, appelé par le `lifespan` après `assert_all_routes_scoped`, refuse le
+démarrage en nommant les deux fonctions (les noms des paramètres ne comptent pas : `/x/{id}` et
+`/x/{name}` sont la même adresse). Le préfixe propre à chaque module (`/api/timetable_solver/…`)
+reste à faire : il change les adresses lues par l'interface, le Worker du calcul et les tests de
+bout en bout, et demande de décider du sort des onglets ouverts sur l'ancienne version.
+
+**3. Ce qui est français et pourtant « socle scolaire ».** Plusieurs notions viennent de
+l'Éducation nationale mais vivent hors des modules `*_french`, par choix
+([plan_modularite.md](archive/plan_modularite.md) § 6.5) :
+
+| Notion | Module | Pourquoi |
+|---|---|---|
+| MEF (module élémentaire de formation), `MefService`, `MefDivision` | `base_school` | C'est la **formation suivie** par un élève et la grille d'enseignements qui en découle : tout établissement a cette notion, sous un autre nom ailleurs. Élèves, classes et services la lisent partout |
+| Nomenclatures au format SIECLE (niveaux, régimes, motifs de sortie, liens de parenté, communes, pays…) | `base_school` | Ce sont les **listes de valeurs** des fiches élève et personnel ; leur forme suit SIECLE pour que l'import n'ait rien à traduire, mais leur contenu sert sans lui |
+| TRMD (tableau de répartition des moyens par discipline), HSA, ARE, ARA, Pacte, missions particulières | `timetable_preparation` | La synthèse du TRMD lit ces heures **ligne par ligne** avec les heures de service : les isoler obligerait à réécrire la synthèse. C'est le budget d'heures de la préparation de rentrée |
+
+**Règle pour la suite.** Va dans un module `*_french` (`base_school_french` pour les données de
+l'établissement, `timetable_french` pour l'emploi du temps) :
+- tout ce qui sert à **importer ou exporter avec un outil national** (SIECLE, STS-web,
+  ONDE…), y compris les identifiants nationaux propres à ces échanges (UAI, INE, codes STS) ;
+- toute **règle réglementaire nouvelle** propre à la France (contrôle de conformité, plafond
+  réglementaire, nomenclature imposée). Une notion française déjà au cœur des calculs (ci-dessus)
+  reste où elle est ; une nouvelle notion se demande d'abord si un établissement étranger en aurait
+  l'équivalent : oui → socle scolaire, non → `*_french`.
+
+**4. Où vit un test.** Un test vit avec **le code qu'il vérifie** :
+- les tests du code métier d'un module dans `backend/app/modules/<module>/tests/` (ignorés quand
+  l'instance ne charge pas le module, `backend/app/modules/conftest.py`). Le 2026-12-30, 17 fichiers
+  ont quitté `backend/tests/` : 13 vers `timetable_base/tests/` (alternances, fermeture des salles,
+  modes de composition, contraintes, nom des cours, suppression avec impact, grille horaire,
+  demi-pension, rapport « Emploi du temps », sites, aménagements des élèves), 3 vers
+  `base_school/tests/` (calendrier des périodes, pays, rattachements datés aux parties de classe),
+  `test_teacher.py` vers `timetable_preparation/tests/` (il lit les heures ARE/ARA du module) ;
+- `backend/tests/` garde **le socle** (moteur de droits, API générique, import et export, rapports,
+  modules, i18n, sécurité, console d'instance…), même quand ses tests prennent des modèles métier
+  comme cobayes, et **les tests transverses** : architecture, combinaisons de modules
+  (`test_modules_activation.py`), budgets de requêtes, `test_api.py` (API générique, gestes de la
+  grille et routes du calcul, sur tout le jeu de modules) et `test_student_without_division.py`
+  (il importe `timetable_solver` et `base_school_french`, qu'aucun module ne réunit).
+
+Le test d'architecture s'applique aux tests des modules comme à leur code : un test de
+`timetable_base` n'importe ni `timetable_solver` ni `base_school_french`. Ses **données de départ**
+peuvent en revanche supposer un module hors de ses dépendances (`School.uai`, ajouté par
+`base_school_french`, obligatoire quand il est chargé) : il le déclare par `requires_modules` et il
+est ignoré sans lui. Des fichiers de tests partagés restent dans `backend/tests/` et s'importent
+depuis les modules (`backend.tests.db_test_utils`). La passe « sans module » de la CI (§ 28.D,
+§ 27.K) lance tout cela avec `base_school` et `timetable_base` seulement.
+
+**5. Outils de développement hors de `backend/app`.** Un script de mesure ou de comparaison vit dans
+`backend/tools/` (ou `tools/` à la racine pour les outils du dépôt) : `backend/app` est copié tel
+quel dans le paquet `.deb` et la distribution Windows, `backend/tools/` jamais. L'outil de comparaison
+des moteurs (`backend/tools/compare_solver_engines.py`, importe Timefold dès son chargement) n'a plus
+d'exclusion à la main dans `deploy/deb/build_deb.sh` et `desktop/windows/build_windows_package.sh`.
+Le dossier `timefold_engine/java_heatmap_hook/` reste en place : il sert en production quand Timefold
+est le moteur choisi (décision du 2026-12-29).
 
 ---
 

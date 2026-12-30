@@ -8,8 +8,10 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from backend.app.core.data_exchange.external_ids import backfill_external_ids, find_by_external_id
-from backend.app.core.models import School, SystemSetting, Teacher
+from backend.app.core.models import SystemSetting
 from backend.app.core.models.base import AUTO_EXTERNAL_ID_PREFIX, Base
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.teacher import Teacher
 from backend.tests.db_test_utils import make_test_engine
 
 # Données de départ propres au module français (`School.uai`, ajouté par base_school_french) :
@@ -73,9 +75,9 @@ def test_backfill_fills_rows_inserted_in_raw_sql_and_is_idempotent(db):
 
 
 def test_column_and_index_are_added_to_an_existing_database():
-    from backend.app.core.modules.schema import add_missing_schema
-
     from sqlalchemy import Column, MetaData, Table
+
+    from backend.app.core.modules.schema import add_missing_schema
 
     engine = create_engine("sqlite://", poolclass=StaticPool)
     with engine.begin() as connection:

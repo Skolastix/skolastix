@@ -21,7 +21,7 @@ from sqlalchemy.orm import sessionmaker
 
 from backend.app.core.database import current_db_user, get_db
 from backend.app.core.exclusive_mode import (
-    JOB_IDLE, LEASE_SECONDS, _utcnow, claim_job, exclusive_mode_state, get_write_token, read_job, recover_job, request_job,
+    JOB_IDLE, LEASE_SECONDS, utcnow, claim_job, exclusive_mode_state, get_write_token, read_job, recover_job, request_job,
 )
 from backend.app.core.models.access import ResGroup
 from backend.app.core.models.base import Base
@@ -143,7 +143,7 @@ def _write(login: str = "martin", take_over: bool = False):
 
 def _expire_lease(db) -> None:
     db.execute(update(exclusive_mode_state).values(
-        lease_expires_at=_utcnow() - timedelta(seconds=1), lease_renewed_at=_utcnow() - timedelta(seconds=LEASE_SECONDS + 60)))
+        lease_expires_at=utcnow() - timedelta(seconds=1), lease_renewed_at=utcnow() - timedelta(seconds=LEASE_SECONDS + 60)))
     db.commit()
 
 
@@ -328,7 +328,7 @@ def test_stale_lease_not_taken_over_is_renewed_and_the_result_saved(db):
     status = client.get("/api/timetable/status", headers=_as("martin")).json()
     assert status["status"] == "SOLVING" and status["lease_stale"] is True
     assert client.post("/api/solver/lease/renew", headers=_as("dupont"), json={"lease_id": lease}).status_code == 200
-    assert read_job(db)["lease_expires_at"] > _utcnow()
+    assert read_job(db)["lease_expires_at"] > utcnow()
     assert _post_result(payload).status_code == 200
     assert _placed(db)
 
@@ -423,7 +423,7 @@ def test_lease_marked_stale_on_page_close_is_taken_over_by_the_first_write(db, m
         app.dependency_overrides.pop(require_instance_session, None)
 
     job = read_job(db)
-    assert job["lease_id"] == lease and job["lease_expires_at"] <= _utcnow()  # échu, pas rendu
+    assert job["lease_id"] == lease and job["lease_expires_at"] <= utcnow()  # échu, pas rendu
     assert _write("martin").json()["code"] == "SOLVE_LEASE_STALE"
     assert _write("martin", take_over=True).status_code == 200
 
@@ -451,7 +451,7 @@ def test_resume_is_accepted_when_nobody_wrote_and_gives_a_new_lease(db):
     new_lease = body["lease_id"]
     assert new_lease != lease
     job = read_job(db)
-    assert job["lease_id"] == new_lease and job["lease_expires_at"] > _utcnow()  # échéance repoussée
+    assert job["lease_id"] == new_lease and job["lease_expires_at"] > utcnow()  # échéance repoussée
     # L'ancien identifiant ne vaut plus rien : un vieil onglet ne peut ni renouveler ni enregistrer.
     assert client.post("/api/solver/lease/renew", headers=_as("dupont"), json={"lease_id": lease}).status_code == 409
     assert _post_result(payload).json()["code"] == "SOLVE_LEASE_LOST"

@@ -14,8 +14,13 @@ import sys
 def main(slug: str, email: str, password: str) -> None:
     from backend.app.core import db_admin_ops, db_registry
     from backend.app.core.init_db import init_prod_data
-    from backend.app.core.models import Division, Mef, MefDivision, RefGrade, ResGroup, School, Student, User
+    from backend.app.core.models import ResGroup, User
     from backend.app.core.models.user import UserIdentityProvider
+    from backend.app.modules.base_school.models.division import Division
+    from backend.app.modules.base_school.models.mef import Mef, MefDivision
+    from backend.app.modules.base_school.models.ref_grade import RefGrade
+    from backend.app.modules.base_school.models.school import School
+    from backend.app.modules.base_school.models.student import Student
 
     db_admin_ops.create_database(slug)
     init_prod_data(slug=slug)

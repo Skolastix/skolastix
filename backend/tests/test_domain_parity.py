@@ -16,8 +16,10 @@ import pytest
 from sqlalchemy.orm import sessionmaker
 
 from backend.app.core.access_control import compile_domain
-from backend.app.core.models import School, SystemSetting, Teacher
+from backend.app.core.models import SystemSetting
 from backend.app.core.models.base import Base
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.teacher import Teacher
 from backend.tests.db_test_utils import make_test_engine
 
 pytestmark = pytest.mark.requires_modules("base_school_french")

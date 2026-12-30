@@ -2188,3 +2188,152 @@ préalable par `ensure_database_ready`, avec sauvegarde) :
   - les messages de Pydantic dans les erreurs de type (« Input should be a valid boolean… ») restent en
     anglais (message de développeur, au démarrage) ;
   - suite complète du back non lancée (consigne).
+
+### 25. MOD-4 points 1 à 5 (porte `core.models` réservée au socle, API publiques, routes en double, règle France, tests rangés, outil hors de `backend/app`) — vague 2 — fait
+
+- **Point 1 — `core.models` réservé au socle.** Relevé par analyse `ast` : 59 instructions
+  `from backend.app.core.models import …` donnaient **328 noms de modèles métier**, toutes dans des
+  tests (47 fichiers, dont 12 dans les `tests/` des modules ; aucun code applicatif). Réécrites par un
+  script (dans le dossier temporaire de la session, non versionné) : chaque nom part vers le fichier qui
+  définit sa classe (`Base.registry`, aucun nom ambigu), les noms du socle restent, imports dans des
+  fonctions compris (indentation gardée), parenthèses au-delà de 110 caractères ; aucun commentaire
+  intérieur perdu (vérifié). `core/models/__init__.py::__getattr__` lève maintenant une **`ImportError`**
+  qui donne le bon chemin (« Teacher est un modèle métier : l'importer depuis son module, « from
+  backend.app.modules.base_school.models.teacher import Teacher »… ») ; `ImportError` et non
+  `AttributeError`, que `from … import …` remplacerait par son message générique ; un nom inconnu
+  reste un `AttributeError` (`hasattr` inchangé). Aucune chaîne ni `getattr` ne visait le paquet.
+  **Cycle d'import trouvé et corrigé à la racine** : un fichier qui importe d'abord un modèle de module
+  (`backend.app.modules.base_school.models.discipline`, premier import d'un test) échouait
+  (`cannot import name 'Parent' from partially initialized module`), et `timetable_preparation` /
+  `timetable_french` aussi (place des champs d'extension). `backend/app/modules/__init__.py` importe
+  donc `backend.app.core.models` en premier (socle, puis modules de l'instance dans l'ordre des
+  dépendances ; sans effet pendant `load_modules`, le paquet étant déjà dans `sys.modules`). Vérifié en
+  processus neuf pour un modèle de chaque module, `timetable_solver.executor`, `backend.app.main` et
+  `backend.app.core.models`. `test_architecture.py` voit de nouveau ces dépendances : celles des tests
+  de modules sont conformes aux manifestes (test vert). Nouveaux tests : aucun modèle métier importé
+  de `core.models` dans `backend/`, `desktop/`, `tools/` (imports non exécutés compris) ; refus à
+  l'exécution avec le chemin.
+- **Point 2 — API publiques et routes.**
+  - `require_course_access` (timetable_base) devient le contrôle public du socle
+    **`core/access_control.py::require_model_access(db, Model, operation)`** (mêmes règles :
+    lecture permise malgré un domaine, écriture refusée si le droit a un domaine, `RuntimeError` sans
+    drapeau d'utilisateur) ; appelé par `timetable_base/timetable_routes.py` (élève), `Course.reset_placements`,
+    `timetable_solver/solver_routes.py` (×4) et `timetable_solver/timetable_routes.py` (×3) ;
+    `timetable_base/models/course_access.py` supprimé. Messages : « Droit « {operation} » refusé sur
+    {tablename}. » (texte du socle déjà traduit) et « Cette action porte sur tous les enregistrements
+    de {tablename}, or votre droit « {operation} » y est restreint à une partie d'entre eux. »
+    (nouveau, traduit) ; les deux textes propres aux cours quittent le catalogue `timetable_base`.
+  - `base_school.models.group` : `_partition_code` → **`partition_code`**,
+    `_find_or_create_specialty_partition` → **`find_or_create_specialty_partition`**, et aussi
+    `_ensure_specialty_class_parts` → **`ensure_specialty_class_parts`** (importée elle aussi par
+    `timetable_preparation`, non citée par l'audit) ; docstrings « API publique de `base_school` ».
+    Le nouveau test a trouvé deux autres noms privés traversant une frontière : `exclusive_mode._utcnow`
+    (lu par les routes du calcul et leurs tests) → **`utcnow`**, et `reports.base._stylesheet` (lu par
+    les tests du rapport « Emploi du temps », une fois déplacés dans `timetable_base`) →
+    **`report_stylesheet`**.
+  - `test_no_private_name_imported_from_another_module` : refuse `from <autre module ou socle> import _x`
+    dans tout `backend/app` (tests des modules compris ; `_` de la traduction permis). Contre-épreuve :
+    un fichier de module qui importe `_subjects_discriminant` de `base_school`, et un test qui importe
+    `Course` de `core.models`, sont nommés par les tests (fichiers retirés ensuite).
+  - **Routes en double** : `core/route_guard.py::assert_unique_routes(app)`, appelé par le `lifespan`
+    après `assert_all_routes_scoped` ; même méthode et même chemin (noms des paramètres ignorés) →
+    refus de démarrer, avec les deux fonctions nommées. L'application réelle : 1 866 couples
+    (méthode, chemin), aucun doublon. Tests dans `test_route_guard.py` (+3 : doublon de deux routeurs
+    sous `/api/timetable`, même chemin autre méthode, application réelle).
+  - **Préfixe par module (`/api/timetable_solver/…`) : non fait** (voir restes).
+- **Point 3 — règle France** : `architecture.md` § 28.S, point 3 : tableau de ce qui est « socle
+  scolaire » bien que d'origine française (MEF et `MefService`, nomenclatures au format SIECLE dans
+  `base_school` ; TRMD, HSA, ARE, ARA, Pacte dans `timetable_preparation`) et pourquoi ; règle pour la
+  suite (import/export avec un outil national, identifiants propres à ces échanges, règle
+  réglementaire nouvelle → `*_french` ; une notion nouvelle : équivalent à l'étranger → socle, sinon
+  `*_french`). Rien déplacé (décision de l'audit).
+- **Point 4 — tests rangés.** Critère retenu (§ 28.S, point 4) : un test vit avec **le code qu'il
+  vérifie**. 17 fichiers déplacés par `git mv` (indexés, non commités) : vers
+  `timetable_base/tests/` `test_alternation`, `test_classroom_closure`, `test_composition_mode`,
+  `test_course_constraint_ids`, `test_course_display_name`, `test_delete_impact`, `test_grid_settings`,
+  `test_half_board`, `test_reports_timetable`, `test_sites`, `test_student_course_adjustment`,
+  `test_subject_constraint_ids`, `test_subject_constraint_summary` ; vers `base_school/tests/`
+  `test_period_calendar`, `test_ref_countries` (chemin du module relu par `__file__` corrigé),
+  `test_student_class_part_link` ; vers `timetable_preparation/tests/` `test_teacher` (il lit
+  `TeacherAra`/`TeacherAre`). Restent dans `backend/tests/` (87 fichiers sur 104) : le socle, y compris les
+  tests du socle qui prennent des modèles métier comme cobayes (droits, ORM, API générique, import et
+  export, rapports, modules, i18n, domaines…), et les transverses (`test_architecture`,
+  `test_modules_activation`, `test_query_budgets`, `test_api`, `test_student_without_division`).
+  **Écart avec l'audit** : il comptait « 47 des 76 fichiers » d'après leurs imports de modèles
+  métier ; aujourd'hui, la plupart des fichiers qui importent un modèle métier testent un mécanisme
+  du socle (le modèle y sert de cobaye) et restent ; seuls 17 testent le code d'un module. Découverte pytest : rien à
+  changer (`pytest.ini` parcourt déjà `backend/app/modules`, `backend/conftest.py` couvre les deux
+  arbres, `backend/app/modules/conftest.py` ignore les tests d'un module non chargé, les fixtures
+  partagées s'importent de `backend.tests.db_test_utils` ; aucun test ne dépendait d'un autre fichier
+  de `backend/tests/` sauf `test_ref_countries`). Les marqueurs `requires_modules("base_school_french")`
+  des fichiers déplacés restent : leurs données de départ écrivent `School.uai`. **Passe « sans
+  module » en CI** : elle existait déjà (entrée 10, travail `backend`, matrice `socle`) ; `ci.yml` non
+  modifié.
+- **Point 5 — outil hors de `backend/app`.** `timetable_solver/models/compare_solver_engines.py` →
+  `backend/tools/compare_solver_engines.py` (`git mv`, à côté des autres bancs de mesure ;
+  `backend/app` seul est copié dans les paquets), lancé par `python -m backend.tools.compare_solver_engines`
+  (`--help` vérifié) ; exclusions et commentaires retirés de `deploy/deb/build_deb.sh` et
+  `desktop/windows/build_windows_package.sh` ; exception de `test_untranslated_texts.py` retirée (le
+  test ne parcourt que `backend/app`) ; renvois de `requirements-with-timefold.in` et
+  `architecture.md` (§ 9.D, arbre du § 26, § 26.F) mis à jour. **Pile d'appels de
+  `course_placement_adapter.py`** : déjà corrigée à l'entrée 5 (journalisée, `HeatmapUnavailableError`,
+  500 générique), vérifiée ; le gestionnaire `INTERNAL_ERROR` n'envoie rien de l'exception. Java et
+  `java_heatmap_hook/` non touchés.
+- **Corrigé en passant** : `test_error_codes.py::test_every_literal_code_in_the_source_is_declared`
+  échouait dans la passe « sans module » (antérieur à cette entrée, venu de l'entrée 20) : la
+  docstring d'`AppError` (`core/errors.py`) écrivait `code="SOLVE_LEASE_LOST"`, un code déclaré par
+  `timetable_solver`, absent de cette passe ; l'exemple est réécrit sans motif reconnu.
+- **Tests et résultats.** Nouveaux : `test_architecture.py` (+3 : aucun modèle métier par
+  `core.models`, refus avec le chemin, aucun nom privé d'un autre module), `test_route_guard.py` (+3,
+  routes en double) ; adaptés : `test_access_control.py` (message du refus « tous les
+  enregistrements de courses »), `test_untranslated_texts.py`, `test_client_solve_lease.py`
+  (`utcnow`), `test_reports_timetable.py` (`report_stylesheet`), `test_ref_countries.py` (chemin).
+  Lancés par petits lots, **après la dernière modification** : architecture, `base_school/tests`,
+  `timetable_preparation/tests`, `test_sts_export`, quatre fichiers de `base_school_french/tests` :
+  **411 réussis** ; `timetable_base/tests` (13 fichiers déplacés) : **306 réussis** ; droits, avatar,
+  import/export, noms, domaines, modèles d'export, identifiants externes, projection, recherche,
+  groupe Gestionnaire, préchargement : **317 réussis, 1 ignoré** ; activation et mécanisme des
+  modules, lectures ORM, noms des relations, rapports, langue du destinataire, listes restreintes,
+  garde des routes, confirmations, élève sans classe, menu, textes non traduits, utilisateurs, codes
+  d'erreur, i18n : **269 réussis** ; `test_api`, `test_api_contract`, `test_client_solve_lease` :
+  **134 réussis** ; `test_query_budgets`, `test_spa_and_lazy_engines`, `test_solver` : **249
+  réussis** (budgets inchangés : aucune route n'a changé de nombre de requêtes). Avant la remise en
+  ordre des imports (voir cliquet), les mêmes lots plus `test_modules_upgrade`, `test_pdf_pool`,
+  `test_startup_checks`, `test_system_mode_sessions`, `test_ui_json`, `test_generic`, `test_ui_schema`
+  étaient verts. **Passe « sans module »** en local (instance réduite à `base_school` et
+  `timetable_base`, bases dans le dossier temporaire de la session, créées par `init_db`) : **789
+  réussis, 37 ignorés, 1 échec** (le `test_error_codes` ci-dessus) ; relancée en entier après la
+  correction et la dernière modification : **790 réussis, 37 ignorés, en 3 min 05** (671 réussis à
+  l'entrée 10). Les bases de cette passe ont été créées dans le dossier temporaire, jamais celles du
+  dépôt.
+- **Cliquet** : ruff **1 121 → 1 108** (référence resserrée par `--update` : les « hausses » signalées
+  sont les 17 fichiers déplacés et l'outil, mêmes erreurs sous un autre chemin, comparées une à une à
+  leur ancienne entrée ; une seule vraie hausse, `test_sites.py`, corrigée). Les blocs d'imports
+  réécrits par le script, souvent placés au milieu d'un bloc trié, ont été triés par `ruff --select I
+  --fix` **dans les seuls fichiers où ils créaient une erreur** (13 fichiers de tests et
+  `spa_bundle_bootstrap.py`) ; deux imports de code applicatif remis à leur place à la main. mypy
+  203, ESLint 1 047, knip 0 (inchangés). Front non modifié (aucune route ni adresse changée) : ni
+  vitest ni typecheck relancés.
+- **Documentation** : `architecture.md` § 28.S (nouveau : les cinq points), § 28.D (renvoi), § 28.F
+  (fin de la compatibilité de `core.models`), § 18.F, § 15.O bis et tableau des codes d'erreur
+  (`require_model_access`), § 9.D, arbre du § 26 et § 26.F (outil de comparaison), chemins des tests
+  déplacés (§ 10.E, § 15.AJ, § 28.I) ; `spec.md` (lot 1 des sites : chemin du test ;
+  `partition_code` ×2) ; catalogues `core` (+1 texte, traduit) et `timetable_base` (−2). `AGENTS.md`
+  non modifié (aucun renvoi vers un fichier déplacé).
+- **Écarts et restes** :
+  - **préfixe par module** (`/api/timetable_solver/…`, « à terme » dans l'audit) **non fait** : il
+    change les adresses lues par `timetable_solver/api.ts`, le Worker du calcul et de l'aide au
+    placement (`/api/solver/*`, bail renvoyé à la fermeture de la page), les tests de bout en bout,
+    le contrat typé et les commentaires du code Rust ; il faut aussi décider du sort des onglets et
+    applications installées encore sur l'ancienne interface (404 jusqu'au rechargement, ou anciennes
+    adresses gardées un temps). Le risque réel qu'il visait — deux routes identiques dont l'une est
+    ignorée en silence — est couvert par `assert_unique_routes` ;
+  - **données de départ des tests** : la plupart des tests déplacés gardent
+    `requires_modules("base_school_french")` parce que leur établissement de test porte `School.uai`
+    (obligatoire quand ce module est chargé) ; une fabrique d'établissement qui n'écrirait `uai` que si
+    le module est chargé les ferait tourner aussi dans la passe « sans module » (une trentaine de
+    fichiers concernés, non fait) ;
+  - le refus d'un modèle métier par `core.models` n'est plus une compatibilité : un module tiers ou un
+    script local qui importait encore ainsi échoue, avec le bon chemin dans le message ;
+  - les déplacements faits par `git mv` sont **indexés** (non commités) ;
+  - suite complète du back non lancée (consigne).

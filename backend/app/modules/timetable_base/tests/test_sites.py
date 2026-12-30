@@ -10,8 +10,8 @@ Sites distants, lot 1 (spec.md BR-007, §8, §8b, §10, §15) : données et sais
 import pytest
 from sqlalchemy.orm import sessionmaker
 
-from backend.app.core.models import School
 from backend.app.core.models.base import Base
+from backend.app.modules.base_school.models.school import School
 from backend.app.modules.timetable_base.models.classroom import Classroom
 from backend.app.modules.timetable_base.models.constraint import ResourceConstraint
 from backend.app.modules.timetable_base.models.site import Site, SiteTravelTime
@@ -126,8 +126,8 @@ class TestUnSeulSiteParGroupe:
 class TestMaximumsDeChangementsDeSite:
     def test_publies_sur_les_fiches_enseignant_et_classe(self):
         from backend.app.core.api.generic import make_pydantic_model
-        from backend.app.modules.base_school.models.teacher import Teacher
         from backend.app.modules.base_school.models.division import Division
+        from backend.app.modules.base_school.models.teacher import Teacher
         for model in (Teacher, Division):
             properties = make_pydantic_model(model, include_id=True).model_json_schema()["properties"]
             assert properties["max_site_changes_per_day"]["title"] == "Changements de site max par jour"
@@ -135,8 +135,8 @@ class TestMaximumsDeChangementsDeSite:
             assert {"type": "integer"} in properties["max_site_changes_per_day"]["anyOf"]
 
     def test_saisis_sur_la_fiche_ecrits_dans_la_contrainte(self, db):
-        from backend.app.modules.base_school.models.teacher import Teacher
         from backend.app.modules.base_school.models.division import Division
+        from backend.app.modules.base_school.models.teacher import Teacher
         school = db.query(School).first()
         teacher = Teacher.create(db, {"code": "T1", "first_name": "Ada", "last_name": "Lovelace", "school_id": school.id})
         division = Division.create(db, {"code": "6A", "name": "6ème A", "school_id": school.id})
@@ -158,6 +158,7 @@ class TestMigration190:
     def _run(self, tmp_path, settings, with_new_key=False):
         from sqlalchemy import create_engine, inspect, text
         from sqlalchemy.orm import Session
+
         from backend.app.modules.timetable_base.migrations.v1_9_0.pre_sites import migrate
 
         engine = create_engine(f"sqlite:///{tmp_path / 'm.db'}")

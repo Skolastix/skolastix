@@ -78,7 +78,7 @@ exclusive_mode_state = Table(
     # administrateur de la base en recours ; nommé dans la notification de fin de calcul.
     Column("job_stop_requested_by", String(100), nullable=True),
     # Bail d'un calcul fait dans le navigateur (voir la docstring du fichier). Heures en UTC, sans
-    # fuseau (`_utcnow`). Toutes ces colonnes sont facultatives : ajoutées aux bases existantes par
+    # fuseau (`utcnow`). Toutes ces colonnes sont facultatives : ajoutées aux bases existantes par
     # la détection des ajouts du socle (modules/upgrade.py::detect_core_changes).
     Column("lease_id", String(36), nullable=True),
     Column("lease_expires_at", DateTime, nullable=True),
@@ -103,8 +103,9 @@ CLIENT_KIND_PREFIX = "client:"
 SAVED_OUTCOMES = ("done", "stopped")
 
 
-def _utcnow() -> datetime:
-    """Heure UTC sans fuseau : les colonnes `DateTime` du bail sont comparées en SQL, et un
+def utcnow() -> datetime:
+    """Heure UTC sans fuseau, celle des colonnes du bail (publique : lue aussi par les routes du
+    calcul pour le délai de silence d'un bail) : les colonnes `DateTime` du bail sont comparées en SQL, et un
     paramètre avec fuseau comparé à une colonne sans fuseau dépendrait, sous PostgreSQL, du fuseau
     de la session."""
     return datetime.now(timezone.utc).replace(tzinfo=None)
@@ -345,7 +346,7 @@ def reclaim_stale_lease(db: Session, by_user: Optional[str] = None) -> bool:
     si le bail a été renouvelé entre-temps, ou s'il n'y en a pas. NE COMMIT PAS : la reprise part
     dans la transaction de celui qui en a besoin (son écriture, ou sa prise de calcul).
     """
-    now = _utcnow()
+    now = utcnow()
     values = _end_lease_values("interrupted", now)
     values.update(last_lease_taken_by=by_user, last_lease_taken_at=now)
     result = db.execute(update(exclusive_mode_state).where(
@@ -367,7 +368,7 @@ def claim_lease(db: Session, kind: str, params: dict, user: Optional[str] = None
     lease_id = str(uuid.uuid4())
 
     def claim():
-        now = _utcnow()
+        now = utcnow()
         return db.execute(update(exclusive_mode_state).where(_row(), exclusive_mode_state.c.job_status == JOB_IDLE).values(
             job_status=JOB_RUNNING, job_kind=CLIENT_KIND_PREFIX + kind, job_params=params,
             job_requested_at=datetime.now(timezone.utc), job_requested_by=user, job_outcome=None, job_stop_requested_by=None,
@@ -387,7 +388,7 @@ def renew_lease(db: Session, lease_id: str) -> bool:
     soit toujours celui-là — même échu, s'il n'a pas été repris (expiration paresseuse). Le jeton
     d'écriture n'est pas touché. Faux si le bail a été repris ou rendu (`SOLVE_LEASE_LOST`).
     """
-    now = _utcnow()
+    now = utcnow()
     result = db.execute(update(exclusive_mode_state).where(
         _row(), _lease_is(lease_id), exclusive_mode_state.c.job_status == JOB_RUNNING,
     ).values(lease_expires_at=now + timedelta(seconds=LEASE_SECONDS), lease_renewed_at=now))
@@ -408,7 +409,7 @@ def resume_lease(db: Session, lease_id: str) -> Optional[str]:
     None si le bail a été repris, rendu ou déjà repris par une autre reprise. Commit dédié.
     """
     new_lease_id = str(uuid.uuid4())
-    now = _utcnow()
+    now = utcnow()
     result = db.execute(update(exclusive_mode_state).where(
         _row(), _lease_is(lease_id), exclusive_mode_state.c.job_status == JOB_RUNNING,
     ).values(lease_id=new_lease_id, lease_expires_at=now + timedelta(seconds=LEASE_SECONDS), lease_renewed_at=now))
@@ -424,7 +425,7 @@ def mark_lease_stale(db: Session, lease_id: str) -> bool:
     """
     result = db.execute(update(exclusive_mode_state).where(
         _row(), _lease_is(lease_id), exclusive_mode_state.c.job_status == JOB_RUNNING,
-    ).values(lease_expires_at=_utcnow()))
+    ).values(lease_expires_at=utcnow()))
     db.commit()
     return result.rowcount == 1
 
@@ -436,7 +437,7 @@ def release_lease(db: Session, lease_id: str, outcome: str = "failed") -> bool:
     son enregistrement (`settle_lease`). Faux si le bail n'était plus là (déjà rendu ou repris).
     """
     result = db.execute(update(exclusive_mode_state).where(_row(), _lease_is(lease_id)).values(
-        **_end_lease_values(outcome, _utcnow())))
+        **_end_lease_values(outcome, utcnow())))
     db.commit()
     return result.rowcount == 1
 
@@ -453,7 +454,7 @@ def settle_lease(db: Session, lease_id: str, final: bool = True, outcome: str = 
     alors sa transaction (rollback) — rien n'est écrit. `params` (bail gardé) : nouveaux réglages du
     travail, où l'appelant note l'étape enregistrée (un renvoi de la même étape n'est pas rejoué).
     """
-    now = _utcnow()
+    now = utcnow()
     if final:
         values = _end_lease_values(outcome, now)
         values["write_token"] = str(uuid.uuid4())
@@ -488,7 +489,7 @@ def lease_is_stale(job: Optional[dict], now: Optional[datetime] = None) -> bool:
     """Le calcul en cours est-il un calcul navigateur dont le bail est échu (sans être repris) ?"""
     if not job or not job.get("lease_id") or job.get("lease_expires_at") is None:
         return False
-    return job["lease_expires_at"] <= (now or _utcnow())
+    return job["lease_expires_at"] <= (now or utcnow())
 
 
 def record_stop_request(db: Session, user: Optional[str]) -> None:
@@ -573,13 +574,13 @@ def _check_exclusive_mode(session, flush_context, instances):
     # Calcul fait dans le navigateur dont le bail est échu (expiration paresseuse) : l'écriture le
     # reprend, ce qui annule ce calcul — seulement si l'utilisateur l'a confirmé. La reprise part
     # dans la transaction de cette écriture : si elle échoue, le bail reste à son auteur.
-    if row.lease_id and row.lease_expires_at is not None and row.lease_expires_at <= _utcnow():
+    if row.lease_id and row.lease_expires_at is not None and row.lease_expires_at <= utcnow():
         if session.info.get("take_over_stale_solve"):
             if reclaim_stale_lease(session, by_user=_session_user(session)):
                 return
         else:
             name = user_display_name(session, row.job_requested_by) or _("un autre utilisateur")
-            silent_minutes = max(1, round((_utcnow() - (row.lease_renewed_at or row.lease_expires_at)).total_seconds() / 60))
+            silent_minutes = max(1, round((utcnow() - (row.lease_renewed_at or row.lease_expires_at)).total_seconds() / 60))
             raise StaleSolveLeaseError(_(
                 "Le calcul de {name} ne donne plus de nouvelles depuis {minutes} min. Continuer "
                 "annulera ce calcul.", name=name, minutes=silent_minutes,

@@ -48,7 +48,12 @@ client = TestClient(app)
 
 @pytest.fixture
 def project_with_link():
-    from backend.app.core.models import Division, Mef, MefDivision, NonTeachingStaff, RefGrade, School, Student
+    from backend.app.modules.base_school.models.division import Division
+    from backend.app.modules.base_school.models.mef import Mef, MefDivision
+    from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
+    from backend.app.modules.base_school.models.ref_grade import RefGrade
+    from backend.app.modules.base_school.models.school import School
+    from backend.app.modules.base_school.models.student import Student
     from backend.app.modules.base_school.models.ref_accompaniment_project_type import RefAccompanimentProjectType
     from backend.app.modules.base_school.models.student import StudentAccompanimentProject, StudentAccompanimentStaffLink
 

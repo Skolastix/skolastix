@@ -161,12 +161,10 @@ rm -rf "$SITE/networkx/"*/tests "$SITE/networkx/"*/*/tests
 find "$SITE/babel/locale-data" -name '*.dat' \
   ! -name 'root.dat' ! -name 'fr.dat' ! -name 'fr_*.dat' ! -name 'en.dat' ! -name 'en_*.dat' -delete
 
-# compare_solver_engines.py importe Timefold dès son chargement : exclu comme timefold_engine.
-log "Code applicatif (sans timefold_engine, compare_solver_engines ni sources Rust)"
+log "Code applicatif (sans timefold_engine ni sources Rust)"
 tar -C "$BASE_DIR/backend" \
   --exclude='__pycache__' --exclude='*.pyc' \
   --exclude='app/modules/timetable_solver/models/timefold_engine' --exclude='app/modules/timetable_solver/models/solverforge_engine/rust' \
-  --exclude='app/modules/timetable_solver/models/compare_solver_engines.py' \
   -cf - app | { mkdir -p "$APP/app/backend" && tar -C "$APP/app/backend" -xf -; }
 [[ -d "$APP/app/backend/app/modules/timetable_solver/models/timefold_engine" ]] && die "timefold_engine copié par erreur."
 cp -a "$BASE_DIR/frontend/dist" "$APP/frontend"

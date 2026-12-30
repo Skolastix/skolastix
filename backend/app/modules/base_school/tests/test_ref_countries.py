@@ -14,7 +14,7 @@ from backend.app.core.modules.data import load_data
 from backend.app.core.modules.manifest import read_manifest
 from backend.app.modules.base_school.models.ref_country import normalize_country_name
 
-MODULE_DIR = Path(__file__).resolve().parents[1] / "app" / "modules" / "base_school"
+MODULE_DIR = Path(__file__).resolve().parents[1]
 migration = importlib.import_module("backend.app.modules.base_school.migrations.v1_8_0.pre_ref_countries_codes")
 
 

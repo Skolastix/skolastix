@@ -10,9 +10,11 @@ from sqlalchemy.orm import sessionmaker
 from backend.app.core.data_exchange import formats
 from backend.app.core.data_exchange.export import export_table
 from backend.app.core.data_exchange.fields import field_map, model_fields, resolve_path
-from backend.app.core.models import (
-    ClassPart, Division, Group, IrModelAccess, Partition, ResGroup, School, SystemSetting, Teacher, User,
-)
+from backend.app.core.models import IrModelAccess, ResGroup, SystemSetting, User
+from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.base_school.models.group import ClassPart, Group, Partition
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.teacher import Teacher
 from backend.app.core.models.base import AccessDeniedError, Base
 from backend.tests.db_test_utils import make_test_engine
 

@@ -192,13 +192,10 @@ rm -rf "$APP/python/Lib/site-packages/networkx/"*/tests "$APP/python/Lib/site-pa
 find "$APP/python/Lib/site-packages/babel/locale-data" -name '*.dat' \
   ! -name 'root.dat' ! -name 'fr.dat' ! -name 'fr_*.dat' ! -name 'en.dat' ! -name 'en_*.dat' -delete
 
-# compare_solver_engines.py : outil de développement qui importe Timefold dès son chargement —
-# inutilisable sans JVM, donc exclu comme timefold_engine.
-log "Code applicatif (sans timefold_engine, compare_solver_engines ni sources Rust)"
+log "Code applicatif (sans timefold_engine ni sources Rust)"
 tar -C "$BASE_DIR/backend" \
   --exclude='__pycache__' --exclude='*.pyc' \
   --exclude='app/modules/timetable_solver/models/timefold_engine' --exclude='app/modules/timetable_solver/models/solverforge_engine/rust' \
-  --exclude='app/modules/timetable_solver/models/compare_solver_engines.py' \
   -cf - app | { mkdir -p "$APP/app/backend" && tar -C "$APP/app/backend" -xf -; }
 tar -C "$BASE_DIR/desktop" --exclude='__pycache__' --exclude='*.pyc' -cf - skolastix_desktop | tar -C "$APP/app" -xf -
 cp "$BASE_DIR/desktop/windows/skolastix.ico" "$APP/app/skolastix_desktop/resources/skolastix.ico"

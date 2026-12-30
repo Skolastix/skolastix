@@ -15,10 +15,10 @@ audit d'architecture GEN-5) ; `simulate-change` et `apply-change` ont été supp
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
+from backend.app.core.access_control import require_model_access
 from backend.app.core.database import get_db
 from backend.app.core.errors import RecordNotFoundError
 from backend.app.core.i18n import _
-from backend.app.modules.timetable_base.models.course_access import require_course_access
 
 router = APIRouter(prefix="/api/timetable")
 
@@ -32,8 +32,9 @@ def student_timetable(student_id: int, db: Session = Depends(get_db)):
     l'année scolaire). Droits : ceux de lecture de l'élève et des cours.
     """
     from backend.app.modules.base_school.models.student import Student
+    from backend.app.modules.timetable_base.models.course import Course
     from backend.app.modules.timetable_base.models.student_timetable import fragment_rows, timetable_date
-    require_course_access(db, "read")
+    require_model_access(db, Course, "read")
     items = Student.read(db, domain={"id": student_id})
     if not items:
         raise RecordNotFoundError(_("Élève non trouvé"))

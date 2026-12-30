@@ -6,25 +6,36 @@ quatre familles de données de STS-web ont des balises inconnues).
 """
 import base64
 import datetime
-import pytest
-from sqlalchemy.orm import sessionmaker
 from xml.etree import ElementTree as ET
 
+import pytest
+from sqlalchemy.orm import sessionmaker
+
+from backend.app.core.models import SystemSetting
 from backend.app.core.models.base import Base
-from backend.app.core.models import (
-    School, SystemSetting, Discipline, Subject, Mef, Division, Teacher, Modality,
-    Holidays, WeekCalendar, Alternation, Timeslot, Course, Group, Partition, ClassPart,
-    RefWeightingCoefficient,
-)
+from backend.app.modules.base_school.models.discipline import Discipline
+from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.base_school.models.group import ClassPart, Group, Partition
+from backend.app.modules.base_school.models.holidays import Holidays
+from backend.app.modules.base_school.models.mef import Mef, MefDivision
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.subject import Subject
+from backend.app.modules.base_school.models.teacher import Teacher, TeacherDiscipline
 from backend.app.modules.base_school_french.models.ref_election_method import RefElectionMethod
-from backend.app.modules.base_school.models.mef import MefDivision
-from backend.app.modules.base_school.models.teacher import TeacherDiscipline
-from backend.app.modules.timetable_base.models.week_calendar import generate_week_calendar
+from backend.app.modules.timetable_base.models.alternation import Alternation
+from backend.app.modules.timetable_base.models.course import Course
+from backend.app.modules.timetable_base.models.modality import Modality
+from backend.app.modules.timetable_base.models.timeslot import Timeslot
+from backend.app.modules.timetable_base.models.week_calendar import WeekCalendar, generate_week_calendar
 from backend.app.modules.timetable_french.models import sts_audit
 from backend.app.modules.timetable_french.models.sts_export import (
-    StsExportError, build_emp_sts, export_filename, validate_against_schema,
+    StsExportError,
+    build_emp_sts,
+    export_filename,
+    validate_against_schema,
 )
 from backend.app.modules.timetable_french.wizards.sts_export import WizardStsExport
+from backend.app.modules.timetable_preparation.models.ref_weighting_coefficient import RefWeightingCoefficient
 from backend.tests.db_test_utils import make_test_engine
 
 test_engine = make_test_engine()
@@ -174,8 +185,8 @@ class TestAuditBloquant:
 
     def test_alternance_ne_couvrant_aucune_semaine(self, db_session):
         """Une alternance restreinte à une période hors année scolaire ne couvre aucune semaine."""
-        from backend.app.core.models import Period, PeriodType
-        from backend.app.modules.base_school.models.period import period_calendar_batch
+        from backend.app.modules.base_school.models.period import Period, period_calendar_batch
+        from backend.app.modules.base_school.models.period_type import PeriodType
         ctx = _contexte(db_session)
         type_id = PeriodType.create(db_session, {"name": "Trimestre"}).id
         # Période hors de l'année, que la règle du calendrier refuse aujourd'hui (models/period.py) :

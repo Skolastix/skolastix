@@ -1505,7 +1505,7 @@ deux niveaux (hard, soft).
 >
 > **Mise en œuvre en cinq lots.** Chaque lot livre son code, ses tests, ses traductions et sa documentation, et laisse la base cohérente et l'application utilisable. Ordre : 1 → 2 → 3 → 4 ; le lot 5 ne dépend que du lot 1. Tant que le lot 3 n'est pas livré, les données de site n'ont aucun effet sur le calcul.
 >
-> **Lot 1 — Données et saisie** (module timetable_base). *Fait le 2026-12-24 (timetable_base 1.9.0, migration `v1_9_0/pre_sites.py`, tests `backend/tests/test_sites.py`). À la fin : tout se saisit, le calcul n'en tient pas encore compte.* Ce qui existe déjà et reste tel quel : les tables `sites` (code, nom) et `site_travel_times` (couple de sites, durée de 0 à 180 minutes, une ligne par couple avec `from_site_id < to_site_id`), le site d'une salle (`Classroom.site_id`, déjà dans la fiche Salle), la table unique `ResourceConstraint` dont les colonnes servent aux enseignants comme aux classes, et le mécanisme des paramètres système. À faire :
+> **Lot 1 — Données et saisie** (module timetable_base). *Fait le 2026-12-24 (timetable_base 1.9.0, migration `v1_9_0/pre_sites.py`, tests `backend/app/modules/timetable_base/tests/test_sites.py`). À la fin : tout se saisit, le calcul n'en tient pas encore compte.* Ce qui existe déjà et reste tel quel : les tables `sites` (code, nom) et `site_travel_times` (couple de sites, durée de 0 à 180 minutes, une ligne par couple avec `from_site_id < to_site_id`), le site d'une salle (`Classroom.site_id`, déjà dans la fiche Salle), la table unique `ResourceConstraint` dont les colonnes servent aux enseignants comme aux classes, et le mécanisme des paramètres système. À faire :
 > - `Site.color` (couleur facultative, même sélecteur que la couleur des alternances) ;
 > - `SiteTravelTime` : les colonnes `teacher_change_moment` et `division_change_moment` (« À tout moment », par défaut, ou « Aux pauses ») ; les libellés « Site A » / « Site B » au lieu de « départ » / « arrivée » ; les deux sites rangés dans l'ordre avant l'enregistrement (aujourd'hui, une saisie dans l'autre ordre se heurte à une erreur brute de la base) ;
 > - `ResourceConstraint` : `max_site_changes_per_day` et `max_site_changes_per_week` (entiers facultatifs, vide = pas de limite) ; suppression de `max_travel_trips_per_day` et du type de ressource `Site` (jamais saisis) ;
@@ -1776,7 +1776,7 @@ Voici la définition formelle de chaque objet et de sa structure de données :
 > Un code **auto-généré** est donc construit pour être unique **par construction**, en reprenant
 > ce sur quoi porte la recherche de l'objet. La partition de la classe `6A` couvrant les matières
 > MATHS et SVT se code `6A-SCI-MATHS+SVT` : code de division (déjà unique), libellé, puis ce qui
-> distingue la partition de ses sœurs de la même division (voir `_partition_code`).
+> distingue la partition de ses sœurs de la même division (voir `partition_code`).
 
 ### 0. School (Établissement)
 Représente une entité administrative scolaire autonome (un collège, un lycée général, un lycée professionnel) coexistant au sein de la même base de données (concept de **Cité Scolaire**). Cela permet aux établissements de partager les ressources communes (professeurs partagés, salles communes, même campus) tout en conservant une gestion budgétaire, des imports/exports STSWEB et des structures de classes strictement séparés.
@@ -2373,7 +2373,7 @@ Regroupement d'élèves (éventuellement à effectif variable) constitué par l'
 > - **Résolution dynamique (`find_or_create_group`, `backend/app/modules/base_school/models/group.py`) :** point d'entrée réutilisable (composition de cours, mais pas seulement) qui, à partir d'une liste de `ClassPart` et d'une matière, cherche le `Group` composé EXACTEMENT de ces `ClassPart` (même ensemble, ordre indifférent — jamais un `Group` qui en contiendrait un sous-ensemble ou un sur-ensemble) ; s'il n'existe pas, en crée un nouveau (`is_system_generated=True`).
 
 > **Partition** : son `code` est unique dans toute la base comme n'importe quel autre `code`
-> (voir la convention en tête de section), et unique **par construction** : `_partition_code` le
+> (voir la convention en tête de section), et unique **par construction** : `partition_code` le
 > compose du code de division, du libellé, puis de ce qui distingue la partition de ses sœurs de
 > la même division — l'ensemble des matières couvertes (`6A-SCI-MATHS+SVT`) ou le nombre de
 > parties. Le libellé seul n'y suffit pas : deux partitions d'une même division peuvent porter le

@@ -5,10 +5,17 @@ import pytest
 from datetime import date, timedelta
 from sqlalchemy.orm import sessionmaker
 from backend.app.core.models.base import Base
-from backend.app.core.models import (
-    School, Teacher, Subject, Division, Classroom,
-    Period, PeriodType, Group, Course, SystemSetting, Timeslot
-)
+from backend.app.core.models import SystemSetting
+from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.base_school.models.group import Group
+from backend.app.modules.base_school.models.period import Period
+from backend.app.modules.base_school.models.period_type import PeriodType
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.subject import Subject
+from backend.app.modules.base_school.models.teacher import Teacher
+from backend.app.modules.timetable_base.models.classroom import Classroom
+from backend.app.modules.timetable_base.models.course import Course
+from backend.app.modules.timetable_base.models.timeslot import Timeslot
 from backend.app.modules.timetable_base.models.composition_mode import CompositionModes, CompositionError
 from backend.tests.db_test_utils import make_test_engine
 

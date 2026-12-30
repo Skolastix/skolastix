@@ -36,7 +36,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from backend.app.modules.timetable_base.models.course_access import require_course_access as _require_course_access
+from backend.app.core.access_control import require_model_access
+from backend.app.modules.timetable_base.models.course import Course
 from backend.app.modules.timetable_solver.models.config import solver_config
 from backend.app.core.database import get_db
 from backend.app.core.system_mode import sudo
@@ -232,7 +233,7 @@ def claim_client_solve(kind: str, body: ClaimBody, db: Session = Depends(get_db)
     `SOLVER_ENGINE_OUTDATED` si le moteur de l'onglet n'est pas celui du serveur, 423
     `SOLVE_IN_PROGRESS` si un calcul (serveur ou navigateur) est déjà demandé ou en cours. Un bail
     échu est repris au passage (expiration paresseuse)."""
-    _require_course_access(db, "write")
+    require_model_access(db, Course, "write")
     if kind not in _PROBLEM_BUILDERS:
         raise HTTPException(status_code=404, detail=_("Domaine solveur inconnu ou non WASM-portable : {kind!r}.", kind=kind))
     _assert_same_engine(body.engine_version)
@@ -270,7 +271,7 @@ def resume_client_solve(body: ResumeBody, db: Session = Depends(get_db)):
     - Calcul d'un autre utilisateur (navigateur partagé) : 403 `SOLVE_RESUME_FORBIDDEN`, rien ne change.
     - Autre version du moteur : le verrou est rendu (issue `interrupted`), puis 409
       `SOLVER_ENGINE_OUTDATED` : l'onglet propose de recharger la page et de relancer le calcul."""
-    _require_course_access(db, "write")
+    require_model_access(db, Course, "write")
     job = read_job(db)
     state = lease_status(db, body.lease_id, job)
     if state == "saved":
@@ -437,7 +438,7 @@ def get_solver_problem(
     - en aperçu : seulement si le droit de lecture des cours n'a pas de domaine. Un lecteur
       restreint à une partie des cours garde le problème filtré (il ne reçoit pas les données
       brutes des cours qu'il ne voit pas : ce n'est pas un agrégat comme le score)."""
-    _require_course_access(db, "read")
+    require_model_access(db, Course, "read")
     builder = _PROBLEM_BUILDERS.get(kind)
     if builder is None:
         raise HTTPException(status_code=404, detail=_("Domaine solveur inconnu ou non WASM-portable : {kind!r}.", kind=kind))
@@ -459,7 +460,6 @@ def get_solver_problem(
 def _reads_all_courses(db: Session) -> bool:
     """Le droit de lecture des cours de l'utilisateur est-il sans domaine ?"""
     from backend.app.core.access_control import access_domain_clause, current_user
-    from backend.app.modules.timetable_base.models.course import Course
 
     has_access, clause = access_domain_clause(db, Course, current_user(db), "read")
     return has_access and clause is None
@@ -504,7 +504,7 @@ def post_solver_result(
     `cancelled` : arrêté par l'utilisateur (issue `stopped`, meilleur résultat enregistré). `step` :
     rang du calcul sous ce bail (1, puis 2) — un renvoi d'une étape déjà enregistrée reçoit
     « déjà enregistré », sans rien réécrire."""
-    _require_course_access(db, "write")
+    require_model_access(db, Course, "write")
     handlers = _RESULT_HANDLERS.get(kind)
     if handlers is None:
         raise HTTPException(status_code=404, detail=_("Domaine solveur inconnu ou non WASM-portable : {kind!r}.", kind=kind))

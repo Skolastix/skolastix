@@ -11,7 +11,7 @@ from fastapi import Depends, FastAPI
 
 from backend.app.core.database import current_db_user
 from backend.app.core.instance_session import require_instance_session
-from backend.app.core.route_guard import assert_all_routes_scoped, system_scoped
+from backend.app.core.route_guard import assert_all_routes_scoped, assert_unique_routes, system_scoped
 
 
 def test_route_non_protegee_fait_echouer_le_controle():
@@ -92,6 +92,7 @@ def test_inventaire_des_derogations():
     n'appartenir qu'à l'authentification (+ healthcheck + sélecteur de base).
     """
     from fastapi.routing import APIRoute
+
     from backend.app.main import app
 
     derogations = {
@@ -123,6 +124,7 @@ def test_inventaire_des_derogations():
 def test_toute_derogation_est_motivee():
     """Un @system_scoped("") passerait le test précédent — la raison doit être réellement écrite."""
     from fastapi.routing import APIRoute
+
     from backend.app.main import app
 
     for route in app.routes:
@@ -130,3 +132,49 @@ def test_toute_derogation_est_motivee():
             raison = getattr(route.endpoint, "_system_scoped_reason", None)
             if raison is not None:
                 assert len(raison.strip()) > 20, f"Dérogation non motivée sur {route.path}"
+
+
+# --- Routes en double (audit d'architecture MOD-4) -------------------------------------------------
+
+def test_deux_routes_de_meme_methode_et_meme_chemin_font_echouer_le_controle():
+    """Deux modules sous le même préfixe déclarent la même adresse : FastAPI servirait la première
+    en silence. Les noms des paramètres ne comptent pas."""
+    from fastapi import APIRouter
+
+    app = FastAPI()
+    first, second = APIRouter(prefix="/api/timetable"), APIRouter(prefix="/api/timetable")
+
+    @first.get("/courses/{course_id}/heatmap")
+    def heatmap():
+        return {}
+
+    @second.get("/courses/{id}/heatmap")
+    def other_heatmap():
+        return {}
+
+    app.include_router(first)
+    app.include_router(second)
+    with pytest.raises(RuntimeError) as exc:
+        assert_unique_routes(app)
+    assert "GET /api/timetable/courses/{id}/heatmap" in str(exc.value)
+    assert "heatmap puis" in str(exc.value) and "other_heatmap" in str(exc.value)
+
+
+def test_meme_chemin_autre_methode_passe():
+    app = FastAPI()
+
+    @app.get("/api/chose/{chose_id}")
+    def lire():
+        return {}
+
+    @app.patch("/api/chose/{chose_id}")
+    def modifier():
+        return {}
+
+    assert_unique_routes(app)
+
+
+def test_application_reelle_sans_route_en_double():
+    from backend.app.main import app
+
+    assert_unique_routes(app)

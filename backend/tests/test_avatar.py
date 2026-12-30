@@ -31,10 +31,12 @@ from backend.app.core.images import (
     make_thumbnail,
     thumbnail_version,
 )
-from backend.app.core.models import IrModelAccess, ResGroup, School, SystemSetting, Teacher, User
+from backend.app.core.models import IrModelAccess, ResGroup, SystemSetting, User
 from backend.app.core.models.base import Base
 from backend.app.core.modules.security import sync_rights
 from backend.app.main import app
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.teacher import Teacher
 from backend.tests.db_test_utils import make_test_engine
 
 pytestmark = pytest.mark.requires_modules("base_school_french")

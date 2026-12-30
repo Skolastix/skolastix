@@ -135,8 +135,8 @@ class AppError(Exception):
     une réponse `{"code", "message", "details"}` avec le statut du code déclaré.
 
     Une sous-classe fixe son code (`code = declare_error_code(...)`) ; une erreur ponctuelle d'une
-    route peut aussi le passer à la construction (`AppError(message, code="SOLVE_LEASE_LOST",
-    details={...})`). `message` : texte déjà traduit (`_()`), ou texte du catalogue traduit à la
+    route peut aussi le passer à la construction (`AppError(message, code=…, details={...})`, par
+    exemple le code `SOLVE_LEASE_LOST` du module de calcul). `message` : texte déjà traduit (`_()`), ou texte du catalogue traduit à la
     réponse ; sans message, la description du code. `details` : données structurées propres au code
     (sérialisables en JSON), que l'interface lit sans analyser le texte.
     """

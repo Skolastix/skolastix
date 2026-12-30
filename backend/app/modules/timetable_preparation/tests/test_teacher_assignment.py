@@ -6,10 +6,18 @@ specs/archive/teacher-assignment-proposal.md.
 import pytest
 from sqlalchemy.orm import sessionmaker
 from backend.app.core.models.base import Base
-from backend.app.core.models import (
-    School, Discipline, Subject, Mef, MefDivision, Division, Teacher, TeacherDiscipline,
-    TeacherAre, RefAre, SystemSetting, Service, RefGrade, TeacherGradePreference,
-)
+from backend.app.core.models import SystemSetting
+from backend.app.modules.base_school.models.discipline import Discipline
+from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.base_school.models.mef import Mef, MefDivision
+from backend.app.modules.base_school.models.ref_grade import RefGrade
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.service import Service
+from backend.app.modules.base_school.models.subject import Subject
+from backend.app.modules.base_school.models.teacher import Teacher, TeacherDiscipline
+from backend.app.modules.timetable_preparation.models.ref_are import RefAre
+from backend.app.modules.timetable_preparation.models.teacher import TeacherAre
+from backend.app.modules.timetable_preparation.models.teacher_grade_preference import TeacherGradePreference
 from backend.app.modules.base_school.models.mef import MefService
 from backend.app.modules.timetable_base.models.course import Course
 from backend.app.modules.timetable_preparation.models.ref_weighting_coefficient import RefWeightingCoefficient

@@ -76,3 +76,34 @@ def assert_all_routes_scoped(app) -> None:
               "Depends(require_instance_session) (administration de l'instance), ou "
               "@system_scoped(\"raison\") si l'absence d'authentification est délibérée."
         )
+
+
+def assert_unique_routes(app) -> None:
+    """
+    Lève au démarrage si deux routes ont la même méthode et le même chemin (audit d'architecture
+    MOD-4). FastAPI n'y voit pas d'erreur : il sert la première enregistrée et ignore l'autre, en
+    silence — or plusieurs modules montent leurs routeurs sous le même préfixe (`timetable_base` et
+    `timetable_solver` sous `/api/timetable`). Les noms des paramètres ne comptent pas :
+    `/x/{id}` et `/x/{name}` désignent la même adresse. Appelé depuis le `lifespan`, comme
+    `assert_all_routes_scoped`.
+    """
+    import re
+
+    def owner(route: APIRoute) -> str:
+        return f"{route.endpoint.__module__}.{route.endpoint.__qualname__}"
+
+    seen: dict[tuple[str, str], APIRoute] = {}
+    duplicates = []
+    for route in app.routes:
+        if not isinstance(route, APIRoute):
+            continue
+        pattern = re.sub(r"\{[^}]*\}", "{}", route.path)
+        for method in sorted(route.methods):
+            first = seen.setdefault((method, pattern), route)
+            if first is not route:
+                duplicates.append(f"{method} {route.path} : {owner(first)} puis {owner(route)} (ignorée par FastAPI)")
+    if duplicates:
+        raise RuntimeError(
+            "Routes déclarées deux fois (même méthode, même chemin) — FastAPI ne servirait que la "
+            "première :\n  " + "\n  ".join(duplicates)
+        )

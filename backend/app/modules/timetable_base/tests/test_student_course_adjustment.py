@@ -11,10 +11,18 @@ import pytest
 from sqlalchemy.orm import sessionmaker
 
 from backend.app.core.models.base import Base
-from backend.app.core.models import (
-    Course, Discipline, Division, GridDaySettings, Mef, MefDivision, RefGrade, School, Student, Subject,
-    SystemSetting, Teacher, Timeslot,
-)
+from backend.app.core.models import SystemSetting
+from backend.app.modules.base_school.models.discipline import Discipline
+from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.base_school.models.mef import Mef, MefDivision
+from backend.app.modules.base_school.models.ref_grade import RefGrade
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.student import Student
+from backend.app.modules.base_school.models.subject import Subject
+from backend.app.modules.base_school.models.teacher import Teacher
+from backend.app.modules.timetable_base.models.course import Course
+from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
+from backend.app.modules.timetable_base.models.timeslot import Timeslot
 from backend.app.modules.base_school.models.ref_accompaniment_project_type import RefAccompanimentProjectType
 from backend.app.modules.base_school.models.student import StudentAccompanimentProject
 from backend.app.modules.timetable_base.models.student_course_adjustment import StudentCourseAdjustment
@@ -329,7 +337,7 @@ class TestAccompagnants:
 
     @pytest.fixture
     def aesh(self, db_session, ctx):
-        from backend.app.core.models import NonTeachingStaff
+        from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
         from backend.app.modules.base_school.models.student import StudentAccompanimentStaffLink
         staff = NonTeachingStaff.create(db_session, {"first_name": "Nora", "last_name": "Aesh", "role": "AESH", "school_id": ctx["school"].id})
         project = StudentAccompanimentProject.create(db_session, {"student_id": ctx["paul"].id, "project_type_id": ctx["pps"].id, "notified_accompaniment_minutes": 120})
@@ -338,7 +346,7 @@ class TestAccompagnants:
         return staff, project
 
     def test_lien_hors_du_projet_refuse(self, db_session, ctx):
-        from backend.app.core.models import NonTeachingStaff
+        from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
         from backend.app.modules.base_school.models.student import StudentAccompanimentStaffLink
         staff = NonTeachingStaff.create(db_session, {"first_name": "Nora", "last_name": "Aesh", "role": "AESH", "school_id": ctx["school"].id})
         project = StudentAccompanimentProject.create(db_session, {"student_id": ctx["paul"].id, "project_type_id": ctx["pps"].id, "start_date": date(2026, 9, 1), "end_date": date(2027, 7, 4)})
@@ -447,7 +455,7 @@ class TestDatesQuiSuiventLeProjet:
         assert (line.accompaniment_project_id, line.begin_date, line.end_date) == (None, date(2027, 5, 1), date(2027, 6, 1))
 
     def test_accompagnant_hors_periode_supprime(self, db_session, ctx):
-        from backend.app.core.models import NonTeachingStaff
+        from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
         from backend.app.modules.base_school.models.student import StudentAccompanimentStaffLink
         project = self._project(db_session, ctx)
         staff = NonTeachingStaff.create(db_session, {"first_name": "Nora", "last_name": "Aesh", "role": "AESH", "school_id": ctx["school"].id})

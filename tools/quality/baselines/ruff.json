@@ -81,8 +81,7 @@
    "I001": 1
   },
   "backend/app/core/models/__init__.py": {
-   "F401": 10,
-   "F811": 1,
+   "F401": 9,
    "I001": 1
   },
   "backend/app/core/models/access.py": {
@@ -277,6 +276,13 @@
    "I001": 1
   },
   "backend/app/modules/base_school/models/user_accounts.py": {
+   "I001": 1
+  },
+  "backend/app/modules/base_school/tests/test_ref_countries.py": {
+   "I001": 1
+  },
+  "backend/app/modules/base_school/tests/test_student_class_part_link.py": {
+   "F401": 3,
    "I001": 1
   },
   "backend/app/modules/base_school_french/hooks.py": {
@@ -570,6 +576,36 @@
   "backend/app/modules/timetable_base/reports/timetable.py": {
    "I001": 1
   },
+  "backend/app/modules/timetable_base/tests/test_alternation.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_base/tests/test_classroom_closure.py": {
+   "F841": 1,
+   "I001": 2
+  },
+  "backend/app/modules/timetable_base/tests/test_composition_mode.py": {
+   "I001": 15
+  },
+  "backend/app/modules/timetable_base/tests/test_delete_impact.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_base/tests/test_grid_settings.py": {
+   "F841": 1,
+   "I001": 1
+  },
+  "backend/app/modules/timetable_base/tests/test_half_board.py": {
+   "I001": 6
+  },
+  "backend/app/modules/timetable_base/tests/test_reports_timetable.py": {
+   "F841": 1,
+   "I001": 2
+  },
+  "backend/app/modules/timetable_base/tests/test_student_course_adjustment.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_base/tests/test_subject_constraint_summary.py": {
+   "I001": 1
+  },
   "backend/app/modules/timetable_base/wizards/grid_settings.py": {
    "I001": 3
   },
@@ -608,8 +644,7 @@
    "F811": 1
   },
   "backend/app/modules/timetable_french/tests/test_sts_export.py": {
-   "F401": 1,
-   "I001": 1
+   "F401": 1
   },
   "backend/app/modules/timetable_french/wizards/sts_export.py": {
    "I001": 1
@@ -699,6 +734,9 @@
    "F401": 3,
    "I001": 1
   },
+  "backend/app/modules/timetable_preparation/tests/test_teacher.py": {
+   "I001": 1
+  },
   "backend/app/modules/timetable_preparation/tests/test_teacher_assignment.py": {
    "F841": 1,
    "I001": 2
@@ -743,10 +781,6 @@
    "I001": 1
   },
   "backend/app/modules/timetable_solver/models/classroom_assignment_solver.py": {
-   "I001": 1
-  },
-  "backend/app/modules/timetable_solver/models/compare_solver_engines.py": {
-   "F841": 1,
    "I001": 1
   },
   "backend/app/modules/timetable_solver/models/course_placement_common.py": {
@@ -902,9 +936,6 @@
    "F841": 1,
    "I001": 8
   },
-  "backend/tests/test_alternation.py": {
-   "I001": 1
-  },
   "backend/tests/test_api.py": {
    "F401": 3,
    "F841": 2,
@@ -915,13 +946,6 @@
   },
   "backend/tests/test_auth_endpoints.py": {
    "I001": 1
-  },
-  "backend/tests/test_classroom_closure.py": {
-   "F841": 1,
-   "I001": 2
-  },
-  "backend/tests/test_composition_mode.py": {
-   "I001": 15
   },
   "backend/tests/test_custom_filter.py": {
    "F401": 1,
@@ -943,20 +967,8 @@
   "backend/tests/test_db_slug_context_middleware.py": {
    "I001": 1
   },
-  "backend/tests/test_delete_impact.py": {
-   "I001": 1
-  },
-  "backend/tests/test_display_names.py": {
-   "I001": 1
-  },
-  "backend/tests/test_domain_relations.py": {
-   "I001": 1
-  },
   "backend/tests/test_export_templates.py": {
    "F401": 2,
-   "I001": 1
-  },
-  "backend/tests/test_external_ids.py": {
    "I001": 1
   },
   "backend/tests/test_fail2ban_filter_contracts.py": {
@@ -971,13 +983,6 @@
   "backend/tests/test_gestionnaire_group.py": {
    "I001": 1
   },
-  "backend/tests/test_grid_settings.py": {
-   "F841": 1,
-   "I001": 1
-  },
-  "backend/tests/test_half_board.py": {
-   "I001": 6
-  },
   "backend/tests/test_i18n.py": {
    "I001": 6
   },
@@ -990,9 +995,6 @@
    "I001": 1
   },
   "backend/tests/test_local_login_security.py": {
-   "I001": 1
-  },
-  "backend/tests/test_modules_activation.py": {
    "I001": 1
   },
   "backend/tests/test_modules_mechanism.py": {
@@ -1022,9 +1024,6 @@
   "backend/tests/test_push_notifications.py": {
    "I001": 1
   },
-  "backend/tests/test_ref_countries.py": {
-   "I001": 1
-  },
   "backend/tests/test_relation_names.py": {
    "F401": 1,
    "I001": 1
@@ -1033,12 +1032,7 @@
    "I001": 1
   },
   "backend/tests/test_reports_recipient_language.py": {
-   "F401": 1,
-   "I001": 1
-  },
-  "backend/tests/test_reports_timetable.py": {
-   "F841": 1,
-   "I001": 2
+   "F401": 1
   },
   "backend/tests/test_restore_safety.py": {
    "BLE001": 1,
@@ -1049,9 +1043,6 @@
   },
   "backend/tests/test_richtext.py": {
    "I001": 1
-  },
-  "backend/tests/test_route_guard.py": {
-   "I001": 2
   },
   "backend/tests/test_save_confirmations_api.py": {
    "I001": 2
@@ -1065,26 +1056,10 @@
   "backend/tests/test_settings_form.py": {
    "I001": 1
   },
-  "backend/tests/test_sites.py": {
-   "I001": 3
-  },
   "backend/tests/test_startup_checks.py": {
    "I001": 1
   },
-  "backend/tests/test_student_class_part_link.py": {
-   "F401": 3,
-   "I001": 1
-  },
-  "backend/tests/test_student_course_adjustment.py": {
-   "I001": 1
-  },
   "backend/tests/test_student_without_division.py": {
-   "I001": 1
-  },
-  "backend/tests/test_subject_constraint_summary.py": {
-   "I001": 1
-  },
-  "backend/tests/test_teacher.py": {
    "I001": 1
   },
   "backend/tests/test_ui_json.py": {
@@ -1102,6 +1077,10 @@
    "I001": 1
   },
   "backend/tools/bench_construction_order.py": {
+   "I001": 1
+  },
+  "backend/tools/compare_solver_engines.py": {
+   "F841": 1,
    "I001": 1
   },
   "backend/tools/llm_reference.py": {
@@ -1145,5 +1124,5 @@
   }
  },
  "tool": "ruff",
- "total": 1121
+ "total": 1108
 }

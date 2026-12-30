@@ -9,8 +9,9 @@ import pytest
 from sqlalchemy.orm import sessionmaker
 
 from backend.app.core.access_control import compile_domain
-from backend.app.core.models import School, SystemSetting
+from backend.app.core.models import SystemSetting
 from backend.app.core.models.base import Base
+from backend.app.modules.base_school.models.school import School
 from backend.tests.db_test_utils import make_test_engine
 
 pytestmark = pytest.mark.requires_modules("base_school_french")
@@ -37,9 +38,9 @@ def db():
 def teachers(db):
     """Ada enseigne les maths et la physique, Alan l'informatique, Grace rien ; Alan est
     incompatible avec Ada."""
+    from backend.app.modules.base_school.models.discipline import Discipline
     from backend.app.modules.base_school.models.subject import Subject
     from backend.app.modules.base_school.models.teacher import Teacher
-    from backend.app.modules.base_school.models.discipline import Discipline
     school_id = db.query(School).first().id
     disc = Discipline.create(db, {"code": "SCI", "name": "Sciences"}).id
     maths = Subject.create(db, {"code": "MATHS", "short_name": "MATHS", "code_nomenclature": "N1", "discipline_id": disc, "name": "Mathématiques"})

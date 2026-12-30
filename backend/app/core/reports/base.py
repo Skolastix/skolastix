@@ -128,8 +128,9 @@ def template_layers(inactive: frozenset = frozenset()) -> list:
     return [TEMPLATES_DIR, *module_template_dirs(inactive)]
 
 
-def _stylesheet(name: str, inactive: frozenset = frozenset()) -> str:
-    """Feuille de style d'un rapport : la version la plus haute parmi les couches de gabarits."""
+def report_stylesheet(name: str, inactive: frozenset = frozenset()) -> str:
+    """Feuille de style d'un rapport : la version la plus haute parmi les couches de gabarits.
+    Publique (les tests d'un module relisent la feuille de leurs rapports, audit MOD-4)."""
     _, path = LayeredTemplateLoader(template_layers(inactive)).resolve(name)
     return path.read_text(encoding="utf-8")
 
@@ -226,9 +227,9 @@ def render_html(report: ReportDef, db: Session, ids: list, params: dict) -> str:
         set_request_language(language or printer_language)
         return ""
 
-    stylesheet = _stylesheet("base.css", inactive)
+    stylesheet = report_stylesheet("base.css", inactive)
     if report.extra_css:
-        stylesheet += "\n" + _stylesheet(report.extra_css, inactive)
+        stylesheet += "\n" + report_stylesheet(report.extra_css, inactive)
     stylesheet += "\n" + PAPERFORMATS[report.paperformat]
     stylesheet += "\n" + _page_chrome_css(printed_on, per_page_label)
 

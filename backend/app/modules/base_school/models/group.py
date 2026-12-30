@@ -31,7 +31,7 @@ class Partition(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     # Unique dans toute la base, comme toute colonne `code` du projet : une partition appartient
     # à une division, mais son code reste un identifiant global, pas un libellé local. D'où le
-    # préfixe par code de division sur les partitions auto-générées (voir _partition_code).
+    # préfixe par code de division sur les partitions auto-générées (voir partition_code).
     code: Mapped[str] = mapped_column(String(100), unique=True, index=True, nullable=False, info={"copy": mark_as_copy, "label": N_("Code de la partition"), "placeholder": N_("ex: 6A-SCI")})
     name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Nom de la partition"), "placeholder": N_("ex: Groupes de Langue")})
     division_id: Mapped[int] = mapped_column(Integer, ForeignKey("divisions.id", ondelete="CASCADE"), nullable=False, info={"readOnly": True})
@@ -469,8 +469,11 @@ def find_partition(
     return None
 
 
-def _partition_code(db: Session, division_id, label: str, discriminant: str = None) -> str:
+def partition_code(db: Session, division_id, label: str, discriminant: str = None) -> str:
     """
+    **API publique de `base_school`** (sans tiret bas : employée par d'autres modules — imports
+    SIECLE et STS de `base_school_french` —, voir architecture.md § 28.S).
+
     Code d'une partition auto-générée : le code de la division, le libellé, et ce qui distingue
     la partition de ses sœurs de la même division.
 
@@ -484,7 +487,7 @@ def _partition_code(db: Session, division_id, label: str, discriminant: str = No
     code de division (unique), le libellé, puis le `discriminant` propre à la stratégie employée
     — l'ensemble des matières couvertes, ou le nombre de parties. Aucun suffixe artificiel : le
     résultat est **déterministe**, recalculer le code d'une partition la retrouve (voir
-    _find_or_create_specialty_partition, qui s'en sert comme clé de recherche).
+    find_or_create_specialty_partition, qui s'en sert comme clé de recherche).
     """
     from backend.app.modules.base_school.models.division import Division
     division = db.get(Division, division_id)
@@ -534,7 +537,7 @@ def find_or_create_partition(
         return existing
 
     if subject_ids is not None:
-        code = _partition_code(db, division_id, name, _subjects_discriminant(db, subject_ids))
+        code = partition_code(db, division_id, name, _subjects_discriminant(db, subject_ids))
         partition = Partition.create(db, {"code": code, "name": name, "division_id": division_id, "is_system_generated": True})
         for subject_id in subject_ids:
             ClassPart.create(db, {
@@ -553,7 +556,7 @@ def find_or_create_partition(
             label, part_names = "Dédoublement", ["P1", "P2"]
 
         partition = Partition.create(db, {
-            "code": _partition_code(db, division_id, label), "name": label, "division_id": division_id,
+            "code": partition_code(db, division_id, label), "name": label, "division_id": division_id,
             "is_system_generated": True, "special_type": special_type, "_system_write": True,
         })
         for part_name in part_names:
@@ -563,7 +566,7 @@ def find_or_create_partition(
             })
         return partition
 
-    code = _partition_code(db, division_id, name, str(part_count))
+    code = partition_code(db, division_id, name, str(part_count))
     partition = Partition.create(db, {"code": code, "name": name, "division_id": division_id, "is_system_generated": True})
     for _index in range(part_count):
         ClassPart.create(db, {
@@ -575,8 +578,11 @@ def find_or_create_partition(
     return partition
 
 
-def _find_or_create_specialty_partition(db: Session, division_id: int, subject) -> Partition:
+def find_or_create_specialty_partition(db: Session, division_id: int, subject) -> Partition:
     """
+    **API publique de `base_school`** (employée par l'assistant des groupes de spécialité de
+    `timetable_preparation`, voir architecture.md § 28.S).
+
     Partition scopée à (division_id, matière) par un code déterministe, pour les groupes de
     spécialité (voir wizard_specialty_group_generation.py) — ni la stratégie `subject_ids` de
     find_or_create_partition ci-dessus (qui ne produit qu'UNE SEULE ClassPart par matière, alors
@@ -584,8 +590,8 @@ def _find_or_create_specialty_partition(db: Session, division_id: int, subject) 
     `part_count` (qui réutiliserait n'importe quelle Partition de la division au même nombre de
     parties, sans lien avec la matière) ne conviennent ici.
     """
-    # Ce code EST la clé de recherche ci-dessous : _partition_code est déterministe.
-    code = _partition_code(db, division_id, f"SPEC_{subject.code}")
+    # Ce code EST la clé de recherche ci-dessous : partition_code est déterministe.
+    code = partition_code(db, division_id, f"SPEC_{subject.code}")
     existing = db.query(Partition).filter(Partition.division_id == division_id, Partition.code == code).first()
     if existing:
         return existing
@@ -596,9 +602,10 @@ def _find_or_create_specialty_partition(db: Session, division_id: int, subject) 
     })
 
 
-def _ensure_specialty_class_parts(db: Session, partition: Partition, subject, count: int) -> list["ClassPart"]:
+def ensure_specialty_class_parts(db: Session, partition: Partition, subject, count: int) -> list["ClassPart"]:
     """Complète (ne réduit jamais) le nombre de ClassPart de `partition` jusqu'à `count`, pour les
-    groupes de spécialité (voir _find_or_create_specialty_partition ci-dessus)."""
+    groupes de spécialité (voir find_or_create_specialty_partition ci-dessus). **API publique de
+    `base_school`**, comme elle (architecture.md § 28.S)."""
     parts = sorted(partition.class_parts, key=lambda cp: cp.id)
     while len(parts) < count:
         parts.append(ClassPart.create(db, {

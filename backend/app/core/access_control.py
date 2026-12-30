@@ -494,6 +494,52 @@ def access_domain_clause(db, model, user, operation: str):
     return True, or_(*domain_clauses)
 
 
+def require_model_access(db, model, operation: str) -> None:
+    """
+    Contrôle de droit public du socle, pour une opération qui porte sur **tous** les
+    enregistrements d'un modèle à la fois et ne passe pas par le CRUD générique : score, aide au
+    placement, calcul, remise à zéro de la grille, emploi du temps d'un élève (pour `Course`).
+    `require_model_access(db, Course, "write")`. Lève `AccessDeniedError` (403 `ACCESS_DENIED`,
+    core/errors.py), jamais une `HTTPException`. Venu de `timetable_base` (`require_course_access`,
+    audit d'architecture MOD-4) ; voir architecture.md § 18.F.
+
+    Traitement dissymétrique entre lecture et écriture :
+    - **lecture** (`"read"`) : le droit suffit. Un domaine restrictif n'est pas appliqué — ces
+      opérations renvoient des agrégats calculés sur l'ensemble des enregistrements, limite
+      assumée et documentée ;
+    - **écriture et autres** : le droit ne suffit PAS s'il est assorti d'un domaine. Un domaine
+      signifie « vous pouvez écrire sur CE sous-ensemble » ; or ces opérations ne savent pas se
+      restreindre à un sous-ensemble. Les laisser passer reviendrait à écrire hors du domaine —
+      exactement ce que le domaine interdit. Refus, plutôt qu'une écriture qui déborde.
+
+    **Fail-closed sur le drapeau absent**, contrairement au reste du moteur de droits (base.py,
+    generic.py::_check_rpc_access) qui traite son absence comme un mode système légitime. La
+    différence tient au point d'appel : cette fonction n'est appelée QUE depuis des routes HTTP ou
+    des méthodes appelées à distance (`/call/…`), où `current_db_user` a nécessairement déjà posé le
+    drapeau (dépendance de routeur, garantie au démarrage par `core/route_guard.py`). Un drapeau
+    absent ici ne peut donc signaler qu'un câblage cassé — cas où laisser passer une opération sur
+    l'intégralité des enregistrements serait le pire des comportements.
+    """
+    from backend.app.core.models.base import AccessDeniedError
+
+    if getattr(db, "skolastix_user_id", None) is None:
+        raise RuntimeError(
+            "require_model_access appelée sans db.skolastix_user_id : cette fonction n'est "
+            "appelée que depuis des routes HTTP, où current_db_user pose toujours le drapeau. "
+            "Son absence signale un câblage de routage cassé, pas un mode système légitime."
+        )
+    tablename = model.__tablename__
+    has_access, clause = access_domain_clause(db, model, current_user(db), operation)
+    if not has_access:
+        raise AccessDeniedError(_("Droit « {operation} » refusé sur {tablename}.", operation=operation, tablename=tablename))
+    # clause None = droit total (au moins une ligne ir_model_access sans domaine) ; non-None =
+    # restreint à un sous-ensemble, incompatible avec une action globale.
+    if operation != "read" and clause is not None:
+        raise AccessDeniedError(_(
+            "Cette action porte sur tous les enregistrements de {tablename}, or votre droit « {operation} » "
+            "y est restreint à une partie d'entre eux.", operation=operation, tablename=tablename))
+
+
 def user_has_group(db, name: str) -> bool:
     """
     Vrai si l'utilisateur courant appartient au groupe `name`, héritage compris (ex. Admin implique

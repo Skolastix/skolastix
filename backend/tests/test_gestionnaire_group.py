@@ -6,7 +6,9 @@ comptes, et du compte public d'une instance de démonstration (specs/architectur
 import pytest
 from sqlalchemy.orm import sessionmaker
 
-from backend.app.core.models import School, SystemSetting, Teacher, User, ResGroup
+from backend.app.core.models import SystemSetting, User, ResGroup
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.teacher import Teacher
 from backend.app.core.models.base import AccessDeniedError, Base
 from backend.app.core.modules.security import (
     ADMIN, CORE_TABLES, EXPORT_GROUP, GESTIONNAIRE, IMPORT_GROUP, PERMS, compute_rights, sync_rights,

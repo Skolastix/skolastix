@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.orm import sessionmaker
 
-from backend.app.core.models import School
+from backend.app.modules.base_school.models.school import School
 from backend.app.core.models.base import Base
 from backend.app.core.modules.data import load_data
 from backend.app.core.modules.manifest import read_manifest
