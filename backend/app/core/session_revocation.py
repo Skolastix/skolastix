@@ -9,7 +9,10 @@ son expiration naturelle :
    inscrit la session courante : le cookie recopié ailleurs (poste partagé, logiciel espion) ne sert
    plus. Une entrée disparaît d'elle-même quand la session qu'elle vise aurait de toute façon expiré
    (`logged_in_at` + `auth.session_absolute_timeout_minutes`) : chaque inscription purge les
-   entrées échues, la table reste donc de la taille des déconnexions du dernier jour.
+   entrées échues, et le démarrage du serveur aussi, dans chaque base (`purge_at_startup`, appelée
+   par main.py::lifespan) : une base où personne ne se déconnecte plus ne garde pas ses entrées
+   indéfiniment. Une seule règle pour les deux (`purge_expired`) : une entrée dont la session vit
+   encore n'est jamais supprimée. La table reste de la taille des déconnexions du dernier jour.
 
    **Pourquoi dans la base de l'établissement**, et pas dans un fichier ou un service de plus : la
    base est déjà partagée par toutes les copies du serveur (plusieurs workers uvicorn, et plusieurs
@@ -42,10 +45,11 @@ import logging
 import os
 import secrets
 from datetime import datetime, timezone
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Iterable, Optional, cast
 
 from sqlalchemy import Column, DateTime, String, Table, delete, exists, inspect, select
 from sqlalchemy.dialects import postgresql, sqlite
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session, joinedload
 
 from backend.app.core.instance_session import absolute_lifetime
@@ -204,6 +208,23 @@ def _insert_ignoring_duplicate(db: Session, values: dict) -> None:
         db.execute(sqlite.insert(revoked_sessions).values(**values).on_conflict_do_nothing())
 
 
+def purge_expired(db: Session, now: Optional[datetime] = None) -> int:
+    """
+    Supprime de la liste de cette base les entrées devenues inutiles : celles dont la session a été
+    ouverte avant maintenant moins la durée de vie absolue (`auth.session_absolute_timeout_minutes`,
+    réglage courant). Ces sessions seraient de toute façon refusées (instance_session.py) ; une
+    entrée dont la session vit encore n'est jamais supprimée. Rend le nombre d'entrées supprimées.
+
+    LA règle de purge, appelée à chaque déconnexion (`record_revocation`) et au démarrage du serveur
+    (`purge_at_startup`). Idempotente : plusieurs workers qui démarrent ensemble la passent chacun,
+    sans dommage. Ne valide pas : l'appelant commite.
+    """
+    cutoff = (now or _utcnow_naive()) - absolute_lifetime()
+    # Un DELETE rend un CursorResult (porteur de `rowcount`), typé Result par Session.execute.
+    result = cast(CursorResult, db.execute(delete(revoked_sessions).where(revoked_sessions.c.logged_in_at < cutoff)))
+    return max(result.rowcount or 0, 0)
+
+
 def record_revocation(db: Session, session: "InstanceSession") -> None:
     """Inscrit la session dans la liste de cette base, et purge les entrées échues."""
     now = _utcnow_naive()
@@ -211,7 +232,31 @@ def record_revocation(db: Session, session: "InstanceSession") -> None:
     _insert_ignoring_duplicate(db, {
         "session_id": session.session_id, "logged_in_at": logged_in_at, "revoked_at": now,
     })
-    db.execute(delete(revoked_sessions).where(revoked_sessions.c.logged_in_at < now - absolute_lifetime()))
+    purge_expired(db, now)
+
+
+def purge_at_startup(slugs: Iterable[str]) -> None:
+    """
+    Démarrage du serveur (main.py::lifespan) : purge des entrées échues dans chacune de ces bases
+    (celles que la mise à niveau vient de déclarer prêtes), même règle que la déconnexion
+    (`purge_expired`). Une base en panne est journalisée et sautée : le démarrage continue.
+    """
+    for slug in slugs:
+        try:
+            db = _open_base(slug)
+        except Exception:  # noqa: BLE001 - une base inaccessible n'empêche pas le démarrage
+            logger.exception("Base %s : purge des sessions révoquées impossible", slug)
+            continue
+        try:
+            purged = purge_expired(db)
+            db.commit()
+            if purged:
+                logger.info("Base %s : %d session(s) révoquée(s) échue(s) retirée(s) de la liste", slug, purged)
+        except Exception:  # noqa: BLE001 - une base en panne n'empêche pas le démarrage
+            db.rollback()
+            logger.exception("Base %s : purge des sessions révoquées impossible", slug)
+        finally:
+            db.close()
 
 
 def _for_each_base(session: "InstanceSession", action) -> None:

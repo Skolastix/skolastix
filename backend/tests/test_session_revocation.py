@@ -266,3 +266,68 @@ class TestConsole:
         assert _whoami(_client_with(before)).status_code == 200
         after = _cookie(sid="apres", logged_in_at=(datetime.now(timezone.utc) + timedelta(seconds=1)).isoformat())
         assert _client_with(after).get("/api/instance/admin/databases").json()["is_super_admin"] is True
+
+
+class TestStartupPurge:
+    """Purge de la liste au démarrage du serveur (main.py::lifespan,
+    session_revocation.purge_at_startup) : même règle que la déconnexion (`purge_expired`)."""
+
+    AGES = {"echue": 1, "tout-juste-vivante": -1, "recente": None}
+
+    def _fill(self, slug: str) -> None:
+        """Une entrée échue (une minute au-delà de la durée de vie absolue), une encore vivante (une
+        minute en deçà), une récente (connexion d'il y a une minute)."""
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        lifetime = timedelta(minutes=settings.auth.session_absolute_timeout_minutes)
+        with db_registry.engine_for(slug).begin() as connection:
+            for session_id, beyond in self.AGES.items():
+                logged_in_at = now - timedelta(minutes=1) if beyond is None else now - lifetime - timedelta(minutes=beyond)
+                connection.execute(insert(revoked_sessions).values(
+                    session_id=session_id, logged_in_at=logged_in_at, revoked_at=now))
+
+    def test_the_startup_removes_expired_entries_and_keeps_live_ones(self, instance_dir):
+        for slug in (BASE_A, BASE_B):
+            self._fill(slug)
+
+        with TestClient(app):  # démarrage réel : lifespan
+            pass
+
+        for slug in (BASE_A, BASE_B):
+            assert sorted(_listed(slug)) == ["recente", "tout-juste-vivante"]
+
+    def test_the_same_rule_as_the_logout(self, instance_dir):
+        from backend.app.core.instance_session import InstanceSession
+
+        self._fill(BASE_A)
+        self._fill(BASE_B)
+        leaving = InstanceSession(provider_key=FEDERATED[0], subject=FEDERATED[1], session_id="partante",
+                                  logged_in_at=datetime.now(timezone.utc))
+        db = db_registry.sessionmaker_for(BASE_A)()
+        try:
+            session_revocation.record_revocation(db, leaving)  # purge d'une déconnexion
+            db.commit()
+        finally:
+            db.close()
+        session_revocation.purge_at_startup([BASE_B])  # purge du démarrage
+
+        assert sorted(set(_listed(BASE_A)) - {"partante"}) == sorted(_listed(BASE_B)) == ["recente", "tout-juste-vivante"]
+
+    def test_a_failing_database_is_skipped_without_blocking_the_startup(self, instance_dir, caplog):
+        self._fill(BASE_A)
+        self._fill(BASE_B)
+        upgrade._STATUS[BASE_B] = ("failed", "Base « rev_base_b » indisponible : essai")
+
+        with TestClient(app):
+            pass
+
+        assert sorted(_listed(BASE_A)) == ["recente", "tout-juste-vivante"]
+        assert "echue" in _listed(BASE_B)  # base en échec de mise à niveau : pas touchée
+
+    def test_a_database_without_the_table_is_logged_and_skipped(self, instance_dir, caplog):
+        self._fill(BASE_B)
+        revoked_sessions.drop(bind=db_registry.engine_for(BASE_A))
+
+        session_revocation.purge_at_startup([BASE_A, BASE_B])
+
+        assert sorted(_listed(BASE_B)) == ["recente", "tout-juste-vivante"]
+        assert any("rev_base_a" in record.getMessage() and record.levelname == "ERROR" for record in caplog.records)

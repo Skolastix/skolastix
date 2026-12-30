@@ -105,8 +105,17 @@ tomber avant :
   l'API générique, créée dans les bases existantes par la détection des ajouts du socle,
   `modules/upgrade.py::detect_core_changes`). `POST /api/auth/logout` y inscrit la session courante :
   le même cookie, recopié sur un autre poste, ne sert plus. Chaque inscription purge les entrées dont
-  la session aurait de toute façon expiré (`logged_in_at` + durée de vie absolue, réglage courant) :
-  la table garde la taille des déconnexions du dernier jour. **Pourquoi dans la base** : elle est
+  la session aurait de toute façon expiré (`logged_in_at` antérieur à maintenant moins la durée de vie
+  absolue, réglage courant) : la table garde la taille des déconnexions du dernier jour. **Le
+  démarrage du serveur purge aussi** (décision du 2026-12-30) : `main.py::lifespan`, juste après la
+  mise à niveau des bases, passe la même règle dans chaque base déclarée prête
+  (`session_revocation.py::purge_at_startup`) — une base où plus personne ne se déconnecte ne garde
+  pas ses entrées indéfiniment. Une seule fonction porte la règle, `purge_expired`, appelée par la
+  déconnexion (`record_revocation`) et par le démarrage : une entrée dont la session vit encore n'est
+  jamais supprimée. Une base en échec de mise à niveau n'est pas touchée ; une base où la purge
+  échoue est journalisée et sautée, le démarrage continue. Chaque worker uvicorn la passe à son
+  démarrage : sans danger, elle est idempotente. L'exécuteur des calculs à part (§ 9.J) ne la passe
+  pas : il ne lit ni n'écrit cette liste, et le site démarre toujours. **Pourquoi dans la base** : elle est
   déjà partagée par toutes les copies du serveur (workers uvicorn, et machines avec PostgreSQL), et
   `current_db_user` y lit déjà l'identité à chaque requête ; la vérification est une colonne
   `EXISTS` de CETTE lecture (`session_revocation.py::lookup_identity`), sans requête de plus

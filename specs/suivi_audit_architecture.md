@@ -2836,7 +2836,7 @@ Rien n'a changé à l'écran. La question, pour chacun : faut-il l'activer ?
 | 14 | Erreurs de validation champ par champ dans la fiche (`details.fields`) | Le serveur les envoie, la fiche ne les affiche pas encore — **à faire (décidé le 2026-12-30)** : la fiche lit `details.fields` d'une erreur `VALIDATION_ERROR` et, pour chaque champ, l'entoure de rouge avec son message en dessous ; elle ouvre l'onglet du premier champ en erreur et y place le curseur, comme pour les champs obligatoires qu'elle vérifie elle-même avant l'envoi. Les erreurs métier sans champ (chevauchement, doublon, `@constrains`) restent en notification — **fait le 2026-12-30** (entrée 34) : le `saveHandler` des écrans (fiche en panneau, fiche en fenêtre, `SingleRecordForm`) lève le refus et `GenericForm` l'affiche ; chaque champ cité et affiché passe dans `fieldErrors` (même rendu, `aria-invalid`, `aria-describedby` que les champs obligatoires), onglet ou pli du premier ouvert et focus, erreur effacée quand on modifie CE champ ; notification courte (« Enregistrement refusé : un champ est à corriger. »), suivie des messages des champs non affichés ; aucun champ affiché ou erreur sans `fields` : notification inchangée. Édition en ligne d'une ligne de liste : notification gardée (la cellule reprend son ancienne valeur, pas de canal jusqu'à la cellule) | 20, 34 |
 | 15 | Restauration d'une base PostgreSQL avec plusieurs processus | Il faut une vraie instance PostgreSQL pour la traiter — **laissé de côté le 2026-12-30**, noté « à tester » dans `roadmap.md` (§ 11) | 29 |
 | 16 | Groupes dépliés d'office | Une requête par groupe (≈ 30 sur Cours › Liste regroupée par matière) ; il faudrait faire évoluer `read_group` — **à faire (décidé le 2026-12-30)**, sur le modèle de `web_read_group(expand=…)` d'Odoo : (1) `listConfig.autoExpandLevel` reste l'option des `ui.json`, sans changement pour les écrans ; (2) `read_group` reçoit un paramètre `expand` et renvoie les groupes du premier niveau **avec leurs premières lignes, en une seule requête SQL** (fonction de fenêtre qui numérote les lignes de chaque groupe) ; le nombre de lignes par groupe est **la taille de page choisie dans la liste déroulante en bas de la liste** (et non une valeur fixe) ; « Voir plus » d'un groupe inchangé ; (3) garde-fou : au-delà d'un nombre de groupes (par exemple 50), pas de dépliage d'office ; plafond réglable dans le `listConfig` ; (4) sous-groupes et arbre : chargés au dépliage, comme aujourd'hui — **fait le 2026-12-30** (entrée 35) : `read_group(expand=true, expand_limit, expand_orderby, expand_fields, expand_max_groups)` renvoie avec chaque groupe de la page ses premières lignes (`__records`), lues pour tous les groupes en une requête SQL (`ROW_NUMBER() OVER (PARTITION BY …)`, SQLite et PostgreSQL ; many2one, sélection, booléen, date par période, champ lié et many2many), mêmes droits, projection et `relation_names` que la liste ; lignes par groupe = taille de page choisie (1 000 pour « Tout »), « Voir plus » aussi ; garde-fou `listConfig.autoExpandMaxGroups` (50 par défaut). Cours › Liste regroupée par matière : 32 → 2 requêtes HTTP, 1 010 → 52 requêtes SQL | 19, 35 |
-| 17 | Purge de `revoked_sessions` sans déconnexion | Proposée (au démarrage ou par une tâche régulière) ; aujourd'hui, chaque déconnexion purge — **à faire (décidé le 2026-12-30) : au démarrage du serveur**, dans chaque base, avec la même règle que la purge d'une déconnexion (`record_revocation`) : ne supprimer que les entrées dont la session aurait de toute façon expiré (`logged_in_at` antérieur à maintenant moins la durée de vie absolue). Une entrée encore utile (session de moins de 12 h) n'est jamais supprimée | 28 |
+| 17 | Purge de `revoked_sessions` sans déconnexion | Proposée (au démarrage ou par une tâche régulière) ; aujourd'hui, chaque déconnexion purge — décidé le 2026-12-30 : au démarrage du serveur, dans chaque base, avec la même règle que la purge d'une déconnexion — **fait le 2026-12-30** (entrée 36) : une seule fonction, `session_revocation.py::purge_expired`, appelée par la déconnexion et par `main.py::lifespan` juste après la mise à niveau des bases (`purge_at_startup`, bases prêtes seulement) ; une entrée dont la session vit encore n'est jamais supprimée, une base en panne est journalisée et sautée | 28, 36 |
 | 18 | Contrôle de la paire de sites | Devenu redondant (la paire est toujours rangée dans le même ordre) ; il pourrait être retiré — **à faire (décidé le 2026-12-30)** : retirer le `@constrains` de la paire de sites (`site.py`) et le remplacer par une règle `_unique` sur la paire rangée (`_order_sites` et le CHECK garantissent déjà l'ordre), après avoir vérifié qu'aucune écriture ne passe à côté de ce rangement | 26 |
 | 19 | Fraîcheur des données en cache côté navigateur | **À faire (décidé le 2026-12-30)** : passer le `staleTime` des **données** (pages de liste, groupes, comptages : `LIST_STALE_TIME` de `composables/useServerListData.ts`, `COUNT_STALE_TIME` de `services/tileData.ts`, défaut de 60 s de `main.ts` pour les requêtes de données) à **0**, comme Odoo qui relit les données à chaque ouverture de vue : la version en mémoire s'affiche aussitôt, puis le serveur est relu en arrière-plan et l'écran mis à jour (plus de données vieilles de 30 à 60 s modifiées par un autre utilisateur). Les **métadonnées** (schéma, menus, actions : `staleTime: Infinity`) restent en cache pour la session | — |
 | 20 | Lien « Ouvrir » des projets d'accompagnement sans accompagnant | **À faire (décidé le 2026-12-30)**. `student_accompaniment_projects.unaccompanied_course_count` dépend du jour (accompagnants actifs, aménagements en cours) et de tout l'emploi du temps de l'élève : il ne peut pas être stocké (entrée 30), et le serveur refuse donc le filtre du point à traiter. Mécanisme générique, le `search=` d'Odoo : le champ déclare une **méthode de recherche** qui calcule en Python les enregistrements vérifiant la condition et rend `[("id", "in", ids)]` ; le champ devient **filtrable** (pas triable ni regroupable), publié comme tel dans ses capacités. Pas de calcul écrit en SQL | 30 |
@@ -3454,3 +3454,61 @@ Rien n'a changé à l'écran. La question, pour chacun : faut-il l'activer ?
   - le comptage des requêtes « avant » et « après » est fait dans le processus (sans le coût de
     l'authentification par requête) : il sous-estime l'écart réel de requêtes SQL par requête HTTP ;
   - suite complète du back non lancée (consigne).
+
+### 36. Décision n° 17 — purge de `revoked_sessions` au démarrage du serveur — suites du bilan — fait
+
+- **Une seule règle, une seule fonction.** `core/session_revocation.py::purge_expired(db, now=None)` :
+  `DELETE` des entrées dont `logged_in_at` est antérieur à maintenant moins la durée de vie absolue
+  (`auth.session_absolute_timeout_minutes`, réglage courant, via `instance_session.absolute_lifetime`) ;
+  rend le nombre d'entrées supprimées, ne commite pas. C'est exactement la ligne qui terminait
+  `record_revocation` (entrée 28) : la déconnexion l'appelle désormais (`purge_expired(db, now)`, même
+  instant que `revoked_at`), le démarrage aussi. Une entrée dont la session vit encore n'est jamais
+  supprimée : elle seule fait encore refuser un cookie recopié.
+- **Au démarrage : `purge_at_startup(slugs)`**, appelée par `main.py::lifespan` juste après la boucle de
+  mise à niveau, avec les seules bases que `ensure_database_ready` vient de déclarer prêtes (la boucle
+  les note dans `ready`). Une base en échec de mise à niveau (ou « à mettre à niveau » sans mise à
+  niveau automatique) n'est pas touchée : son motif est déjà journalisé, et sa table peut manquer. Une
+  base où la purge échoue (ouverture, table absente, base verrouillée…) : `rollback`, `logger.exception`
+  (« Base X : purge des sessions révoquées impossible »), base suivante ; le démarrage continue. Une
+  purge non vide est journalisée en `INFO` avec son nombre d'entrées. Mode système assumé
+  (`_open_base`, comme la déconnexion).
+- **Site choisi : le `lifespan` du site seulement**, pas l'exécuteur à part (`executor_service.py::
+  _upgrade_databases`, entrée 29) ni `ensure_database_ready`. Pourquoi : c'est le site qui lit
+  (`current_db_user`) et écrit (déconnexion) cette liste ; il démarre toujours, avec ou sans exécuteur
+  à part, version de bureau comprise ; l'exécuteur n'en a pas l'usage. Pas dans `ensure_database_ready`
+  non plus : elle est aussi appelée au premier accès à une base (restauration, création, console), où
+  la purge n'a rien à faire, et son résultat est mémorisé par processus. **Plusieurs workers** : chacun
+  passe la purge à son démarrage, l'un après l'autre ou en même temps ; c'est un `DELETE` idempotent
+  par une condition de date, sans verrou à prendre (la mise à niveau qui la précède est, elle, sous le
+  verrou d'instance). Coût : une requête par base prête et par worker, au démarrage seulement ; la
+  colonne `logged_in_at` est indexée.
+- **Non concernée** : la date de la console d'instance (`run/console_session_epoch`), une seule date,
+  rien à purger.
+- **Tests** (`backend/tests/test_session_revocation.py`, classe `TestStartupPurge`, +4, sur de vraies
+  bases SQLite d'un dossier temporaire) : démarrage réel (`with TestClient(app)`, donc tout le
+  `lifespan`) dans deux bases garnies d'une entrée échue (une minute au-delà de la durée absolue), d'une
+  tout juste vivante (une minute en deçà) et d'une récente → seules les deux dernières restent dans
+  chaque base ; même règle que la déconnexion (base A purgée par `record_revocation`, base B, garnie à
+  l'identique, par `purge_at_startup` : mêmes survivantes) ; base en échec de mise à niveau
+  (`upgrade._STATUS` « failed ») → démarrage réussi, l'autre base purgée, la base en échec intouchée ;
+  base sans la table → journalisée en `ERROR` et sautée, la suivante purgée. Contre-épreuve : sans
+  l'appel dans le `lifespan`, les deux tests de démarrage échouent. Résultats :
+  `test_session_revocation.py` **21 réussis** (17 existants + 4) ; avec `test_auth_endpoints.py` :
+  **38 réussis**. Voisins du démarrage : `test_auth_endpoints.py`, `test_db_slug_context_middleware.py`,
+  `test_stored_fields.py` (démarre l'application), `test_modules_upgrade.py`, `test_startup_checks.py`,
+  `test_architecture_docs.py`, `test_solver.py::test_app_shutdown_stops_server_solves_with_the_configured_timeout`
+  (démarre et arrête l'application) : **85 réussis, 1 échec qui n'est pas de ce travail**
+  (`test_generated_reference_is_up_to_date` : 114 → 115 ressources, l'assistant de l'autre session
+  manque à `reference-genere.md` ; non régénéré ici). Cliquet : mypy 203 (= référence, après un
+  `cast(CursorResult, …)` pour `rowcount`), knip 0 ; ruff 1 110 pour 1 106 et ESLint 1 057 pour 1 047,
+  hausses toutes dans des fichiers de l'autre session (`I001`/`F401` de `course.py`,
+  `test_placement_class_parts.py`, `test_specialty_groups.py`, `specialty_group_creation.py` ;
+  `ListPreviewField.vue`, `ListPreviewField.crossRow.test.ts`) ; les 7 `I001` de `main.py` existaient
+  déjà. Références non resserrées. Suite complète non lancée (consigne).
+- **Documentation** : architecture § 17.D (puce « Liste des sessions révoquées » : purge au démarrage,
+  fonction unique, bases sautées, workers, exécuteur) ; docstring de `core/session_revocation.py`
+  (point 1) ; ligne 17 du tableau des décisions.
+- **Écarts et restes** : aucune tâche régulière (non retenue par la décision) : une instance qui ne
+  redémarre jamais et où personne ne se déconnecte garde ses entrées jusqu'au prochain démarrage ou à
+  la prochaine déconnexion — quelques lignes par déconnexion, sans effet sur la vérification (une
+  colonne `EXISTS` sur la clé primaire).

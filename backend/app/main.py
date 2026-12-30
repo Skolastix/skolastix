@@ -76,11 +76,20 @@ async def lifespan(app: FastAPI):
     # une base qui échoue reste indisponible, avec son motif, sans empêcher les autres de servir.
     from backend.app.core import db_registry
     from backend.app.core.modules.upgrade import DatabaseUnavailable, ensure_database_ready
+    ready: list[str] = []
     for slug in sorted(db_registry.known_slugs()):
         try:
             ensure_database_ready(slug)
+            ready.append(slug)
         except DatabaseUnavailable as unavailable:
             logging.getLogger(__name__).error(unavailable.message)
+
+    # Sessions révoquées dont la session aurait de toute façon expiré : retirées de la liste de
+    # chaque base prête, avec la règle de la déconnexion (core/session_revocation.py::purge_expired).
+    # Ici seulement, pas dans l'exécuteur à part : c'est le site qui lit et écrit cette liste.
+    # Plusieurs workers la passent chacun : sans danger, elle est idempotente.
+    from backend.app.core.session_revocation import purge_at_startup
+    purge_at_startup(ready)
 
     # Points d'entrée de démarrage des modules (hooks.py::on_startup), dans l'ordre des dépendances
     # — voir core/modules/, architecture.md § 28.
