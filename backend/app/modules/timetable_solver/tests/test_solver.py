@@ -3419,10 +3419,17 @@ def test_group_link_conflict_matches_rust_port(db_session: Session):
         "subject_id": subject.id, "school_id": school.id, "duration_minutes": 30,
         "teacher_ids": [t1.id], "class_part_ids": [cp1.id], "timeslot_id": ts1.id, "is_pinned": True,
     })
+    # Placé par affectation directe, comme le fait l'enregistrement d'un calcul
+    # (course_placement_common.py) : depuis le 2026-12-30, le placement à la main
+    # (Course.validate_placement_conflicts) refuse deux cours de parties liées au même créneau
+    # (spec.md BR-001) — c'est justement cet état interdit que le score doit savoir mesurer.
     course2 = Course.create(db_session, {
         "subject_id": subject.id, "school_id": school.id, "duration_minutes": 30,
-        "teacher_ids": [t2.id], "class_part_ids": [cp2.id], "timeslot_id": ts1.id, "is_pinned": True,
+        "teacher_ids": [t2.id], "class_part_ids": [cp2.id],
     })
+    course2._via_crud_mixin_update = True
+    course2.timeslot_id = ts1.id
+    course2.is_pinned = True
     db_session.commit()
 
     result = explain_timetable_score(db_session, school.id)
@@ -3491,9 +3498,20 @@ def test_class_part_conflict_class_course_against_its_own_barrette(db_session: S
     group_en = Group.create(db_session, {"name": "CPCAGL1", "class_part_ids": [english.id]})
     assert db_session.query(ClassPartLink).count() == 0
 
-    def course(teacher, **links):
-        return Course.create(db_session, {"subject_id": subject.id, "school_id": school.id, "duration_minutes": 30,
-                                          "teacher_ids": [teacher.id], "timeslot_id": ts1.id, "is_pinned": True, **links})
+    def course(teacher, placed=True, **links):
+        vals = {"subject_id": subject.id, "school_id": school.id, "duration_minutes": 30, "teacher_ids": [teacher.id], **links}
+        if placed:
+            vals.update(timeslot_id=ts1.id, is_pinned=True)
+        return Course.create(db_session, vals)
+
+    def force_place(c):
+        # Affectation directe, comme l'enregistrement d'un calcul (course_placement_common.py) :
+        # depuis le 2026-12-30, le placement à la main refuse ces états (spec.md BR-001,
+        # « Contrôle immédiat au placement à la main »), que le score doit pourtant mesurer.
+        c._via_crud_mixin_update = True
+        c.timeslot_id = ts1.id
+        c.is_pinned = True
+        return c
 
     def hard_scores() -> tuple:
         db_session.commit()
@@ -3512,12 +3530,12 @@ def test_class_part_conflict_class_course_against_its_own_barrette(db_session: S
     assert hard_scores() == (0, 0)
 
     # Un cours de classe entière au même créneau : il contient les deux parties de la classe.
-    whole = course(teachers[2], division_ids=[division.id])
+    whole = force_place(course(teachers[2], placed=False, division_ids=[division.id]))
     assert hard_scores() == (-2000, -2000)
 
     # Deux cours du même groupe au même créneau (enseignants différents).
     whole.delete(db_session)
-    second.update(db_session, {"group_ids": [group_de.id]})
+    second.groups = [group_de]  # même chemin direct (update() refuserait, voir force_place)
     assert hard_scores() == (-1000, -1000)
 
 

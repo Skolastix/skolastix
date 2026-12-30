@@ -1350,6 +1350,12 @@ msgstr "Conflict: the room is already occupied in this time slot (overlap)"
 msgid "Conflit : La division est déjà occupée sur ce créneau (chevauchement)"
 msgstr "Conflict: the class is already busy in this time slot (overlap)"
 
+msgid "Conflit : Des élèves de ce cours ont déjà cours sur ce créneau (partie de classe commune)"
+msgstr "Conflict: some students of this course already have a course in this time slot (shared class part)"
+
+msgid "Conflit : Des élèves de ce cours peuvent déjà avoir cours sur ce créneau (parties de classe liées)"
+msgstr "Conflict: some students of this course may already have a course in this time slot (linked class parts)"
+
 #: backend/app/modules/timetable_base/models/course.py:1266
 #: backend/app/modules/timetable_base/models/student_course_adjustment.py:250
 #, python-brace-format

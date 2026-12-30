@@ -1033,7 +1033,7 @@ class Course(CoursePlacementActions, Base):
         if self.is_pinned and self.timeslot_id is None:
             raise ValueError(_("Impossible d'épingler un cours qui n'est pas placé sur un créneau."))
 
-    @constrains('timeslot_id', 'duration_minutes', 'week_type', 'period_id', 'parent_id', 'teacher_ids', 'classroom_requirement_ids', 'division_ids', 'non_teaching_staff_ids', 'forbid_break_overlap')
+    @constrains('timeslot_id', 'duration_minutes', 'week_type', 'period_id', 'parent_id', 'teacher_ids', 'classroom_requirement_ids', 'division_ids', 'class_part_ids', 'group_ids', 'non_teaching_staff_ids', 'forbid_break_overlap')
     def validate_placement_conflicts(self, db):
         target_ts_id = self.timeslot_id
         if target_ts_id is None:
@@ -1099,8 +1099,8 @@ class Course(CoursePlacementActions, Base):
         premier trouvé : la grille les liste dans sa fenêtre de conflit et propose de les retirer
         (spec.md, « Déposer un cours sur un créneau occupé »). Rend `(message, conflits)` : le
         message du premier type de ressource en conflit, dans l'ordre historique des contrôles
-        (enseignant, personnel, salle, division, élève détaché), et une entrée par cours gênant avec
-        les ressources partagées.
+        (enseignant, personnel, salle, division, partie de classe, élève détaché), et une entrée par
+        cours gênant avec les ressources partagées.
         """
         from backend.app.modules.base_school.models.teacher import Teacher
         from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
@@ -1111,7 +1111,9 @@ class Course(CoursePlacementActions, Base):
         messages: list = []
 
         def collect(kind: str, message: str, resource_filter, shared_of, names: dict):
-            found = get_conflict_query(resource_filter).all()
+            add_conflicts(kind, message, get_conflict_query(resource_filter).all(), shared_of, names)
+
+        def add_conflicts(kind: str, message: str, found: list, shared_of, names: dict):
             if not found:
                 return
             messages.append(message)
@@ -1152,8 +1154,82 @@ class Course(CoursePlacementActions, Base):
             collect("division", _("Conflit : La division est déjà occupée sur ce créneau (chevauchement)"),
                     Course.divisions.any(Division.id.in_(list(divisions))), lambda c: {d.id for d in c.divisions}, divisions)
 
+        self._collect_class_part_conflicts(db, get_conflict_query, add_conflicts)
         self._collect_detached_student_conflicts(db, get_conflict_query, conflicts, messages)
         return (messages[0] if messages else None), list(conflicts.values())
+
+    def _student_class_part_ids(self) -> set:
+        """
+        Parties de classe dont ce cours occupe les élèves — même calcul que le moteur
+        (timetable_solver/models/course_placement_common.py) : ses parties directes, celles de ses
+        groupes, et toutes les parties de ses classes pour un cours de classe entière.
+        """
+        ids = {cp.id for cp in self.class_parts}
+        for group in self.groups:
+            ids.update(cp.id for cp in group.class_parts)
+        for division in self.divisions:
+            for partition in division.partitions:
+                ids.update(cp.id for cp in partition.class_parts)
+        return ids
+
+    def _collect_class_part_conflicts(self, db, get_conflict_query, add_conflicts) -> None:
+        """
+        Conflits côté élèves au-delà de la classe directe (spec.md BR-001, « Contrôle immédiat au
+        placement à la main ») : un cours qui chevauche et occupe une partie de classe en commun
+        (« Conflit de partie de classe » du moteur), ou une partie liée à l'une des nôtres par un
+        `ClassPartLink` (« Conflit entre groupes d'élèves »). Un cours de groupe n'a pas de classe
+        directe : sans ce contrôle, il échappait au contrôle « division ». Une paire qui partage
+        déjà une classe directe relève du conflit de classe et n'est pas signalée deux fois, comme
+        dans le moteur.
+        """
+        from sqlalchemy import or_, select
+        from backend.app.modules.base_school.models.division import Division
+        from backend.app.modules.base_school.models.group import ClassPart, ClassPartLink, Group
+
+        own_parts = self._student_class_part_ids()
+        if not own_parts:
+            return
+
+        # Parties des autres cours liées aux nôtres (le lien n'a pas de sens : a-b vaut b-a).
+        links = db.execute(select(ClassPartLink).filter(or_(
+            ClassPartLink.class_part_a_id.in_(own_parts), ClassPartLink.class_part_b_id.in_(own_parts),
+        ))).scalars().all()
+        linked_parts: set = set()
+        for link in links:
+            if link.class_part_a_id in own_parts:
+                linked_parts.add(link.class_part_b_id)
+            if link.class_part_b_id in own_parts:
+                linked_parts.add(link.class_part_a_id)
+
+        watched = own_parts | linked_parts
+        parts = db.execute(select(ClassPart).filter(ClassPart.id.in_(watched))).scalars().all()
+        names = {cp.id: cp.display_name for cp in parts}
+        watched_divisions = {cp.division_id for cp in parts if cp.division_id}
+        resource_filters = [
+            Course.class_parts.any(ClassPart.id.in_(watched)),
+            Course.groups.any(Group.class_parts.any(ClassPart.id.in_(watched))),
+        ]
+        if watched_divisions:
+            resource_filters.append(Course.divisions.any(Division.id.in_(watched_divisions)))
+
+        own_divisions = {d.id for d in self.divisions}
+        other_parts_of: dict = {}
+        shared: list = []
+        linked: list = []
+        for other in get_conflict_query(or_(*resource_filters)).all():
+            if own_divisions & {d.id for d in other.divisions}:
+                continue
+            other_parts = other._student_class_part_ids()
+            other_parts_of[other.id] = other_parts
+            if own_parts & other_parts:
+                shared.append(other)
+            elif linked_parts & other_parts:
+                linked.append(other)
+
+        add_conflicts("class_part", _("Conflit : Des élèves de ce cours ont déjà cours sur ce créneau (partie de classe commune)"),
+                      shared, lambda c: own_parts & other_parts_of[c.id], names)
+        add_conflicts("class_part", _("Conflit : Des élèves de ce cours peuvent déjà avoir cours sur ce créneau (parties de classe liées)"),
+                      linked, lambda c: linked_parts & other_parts_of[c.id], names)
 
     def _conflict_query_builder(self, db, target_ts, target_start: int, target_end: int):
         """

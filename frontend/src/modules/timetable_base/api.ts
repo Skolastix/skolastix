@@ -50,7 +50,7 @@ export interface PlacementConflict {
   timeslot_id: number | null;
   week_type: string;
   duration_minutes: number;
-  resources: { type: 'teacher' | 'non_teaching_staff' | 'classroom' | 'division' | 'detached_student'; id: number | null; name: string }[];
+  resources: { type: 'teacher' | 'non_teaching_staff' | 'classroom' | 'division' | 'class_part' | 'detached_student'; id: number | null; name: string }[];
 }
 
 /** Le cours refusé et la place demandée (`details.course` d'une erreur `PLACEMENT_CONFLICT`). */

@@ -82,6 +82,7 @@ const RESOURCE_ICONS: Record<string, string> = {
   non_teaching_staff: 'briefcase',
   classroom: 'building',
   division: 'users',
+  class_part: 'users',
   detached_student: 'user',
 };
 
