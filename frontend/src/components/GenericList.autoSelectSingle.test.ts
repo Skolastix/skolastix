@@ -68,4 +68,10 @@ describe('sélection d\'office de l\'unique ligne', () => {
     await flushPromises();
     expect(lastSelection(wrapper)).toEqual([4]);
   });
+
+  it('compte les lignes affichées, filtre appliqué, pas les lignes reçues', async () => {
+    const items = [{ id: 4, name: 'Lycée' }, { id: 5, name: 'Collège' }];
+    const wrapper = await monter({ items, autoSelectSingle: true, initialListState: { domain: [['name', '=', 'Collège']] } });
+    expect(lastSelection(wrapper)).toEqual([5]);
+  });
 });

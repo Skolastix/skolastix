@@ -253,15 +253,24 @@ export function useListSelection(props: ListSelectionSource, emit: GenericListEm
   // enregistrée et où rien n'est sélectionné, la sélectionne — les panneaux qu'elle pilote se
   // chargent comme après un clic. Vérifié à chaque arrivée de lignes (ouverture, filtre, recherche,
   // suppression) : une désélection de l'utilisateur tient donc jusqu'au prochain rechargement. Pas
-  // en regroupement ni en arbre, ni quand une sélection est demandée (URL, duplication).
-  function autoSelectSingleRow(rows: ListItem[] | undefined) {
-    if (!props.autoSelectSingle || isGrouped.value || isTreeMode.value) return;
+  // en regroupement ni en arbre, ni quand une sélection est demandée (URL, duplication). Les lignes
+  // comptées sont celles qu'affiche la liste, filtre appliqué (`listData`, en mémoire comme servie
+  // par le serveur), pas celles qu'elle a reçues.
+  function autoSelectSingleRow() {
+    if (!props.autoSelectSingle || isGrouped.value || isTreeMode.value || listData.loading.value) return;
     if (selectedIds.value.size > 0 || (props.initialSelectedIds && props.initialSelectedIds.length > 0)) return;
-    if (!rows || rows.length !== 1 || isDraftRecord(rows[0])) return;
-    selectedIds.value = new Set([rows[0].id]);
+    const rows = listData.rows.value;
+    if (rows.length !== 1 || listData.total.value !== 1 || isDraftRecord(rows[0])) return;
+    selectedIds.value = new Set([rows[0].id as RowId]);
   }
-  watch(() => (isServerList.value ? listData.rows.value : props.items), (rows) => autoSelectSingleRow(rows), { immediate: true });
-  watch(() => props.autoSelectSingle, () => autoSelectSingleRow(isServerList.value ? listData.rows.value : props.items));
+  // Déclenchée quand les lignes affichées changent (filtre, recherche, suppression) ou que la source
+  // est relue (nouvelles lignes reçues, page rechargée) — pas pour un simple recalcul de l'affichage
+  // (réglage de colonnes), qui ne doit pas annuler une désélection.
+  watch(
+    [() => listData.rows.value.map((row) => String(row.id)).join('|'), () => (isServerList.value ? listData.rows.value : props.items), () => props.autoSelectSingle],
+    autoSelectSingleRow,
+    { immediate: true },
+  );
 
   // --- Case « tout sélectionner » de la page ---
   // Ne porte que sur ce qui est RÉELLEMENT affiché (page courante en mode plat, feuilles dépliées de
