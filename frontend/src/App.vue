@@ -56,6 +56,7 @@
             @delete="onDeleteGeneric"
             @update-item="onUpdateGenericInline"
             @row-click="onRowClickGeneric"
+            @needed-fields="onListNeededFields"
             @selection-change="onSelectionChangeGeneric"
             @initial-selection-applied="urlSelectedIds = []"
             @initial-list-state-applied="onInitialListStateApplied"
@@ -241,6 +242,9 @@ import { isDraftRecord } from './utils/draftRecords';
 import { loadScreens, screenForResource } from './services/screens';
 import { genericCacheKey } from './composables/useGenericCache';
 import { loadUiSchema } from './services/uiSchema';
+import { interfaceTypeOf, jsonTypeOf, provideResourceSchema, relationTarget, type ObjectSchema, type OpenApiSpec } from './services/resourceSchema';
+import { relationNameOf } from './utils/relationNames';
+import { initialListProjection } from './utils/listFields';
 import { useNotificationStore } from './stores/notifications';
 import { getSelectedDatabase } from './services/dbSession';
 import { useQueryClient, useQuery } from '@tanstack/vue-query';
@@ -448,17 +452,9 @@ const actionWizardNonce = ref(0);
 // l'enregistrement de l'assistant, donc dans son brouillon (`active_ids`, lu par `rpcParams`).
 async function onTriggerAction(action: TriggerActionRequest) {
   try {
-    // loadFkOptionsForModel : contrairement aux autres points d'entrée d'un GenericForm (onglet,
-    // panneau détail — voir les appels équivalents plus bas dans ce fichier), une action de menu
-    // ne passe jamais par activeAdminModel/detailPanel, donc rien ne peuplait jusqu'ici
-    // fkOptionsCache pour la ressource du wizard déclenché — resterait invisible tant qu'aucun
-    // champ resource éditable n'était utilisé dans une étape (premier cas : ref_grade_id de
-    // wizard_specialty_group_generations). En parallèle du chargement de l'enregistrement
-    // singleton, pas séquentiel après : indépendants, pas de raison d'attendre l'un pour l'autre.
-    const [res] = await Promise.all([
-      api.fetchAllGenericItems(action.resourceKey),
-      loadFkOptionsForModel(action.resourceKey),
-    ]);
+    // Les champs de relation de l'assistant cherchent leurs choix au serveur (`name_search`, audit
+    // FRONT-1) : rien à précharger, seul l'enregistrement singleton est lu.
+    const res = await api.fetchAllGenericItems(action.resourceKey);
     const record = res.items?.[0];
     if (!record) {
       console.error(`Aucun enregistrement pour la ressource singleton ${action.resourceKey}`);
@@ -506,7 +502,58 @@ function setGenericItemAt(idx: number, value: any) {
 // ressource — ouvrir le panneau Enseignants et référencer teacher_ids comme FK ailleurs partagent
 // désormais une seule requête réseau et une seule entrée de cache, plutôt que deux clés distinctes
 // pour la même donnée non filtrée (voir architecture.md §15.T, "unification du cache generic").
-const genericListQueryKey = computed(() => genericCacheKey(activeAdminModel.value, activeLeaf.value?.panels?.find((p: any) => p.component === 'GenericList')?.listConfig?.filters));
+// Projection (`?fields=`, audit SEP-5 temps 1, FRONT-1 ; utils/listFields.ts) : les colonnes
+// déclarées par l'écran et tout ce que la liste lit d'une ligne ; la liste annonce en plus ce qu'elle
+// se met à lire (colonne montrée, filtre, regroupement : `needed-fields`), et les lignes sont
+// redemandées avec ces champs. `null` : tous les champs (liste sans colonnes déclarées). Les lignes
+// projetées ne nourrissent jamais une fiche telle quelle : elle relit l'enregistrement complet
+// (`withFullRecord`). Clé de cache distincte de la ressource entière (`['genericList', r]`) : une
+// autre vue de la ressource ne reçoit jamais des lignes partielles.
+// Schéma de l'interface : un gros objet (2,2 Mo de JSON) jamais modifié, remplacé en entier ; en
+// `shallowRef` (audit FRONT-2), aucun proxy n'est posé sur ses milliers de nœuds.
+const openApiSpec = shallowRef<OpenApiSpec | null>(null);
+// Service de lecture du schéma (audit GEN-2, services/resourceSchema.ts) : posé une fois ici, lu par
+// tous les composants par `useResourceSchema()` — plus d'injection non typée du schéma brut.
+const resourceSchema = provideResourceSchema(openApiSpec);
+const listExtraFields = ref<string[]>([]);
+watch(() => `${activeLeaf.value?.id ?? ''}|${activeAdminModel.value ?? ''}`, () => { listExtraFields.value = []; });
+const listProjection = computed<string[] | null>(() => {
+  const panel = activeLeaf.value?.panels?.find((p: any) => p.component === 'GenericList' && p.role !== 'detail');
+  if (!panel) return null;
+  const available = Object.keys(resourceSchema.listProperties(activeAdminModel.value));
+  if (!available.length) return null;
+  const state = liveListState.value;
+  const detailMasterField = activeLeaf.value?.panels?.find((p: any) => p.component === 'GenericList' && p.role === 'detail')
+    ?.listConfig?.filterFromMasterField;
+  // Conditions et type des champs, lus dans le schéma (les champs de la fiche, getFormFieldsConfig,
+  // dépendent de listes chargées plus loin).
+  const fields = Object.entries(resourceSchema.properties(activeAdminModel.value)).map(([key, prop]) => ({
+    key, type: interfaceTypeOf(prop).type, widget: prop.widget,
+    readOnlyExpr: prop.readOnlyExpr, requiredExpr: prop.requiredExpr, invisibleExpr: prop.invisibleExpr,
+  }));
+  return initialListProjection({
+    listConfig: panel.listConfig,
+    fields,
+    state: { domain: state.domain, groupBy: state.groupBy, order: state.sort ? [{ key: state.sort.key }] : null },
+    // Le champ du maître qui filtre une liste détail (loadDetailListItems), et ce que la liste a
+    // annoncé lire.
+    extra: [...(detailMasterField ? [detailMasterField] : []), ...listExtraFields.value],
+    available,
+  });
+});
+function onListNeededFields(names: string[]) {
+  const current = new Set(listProjection.value || []);
+  const missing = names.filter((name) => !current.has(name) && !listExtraFields.value.includes(name));
+  if (missing.length) listExtraFields.value = [...listExtraFields.value, ...missing].sort();
+}
+// Les lignes affichées sont-elles partielles (projection) ?
+const isListProjected = computed(() => listProjection.value !== null);
+
+const genericListQueryKey = computed(() => {
+  const filters = activeLeaf.value?.panels?.find((p: any) => p.component === 'GenericList')?.listConfig?.filters;
+  const projection = listProjection.value;
+  return genericCacheKey(activeAdminModel.value, projection ? { ...(filters || {}), fields: projection.join(',') } : filters);
+});
 
 // Source de vérité unique du panneau maître (voir architecture.md §15.T) : UNE SEULE copie en
 // cache TanStack Query, partagée par tout consommateur présent ou futur de cette clé — plutôt
@@ -531,6 +578,12 @@ const genericListQuery = useQuery({
   // Résultat non enveloppé dans des proxys profonds (voir genericItems) : TanStack Query le rendait
   // `readonly(reactive(…))`, suivi champ par champ à chaque lecture.
   shallow: true,
+  // Même ressource, projection élargie (colonne montrée, filtre sur un autre champ) : les lignes
+  // affichées restent en place pendant la relecture — sans quoi la liste repasserait par le
+  // chargement et perdrait son état. Jamais d'une ressource à une autre.
+  placeholderData: (previous, previousQuery) => (
+    previousQuery && previousQuery.queryKey[1] === activeAdminModel.value ? previous : undefined
+  ),
 });
 
 // genericItems reste une ref "à plat" mutable : des dizaines de sites existants la lisent/mutent
@@ -565,10 +618,6 @@ watch(() => activeTab.value === 'admin' && genericListQuery.isPending.value, (va
 
 const schoolsList = ref<any[]>([]);
 const periodTypesList = ref<any[]>([]);
-// Schéma de l'interface : un gros objet (2,2 Mo de JSON) jamais modifié, remplacé en entier ; en
-// `shallowRef` (audit FRONT-2), aucun proxy n'est posé sur ses milliers de nœuds.
-const openApiSpec = shallowRef<any>(null);
-provide('openApiSpec', openApiSpec);
 
 // Callback exécuté par onConfirmPendingDelete, posé par deleteRecords avant d'ouvrir ConfirmModal.
 const pendingDeleteCallback = ref<(() => Promise<void>) | null>(null);
@@ -664,96 +713,32 @@ async function loadGenericItems() {
   }
 }
 
-// `shallowRef` (audit FRONT-2) : chaque entrée garde l'enregistrement complet (`rawData`) de toute
-// la ressource liée ; un `ref` profond y posait un proxy par enregistrement et par champ lu. Une
-// entrée est donc toujours remplacée avec l'objet entier (voir l'abonnement au cache plus bas),
-// jamais modifiée sur place. Pas de `markRaw` sur `rawData` : ces objets sont ceux du cache TanStack,
-// partagés avec la grille (`timetable.ts`, qui les rend réactifs) — les marquer couperait sa
-// réactivité.
-const fkOptionsCache = shallowRef<Record<string, { items: Array<{ value: any; label: string; rawData?: any }> }>>({});
-
-provide('fkOptionsCache', fkOptionsCache);
+// Plus de miroir des ressources liées (`fkOptionsCache`, audit FRONT-1, architecture.md § 15.AS) :
+// les choix d'une relation sont cherchés au serveur (`name_search`) par le widget, à l'ouverture et
+// à la frappe ; le nom d'une valeur vient de la ligne (`relation_names`) ; ce que le nom ne dit pas
+// (couleur d'une étiquette, vignette) se lit par identifiants, pour les seules valeurs affichées
+// (services/relatedRecords.ts).
 
 // Filtre d'une liste multiple (architecture.md § 15.AO) : champs d'une autre ressource, pour le
-// sous-filtre « correspond à » (`any`) et son évaluation, et chargement unique des options de ses
-// relations (les listes déroulantes du sous-filtre). Fonctions hissées, définies plus bas.
+// sous-filtre « correspond à » (`any`). Fonction hissée, définie plus bas.
 provide('resolveResourceFields', (resource: string) => getFormFieldsConfig(resource));
-const ensuredFilterResources = new Set<string>();
-provide('ensureResourceOptions', (resource: string) => {
-  if (ensuredFilterResources.has(resource) || !openApiSpec.value) return;
-  ensuredFilterResources.add(resource);
-  const schemas = openApiSpec.value.components?.schemas || {};
-  // Relations saisissables (schéma de création) et auteurs de création et de modification, champs
-  // d'audit du seul schéma de lecture (« Créé par » : la liste des utilisateurs).
-  const props = [
-    ...Object.values<any>(schemas[`${resource}_CreatePayload`]?.properties || {}),
-    ...AUDIT_FIELD_KEYS.map(key => schemas[`${resource}_ReadPayload`]?.properties?.[key]).filter(Boolean),
-  ];
-  for (const prop of props) {
-    const target = prop.resource || (prop.anyOf || []).find((o: any) => o.resource)?.resource;
-    if (target && !fkOptionsCache.value[target]) void refreshFkOptionsForResource(target);
-  }
+// Enregistrements d'une ressource liée qu'un sous-filtre « correspond à » (`any`) évalue : lus à la
+// demande, seulement quand un tel filtre est appliqué (GenericList.vue), par le cache partagé des
+// listes — jamais pour remplir une liste de choix.
+provide('loadResourceRecords', async (resource: string): Promise<any[]> => {
+  const data = await queryClient.fetchQuery({
+    queryKey: genericCacheKey(resource),
+    queryFn: ({ signal }) => api.fetchAllGenericItems(resource, undefined, undefined, { signal }),
+  });
+  return data?.items || [];
 });
 
-function toFkOptions(items: any[]) {
-  return (items || []).map((item: any) => ({
-    value: item.id,
-    label: item.display_name || item.name || item.code || String(item.id),
-    rawData: item,
-  }));
-}
-
-// fkOptionsCache est un miroir réactif PASSIF du cache queryClient (voir architecture.md §15.T,
-// "unification du cache generic") : toute query dont la clé est ['genericList', resource] SANS
-// filtre (voir genericCacheKey) alimente automatiquement cette entrée, quelle que soit son
-// origine — un des 7 caches globaux (bindGenericListQuery), le panneau admin actif sans filtre
-// (genericListQuery), ou n'importe quel composant utilisant useGenericCache(resource) ailleurs
-// dans l'app (ListPreviewField, GenericPivot...). Remplace l'ancienne écriture manuelle
-// propre à refreshFkOptionsForResource seul : désormais N'IMPORTE QUEL déclencheur du même fetch
-// (ex: une mutation invalidant la query via resource:mutated ailleurs) tient fkOptionsCache à
-// jour, pas seulement un appel explicite à cette fonction précise — la duplication qu'on cherchait
-// à éliminer n'était pas seulement réseau, mais aussi structurelle (deux ownership distincts pour
-// une même collection).
-// Le cache émet un événement à chaque changement d'état d'une requête (observateur ajouté, début de
-// chargement…) : l'entrée n'est reconstruite que si les données ont changé.
-const fkOptionsSource = new Map<string, unknown>();
-queryClient.getQueryCache().subscribe((event: any) => {
-  const key = event.query?.queryKey;
-  if (!Array.isArray(key) || key[0] !== 'genericList' || key.length !== 2) return;
-  const data = event.query.state.data;
-  if (!data || fkOptionsSource.get(key[1]) === data) return;
-  fkOptionsSource.set(key[1], data);
-  fkOptionsCache.value = { ...fkOptionsCache.value, [key[1]]: { items: toFkOptions(data.items) } };
-});
-
-// S'assure que fkOptionsCache[resourceName] est frais, sans jamais le vider entre-temps (voir
-// invalidateFkCache) — le fetch alimente le miroir ci-dessus, cette fonction ne fait qu'en garantir
-// le déclenchement.
-//
-// Invalide TOUJOURS la query avant de la refetch : le QueryClient a un staleTime global de 1
-// minute (main.ts), donc un simple fetchQuery() sur une queryKey déjà en cache (ex: chargée au
-// montage de l'onglet) renvoie les données EN CACHE sans requête réseau, même juste après une
-// mutation côté serveur — bug réel observé (le libellé d'un ServiceRepartition nouvellement
-// recréé restait affiché sous forme d'ID brut malgré l'appel à ce refresh).
-async function refreshFkOptionsForResource(resourceName: string) {
-  try {
-    await queryClient.invalidateQueries({ queryKey: genericCacheKey(resourceName) });
-    await queryClient.fetchQuery({
-      queryKey: genericCacheKey(resourceName),
-      queryFn: ({ signal }) => api.fetchAllGenericItems(resourceName, undefined, undefined, { signal }),
-    });
-  } catch (e) {
-    console.error(`Failed to fetch options for resource ${resourceName}`, e);
-  }
-}
-
-// Invalide ET rafraîchit immédiatement fkOptionsCache[resourceName] — ne JAMAIS se contenter de
-// supprimer l'entrée : un widget affichant déjà cette ressource (ex: Many2ManyOrderedList, qui
-// retombe sur field.options pour toute ligne pas encore éditée dans la session) se retrouverait
-// avec des données vides pendant la fenêtre entre la suppression et le prochain rechargement —
-// bug réel observé (ajouter une ligne "vidait" l'affichage des lignes existantes).
-async function invalidateFkCache(resourceName: string) {
-  await refreshFkOptionsForResource(resourceName);
+// Une ressource modifiée : ses listes en cache sont marquées périmées, et seules celles qu'un écran
+// affiche se rechargent (TanStack Query, invalidation par préfixe `['genericList', ressource]`).
+// Plus de rechargement forcé d'une ressource que personne n'affiche (audit FRONT-1) : elle se relira
+// quand un écran en aura besoin.
+async function invalidateResourceCache(resourceName: string) {
+  await queryClient.invalidateQueries({ queryKey: ['genericList', resourceName] });
 }
 
 // ==========================================
@@ -808,78 +793,6 @@ function configuredFieldKeys(panels: any): Set<string> {
   list.forEach((p: any) => collectConfiguredKeys(p?.formConfig?.fields, keys));
   return keys;
 }
-
-function fkOptions(resourceName: string): Array<{ value: any; label: string }> {
-  return fkOptionsCache.value[resourceName]?.items || [];
-};
-
-async function loadFkOptionsForModel(model: string) {
-  if (!openApiSpec.value) return;
-  const schemaName = `${model}_CreatePayload`;
-  const schema = openApiSpec.value.components?.schemas?.[schemaName];
-  if (!schema || !schema.properties) return;
-
-  const resourcesToFetch = new Set<string>();
-
-  for (const [key, prop] of Object.entries<any>(schema.properties)) {
-    let resourceName = prop.resource;
-    if (!resourceName && prop.anyOf) {
-      const opt = prop.anyOf.find((o: any) => o.resource);
-      if (opt) resourceName = opt.resource;
-    }
-
-    if (resourceName) {
-      resourcesToFetch.add(resourceName);
-    }
-  }
-
-  // Relations portées par les champs TECHNIQUES réclamés par la feuille courante
-  // (create_user_id/write_user_id -> users) : absentes du schéma de création, qui ne les accepte
-  // pas en entrée — sans cette passe, le widget afficherait « Aucun » alors que la valeur existe.
-  const requestedTechnical = new Set([
-    ...configuredFieldKeys(activeLeaf.value?.panels),
-    ...configuredColumnKeys(activeLeaf.value?.panels),
-  ]);
-  const readSchema = openApiSpec.value.components?.schemas?.[`${model}_ReadPayload`];
-  requestedTechnical.forEach(key => {
-    if (!TECHNICAL_FIELD_KEYS.has(key)) return;
-    const prop = readSchema?.properties?.[key];
-    const resource = prop?.resource || (prop?.anyOf || []).find((o: any) => o.resource)?.resource;
-    if (resource) resourcesToFetch.add(resource);
-  });
-
-  if (resourcesToFetch.size > 0) {
-    await Promise.all(Array.from(resourcesToFetch).map(refreshFkOptionsForResource));
-  }
-}
-
-// activeLeaf ajouté aux sources : activeAdminModel vaut 'schools' par défaut avant toute
-// résolution de feuille (voir plus bas), donc sans ce garde-fou ce watch peut se déclencher sur
-// cette valeur par défaut erronée dès que openApiSpec charge, avant que NotebooksTree n'ait
-// restauré la vraie feuille depuis l'URL (onLeafChange) — provoquant des GET FK parasites, pour
-// des ressources que la feuille réellement affichée n'utilise pas.
-// (Le cas historique — schools_CreatePayload tirant teachers/divisions/classrooms/courses/periods
-// — a disparu depuis que School ne porte plus ces collections inverses, mais le garde reste
-// nécessaire : il vaut pour n'importe quelle ressource par défaut, pas pour celle-là seule.)
-//
-// activeTab !== 'admin' ajouté séparément : onLeafChange ne remet jamais activeAdminModel à zéro
-// pour une feuille sans panneau GenericForm (ex: la grille EDT elle-même) — sans ce garde,
-// naviguer d'un panneau admin QUELCONQUE vers la grille redéclenche loadFkOptionsForModel() avec
-// le modèle du DERNIER panneau admin visité, dont les dépendances FK n'ont aucune raison de
-// recouper les besoins de la grille (ex: Disciplines -> disciplines/trmd_budgets, inutiles ici) —
-// contrairement au cas "premier chargement" ci-dessus (activeAdminModel === 'schools' par défaut,
-// dont les dépendances FK recoupent par coïncidence celles de loadData()). Même garde que
-// refreshActiveGenericPanel un peu plus bas.
-//
-// activeTab parmi les sources : au chargement direct d'une URL, la feuille est restaurée AVANT
-// l'activation des modules — activeTab vaut alors 'unknown' (tabOf) et ne passe à 'admin' qu'après
-// (onModulesActivated). Sans cette source, le watch ne se redéclenchait pas à ce moment-là : les
-// options des relations de l'écran n'étaient jamais chargées, et une relation que rien d'autre ne
-// charge (ex. disciplines sur le TRMD) s'affichait « Aucun » après un rechargement de la page.
-watch([activeAdminModel, openApiSpec, activeLeaf, activeTab], () => {
-  if (!activeLeaf.value || activeTab.value !== 'admin') return;
-  loadFkOptionsForModel(activeAdminModel.value);
-}, { immediate: true });
 
 // Watchers
 // Removed viewMode watch
@@ -940,12 +853,6 @@ watch([currentPathIds, selectedParentIds, liveListState], ([pathIds, ids, listSt
 // initiale et ne doit jamais être réécrit ici (voir @initial-list-state-applied côté template).
 function onListStateChange(state: Omit<UrlListState, 'ids'>) {
   liveListState.value = state;
-  // Regroupement par une relation dont les options ne sont pas chargées (« Créé par » : la liste
-  // des utilisateurs n'est chargée qu'à ce moment) : de quoi nommer les groupes.
-  for (const entry of state.groupBy || []) {
-    const field: any = formFieldsConfig.value.find((f: any) => f.key === entry.split(':')[0]);
-    if (field?.resource && !fkOptionsCache.value[field.resource]) refreshFkOptionsForResource(field.resource);
-  }
   // Restauration déjà appliquée sur cet écran : l'état à restaurer suit la saisie, pour qu'une liste
   // remontée (voir onInitialListStateApplied) reprenne l'état courant, pas celui de l'URL d'origine.
   if (urlListStateScreen !== null && urlListState.value) urlListState.value = state;
@@ -1008,15 +915,54 @@ async function onAddGeneric() {
   }
 }
 
-function onEditGeneric(item: any) {
-  formTitle.value = $gettext("Modifier l'élément");
-  formModel.value = { ...item };
-  selectedRelatedRecords.value = [];
-  isEditing.value = true;
-  isAddingInline.value = false;
-  if (!isInlineMode.value && !isListEditableInline.value) {
-    showFormModal.value = true;
+// Fiche ouverte depuis une ligne : une ligne projetée (`?fields=`, listProjection) n'a pas tous les
+// champs de la fiche — l'enregistrement complet est relu (une requête), comme le fait déjà la fiche
+// pour les champs binaires (§ 15.AR). Une ligne complète sert telle quelle, sans requête.
+// Une même relecture demandée deux fois en même temps (clic sur une ligne : `row-click` puis
+// `selection-change`) ne part qu'une fois.
+const fullRecordReads = new Map<string, Promise<any[]>>();
+async function readFullRecords(items: any[]): Promise<any[]> {
+  const ids = items.map((item) => item?.id).filter((id) => typeof id === 'number');
+  if (!isListProjected.value || !ids.length) return items.map((item) => ({ ...item }));
+  const resource = activeAdminModel.value;
+  const key = `${resource}|${ids.join(',')}`;
+  let read = fullRecordReads.get(key);
+  if (!read) {
+    read = api.fetchGenericList(resource, 0, ids.length, undefined, { ids: ids.join(',') })
+      .then((res) => res.items || [])
+      .finally(() => fullRecordReads.delete(key));
+    fullRecordReads.set(key, read);
   }
+  try {
+    const records = await read;
+    const byId = new Map(records.map((record: any) => [record.id, record]));
+    return items.map((item) => ({ ...item, ...(byId.get(item?.id) || {}) }));
+  } catch (e) {
+    console.error('Relecture des enregistrements complets impossible', e);
+    return items.map((item) => ({ ...item }));
+  }
+}
+
+// La dernière demande gagne : une relecture plus lente d'une ligne quittée entre-temps est ignorée.
+let editRequestSeq = 0;
+function onEditGeneric(item: any) {
+  const seq = ++editRequestSeq;
+  const open = (record: any) => {
+    if (seq !== editRequestSeq) return;
+    formTitle.value = $gettext("Modifier l'élément");
+    formModel.value = record;
+    selectedRelatedRecords.value = [];
+    isEditing.value = true;
+    isAddingInline.value = false;
+    if (!isInlineMode.value && !isListEditableInline.value) {
+      showFormModal.value = true;
+    }
+  };
+  if (isListProjected.value && typeof item?.id === 'number') {
+    void readFullRecords([item]).then(([record]) => open(record));
+    return;
+  }
+  open({ ...item });
 }
 
 async function onRowClickGeneric(item: any) {
@@ -1048,7 +994,12 @@ async function onSelectionChangeGeneric(ids: any[]) {
         selectedRelatedRecords.value = [];
       }
     } else {
-      selectedRelatedRecords.value = ids.map(id => genericItems.value.find(x => x.id === id)).filter(Boolean);
+      // Lignes projetées : les enregistrements complets (valeurs communes de la fiche groupée).
+      const rows = ids.map(id => genericItems.value.find(x => x.id === id)).filter(Boolean);
+      const seq = ++editRequestSeq;
+      const records = await readFullRecords(rows);
+      if (seq !== editRequestSeq) return;
+      selectedRelatedRecords.value = records;
     }
     formModel.value = {};
   } else if (ids.length === 1) {
@@ -1133,7 +1084,6 @@ async function onSubmitGeneric(value: Record<string, any>): Promise<boolean> {
         );
       }
       showNotification('success', $gettext('Ressources modifiées en masse avec succès !'));
-      loadFkOptionsForModel(targetResource);
 
       // Update local state directly instead of full reload if we modified the main resource
       if (targetResource === activeAdminModel.value) {
@@ -1154,15 +1104,12 @@ async function onSubmitGeneric(value: Record<string, any>): Promise<boolean> {
       // l'écran jusqu'à un F5.
       const updated = await api.updateGenericItem(targetResource, value.id, value);
       showNotification('success', $gettext('Ressource modifiée avec succès !'));
-      // Pas d'invalidateFkCache(targetResource) direct ici : le dispatch resource:mutated
+      // Pas d'invalidation directe de targetResource ici : le dispatch resource:mutated
       // juste en dessous s'en charge déjà (son handler l'appelle inconditionnellement pour la
       // ressource mutée) — l'appeler aussi ici doublait le nombre de requêtes réseau déclenchées
-      // par cette sauvegarde sans le moindre bénéfice (voir architecture.md §15.T).
-      // Rafraîchit aussi le cache des ressources référencées par les champs relation de
-      // targetResource lui-même (ex: repartition_ids -> service_repartitions) — sans quoi
-      // l'étiquette affiche l'ID brut au lieu du nom pour toute ligne enfant régénérée côté
-      // backend (voir loadFkOptionsForModel, déjà utilisé au changement d'onglet admin).
-      loadFkOptionsForModel(targetResource);
+      // par cette sauvegarde sans le moindre bénéfice (voir architecture.md §15.T). Le nom des
+      // lignes liées régénérées par le serveur (ex: repartition_ids -> service_repartitions) arrive
+      // avec l'enregistrement renvoyé (`relation_names`) : rien à recharger pour les nommer.
 
       // Update local state directly instead of full reload if we modified the main resource
       if (targetResource === activeAdminModel.value) {
@@ -1195,9 +1142,8 @@ async function onSubmitGeneric(value: Record<string, any>): Promise<boolean> {
     } else {
       const created = await api.createGenericItem(targetResource, value);
       showNotification('success', $gettext('Ressource créée avec succès !'));
-      // Pas d'invalidateFkCache(targetResource) direct ici : le dispatch resource:mutated
+      // Pas d'invalidation directe de targetResource ici : le dispatch resource:mutated
       // juste en dessous s'en charge déjà (voir la même remarque plus haut dans cette fonction).
-      loadFkOptionsForModel(targetResource);
 
       // Full reload on creation since there might be server-generated fields or ordering changes
       await loadGenericItems();
@@ -1248,9 +1194,8 @@ async function onUpdateGenericInline(item: any) {
       if (idx !== -1) {
         setGenericItemAt(idx, created);
       }
-      // Pas d'invalidateFkCache direct ici : le dispatch resource:mutated en fin de fonction
+      // Pas d'invalidation directe ici : le dispatch resource:mutated en fin de fonction
       // s'en charge déjà (voir la même remarque dans onSubmitGeneric plus haut).
-      loadFkOptionsForModel(activeAdminModel.value);
       showNotification('success', $gettext('Élément créé directement !'));
     } else {
       // Capture et réutilise la réponse serveur (pas le payload envoyé) : une mise à jour peut
@@ -1261,14 +1206,9 @@ async function onUpdateGenericInline(item: any) {
       if (idx !== -1) {
         setGenericItemAt(idx, updated);
       }
-      // Pas d'invalidateFkCache direct ici non plus (voir juste au-dessus dans cette même
-      // fonction) : le dispatch resource:mutated en fin de fonction s'en charge déjà.
-      // invalidateFkCache ne rafraîchit que le cache de activeAdminModel.value lui-même — pas
-      // celui des ressources référencées par SES propres champs relation (ex: repartition_ids ->
-      // service_repartitions), d'où l'ID brut affiché dans l'étiquette au lieu du nom tant que ce
-      // cache-là n'est pas explicitement rafraîchi (voir loadFkOptionsForModel, déjà utilisé au
-      // changement d'onglet admin).
-      loadFkOptionsForModel(activeAdminModel.value);
+      // Pas d'invalidation directe ici non plus (voir juste au-dessus dans cette même fonction) :
+      // le dispatch resource:mutated en fin de fonction s'en charge déjà. Le nom des lignes liées
+      // régénérées arrive avec l'enregistrement renvoyé (`relation_names`).
       showNotification('success', $gettext('Élément mis à jour directement !'));
     }
 
@@ -1361,16 +1301,16 @@ async function deleteRecords(items: any[], target: DeleteTarget = { resource: ac
       : $gettext('Ressource supprimée avec succès !'));
     if (withImpact) {
       // Des données d'autres écrans ont changé (cours retirés de la grille). Séquentiel, pas
-      // fire-and-forget : invalidateFkCache(resource) et le rechargement des modules peuvent cibler
+      // fire-and-forget : invalidateResourceCache(resource) et le rechargement des modules peuvent cibler
       // la MÊME clé de cache (ex: resource === 'teachers', aussi rechargée par la grille) — lancés
       // en parallèle, TanStack Query annule l'un des deux fetchQuery en vol (voir architecture.md
       // §15.T sur cette même classe de course au montage).
-      await invalidateFkCache(resource);
+      await invalidateResourceCache(resource);
       await refreshAfterDelete();
       await reloadModuleData();
       return;
     }
-    // Pas d'invalidateFkCache direct ici : le dispatch resource:mutated juste en dessous s'en
+    // Pas d'invalidation directe ici : le dispatch resource:mutated juste en dessous s'en
     // charge déjà (voir la même remarque dans onSubmitGeneric plus haut).
     refreshAfterDelete();
     window.dispatchEvent(new CustomEvent('resource:mutated', {
@@ -1387,7 +1327,7 @@ async function deleteRecords(items: any[], target: DeleteTarget = { resource: ac
 function isDuplicable(resource: string | undefined, panel?: any): boolean {
   if (!resource) return false;
   if (panel?.access && panel.access.create === false) return false;
-  return openApiSpec.value?.components?.schemas?.[`${resource}_CreatePayload`]?.copyable !== false;
+  return resourceSchema.isCopyable(resource);
 }
 
 // Fiche en panneau : seulement quand elle montre un enregistrement de la ressource affichée — pas
@@ -1464,13 +1404,11 @@ function onCancelPendingDelete() {
 // celles-là ramènent un champ technique dans la liste des candidats.
 function buildColumnsConfig(model: string, items: any[], requestedKeys: Set<string> = new Set()) {
   // --- GÉNÉRATION DYNAMIQUE VIA OPENAPI (LOW-CODE) ---
-  if (openApiSpec.value && openApiSpec.value.components && openApiSpec.value.components.schemas) {
-    const schemaName = `${model}_ReadPayload`;
-
-    const schema = openApiSpec.value.components.schemas[schemaName];
+  {
+    const schema = resourceSchema.schema(model, 'ReadPayload');
     if (schema && schema.properties) {
       const dynamicColumns = [];
-      for (const [key, prop] of Object.entries<any>(schema.properties)) {
+      for (const [key, prop] of Object.entries(schema.properties)) {
         // display_name et les champs de support (info={"hidden": True}) ne sont jamais des colonnes.
         // Les champs techniques (id, audit) ne le sont que si la vue les demande explicitement.
         if (key === 'display_name' || prop.hidden === true) continue;
@@ -1484,15 +1422,7 @@ function buildColumnsConfig(model: string, items: any[], requestedKeys: Set<stri
           colWidth = 120;
         }
         if (!colWidth) {
-          let baseType = prop.type;
-          let baseFormat = prop.format;
-          if (!baseType && prop.anyOf) {
-            const validOption = prop.anyOf.find((o: any) => o.type && o.type !== 'null');
-            if (validOption) {
-              baseType = validOption.type;
-              if (!baseFormat) baseFormat = validOption.format;
-            }
-          }
+          const { type: baseType, format: baseFormat } = jsonTypeOf(prop);
 
           if (baseType === 'boolean') colWidth = 100;
           // prop.ui_type, jamais key === 'color' : un champ nommé "color" sans "type": "color"
@@ -1516,19 +1446,10 @@ function buildColumnsConfig(model: string, items: any[], requestedKeys: Set<stri
               if (val !== undefined && val !== null) {
                 let strVal = '';
 
-                // Si c'est une clé étrangère, tenter de trouver le label
-                const resourceName = prop.resource || (prop.anyOf && prop.anyOf.find((o: any) => o.resource)?.resource);
-                if (resourceName && fkOptionsCache.value[resourceName]) {
-                  const options = fkOptionsCache.value[resourceName].items;
-                  if (Array.isArray(val)) {
-                    strVal = val.map(v => {
-                      const opt = options.find((o: any) => String(o.value) === String(v));
-                      return opt ? opt.label : String(v);
-                    }).join(', ');
-                  } else {
-                    const opt = options.find((o: any) => String(o.value) === String(val));
-                    strVal = opt ? opt.label : String(val);
-                  }
+                // Clé étrangère : le nom lu dans la ligne (`relation_names`).
+                if (relationTarget(prop)) {
+                  const nameOf = (v: any) => relationNameOf(item, key, v) ?? String(v);
+                  strVal = Array.isArray(val) ? val.map(nameOf).join(', ') : nameOf(val);
                 } else {
                   strVal = Array.isArray(val) ? val.join(', ') : String(val);
                 }
@@ -1648,13 +1569,6 @@ watch(selectedParentIds, () => {
   if (!isUnfilteredDetail(getDetailPanel())) loadDetailListItems();
 });
 
-watch(activeLeaf, () => {
-  const detailPanel = getDetailPanel();
-  if (detailPanel) {
-    loadFkOptionsForModel(detailPanel.resourceKey);
-  }
-}, { immediate: true });
-
 // Ajout d'une ligne dans le panneau détail : crée un brouillon local (id "new_...", non
 // persisté), pré-rempli avec les valeurs par défaut OpenAPI puis serveur (voir CRUDMixin.default_get,
 // backend/app/core/models/base.py — pendant de default_get() côté Odoo). Le contexte transmis (ressource
@@ -1702,8 +1616,6 @@ async function onUpdateDetailGenericInline(item: any) {
       if (idx !== -1) {
         detailListItems.value[idx] = created;
       }
-      invalidateFkCache(detailPanel.resourceKey);
-      loadFkOptionsForModel(detailPanel.resourceKey);
       showNotification('success', $gettext('Élément créé directement !'));
     } else {
       // Capture et réutilise la réponse serveur (pas le payload envoyé) — voir même correctif dans
@@ -1712,10 +1624,6 @@ async function onUpdateDetailGenericInline(item: any) {
       if (idx !== -1) {
         detailListItems.value[idx] = updated;
       }
-      invalidateFkCache(detailPanel.resourceKey);
-      // Rafraîchit aussi le cache des ressources référencées par les champs relation de
-      // detailPanel.resourceKey lui-même (voir commentaire équivalent dans onUpdateGenericInline).
-      loadFkOptionsForModel(detailPanel.resourceKey);
       showNotification('success', $gettext('Élément mis à jour directement !'));
     }
     window.dispatchEvent(new CustomEvent('resource:mutated', {
@@ -1758,59 +1666,25 @@ function getFormFieldsConfig(resourceKey?: string, panel?: any) {
   const [timeOptionsHook] = getModuleHooks('formTimeOptions');
   const timeOptions = timeOptionsHook ? timeOptionsHook() : [];
 
-  // --- GÉNÉRATION DYNAMIQUE VIA OPENAPI (LOW-CODE) ---
-  if (openApiSpec.value && openApiSpec.value.components && openApiSpec.value.components.schemas) {
-    const schemaName = `${model}_CreatePayload`;
-
-    const schema = openApiSpec.value.components.schemas[schemaName];
+  // --- GÉNÉRATION DYNAMIQUE VIA LE SCHÉMA PUBLIÉ (services/resourceSchema.ts, audit GEN-2) ---
+  {
+    const schema = resourceSchema.schema(model);
     if (schema && schema.properties) {
       const dynamicFields: any[] = [];
       const requiredFields = schema.required || [];
-      for (const [key, prop] of Object.entries<any>(schema.properties)) {
+      for (const [key, prop] of Object.entries(schema.properties)) {
         if (key === 'id' || key === 'display_name' || prop.hidden === true) continue; // On masque l'ID, display_name et les champs de support (info={"hidden": True}) dans le formulaire
 
-        let baseType = prop.type;
-        let resourceName = prop.resource;
-        let baseFormat = prop.format;
-        // Gérer les champs optionnels (nullable) de Pydantic qui utilisent anyOf — format doit
-        // être déballé au même titre que type/resource, sans quoi un champ Date nullable (ex:
-        // Optional[date]) perd son format 'date' (porté par la branche anyOf, jamais au niveau
-        // racine du schéma) et retombe en simple texte au lieu du widget <input type="date">.
-        if (!baseType && prop.anyOf) {
-          const validOption = prop.anyOf.find((o: any) => o.type && o.type !== 'null');
-          if (validOption) {
-            baseType = validOption.type;
-            if (!baseFormat) baseFormat = validOption.format;
-          }
-
-          const opt = prop.anyOf.find((o: any) => o.resource);
-          if (opt) resourceName = opt.resource;
-        }
-
-        let fieldType = prop.ui_type || baseType || 'text';
-        if (fieldType === 'string') fieldType = 'text'; // OpenAPI renvoie string, mais le form attend text
-        else if (fieldType === 'boolean') fieldType = 'boolean';
-        else if (fieldType === 'integer' || fieldType === 'number') fieldType = 'number';
-
-        if (fieldType === 'text' && baseFormat === 'date') fieldType = 'date';
-
-        let options = prop.options || undefined;
+        // Type d'interface lu par le service de schéma : un champ facultatif (`anyOf`) garde son
+        // type, son format (une date reste une date) et sa ressource liée.
+        const derived = interfaceTypeOf(prop);
+        let fieldType = derived.type;
+        const resourceName = derived.resource;
+        // Une relation n'a pas d'options : ses choix sont cherchés au serveur par le widget
+        // (`name_search`, audit FRONT-1), le nom de sa valeur vient de la ligne (`relation_names`).
+        let options = resourceName ? undefined : (prop.options || undefined);
         if (fieldType === 'time') { fieldType = 'select'; options = timeOptions; }
-        else if ((fieldType === 'array' || fieldType === 'multiselect') && resourceName) {
-          fieldType = 'multiselect';
-          options = fkOptions(resourceName);
-        }
-        else if (resourceName) {
-          // Si on a explicitement forcé ui_type = 'multiselect', on ne l'écrase pas en 'select'
-          if (fieldType !== 'multiselect') {
-            fieldType = 'select';
-          }
-          options = fkOptions(resourceName);
-        }
-        // Options fixes : liste déroulante simple, sauf choix multiple déclaré (ui_type = 'multiselect',
-        // ex. les jours d'un service de demi-pension), qui garde son widget à cases à cocher.
-        else if (options && fieldType !== 'multiselect') { fieldType = 'select'; }
-        
+
         dynamicFields.push({
           key: key,
           label: prop.title || key,
@@ -1875,7 +1749,7 @@ function getFormFieldsConfig(resourceKey?: string, panel?: any) {
       // capacités publiées) ; `technical` les retire seulement de la fiche générée sans mise en
       // page (GenericForm.vue) — les colonnes, elles, ne les montrent que demandés
       // (buildColumnsConfig). `id` et `external_id` n'y entrent que nommés par la vue.
-      const readSchema = openApiSpec.value.components.schemas[`${model}_ReadPayload`];
+      const readSchema = resourceSchema.schema(model, 'ReadPayload');
       [...AUDIT_FIELD_KEYS, ...requestedKeys].forEach(key => {
         if (!TECHNICAL_FIELD_KEYS.has(key)) return;
         if (dynamicFields.some((f: any) => f.key === key)) return;
@@ -1896,12 +1770,11 @@ const formFieldsConfig = computed(() => {
 });
 
 // Description d'un champ technique (voir TECHNICAL_FIELD_KEYS), lue dans le schéma de LECTURE.
-function technicalFieldDef(readSchema: any, key: string): any | null {
+function technicalFieldDef(readSchema: ObjectSchema | undefined, key: string): any | null {
   const prop = readSchema?.properties?.[key];
   if (!prop) return null;
-  const isDate = prop.format === 'date-time'
-    || (prop.anyOf || []).some((o: any) => o.format === 'date-time');
-  const technicalResource = prop.resource || (prop.anyOf || []).find((o: any) => o.resource)?.resource;
+  const isDate = jsonTypeOf(prop).format === 'date-time';
+  const technicalResource = relationTarget(prop);
   return {
     key,
     label: prop.title || key,
@@ -1909,14 +1782,12 @@ function technicalFieldDef(readSchema: any, key: string): any | null {
     // autres horodatages du produit (ex. last_login_at) — aucun widget « datetime » n'existe,
     // et en inventer un pour un champ en lecture seule serait disproportionné. `dateTime` la
     // signale au regroupement, qui la découpe par jour, semaine, mois… (GenericList.vue).
-    // Une clé étrangère est un 'select' alimenté par fkOptions(), exactement comme n'importe
-    // quelle autre relation de getFormFieldsConfig : sans ses options, le widget afficherait
-    // « Aucun » alors que la valeur existe.
+    // Une clé étrangère est un 'select' comme n'importe quelle autre relation de
+    // getFormFieldsConfig : son nom vient de la ligne (`relation_names`), ses choix du serveur.
     type: technicalResource ? 'select' : (isDate ? 'text' : 'number'),
     dateTime: isDate,
     technical: true,
     resource: technicalResource,
-    options: technicalResource ? fkOptions(technicalResource) : undefined,
     readOnly: true,
     nullable: true,
     sortable: prop.sortable !== false,
@@ -1988,7 +1859,11 @@ async function refreshActiveGenericPanelIfMatches(resource: string) {
     // de refaire un appel réseau dédié.
     if (formModel.value?.id != null) {
       const fresh = genericItems.value.find((x: any) => x.id === formModel.value.id);
-      if (fresh) formModel.value = { ...fresh };
+      if (fresh) {
+        const id = fresh.id;
+        const [record] = await readFullRecords([fresh]);
+        if (formModel.value?.id === id) formModel.value = record;
+      }
     }
     await loadDetailListItems();
     return;
@@ -2042,7 +1917,6 @@ async function openRecordForm(
       return null;
     }
   }
-  loadFkOptionsForModel(resource);
   const baseConfig = (panel?.access?.readOnly ? accessAwareFormConfig(panel) : panel?.formConfig) || {};
   const formConfig = options.readOnly
     ? { ...baseConfig, editableForm: false, deletable: false }
@@ -2094,7 +1968,7 @@ setAppHost({
   notify: (type, message, options) => notificationStore.showNotification(type, message, options),
   dismissNotification: (id) => notificationStore.removeNotification(id),
   queryClient,
-  invalidateResource: (resourceName) => invalidateFkCache(resourceName),
+  invalidateResource: (resourceName) => invalidateResourceCache(resourceName),
   loadUiSchema: () => loadUiSchema(queryClient),
   schools: schoolsList,
   periodTypes: periodTypesList,
@@ -2200,17 +2074,12 @@ onMounted(async () => {
     // locale du calcul automatique, voir modules/timetable_solver/useLocalHeatmap.ts), jamais une
     // liste à maintenir des ressources qui "comptent vraiment".
     notifyDataChanged();
-    // Toute ressource mutée doit voir son cache d'options FK (fkOptionsCache / TanStack Query)
-    // invalidé, sans quoi un widget qui édite une ressource "en aparté" (ex: Many2ManyOrderedList
-    // en mode association) laisse les autres consommateurs de cette ressource (y compris son propre
-    // repli field.options) afficher des données périmées jusqu'au prochain changement de menu actif.
-    // Bénéfice supplémentaire (voir architecture.md §15.T) : schools/period_types/periods/groups/
-    // class_parts/materials/subjects partagent EXACTEMENT la même clé de cache TanStack Query
-    // (['genericList', resourceName], sans segment filtres) que leur ref associée (schoolsList,
-    // etc., voir bindGenericListQuery) — invalider ici les rafraîchit donc déjà automatiquement,
-    // plus besoin des 7 lignes "if (resource === 'x') loadX()" qui existaient avant (chacune
-    // déclenchait un second fetch réseau redondant avec celui-ci).
-    invalidateFkCache(resource);
+    // Toute ressource mutée voit ses listes en cache marquées périmées (TanStack Query, préfixe
+    // ['genericList', ressource]) : celles qu'un écran affiche se rechargent, les autres se
+    // reliront à leur prochain usage (audit FRONT-1 : plus de rechargement forcé). Les
+    // enregistrements liés lus par identifiant (services/relatedRecords.ts) suivent le même
+    // événement. schools/period_types partagent la même clé que leur ref (bindGenericListQuery).
+    void invalidateResourceCache(resource);
     for (const hook of getModuleHooks('resourceMutated')) hook(resource);
     refreshActiveGenericPanelIfMatches(resource);
   });

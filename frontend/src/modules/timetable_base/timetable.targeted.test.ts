@@ -141,4 +141,10 @@ describe('FRONT-5 — mise à jour ciblée après une modification', () => {
     // `signal` de TanStack transmis (audit FRONT-4).
     for (const call of vi.mocked(api.fetchAllGenericItems).mock.calls) expect(call[3]?.signal).toBeInstanceOf(AbortSignal);
   });
+
+  it('les cours de la grille sont lus par la projection légère `grid` (audit SEP-5 temps 1)', async () => {
+    await loadData(['courses']);
+    const call = vi.mocked(api.fetchAllGenericItems).mock.calls.find(c => c[0] === 'courses')!;
+    expect(call[2]).toEqual({ projection: 'grid' });
+  });
 });

@@ -232,7 +232,7 @@ import { registerUnsavedChanges } from '../composables/useUnsavedChanges';
 import { useCompactToolbar } from '../composables/useCompactToolbar';
 import { useRevealInPanel } from '../composables/usePanelFocus';
 import { $gettext, $ngettext } from '../i18n';
-import { RELATION_NAMES_KEY } from '../utils/relationNames';
+import { RELATION_NAMES_KEY, relationNameOf } from '../utils/relationNames';
 import { conditionOf, evaluateCondition, selectionConditionMet, type UiCondition } from '../utils/fieldExpressions';
 
 const showWizard = ref(false);
@@ -1215,10 +1215,13 @@ const FormLayoutGrid: any = defineComponent({
               // descendant reste seulement rejeté côté serveur (plan salles §5, risque #7).
               const isSingle = resolvedWidget.name === 'many2one' || resolvedWidget.name === 'many2one_avatar';
               const isSelectWidget = isSingle || resolvedWidget.name === 'many2many_tags' || resolvedWidget.name === 'many2many_tags_avatar';
+              const selfReference = isSingle && field.resource === props.resourceKey && gridProps.localModel.id != null;
               const selectProps = isSelectWidget ? {
-                options: (isSingle && field.resource === props.resourceKey && gridProps.localModel.id != null)
+                options: selfReference
                   ? (field.options || []).filter((o: any) => String(o.value) !== String(gridProps.localModel.id))
                   : (field.options || []),
+                // Choix cherchés au serveur (widgets/registry.ts) : la fiche en est exclue là-bas.
+                excludeValues: selfReference ? [gridProps.localModel.id] : undefined,
                 dynamicSource: dynamicSource,
                 placeholder: isDivergent(key) && !isModified(key) ? $gettext('Valeurs différentes') : field.placeholder,
                 required: required && !gridProps.isMultiEdit,
@@ -1915,6 +1918,11 @@ function formatFieldValue(elem: LayoutElement | undefined, value: any): string {
   if (field?.type === 'boolean') return value ? $gettext('Oui') : $gettext('Non');
   const option = field?.options?.find((o) => o.value === value);
   if (option) return option.label;
+  // Relation : le nom porté par la fiche (`relation_names`), plus aucune option préchargée.
+  if (field?.resource) {
+    const nameOf = (id: unknown) => relationNameOf(localModel.value, field.key, id) ?? String(id);
+    return Array.isArray(value) ? value.map(nameOf).join(', ') : nameOf(value);
+  }
   if (field?.type === 'number') {
     const shown = displayedNumber(field, value);
     return field.unitLabel ? `${shown} ${field.unitLabel}` : String(shown);

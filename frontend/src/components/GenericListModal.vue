@@ -11,13 +11,14 @@
         <div class="spinner"></div>
       </div>
       <template v-else>
-        <!-- Bandeau "lier un élément existant" (voir manageMembership) : uniquement une lecture du
-             cache fkOptions déjà chargé (aucune requête), jamais affiché si l'ajout est désactivé ou
-             la popin en lecture seule. -->
+        <!-- Bandeau "lier un élément existant" (voir manageMembership) : choix cherchés au serveur
+             (`name_search`), sans les éléments déjà liés ; jamais affiché si l'ajout est désactivé
+             ou la popin en lecture seule. -->
         <div v-if="showAttachToolbar" class="attach-toolbar">
           <SearchableSelect
             :modelValue="null"
-            :options="attachCandidates"
+            :options="[]"
+            :relation="attachRelation"
             :placeholder="$gettext('Lier un élément existant...')"
             :nullable="false"
             @update:modelValue="onAttachExisting"
@@ -72,7 +73,7 @@
 // une dérivation de fields/columns à partir du schéma OpenAPI similaire à celle d'App.vue, mais
 // volontairement minimale (pas de gestion des colonnes "time", tri, largeur dynamique... ) puisque
 // ces popins affichent typiquement une poignée de lignes.
-import { ref, computed, inject, onMounted, watch } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import BaseModal from './BaseModal.vue';
 import GenericList from './GenericList.vue';
 import SearchableSelect from './SearchableSelect.vue';
@@ -80,6 +81,9 @@ import * as api from '../services/api';
 import { useNotificationStore } from '../stores/notifications';
 import { $gettext } from '../i18n';
 import { normalizeForSearch } from '../utils/searchText';
+import { evaluateDomain, type DomainNode } from '../utils/domain';
+import { interfaceTypeOf, useResourceSchema } from '../services/resourceSchema';
+import type { RelationConfig } from '../composables/useRelationAutocomplete';
 
 const notificationStore = useNotificationStore();
 
@@ -128,6 +132,8 @@ const props = defineProps<{
   initialSearch?: string;
   excludeIds?: any[];
   allowCreate?: boolean;
+  /** Mode sélection : domaine du champ (déjà résolu), évalué sur chaque enregistrement chargé. */
+  domain?: DomainNode;
 }>();
 
 const emit = defineEmits<{
@@ -141,50 +147,24 @@ const emit = defineEmits<{
 
 const isDraftMode = computed(() => props.draftItems !== undefined);
 
-const openApiSpec = inject<any>('openApiSpec', ref(null));
-const fkOptionsCache = inject<any>('fkOptionsCache', ref({}));
-
-function fkOptions(resourceName: string): Array<{ value: any; label: string }> {
-  return fkOptionsCache.value[resourceName]?.items || [];
-}
+const resourceSchema = useResourceSchema();
 
 const fields = computed(() => {
-  if (!openApiSpec.value) return [];
-  const schema = openApiSpec.value.components?.schemas?.[`${props.resourceKey}_CreatePayload`];
+  const schema = resourceSchema.schema(props.resourceKey);
   if (!schema?.properties) return [];
   const requiredFields = schema.required || [];
   const result: any[] = [];
 
-  for (const [key, prop] of Object.entries<any>(schema.properties)) {
+  for (const [key, prop] of Object.entries(schema.properties)) {
     // info={"hidden": True} (backend) : donnée de support pour une expression readOnlyExpr d'un
     // AUTRE champ (voir CourseClassroomRequirement.classroom_is_group) — jamais sa propre colonne,
     // marqueur générique plutôt qu'un nom de champ en dur ici.
     if (key === 'id' || key === 'display_name' || key === props.filterField || prop.hidden === true) continue;
 
-    let baseType = prop.type;
-    let resourceName = prop.resource;
-    if (!baseType && prop.anyOf) {
-      const validOption = prop.anyOf.find((o: any) => o.type && o.type !== 'null');
-      if (validOption) baseType = validOption.type;
-      const opt = prop.anyOf.find((o: any) => o.resource);
-      if (opt) resourceName = opt.resource;
-    }
-
-    let fieldType = prop.ui_type || baseType || 'text';
-    if (fieldType === 'string') fieldType = 'text';
-    else if (fieldType === 'boolean') fieldType = 'boolean';
-    else if (fieldType === 'integer' || fieldType === 'number') fieldType = 'number';
-
-    let options = prop.options || undefined;
-    if ((fieldType === 'array' || fieldType === 'multiselect') && resourceName) {
-      fieldType = 'multiselect';
-      options = fkOptions(resourceName);
-    } else if (resourceName) {
-      if (fieldType !== 'multiselect') fieldType = 'select';
-      options = fkOptions(resourceName);
-    } else if (options) {
-      fieldType = 'select';
-    }
+    // Type d'interface lu par le service de schéma (services/resourceSchema.ts, audit GEN-2). Une
+    // relation n'a pas d'options : ses choix sont cherchés au serveur (`name_search`, FRONT-1).
+    const { type: fieldType, resource: resourceName } = interfaceTypeOf(prop);
+    const options = resourceName ? undefined : (prop.options || undefined);
 
     result.push({
       key,
@@ -282,12 +262,16 @@ function onSelectionChange(ids: any[]) {
 
 const showAttachToolbar = computed(() => !!props.manageMembership && !rawDisableAdd.value);
 
-// Options non encore liées, pour le picker "lier un élément existant" — lecture pure du cache déjà
-// chargé (voir App.vue::loadFkOptionsForModel), aucune requête déclenchée ici.
-const attachCandidates = computed(() => {
-  if (!props.manageMembership) return [];
-  const linkedIds = new Set(items.value.map((x: any) => x.id));
-  return fkOptions(props.resourceKey).filter((o: any) => !linkedIds.has(o.value));
+// Choix du bandeau "lier un élément existant" : cherchés au serveur (`name_search`, audit
+// FRONT-1), sans les éléments déjà liés ; ni création ni ouverture de fiche depuis ce bandeau.
+const attachRelation = computed<RelationConfig>(() => {
+  const linked = items.value.map((x: any) => x.id).filter((id: any) => typeof id === 'number');
+  return {
+    resource: props.resourceKey,
+    remote: true,
+    domain: linked.length ? [['id', 'not in', linked]] : null,
+    params: { noCreate: true, noOpen: true },
+  };
 });
 
 const items = ref<any[]>([]);
@@ -301,29 +285,27 @@ watch(() => props.draftItems, (val) => {
 
 async function loadItems() {
   if (isDraftMode.value) return;
-  // En sélection, `ids` restreint les choix au domaine du champ (useRelationAutocomplete.ts,
-  // `allowedIds`) ; une liste vide ne propose rien.
-  const allowed = props.selectMode && props.ids ? new Set(props.ids.map(String)) : null;
-  if (props.selectMode) {
-    // Les options de la relation sont déjà en cache, enregistrements complets compris (rawData) :
-    // aucune requête quand elles sont là.
-    const cached = fkOptions(props.resourceKey).map((o: any) => o.rawData).filter(Boolean);
-    if (cached.length) {
-      items.value = allowed ? cached.filter((item: any) => allowed.has(String(item.id))) : cached;
-      return;
-    }
-    if (allowed && allowed.size === 0) {
-      items.value = [];
-      return;
-    }
+  // En sélection, `ids` restreint les choix (liste d'options fournie par l'appelant, filtrée par le
+  // domaine du champ) ; une liste vide ne propose rien.
+  if (props.selectMode && props.ids && props.ids.length === 0) {
+    items.value = [];
+    return;
   }
   loading.value = true;
   try {
+    // « Rechercher plus… » charge la ressource à la demande, sur un geste de l'utilisateur (plus
+    // aucune liste de choix préchargée, audit FRONT-1) ; le domaine du champ s'évalue sur chaque
+    // enregistrement, comme il s'évaluait sur les options (SEP-5 temps 2 : liste servie par pages).
+    // Sans colonnes d'écran ni domaine, seul le nom s'affiche : seul le nom est demandé.
+    const nameOnly = selectionNameOnly.value && !props.domain?.length ? { fields: 'display_name' } : {};
     const filters = props.selectMode
-      ? (props.ids ? { ids: props.ids.join(',') } : undefined)
+      ? { ...(props.ids ? { ids: props.ids.join(',') } : {}), ...nameOnly }
       : (props.ids ? { ids: props.ids.join(',') } : { [props.filterField as string]: props.filterValue });
     const res = await api.fetchAllGenericItems(props.resourceKey, undefined, filters);
-    items.value = res.items || [];
+    const loaded = res.items || [];
+    items.value = props.selectMode && props.domain?.length
+      ? loaded.filter((item: any) => evaluateDomain(item, props.domain as DomainNode))
+      : loaded;
   } finally {
     loading.value = false;
   }
@@ -345,14 +327,20 @@ function onAdd() {
 }
 
 // Lier un enregistrement EXISTANT (voir manageMembership) — distinct de onAdd (qui crée une ligne
-// vierge, pour les enfants "possédés"). Ne pousse qu'une ligne minimale (id + label déjà connu via
-// fkOptions, aucune requête) : les autres champs resteront vides jusqu'à la prochaine ouverture de
-// la popin (nouvelle hydratation complète côté RelationBrowserField.vue).
-function onAttachExisting(id: any) {
+// vierge, pour les enfants "possédés"). La ligne est lue sur le serveur (une requête, ses colonnes
+// affichées en dépendent) ; à défaut, une ligne minimale.
+async function onAttachExisting(id: any) {
   if (id === null || id === undefined) return;
   if (items.value.some((x: any) => x.id === id)) return;
-  const opt = attachCandidates.value.find((o: any) => o.value === id);
-  items.value = [{ id, display_name: opt?.label ?? String(id) }, ...items.value];
+  let row: any = { id, display_name: String(id) };
+  try {
+    const res = await api.fetchGenericList(props.resourceKey, 0, 1, undefined, { ids: String(id) });
+    if (res.items?.[0]) row = res.items[0];
+  } catch {
+    // Ligne minimale.
+  }
+  if (items.value.some((x: any) => x.id === id)) return;
+  items.value = [row, ...items.value];
   emit('update:draftItems', items.value);
 }
 

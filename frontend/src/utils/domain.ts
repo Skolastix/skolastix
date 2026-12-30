@@ -10,6 +10,7 @@
 // DomainContext fourni par l'appelant (voir architecture.md § 15.AO).
 
 import { localDateOfTimestamp } from './date';
+import { relationNamesOf } from './relationNames';
 
 export type DomainOperator = '=' | '!=' | '>' | '<' | '>=' | '<=' | 'in' | 'not in' | 'like' | 'ilike' | 'any';
 export type DomainConnector = '&' | '|' | '!';
@@ -23,8 +24,8 @@ export type DomainNode = DomainToken[];
 export const DOMAIN_OPERATORS: DomainOperator[] = ['=', '!=', '>', '<', '>=', '<=', 'in', 'not in', 'like', 'ilike', 'any'];
 
 // Enregistrements liés d'un champ relationnel, par numéro : nom d'usage et enregistrement complet
-// (options du champ, `rawData` de fkOptionsCache), et le contexte de leur propre ressource pour un
-// `any` imbriqué.
+// (options du champ, ou enregistrements lus à la demande, utils/domainContext.ts), et le contexte de
+// leur propre ressource pour un `any` imbriqué.
 export interface RelatedRecord {
   label: string;
   record?: any;
@@ -99,10 +100,12 @@ function evalCondition(item: any, field: string, op: DomainOperator, value: any,
   if (Array.isArray(actual)) {
     const wanted = Array.isArray(value) ? value : [value];
     if (op === 'ilike') {
-      // Nom d'usage d'au moins un enregistrement lié (Odoo : recherche par nom sur le modèle lié).
+      // Nom d'usage d'au moins un enregistrement lié (Odoo : recherche par nom sur le modèle lié) :
+      // celui que la ligne porte (`relation_names`, utils/relationNames.ts), sinon celui du contexte.
       const needle = String(value ?? '').toLowerCase();
+      const names = relationNamesOf(item, field);
       const byId = ctx?.relation?.(field)?.byId;
-      return actual.some((id) => String(byId?.get(id)?.label ?? '').toLowerCase().includes(needle));
+      return actual.some((id) => String(names[String(id)] ?? byId?.get(id)?.label ?? '').toLowerCase().includes(needle));
     }
     switch (op) {
       case '=':

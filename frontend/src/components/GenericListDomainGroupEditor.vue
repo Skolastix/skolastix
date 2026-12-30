@@ -47,12 +47,24 @@
              valeur, « correspond à » avec un sous-filtre sous la ligne, « contient l'un de » /
              « ne contient aucun de » par choix des noms ; « contient le texte » : champ texte. -->
         <span v-if="isMultiselect(child.field) && (child.operator === '=' || child.operator === '!=' || child.operator === 'any')" class="domain-value-input domain-value-none"></span>
+        <!-- Relation (simple ou multiple) : choix cherchés au serveur (`name_search`, audit
+             FRONT-1), comme dans une fiche ; une liste de valeurs fixes garde ses options. -->
         <SearchableMultiSelect
-          v-else-if="isMultiselect(child.field) && (child.operator === 'in' || child.operator === 'not in')"
+          v-else-if="(isMultiselect(child.field) || relationOf(child.field)) && (child.operator === 'in' || child.operator === 'not in')"
           class="domain-value-input"
           :model-value="Array.isArray(child.value) ? child.value : []"
-          :options="fieldDef(child.field)?.options || []"
+          :options="relationOf(child.field) ? [] : (fieldDef(child.field)?.options || [])"
+          :relation="relationOf(child.field)"
           :aria-label="$gettext('Valeurs de « %{label} »', { label: fieldDef(child.field)?.label || child.field })"
+          @update:model-value="updateConditionValue(index, $event)"
+        />
+        <SearchableSelect
+          v-else-if="relationOf(child.field) && fieldDef(child.field)?.type === 'select'"
+          class="domain-value-input"
+          :model-value="child.value === '' ? null : child.value"
+          :options="[]"
+          :relation="relationOf(child.field)"
+          :aria-label="$gettext('Valeur de « %{label} »', { label: fieldDef(child.field)?.label || child.field })"
           @update:model-value="updateConditionValue(index, $event)"
         />
         <select
@@ -119,6 +131,8 @@
 <script setup lang="ts">
 import BaseIcon from './BaseIcon.vue';
 import SearchableMultiSelect from './SearchableMultiSelect.vue';
+import SearchableSelect from './SearchableSelect.vue';
+import type { RelationConfig } from '../composables/useRelationAutocomplete';
 // Éditeur récursif d'arbre de domaine ET/OU (voir utils/domain.ts, DomainGroupNode) — un groupe =
 // connecteur + enfants (condition ou sous-groupe imbriqué), édité en place via v-model (update:node)
 // façon composant de formulaire standard. Monté depuis GenericListCustomFilterModal.vue.
@@ -159,6 +173,13 @@ function fieldDef(key: string): FilterableField | undefined {
 
 function isMultiselect(fieldKey: string): boolean {
   return fieldDef(fieldKey)?.type === 'multiselect';
+}
+
+// Valeur d'une relation : choisie par la recherche au serveur, sans création ni ouverture de fiche.
+function relationOf(fieldKey: string): RelationConfig | undefined {
+  const field = fieldDef(fieldKey);
+  if (!field?.resource || field.options?.length) return undefined;
+  return { resource: field.resource, remote: true, label: field.label, params: { noCreate: true, noOpen: true } };
 }
 
 // Champs filtrables de la ressource liée à une liste multiple (sous-filtre d'un « correspond à »).
@@ -204,7 +225,7 @@ function defaultValueFor(field: FilterableField | undefined, operator: DomainOpe
   }
   if (operator === 'in' || operator === 'not in') return [];
   if (field.type === 'boolean') return true;
-  if (field.type === 'select') return field.options?.[0]?.value ?? '';
+  if (field.type === 'select') return field.resource ? null : (field.options?.[0]?.value ?? '');
   if (field.type === 'number' || field.type === 'duration') return 0;
   return '';
 }

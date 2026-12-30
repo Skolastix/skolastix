@@ -26,19 +26,28 @@
 </template>
 
 <script setup lang="ts">
-// Les choix sont les options déjà chargées du champ (`field.options`, avec l'enregistrement
-// complet en rawData), limitées par son `domain` (utils/fieldExpressions.ts) ; une valeur déjà
-// choisie hors domaine reste affichée, cochée, pour pouvoir la retirer. Contrat commun des widgets
-// de formulaire (registry.ts) : la valeur est la liste des identifiants.
-import { computed } from 'vue';
+// Les choix sont les options fournies du champ (`field.options`, avec l'enregistrement complet en
+// rawData), limitées par son `domain` (utils/fieldExpressions.ts) ; sans options fournies (une
+// relation : plus aucune ressource liée préchargée, audit FRONT-1), ils sont cherchés au serveur
+// (`name_search`, `CHOICES_LIMIT` au plus — le widget sert aux petits ensembles), le domaine étant
+// alors évalué par le serveur. Une valeur déjà choisie hors domaine reste affichée, cochée, pour
+// pouvoir la retirer (son nom vient de la fiche, `relation_names`, ou d'une lecture par
+// identifiant). Contrat commun des widgets de formulaire (registry.ts) : la valeur est la liste des
+// identifiants.
+import { computed, shallowRef, watch, watchEffect } from 'vue';
 import { filterOptionsByDomain, resolveDomain } from '../../utils/fieldExpressions';
+import { nameSearch, relatedRecord, requestRelatedRecords } from '../../services/relatedRecords';
+import { relationNameOf } from '../../utils/relationNames';
 import { $gettext } from '../../i18n';
 
 interface Option { value: any; label: string; rawData?: any }
 
+/** Choix cherchés au plus (un widget à cases à cocher montre un petit ensemble). */
+const CHOICES_LIMIT = 200;
+
 const props = defineProps<{
   modelValue?: any[];
-  field?: { options?: Option[]; domain?: any; relationParent?: any };
+  field?: { key?: string; resource?: string; options?: Option[]; domain?: any; relationParent?: any };
   widgetParams?: any;
   disabled?: boolean;
   parentRecord?: any;
@@ -54,13 +63,45 @@ const emit = defineEmits<{
 }>();
 
 const values = computed<any[]>(() => (Array.isArray(props.modelValue) ? props.modelValue : []));
+const domain = computed(() => resolveDomain(props.widgetParams?.domain ?? props.field?.domain, { model: props.parentRecord, parent: props.field?.relationParent }));
+const isRemote = computed(() => !!props.field?.resource && !(props.field?.options || []).length);
+
+// Choix cherchés au serveur, relus quand le domaine résolu change (ex. le type de période du cours).
+const searched = shallowRef<Option[]>([]);
+watch(
+  () => (isRemote.value ? JSON.stringify([props.field?.resource, domain.value]) : null),
+  async (key) => {
+    if (key === null) return;
+    const resource = props.field!.resource!;
+    try {
+      const pairs = await nameSearch(resource, { domain: domain.value, limit: CHOICES_LIMIT });
+      if (key === JSON.stringify([props.field?.resource, domain.value])) searched.value = pairs.map(([value, label]) => ({ value, label }));
+    } catch (error) {
+      console.error(`Choix de ${resource} illisibles`, error);
+    }
+  },
+  { immediate: true },
+);
+// Valeurs cochées absentes des choix : leur nom (fiche, sinon lecture par identifiant).
+watchEffect(() => {
+  if (!isRemote.value) return;
+  const missing = values.value.filter((v) => !searched.value.some((o) => String(o.value) === String(v))
+    && !relationNameOf(props.parentRecord, props.field?.key, v));
+  if (missing.length) requestRelatedRecords(props.field?.resource, missing);
+});
 
 const options = computed<Option[]>(() => {
+  if (isRemote.value) {
+    const kept = values.value.filter((v) => !searched.value.some((o) => String(o.value) === String(v))).map((v) => ({
+      value: v,
+      label: relationNameOf(props.parentRecord, props.field?.key, v) ?? relatedRecord(props.field?.resource, v)?.display_name ?? String(v),
+    }));
+    return [...searched.value, ...kept];
+  }
   const all = props.field?.options || [];
-  const domain = resolveDomain(props.widgetParams?.domain ?? props.field?.domain, { model: props.parentRecord, parent: props.field?.relationParent });
-  if (!domain) return all;
-  const kept = new Set(filterOptionsByDomain(all, domain).map((o) => String(o.value)));
-  return all.filter((o) => kept.has(String(o.value)) || isChecked(o.value));
+  if (!domain.value) return all;
+  const allowed = new Set(filterOptionsByDomain(all, domain.value).map((o) => String(o.value)));
+  return all.filter((o) => allowed.has(String(o.value)) || isChecked(o.value));
 });
 
 function isChecked(value: any): boolean {

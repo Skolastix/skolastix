@@ -1332,3 +1332,108 @@ préalable par `ensure_database_ready`, avec sauvegarde) :
     tables de liaison) ;
   - la mesure passe par l'administrateur de test, pas par la chaîne d'authentification réelle (coût
     fixe de l'ordre de 16 requêtes, voir § 9.N) ; suite complète du back non lancée (consigne).
+
+### 17. SEP-5 temps 1 (côté front), FRONT-1, GEN-2 — vague 2 — fait
+
+- **GEN-2 — service de schéma** (`frontend/src/services/resourceSchema.ts`, nouveau) : `useResourceSchema()`
+  et clé d'injection typée `RESOURCE_SCHEMA_KEY` (posée par `App.vue::provideResourceSchema` ; service
+  vide hors application) ; fonctions pures `schemaOf`, `nonNullBranch`, `relationTarget`, `jsonTypeOf`,
+  `interfaceTypeOf`, `relationFieldsOf` ; `listProperties` (schéma `_ListRow` quand il existe). Plus
+  aucune relecture du motif `schemas[`${r}_CreatePayload`]` / `anyOf.find(o => o.resource)` ni
+  d'`inject<any>('openApiSpec')` : `App.vue` (6 endroits), `GenericListModal`, `OwnedRelationField`,
+  `GenericPivot`, `Many2ManyOrderedList`, `useRelationAutocomplete`, `CoursePopin`,
+  `llm_base/tools/generic.ts` (la seconde lecture de `llm_base`, `context.ts`, passait déjà par
+  l'hôte). Les trois dérivations de champs (fiche, fenêtre, liste intégrée) passent par
+  `interfaceTypeOf` : la fenêtre et la liste intégrée reconnaissent désormais une date facultative, et
+  un choix multiple parmi des valeurs fixes y reste multiple (écart assumé, aligné sur la fiche).
+- **FRONT-1 — choix par `name_search`** : `fkOptionsCache` (et son abonnement au cache),
+  `loadFkOptionsForModel`, `refreshFkOptionsForResource`, `invalidateFkCache`, `ensureResourceOptions`
+  supprimés ; les champs de relation n'ont plus d'`options`. `useRelationAutocomplete.ts::useRemoteRelationOptions`
+  (rien tant que la liste est fermée ; ouverture sans attendre ; frappe après 250 ms, requête
+  précédente annulée ; 9 demandés, 8 montrés, « Rechercher plus… » ; domaine du champ, valeurs choisies
+  d'un many2many et fiche elle-même — `excludeValues` — envoyés au serveur), utilisé par
+  `SearchableSelect`/`SearchableMultiSelect` quand le registre marque la relation `remote` (aucune
+  option fournie) ; les listes fournies (modules, valeurs fixes, `dynamicOptionsFilter`) inchangées.
+  `Many2ManyCheckboxes` : `name_search` du domaine résolu (200 au plus). « Rechercher plus… » : lu à
+  l'ouverture de la fenêtre (le seul nom sans colonnes d'écran), domaine évalué sur les lignes (prop
+  `domain`). Bandeau « lier un élément existant », valeurs d'une relation dans le filtre personnalisé :
+  mêmes widgets. `any` du filtre : ressource liée lue une fois, quand le filtre s'applique
+  (`loadResourceRecords`) ; « contient le texte » lit `relation_names`.
+- **Enregistrements liés par identifiants** (`services/relatedRecords.ts`, nouveau) : toutes les
+  demandes d'un tour, une requête par ressource (`?ids=…&fields=display_name,…`, 200 identifiants au
+  plus), cache par ressource vidé par `resource:mutated`, réponse périmée ignorée, champs publiés
+  seulement. Sert à la couleur des étiquettes, aux vignettes, aux colonnes de `Many2ManyOrderedList`
+  (colonnes déclarées et décorations, noms des relations par `relation_names` de la ligne lue), au nom
+  des étiquettes d'une relation possédée (absentes de `relation_names`), au nom d'une valeur qu'aucune
+  ligne ne porte (assistants, défauts, `list_preview`), au pré-remplissage `prefillFromField` (lu sur
+  le seul enregistrement source).
+- **Fin de l'invalidation forcée** : `invalidateResourceCache` (invalidation TanStack par préfixe ;
+  seules les listes affichées se rechargent).
+- **Listes projetées** (`utils/listFields.ts`, nouveau ; `App.vue::listProjection`) : colonnes déclarées
+  (visibles ou non) + ce que lisent la configuration, l'état de la liste et le maître d'une liste détail ;
+  `GenericList` émet `needed-fields` (colonne montrée, filtre, regroupement, tri, conditions des actions
+  du modèle) et l'écran relit avec les champs manquants (clé de cache propre, `placeholderData` pour la
+  même ressource). Sans colonnes déclarées : pas de projection. Fiche jamais nourrie d'une ligne projetée
+  (`readFullRecords` : ouverture, rafraîchissement, fiche groupée ; une requête `?ids=`, dédoublonnée).
+  Grille : `projection=grid` (`GRID_FILTERS.courses`) ; sélecteur d'élèves : quatre champs.
+- **Mesures** (copie de la base de démo dans un dossier temporaire, serveur uvicorn lancé sur la copie
+  avec le bundle construit — avant : le code du commit `6961397`, après : l'arbre de travail —,
+  administrateur local ajouté à la copie et connecté par un vrai cookie, Chromium du système sans tête
+  piloté par `playwright-core`, chargement à froid, octets décodés ; un seul serveur à la fois, arrêté
+  ensuite ; scripts non versionnés) :
+
+  | Écran | Avant | Après |
+  |---|---|---|
+  | Cours › Liste : requêtes d'API / octets | 59 / 10,98 Mo | 45 / 6,05 Mo |
+  | dont `/api/generic` | 38 / 7,16 Mo | 24 / 2,24 Mo |
+  | dont liste des cours (2 pages) | 3,69 Mo | 0,76 Mo |
+  | dont ressources liées | 23 entières, élèves deux fois | 3 lectures par identifiants, 2,8 ko |
+  | Ouverture d'une fiche de cours | 0 requête | 1 (`?ids=`) |
+  | « Matière » : ouverture puis « fran » | préchargée | 2 `name_search`, ≈ 300 octets chacune |
+  | Grille : requêtes d'API / octets | 37 / 9,65 Mo | 37 / 5,55 Mo |
+  | dont `/api/generic` | 21 / 5,84 Mo | 21 / 1,73 Mo |
+  | dont cours / élèves | 3,69 / 1,25 Mo | 0,70 / 0,14 Mo |
+
+  Parcours vérifiés dans ce navigateur, sans erreur de console : liste des cours (noms des matières,
+  classes, enseignants, salles requises), fiche ouverte et relue, liste de choix « Matière » (ouverture,
+  frappe), fiche groupée sur deux cours, entonnoir « Matière » du filtre personnalisé, assistant
+  « Générer les groupes de spécialité » (choix du niveau par `name_search`), grille ; vingt écrans
+  visités (dont enseignants, classes, groupes, salles, matières, services, TRMD, élèves, sites,
+  périodes, comptes) : lignes affichées, aucun « Élément n° … » de repli, fiche ouverte sur une ligne.
+  Le premier passage a trouvé une erreur 400 sur les enseignants (`photo`, absente du schéma de ligne
+  `_ListRow`, demandée en projection) : corrigé (`listProperties`).
+- **Tests :** front, nouveaux : `services/resourceSchema.test.ts` (7), `services/relatedRecords.test.ts`
+  (6), `SearchableSelect.remote.test.ts` (5), `widgets/registry.remote.test.ts` (2),
+  `utils/listFields.test.ts` (5), `GenericList.neededFields.test.ts` (1) ; complétés :
+  `GenericList.columnFilter.test.ts` (sans options : « contient le texte » par `relation_names`,
+  « correspond à » lu une fois au filtre appliqué), `GenericListModal.selection.test.ts` (lecture à
+  l'ouverture, seul nom, domaine), `Many2ManyOrderedList.test.ts`, `Many2ManyCheckboxes.test.ts`,
+  `OwnedRelationField.test.ts`, `timetable.targeted.test.ts` (projection `grid`) ; schéma fourni par la
+  clé typée dans les tests existants. **Vitest : 906 réussis, 149 fichiers ; typecheck OK.**
+  Bout en bout du bundle (`SKOLASTIX_E2E_BUNDLE=1 … test_spa_bundle_e2e.py`, bundle neuf, CSP de
+  production : condition d'écran sur la fiche d'un élève, relue complète) : **1 réussi**. Back non
+  touché : pytest non relancé. Catalogue anglais : 2 textes (« Recherche… », « Valeur de « %{label} » »).
+  Cliquet : ruff 1 131, mypy 203 (inchangés), ESLint 1 445 → 1 393 (référence resserrée), knip 0.
+- **Documentation :** `architecture.md` § 15.AS (nouveau) ; renvois et corrections : § 5.H (projection
+  `grid` et `name_search` utilisés), § 15.J.1 (bandeau « lier »), § 15.T (miroir supprimé), § 15.AO
+  (contexte d'un `any`), § 15.AQ, champs techniques (« Créé par »), options des widgets relationnels
+  (`domain`, recherche, « Rechercher plus… »).
+- **Écarts et restes :**
+  - **reste lourd sur Cours › Liste, hors relations** : le module de la grille charge ses données au
+    démarrage quel que soit l'écran (cours en projection `grid`, enseignants, salles requises, classes,
+    élèves, créneaux…) et le problème du calcul pour le score local (1,1 Mo) ; le schéma (2,5 Mo
+    décodés) est gardé par le navigateur (§ 15.AQ) ;
+  - **tableau de bord et rubriques guidées du menu** (Pré-rentrée) : leurs tuiles chargent encore cours,
+    élèves et services en entier (≈ 7,6 Mo sur une copie de la démo) pour compter en mémoire — c'est le
+    `read_group` de SEP-5 temps 2, pas une liste de choix ;
+  - « Rechercher plus… » et un sous-filtre « correspond à » lisent encore la ressource entière, mais
+    seulement sur un geste de l'utilisateur (temps 2 : pagination au serveur) ;
+  - la projection d'une liste repose sur ce que la liste annonce lire : un nouvel usage d'un champ de
+    ligne dans `GenericList` doit passer par `listReadFields` ; un champ lu mais non annoncé serait
+    vide. Une liste sans colonnes déclarées n'est pas projetée ;
+  - une fiche ouverte sur une ligne projetée coûte une requête (≈ 50 ms) ; pendant ce temps, la fiche
+    précédente reste affichée ;
+  - les avatars d'une liste de choix demandent l'empreinte des vignettes des résultats (une lecture
+    par identifiants en plus, seulement pour les widgets avatar) ;
+  - `GenericPivot` et les tuiles lisent toujours des ressources entières (hors périmètre de FRONT-1) ;
+  - suite complète du back non lancée (back non touché, consigne).

@@ -58,7 +58,6 @@ import GenericList from '../GenericList.vue';
 import type { RowAction } from '../genericListRowContext';
 import * as api from '../../services/api';
 import { $gettext } from '../../i18n';
-import { useGenericCache } from '../../composables/useGenericCache';
 
 const props = defineProps<{
   modelValue: any[];
@@ -77,37 +76,12 @@ const emit = defineEmits<{
 const rows = computed(() => props.modelValue || []);
 const rawColumns = computed(() => props.widgetParams?.columns || []);
 
-// Résolution générique des options FK d'une colonne qui déclare `resource` sans `options` statique
-// (ex: teacher_ids -> resource: "teachers") : GenericList/GenericListRow ne résolvent jamais un
-// `resource` dynamiquement elles-mêmes (voir GenericListRow.vue::getFieldDef, toujours des
-// `options` déjà résolues en amont) — pour un panneau de ressource classique, c'est App.vue qui le
-// fait via fkOptionsCache avant de construire `fields` ; un list_preview n'a pas cette étape (pas de
-// ressource propre), donc ce widget générique s'en charge lui-même. Un seul useGenericCache() par
-// ressource DISTINCTE référencée, appelé une seule fois à l'initialisation du composant (le tableau
-// de colonnes d'un wizard step est fixe pour la durée de vie de ce champ) — respecte les règles
-// d'appel des composables de Vue tout en restant piloté par la config plutôt que codé en dur.
-const resourcesToResolve: string[] = Array.from(new Set(
-  (props.widgetParams?.columns || [])
-    .filter((c: any) => c.resource && !c.options)
-    .map((c: any) => c.resource as string)
-));
-const resourceItemsByName: Record<string, ReturnType<typeof useGenericCache>['items']> = {};
-for (const resource of resourcesToResolve) {
-  resourceItemsByName[resource] = useGenericCache(resource).items;
-}
-
-// Même convention de libellé que SearchableSelect.vue/App.vue (fkOptionsCache) : display_name en
-// priorité, avec les mêmes replis — cohérent partout où une option FK est affichée dans l'appli.
-function optionsForResource(resource: string) {
-  return (resourceItemsByName[resource]?.value || []).map((item: any) => ({
-    value: item.id,
-    label: item.display_name || item.name || item.code || String(item.id),
-  }));
-}
-
-const columns = computed(() => rawColumns.value.map((c: any) => (
-  c.resource && !c.options ? { ...c, options: optionsForResource(c.resource) } : c
-)));
+// Une colonne qui déclare `resource` sans `options` est une relation comme une autre : ses choix
+// sont cherchés au serveur à l'édition (`name_search`, audit FRONT-1, widgets/registry.ts), et le
+// nom de chaque valeur — ces lignes en mémoire n'ont pas de `relation_names` — est lu par
+// identifiant, en lot pour toute la liste (services/relatedRecords.ts). Plus de ressource liée
+// chargée en entier.
+const columns = computed(() => rawColumns.value);
 // GenericList lit width/label sur `columns` mais widget/type/options/readOnlyExpr sur `fields`
 // (deux props distinctes, voir GenericList.vue::getFieldDef) — un list_preview n'a pas de schéma
 // OpenAPI dont dériver `fields` séparément (contrairement à un panneau ui.json classique), donc le
@@ -203,25 +177,32 @@ function onDelete(item: any) {
 // se faire remplir automatiquement depuis un champ FK frère de LA MÊME ligne dès que celui-ci
 // change — ex: la matière depuis la matière préférée du professeur qu'on vient de choisir.
 // `onlyIfEmpty` (recommandé) ne remplace jamais une valeur déjà choisie, manuellement ou par un
-// pré-remplissage précédent.
-function applyPrefills(previous: any, updated: any): any {
-  let result = updated;
+// pré-remplissage précédent. Le champ de l'enregistrement source est lu à la demande, sur ce seul
+// enregistrement (`?ids=…&fields=…`, audit FRONT-1 : plus de ressource liée chargée en entier) ;
+// la valeur est posée à son arrivée, si la ligne désigne toujours le même enregistrement.
+async function applyPrefills(previous: any, updated: any): Promise<void> {
   for (const col of rawColumns.value) {
     const prefill = col.prefillFromField;
     if (!prefill) continue;
     const newSource = updated[prefill.sourceField];
     if (JSON.stringify(previous?.[prefill.sourceField]) === JSON.stringify(newSource)) continue;
-    if (prefill.onlyIfEmpty && result[col.key] !== null && result[col.key] !== undefined) continue;
+    if (prefill.onlyIfEmpty && updated[col.key] !== null && updated[col.key] !== undefined) continue;
     const sourceResource = rawColumns.value.find((c: any) => c.key === prefill.sourceField)?.resource;
     const firstId = Array.isArray(newSource) ? newSource[0] : newSource;
     if (firstId == null || !sourceResource) continue;
-    const rawItem = (resourceItemsByName[sourceResource]?.value || []).find((i: any) => i.id === firstId);
-    const prefillValue = rawItem?.[prefill.sourceItemField];
-    if (prefillValue !== null && prefillValue !== undefined) {
-      result = { ...result, [col.key]: prefillValue };
+    let prefillValue: any;
+    try {
+      const res = await api.fetchGenericList(sourceResource, 0, 1, undefined, { ids: String(firstId), fields: prefill.sourceItemField });
+      prefillValue = res.items?.[0]?.[prefill.sourceItemField];
+    } catch {
+      continue;
     }
+    if (prefillValue === null || prefillValue === undefined) continue;
+    const current = rows.value.find((r) => r.id === updated.id);
+    if (!current || JSON.stringify(current[prefill.sourceField]) !== JSON.stringify(newSource)) continue;
+    if (prefill.onlyIfEmpty && current[col.key] !== null && current[col.key] !== undefined) continue;
+    emit('update:modelValue', applyCrossRowRules({ ...current, [col.key]: prefillValue }, rows.value));
   }
-  return result;
 }
 
 // Correction croisée entre lignes (voir course.py::widgetParams.crossRowExclusiveColumn, ex.
@@ -271,7 +252,7 @@ function applyCrossRowRules(enriched: any, allRows: any[]): any[] {
 function onUpdateItem(updated: any) {
   if (props.disabled) return;
   const previous = rows.value.find((r) => r.id === updated.id);
-  const enriched = applyPrefills(previous, updated);
-  emit('update:modelValue', applyCrossRowRules(enriched, rows.value));
+  emit('update:modelValue', applyCrossRowRules(updated, rows.value));
+  void applyPrefills(previous, updated);
 }
 </script>

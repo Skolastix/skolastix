@@ -25,6 +25,7 @@ vi.mock('../services/api', () => ({
 }));
 
 import GenericPivot from './GenericPivot.vue';
+import { RESOURCE_SCHEMA_KEY, createResourceSchema } from '../services/resourceSchema';
 
 const spec = {
   components: {
@@ -50,7 +51,7 @@ function monter(selectionLabel?: string) {
     props: { resourceKey: 'widgets', pivotConfig },
     global: {
       plugins: [[VueQueryPlugin, { queryClient: new QueryClient() }]],
-      provide: { openApiSpec: ref(spec) },
+      provide: { [RESOURCE_SCHEMA_KEY as symbol]: createResourceSchema(ref(spec) as never) },
       stubs: { BaseIcon: true, GenericListModal: true },
     },
   });

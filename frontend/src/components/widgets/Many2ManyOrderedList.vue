@@ -99,11 +99,13 @@
 
 <script setup lang="ts">
 import BaseIcon from '../BaseIcon.vue';
-import { ref, computed, watch, inject } from 'vue';
+import { ref, computed, watch, watchEffect } from 'vue';
 import { useRowReorder } from '../../composables/useRowReorder';
 import { relationColumns, handleColumn } from '../../utils/relationColumns';
-import { contextDefaults, evalFlag, evaluateCondition, filterOptionsByDomain, resolveDomain, rowDecorationClasses } from '../../utils/fieldExpressions';
-import { fetchAllGenericItems } from '../../services/api';
+import { contextDefaults, evalFlag, evaluateCondition, filterOptionsByDomain, resolveDomain, rowDecorationClasses, domainFieldNames } from '../../utils/fieldExpressions';
+import { relatedRecord, requestRelatedRecords } from '../../services/relatedRecords';
+import type { DomainNode } from '../../utils/domain';
+import { relationTarget, useResourceSchema } from '../../services/resourceSchema';
 import { loadScreens, screenById, screenUrl } from '../../services/screens';
 import { getAppHost } from '../../modules/registry';
 import SearchableSelect from '../SearchableSelect.vue';
@@ -111,8 +113,7 @@ import { useNotificationStore } from '../../stores/notifications';
 import { $gettext } from '../../i18n';
 import { relationNameOf } from '../../utils/relationNames';
 
-const fkOptionsCache = inject<any>('fkOptionsCache', ref({}));
-const openApiSpec = inject<any>('openApiSpec', ref(null));
+const resourceSchema = useResourceSchema();
 const notificationStore = useNotificationStore();
 
 const props = defineProps<{
@@ -173,29 +174,31 @@ const columns = computed(() => {
   return declared.length ? declared : [{ key: 'label', label: $gettext('Élément') }];
 });
 
-// fkOptionsCache (injecté) n'est peuplé qu'à partir du schéma du formulaire ACTIF, jamais de celui
-// de la ressource cible du widget — donc les colonnes qui résolvent une autre ressource (ex:
-// division_ids -> divisions) chargent leurs propres options.
-const columnOptionsCache = ref<Record<string, any[]>>({});
-
-async function loadColumnResourceOptions() {
-  const resourceNames = new Set<string>(
-    (props.widgetParams?.columns || [])
-      .map((c: any) => c.resource)
-      .filter((r: string | undefined) => !!r)
-  );
-  await Promise.all(Array.from(resourceNames).map(async (resourceName) => {
-    const res = await fetchAllGenericItems(resourceName);
-    columnOptionsCache.value = { ...columnOptionsCache.value, [resourceName]: res.items };
-  }));
-}
-
-watch(() => props.widgetParams?.columns, loadColumnResourceOptions, { immediate: true });
+// Lignes : les enregistrements liés, lus par identifiant (services/relatedRecords.ts, audit FRONT-1)
+// avec les seules colonnes déclarées et les champs de leurs décorations — en lot, une requête pour
+// toute la liste, plus aucune ressource chargée en entier. Le nom d'une valeur d'une colonne de
+// relation est celui que la ligne lue porte (`relation_names`).
+const targetResource = computed<string | undefined>(() => props.field?.resource);
+const rowFields = computed<string[]>(() => {
+  const published = resourceSchema.listProperties(targetResource.value);
+  const wanted = new Set<string>();
+  for (const column of relationColumns(props.widgetParams)) if (column.key !== 'label') wanted.add(column.key);
+  for (const condition of Object.values<any>(props.widgetParams?.decorations || {})) {
+    for (const key of domainFieldNames(condition)) wanted.add(key);
+  }
+  return [...wanted].filter((key) => key in published);
+});
+watchEffect(() => {
+  // Le nom de chaque ligne : celui de la fiche (`relation_names`) quand elle le donne.
+  const needsName = localModel.value.some((id) => !relationNameOf(props.parentRecord, props.field?.key, id));
+  if (!rowFields.value.length && !needsName) return;
+  requestRelatedRecords(targetResource.value, localModel.value, rowFields.value);
+});
 
 function getRowData(id: any): any {
   const options = props.field?.options || [];
   const opt = options.find((o: any) => o.value === id);
-  return opt?.rawData || {};
+  return opt?.rawData || relatedRecord(targetResource.value, id) || {};
 }
 
 // Options de sous-liste d'Odoo (utils/fieldExpressions.ts) : `domain` limite les choix proposés à
@@ -207,6 +210,8 @@ const domain = computed(() => resolveDomain(props.widgetParams?.domain ?? props.
 const canAdd = computed(() => !props.disabled && evalFlag(props.widgetParams?.create, scope.value, true));
 const canRemove = computed(() => !props.disabled && evalFlag(props.widgetParams?.delete, scope.value, true));
 
+// Options fournies par l'appelant (rare) : filtrées sur place ; sinon les choix sont cherchés au
+// serveur (`name_search`), sans les valeurs déjà présentes.
 const availableOptions = computed(() => {
   const options: any[] = filterOptionsByDomain<any>(props.field?.options || [], domain.value);
   return options.filter((o: any) => !localModel.value.includes(o.value));
@@ -218,8 +223,9 @@ function getCellValue(id: any, col: any): string {
   if (col.key === 'label') {
     const options = props.field?.options || [];
     const opt = options.find((o: any) => o.value === id);
-    // Hors des options : le nom lu dans la fiche (`relation_names`, utils/relationNames.ts).
-    return opt?.label || relationNameOf(props.parentRecord, props.field?.key, id) || String(id);
+    // Hors des options : le nom lu dans la fiche (`relation_names`, utils/relationNames.ts), sinon
+    // celui de l'enregistrement lu par identifiant (valeur ajoutée pendant la saisie).
+    return opt?.label || relationNameOf(props.parentRecord, props.field?.key, id) || raw.display_name || String(id);
   }
 
   const val = raw[col.key];
@@ -227,46 +233,16 @@ function getCellValue(id: any, col: any): string {
   // contrainte sans classe désignée s'applique à toutes les classes : « Toutes »).
   if (val === undefined || val === null || (Array.isArray(val) && val.length === 0)) return col.emptyText || '';
 
-  let resourceName = col.resource;
   // Définition de la colonne dans le schéma publié du modèle cible (relation, liste de choix…).
-  let propConfig: any = null;
+  // Champ calculé (en lecture seule) : publié par le seul schéma de lecture.
+  const propConfig = resourceSchema.property(targetResource.value, col.key)
+    ?? resourceSchema.property(targetResource.value, col.key, 'ReadPayload');
+  const resourceName = col.resource || relationTarget(propConfig);
 
-  if (props.field?.resource && openApiSpec.value?.components?.schemas) {
-    const targetSchemaName = `${props.field.resource}_CreatePayload`;
-    const targetSchema = openApiSpec.value.components.schemas[targetSchemaName];
-    propConfig = targetSchema?.properties?.[col.key] ?? null;
-  }
-
-  if (!resourceName && propConfig) {
-    resourceName = propConfig.resource;
-    if (!resourceName && propConfig.anyOf) {
-      const opt = propConfig.anyOf.find((o: any) => o.resource);
-      if (opt) resourceName = opt.resource;
-    }
-  }
-
+  // Relation : le nom porté par la ligne lue (`relation_names`).
   if (resourceName) {
-    const localItems = columnOptionsCache.value[resourceName];
-    if (localItems) {
-      const resolveLabel = (vId: any) => {
-        const found = localItems.find((item: any) => item.id === vId);
-        return found ? (found.display_name || found.name || String(vId)) : String(vId);
-      };
-      return Array.isArray(val) ? val.map(resolveLabel).join(', ') : resolveLabel(val);
-    }
-
-    const cache = fkOptionsCache.value[resourceName];
-    if (cache && cache.items) {
-      if (Array.isArray(val)) {
-        return val.map((vId: any) => {
-          const found = cache.items.find((item: any) => item.value === vId);
-          return found ? found.label : String(vId);
-        }).join(', ');
-      } else {
-        const found = cache.items.find((item: any) => item.value === val);
-        return found ? found.label : String(val);
-      }
-    }
+    const resolveLabel = (vId: any) => relationNameOf(raw, col.key, vId) ?? String(vId);
+    return Array.isArray(val) ? val.map(resolveLabel).join(', ') : resolveLabel(val);
   }
 
   // Champ à liste de choix (`options` du schéma, ex. le type d'une contrainte) : son libellé, pas
@@ -329,13 +305,19 @@ function undoRemove(id: any, index: number) {
 
 // Ressource proposée à l'ajout : la relation elle-même, avec les options du widget (création,
 // masquage…).
-const addRelation = computed(() => ({
-  resource: props.field?.resource,
-  params: props.widgetParams,
-  label: props.field?.label,
-  defaults: contextDefaults(props.widgetParams?.context ?? props.field?.context, scope.value),
-  ...(domain.value ? { allowedIds: filterOptionsByDomain(props.field?.options || [], domain.value).map((o: any) => o.value) } : {}),
-}));
+const addRelation = computed(() => {
+  const provided = (props.field?.options || []).length > 0;
+  const present = localModel.value.filter((id) => id !== null && id !== undefined);
+  return {
+    resource: props.field?.resource,
+    params: props.widgetParams,
+    label: props.field?.label,
+    defaults: contextDefaults(props.widgetParams?.context ?? props.field?.context, scope.value),
+    ...(provided
+      ? (domain.value ? { allowedIds: filterOptionsByDomain(props.field?.options || [], domain.value).map((o: any) => o.value) } : {})
+      : { remote: true, domain: [...(domain.value || []), ...(present.length ? [['id', 'not in', present]] : [])] as DomainNode }),
+  };
+});
 
 function addItems(values: any[]) {
   addKey.value++;

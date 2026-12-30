@@ -95,7 +95,10 @@
 
     <Teleport to="body">
       <div v-if="isOpen && !disabled" :id="listboxId" role="listbox" :aria-labelledby="labelId" class="options-dropdown glass-morphism" :class="{ 'is-inline-dropdown': inline }" :style="dropdownStyle" @scroll="onScroll" ref="dropdownRef">
-        <div v-if="filteredOptions.length === 0 && actionEntries.length === 0" class="no-options">
+        <div v-if="filteredOptions.length === 0 && remoteLoading" class="no-options" aria-live="polite">
+          {{ $gettext('Recherche…') }}
+        </div>
+        <div v-else-if="filteredOptions.length === 0 && actionEntries.length === 0" class="no-options">
           {{ $gettext('Aucun résultat trouvé') }}
         </div>
         <div
@@ -148,6 +151,7 @@
       :selectMode="searchMoreMultiple ? 'multiple' : 'single'"
       :initialSearch="searchMoreQuery"
       :ids="relation.allowedIds"
+      :domain="relation.domain || undefined"
       :listConfig="searchMoreListConfig"
       :allowCreate="relationApi.canCreate.value"
       @select="onSearchMoreSelect"
@@ -162,7 +166,11 @@ import BaseIcon from './BaseIcon.vue';
 import { ref, computed, watch, onMounted, onUnmounted, useId } from 'vue';
 import { fetchGenericList } from '../services/api';
 import { useFloatingDropdown } from '../composables/useFloatingDropdown';
-import { MAX_RESULTS, filterRelationOptions, useRelationAutocomplete, type RelationConfig } from '../composables/useRelationAutocomplete';
+import {
+  MAX_RESULTS, filterRelationOptions, useRelationAutocomplete, useRelationValues, useRemoteRelationOptions, type RelationConfig,
+} from '../composables/useRelationAutocomplete';
+import { relatedRecord } from '../services/relatedRecords';
+import { thumbnailVersionKey } from '../utils/avatarUrl';
 import GenericListModal from './GenericListModal.vue';
 import RecordAvatar from './RecordAvatar.vue';
 import { recordAvatarUrl } from '../utils/avatarUrl';
@@ -304,16 +312,40 @@ onMounted(() => {
   if (props.dynamicSource) refreshDynamicOptions();
 });
 
-const activeOptions = computed(() => props.dynamicSource ? dynamicOptions.value : props.options);
-
 // Trouver l'option courante
 const relationApi = useRelationAutocomplete(() => props.relation);
 
+// Choix cherchés au serveur (`name_search`, audit FRONT-1) pour une relation sans liste fournie :
+// à l'ouverture, puis à la frappe. Jamais pour une source filtrée (dynamicSource), qui a sa propre
+// requête, ni en lecture seule.
+const isRemote = computed(() => !!props.relation?.remote && !props.dynamicSource);
+const remote = useRemoteRelationOptions({
+  relation: () => props.relation,
+  enabled: () => isRemote.value && !props.disabled,
+  isOpen: () => isOpen.value,
+  query: () => effectiveQuery.value,
+  extraFields: () => (props.avatarField ? relationApi.publishedFields([thumbnailVersionKey(props.avatarField)]) : []),
+});
+const remoteLoading = computed(() => isRemote.value && remote.loading.value);
+
+const activeOptions = computed<Option[]>(() => {
+  if (isRemote.value) return remote.options.value;
+  return props.dynamicSource ? dynamicOptions.value : props.options;
+});
+
 const hasValue = computed(() => props.modelValue !== null && props.modelValue !== undefined && props.modelValue !== '');
+
+// Nom de la valeur quand la ligne ne le donne pas, et empreinte de sa vignette (avatar).
+useRelationValues(
+  relationApi,
+  () => (isRemote.value && hasValue.value ? [props.modelValue] : []),
+  () => (props.avatarField ? [thumbnailVersionKey(props.avatarField)] : []),
+);
 
 // Valeur enregistrée absente des options (§ 3.1, point 8) : jamais masquée, son libellé est le
 // nom lu dans la ligne (`relation.labels`, utils/relationNames.ts), « Élément n° 12 » à défaut.
-const isOutOfList = computed(() => hasValue.value && !!props.relation
+// Sans objet pour des choix cherchés au serveur : ils ne sont qu'une page de résultats.
+const isOutOfList = computed(() => hasValue.value && !!props.relation && !isRemote.value
   && !activeOptions.value.some(opt => opt.value === props.modelValue));
 
 const selectedOption = computed(() => {
@@ -323,8 +355,10 @@ const selectedOption = computed(() => {
   return { value: props.modelValue, label: relationApi.labelOf(props.modelValue) ?? fallbackRelationLabel(props.modelValue) };
 });
 
-// Enregistrement de la valeur choisie, tel que la liste de choix l'a lu (empreinte de sa vignette).
-const selectedRecord = computed(() => (activeOptions.value.find(opt => opt.value === props.modelValue) as any)?.rawData);
+// Enregistrement de la valeur choisie, tel que la liste de choix ou la lecture par identifiant
+// l'a lu (empreinte de sa vignette).
+const selectedRecord = computed(() => (activeOptions.value.find(opt => opt.value === props.modelValue) as any)?.rawData
+  ?? (isRemote.value ? relatedRecord(props.relation?.resource, props.modelValue) : undefined));
 
 // Avatar (many2one_avatar) : la vignette servie à part, d'après l'empreinte que porte la ligne —
 // jamais la photo, qu'une liste ne renvoie pas (utils/avatarUrl.ts, architecture.md § 15.AR).
@@ -353,10 +387,11 @@ watch(
 // profond parcourait tous les champs de tous les enregistrements, dans chaque cellule (281 ms par
 // cellule mesurés avec 827 cours). Le tableau d'options est remplacé à chaque rechargement, et le
 // libellé choisi est suivi à part : cela suffit.
+// Choix cherchés au serveur : ils changent pendant la frappe, qu'il ne faut pas effacer.
 watch(
   [activeOptions, () => selectedOption.value?.label],
   () => {
-    if (selectedOption.value) {
+    if (selectedOption.value && !(isRemote.value && isOpen.value)) {
       searchQuery.value = selectedOption.value.label;
     }
   },
@@ -369,20 +404,22 @@ const effectiveQuery = computed(() => (
 
 // Filtrage des options : casse et accents ignorés ; 8 résultats pour une relation, le reste
 // étant accessible par « Rechercher plus… ».
+// Choix cherchés au serveur : déjà filtrés par la saisie, mot à mot (aucun second filtre ici).
 const filtered = computed(() => filterRelationOptions(
   activeOptions.value,
-  isOpen.value ? effectiveQuery.value : '',
+  isOpen.value && !isRemote.value ? effectiveQuery.value : '',
   new Set(),
   props.relation ? MAX_RESULTS : Infinity,
 ));
 const filteredOptions = computed(() => filtered.value.items);
+const hasMoreOptions = computed(() => (isRemote.value ? remote.hasMore.value : filtered.value.total > filteredOptions.value.length));
 
 type ActionKind = 'search-more' | 'quick-create' | 'create-edit';
 const actionEntries = computed<{ kind: ActionKind; label: string }[]>(() => {
   if (!props.relation) return [];
   const query = effectiveQuery.value.trim();
   const entries: { kind: ActionKind; label: string }[] = [];
-  if (filtered.value.total > filteredOptions.value.length || query || activeOptions.value.length > 0) {
+  if (hasMoreOptions.value || query || activeOptions.value.length > 0) {
     entries.push({ kind: 'search-more', label: $gettext('Rechercher plus…') });
   }
   if (relationApi.canQuickCreate(query)) entries.push({ kind: 'quick-create', label: $gettext('Créer « %{name} »', { name: query }) });

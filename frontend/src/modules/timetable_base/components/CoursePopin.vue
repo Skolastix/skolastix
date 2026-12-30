@@ -198,7 +198,8 @@
 // + surlignage des ressources insuffisamment ventilées) n'est actif qu'à 1 seul cours sélectionné
 // — au-delà, l'ambiguïté d'une édition en masse (quel cours modifier ? quel enfant surligner ?)
 // n'a pas de réponse évidente, donc on garde l'affichage consolidé existant.
-import { ref, reactive, computed, onMounted, onUnmounted, inject, watch, nextTick } from 'vue';
+import { ref, reactive, computed, onMounted, onUnmounted, watch, nextTick } from 'vue';
+import { useResourceSchema } from '../../../services/resourceSchema';
 import { computePosition, autoUpdate, flip, offset, shift, arrow } from '@floating-ui/dom';
 import BaseIcon from '../../../components/BaseIcon.vue';
 import ConsolidatedChip from './ConsolidatedChip.vue';
@@ -310,12 +311,12 @@ const canSwapWeeks = computed(() => {
 // Droits sur les cours (GET /api/ui/access, mis en cache pour la page) : les boutons du pied
 // n'apparaissent qu'avec le droit correspondant.
 const access = ref<ResourceAccess>(FULL_ACCESS);
+const resourceSchema = useResourceSchema();
 fetchResourceAccess('courses').then((result) => { access.value = result; });
 const courseIds = computed(() => props.courses.map(c => c.id));
 // Duplicable : le schéma ne publie pas `copyable: false` (architecture.md § 15.AM) et l'utilisateur
 // peut créer des cours.
-const canDuplicate = computed(() => access.value.create
-  && openApiSpec.value?.components?.schemas?.courses_CreatePayload?.copyable !== false);
+const canDuplicate = computed(() => access.value.create && resourceSchema.isCopyable('courses'));
 const hasFooterActions = computed(() => isSingle.value || canDuplicate.value || access.value.unlink
   || (props.canPlace && access.value.write));
 
@@ -343,15 +344,11 @@ const totalDurationHours = computed(() => {
   return formatDuration(sumMinutes, { showZeroMinutes: true });
 });
 
-// LIBELLÉ DE SEMAINE (EN-TÊTE) — résolu via le schéma OpenAPI déjà injecté par App.vue (même
-// mécanisme que GenericListModal.vue), à partir des options attachées à week_type dans son info
-// dict (backend/app/models/course.py) plutôt qu'un mapping dupliqué en dur ici.
-const openApiSpec = inject<any>('openApiSpec', ref(null));
-
-const weekTypeOptions = computed(() => {
-  const schema = openApiSpec.value?.components?.schemas?.['courses_CreatePayload'];
-  return schema?.properties?.week_type?.options || [];
-});
+// LIBELLÉ DE SEMAINE (EN-TÊTE) — résolu via le service de schéma (services/resourceSchema.ts), à
+// partir des options attachées à week_type dans son info dict (backend/app/models/course.py)
+// plutôt qu'un mapping dupliqué en dur ici.
+// Valeurs de `week_type` : des chaînes (`W`, `A`, `B`, `Q`).
+const weekTypeOptions = computed(() => (resourceSchema.property('courses', 'week_type')?.options || []) as Array<{ value: string; label: string }>);
 
 function weekTypeLabelFor(weekType: string): string {
   const opt = weekTypeOptions.value.find((o: any) => o.value === weekType);

@@ -2,9 +2,16 @@
  * Widget « many2many_checkboxes » (Many2ManyCheckboxes.vue) : une case par choix, limitée par le
  * `domain` du champ ; une valeur cochée hors domaine reste affichée pour pouvoir la retirer.
  */
-import { describe, it, expect } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { describe, it, expect, vi } from 'vitest';
+import { mount, flushPromises } from '@vue/test-utils';
 import Many2ManyCheckboxes from './Many2ManyCheckboxes.vue';
+
+const nameSearch = vi.fn<(resource: string, options: unknown) => Promise<[number, string][]>>(async () => [[1, 'S1'], [2, 'S2']]);
+vi.mock('../../services/relatedRecords', () => ({
+  nameSearch: (resource: string, options: unknown) => nameSearch(resource, options),
+  requestRelatedRecords: vi.fn(),
+  relatedRecord: () => undefined,
+}));
 
 const periods = [
   { value: 1, label: 'S1', rawData: { id: 1, period_type_id: 2 } },
@@ -38,5 +45,24 @@ describe('Many2ManyCheckboxes', () => {
   it('respecte la lecture seule', () => {
     const w = mount(Many2ManyCheckboxes, { props: { modelValue: [], field: { options: periods }, disabled: true } });
     expect(w.findAll('input').every(i => (i.element as HTMLInputElement).disabled)).toBe(true);
+  });
+});
+
+describe('Many2ManyCheckboxes — choix cherchés au serveur (audit FRONT-1)', () => {
+  it('sans options fournies : name_search avec le domaine résolu, relu quand il change ; valeur hors choix gardée', async () => {
+    const w = mount(Many2ManyCheckboxes, {
+      props: {
+        modelValue: [2, 9],
+        field: { key: 'period_ids', resource: 'periods' },
+        widgetParams: { domain },
+        parentRecord: { period_type_id: 2, relation_names: { period_ids: [[9, 'Ancienne période']] } },
+      },
+    });
+    await flushPromises();
+    expect(nameSearch).toHaveBeenLastCalledWith('periods', { domain: [['period_type_id', '=', 2]], limit: 200 });
+    expect(w.findAll('label').map(l => l.text())).toEqual(['S1', 'S2', 'Ancienne période']);
+    await w.setProps({ parentRecord: { period_type_id: 1 } });
+    await flushPromises();
+    expect(nameSearch).toHaveBeenLastCalledWith('periods', { domain: [['period_type_id', '=', 1]], limit: 200 });
   });
 });

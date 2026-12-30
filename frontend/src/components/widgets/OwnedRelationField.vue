@@ -116,7 +116,10 @@ import BaseIcon from '../BaseIcon.vue';
 // avec la prop `embedded` (`one2many`, défaut dans une fiche), liste éditable directement dans la
 // fiche (mode formulaire seulement, voir isEmbeddedList). `widgetParams.columns` décrit les
 // colonnes de l'une comme de l'autre (utils/relationColumns.ts).
-import { ref, computed, watch, inject, onMounted, onUnmounted } from 'vue';
+import { ref, computed, watch, watchEffect, onMounted, onUnmounted } from 'vue';
+import { relatedRecord, requestRelatedRecords } from '../../services/relatedRecords';
+import { relationNameOf } from '../../utils/relationNames';
+import { interfaceTypeOf, useResourceSchema } from '../../services/resourceSchema';
 import GenericListModal from '../GenericListModal.vue';
 import ListPreviewField from './ListPreviewField.vue';
 import * as api from '../../services/api';
@@ -318,42 +321,24 @@ const {
 // formulaire parent.
 const isEmbeddedList = computed(() => !props.liveSync && props.embedded === true);
 
-const openApiSpec = inject<any>('openApiSpec', ref(null));
-const fkOptionsCache = inject<any>('fkOptionsCache', ref({}));
+const resourceSchema = useResourceSchema();
 
-// Champs de la ressource enfant, tirés du schéma OpenAPI (`<ressource>_CreatePayload`) : même
-// dérivation que GenericListModal.vue::fields, pour que la liste intégrée montre les mêmes
-// colonnes, avec les mêmes éditeurs, que la popin. La FK parent (parentField) n'est jamais une
-// colonne : elle est posée par le serveur (voir sanitizeRow). Les options d'une clé étrangère
-// viennent du cache déjà chargé (fkOptionsCache) ; absent, la colonne garde seulement `resource`
-// et ListPreviewField charge elle-même les libellés.
+// Champs de la ressource enfant, tirés du schéma publié (`<ressource>_CreatePayload`, service de
+// schéma, audit GEN-2) : même dérivation que GenericListModal.vue::fields, pour que la liste
+// intégrée montre les mêmes colonnes, avec les mêmes éditeurs, que la popin. La FK parent
+// (parentField) n'est jamais une colonne : elle est posée par le serveur (voir sanitizeRow). Une
+// clé étrangère n'a pas d'options : ses choix sont cherchés au serveur à l'édition (`name_search`,
+// audit FRONT-1), son nom vient de la ligne (`relation_names`) ou d'une lecture par identifiant.
 const childFields = computed<any[]>(() => {
   const resource = props.field?.resource;
-  const schema = openApiSpec.value?.components?.schemas?.[`${resource}_CreatePayload`];
+  const schema = resourceSchema.schema(resource);
   if (!resource || !schema?.properties) return [];
   const requiredFields: string[] = schema.required || [];
   const result: any[] = [];
-  for (const [key, prop] of Object.entries<any>(schema.properties)) {
+  for (const [key, prop] of Object.entries(schema.properties)) {
     if (key === 'id' || key === 'display_name' || key === props.field?.parentField || prop.hidden === true) continue;
-    let baseType = prop.type;
-    let resourceName = prop.resource;
-    if (!baseType && prop.anyOf) {
-      const validOption = prop.anyOf.find((o: any) => o.type && o.type !== 'null');
-      if (validOption) baseType = validOption.type;
-      const opt = prop.anyOf.find((o: any) => o.resource);
-      if (opt) resourceName = opt.resource;
-    }
-    let fieldType = prop.ui_type || baseType || 'text';
-    if (fieldType === 'string') fieldType = 'text';
-    else if (fieldType === 'integer' || fieldType === 'number') fieldType = 'number';
-    let options = prop.options || undefined;
-    if (resourceName) {
-      fieldType = (fieldType === 'array' || fieldType === 'multiselect') ? 'multiselect' : 'select';
-      const cached = fkOptionsCache.value?.[resourceName]?.items;
-      options = Array.isArray(cached) && cached.length > 0 ? cached : undefined;
-    } else if (options) {
-      fieldType = 'select';
-    }
+    const { type: fieldType, resource: resourceName } = interfaceTypeOf(prop);
+    const options = resourceName ? undefined : (prop.options || undefined);
     result.push({
       key,
       label: prop.title || key,
@@ -502,19 +487,36 @@ function dragValueOf(obj: any): any {
   return obj[props.dragField] ?? null;
 }
 
+// Nom d'une étiquette : l'option fournie par l'appelant, sinon le nom porté par la fiche
+// (`relation_names`), sinon celui de l'enregistrement lu par identifiant — en lot pour toute une page
+// de liste (services/relatedRecords.ts ; plus de ressource enfant chargée en entier, audit FRONT-1).
+function tagLabel(id: unknown, opt: { label?: string } | undefined): string {
+  return opt?.label ?? relationNameOf(props.parentRecord, props.field?.key, id)
+    ?? relatedRecord(props.field?.resource, id)?.display_name ?? String(id);
+}
+const tagIds = computed<number[]>(() => (props.liveSync
+  ? (Array.isArray(props.modelValue) ? props.modelValue : [])
+  : draftRows.value.map((row: { id?: unknown }) => row.id)).filter((id): id is number => typeof id === 'number'));
+watchEffect(() => {
+  const options = props.field?.options || [];
+  const unnamed = tagIds.value.filter((id) => !options.some((o: { value: unknown }) => String(o.value) === String(id))
+    && !relationNameOf(props.parentRecord, props.field?.key, id));
+  if (unnamed.length) requestRelatedRecords(props.field?.resource, unnamed);
+});
+
 const tags = computed(() => {
   const options = props.field?.options || [];
   if (props.liveSync) {
     const ids = Array.isArray(props.modelValue) ? props.modelValue : [];
     return ids.map((id: any) => {
       const opt = options.find((o: any) => String(o.value) === String(id));
-      return { key: id, label: opt ? opt.label : String(id), highlighted: isHighlighted(opt), dragValue: dragValueOf(opt) };
+      return { key: id, label: tagLabel(id, opt), highlighted: isHighlighted(opt), dragValue: dragValueOf(opt) };
     });
   }
   return draftRows.value.map((row: any, idx: number) => {
     if (typeof row.id === 'number') {
       const opt = options.find((o: any) => String(o.value) === String(row.id));
-      return { key: row.id, label: opt ? opt.label : String(row.id), highlighted: isHighlighted(row), dragValue: dragValueOf(row) };
+      return { key: row.id, label: tagLabel(row.id, opt), highlighted: isHighlighted(row), dragValue: dragValueOf(row) };
     }
     return { key: `new_${idx}`, label: $gettext('Nouveau'), highlighted: false, dragValue: null };
   });

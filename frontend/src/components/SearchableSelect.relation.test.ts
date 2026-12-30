@@ -7,6 +7,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { ref } from 'vue';
 import SearchableSelect from './SearchableSelect.vue';
+import { RESOURCE_SCHEMA_KEY, createResourceSchema } from '../services/resourceSchema';
 
 const openRecordForm = vi.fn(async () => null);
 const navigate = vi.fn();
@@ -33,7 +34,7 @@ let w: VueWrapper | null = null;
 function monter(props: Record<string, any> = {}) {
   w = mount(SearchableSelect, {
     props: { modelValue: 1, options: OPTIONS, relation: { resource: 'groups' }, ariaLabel: 'Groupe', ...props },
-    global: { provide: { openApiSpec: SPEC }, stubs: { GenericListModal: true } },
+    global: { provide: { [RESOURCE_SCHEMA_KEY as symbol]: createResourceSchema(SPEC as never) }, stubs: { GenericListModal: true } },
     attachTo: document.body,
   });
   return w;

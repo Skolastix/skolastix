@@ -68,7 +68,7 @@ import * as api from '../services/api';
 import { $gettext } from '../i18n';
 import {
   domainTreeToPrefix, prefixToDomainTree, isFieldFilterableInDomain, asFilterField, appendConditionWithAnd, operatorsForFieldType,
-  isDomainGroupNode, type DomainGroupNode, type DomainNode, type DomainConditionNode,
+  type DomainGroupNode, type DomainNode, type DomainConditionNode,
 } from '../utils/domain';
 import type { ResolveResourceFields } from '../utils/domainContext';
 
@@ -92,8 +92,6 @@ const props = defineProps<{
   appendField?: string | null;
   // Champs d'une autre ressource, pour le sous-filtre d'un « correspond à » (App.vue).
   resolveFields?: ResolveResourceFields | null;
-  // Charge les options des relations d'une ressource (listes déroulantes du sous-filtre).
-  ensureResourceOptions?: ((resource: string) => void) | null;
 }>();
 
 // Champ de valeur de la dernière condition de la racine : celle que appendConditionWithAnd ajoute.
@@ -106,7 +104,8 @@ function conditionForField(field: FilterableField): DomainConditionNode {
   const operator = field.type === 'text' || field.type === 'multiselect' ? 'ilike' : operatorsForFieldType(field.type)[0];
   let value: any = '';
   if (field.type === 'boolean') value = true;
-  else if (field.type === 'select') value = field.options?.[0]?.value ?? '';
+  // Liste de choix fixe : la première valeur ; une relation reste vide, choisie par la recherche.
+  else if (field.type === 'select') value = field.resource ? null : (field.options?.[0]?.value ?? '');
   else if (field.type === 'number' || field.type === 'duration') value = null;
   return { field: field.key, operator, value };
 }
@@ -145,33 +144,6 @@ watch(() => props.modelValue, (open) => {
   isShared.value = false;
   isAutoApply.value = false;
   errorMessage.value = '';
-});
-
-// Sous-filtres « correspond à » présents : leurs listes déroulantes ont besoin des options des
-// relations de la ressource liée (chargées une seule fois par App.vue).
-function anyResources(node: DomainGroupNode, fields: FilterableField[], found: Set<string>) {
-  for (const child of node.children) {
-    if (isDomainGroupNode(child)) {
-      anyResources(child, fields, found);
-    } else if (child.operator === 'any') {
-      const resource = fields.find(f => f.key === child.field)?.resource;
-      if (resource) {
-        found.add(resource);
-        if (isDomainGroupNode(child.value)) anyResources(child.value, (props.resolveFields?.(resource) || []) as FilterableField[], found);
-      }
-    }
-  }
-}
-// À l'ouverture : les listes déroulantes des relations de la ressource elle-même, dont celles que la
-// liste n'a pas chargées (« Créé par » : les utilisateurs).
-watch(() => props.modelValue, (open) => {
-  if (open && props.resource) props.ensureResourceOptions?.(props.resource);
-}, { immediate: true });
-watch(tree, (value) => {
-  if (!props.ensureResourceOptions) return;
-  const found = new Set<string>();
-  anyResources(value, filterableFields.value, found);
-  found.forEach(resource => props.ensureResourceOptions?.(resource));
 });
 
 async function apply() {

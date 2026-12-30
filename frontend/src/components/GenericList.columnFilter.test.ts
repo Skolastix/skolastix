@@ -27,7 +27,7 @@ const TAG_FIELDS = [
   { key: 'color', label: 'Couleur', type: 'text' },
 ];
 
-async function monter(provide: Record<string, any> = {}) {
+async function monter(provide: Record<string, unknown> = {}, withOptions = true) {
   setActivePinia(createPinia());
   const wrapper = mount(GenericList, {
     props: {
@@ -39,14 +39,14 @@ async function monter(provide: Record<string, any> = {}) {
       fields: [
         { key: 'name', label: 'Nom', type: 'text' },
         { key: 'code', label: 'Code', type: 'text' },
-        { key: 'tag_ids', label: 'Étiquettes', type: 'multiselect', resource: 'tags', options: TAGS },
+        { key: 'tag_ids', label: 'Étiquettes', type: 'multiselect', resource: 'tags', ...(withOptions ? { options: TAGS } : {}) },
         // Sous-liste (one2many possédée) : jamais filtrable — capacité publiée par le modèle
         // (generic.py::_publish_capabilities).
         { key: 'room_ids', label: 'Salles', type: 'multiselect', resource: 'rooms', parentField: 'site_id', filterable: false },
       ] as any,
       items: [
-        { id: 1, name: 'Principal', code: 'CLG', tag_ids: [7], room_ids: [] },
-        { id: 2, name: 'Annexe', code: 'ANX', tag_ids: [8], room_ids: [] },
+        { id: 1, name: 'Principal', code: 'CLG', tag_ids: [7], room_ids: [], relation_names: { tag_ids: [[7, 'Rénové']] } },
+        { id: 2, name: 'Annexe', code: 'ANX', tag_ids: [8], room_ids: [], relation_names: { tag_ids: [[8, 'Accessible']] } },
         { id: 3, name: 'Annexe sud', code: 'SUD', tag_ids: [], room_ids: [] },
       ],
       listConfig: {},
@@ -122,9 +122,20 @@ describe('entonnoir de l\'en-tête de colonne', () => {
     wrapper.unmount();
   });
 
-  it('liste multiple : « correspond à » ouvre un sous-filtre sur la ressource liée', async () => {
-    const ensure = vi.fn();
-    const wrapper = await monter({ resolveResourceFields: (r: string) => (r === 'tags' ? TAG_FIELDS : []), ensureResourceOptions: ensure });
+  it('liste multiple : « contient le texte » lit le nom porté par la ligne, sans options chargées', async () => {
+    const wrapper = await monter({}, false);
+    await wrapper.findAll('.th-filter-btn')[2].trigger('click');
+    await flushPromises();
+    const input = document.activeElement as HTMLInputElement;
+    input.value = 'access';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await flushPromises();
+    expect(lignesAffichees(wrapper)).toEqual(['Supprimer « Annexe »']);
+    wrapper.unmount();
+  });
+
+  async function appliquerCorrespondA(provide: Record<string, unknown>, withOptions: boolean) {
+    const wrapper = await monter({ resolveResourceFields: (r: string) => (r === 'tags' ? TAG_FIELDS : []), ...provide }, withOptions);
     await wrapper.findAll('.th-filter-btn')[2].trigger('click');
     await flushPromises();
     const operator = document.querySelector<HTMLSelectElement>('.domain-operator-select')!;
@@ -132,7 +143,6 @@ describe('entonnoir de l\'en-tête de colonne', () => {
     operator.value = 'any';
     operator.dispatchEvent(new Event('change'));
     await flushPromises();
-    expect(ensure).toHaveBeenCalledWith('tags');
     // Sous-filtre : champs de la ressource liée ; « Couleur contient bleu ».
     const subRow = document.querySelector('.domain-any-block .domain-condition-row')!;
     const subField = subRow.querySelector<HTMLSelectElement>('.domain-field-select')!;
@@ -144,6 +154,20 @@ describe('entonnoir de l\'en-tête de colonne', () => {
     subInput.value = 'bleu';
     subInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     await flushPromises();
+    return wrapper;
+  }
+
+  it('liste multiple : « correspond à » ouvre un sous-filtre sur la ressource liée', async () => {
+    const wrapper = await appliquerCorrespondA({}, true);
+    expect(lignesAffichees(wrapper)).toEqual(['Supprimer « Annexe »']);
+    wrapper.unmount();
+  });
+
+  it('« correspond à » sans options : la ressource liée est lue une fois, quand le filtre s\'applique (audit FRONT-1)', async () => {
+    const load = vi.fn(async () => TAGS.map(tag => ({ ...tag.rawData, display_name: tag.label })));
+    const wrapper = await appliquerCorrespondA({ loadResourceRecords: load }, false);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(load).toHaveBeenCalledWith('tags');
     expect(lignesAffichees(wrapper)).toEqual(['Supprimer « Annexe »']);
     wrapper.unmount();
   });

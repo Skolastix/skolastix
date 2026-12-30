@@ -15,8 +15,8 @@
    "@typescript-eslint/no-explicit-any": 1
   },
   "frontend/src/App.vue": {
-   "@typescript-eslint/no-explicit-any": 121,
-   "@typescript-eslint/no-unused-vars": 4,
+   "@typescript-eslint/no-explicit-any": 105,
+   "@typescript-eslint/no-unused-vars": 3,
    "no-useless-assignment": 1
   },
   "frontend/src/components/BaseGrid.vue": {
@@ -79,7 +79,7 @@
    "@typescript-eslint/no-explicit-any": 2
   },
   "frontend/src/components/GenericList.columnFilter.test.ts": {
-   "@typescript-eslint/no-explicit-any": 5
+   "@typescript-eslint/no-explicit-any": 4
   },
   "frontend/src/components/GenericList.dataExchange.test.ts": {
    "@typescript-eslint/no-explicit-any": 8
@@ -130,17 +130,17 @@
    "@typescript-eslint/no-unused-vars": 1
   },
   "frontend/src/components/GenericListModal.selection.test.ts": {
-   "@typescript-eslint/no-explicit-any": 2
+   "@typescript-eslint/no-explicit-any": 1
   },
   "frontend/src/components/GenericListModal.vue": {
-   "@typescript-eslint/no-explicit-any": 38
+   "@typescript-eslint/no-explicit-any": 32
   },
   "frontend/src/components/GenericListRow.vue": {
    "@typescript-eslint/no-explicit-any": 2,
    "@typescript-eslint/no-unused-vars": 1
   },
   "frontend/src/components/GenericPivot.vue": {
-   "@typescript-eslint/no-explicit-any": 21
+   "@typescript-eslint/no-explicit-any": 19
   },
   "frontend/src/components/ModulePanel.vue": {
    "@typescript-eslint/no-explicit-any": 1
@@ -205,7 +205,7 @@
    "@typescript-eslint/no-explicit-any": 1
   },
   "frontend/src/components/widgets/GenericWizard.vue": {
-   "@typescript-eslint/no-explicit-any": 17
+   "@typescript-eslint/no-explicit-any": 15
   },
   "frontend/src/components/widgets/ImageField.test.ts": {
    "@typescript-eslint/no-explicit-any": 5
@@ -220,7 +220,7 @@
    "@typescript-eslint/no-explicit-any": 1
   },
   "frontend/src/components/widgets/ListPreviewField.vue": {
-   "@typescript-eslint/no-explicit-any": 27
+   "@typescript-eslint/no-explicit-any": 22
   },
   "frontend/src/components/widgets/Many2ManyCheckboxes.vue": {
    "@typescript-eslint/no-explicit-any": 11
@@ -229,13 +229,13 @@
    "@typescript-eslint/no-explicit-any": 7
   },
   "frontend/src/components/widgets/Many2ManyOrderedList.vue": {
-   "@typescript-eslint/no-explicit-any": 35
+   "@typescript-eslint/no-explicit-any": 26
   },
   "frontend/src/components/widgets/OwnedRelationField.test.ts": {
    "@typescript-eslint/no-explicit-any": 15
   },
   "frontend/src/components/widgets/OwnedRelationField.vue": {
-   "@typescript-eslint/no-explicit-any": 54
+   "@typescript-eslint/no-explicit-any": 49
   },
   "frontend/src/components/widgets/RadioGroupField.test.ts": {
    "@typescript-eslint/no-explicit-any": 3
@@ -274,7 +274,7 @@
    "@typescript-eslint/no-explicit-any": 3
   },
   "frontend/src/components/widgets/registry.ts": {
-   "@typescript-eslint/no-explicit-any": 12,
+   "@typescript-eslint/no-explicit-any": 11,
    "@typescript-eslint/no-unused-vars": 2
   },
   "frontend/src/composables/useGenericCache.ts": {
@@ -336,7 +336,7 @@
    "@typescript-eslint/no-explicit-any": 11
   },
   "frontend/src/modules/llm_base/tools/generic.ts": {
-   "@typescript-eslint/no-explicit-any": 15
+   "@typescript-eslint/no-explicit-any": 13
   },
   "frontend/src/modules/llm_base/tools/navigation.ts": {
    "@typescript-eslint/no-explicit-any": 3
@@ -369,7 +369,7 @@
    "@typescript-eslint/no-explicit-any": 4
   },
   "frontend/src/modules/timetable_base/components/CoursePopin.vue": {
-   "@typescript-eslint/no-explicit-any": 26,
+   "@typescript-eslint/no-explicit-any": 25,
    "@typescript-eslint/no-unused-vars": 2
   },
   "frontend/src/modules/timetable_base/components/GridContainer.resources.test.ts": {
@@ -580,5 +580,5 @@
   }
  },
  "tool": "eslint",
- "total": 1445
+ "total": 1393
 }

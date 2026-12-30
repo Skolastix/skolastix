@@ -235,3 +235,30 @@ export function sortByOrder<T>(rows: T[], order: string | undefined, valueOf: (r
     })
     .map(({ row }) => row);
 }
+
+/**
+ * Champs de l'enregistrement qu'une condition lit (audit FRONT-1, projection `?fields=` d'une liste,
+ * architecture.md § 15.AS) : le premier segment du chemin de chaque terme (`teacher_ids.count` →
+ * `teacher_ids`), et les `model.<champ>` de ses valeurs calculées. Une condition qui n'est pas un
+ * domaine (booléen, ancienne chaîne) ne lit rien ; `parent.<champ>` et le sous-filtre d'un `any`
+ * (champs de la ressource liée) ne sont pas des champs de cet enregistrement. Accepte aussi la
+ * forme `{ domain: … }` d'une condition d'action.
+ */
+export function domainFieldNames(condition: unknown): string[] {
+  const wrapped = condition && typeof condition === 'object' && !Array.isArray(condition)
+    ? (condition as { domain?: unknown }).domain
+    : undefined;
+  const domain = Array.isArray(wrapped) ? wrapped : condition;
+  if (!Array.isArray(domain)) return [];
+  const names = new Set<string>();
+  for (const token of domain) {
+    if (!Array.isArray(token) || typeof token[0] !== 'string') continue;
+    const [path, , value] = token;
+    if (!path.startsWith('parent.')) names.add(path.split('.')[0]);
+    if (isReference(value)) {
+      const match = REFERENCE.exec(String('field' in value ? value.field : value.expr).trim());
+      if (match && match[1] === 'model') names.add(match[2].split('.')[0]);
+    }
+  }
+  return [...names];
+}

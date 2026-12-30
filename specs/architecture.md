@@ -491,7 +491,8 @@ filtres (`?ids=`, égalités, `order`) se combinent.
 projection légère de la grille : placement, durée, semaines et périodes, ressources, statut, nom —
 ni les élèves, ni les contraintes entre cours, ni les durées pondérées ni les champs STS. Sur la
 base de démo, les 827 cours passent de 3,6 Mo à 680 ko et de 74 à 48 requêtes. **Un champ dont la
-grille a besoin s'ajoute à cette liste.** Le front ne s'en sert pas encore (étape suivante).
+grille a besoin s'ajoute à cette liste.** La grille la lit depuis le 2026-12-30 (§ 15.AS, point 6),
+et les listes du front demandent leurs champs (`?fields=`, § 15.AS, point 5).
 
 **3. La règle : une propriété exposée ne fait pas de requête.** Elle lit des relations, que
 SQLAlchemy garde en mémoire et que la liste charge en lot, ou elle passe par une méthode « par lot ».
@@ -523,7 +524,7 @@ déclarations de `@exposed` (`core/models/base.py`) :
 **4. Recherche par nom.** `GET /api/generic/{ressource}/name_search?q=&limit=&domain=` renvoie les
 `[id, display_name]` des enregistrements **lisibles** dont le nom correspond — le `name_search`
 d'Odoo, pour les listes de choix d'une relation, sans télécharger toute la ressource liée (FRONT-1 ;
-le front s'en servira à l'étape suivante). Chaque mot de `q` doit figurer (casse ignorée) dans au
+utilisée par les widgets de relation depuis le 2026-12-30, § 15.AS). Chaque mot de `q` doit figurer (casse ignorée) dans au
 moins une des colonnes de nom (`_rec_names_search`, à défaut `name` ; « dupont jean » trouve
 « DUPONT Jean »). `domain` : un domaine JSON en plus (le `domain` d'un champ many2one), compilé par
 `access_control` comme les droits. `limit` : 20 par défaut, 1 000 au plus. Ordre : celui du modèle.
@@ -2269,7 +2270,7 @@ d'une collection possédée **supprime** l'enregistrement (`_apply_owned_collect
 
 **La popin ne fait jamais de requête pour lier/délier** — nouvelle prop `manageMembership` sur `GenericListModal.vue`, qui réutilise presque intégralement le mode `draftItems` déjà en place (section J ci-dessus) :
 - **Délier** (`onDelete`) : **aucun changement de code** — en mode `draftItems`, `onDelete` fait déjà un filtrage 100% local + `emit('update:draftItems', ...)`, jamais d'appel `DELETE` : c'est exactement le comportement "détacher" voulu ici, gratuit.
-- **Lier un enregistrement existant** : un bandeau dédié (`SearchableSelect`, affiché seulement si `manageMembership` et que l'ajout n'est pas désactivé), alimenté par `fkOptions(resourceKey)` — le cache FK déjà chargé globalement par `App.vue::loadFkOptionsForModel` dès l'ouverture de l'onglet, donc zéro requête. Sélectionner une option pousse une ligne minimale (`{id, display_name}`) et émet `update:draftItems` (`onAttachExisting`, nouvelle fonction — distincte de `onAdd`, qui crée une ligne vierge et reste réservé au cas "enfant possédé").
+- **Lier un enregistrement existant** : un bandeau dédié (`SearchableSelect`, affiché seulement si `manageMembership` et que l'ajout n'est pas désactivé), dont les choix sont cherchés au serveur (`name_search`, sans les éléments déjà liés — § 15.AS ; auparavant le cache `fkOptions` préchargé). Sélectionner une option lit la ligne choisie (`?ids=`, une requête) et émet `update:draftItems` (`onAttachExisting`, nouvelle fonction — distincte de `onAdd`, qui crée une ligne vierge et reste réservé au cas "enfant possédé").
 - **Éditer un champ propre d'une ligne déjà liée** : SEULE exception qui persiste immédiatement (`onUpdateItem`, condition affinée en `isDraftMode && !manageMembership` pour la branche 100% locale) — cet enregistrement existe indépendamment du parent, éditer son propre champ (ex: le nom d'un `Teacher` depuis `def_teacher_ids`) n'a aucun rapport avec l'état de sauvegarde du parent. Un `emit('update:draftItems', ...)` après succès garde la copie locale du widget appelant synchronisée (sans quoi l'édition serait perdue à la fermeture/réouverture de la popin, `RelationBrowserField.vue` ne la voyant jamais autrement).
 
 **Affichage compact, volontairement** : un bouton résumé (« 12 éléments » suivi de la loupe, depuis l'audit § 3.5 — voir § 31.E), sans les tags qu'affiche `OwnedRelationField`, pour rester utilisable aussi bien en cellule de tableau qu'en champ de formulaire.
@@ -2925,7 +2926,7 @@ Deux bugs de course distincts trouvés et corrigés en vérifiant ce changement 
 
 - **Clé canonique unifiée** (`genericCacheKey(resource, filters?)`, `composables/useGenericCache.ts`) : `['genericList', resource]` sans filtre, `['genericList', resource, filters]` avec — utilisée désormais PARTOUT (App.vue, tous les composants convertis). `genericListQueryKey` (panneau admin actif) omet maintenant le segment `filters` quand il est vide (cas de loin le plus courant) : ouvrir le panneau Enseignants et référencer `teacher_ids` comme FK ailleurs partagent désormais la MÊME entrée de cache et une seule requête réseau, au lieu de deux clés distinctes pour la même donnée non filtrée.
 - **`useGenericCache(resource, filters?, enabled?)`** (nouveau composable) : wrapper `useQuery()` fin sur cette clé canonique, retourne `{items, query}`. N'importe quel composant qui a besoin d'une collection `generic/*` entière (filtrée ou non) l'utilise directement — pas de prop-drilling depuis `App.vue` nécessaire, TanStack Query dédoublonne automatiquement toute requête concurrente sur la même clé, d'où qu'elle vienne.
-- **`fkOptionsCache` devient un miroir réactif PASSIF du cache `queryClient`** (`queryClient.getQueryCache().subscribe(...)`, filtré sur les clés `['genericList', resource]` à 2 segments) plutôt qu'une écriture manuelle propre à `refreshFkOptionsForResource()`. Conséquence : n'importe quel déclencheur du même fetch (un des 7 caches globaux, un panneau admin sans filtre, ou n'importe quel `useGenericCache(resource)` dans un composant tiers) tient désormais `fkOptionsCache` à jour, pas seulement un appel explicite à cette fonction précise — la duplication n'était pas seulement réseau, mais aussi d'*ownership* (deux propriétaires distincts pour une même collection).
+- *(Supprimé le 2026-12-30 avec les options préchargées, audit FRONT-1 : § 15.AS.)* **`fkOptionsCache` devient un miroir réactif PASSIF du cache `queryClient`** (`queryClient.getQueryCache().subscribe(...)`, filtré sur les clés `['genericList', resource]` à 2 segments) plutôt qu'une écriture manuelle propre à `refreshFkOptionsForResource()`. Conséquence : n'importe quel déclencheur du même fetch (un des 7 caches globaux, un panneau admin sans filtre, ou n'importe quel `useGenericCache(resource)` dans un composant tiers) tient désormais `fkOptionsCache` à jour, pas seulement un appel explicite à cette fonction précise — la duplication n'était pas seulement réseau, mais aussi d'*ownership* (deux propriétaires distincts pour une même collection).
 - **Composants convertis** : `useTimeslotGrid.ts` (`system_settings`, dupliqué avec `PreferenceGrid.vue`) ; `PreferenceGrid.vue` (`period_types` non filtré, `periods` filtré par `school_id` — désormais une clé `['genericList','periods',{school_id}]` partagée avec `PeriodTransitionManager.vue` pour la même école ; `system_settings`, doublon pur avec `useTimeslotGrid` déjà utilisé par ce même composant, purement supprimé) ; `PeriodTransitionManager.vue` (`periods` par école — `localPeriods` reste un brouillon éditable local, seule sa source initiale est mutualisée ; `savePeriods()` dispatche désormais `resource:mutated` en fin de sauvegarde, condition nécessaire pour que le cache partagé se rafraîchisse après une écriture, ce qu'aucun code ne faisait auparavant) ; `CourseCompositionPreview.vue` et `CourseCompositionMapping.vue` (respectivement 5 et 6 ressources, toutes en double pur avec des caches déjà existants ailleurs) ; `GenericPivot.vue` (`records` et `optionMaps` — `neededResources` étant un ensemble dynamique dérivé de la config du pivot, pas de clé statique possible pour une `useQuery()` dédiée : `queryClient.fetchQuery()` par ressource à la place, qui partage néanmoins la même entrée de cache que le reste de l'app sans imposer de réactivité complète ici, comportement de chargement inchangé — un seul chargement, au montage).
 - **Non converti, délibérément** : `GenericListModal.vue` et `OwnedRelationField.vue` — leurs fetchs sont intrinsèquement scopés (liste d'ids précise ou ressources d'un parent donné), pas des collections entières réutilisables ailleurs ; les convertir n'aurait apporté aucun partage de cache réel, seulement de la complexité.
 - **Vérifié en conditions réelles** (dérogation ponctuelle, prolongée pour cette extension directe du même refactor) : grille EDT par défaut, panneau admin Disciplines (deep-link, aucune régression sur le correctif précédent), `PreferenceGrid` (Vœux et contraintes Enseignants, sélection d'un enseignant → `GET .../periods?...&school_id=1` déclenché correctement, réactivement), `PeriodTransitionManager` (Périodes, sélection d'un type de période → même requête filtrée, partagée), `GenericPivot` (Services par discipline/MEF → `services`/`disciplines`/`mefs` chacun chargé une seule fois). `CourseCompositionMapping`/`CourseCompositionPreview` (assistant de décomposition de cours) vérifiés par relecture de code uniquement, pas par clic — l'action "Décomposer le cours" n'a pas été atteinte facilement sur les données de démo disponibles ; le mécanisme sous-jacent (`useGenericCache`) étant déjà validé sur trois autres composants avec un code strictement identique, le risque résiduel est jugé faible.
@@ -4040,10 +4041,13 @@ filtrable avec six opérateurs, au sens d'Odoo :
 L'entonnoir d'une liste multiple propose « contient le texte » : on tape un bout de nom puis Entrée.
 
 *Dans le navigateur* (`evaluateDomain`, `utils/domain.ts`), la liste ne porte que des numéros
-(`teacher_ids: [12, 15]`). Le nom d'usage et l'enregistrement complet viennent des options du
-champ, que `fkOptionsCache` remplit déjà pour l'affichage (`rawData`) : `GenericList` en fait un
-`DomainContext` (`relation(champ)` → enregistrements liés par numéro, et le contexte de leur propre
-ressource, pour un `any` imbriqué). Rien n'est chargé en plus.
+(`teacher_ids: [12, 15]`). Le nom d'usage, pour « contient le texte », est celui que la ligne porte
+(`relation_names`, § 18.D). L'enregistrement complet, pour un `any`, vient des options du champ quand
+l'appelant en fournit, sinon des enregistrements de la ressource liée, **lus à la demande, une fois,
+seulement quand un filtre « correspond à » est appliqué** (injection `loadResourceRecords`
+d'`App.vue`, `GenericList.vue::anyResourcesOf` ; plus de ressource liée préchargée depuis le
+2026-12-30, § 15.AS) : `GenericList` en fait un `DomainContext` (`relation(champ)` → enregistrements
+liés par numéro, et le contexte de leur propre ressource, pour un `any` imbriqué).
 Le sous-filtre d'`any` est un domaine complet sur la ressource liée : dans l'arbre de l'éditeur, la
 valeur de la condition est un groupe ET/OU, converti en notation préfixée imbriquée
 (`["teacher_ids", "any", [["first_name", "ilike", "Jean"]]]`). Ses champs sont ceux de la ressource
@@ -4187,7 +4191,8 @@ appliqués en lot (`applyServerCourses` / `replaceCourses`, une seule table d'in
   `SearchableSelect.vue` (options, chacune avec l'enregistrement lié complet), `GenericList.vue`
   (purge de la sélection : la référence et la longueur du tableau suffisent ; reconstruction des
   colonnes : `fields` porte les options de toutes les relations).
-- `shallowRef` pour `genericItems`, `openApiSpec` et `fkOptionsCache` (`App.vue`) et pour les
+- `shallowRef` pour `genericItems`, `openApiSpec` et `fkOptionsCache` (`App.vue` ; `fkOptionsCache`
+  supprimé depuis, § 15.AS) et pour les
   collections de `stores/data.ts`. Règle : **une collection n'est jamais modifiée sur place, elle est
   remplacée** (`setGenericItemAt`, `set…` du store, entrée de `fkOptionsCache` réécrite avec l'objet
   entier). La requête TanStack du panneau maître est `shallow: true` : son résultat n'est plus
@@ -4368,6 +4373,136 @@ base dans l'adresse, migration), `test_query_budgets.py` (taille des listes avec
 de 16 octets par ligne, même nombre de requêtes ; requêtes d'un avatar avec la vraie authentification),
 `RecordAvatar.test.ts`, `utils/avatarUrl.test.ts`, `widgets/avatarWidgets.test.ts`,
 `GenericForm.binaryFields.test.ts`.
+
+### AS. Schéma lu par un seul service, relations chargées à la demande, listes projetées (audit GEN-2, FRONT-1, SEP-5 temps 1, 2026-12-30)
+
+**Le problème** ([FRONT-1](audit_architecture.md#front-1), [GEN-2](audit_architecture.md#gen-2)).
+Chaque écran téléchargeait **en entier** toutes les ressources liées à ses relations, pour remplir
+les listes de choix (`App.vue::loadFkOptionsForModel`, miroir `fkOptionsCache`), et forçait leur
+rechargement à chaque affichage (`refreshFkOptionsForResource` invalidait toujours avant de relire) :
+l'écran Cours › Liste chargeait 23 ressources liées (élèves deux fois). Les listes recevaient tous les
+champs, calculés compris (2,5 Ko d'élèves par cours). Et la lecture du schéma publié était recopiée
+dans neuf fichiers (`schemas[`${resource}_CreatePayload`]`, `anyOf.find(o => o.resource)`), chacun
+réinterprétant le contrat, par une injection non typée (`inject<any>('openApiSpec')`).
+
+**1. Un service de schéma** (`services/resourceSchema.ts`, GEN-2). Le schéma reste chargé une fois
+par page (`services/uiSchema.ts`, § 15.AQ). `App.vue` pose le service (`provideResourceSchema`),
+sous une clé d'injection typée (`RESOURCE_SCHEMA_KEY: InjectionKey<ResourceSchema>`) ; les
+composants le lisent par `useResourceSchema()` (un service vide hors de l'application, pour les
+tests isolés) : `schema(r, kind)`, `properties`, `property`, `relationOf`, `relationFields`,
+`listProperties` (le schéma de ligne `_ListRow` quand le modèle en a un, sans colonne binaire, § 15.AR),
+`isCopyable`. Le contrat du serveur s'interprète en un seul endroit, par des fonctions pures que le
+code hors composant (outils de l'assistant) appelle aussi : `nonNullBranch` (branche non nulle d'un
+`anyOf`), `relationTarget`, `jsonTypeOf` (un `date` facultatif garde son format), `interfaceTypeOf`
+(type d'interface : `select` / `multiselect` d'une relation, liste fixe, `ui_type`). Les trois
+dérivations de champs qui coexistaient (fiche d'`App.vue`, fenêtre `GenericListModal`, liste intégrée
+`OwnedRelationField`) passent par `interfaceTypeOf` : la fenêtre et la liste intégrée reconnaissent
+désormais une date facultative, et un choix multiple déclaré parmi des valeurs fixes y reste multiple,
+comme dans la fiche.
+
+**2. Les choix d'une relation sont cherchés au serveur** (`name_search`, FRONT-1). Plus aucune
+ressource liée n'est préchargée : `fkOptionsCache`, `loadFkOptionsForModel`,
+`refreshFkOptionsForResource` et `ensureResourceOptions` sont supprimés, et les champs de relation
+n'ont plus d'`options`.
+- **Widgets** (`useRelationAutocomplete.ts::useRemoteRelationOptions`, `SearchableSelect`,
+  `SearchableMultiSelect`) : le registre (`widgets/registry.ts`) marque `remote` toute relation sans
+  options fournies. Rien n'est demandé tant que la liste est fermée (une cellule qu'on ne fait que
+  lire ne coûte rien) ; à l'ouverture, `GET /{ressource}/name_search?q=&limit=9` ; à la frappe, après
+  250 ms de pause, une seule requête, la précédente annulée (`AbortController`). Neuf demandés, huit
+  montrés : le neuvième annonce « Rechercher plus… ». Le domaine du champ (résolu sur la fiche), les
+  valeurs déjà choisies d'un many2many et, pour un champ qui désigne sa propre ressource, la fiche
+  elle-même (`excludeValues`, `GenericForm`) restreignent la recherche **au serveur**. Pas de second
+  filtre local : le serveur cherche mot à mot (« jean dupont » trouve « DUPONT Jean »). La saisie n'est
+  jamais remplacée par l'arrivée des résultats. Une liste d'options fournie par l'appelant (valeurs
+  fixes, listes d'un module, `dynamicOptionsFilter`) garde son comportement.
+- **Cases à cocher** (`Many2ManyCheckboxes`, petit ensemble) : `name_search` avec le domaine résolu,
+  200 choix au plus, relu quand le domaine change (les périodes d'un cours suivent son type de période).
+- **« Rechercher plus… »** (`GenericListModal` en sélection) lit la ressource à l'ouverture de la
+  fenêtre, sur un geste de l'utilisateur, le seul nom quand l'écran n'a pas de colonnes ; le domaine
+  du champ (prop `domain`) s'évalue sur chaque enregistrement lu. Le bandeau « lier un élément
+  existant » cherche au serveur, sans les éléments déjà liés, et lit la ligne choisie.
+- **Filtre personnalisé** (`GenericListDomainGroupEditor`) : la valeur d'une relation (« est égal
+  à », « fait partie de ») se choisit par les mêmes widgets, cherchés au serveur.
+
+**3. Ce que le nom ne dit pas se lit par identifiants, pour les seules valeurs affichées**
+(`services/relatedRecords.ts`). Le nom d'une valeur vient de la ligne (`relation_names`, § 18.D).
+Restent : la couleur d'une étiquette (`color` du modèle lié), l'empreinte d'une vignette (§ 15.AR),
+les colonnes d'un many2many en liste (`Many2ManyOrderedList`), le nom des étiquettes d'une relation
+possédée (le serveur ne nomme pas les one2many dans `relation_names`), le nom d'une valeur qu'aucune
+ligne ne porte (brouillon d'assistant, valeur par défaut, ligne d'un `list_preview`), le champ source
+d'un pré-remplissage (`prefillFromField`). `requestRelatedRecords(ressource, ids, champs)` met la
+demande en attente ; **toutes les demandes d'un même tour (une page de liste) partent en une requête
+par ressource** (`GET /{ressource}?ids=…&fields=display_name,…`, 200 identifiants par requête au
+plus). Un cache par ressource garde les champs lus (jamais redemandés) ; `resource:mutated` le vide, et
+une réponse partie avant la modification est ignorée. Seuls les champs que la ressource publie sont
+demandés (`publishedFields`), sans quoi la projection serait refusée (400). Ce n'est pas la route de
+libellé au pluriel écartée par l'audit : la route de liste ordinaire, avec ses droits de lecture,
+pour les identifiants affichés.
+
+**4. Fin de l'invalidation forcée.** Une ressource modifiée (`resource:mutated`) marque ses listes en
+cache périmées (`invalidateResourceCache`, invalidation TanStack par préfixe `['genericList', r]`) :
+celles qu'un écran affiche se rechargent, les autres se reliront à leur prochain usage. Le nom des
+lignes liées régénérées par le serveur (ex. répartitions d'un service) arrive avec l'enregistrement
+renvoyé (`relation_names`) : plus rien à recharger pour les nommer.
+
+**5. Les listes demandent leurs champs** (`?fields=`, § 5.H ; `utils/listFields.ts`), comme la vue
+liste d'Odoo son `read(fields)`. Tant que les listes filtrent, trient et regroupent dans le navigateur
+(avant SEP-5 temps 2), un champ lu sans avoir été demandé donnerait un résultat faux sans rien dire ;
+d'où deux mécanismes :
+- **projection initiale** (`App.vue::listProjection`, `initialListProjection`) : toutes les colonnes
+  déclarées par l'écran (`listConfig.columns`, visibles ou non : en montrer une ne recharge rien), et ce
+  que lit la configuration (arbre, regroupement, ordre par défaut, décorations, conditions des actions
+  par ligne et des filtres prédéfinis, conditions `readOnlyExpr`/`requiredExpr`/`invisibleExpr` des
+  champs, vignette d'une colonne photo), l'état de la liste (filtre, regroupement, tri) et le champ du
+  maître qui filtre une liste détail. Une liste **sans colonnes déclarées** montre tous les champs :
+  pas de projection. Seuls les champs que la route renvoie (`listProperties`) sont demandés ;
+- **champs annoncés** : `GenericList` émet `needed-fields` (`listReadFields`) — colonnes visibles,
+  filtre appliqué, regroupement, tri, conditions des actions du modèle ; l'écran redemande les lignes
+  avec ceux qui manquent (une colonne montrée, un filtre sur un autre champ). La clé de cache porte la
+  projection (`['genericList', r, {fields}]`, distincte de la ressource entière : une autre vue ne
+  reçoit jamais des lignes partielles) ; pendant la relecture, les lignes affichées restent en place
+  (`placeholderData`, seulement pour la même ressource).
+
+**Une fiche n'est jamais nourrie d'une ligne projetée** : ouverte depuis une ligne
+(`onEditGeneric`), rafraîchie après une modification (`refreshActiveGenericPanelIfMatches`) ou
+groupée (sélection multiple), elle relit les enregistrements complets (`readFullRecords`, une requête
+`?ids=`, dédoublonnée quand le clic émet `row-click` puis `selection-change`). Une ligne complète
+(liste sans projection) sert telle quelle, sans requête. L'édition en ligne envoie la ligne projetée :
+la mise à jour ne touche que les champs reçus (`exclude_unset`).
+
+**6. La grille lit la projection `grid`** (`timetable.ts`, `GRID_FILTERS.courses`,
+`Course._projections["grid"]`, § 5.H) sous sa propre clé de cache, et le sélecteur d'élèves ses
+quatre champs (`fields=display_name,first_name,last_name,division_id`). Un champ dont la grille a
+besoin s'ajoute à la projection du modèle.
+
+**Mesures** (copie de la base de démonstration, serveur lancé sur la copie avec le bundle construit,
+Chromium sans tête, administrateur connecté par un vrai cookie ; chargement à froid de l'écran,
+octets décodés, sans compression) :
+
+| Écran | Avant | Après |
+|---|---|---|
+| Cours › Liste : requêtes d'API / octets | 59 / 10,98 Mo | 45 / 6,05 Mo |
+| dont API générique | 38 / 7,16 Mo | 24 / 2,24 Mo |
+| dont la liste des cours (deux pages) | 3,69 Mo | 0,76 Mo |
+| dont ressources liées | 23 ressources entières (élèves deux fois) | 3 lectures par identifiants (2,8 Ko) |
+| Ouverture d'une fiche de cours | 0 requête (la ligne complète) | 1 requête (`?ids=`) |
+| Liste de choix « Matière » : ouverture, puis « fran » | 0 (préchargée) | 2 `name_search` (≈ 300 octets chacune) |
+| Grille (Visualiseur) : requêtes d'API / octets | 37 / 9,65 Mo | 37 / 5,55 Mo |
+| dont API générique | 21 / 5,84 Mo | 21 / 1,73 Mo |
+| dont cours / élèves | 3,69 Mo / 1,25 Mo | 0,70 Mo / 0,14 Mo |
+
+Reste sur Cours › Liste ce qui ne relève pas des relations : le schéma (2,5 Mo décodés, gardé par le
+navigateur, § 15.AQ), le problème du calcul pour le score local (1,1 Mo) et les données de la grille,
+que le module charge au démarrage quel que soit l'écran.
+
+**Tests** : `services/resourceSchema.test.ts`, `services/relatedRecords.test.ts` (requête groupée par
+tour, champs manquants seuls, invalidation et réponse périmée, découpage),
+`SearchableSelect.remote.test.ts` (rien fermé, ouverture, pause de frappe, domaine, lecture seule,
+nom lu par identifiant ; many2many : exclusion au serveur, couleur), `widgets/registry.remote.test.ts`,
+`utils/listFields.test.ts`, `GenericList.neededFields.test.ts`, `GenericList.columnFilter.test.ts`
+(« correspond à » : ressource liée lue une fois, au filtre appliqué), `Many2ManyOrderedList.test.ts`,
+`Many2ManyCheckboxes.test.ts`, `OwnedRelationField.test.ts`, `GenericListModal.selection.test.ts`,
+`timetable.targeted.test.ts` (projection `grid`).
 
 ## 16. Architecture Multi-Base et Routage HTTP
 
@@ -7345,9 +7480,9 @@ page (`GenericForm.vue`) ; les colonnes, elles, ne les montrent que nommés par 
 (`buildColumnsConfig`). `id` et `external_id` n'entrent dans les champs que nommés. Une date-heure
 (`dateTime`) se regroupe par jour, semaine, mois…, et se filtre comme une date : opérateurs de
 comparaison et saisie d'un jour (`utils/domain.ts::asFilterField`), comparée sur son jour en heure
-locale (`DomainContext.isDateTime`). La liste des utilisateurs (« Créé par ») n'est chargée qu'au
-moment où l'on regroupe par l'auteur (`onListStateChange`) ou ouvre le filtre personnalisé
-(`ensureResourceOptions`).
+locale (`DomainContext.isDateTime`). La liste des utilisateurs (« Créé par ») n'est jamais chargée :
+le nom de l'auteur est celui que porte la ligne (`relation_names`), et le choix d'un utilisateur dans
+le filtre personnalisé se cherche au serveur (`name_search`, § 15.AS).
 
 Auparavant, `id` était écarté **sans recours** : l'écrire dans la configuration d'une vue ne
 produisait rien, en silence. C'est désormais un vrai point d'extension, pour `id` comme pour les
@@ -7357,8 +7492,8 @@ Trois détails d'implémentation, tous imposés par le fait que ces champs n'exi
 schéma de LECTURE (`_ReadPayload`) :
 
 1. `getFormFieldsConfig` va les y chercher, alors que la boucle principale lit `_CreatePayload`.
-2. `loadFkOptionsForModel` ajoute leur ressource cible (`users`) aux options à charger — sans quoi
-   le widget de relation afficherait « Aucun » alors que la valeur existe.
+2. leur ressource cible (`users`) est une relation comme une autre : nom porté par la ligne,
+   choix cherchés au serveur (§ 15.AS ; auparavant `loadFkOptionsForModel` la préchargeait).
 3. Les métadonnées de champ sont collectées sur **tous** les panneaux de l'onglet : elles sont
    portées par la ressource, pas par le panneau — une colonne réclamée par la liste doit être
    résolue même quand c'est le formulaire voisin qui consomme cette configuration.
@@ -10876,9 +11011,10 @@ domaine ou un contexte, une valeur calculée s'écrit `{ "field": "parent.id" }`
 Ces options se déclarent dans `widgetParams` (vue ou `info` du modèle) ou sur une colonne de
 `widgetParams.columns` :
 
-- `domain` (many2one, many2many, radio, cases à cocher) : domaine Odoo (`utils/domain.ts`), évalué
-  sur l'enregistrement complet de chaque option (`rawData`). Il limite la liste des choix et
-  « Rechercher plus… » (`allowedIds`, passé en `ids` à `GenericListModal`) ; la valeur déjà choisie
+- `domain` (many2one, many2many, radio, cases à cocher) : domaine Odoo (`utils/domain.ts`), résolu
+  sur la fiche puis envoyé au serveur avec la recherche (`name_search`, § 15.AS) et à « Rechercher
+  plus… » (prop `domain` de `GenericListModal`) ; avec une liste d'options fournie par l'appelant, il
+  est évalué sur l'enregistrement complet de chaque option (`rawData`, `allowedIds`). La valeur déjà choisie
   reste proposée, même hors domaine. Contrôle d'interface seulement, comme chez Odoo : une règle
   qui doit tenir est aussi vérifiée par le serveur (`@constrains`). Ex. la colonne Dispositif
   d'« Emploi du temps aménagé » (`[["student_id", "=", {"field": "parent.id"}]]`), les périodes d'un
@@ -10934,10 +11070,12 @@ relationnel ; sans elle (liste de valeurs fixes), le widget garde son comporteme
   au libellé ; en lecture seule, la valeur reste un texte simple, sans lien. La liste déroulante,
   téléportée dans `<body>`, porte la classe `is-inline-dropdown` (240 px au moins).
 
-- **Recherche** dans les options déjà en cache (`fkOptionsCache`, § 15.T), casse et accents ignorés
-  (`utils/searchText.ts::normalizeForSearch`), **8 résultats** au plus, valeurs déjà choisies
-  exclues pour un many2many. Un champ à source filtrée (`dynamicOptionsFilter`, § 15.R) interroge
-  toujours le serveur.
+- **Recherche au serveur** (`name_search`, depuis le 2026-12-30, § 15.AS) : à l'ouverture de la
+  liste, puis à la frappe après une pause de 250 ms ; **8 résultats** au plus (le neuvième demandé
+  annonce « Rechercher plus… »), mot à mot, valeurs déjà choisies d'un many2many et domaine du champ
+  envoyés au serveur. Une liste d'options fournie par l'appelant (valeurs fixes, listes d'un module)
+  reste filtrée sur place, casse et accents ignorés (`utils/searchText.ts::normalizeForSearch`). Un
+  champ à source filtrée (`dynamicOptionsFilter`, § 15.R) garde sa propre requête.
 - **Entrées de pied**, options comme les autres pour le clavier : « Rechercher plus… »,
   « Créer « xxx » », « Créer et modifier… ».
 - **Options du widget** (`widgetParams`, sur le modèle d'Odoo) :
@@ -10976,8 +11114,9 @@ relationnel ; sans elle (liste de valeurs fixes), le widget garde son comporteme
 
 **« Rechercher plus… »** réutilise `GenericListModal` en **mode sélection** (`selectMode: 'single'
 | 'multiple'`, `initialSearch`, `excludeIds`, `allowCreate`) : la liste générique complète de la
-ressource, avec le `listConfig` de son écran, en lecture seule, chargée depuis le cache des options
-(enregistrements complets, `rawData`) ; un champ « Rechercher » prérempli par la saisie filtre sans
+ressource, avec le `listConfig` de son écran, en lecture seule, lue à l'ouverture de la fenêtre (le
+seul nom quand l'écran n'a pas de colonnes ; plus de cache d'options préchargé, § 15.AS), restreinte
+par le domaine du champ (prop `domain`, évalué sur chaque enregistrement lu) ; un champ « Rechercher » prérempli par la saisie filtre sans
 accents ; `single` choisit d'un clic sur la ligne, `multiple` coche et « Ajouter (n) » ; « Créer… »
 en pied si la création est permise. Événements `select(ids)` et `create(saisie)`.
 

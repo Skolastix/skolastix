@@ -12,9 +12,14 @@ import OwnedRelationField from './OwnedRelationField.vue';
 import GenericForm from '../GenericForm.vue';
 import { getWidgetForContext } from './registry';
 import { createPinia, setActivePinia } from 'pinia';
+import { RESOURCE_SCHEMA_KEY, createResourceSchema } from '../../services/resourceSchema';
 
+const fetchGenericList = vi.fn(async (_r: string, _s: number, _l: number, _school: unknown, filters: { ids: string }) => ({
+  total: 0, items: String(filters.ids).split(',').map((id) => ({ id: Number(id), display_name: `Salle requise ${id}` })),
+}));
 vi.mock('../../services/api', () => ({
   fetchAllGenericItems: vi.fn(async () => ({ items: [] })),
+  fetchGenericList: (...args: Parameters<typeof fetchGenericList>) => fetchGenericList(...args),
 }));
 
 async function monter(props: any = {}) {
@@ -149,7 +154,7 @@ describe('OwnedRelationField — widget « one2many » (liste éditable dans la 
       },
       global: {
         stubs: { GenericListModal: true, ListPreviewField: true },
-        provide: { openApiSpec: SPEC, fkOptionsCache: { value: {} } },
+        provide: { [RESOURCE_SCHEMA_KEY as symbol]: createResourceSchema(SPEC as never) },
       },
     });
     await flushPromises();
@@ -344,5 +349,27 @@ describe('Widgets « one2many » et « one2many_tags » du registre', () => {
     expect(getWidgetForContext('one2many', 'list')).toBeNull();
     expect(getWidgetForContext('one2many_tags', 'list')).not.toBeNull();
     expect(getWidgetForContext('one2many', 'form')).not.toBeNull();
+  });
+});
+
+describe('OwnedRelationField — nom des étiquettes (audit FRONT-1)', () => {
+  it('sans options ni nom dans la fiche : lu par identifiant, en une requête ; le nom de la fiche prime', async () => {
+    fetchGenericList.mockClear();
+    const w = mount(OwnedRelationField, {
+      props: {
+        modelValue: [11, 12],
+        liveSync: true,
+        field: { key: 'classroom_requirement_ids', resource: 'course_classroom_requirements', parentField: 'course_id' },
+        parentRecord: { id: 9, relation_names: { classroom_requirement_ids: [[12, 'Salle 101']] } },
+      },
+      global: { stubs: { GenericListModal: true } },
+    });
+    await flushPromises();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await flushPromises();
+    expect(fetchGenericList).toHaveBeenCalledTimes(1);
+    expect(fetchGenericList.mock.calls[0][4]).toEqual({ ids: '11', fields: 'display_name' });
+    expect(w.findAll('.owned-relation-tags .tag-badge, .owned-relation-tags span').map(t => t.text()).join('|')).toContain('Salle requise 11');
+    expect(w.text()).toContain('Salle 101');
   });
 });

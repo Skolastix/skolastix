@@ -251,7 +251,14 @@ export function clearCourseSelection() {
 type GridResource = 'teachers' | 'classrooms' | 'divisions' | 'non_teaching_staffs' | 'courses' | 'timeslots' | 'course_classroom_requirements' | 'sites';
 const GRID_RESOURCES: GridResource[] = ['teachers', 'classrooms', 'divisions', 'non_teaching_staffs', 'courses', 'timeslots', 'course_classroom_requirements', 'sites'];
 // timeslots : seulement les créneaux actifs ; la clé de cache porte le filtre.
-const GRID_FILTERS: Partial<Record<GridResource, Record<string, boolean>>> = { timeslots: { active: true } };
+// courses : la projection légère de la grille (`?projection=grid`, `Course._projections`, audit SEP-5
+// temps 1) — placement, durée, semaines, périodes, ressources, statut et nom, sans les élèves ni les
+// champs calculés que la grille n'affiche pas (827 cours : 3,6 Mo → 0,7 Mo). Un champ dont la grille
+// a besoin s'ajoute à la projection du modèle. Clé de cache distincte des cours complets.
+const GRID_FILTERS: Partial<Record<GridResource, Record<string, boolean | string>>> = {
+  timeslots: { active: true },
+  courses: { projection: 'grid' },
+};
 const gridCacheKey = (resource: GridResource) => genericCacheKey(resource, GRID_FILTERS[resource]);
 
 function storeGridResource(resource: GridResource, items: unknown[]) {
@@ -299,7 +306,6 @@ export async function loadData(only?: GridResource[]) {
     // wizard a déjà dispatché resource:mutated('courses') au LANCEMENT du solve (donc avant la
     // fin réelle) : loadData() rendrait alors silencieusement les données pré-solve, malgré la
     // notification annonçant un rechargement (bug constaté sur "Optimiser l'emploi du temps").
-    // Même geste que refreshFkOptionsForResource ci-dessous, généralisé à toutes les clés lues ici.
     // Même raison pour les caches des modules (heatmap et score locaux) : la grille est relue,
     // ce qui en est tiré l'est aussi — dont un cours créé ou dupliqué, absent du problème en cache.
     notifyDataChanged();
@@ -364,13 +370,18 @@ function removeCoursesFromGrid(ids: number[]) {
 
 // --- Filtre « Élèves » (archive/proposition_visualiseur_evolutions.md § 4 ; spec.md, « Filtre par élève »).
 
+const STUDENT_PICKER_FIELDS = { fields: 'display_name,first_name,last_name,division_id' };
+
 // Liste des élèves, groupée par classe dans le sélecteur ; sans droit de lecture, pas de sélecteur.
 async function loadStudents() {
   try {
     const access = await fetchResourceAccess('students');
     if (!access.read) { students.value = []; return; }
-    await host().queryClient.invalidateQueries({ queryKey: genericCacheKey('students') });
-    const res = await host().queryClient.fetchQuery({ queryKey: genericCacheKey('students'), queryFn: ({ signal }) => api.fetchAllGenericItems('students', undefined, undefined, { signal }) });
+    // Seuls les champs du sélecteur (`?fields=`, audit FRONT-1) : ni photo, ni options, ni champs
+    // calculés de l'élève.
+    const key = genericCacheKey('students', STUDENT_PICKER_FIELDS);
+    await host().queryClient.invalidateQueries({ queryKey: key });
+    const res = await host().queryClient.fetchQuery({ queryKey: key, queryFn: ({ signal }) => api.fetchAllGenericItems('students', undefined, STUDENT_PICKER_FIELDS, { signal }) });
     const divisionById = new Map(divisions.value.map(d => [d.id, d]));
     students.value = res.items.map((st: any) => {
       const division = divisionById.get(st.division_id) as any;

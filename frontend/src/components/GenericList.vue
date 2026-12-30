@@ -441,7 +441,6 @@
       :initial-domain="adhocCustomDomain"
       :append-field="customFilterAppendField"
       :resolve-fields="resolveResourceFields"
-      :ensure-resource-options="ensureResourceOptions"
       @apply="onCustomFilterApplied"
       @saved="onCustomFilterSaved"
     />
@@ -450,7 +449,8 @@
 
 <script setup lang="ts">
 import BaseIcon from './BaseIcon.vue';
-import { ref, reactive, computed, watch, nextTick, onMounted, onUnmounted, provide, inject } from 'vue';
+import { ref, shallowRef, reactive, computed, watch, nextTick, onMounted, onUnmounted, provide, inject } from 'vue';
+import { listReadFields } from '../utils/listFields';
 import DurationInput from './DurationInput.vue';
 import SearchableSelect from './SearchableSelect.vue';
 import SearchableMultiSelect from './SearchableMultiSelect.vue';
@@ -804,6 +804,10 @@ const emit = defineEmits<{
     perPage: number;
     page: number;
   }): void;
+  // Champs lus sur une ligne (colonnes visibles, filtre, regroupement, tri, conditions) : le parent
+  // qui charge des lignes projetées (`?fields=`, App.vue) les redemande avec ceux qui manquent
+  // (utils/listFields.ts, audit FRONT-1).
+  (e: 'needed-fields', names: string[]): void;
 }>();
 
 const isMultiSelectAllowed = computed(() => {
@@ -1526,8 +1530,23 @@ const showCustomFilterModal = ref(false);
 // multiple, et contexte d'évaluation imbriqué. Absent hors de l'application (tests, aperçus) :
 // l'opérateur « correspond à » n'est alors pas proposé.
 const resolveResourceFields = inject<ResolveResourceFields | null>('resolveResourceFields', null);
-// Charge (une fois) les options des relations d'une ressource, pour les listes du sous-filtre.
-const ensureResourceOptions = inject<((resource: string) => void) | null>('ensureResourceOptions', null);
+// Enregistrements d'une ressource liée, lus à la demande pour un sous-filtre « correspond à »
+// (`any`) appliqué (App.vue) : plus aucune ressource liée préchargée (audit FRONT-1).
+const loadResourceRecords = inject<((resource: string) => Promise<Array<Record<string, unknown>>>) | null>('loadResourceRecords', null);
+const relatedRecordsByResource = shallowRef<Record<string, Array<Record<string, unknown>>>>({});
+const requestedRelatedResources = new Set<string>();
+// Ressources liées que les `any` du filtre appliqué parcourent (sous-filtres imbriqués compris).
+function anyResourcesOf(domain: unknown, fields: Array<{ key: string; resource?: string }> | undefined, found: Set<string>) {
+  if (!Array.isArray(domain)) return;
+  for (const token of domain) {
+    if (!Array.isArray(token) || token[1] !== 'any') continue;
+    const resource = fields?.find(f => f.key === token[0])?.resource;
+    if (!resource) continue;
+    found.add(resource);
+    anyResourcesOf(token[2], resolveResourceFields?.(resource), found);
+  }
+}
+
 // Colonne dont l'entonnoir a ouvert la popin (null : bouton « Filtre personnalisé… »).
 const customFilterAppendField = ref<string | null>(null);
 
@@ -1893,9 +1912,40 @@ const activeDomain = computed<DomainNode>(() => {
   return combineDomains([combineDomains(orTerms, '|'), adhocCustomDomain.value], '&');
 });
 
+// Sous-filtre « correspond à » appliqué : les enregistrements de la ressource liée, une fois.
+watch(() => activeDomain.value, (domain) => {
+  if (!loadResourceRecords) return;
+  const found = new Set<string>();
+  anyResourcesOf(domain, props.fields, found);
+  for (const resource of found) {
+    if (requestedRelatedResources.has(resource)) continue;
+    requestedRelatedResources.add(resource);
+    loadResourceRecords(resource).then((records) => {
+      relatedRecordsByResource.value = { ...relatedRecordsByResource.value, [resource]: records };
+    }, (error) => console.error(`Lecture de ${resource} impossible`, error));
+  }
+}, { immediate: true });
+
 // Tri
 const sortBy = ref<string | null>(null);
 const sortDesc = ref(false);
+
+// Champs lus sur une ligne, annoncés au parent (`needed-fields`, utils/listFields.ts) : colonnes
+// visibles, filtre appliqué, regroupement, tri, conditions de la configuration et des actions.
+const neededRowFields = computed(() => [...listReadFields({
+  columnKeys: visibleColumns.value.map(column => column.key),
+  fields: props.fields,
+  listConfig: props.listConfig,
+  state: {
+    domain: activeDomain.value,
+    groupBy: internalGroupBy.value.map(level => level.key),
+    order: sortBy.value ? [{ key: sortBy.value }] : null,
+  },
+  conditions: modelActions.value.map((action: { condition?: unknown }) => action.condition),
+})].sort());
+watch(neededRowFields, (names, previous) => {
+  if (!previous || names.join(',') !== previous.join(',')) emit('needed-fields', names);
+}, { immediate: true });
 
 function toggleSort(key: string) {
   if (!isColumnSortable(key)) return;
@@ -1993,8 +2043,11 @@ const filteredItems = computed(() => {
     result = [...props.items];
   } else {
     try {
-      // Enregistrements liés des listes multiples (ilike, any) : lus dans les options des champs.
-      const ctx = buildDomainContext(() => props.fields, resolveResourceFields);
+      // Enregistrements liés des listes multiples (ilike, any) : options fournies, sinon les
+      // enregistrements lus à la demande pour un `any` (voir loadResourceRecords) ; le nom d'une
+      // valeur, pour `ilike`, est aussi celui de la ligne (`relation_names`).
+      const related = relatedRecordsByResource.value;
+      const ctx = buildDomainContext(() => props.fields, resolveResourceFields, (resource) => related[resource]);
       result = props.items.filter(item => evaluateDomain(item, activeDomain.value, ctx));
     } catch (e) {
       console.warn('Domaine de filtre invalide, filtrage ignoré.', e);

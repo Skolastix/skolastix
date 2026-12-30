@@ -6,6 +6,7 @@ import { DOMAIN_OPERATORS, evaluateDomain, type DomainNode } from '../../../util
 import { labelOf, loadSchema } from '../context';
 import { richTextToPlain } from '../../../utils/richText';
 import { loadScreens, screenForResource } from '../screens';
+import { nonNullBranch, relationTarget, schemaOf } from '../../../services/resourceSchema';
 
 /** Objets jamais proposés à l'assistant : comptes, droits, filtres personnels, assistants (spec §6.E). */
 const EXCLUDED = new Set(['users', 'res_groups', 'ir_model_access', 'user_identity_providers', 'password_reset_tokens', 'custom_filters']);
@@ -46,10 +47,6 @@ export interface FieldInfo {
   unit?: string;
 }
 
-function resolveType(prop: any): any {
-  if (prop?.anyOf) return prop.anyOf.find((branch: any) => branch.type !== 'null') || prop.anyOf[0];
-  return prop;
-}
 
 /** Ressources lisibles par l'API générique (hors exclusions). */
 export async function genericResources(): Promise<string[]> {
@@ -66,12 +63,12 @@ export async function describeFields(resource: string): Promise<FieldInfo[]> {
   if (EXCLUDED.has(resource)) throw new Error(`Ressource non accessible à l'assistant : ${resource}.`);
   const schema = await loadSchema();
   const schemas = schema?.components?.schemas || {};
-  const read = schemas[`${resource}_ReadPayload`];
+  const read = schemaOf(schema, resource, 'ReadPayload');
   if (!read?.properties) throw new Error(`Ressource inconnue : ${resource}. Utilisez list_resources.`);
   return Object.entries<any>(read.properties)
     .filter(([name, prop]) => !TECHNICAL_FIELDS.has(name) && prop?.hidden !== true)
     .map(([name, prop]) => {
-      const base = resolveType(prop);
+      const base = nonNullBranch(prop) as any;
       let values: unknown[] | undefined;
       const ref = base?.$ref || prop?.$ref || (prop?.allOf && prop.allOf[0]?.$ref);
       if (ref) values = schemas[ref.split('/').pop()]?.enum;
@@ -82,7 +79,8 @@ export async function describeFields(resource: string): Promise<FieldInfo[]> {
       if (isDuration) info.unit = 'heures';
       // Texte mis en forme (ui_type « richtext ») : un texte pour les filtres, lu sans balises.
       if ((prop.ui_type || base?.ui_type) === 'richtext') info.richText = true;
-      if (prop.resource || base?.resource) info.resource = prop.resource || base.resource;
+      const target = relationTarget(prop);
+      if (target) info.resource = target;
       if (values) info.values = values;
       if (prop.help) info.help = prop.help;
       // Libellés des valeurs d'une liste (« UNPLACED » → « Non placé »), quand le modèle les publie.

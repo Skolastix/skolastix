@@ -69,7 +69,7 @@ function relationSelectWidget(multiple: boolean, avatar = false): FunctionalComp
   const widget: FunctionalComponent = (_props, { attrs }) => {
     const {
       field, widgetParams, parentRecord, parentResource: _parentResource,
-      modelValue, options, relation, nullable, ...rest
+      modelValue, options, relation, nullable, excludeValues, ...rest
     } = attrs as Record<string, any>;
     const value = multiple
       ? (Array.isArray(modelValue) ? modelValue : (modelValue !== undefined && modelValue !== null ? [modelValue] : []))
@@ -82,23 +82,33 @@ function relationSelectWidget(multiple: boolean, avatar = false): FunctionalComp
     const domain = resolveDomain(params?.domain ?? field?.domain, scope);
     const defaults = contextDefaults(params?.context ?? field?.context, scope);
     const allOptions: any[] = options ?? field?.options ?? [];
-    // Hors domaine, la valeur déjà choisie reste parmi les options : son libellé reste affiché.
-    const current = new Set((multiple ? value : [value]).map(String));
-    const shownOptions = domain
-      ? allOptions.filter((o: any) => current.has(String(o.value)) || filterOptionsByDomain([o], domain).length > 0)
-      : allOptions;
     const baseRelation = relation !== undefined
       ? relation
       : (field?.resource ? { resource: field.resource, params, label: field.label } : undefined);
+    // Relation sans liste d'options fournie : les choix sont cherchés au serveur (`name_search`,
+    // audit FRONT-1, architecture.md § 15.AS), restreints par le domaine du champ et, pour un champ
+    // qui désigne sa propre ressource, sans la fiche elle-même (`excludeValues`). Avec une liste
+    // fournie (valeurs d'un module, d'un assistant), le domaine la filtre sur place, comme avant.
+    const remote = !!baseRelation && allOptions.length === 0;
+    const excluded: unknown[] = ((excludeValues || []) as unknown[]).filter((id) => id !== null && id !== undefined);
+    const remoteDomain = remote && (domain || excluded.length)
+      ? [...(domain || []), ...(excluded.length ? [['id', 'not in', excluded]] : [])]
+      : domain;
+    // Hors domaine, la valeur déjà choisie reste parmi les options : son libellé reste affiché.
+    const current = new Set((multiple ? value : [value]).map(String));
+    const shownOptions = domain && !remote
+      ? allOptions.filter((o: any) => current.has(String(o.value)) || filterOptionsByDomain([o], domain).length > 0)
+      : allOptions;
     // Nom des valeurs enregistrées, lu dans la fiche ou la ligne (`relation_names`, voir
     // utils/relationNames.ts) : le libellé d'une valeur absente des options.
     const labels = relationNamesOf(parentRecord, field?.key);
     const hasLabels = Object.keys(labels).length > 0;
-    const fullRelation = baseRelation && (domain || Object.keys(defaults).length || hasLabels)
+    const fullRelation = baseRelation && (domain || remote || Object.keys(defaults).length || hasLabels)
       ? {
         ...baseRelation,
+        ...(remote ? { remote: true, domain: remoteDomain } : {}),
         ...(Object.keys(defaults).length ? { defaults: { ...(baseRelation.defaults || {}), ...defaults } } : {}),
-        ...(domain ? { allowedIds: filterOptionsByDomain(allOptions, domain).map((o: any) => o.value) } : {}),
+        ...(domain && !remote ? { allowedIds: filterOptionsByDomain(allOptions, domain).map((o) => o.value) } : {}),
         ...(hasLabels ? { labels: { ...labels, ...(baseRelation.labels || {}) } } : {}),
       }
       : baseRelation;

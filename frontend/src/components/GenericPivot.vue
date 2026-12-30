@@ -98,7 +98,8 @@ import BaseIcon from './BaseIcon.vue';
 // quel et filtré par la liste d'IDs déjà résolue ici (voir son prop `ids`), pas par un filtre
 // serveur sur les axes ligne/colonne : ce sont souvent des champs dérivés (related_field, ex:
 // division_id/mef_id) non filtrables en SQL.
-import { ref, computed, inject, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
+import { useResourceSchema } from '../services/resourceSchema';
 import { useQueryClient } from '@tanstack/vue-query';
 import * as api from '../services/api';
 import BaseButton from './BaseButton.vue';
@@ -136,7 +137,7 @@ const props = defineProps<{
   };
 }>();
 
-const openApiSpec = inject<any>('openApiSpec', ref(null));
+const resourceSchema = useResourceSchema();
 
 const loading = ref(true);
 const error = ref<string | null>(null);
@@ -158,21 +159,12 @@ const matrixCell = computed(() => props.pivotConfig?.matrix?.cell || { type: 'ag
 const colorField = computed(() => props.pivotConfig?.colorField);
 const selectionEnabled = computed(() => props.pivotConfig?.allowSelection !== false);
 
-const baseSchema = computed(() => openApiSpec.value?.components?.schemas?.[`${props.resourceKey}_CreatePayload`]);
-
 function fieldSchemaProp(field: string): any {
-  return baseSchema.value?.properties?.[field];
+  return resourceSchema.property(props.resourceKey, field);
 }
 
 function fieldResource(field: string): string | null {
-  const prop = fieldSchemaProp(field);
-  if (!prop) return null;
-  if (prop.resource) return prop.resource;
-  if (prop.anyOf) {
-    const opt = prop.anyOf.find((o: any) => o.resource);
-    if (opt) return opt.resource;
-  }
-  return null;
+  return resourceSchema.relationOf(props.resourceKey, field) ?? null;
 }
 
 function fieldLabel(field: string): string {

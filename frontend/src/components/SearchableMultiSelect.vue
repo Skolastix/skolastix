@@ -95,7 +95,10 @@
 
     <Teleport to="body">
       <div v-if="isOpen && !disabled" :id="listboxId" role="listbox" aria-multiselectable="true" :aria-labelledby="labelId" class="options-dropdown glass-morphism" :class="{ 'is-inline-dropdown': inline }" :style="dropdownStyle" @scroll="onScroll" ref="dropdownRef">
-        <div v-if="filteredOptions.length === 0 && actionEntries.length === 0" class="no-options">
+        <div v-if="filteredOptions.length === 0 && remoteLoading" class="no-options" aria-live="polite">
+          {{ $gettext('Recherche…') }}
+        </div>
+        <div v-else-if="filteredOptions.length === 0 && actionEntries.length === 0" class="no-options">
           {{ $gettext('Aucun résultat trouvé') }}
         </div>
         <div
@@ -148,6 +151,7 @@
       selectMode="multiple"
       :initialSearch="searchMoreQuery"
       :ids="relation.allowedIds"
+      :domain="relation.domain || undefined"
       :excludeIds="currentValues"
       :listConfig="searchMoreListConfig"
       :allowCreate="relationApi.canCreate.value"
@@ -164,7 +168,11 @@ import BaseIcon from './BaseIcon.vue';
 import { ref, computed, watch, onMounted, onUnmounted, useId } from 'vue';
 import { fetchGenericList } from '../services/api';
 import { useFloatingDropdown } from '../composables/useFloatingDropdown';
-import { MAX_RESULTS, filterRelationOptions, useRelationAutocomplete, type RelationConfig } from '../composables/useRelationAutocomplete';
+import {
+  MAX_RESULTS, filterRelationOptions, useRelationAutocomplete, useRelationValues, useRemoteRelationOptions, type RelationConfig,
+} from '../composables/useRelationAutocomplete';
+import { relatedRecord } from '../services/relatedRecords';
+import { thumbnailVersionKey } from '../utils/avatarUrl';
 import GenericListModal from './GenericListModal.vue';
 import RecordAvatar from './RecordAvatar.vue';
 import { recordAvatarUrl } from '../utils/avatarUrl';
@@ -345,10 +353,33 @@ onMounted(() => {
   if (props.dynamicSource) refreshDynamicOptions();
 });
 
-const activeOptions = computed(() => props.dynamicSource ? dynamicOptions.value : props.options);
-
 const relationApi = useRelationAutocomplete(() => props.relation);
 const canOpenTags = computed(() => !!props.relation?.params?.openOnClick && relationApi.canOpen.value);
+
+// Choix cherchés au serveur (`name_search`, audit FRONT-1) pour une relation sans liste fournie,
+// sans les valeurs déjà choisies (voir SearchableSelect.vue).
+const isRemote = computed(() => !!props.relation?.remote && !props.dynamicSource);
+const remote = useRemoteRelationOptions({
+  relation: () => props.relation,
+  enabled: () => isRemote.value && !props.disabled,
+  isOpen: () => isOpen.value,
+  query: () => searchQuery.value,
+  excluded: () => currentValues.value,
+  extraFields: () => (props.avatarField ? relationApi.publishedFields([thumbnailVersionKey(props.avatarField)]) : []),
+});
+const remoteLoading = computed(() => isRemote.value && remote.loading.value);
+// Étiquettes des valeurs choisies : nom quand la ligne ne le donne pas, couleur de l'enregistrement
+// lié (champ `color`) et empreinte de sa vignette, lus par identifiant, en lot pour toute la page.
+useRelationValues(
+  relationApi,
+  () => (isRemote.value ? currentValues.value : []),
+  () => ['color', ...(props.avatarField ? [thumbnailVersionKey(props.avatarField)] : [])],
+);
+
+const activeOptions = computed<Option[]>(() => {
+  if (isRemote.value) return remote.options.value;
+  return props.dynamicSource ? dynamicOptions.value : props.options;
+});
 
 function recordColor(opt: Option | undefined): string | undefined {
   const color = opt?.rawData?.color;
@@ -363,9 +394,15 @@ const selectedOptions = computed(() => {
   return currentEntries.value
     .map(entry => {
       const opt = activeOptions.value.find(o => String(o.value) === String(entry.id));
-      if (opt) return { ...opt, mode: entry.mode, color: recordColor(opt), outOfList: false };
+      if (opt && !isRemote.value) return { ...opt, mode: entry.mode, color: recordColor(opt), outOfList: false };
       if (!props.relation) return null;
       const label = relationApi.labelOf(entry.id) ?? fallbackRelationLabel(entry.id);
+      // Choix cherchés au serveur : la valeur n'est pas « hors liste », son enregistrement (couleur,
+      // vignette) est celui lu par identifiant.
+      if (isRemote.value) {
+        const rawData = relatedRecord(props.relation.resource, entry.id);
+        return { value: entry.id, label, rawData, mode: entry.mode, color: recordColor({ value: entry.id, label, rawData }), outOfList: false };
+      }
       return { value: entry.id, label, mode: entry.mode, color: undefined, outOfList: true };
     })
     .filter((opt): opt is Option & { mode: string; color: string | undefined; outOfList: boolean } => !!opt);
@@ -382,9 +419,10 @@ function isHighlighted(value: any) {
 
 // Filtrer les options par recherche (casse et accents ignorés). Pour une relation : valeurs déjà
 // choisies exclues et 8 résultats au plus, le reste par « Rechercher plus… » (§ 3.1).
+// Choix cherchés au serveur : déjà filtrés par la saisie et sans les valeurs choisies.
 const filtered = computed(() => filterRelationOptions(
   activeOptions.value,
-  searchQuery.value,
+  isRemote.value ? '' : searchQuery.value,
   props.relation ? new Set(currentValues.value.map(String)) : new Set(),
   props.relation ? MAX_RESULTS : Infinity,
 ));
@@ -395,7 +433,9 @@ const actionEntries = computed<{ kind: ActionKind; label: string }[]>(() => {
   if (!props.relation) return [];
   const query = searchQuery.value.trim();
   const entries: { kind: ActionKind; label: string }[] = [];
-  if (activeOptions.value.length > 0) entries.push({ kind: 'search-more', label: $gettext('Rechercher plus…') });
+  if (activeOptions.value.length > 0 || (isRemote.value && (remote.hasMore.value || query))) {
+    entries.push({ kind: 'search-more', label: $gettext('Rechercher plus…') });
+  }
   if (relationApi.canQuickCreate(query)) entries.push({ kind: 'quick-create', label: $gettext('Créer « %{name} »', { name: query }) });
   if (relationApi.canCreateEdit.value) entries.push({ kind: 'create-edit', label: $gettext('Créer et modifier…') });
   return entries;
