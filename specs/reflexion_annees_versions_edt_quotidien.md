@@ -3,7 +3,8 @@
 *Statut : réflexion du 23 décembre 2026, révisée le 29 décembre (plus de tables de versions : on
 applique le modèle annuel directement au quotidien, comme EDT, §5.2 ; plus de photos dans la base :
 les essais passent par la duplication de base, §3). Les décisions prises le 29 décembre sont
-rassemblées au §9 et au §10.11 ; le reste est proposé, et **rien n'est implémenté**. Elle
+rassemblées au §9 et au §10.11 ; le reste est proposé, et **rien n'est implémenté**. Le §11
+(30 décembre) propose le menu « Gestion quotidienne ». Elle
 complète le plan de montée en charge
 ([plan_montee_en_charge_multi_base.md](plan_montee_en_charge_multi_base.md)),
 qu'elle a fait réviser (§7) et qui fait référence pour tout ce qui touche à l'hébergement. Une fois
@@ -1285,3 +1286,202 @@ part.
 **Recommandation** : construire d'abord la validation explicite, seule ; elle sert aussi de socle au
 temps réel (même différence, mêmes conflits, mêmes notifications). Ajouter le temps réel ensuite,
 si des établissements le demandent.
+
+## 11. Le menu « Gestion quotidienne »
+
+*Proposition du 30 décembre 2026, non décidée. Maquettes dans
+[reflexion_annees_versions_edt_quotidien/](reflexion_annees_versions_edt_quotidien/)
+(`maquettes_quotidien.html`, images `q1` à `q6` ; recapture :
+`node specs/reflexion_annees_versions_edt_quotidien/capture.mjs maquettes_quotidien.html`).*
+
+### 11.1 Le menu
+
+Une nouvelle racine, **« Gestion quotidienne »**, après « Emploi du temps », dans la même teinte
+(Klepsydrix, `teal` : une couleur par module, architecture.md §30) :
+
+| Entrée | Contenu | Figure |
+|---|---|---|
+| **Semaine** | Le visualiseur sur une semaine datée (§11.2), avec le choix des jours affichés | q1, q3, q6 |
+| **Séances** | La liste des séances, sur le modèle de la liste des Cours (§11.4) | q4 |
+| **Absences** | La liste et la fiche des absences, avec leurs remplaçants et les séances touchées | q5 |
+| **Conflits avec le modèle** | La liste des séances laissées de côté par une application (§10.12) | t4 |
+| **Journal des changements** | Le journal `lesson_change`, en lecture seule | — |
+
+Le menu est ouvert au groupe « Vie scolaire » (§9) et à ceux qui l'impliquent (Gestionnaire,
+Admin). Les enseignants, les élèves et les familles ne passent pas par lui : ils verront leur
+emploi du temps par la diffusion (§5.4). Restent dans « Emploi du temps » : le visualiseur de
+l'annuel, avec le bandeau des changements non appliqués et la fenêtre « Appliquer au quotidien »
+(figures t2 et t3).
+
+### 11.2 Le visualiseur de la semaine : les ajustements proposés
+
+![Semaine datée](reflexion_annees_versions_edt_quotidien/q1-semaine.png)
+
+Même grille, mêmes filtres de ressources, mêmes gestes que le visualiseur de l'annuel. Ce qui
+change :
+
+1. **Une vraie semaine.** Navigation ‹ ›, « Aujourd'hui », choix d'une date ; la semaine A ou B est
+   affichée (calendrier `WeekCalendar`), plus choisie ; une semaine de vacances affiche une grille
+   vide avec le nom des vacances. Pas de nouveau sélecteur dans la barre : les filtres par
+   ressource restent ceux de la grille de l'annuel, et les jours affichés se choisissent dans les
+   réglages de la grille (point 7).
+2. **Des colonnes datées.** « Mar. 5 janv. » ; le jour passé est grisé et ne se modifie plus (sauf
+   le droit « corriger le passé ») ; aujourd'hui est surligné, avec la ligne de l'heure ; un jour
+   fermé (absence de l'établissement, jour férié) est hachuré avec son motif.
+3. **Des cartes qui montrent l'état de la séance** : à traiter (touchée par une absence, sans
+   décision), annulée (hachurée, barrée), remplacement et rattrapage (filet), salle changée,
+   écourtée, déplacée (fantôme à l'ancienne place), verrouillée (cadenas : appel fait, travail à
+   faire), appel fait (coche). Les étiquettes sont celles du §10.4, dérivées, jamais stockées.
+4. **Le volet « À traiter »** remplace « Cours à planifier » : absences sans décision, séances sans
+   salle, conflits avec le modèle ; un clic filtre la grille.
+5. **La fiche de la séance** remplace la Fiche T du cours : la fiche générique de `lessons` en
+   fenêtre (GenericForm), avec ses actions en tête (`__actions__`) : Remplacer…, Annuler la
+   séance, Changer de salle, Déplacer…, Écourter, Ouvrir le cours. Une séance passée n'offre que
+   « Corriger ».
+
+   ![Fiche de la séance](reflexion_annees_versions_edt_quotidien/q2-fiche-seance.png)
+
+6. **Des gestes datés.** Glisser une carte dans la même journée la modifie sur place ; vers un autre
+   jour, c'est un déplacement (nouvelle séance liée par `lesson_links`) ; jamais vers le passé.
+   Le dépôt sur une ressource occupée ouvre la fenêtre de conflit existante, avec les contrôles
+   datés. Tirer le bord d'une carte l'écourte ou la prolonge. Dessiner une plage crée une séance
+   ajoutée (origine « saisie »), plus un cours.
+7. **Choisir les jours affichés**, dans la section « Ce qui est affiché » du panneau des réglages
+   de la grille (engrenage en bout de barre de filtres), sur les **deux** visualiseurs :
+   - **visualiseur de l'annuel** : une case par jour où l'établissement a des créneaux, toutes
+     cochées par défaut (donc rien ne change tant qu'on n'y touche pas), mémorisées avec les
+     autres réglages de la grille, par base. Les onglets « Emploi du temps » des fiches, qui n'ont
+     pas de réglages, montrent toujours tous les jours ;
+   - **visualiseur de la gestion quotidienne** : des valeurs relatives à aujourd'hui, à la place de
+     « Semaines » et « Période » : **toute la semaine** (défaut), **aujourd'hui**, **demain**,
+     **jusqu'à la fin de la semaine**. Avec « aujourd'hui » ou « demain », les flèches ‹ › avancent
+     d'un jour ; un jour fermé reste affiché, hachuré, avec son motif.
+
+   Combiné à la mise en page « ressources en colonnes », qui existe déjà, et aux enseignants choisis
+   dans le filtre « Enseignants », c'est la vue du matin pour la vie scolaire : un seul jour, une
+   colonne par enseignant, qui montre d'un coup d'œil qui est libre. Aucun sélecteur
+   « Enseignants / Salles / Classes » de plus : les filtres par ressource suffisent.
+
+   ![Aujourd'hui, enseignants en colonnes](reflexion_annees_versions_edt_quotidien/q3-journee.png)
+
+   ![Choisir les jours affichés](reflexion_annees_versions_edt_quotidien/q6-reglages-jours.png)
+
+8. **« Remplacer… »** propose les enseignants libres à cette date, même discipline d'abord (une
+   requête par ressource et date) ; glisser une séance à traiter vers la colonne d'un enseignant
+   libre ouvre la même fenêtre, pré-remplie. Le classement plus fin (heatmap datée, §10.8) vient
+   ensuite.
+9. **Ce qui disparaît** dans ce visualiseur : le choix de la semaine A/B et des périodes, le
+   placement assisté et le score, « Placer les N », l'épinglage. Ils appartiennent à l'annuel.
+
+**Plus tard** : impression de la journée, aide au rattrapage et permutations (§10.8), listes du
+jour (permanence, PPMS, entrées et sorties).
+
+### 11.3 Ajouter cette couche sans toucher aux autres usages du visualiseur
+
+**Ce qui existe.** Le panneau `TimetableGrid` (`TimetableView.vue`, module `timetable_base`) sert
+à **sept** endroits : le visualiseur (page entière) et six onglets « Emploi du temps » de fiches
+(enseignants, personnels, classes, groupes, élèves, salles), qui passent `panel.context`.
+`TimetableView.vue` est l'**enveloppe** : elle lit l'état partagé du module (`timetable.ts` :
+cours, filtres, semaine, sélection) et branche les gestes. Les composants de grille
+(`components/TimetableGrid.vue`, `GridContainer`, `BaseGrid`, `CourseCard`, `GridFilterBar`,
+`Sidebar`) sont presque entièrement **pilotés par leurs propriétés et leurs événements** ; ils ne
+lisent du partagé que les réglages d'affichage (store `grid` : couleurs, gestes) et des listes de
+référence. Un précédent existe : les morceaux de l'emploi du temps effectif d'un élève
+(`student_piece`, `studentTimetables.ts`) sont déjà des **copies de cours adaptées** que la grille
+affiche sans savoir d'où elles viennent.
+
+**Le principe** : les composants de grille restent ceux de `timetable_base` ; le quotidien a **sa
+propre enveloppe**, dans **son propre module**.
+
+1. **Un module `timetable_daily`**, qui dépend de `timetable_base` : modèles du quotidien, menu
+   (`ui.json`), et dossier miroir `frontend/src/modules/timetable_daily/` qui déclare un panneau
+   `DailyTimetableGrid` → `DailyTimetableView.vue` (registre des modules, architecture.md §28).
+   Sans le module, rien ne change : son code n'est même pas téléchargé.
+2. **Son propre état** (`useDailyTimetable`) : semaine affichée, filtres, sélection, séances lues par
+   l'API générique avec un domaine sur la date. Il ne lit ni n'écrit l'état du visualiseur de
+   l'annuel (`timetable.ts`), et surtout pas `gridStore.selectedCourseIds` : la Fiche T des cours
+   (`CoursePopinOverlay`, montée en permanence) s'ouvrirait sur un identifiant de séance. Les
+   réglages d'affichage (couleurs, gestes) peuvent rester communs.
+3. **Un adaptateur `lessonToCard`**, sur le modèle de `student_piece` : une séance devient une carte
+   de la même forme qu'un cours (créneau retrouvé par le jour et la minute de début, durée,
+   ressources, sous les mêmes noms grâce au mixin du §10.6), plus un champ d'interface
+   `lesson_view` (état, étiquettes, verrou, séance d'origine). Règle à tenir : **une séance commence
+   toujours sur un créneau de la grille**, comme un cours (le pas horaire, architecture.md §10.C).
+4. **Des ajouts dans `timetable_base`, tous facultatifs**, dont la valeur par défaut reproduit
+   exactement l'écran d'aujourd'hui :
+
+   | Ajout | Composant | Sans lui (les sept usages actuels) |
+   |---|---|---|
+   | `timeMode: 'annual' \| 'dated'` | `TimetableGrid`, `GridFilterBar`, `GridSettingsPanel` | `'annual'` : semaine A/B et périodes, comme aujourd'hui ; `'dated'` affiche à la place le navigateur de semaine, et dans les réglages les jours relatifs (aujourd'hui, demain…) |
+| `visibleDays` (jours de la semaine affichés) | `GridContainer`, `BaseGrid` | Tous les jours ouverts, comme aujourd'hui. Le visualiseur de l'annuel le tire de ses nouvelles cases à cocher, celui du quotidien de son choix relatif |
+   | `dayHeaders` (libellé daté, aujourd'hui, fermé et motif) | `BaseGrid` | En-têtes actuels (« Lundi ») |
+   | `nowMinutes` (ligne de l'heure) | `BaseGrid` | Pas de ligne |
+   | `lesson_view` sur une carte | `CourseCard` | Carte actuelle |
+   | emplacement (`slot`) du volet latéral | `Sidebar` / `TimetableGrid` | Volet « Cours à planifier » actuel |
+   | `canDrop(carte, cible)` | glisser-déposer | Tout dépôt permis, comme aujourd'hui |
+
+   Le placement assisté, le score et « Placer les N » dépendent déjà de propriétés
+   (`fetchHeatmap`, `showScore`, `canPlace`) : l'enveloppe du quotidien ne les passe pas.
+5. **Les gestes restent des événements** (`move`, `resizeCourse`, `selectCourse`, `createCourseAt`…),
+   que chaque enveloppe interprète : `TimetableView` déplace un cours (`timetable.ts`),
+   `DailyTimetableView` modifie ou déplace une séance (API des séances, déplacement = nouvelle
+   séance et lien).
+6. **Des garde-fous** : les tests actuels de la grille (`TimetableView.form.test.ts`,
+   `GridContainer.resources.test.ts`, `CourseCard.resize.test.ts`…) passent sans changement ; un test
+   vérifie qu'en l'absence des nouvelles propriétés le visualiseur et un onglet de fiche
+   s'affichent comme avant ; de nouveaux tests couvrent le mode daté ; une vérification dans le
+   navigateur porte sur le visualiseur, une fiche et la semaine datée.
+
+**Écarté** : un paramètre `"mode": "daily"` sur le panneau `TimetableGrid` existant. Il ferait
+cohabiter l'annuel et le quotidien dans la même enveloppe et le même état partagé, chaque
+fonction testant le mode : c'est précisément ce qui toucherait les sept usages actuels.
+
+### 11.4 La liste des séances
+
+![Liste des séances](reflexion_annees_versions_edt_quotidien/q4-seances.png)
+
+Sur le modèle de « Emploi du temps › Cours › Liste » : une **liste générique** de `lessons` à
+gauche, la **fiche générique** à droite (`ui.json` seulement).
+
+- **Colonnes** : horaire, matière, classes, enseignants, salles, état (avec l'étiquette dérivée) ;
+  masquées par défaut : nature, origine, cours d'origine, cause, type de remplacement.
+- **Regroupement par date** (`groupBy`) ; **arbre** des parties d'une séance composée
+  (`treeBy: parent_lesson_id`, comme `parent_id` pour les cours).
+- **Filtres prédéfinis** (`predefinedFilters`, domaines) : Cette semaine, À traiter, Annulées,
+  Remplacements, Sans salle, Conflits avec le modèle (`model_conflict`), Verrouillées, Passées.
+- **Fiche en onglets** : Séance (date, horaire, ressources, état, nature, cause), Élèves (emploi du
+  temps effectif à la date, ajustements de la séance), Liens (`lesson_links` dans les deux sens),
+  Journal (`lesson_change`), Prévu (`planned`, en lecture seule) ; mêmes actions qu'au §11.2.
+
+### 11.5 Les objets du quotidien, et où les trouver
+
+![Absences](reflexion_annees_versions_edt_quotidien/q5-absences.png)
+
+| Objet | Table | Où on le trouve |
+|---|---|---|
+| **Séance** et ses sept tables de ressources | `lessons`, `lesson_teachers`… (§10.6) | Gestion quotidienne › Semaine (grille) et › Séances (liste) |
+| **Absence** (enseignant, salle, classe, groupe, partie de classe, élève, établissement) | `resource_absence` | Gestion quotidienne › Absences |
+| **Remplaçants de longue durée** | `resource_absence_substitutes` | Liste intégrée de la fiche d'une absence |
+| **Liens entre séances** | `lesson_links` | Onglet « Liens » de la fiche d'une séance ; pas d'entrée de menu |
+| **Ajustements d'un élève sur une séance** | `student_lesson_adjustments` | Onglet « Élèves » de la fiche d'une séance, et fiche de l'élève, à côté de ses aménagements à l'année |
+| **Journal des changements** | `lesson_change` | Gestion quotidienne › Journal des changements (lecture seule), et onglet « Journal » de la fiche d'une séance |
+| **Conflit avec le modèle** | colonne `model_conflict` de la séance | Gestion quotidienne › Conflits avec le modèle |
+| **Changements non appliqués** | champ calculé sur les cours | Emploi du temps › Visualiseur (bandeau et liste ouverte par « Voir ») |
+| **Autorisation de sortie** | colonne de l'élève | Fiche de l'élève |
+| **Réglages** (mode, regroupement des notifications, horizon de diffusion) | paramètres de la base | Paramètres › Réglages |
+
+Plus tard, une entrée « Listes du jour » réunira les listes de permanence, du PPMS et d'entrées et
+de sorties (§10.8).
+
+### 11.6 Découpage proposé
+
+1. Le module `timetable_daily`, ses modèles, la liste **Séances** et la liste **Absences**, en
+   consultation (les séances générées par « Appliquer au quotidien »).
+2. La **semaine datée** en lecture : adaptateur, ajouts facultatifs de `timetable_base`, volet « À
+   traiter ».
+3. Les **gestes et les actions** : fiche de la séance, Remplacer…, Annuler, Déplacer, Écourter,
+   traitement des absences, conflits avec le modèle.
+4. Le journal des changements.
+
+Le **choix des jours affichés** sur le visualiseur de l'annuel (cases par jour, `visibleDays`) ne
+dépend pas du quotidien : il peut être fait avant, et sert ensuite tel quel au quotidien.

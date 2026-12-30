@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Maquettes — menu « Gestion quotidienne » : semaine datée, fiche séance, journée, séances, absences</title>
+<!--
+  Maquettes de specs/reflexion_annees_versions_edt_quotidien.md, §11 (2026-12-30), non décidées.
+  Gabarit commun repris de maquettes.html (même dossier) : la page s'ouvre seule. Le texte du document
+  prime sur le dessin. Capture : node specs/reflexion_annees_versions_edt_quotidien/capture.mjs maquettes_quotidien.html
+-->
+<style>
+@font-face {
+  font-family: 'InterLocal';
+  src: url('../../site/node_modules/vitepress/dist/client/theme-default/fonts/inter-roman-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: block;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #E9EAEC; padding: 24px; font-family: 'InterLocal', 'Inter', system-ui, sans-serif; color: #18181B; }
+
+/* ---------- Cadre ---------- */
+.cmp { background: #fff; border-radius: 12px; padding: 20px 22px 22px; margin-bottom: 32px; width: 1210px; }
+.fig-title { font: 600 17px/1.3 'InterLocal', 'Inter', system-ui, sans-serif; margin-bottom: 4px; }
+.fig-sub { font: 400 13px/1.45 'InterLocal', 'Inter', system-ui, sans-serif; color: #52525B; margin-bottom: 16px; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+.col-label { font: 600 12px/1 'InterLocal', 'Inter', system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+.col-label .dot { width: 8px; height: 8px; border-radius: 50%; }
+.col-label.a { color: #0F766E; } .col-label.a .dot { background: #0F766E; }
+.col-label.n { color: #3F3F46; } .col-label.n .dot { background: #71717A; }
+.panel { border: 1px solid #D4D4D8; border-radius: 8px; overflow: hidden; position: relative; }
+.notes { margin-top: 10px; font: 400 12.5px/1.5 'InterLocal', 'Inter', system-ui, sans-serif; color: #3F3F46; padding-left: 18px; }
+.notes li { margin-bottom: 3px; }
+.notes b { font-weight: 600; }
+.notes code, .fig-sub code { font: 11.5px ui-monospace, 'DejaVu Sans Mono', monospace; background: #F4F4F5; padding: 0 3px; border-radius: 3px; }
+.ic { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; vertical-align: middle; }
+.ic.s14 { width: 14px; height: 14px; } .ic.s12 { width: 12px; height: 12px; }
+.tag-reco { display: inline-block; font: 700 11px/1 'InterLocal', 'Inter', system-ui, sans-serif; color: #fff; background: #0F766E; border-radius: 4px; padding: 4px 7px; margin-left: 8px; vertical-align: 2px; letter-spacing: .03em; }
+.tag-cost { display: inline-block; font: 600 11px/1 'InterLocal', 'Inter', system-ui, sans-serif; color: #3F3F46; background: #F4F4F5; border: 1px solid #E4E4E7; border-radius: 4px; padding: 3px 7px; margin-left: 6px; vertical-align: 2px; }
+.pin { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font: 700 10.5px/1 'InterLocal', 'Inter', system-ui, sans-serif; color: #fff; background: #0F766E; flex: none; }
+.pinned { position: relative; }
+.pinned > .pin { position: absolute; top: -9px; right: -9px; z-index: 6; }
+
+/* ---------- Interface (charte actuelle) ---------- */
+.app {
+  --accent: #0F766E; --sub: #E3F1EF; --onsub: #115E59; --accent-border: #A7D8D1;
+  --border: #E4E4E7; --strong: #D4D4D8; --ctrl: #8A8A93; --muted: #68686F; --text: #18181B; --text2: #3F3F46;
+  --bgm: #F4F4F5; --bgs: #FAFAFA; --danger: #B91C1C; --danger-bg: #FEF2F2; --danger-border: #FECACA;
+  --warning: #B45309; --warning-bg: #FFFBEB; --warning-border: #FDE68A;
+  font: 13px/1.4 'InterLocal', 'Inter', system-ui, sans-serif; color: var(--text); background: #fff; position: relative;
+}
+.row { display: flex; align-items: center; gap: 8px; }
+.spacer { flex: 1; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.h { font-weight: 600; font-size: 13.5px; }
+.lab { font-weight: 500; color: var(--text2); font-size: 12.5px; white-space: nowrap; }
+.fld { min-height: 32px; border: 1px solid var(--ctrl); border-radius: 4px; background: #fff; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; white-space: nowrap; }
+.fld.dis { background: var(--bgm); border-color: var(--border); color: var(--muted); }
+.btn { display: inline-flex; align-items: center; gap: 6px; font: 600 12.5px/1.2 'InterLocal', 'Inter', system-ui, sans-serif; padding: 7px 12px; border-radius: 4px; border: 1px solid var(--strong); background: #fff; color: var(--text); white-space: nowrap; }
+.btn.p { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.sm { padding: 4px 9px; font-size: 12px; }
+.btn.ghost { border-color: transparent; background: transparent; }
+.link { color: var(--accent); font-weight: 600; }
+.radio { width: 15px; height: 15px; border-radius: 50%; border: 1.5px solid var(--ctrl); display: inline-grid; place-items: center; flex: none; background: #fff; margin-top: 2px; }
+.radio.on { border-color: var(--accent); }
+.radio.on::after { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.opt { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; }
+.opt.on { border-color: var(--accent-border); background: #F6FBFA; }
+.opt .t { font-weight: 600; }
+.opt .d { font-size: 12.5px; color: var(--text2); margin-top: 2px; }
+.badge { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 9999px; font-size: 11.5px; font-weight: 600; }
+.badge.warn { background: var(--warning-bg); color: var(--warning); border: 1px solid var(--warning-border); }
+.badge.acc { background: var(--sub); color: var(--onsub); border: 1px solid var(--accent-border); }
+.badge.neu { background: var(--bgm); color: var(--text2); border: 1px solid var(--border); }
+
+/* En-tête de page */
+.topbar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 3px solid var(--accent); font-size: 14px; color: var(--text2); }
+.topbar b { color: var(--text); }
+.band { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--border); font-size: 12.5px; }
+.band.warn { background: var(--warning-bg); color: #78350F; border-bottom-color: var(--warning-border); }
+.band.live { background: var(--sub); color: var(--onsub); border-bottom-color: var(--accent-border); }
+
+/* Grille d'emploi du temps */
+.tt { display: grid; grid-template-columns: 62px repeat(5, 1fr); font-size: 12px; }
+.tt .hd { background: var(--bgs); border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); padding: 6px; font-weight: 600; text-align: center; }
+.tt .hr { border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 6px 4px; color: var(--muted); font-weight: 600; height: 54px; }
+.tt .c { border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); height: 54px; padding: 3px; position: relative; background: #F3FAF8; }
+.card { height: 100%; border-radius: 5px; padding: 4px 6px; font-size: 11.5px; line-height: 1.25; position: relative; border: 1px solid rgba(0,0,0,.06); }
+.card b { font-size: 12px; }
+.card.m { background: #C7D2FE; } .card.f { background: #FBCFE8; } .card.h { background: #FDE68A; } .card.e { background: #BBF7D0; }
+.card.drag { outline: 2px solid var(--accent); outline-offset: 1px; }
+.card .na { position: absolute; top: 4px; right: 4px; width: 9px; height: 9px; border-radius: 50%; background: #D97706; box-shadow: 0 0 0 2px #fff; }
+
+/* Notifications, fenêtres */
+.toast { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 8px; background: #fff; box-shadow: 0 12px 24px -6px rgba(9,9,11,.18); padding: 10px 10px 10px 12px; }
+.toast .t { font-weight: 600; font-size: 13px; }
+.toast .d { font-size: 12.5px; color: var(--text2); margin-top: 2px; }
+.veil { position: absolute; inset: 0; background: rgba(9,9,11,.45); }
+.dialog { position: relative; background: #fff; border-radius: 8px; box-shadow: 0 12px 24px -6px rgba(9,9,11,.25); }
+.dialog .dh { display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 12px 18px; border-bottom: 1px solid var(--border); font-weight: 600; font-size: 15px; }
+.dialog .db { padding: 14px 18px; display: flex; flex-direction: column; gap: 12px; }
+.dialog .df { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 18px; border-top: 1px solid var(--border); background: var(--bgs); border-radius: 0 0 8px 8px; }
+.sumtbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.sumtbl td { padding: 6px 10px; border-bottom: 1px solid var(--border); }
+.sumtbl td.n { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; width: 70px; }
+.sumtbl tr:last-child td { border-bottom: 0; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.tbl th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); padding: 7px 10px; border-bottom: 1px solid var(--border); background: var(--bgs); white-space: nowrap; }
+.tbl td { padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.sect { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.form-row { display: grid; grid-template-columns: 210px 1fr; gap: 10px 16px; align-items: start; }
+.help { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.sb { width: 200px; flex: none; border-right: 1px solid var(--border); background: #fff; padding: 10px 8px; font-size: 13px; }
+.sb .it { padding: 7px 10px; border-radius: 4px; color: var(--text2); }
+.sb .it.on { background: var(--sub); color: var(--onsub); font-weight: 600; }
+.sb .grp { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; padding: 10px 10px 4px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-zap" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></symbol>
+  <symbol id="i-cog" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></symbol>
+</svg>
+<style>
+/* --- Compléments propres aux maquettes du quotidien --- */
+.navtree { width: 210px; flex: none; border-right: 1px solid var(--border); background: #fff; padding: 10px 8px; font-size: 13px; }
+.navtree .root { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 4px; font-weight: 600; color: var(--text2); }
+.navtree .root .dot { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; background: var(--bgm); color: var(--text2); }
+.navtree .root.on .dot { background: var(--accent); color: #fff; }
+.navtree .child { padding: 6px 8px 6px 38px; border-radius: 4px; color: var(--text2); }
+.navtree .child.on { background: var(--sub); color: var(--onsub); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
+.navtree .new { font-size: 10.5px; font-weight: 700; color: var(--onsub); background: var(--sub); border-radius: 4px; padding: 1px 5px; margin-left: 4px; }
+.bar { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.weeknav { display: inline-flex; align-items: center; border: 1px solid var(--ctrl); border-radius: 4px; overflow: hidden; }
+.weeknav span { padding: 5px 9px; }
+.weeknav .arr { color: var(--text2); border-right: 1px solid var(--border); }
+.weeknav .arr.r { border-right: 0; border-left: 1px solid var(--border); }
+.weeknav .lbl { font-weight: 600; }
+.seg { display: inline-flex; border: 1px solid var(--strong); border-radius: 4px; overflow: hidden; font-size: 12.5px; }
+.seg span { padding: 5px 10px; }
+.seg span.on { background: var(--sub); color: var(--onsub); font-weight: 600; }
+.dg { display: grid; grid-template-columns: 56px repeat(5, 1fr); font-size: 11.5px; position: relative; }
+.dg .hd { background: var(--bgs); border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); padding: 5px 4px; text-align: center; line-height: 1.25; }
+.dg .hd b { font-size: 12.5px; }
+.dg .hd.today { background: var(--sub); color: var(--onsub); }
+.dg .hd.past { color: var(--muted); }
+.dg .hr { border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 5px 4px; color: var(--muted); font-weight: 600; height: 58px; }
+.dg .c { border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); height: 58px; padding: 3px; position: relative; background: #F3FAF8; }
+.dg .c.past { background: #F4F4F5; }
+.dg .c.closed { background: repeating-linear-gradient(45deg, #F4F4F5 0 6px, #E4E4E7 6px 8px); }
+.closedlbl { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); background: #fff; border: 1px solid var(--strong); border-radius: 6px; padding: 6px 8px; font-size: 11.5px; text-align: center; z-index: 2; width: 88%; }
+.card { height: 100%; border-radius: 5px; padding: 3px 6px; font-size: 11px; line-height: 1.25; position: relative; border: 1px solid rgba(0,0,0,.06); overflow: hidden; }
+.card b { font-size: 11.5px; }
+.card.m { background: #C7D2FE; } .card.f { background: #FBCFE8; } .card.h { background: #FDE68A; } .card.e { background: #BBF7D0; } .card.a { background: #E9D5FF; } .card.p { background: #FED7AA; }
+.card.past { opacity: .55; }
+.card.cancel { background: repeating-linear-gradient(135deg, #fff 0 5px, #F4F4F5 5px 7px) !important; border: 1px dashed var(--ctrl); color: var(--muted); }
+.card.cancel b { text-decoration: line-through; }
+.card.repl { box-shadow: inset 3px 0 0 var(--accent); }
+.card.ghost { background: transparent !important; border: 1.5px dashed var(--ctrl); color: var(--muted); }
+.lbl { display: inline-block; font-size: 10px; font-weight: 700; border-radius: 3px; padding: 0 4px; margin-top: 2px; }
+.lbl.red { background: #FFE4E6; color: #9F1239; } .lbl.acc { background: var(--sub); color: var(--onsub); } .lbl.amb { background: var(--warning-bg); color: var(--warning); border: 1px solid var(--warning-border); } .lbl.neu { background: #fff; color: var(--text2); border: 1px solid var(--border); }
+.card .lk { position: absolute; right: 4px; top: 3px; color: var(--muted); }
+.nowline { position: absolute; left: 56px; height: 0; border-top: 2px solid #E11D48; z-index: 3; }
+.nowline::before { content: ''; position: absolute; left: -4px; top: -5px; width: 8px; height: 8px; border-radius: 50%; background: #E11D48; }
+.side { width: 250px; flex: none; border-left: 1px solid var(--border); background: #fff; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; font-size: 12.5px; }
+.side .grp { border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; }
+.side .grp .t { font-weight: 600; display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.side .it { padding: 4px 0; border-top: 1px solid var(--border); display: flex; gap: 6px; align-items: baseline; }
+.side .it:first-of-type { border-top: 0; }
+.rg { display: grid; grid-template-columns: 56px repeat(5, 1fr); font-size: 11.5px; }
+.rg .hd { background: var(--bgs); border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); padding: 6px 4px; text-align: center; font-weight: 600; }
+.rg .hd.abs { background: #FFF1F2; color: #9F1239; }
+.rg .hr { border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 5px 4px; color: var(--muted); font-weight: 600; height: 50px; }
+.rg .c { border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); height: 50px; padding: 3px; background: #F3FAF8; }
+.rg .c.free { background: #fff; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip2 { border: 1px solid var(--strong); border-radius: 9999px; padding: 3px 10px; font-size: 12px; background: #fff; }
+.chip2.on { background: var(--sub); border-color: var(--accent-border); color: var(--onsub); font-weight: 600; }
+.grouprow td { background: var(--bgs); font-weight: 600; color: var(--text2); }
+.tabs2 { display: flex; gap: 2px; border-bottom: 1px solid var(--border); padding: 0 12px; }
+.tabs2 span { padding: 8px 10px; font-weight: 500; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; font-size: 12.5px; }
+.tabs2 span.on { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
+.kv { display: grid; grid-template-columns: 150px 1fr; gap: 8px 12px; padding: 12px; font-size: 12.5px; align-items: center; }
+.kv .k { color: var(--text2); font-weight: 500; }
+.tag2 { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 9px; border-radius: 9999px; background: var(--bgm); border: 1px solid var(--border); font-size: 12px; margin-right: 4px; }
+.diff { color: var(--muted); text-decoration: line-through; margin-right: 6px; }
+.gsp { border: 1px solid var(--border); border-radius: 8px; background: #fff; box-shadow: 0 12px 24px -6px rgba(9,9,11,.14); font-size: 12.5px; }
+.gsp .gh { display: flex; align-items: baseline; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.gsp .gh b { font-size: 13.5px; } .gsp .gh span { color: var(--muted); font-size: 12px; }
+.gsp .gs { padding: 10px 12px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+.gsp .gs:last-child { border-bottom: 0; }
+.gsp .gt { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.gsp .gl { display: grid; grid-template-columns: 110px 1fr; gap: 8px; align-items: start; }
+.gsp .gl > span:first-child { color: var(--text2); font-weight: 500; padding-top: 3px; }
+.cb { width: 14px; height: 14px; border: 1.5px solid var(--ctrl); border-radius: 3px; display: inline-grid; place-items: center; background: #fff; flex: none; }
+.cb.on { background: var(--accent); border-color: var(--accent); }
+.cb.on::after { content: ''; width: 7px; height: 4px; border: 2px solid #fff; border-top: 0; border-right: 0; transform: rotate(-45deg) translate(1px,-1px); }
+.daybox { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+.daybox label, .radios label { display: inline-flex; align-items: center; gap: 6px; }
+.radios { display: flex; flex-direction: column; gap: 5px; }
+.wk { display: inline-flex; gap: 6px; } .wk span { border: 1px solid var(--strong); border-radius: 4px; padding: 3px 8px; }
+.wk span.on { background: var(--sub); border-color: var(--accent-border); color: var(--onsub); font-weight: 600; }
+.thumbs { display: flex; gap: 6px; } .thumbs span { border: 1px solid var(--strong); border-radius: 6px; padding: 6px 8px; font-size: 11.5px; text-align: center; width: 92px; }
+.thumbs span.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); color: var(--onsub); font-weight: 600; }
+.newtag { font-size: 10px; font-weight: 700; color: #fff; background: #0F766E; border-radius: 3px; padding: 1px 5px; margin-left: 6px; vertical-align: 1px; }
+.actbar { display: flex; gap: 6px; flex-wrap: wrap; padding: 10px 12px; border-bottom: 1px solid var(--border); background: var(--bgs); }
+</style>
+
+<!-- ===================================================================== -->
+<figure class="cmp" id="q1-semaine">
+  <div class="fig-title">1. « Gestion quotidienne › Semaine » : le visualiseur sur une semaine datée</div>
+  <div class="fig-sub">Même grille, mêmes filtres, mêmes gestes que le visualiseur de l'annuel ; ce qui change : la semaine est une vraie semaine (dates, vacances, fermetures), les cartes sont des séances avec leur état, et le volet de droite liste ce qui reste à traiter.</div>
+  <div class="panel app" style="display:flex">
+    <div class="navtree">
+      <div class="root"><span class="dot"><svg class="ic s14"><use href="#i-cal"/></svg></span>Emploi du temps</div>
+      <div class="root on pinned"><span class="dot"><svg class="ic s14"><use href="#i-cal"/></svg></span>Gestion quotidienne<span class="pin" style="right:-4px">1</span></div>
+      <div class="child on">Semaine</div>
+      <div class="child">Séances</div>
+      <div class="child">Absences</div>
+      <div class="child">Conflits avec le modèle</div>
+      <div class="child">Journal des changements</div>
+      <div class="root" style="margin-top:6px"><span class="dot"><svg class="ic s14"><use href="#i-cal"/></svg></span>Pré-rentrée</div>
+    </div>
+    <div style="flex:1;min-width:0;display:flex;flex-direction:column">
+      <div class="bar">
+        <span class="weeknav"><span class="arr">‹</span><span class="lbl">Semaine du 4 au 9 janvier 2027</span><span class="arr r">›</span></span><span class="pin" style="position:static">2</span>
+        <span class="btn sm">Aujourd'hui</span>
+        <span class="badge neu">Semaine A</span>
+        <span class="spacer"></span>
+        <span class="lab">Classes</span><span class="fld" style="min-height:28px">4e B</span><span class="ibtn" style="width:28px;height:28px;display:inline-grid;place-items:center;border:1px solid var(--strong);border-radius:4px"><svg class="ic s14"><use href="#i-cog"/></svg></span>
+      </div>
+      <div class="dg pinned">
+        <div class="hd"></div>
+        <div class="hd past"><b>Lun.</b> 4 janv.</div>
+        <div class="hd today"><b>Mar.</b> 5 janv. · aujourd'hui</div>
+        <div class="hd"><b>Mer.</b> 6 janv.</div>
+        <div class="hd"><b>Jeu.</b> 7 janv.</div>
+        <div class="hd"><b>Ven.</b> 8 janv.</div>
+
+        <div class="hr">8h00</div>
+        <div class="c past"><div class="card f past"><b>Français</b><br>Mme Roux · s. 8<span class="lk"><svg class="ic s12"><use href="#i-check"/></svg></span></div></div>
+        <div class="c"><div class="card e"><b>SVT</b><br>Mme Lin · s. 3<span class="lk"><svg class="ic s12"><use href="#i-lock"/></svg></span></div></div>
+        <div class="c"><div class="card ghost"><b>Hist.-géo.</b><br><span class="lbl neu">Déplacé → ven. 10 h</span></div></div>
+        <div class="c closed"></div>
+        <div class="c"><div class="card e"><b>SVT</b><br>Mme Lin · s. 3</div></div>
+
+        <div class="hr">9h00</div>
+        <div class="c past"><div class="card a past"><b>Anglais</b><br>Mme Martin · s. 8<span class="lk"><svg class="ic s12"><use href="#i-check"/></svg></span></div></div>
+        <div class="c"><div class="card m"><b>Maths</b><br>M. Durand · s. 12<br><span class="lbl amb">Prof. absent · à traiter</span></div></div>
+        <div class="c"><div class="card f"><b>Français</b><br>Mme Roux · s. 8</div></div>
+        <div class="c closed"></div>
+        <div class="c"><div class="card m"><b>Maths</b><br>M. Durand · s. 12<br><span class="lbl amb">Prof. absent · à traiter</span></div></div>
+
+        <div class="hr">10h00</div>
+        <div class="c past"><div class="card h past"><b>Hist.-géo.</b><br>M. Petit · s. 5<span class="lk"><svg class="ic s12"><use href="#i-check"/></svg></span></div></div>
+        <div class="c"><div class="card a repl"><b>Anglais</b><br>Mme Martin · s. 8<br><span class="lbl acc">Remplacement</span></div></div>
+        <div class="c"><div class="card m repl"><b>Maths</b><br>Mme Garnier · s. 12<br><span class="lbl acc">Remplacement</span></div></div>
+        <div class="c closed"><div class="closedlbl"><b>Établissement fermé</b><br>neige</div></div>
+        <div class="c"><div class="card h repl"><b>Hist.-géo.</b><br>M. Petit · s. 5<br><span class="lbl acc">Rattrapage</span></div></div>
+
+        <div class="hr">11h00</div>
+        <div class="c past"><div class="card p past"><b>EPS</b><br>M. Noël · gymnase<span class="lk"><svg class="ic s12"><use href="#i-check"/></svg></span></div></div>
+        <div class="c"><div class="card e"><b>SVT</b><br>Mme Lin · <b>s. 14</b><br><span class="lbl amb">Salle changée (s. 3)</span></div></div>
+        <div class="c"><div class="card p"><b>EPS</b><br>M. Noël · <span style="color:var(--danger)">sans salle</span></div></div>
+        <div class="c closed"></div>
+        <div class="c"><div class="card f"><b>Français</b><br>Mme Roux · s. 8<br><span class="lbl neu">Écourté (11 h 30)</span></div></div>
+        <div class="nowline" style="top:148px;width:calc((100% - 56px) / 5);left:calc(56px + (100% - 56px) / 5)"></div>
+        <span class="pin" style="position:absolute;right:8px;top:40px">3</span>
+      </div>
+    </div>
+    <div class="side">
+      <div class="h row">À traiter <span class="pin" style="position:static">4</span></div>
+      <div class="grp"><div class="t"><svg class="ic s14" style="color:#9F1239"><use href="#i-warn"/></svg>Absences du jour</div>
+        <div class="it"><b>M. Durand</b><span class="muted">2 séances sans décision</span></div>
+        <div class="it"><b>Mme Roux</b><span class="muted">demain, 3 séances</span></div>
+      </div>
+      <div class="grp"><div class="t"><svg class="ic s14" style="color:var(--warning)"><use href="#i-warn"/></svg>Séances sans salle <span class="badge warn">1</span></div>
+        <div class="it">EPS 4e B, mer. 11 h</div>
+      </div>
+      <div class="grp"><div class="t"><svg class="ic s14" style="color:var(--warning)"><use href="#i-lock"/></svg>Conflits avec le modèle <span class="badge warn">3</span></div>
+        <div class="it muted">Ouvre la liste (figure 4 des maquettes précédentes)</div>
+      </div>
+    </div>
+  </div>
+  <ol class="notes">
+    <li><b>Une nouvelle racine du menu</b>, « Gestion quotidienne », avec ses cinq entrées. Même teinte que l'emploi du temps (Klepsydrix), selon la charte (une couleur par module).</li>
+    <li><b>La semaine est une vraie semaine</b> : navigation ‹ ›, « Aujourd'hui », semaine A ou B affichée (calendrier). Les jours affichés se choisissent dans les réglages de la grille (engrenage, figure 6). Plus de choix « semaine A/B » ni de périodes : ils n'ont pas de sens sur des dates.</li>
+    <li><b>Des colonnes datées</b> : jour passé grisé (appel fait : coche), aujourd'hui surligné avec la ligne de l'heure, fermeture hachurée avec son motif. Les cartes montrent l'état de la séance : touchée par une absence et pas encore traitée (« à traiter »), annulée (hachurée, barrée), remplacement et rattrapage (filet), salle changée, écourtée, déplacée (fantôme à l'ancienne place), verrouillée (cadenas).</li>
+    <li><b>Le volet « À traiter »</b> remplace « Cours à planifier » : absences sans décision, séances sans salle, conflits avec le modèle. Un clic filtre la grille.</li>
+  </ol>
+</figure>
+
+<!-- ===================================================================== -->
+<figure class="cmp" id="q2-fiche-seance">
+  <div class="fig-title">2. La fiche d'une séance et ses actions</div>
+  <div class="fig-sub">Au clic sur une carte : la fiche générique de la séance (GenericForm en fenêtre), avec ses actions en tête (« __actions__ »). Pas de Fiche T de cours : on ne déplace pas un cours de l'annuel depuis le quotidien.</div>
+  <div class="cols">
+    <div>
+      <div class="col-label a"><span class="dot"></span>La fiche</div>
+      <div class="panel app">
+        <div class="topbar" style="font-size:13.5px"><b>Maths 4e B</b>&nbsp;— mardi 5 janvier, 9 h – 10 h<span class="spacer"></span><span class="lbl amb" style="font-size:11px">Prof. absent · à traiter</span></div>
+        <div class="actbar"><span class="pin" style="position:static">1</span><span class="btn sm p">Remplacer…</span><span class="btn sm">Annuler la séance</span><span class="btn sm">Changer de salle</span><span class="btn sm">Déplacer…</span><span class="btn sm">Écourter</span><span class="btn sm">Ouvrir le cours</span></div>
+        <div class="tabs2"><span class="on">Séance</span><span>Élèves (24)</span><span>Liens</span><span>Journal</span></div>
+        <div class="kv pinned">
+          <div class="k">État</div><div><span class="badge neu">Prévue</span> · enseignant absent, sans décision : <span class="link">absence de M. Durand (4 janv. – 26 févr.)</span></div>
+          <div class="k">Nature</div><div>Ordinaire</div>
+          <div class="k">Horaire</div><div>9 h – 10 h</div>
+          <div class="k">Enseignants</div><div><span class="tag2">M. Durand</span></div>
+          <div class="k">Classes</div><div><span class="tag2">4e B</span></div>
+          <div class="k">Salles</div><div><span class="tag2">Salle 12</span></div>
+          <div class="k">Reprise par</div><div><span class="muted">aucune séance : à remplacer, ou à laisser annulée</span></div>
+          <div class="k">Origine</div><div>Générée depuis le cours <span class="link">Maths 4e B (lundi 9 h, semaines A et B)</span></div>
+          <span class="pin" style="right:6px;top:4px">2</span>
+        </div>
+      </div>
+      <ol class="notes">
+        <li>Actions de la fiche, déclarées sur le modèle (<code>__actions__</code>) et affichées selon l'état : une séance passée n'offre que « Corriger » (droit dédié).</li>
+        <li>Les écarts au prévu s'affichent par champ (ancienne valeur barrée) ; la cause et les liens entre séances sont des liens cliquables.</li>
+      </ol>
+    </div>
+    <div>
+      <div class="col-label n"><span class="dot"></span>« Remplacer… »</div>
+      <div class="panel app" style="height:470px;background:#F3F5F4">
+        <div class="veil"></div>
+        <div class="dialog" style="width:520px;margin:24px auto 0">
+          <div class="dh">Remplacer Maths 4e B, mardi 9 h – 10 h<span class="btn ghost sm"><svg class="ic s14"><use href="#i-x"/></svg></span></div>
+          <div class="db">
+            <div class="row"><span class="radio on"></span><b>Courte durée</b> : un enseignant de l'établissement, cette séance</div>
+            <div class="row"><span class="radio"></span>Longue durée : un remplaçant sur toute l'absence (fiche de l'absence)</div>
+            <div class="sect row" style="margin-top:4px">Enseignants libres à 9 h <span class="pin" style="position:static">3</span></div>
+            <table class="tbl panel">
+              <tr><th></th><th>Enseignant</th><th>Discipline</th><th>Remplacements cette semaine</th></tr>
+              <tr><td><span class="radio on"></span></td><td><b>Mme Garnier</b></td><td>Mathématiques</td><td>0</td></tr>
+              <tr><td><span class="radio"></span></td><td>Mme Martin</td><td>Anglais</td><td>1</td></tr>
+              <tr><td><span class="radio"></span></td><td>M. Blanc</td><td>Physique-chimie</td><td>2</td></tr>
+            </table>
+            <div class="row small muted"><svg class="ic s14"><use href="#i-bell"/></svg>Séance dans les deux semaines diffusées : la classe et M. Durand seront notifiés.</div>
+          </div>
+          <div class="df"><span class="btn">Annuler</span><span class="btn p">Remplacer</span></div>
+        </div>
+      </div>
+      <ol class="notes" start="3">
+        <li>Les enseignants libres à cette date, même discipline d'abord : une requête par ressource et date (§10.8). Le classement plus fin (heatmap datée) viendra ensuite. Une autre discipline crée une séance de nature « remplacement » liée par <code>lesson_links</code> ; la même discipline change l'enseignant sur place.</li>
+      </ol>
+    </div>
+  </div>
+</figure>
+
+<!-- ===================================================================== -->
+<figure class="cmp" id="q3-journee">
+  <div class="fig-title">3. Aujourd'hui seulement, enseignants en colonnes</div>
+  <div class="fig-sub">La vue du matin pour la vie scolaire, sans nouveau sélecteur : dans les réglages de la grille, « Jours : aujourd'hui » et la mise en page « ressources en colonnes » qui existe déjà ; les colonnes sont les enseignants choisis dans le filtre « Enseignants » existant.</div>
+  <div class="panel app">
+    <div class="bar"><span class="weeknav"><span class="arr">‹</span><span class="lbl">Mardi 5 janvier 2027</span><span class="arr r">›</span></span><span class="btn sm">Aujourd'hui</span><span class="spacer"></span><span class="lab">Enseignants</span><span class="fld" style="min-height:28px">M. Durand, Mme Martin, Mme Garnier, M. Petit, Mme Lin</span><span class="ibtn" style="width:28px;height:28px;display:inline-grid;place-items:center;border:1px solid var(--strong);border-radius:4px"><svg class="ic s14"><use href="#i-cog"/></svg></span></div>
+    <div class="rg">
+      <div class="hd"></div><div class="hd abs">M. Durand · absent</div><div class="hd">Mme Martin</div><div class="hd">Mme Garnier</div><div class="hd">M. Petit</div><div class="hd">Mme Lin</div>
+      <div class="hr">8h00</div><div class="c"><div class="card cancel"><b>Maths 3e A</b><br><span class="lbl red">Prof. absent</span></div></div><div class="c"><div class="card a"><b>Anglais 5e A</b></div></div><div class="c free"></div><div class="c"><div class="card h"><b>Hist. 6e C</b></div></div><div class="c"><div class="card e"><b>SVT 4e B</b> · s. 3</div></div>
+      <div class="hr">9h00</div><div class="c"><div class="card m"><b>Maths 4e B</b><br><span class="lbl amb">Prof. absent · à traiter</span></div></div><div class="c free"></div><div class="c free"></div><div class="c"><div class="card h"><b>Hist. 4e C</b></div></div><div class="c free"></div>
+      <div class="hr">10h00</div><div class="c"><div class="card cancel"><b>Maths 4e B</b><br><span class="lbl acc">Remplacée (Mme Martin)</span></div></div><div class="c"><div class="card a repl"><b>Anglais 4e B</b><br><span class="lbl acc">Remplacement</span></div></div><div class="c"><div class="card m"><b>Maths 5e B</b></div></div><div class="c free"></div><div class="c"><div class="card e"><b>SVT 3e B</b></div></div>
+      <div class="hr">11h00</div><div class="c"><div class="card cancel"><b>Maths 4e C</b><br><span class="lbl acc">Regroupée avec 4e A</span></div></div><div class="c free"></div><div class="c"><div class="card m repl"><b>Maths 4e A + 4e C</b><br><span class="lbl acc">Regroupement</span></div></div><div class="c free"></div><div class="c"><div class="card e"><b>SVT 4e B</b> · <b>s. 14</b></div></div>
+    </div>
+  </div>
+  <ol class="notes">
+    <li>Les cases blanches montrent qui est libre : on voit d'un coup d'œil qui peut remplacer à 9 h. Un glisser-déposer d'une séance à traiter vers la colonne d'un enseignant libre ouvre « Remplacer… » pré-rempli. Avec « Jours : aujourd'hui » ou « demain », les flèches ‹ › avancent d'un jour.</li>
+  </ol>
+</figure>
+
+<!-- ===================================================================== -->
+<figure class="cmp" id="q4-seances">
+  <div class="fig-title">4. « Gestion quotidienne › Séances » : la liste, sur le modèle de la liste des Cours</div>
+  <div class="fig-sub">Liste générique (GenericList) de <code>lessons</code> à gauche, fiche générique à droite, comme « Emploi du temps › Cours › Liste » ; regroupée par date, avec des filtres prédéfinis.</div>
+  <div class="panel app" style="display:flex">
+    <div style="width:58%;border-right:1px solid var(--border)">
+      <div class="bar"><span class="pin" style="position:static">1</span><div class="chips"><span class="chip2 on">Cette semaine</span><span class="chip2">À traiter</span><span class="chip2">Annulées</span><span class="chip2">Remplacements</span><span class="chip2">Sans salle</span><span class="chip2">Conflits avec le modèle</span><span class="chip2">Verrouillées</span><span class="chip2">Passées</span></div></div>
+      <table class="tbl">
+        <tr><th>Horaire</th><th>Matière</th><th>Classes</th><th>Enseignants</th><th>Salles</th><th>État</th></tr>
+        <tr class="grouprow"><td colspan="6">Mardi 5 janvier · 214 séances</td></tr>
+        <tr><td>8 h – 9 h</td><td>SVT</td><td>4e B</td><td>Mme Lin</td><td>s. 3</td><td><span class="badge neu">Prévue</span></td></tr>
+        <tr class="sel"><td>9 h – 10 h</td><td>Maths</td><td>4e B</td><td>M. Durand</td><td>s. 12</td><td><span class="badge neu">Prévue</span> <span class="lbl amb">À traiter</span></td></tr>
+        <tr><td>10 h – 11 h</td><td>Anglais</td><td>4e B</td><td>Mme Martin</td><td>s. 8</td><td><span class="badge acc">Remplacement</span></td></tr>
+        <tr><td>11 h – 12 h</td><td>SVT</td><td>4e B</td><td>Mme Lin</td><td><span class="diff">s. 3</span>s. 14</td><td><span class="badge neu">Prévue</span> <span class="lbl amb">Salle changée</span></td></tr>
+        <tr class="grouprow"><td colspan="6">Mercredi 6 janvier · 168 séances</td></tr>
+        <tr><td>8 h – 9 h</td><td>Hist.-géo.</td><td>4e B</td><td>M. Petit</td><td>s. 5</td><td><span class="badge neu">Déplacée</span></td></tr>
+        <tr><td>11 h – 12 h</td><td>EPS</td><td>4e B</td><td>M. Noël</td><td style="color:var(--danger)">—</td><td><span class="badge neu">Prévue</span> <span class="lbl amb">Sans salle</span></td></tr>
+      </table>
+    </div>
+    <div style="flex:1;min-width:0">
+      <div class="topbar" style="font-size:13.5px"><b>Maths 4e B</b>&nbsp;— mar. 5 janv., 9 h<span class="spacer"></span><span class="pin" style="position:static">2</span><span class="btn sm p">Remplacer…</span></div>
+      <div class="tabs2"><span class="on">Séance</span><span>Élèves</span><span>Liens</span><span>Journal</span><span>Prévu</span></div>
+      <div class="kv">
+        <div class="k">Date, horaire</div><div>mardi 5 janvier, 9 h – 10 h</div>
+        <div class="k">État, nature</div><div>Prévue · ordinaire · enseignant absent, sans décision</div>
+        <div class="k">Cause</div><div class="link">Absence de M. Durand</div>
+        <div class="k">Enseignants</div><div><span class="tag2">M. Durand</span></div>
+        <div class="k">Classes</div><div><span class="tag2">4e B</span></div>
+        <div class="k">Salles</div><div><span class="tag2">Salle 12</span></div>
+        <div class="k">Cours d'origine</div><div class="link">Maths 4e B</div>
+      </div>
+    </div>
+  </div>
+  <ol class="notes">
+    <li>Filtres prédéfinis (<code>predefinedFilters</code>, domaines sur l'état, la nature, les salles, <code>model_conflict</code>…), regroupement par date (<code>groupBy</code>), arbre des parties d'une séance composée (<code>treeBy: parent_lesson_id</code>, comme <code>parent_id</code> pour les cours).</li>
+    <li>La fiche reprend celle du cours, en onglets : <b>Séance</b> (date, horaire, ressources, état, cause), <b>Élèves</b> (emploi du temps effectif à la date, ajustements de la séance), <b>Liens</b> (<code>lesson_links</code> dans les deux sens), <b>Journal</b> (<code>lesson_change</code>), <b>Prévu</b> (<code>planned</code>, en lecture seule).</li>
+  </ol>
+</figure>
+
+<!-- ===================================================================== -->
+<figure class="cmp" id="q5-absences">
+  <div class="fig-title">5. « Gestion quotidienne › Absences »</div>
+  <div class="fig-sub">Liste et fiche génériques de <code>resource_absence</code>. La fiche montre la liste des remplaçants de longue durée et les séances touchées, avec leur traitement.</div>
+  <div class="panel app" style="display:flex">
+    <div style="width:40%;border-right:1px solid var(--border)">
+      <div class="bar"><div class="chips"><span class="chip2 on">En cours</span><span class="chip2">À venir</span><span class="chip2">Enseignants</span><span class="chip2">Classes</span><span class="chip2">Élèves</span><span class="chip2">Sans décision</span></div></div>
+      <table class="tbl">
+        <tr><th>Ressource</th><th>Du – au</th><th>À traiter</th></tr>
+        <tr class="sel"><td><b>M. Durand</b><br><span class="muted small">enseignant · maladie</span></td><td>4 janv. – 26 févr.</td><td><span class="badge warn">2</span></td></tr>
+        <tr><td><b>Mme Roux</b><br><span class="muted small">enseignante · formation</span></td><td>6 janv.</td><td><span class="badge warn">3</span></td></tr>
+        <tr><td><b>4e A, 4e B, 4e C</b><br><span class="muted small">classes · sortie</span></td><td>8 janv. matin</td><td><span class="badge neu">0</span></td></tr>
+        <tr><td><b>Lucas M.</b><br><span class="muted small">élève · stage</span></td><td>11 – 15 janv.</td><td>—</td></tr>
+        <tr><td><b>Établissement</b><br><span class="muted small">fermeture · neige</span></td><td>7 janv.</td><td><span class="badge neu">0</span></td></tr>
+      </table>
+    </div>
+    <div style="flex:1;min-width:0">
+      <div class="topbar" style="font-size:13.5px"><b>Absence de M. Durand</b>&nbsp;— 4 janv. – 26 févr.<span class="spacer"></span><span class="btn sm">Annuler les séances sans décision</span></div>
+      <div class="kv" style="padding-bottom:4px">
+        <div class="k">Ressource</div><div><span class="tag2">M. Durand</span></div>
+        <div class="k">Du, au</div><div>lundi 4 janvier – vendredi 26 février</div>
+        <div class="k">Motif</div><div>Maladie <span class="muted small">(jamais diffusé)</span> · exportable</div>
+      </div>
+      <div class="sect row" style="padding:4px 12px">Remplaçants de longue durée <span class="pin" style="position:static">1</span></div>
+      <table class="tbl" style="margin:0 12px;width:calc(100% - 24px)">
+        <tr><th>Remplaçant</th><th>Du</th><th>Au</th></tr>
+        <tr><td>M. Faure (contractuel)</td><td>jeu. 14 janv.</td><td>ven. 26 févr.</td></tr>
+        <tr><td colspan="3" class="link small">+ Ajouter un remplaçant</td></tr>
+      </table>
+      <div class="sect row" style="padding:10px 12px 4px">Séances touchées <span class="pin" style="position:static">2</span></div>
+      <table class="tbl" style="margin:0 12px 12px;width:calc(100% - 24px)">
+        <tr><th>Séance</th><th>Traitement</th></tr>
+        <tr><td>mar. 5 janv. 8 h · Maths 3e A</td><td>Annulée (recalculée avec l'absence)</td></tr>
+        <tr><td>mar. 5 janv. 9 h · Maths 4e B</td><td><span class="badge warn">Sans décision</span></td></tr>
+        <tr><td>mar. 5 janv. 10 h · Maths 4e B</td><td>Remplacement courte durée · Mme Martin (anglais)</td></tr>
+        <tr><td>mar. 5 janv. 11 h · Maths 4e C</td><td>Regroupée avec 4e A (Mme Garnier)</td></tr>
+        <tr><td>ven. 8 janv. 9 h · Maths 4e B</td><td><span class="badge warn">Sans décision</span></td></tr>
+        <tr><td>… jusqu'au 13 janv.</td><td>Annulées (recalculées avec l'absence)</td></tr>
+        <tr><td>à partir du 14 janv.</td><td>Longue durée · M. Faure (recalculées avec la liste)</td></tr>
+      </table>
+    </div>
+  </div>
+  <ol class="notes">
+    <li>La liste des remplaçants (<code>resource_absence_substitutes</code>) est une liste intégrée (one2many) de la fiche : ajouter une ligne met à jour les séances couvertes.</li>
+    <li>Les séances touchées sont une liste intégrée en lecture, avec des actions par ligne et groupées (« Annuler », « Remplacer… ») : les mécanismes génériques du §10.12.</li>
+  </ol>
+</figure>
+<!-- ===================================================================== -->
+<figure class="cmp" id="q6-reglages-jours">
+  <div class="fig-title">6. Choisir les jours affichés, dans les réglages de la grille</div>
+  <div class="fig-sub">Un seul nouveau réglage, dans la section « Ce qui est affiché » du panneau qui existe déjà (engrenage en bout de barre de filtres), avec des valeurs adaptées à chaque visualiseur.</div>
+  <div class="cols">
+    <div>
+      <div class="col-label n"><span class="dot"></span>Visualiseur de l'annuel</div>
+      <div class="gsp app">
+        <div class="gh"><b>Réglages de la grille</b><span>mémorisés dans ce navigateur</span></div>
+        <div class="gs">
+          <div class="gt">Ce qui est affiché</div>
+          <div class="gl"><span>Semaines</span><span class="wk"><span class="on">Semaine A</span><span class="on">Semaine B</span></span></div>
+          <div class="gl"><span>Période</span><span class="fld" style="min-height:28px">Annuelle</span></div>
+          <div class="gl"><span>Jours<span class="pin" style="position:static;display:inline-grid;vertical-align:-3px;margin-left:6px">1</span></span><span class="daybox"><label><span class="cb on"></span>Lundi</label><label><span class="cb on"></span>Mardi</label><label><span class="cb"></span>Mercredi</label><label><span class="cb on"></span>Jeudi</label><label><span class="cb on"></span>Vendredi</label><label><span class="cb"></span>Samedi</label></span></div>
+        </div>
+        <div class="gs">
+          <div class="gt">Présentation</div>
+          <div class="gl"><span>Mise en page</span><span class="thumbs"><span class="on">Une grille</span><span>Ressources en colonnes</span><span>Une grille par ressource</span></span></div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li>Une case par jour où l'établissement a des créneaux ; toutes cochées par défaut, donc rien ne change tant qu'on n'y touche pas. Mémorisé avec les autres réglages, par base. Les onglets « Emploi du temps » des fiches, qui n'ont pas de réglages, montrent toujours tous les jours.</li>
+      </ol>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Visualiseur de la gestion quotidienne</div>
+      <div class="gsp app">
+        <div class="gh"><b>Réglages de la grille</b><span>mémorisés dans ce navigateur</span></div>
+        <div class="gs">
+          <div class="gt">Ce qui est affiché</div>
+          <div class="gl"><span>Jours<span class="pin" style="position:static;display:inline-grid;vertical-align:-3px;margin-left:6px">2</span></span><span class="radios"><label><span class="radio"></span>Toute la semaine</label><label><span class="radio on"></span>Aujourd'hui</label><label><span class="radio"></span>Demain</label><label><span class="radio"></span>Jusqu'à la fin de la semaine</label></span></div>
+        </div>
+        <div class="gs">
+          <div class="gt">Présentation</div>
+          <div class="gl"><span>Mise en page</span><span class="thumbs"><span>Une grille</span><span class="on">Ressources en colonnes</span><span>Une grille par ressource</span></span></div>
+        </div>
+      </div>
+      <ol class="notes" start="2">
+        <li>Des valeurs relatives à aujourd'hui, à la place de « Semaines » et « Période » qui n'ont pas de sens sur des dates. « Aujourd'hui » et « demain » montrent un jour et les flèches avancent d'un jour ; « jusqu'à la fin de la semaine » montre la semaine en cours à partir d'aujourd'hui ; « toute la semaine » est le défaut. Un jour fermé (vacances, fermeture) reste affiché, hachuré, avec son motif.</li>
+      </ol>
+    </div>
+  </div>
+</figure>
+
+</body>
+</html>

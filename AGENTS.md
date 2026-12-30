@@ -13,7 +13,9 @@ Contexte du projet, à lire avant d'intervenir :
   - [reflexion_annees_versions_edt_quotidien.md](specs/reflexion_annees_versions_edt_quotidien.md)
     — réflexion (non décidée) sur une base par gestionnaire et par année, les essais d'emploi du
     temps par copie de base, l'application datée du modèle annuel à l'emploi du temps quotidien en
-    séances datées, les modules à venir ;
+    séances datées, les modules à venir, et le menu « Gestion quotidienne » (visualiseur daté,
+    séances, absences ; maquettes dans
+    [reflexion_annees_versions_edt_quotidien/](specs/reflexion_annees_versions_edt_quotidien/)) ;
   - [audit_architecture.md](specs/audit_architecture.md) — audit d'architecture du 2026-12-29
     (séparation front/back, modularité, généricité, performances front et back, sécurité) :
     constats mesurés, deux failles critiques de la console d'instance, décisions du 2026-12-29,

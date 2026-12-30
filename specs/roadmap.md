@@ -13,6 +13,11 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
 - IHM
     - Composants d'IHM de base : onglets/pannels, tables et formulaires génériques
     - Composants d'IHM spécifiques : composant "préférences", composant emploi du temps / planning, fiche T (fiche récapitulative des cours d'une sélection)
+    - Visualiseur : choisir les jours affichés, une case par jour où l'établissement a des créneaux
+      dans les réglages de la grille (toutes cochées par défaut, mémorisées par base). Repris tel
+      quel par le visualiseur de la gestion quotidienne (lot 4), avec des valeurs relatives
+      (aujourd'hui, demain, jusqu'à la fin de la semaine) — voir
+      [reflexion_annees_versions_edt_quotidien.md](reflexion_annees_versions_edt_quotidien.md) §11.2
 
 - Modélisation des ressources de l'emploi du temps:
     - Classes / parties de classe / groupes d'élèves
