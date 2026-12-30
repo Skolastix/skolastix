@@ -1645,6 +1645,48 @@ vérification dans le navigateur quand l'écran change, un commit par étape tes
 | 5. Liens entre parties de classe | Onglet « Liens entre parties » de la fiche Classe (`division_id` stocké sur le lien, champ calculé « Élèves en commun ») ; règles d'ajout (même classe, paire remise dans l'ordre, lien saisi marqué non automatique, refus si des cours des deux parties sont déjà placés ensemble) ; action « Supprimer les liens facultatifs », proposée aussi à la fin de « Ranger les élèves dans les groupes » ; lien recréé quand un élève entre dans deux parties non liées. | P10 (C12) ; décision 15 ; figure 10 | 1 (contrôle au placement), 4 (assistant de rangement) | À faire |
 | 6. TRMD par établissement et dotation | Écran « TRMD et dotation » en panneaux imbriqués (liste des établissements, fiche de dotation, TRMD de l'établissement choisi) ; modèle de synthèse de la dotation, trois valeurs saisies sur l'établissement, IMP en heures ; sélection d'office d'une liste à une seule ligne (générique) ; imbrication de panneaux (générique) ; TRMD en consultation, liens « Ouvrir dans l'écran Enseignants » ; loupes du TRMD (colonnes, ouverture d'une fiche ou d'un écran depuis une ligne). | P5 (C3, C9, C11) ; décisions 5, 9 à 14 ; figures 2 bis, 4, 8 | 2 (entrée de menu) | À faire |
 
+### Plan détaillé du lot 4 (30 décembre 2026)
+
+Choix pris avec l'utilisateur au lancement du lot, après lecture des fiches 1628 et 393 d'Index :
+- **EDT** garde la spécialité comme un service de MEF ordinaire (un par classe), aligne ces services
+  et saisit le nombre de groupes dans « Prévision par matière » (le besoin compte les groupes) ; avant
+  de générer les cours, Index conseille de **désactiver** ces services et de créer groupes et cours
+  dans Emploi du temps › Spécialités, sans service. Skolastix suit la décision 4 (services de groupe
+  qui portent le besoin) et la décision 7 (pas de désactivation) ;
+- **ligne de MEF** : un champ « Service par classe » (oui par défaut). À non, aucun service de classe
+  n'est créé pour cette ligne, ni pour les classes déjà rattachées ni pour une classe ajoutée plus
+  tard ; « Créer les groupes » le met à non pour la spécialité ;
+- **services de classe déjà créés** pour une spécialité (la démonstration en a 168) : **mis à 0 h**
+  quand leur ligne passe à « pas de service par classe » — gardés, grisés, comptés nulle part,
+  réversibles par « Réinitialiser depuis le MEF » ; c'est l'équivalent de la désactivation d'EDT ;
+- **relancer « Créer les groupes »** sur une spécialité qui a déjà des groupes **remplace**, comme EDT
+  (« les groupes et parties créés lors d'une génération précédente seront supprimés ») : l'aperçu
+  annonce ce qui disparaît (groupes, élèves rangés, cours générés, dont placés), puis remplace après
+  confirmation.
+
+Étapes, un commit par étape testée :
+1. *Ligne de MEF « Service par classe »* (`base_school`) : champ, génération sautée à la création
+   d'une ligne ou d'un rattachement de classe, services existants mis à 0 h au passage à non.
+2. *Écran « 1. Besoins › Groupes de spécialité »* : `SpecialtyGroupConfig` enrichi de champs calculés
+   (vœux, groupes nécessaires et couverture, besoin en heures, groupes créés, liste des groupes —
+   le lien seuil → groupes passe par les services de groupe, sans nouveau champ), seuils modifiables
+   dans la ligne, détail des groupes ; action « Ajouter les spécialités demandées » et réglage
+   « Effectif max. d'un groupe de spécialité par défaut » (35).
+3. *Assistant « ▶ Créer les groupes »* sur la sélection : aperçu (groupes à créer, ce qui disparaît),
+   création de groupes vides avec leur effectif prévu et un service chacun, sur la ligne de MEF de la
+   spécialité passée à « pas de service par classe » ; remplacement à la relance. Exigences de P1 et
+   test qui compte tous les services et cours.
+4. *Assistant « 2. Élèves › ▶ Ranger les élèves dans les groupes »* : par niveau, élèves sans classe
+   et spécialités sans groupe signalés, rangement sans dépasser l'effectif prévu, parties de classe
+   créées à ce moment (une par classe et par groupe), option « Supprimer les parties restées vides » ;
+   relancer remplace le rangement.
+5. *Protection des cours placés (P8)* dans « ▶ Générer les cours » : les cours placés qui vont
+   disparaître sont comptés et nommés, confirmation explicite.
+6. *Menu et nettoyage* : « Groupes de spécialité » dans 1. Besoins (avant TRMD), « ▶ Ranger les élèves
+   dans les groupes » dans 2. Élèves ; « Seuils de spécialité » et l'ancien assistant « ▶ Générer les
+   groupes de spécialité » retirés ; documentation (spec.md, guide) et jeu de démonstration (seuils
+   semés).
+
 **Reporté, hors lots** : la cible de la décision 6 (ventilation par discipline affichée dans le
 panneau de dotation) ; ce qu'EDT fait et que Skolastix ne fait pas encore (section 5), à verser
 dans `roadmap.md`.
