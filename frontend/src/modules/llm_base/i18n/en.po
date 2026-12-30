@@ -12,10 +12,6 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/modules/llm_base/api.ts:41
-msgid "L'assistant ne répond pas (erreur %{status})."
-msgstr "The assistant is not responding (error %{status})."
-
 #: src/modules/llm_base/AssistantPanel.vue:9
 #: src/modules/llm_base/AssistantPanel.vue:15
 #: src/modules/llm_base/AssistantToggle.vue:12
@@ -196,3 +192,6 @@ msgid ""
 msgstr ""
 "I could not finish: the question required too many steps. Rephrase it more "
 "precisely."
+
+#~ msgid "L'assistant ne répond pas (erreur %{status})."
+#~ msgstr "The assistant is not responding (error %{status})."

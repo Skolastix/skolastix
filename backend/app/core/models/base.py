@@ -12,6 +12,7 @@ from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.ext.hybrid import hybrid_property
 from datetime import date, datetime, timezone
 from backend.app.core.i18n import _, N_
+from backend.app.core.errors import ACCESS_DENIED, UNSUPPORTED_OPERATION, AppError
 from backend.app.core.images import binary_field_companions
 
 logger = logging.getLogger(__name__)
@@ -168,25 +169,24 @@ def _index_added_foreign_key(column: Column, table) -> None:
         _index_foreign_key(table, column)
 
 
-class UnsupportedOperationError(Exception):
+class UnsupportedOperationError(AppError):
     """
     Levée par une opération CRUD volontairement non supportée par un modèle (ex:
     TransientModel.create()/update()/delete() : une ressource virtuelle/calculée ne peut pas être
-    créée/modifiée/supprimée directement). Le moteur générique (generic.py) l'attrape
-    spécifiquement dans create_endpoint/update_endpoint/delete_endpoint pour répondre 405, plutôt
-    que le 400 générique réservé aux erreurs de validation métier (ValueError).
+    créée/modifiée/supprimée directement). Code `UNSUPPORTED_OPERATION` (405, core/errors.py),
+    plutôt que le 400 générique réservé aux erreurs de validation métier (ValueError).
     """
-    pass
+    code = UNSUPPORTED_OPERATION
 
 
-class AccessDeniedError(Exception):
+class AccessDeniedError(AppError):
     """
     Levée par le moteur de droits (core/access_control.py) quand l'utilisateur courant
     (db.skolastix_user_id) n'a pas le droit demandé sur un modèle, ou que l'enregistrement visé ne
-    satisfait pas le domaine restrictif applicable. Le moteur générique (generic.py) l'attrape pour
-    répondre 403, plutôt que le 400 générique réservé aux erreurs de validation métier (ValueError).
+    satisfait pas le domaine restrictif applicable. Code `ACCESS_DENIED` (403, core/errors.py),
+    plutôt que le 400 générique réservé aux erreurs de validation métier (ValueError).
     """
-    pass
+    code = ACCESS_DENIED
 
 
 def requires_access(operation: str):

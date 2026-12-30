@@ -255,7 +255,11 @@ def module_route_paths() -> dict[str, str]:
 def refusal(module: str):
     from fastapi import HTTPException
 
-    return HTTPException(status_code=403, detail=_("Le module « {module} » n'est pas activé dans cette base.", module=module))
+    from backend.app.core.errors import MODULE_INACTIVE
+
+    return HTTPException(status_code=403, detail={
+        "code": MODULE_INACTIVE, "message": _("Le module « {module} » n'est pas activé dans cette base.", module=module),
+    })
 
 
 def module_guard(module: str):

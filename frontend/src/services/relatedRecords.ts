@@ -14,7 +14,6 @@
 //   (`resource:mutated`) le vide.
 import { shallowRef } from 'vue';
 import { apiFetch, fetchGenericList } from './api';
-import { $gettext } from '../i18n';
 import type { DomainNode } from '../utils/domain';
 
 /** Choix d'une relation : `[id, nom]` (le `name_search` d'Odoo). */
@@ -32,9 +31,6 @@ export async function nameSearch(
   const params = new URLSearchParams({ q: options.query ?? '', limit: String(options.limit ?? 8) });
   if (options.domain && options.domain.length) params.set('domain', JSON.stringify(options.domain));
   const response = await apiFetch(`/api/generic/${resource}/name_search?${params.toString()}`, { signal: options.signal });
-  if (!response.ok) {
-    throw new Error($gettext('Erreur lors du chargement de la ressource %{name}', { name: resource }));
-  }
   return response.json();
 }
 

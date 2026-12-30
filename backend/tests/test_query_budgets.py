@@ -113,6 +113,9 @@ BUDGETS: dict[str, Budget] = {
     # Calcul.
     "score": Budget(fixed=51, per_unit=0.5),
     "problème du solveur": Budget(fixed=58, per_unit=0.5),
+    # Geste de la grille (audit GEN-5, `set_placement` par l'appel générique) : 69 + 0, mesuré le
+    # 2026-12-30.
+    "geste de la grille (set_placement)": Budget(fixed=72, per_unit=0.5),
 }
 
 
@@ -306,6 +309,43 @@ def test_solver_problem_query_budget(client):
     small, large = _measure(
         client, lambda school_id: f"/api/solver/COURSE_PLACEMENT/problem?school_id={school_id}&preview=true")
     _check("problème du solveur", small, large)
+
+
+def test_grid_gesture_query_budget(client):
+    """Geste de la grille : `set_placement`, méthode de `Course` appelée par le mécanisme générique
+    (audit GEN-5) — placer un cours sur un créneau (contrôles de chevauchement compris), sans pente.
+    Mesuré le 2026-12-30, quand les six routes de placement sont devenues des méthodes de `Course`."""
+    from backend.app.modules.timetable_base.models.course import Course
+
+    counts = []
+    for units in (UNITS_SMALL, UNITS_LARGE):
+        Base.metadata.create_all(bind=test_engine)
+        try:
+            session = TestSessionLocal()
+            try:
+                _build_school(session, units)
+                course_id, timeslot_id = session.query(Course.id, Course.timeslot_id).filter(
+                    Course.timeslot_id.isnot(None), Course.parent_id.is_(None)).order_by(Course.id).first()
+            finally:
+                session.close()
+            url = f"/api/generic/courses/{course_id}/call/set_placement"
+            # Amorçage : le cours est retiré, puis on compte sa remise en place.
+            assert client.post(url, json={"kwargs": {"timeslot_id": None}}).status_code == 200
+            statements: list[str] = []
+
+            def count(conn, cursor, statement, parameters, context, executemany):
+                statements.append(statement)
+
+            event.listen(test_engine, "before_cursor_execute", count)
+            try:
+                response = client.post(url, json={"kwargs": {"timeslot_id": timeslot_id}})
+            finally:
+                event.remove(test_engine, "before_cursor_execute", count)
+            assert response.status_code == 200, response.text
+            counts.append(len(statements))
+        finally:
+            Base.metadata.drop_all(bind=test_engine)
+    _check("geste de la grille (set_placement)", counts[0], counts[1])
 
 
 # --- Surcoût fixe d'une requête (BACK-8 point 3) -------------------------------------------------

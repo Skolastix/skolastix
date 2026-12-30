@@ -62,7 +62,7 @@ test('changement de dates d\'un projet : fenêtre de confirmation, puis enregist
     const request = route.request();
     if (request.method() === 'GET') return route.fulfill({ json: project });
     patches.push(request.url());
-    if (patches.length === 1) return route.fulfill({ status: 409, json: { detail: { confirmation_required: spec } } });
+    if (patches.length === 1) return route.fulfill({ status: 409, json: { code: 'CONFIRMATION_REQUIRED', message: spec.title, details: { confirmation_required: spec } } });
     return route.fulfill({ json: { ...project, ...request.postDataJSON() } });
   });
 

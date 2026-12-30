@@ -25,6 +25,7 @@ import { useScreenWakeLock } from '../../composables/useScreenWakeLock';
 import { registerUnsavedChanges } from '../../composables/useUnsavedChanges';
 import { newVersionAvailable } from '../../services/appVersion';
 import { fetchWhoAmICached } from '../../services/api';
+import { ApiError } from '../../services/apiError';
 import { getSelectedDatabase } from '../../services/dbSession';
 import type { ProgressMetrics, ReportPhase, SolverReport, StopRule } from './progress';
 import {
@@ -329,10 +330,7 @@ export function useClientSolve(refs: ProgressRefs, options: ClientSolveOptions =
         activeWorker = null;
         if (data.type === 'lease_lost') {
           // Bail repris pendant une coupure (SEP-1, cas 3 et 4) : le calcul s'arrête aussitôt.
-          reject(new api.SolverRequestError(
-            String(data.detail?.message || $gettext('Le calcul a été interrompu : le verrou de la grille a été repris.')),
-            409, 'SOLVE_LEASE_LOST', data.detail || undefined,
-          ));
+          reject(ApiError.fromBody(409, data.body, $gettext('Le calcul a été interrompu : le verrou de la grille a été repris.')));
         } else if (data.type === 'error') {
           reject(new Error(data.error));
         } else {
@@ -452,7 +450,7 @@ export function useClientSolve(refs: ProgressRefs, options: ClientSolveOptions =
   // « interrompu » ; toute autre erreur rend le verrou, s'il est encore à nous. Dans les deux cas, la
   // sauvegarde ne sert plus.
   async function settleFailure(error: unknown): Promise<{ outcome: SolverReport['outcome']; message?: string }> {
-    const code = error instanceof api.SolverRequestError ? error.code : undefined;
+    const code = error instanceof ApiError ? error.code : undefined;
     await clearCheckpoint(lease?.id);
     if (code && INTERRUPTING_CODES.has(code)) {
       return { outcome: 'interrupted', message: (error as Error).message };
@@ -654,13 +652,15 @@ export function useClientSolve(refs: ProgressRefs, options: ClientSolveOptions =
     } catch (error) {
       worker?.terminate();
       letGo();
-      const code = error instanceof api.SolverRequestError ? error.code : undefined;
+      const code = error instanceof ApiError ? error.code : undefined;
       if (code === 'SOLVE_LEASE_LOST' || code === 'SOLVER_ENGINE_OUTDATED') {
         await clearCheckpoint(checkpoint.leaseId);
-        const detail = (error as api.SolverRequestError).detail || {};
+        const detail = (error as ApiError).details;
         return {
           state: 'impossible', reason: code === 'SOLVE_LEASE_LOST' ? 'taken' : 'outdated', checkpoint,
-          takenByName: detail.taken_by_name ?? null, takenAt: detail.taken_at ?? null, message: (error as Error).message,
+          takenByName: typeof detail.taken_by_name === 'string' ? detail.taken_by_name : null,
+          takenAt: typeof detail.taken_at === 'string' ? detail.taken_at : null,
+          message: (error as Error).message,
         };
       }
       // Réseau, serveur indisponible, calcul d'un autre utilisateur : rien à proposer maintenant, la

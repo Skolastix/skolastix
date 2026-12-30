@@ -2995,6 +2995,15 @@ Seuls les conflits stricts ouvrent la fenêtre : un dépôt qui ne fait que dég
 indisponible, trou) reste une simple notification. Écart avec la proposition : pas de case par cours
 gênant, puisque le placement exige de les retirer tous.
 
+**La même fenêtre, d'où que vienne le refus** (2026-12-30). Le chevauchement est contrôlé par le
+serveur, quelle que soit la façon de modifier le cours : dépôt sur la grille, Fiche T (enseignant,
+salle, semaine…), ou **fiche du cours** (créneau, semaine, durée, enseignants, salles changés dans le
+formulaire puis enregistrés). Dans tous les cas, la même fenêtre s'ouvre, avec les mêmes choix. Depuis
+la fiche, « Retirer N cours et placer » pose le cours à la place demandée ; les autres modifications
+de la fiche restent affichées, à enregistrer de nouveau. Un cours **en cours de création** dont le
+créneau est pris n'ouvre pas la fenêtre (il n'existe pas encore) : un message dit quel conflit
+empêche l'enregistrement.
+
 
 ### 8. Allonger ou raccourcir un cours
 

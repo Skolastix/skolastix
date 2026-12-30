@@ -17,7 +17,7 @@ vi.mock('./api', async (importOriginal) => ({
 }));
 
 import { countQueryOptions, serverCanCount, type CountSchema } from './tileData';
-import { ApiRequestError } from './api';
+import { ApiError } from './apiError';
 import type { DomainNode } from '../utils/domain';
 
 const schema: CountSchema = {
@@ -57,13 +57,13 @@ describe('comptage d\'une tuile', () => {
   });
 
   it('le serveur refuse (400) : même repli, le chiffre reste juste', async () => {
-    countGenericList.mockRejectedValue(new ApiRequestError('non filtrable', 400));
+    countGenericList.mockRejectedValue(new ApiError('non filtrable', { status: 400, code: 'VALIDATION_ERROR' }));
     searchAllGenericList.mockResolvedValue({ total: 2, items: [{ id: 1, status: 'UNPLACED' }, { id: 2, status: 'PLACED' }] });
     expect(await count('courses', [['status', '=', 'UNPLACED']])).toBe(1);
   });
 
   it('une autre erreur n\'est pas masquée', async () => {
-    countGenericList.mockRejectedValue(new ApiRequestError('interdit', 403));
+    countGenericList.mockRejectedValue(new ApiError('interdit', { status: 403, code: 'ACCESS_DENIED' }));
     await expect(count('courses', [])).rejects.toThrow('interdit');
   });
 

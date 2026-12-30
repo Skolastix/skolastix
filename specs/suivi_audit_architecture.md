@@ -1651,3 +1651,134 @@ préalable par `ensure_database_ready`, avec sauvegarde) :
   - ressources virtuelles toujours lues entières (TRMD, qualité, audit STS, lignes de demi-pension :
     ≈ 400 Ko au tableau de bord), décision de l'entrée 18 confirmée : une autre source de données ;
   - suite complète du back non lancée (back non touché, consigne).
+
+### 20. SEP-6 point 4 (enveloppe d'erreur unique, codes déclarés, `ApiError` et comportements par code), GEN-5 (routes de placement remplacées par des méthodes de `Course`) — vague 2 — fait
+
+- **Serveur — enveloppe unique** (`core/errors.py`, nouveau ; `core/error_handlers.py` réécrit) : toute
+  réponse en échec est `{"code", "message", "details", "detail"}` (`detail` = message, clé de
+  transition), message traduit. Classe `AppError(message, code=, details=)`, statut tiré de la
+  **déclaration** du code (`declare_error_code(code, statut, description)`, sur le modèle de
+  `declare_setting` ; la description sert de message par défaut). Héritent d'`AppError` :
+  `AccessDeniedError` (`ACCESS_DENIED`), `UnsupportedOperationError` (`UNSUPPORTED_OPERATION`),
+  `ExclusiveModeActiveError` (`SOLVE_IN_PROGRESS`, 423), `StaleSolveLeaseError` (`SOLVE_LEASE_STALE`),
+  impression (`PRINT_QUEUE_FULL`, `PRINT_TIMEOUT`, `PRINT_ENGINE_ERROR`), `UnknownDatabaseError` (404
+  `NOT_FOUND`, et non `DATABASE_UNKNOWN`, qui renverrait l'interface au sélecteur de base),
+  `CompositionError` (`COMPOSITION_ERROR`), `HeatmapUnavailableError` (`HEATMAP_UNAVAILABLE`), et
+  `PlacementConflictError(AppError, ValueError)` → 409 `PLACEMENT_CONFLICT` avec `details.conflicts` et
+  `details.course` (cours refusé et place demandée ; absent pour un cours que la requête créait), **y
+  compris par le PATCH générique** (avant : 400 sans liste). Nouvelles `RecordNotFoundError` (404) et
+  `ConfirmationRequiredError` (409 `CONFIRMATION_REQUIRED`, `details.confirmation_required`, pour la
+  confirmation à l'enregistrement et la suppression avec impact de SEP-4). `ValueError` →
+  `VALIDATION_ERROR` 400 ; `IntegrityError` → `INTEGRITY_ERROR` 400 ; Pydantic → `VALIDATION_ERROR` 422
+  avec `details.fields: [{field, label, message}]` (libellés de `_describe_validation_error`) et
+  `details.errors` ; `HTTPException` garde son code (`detail={"code", "message", …}`, le reste en
+  `details`) et ses en-têtes, ou reçoit un code dérivé du statut (`NOT_FOUND`, `CONFLICT`,
+  `UNAUTHORIZED`… — `UNAUTHORIZED` distinct de `NOT_AUTHENTICATED`, sinon un mot de passe refusé aurait
+  redirigé vers la connexion) ; levée sans texte, la description du code remplace la formule anglaise
+  de Starlette ; toute autre exception → `INTERNAL_ERROR` 500 (ajouté : avant, réponse texte de
+  Starlette). Codes SEP-1 repris : `SOLVE_LEASE_LOST` (`details.taken_by_name/taken_at`),
+  `SOLVE_LEASE_REQUIRED`, `SOLVER_ENGINE_OUTDATED`, `SOLVE_RESUME_FORBIDDEN`, `SOLVE_STOP_FORBIDDEN`
+  levés en `AppError` ; `WRITE_TOKEN_STALE` (n'existait pas : le 409 du jeton n'avait pas de code),
+  `MODULE_INACTIVE`, `CROSS_ORIGIN_REFUSED`, codes d'identité et de base, `DATABASE_UPGRADE_*`
+  déclarés. Middlewares (`csrf.py`, `upload_limits.py`) : `error_response()`. Le mécanisme
+  `HTTP_EXCEPTIONS` des modules et `BUSINESS_EXCEPTIONS` ont disparu. Liste des codes :
+  architecture.md § 18.J.
+- **Codes déclarés, testés** : `tests/test_error_codes.py` importe les fichiers qui déclarent un code ou
+  une `AppError`, puis vérifie que toute sous-classe d'`AppError` a un code déclaré et que tout code
+  écrit en toutes lettres (`detail={"code": …}`, `code="…"`, `error_response(…, "…")`) l'est ; le
+  gestionnaire journalise en plus un code non déclaré.
+- **Front — une seule lecture** (`services/apiError.ts`, nouveau) : `apiFetch` **lève** une
+  `ApiError {status, code, message, details}` pour toute réponse en échec (après les redirections par
+  code, la confirmation `SOLVE_LEASE_STALE` et le jeton d'écriture ; `wasWriteAttempt` = code
+  `WRITE_TOKEN_STALE`). `ApiError.fromBody` lit l'enveloppe et toutes les anciennes formes. Supprimés :
+  toutes les branches `if (!response.ok)` et lectures de `.detail` de `services/api.ts` (dont les cinq
+  copies du formatage de Pydantic, `requestError`, `readPlacementResponse`), `AdminConsole.vue`,
+  `PasswordChange.vue`, `Login.vue` et `PasswordResetConfirm.vue` (appels directs : `ApiError.fromResponse`),
+  `llm_base/api.ts`, `pwa.ts`, `relatedRecords.ts`, `uiSchema.ts`, `access.ts`, `PreferenceGrid.vue`,
+  `timetable_solver/api.ts` (`solverError` → `solverFetch`, qui annonce la nouvelle version sur
+  `SOLVER_ENGINE_OUTDATED`) ; classes `ApiRequestError`, `SolverRequestError` et `PlacementConflictError`
+  (front) retirées. Le Worker du calcul transmet le corps du refus de renouvellement (`ApiError.fromBody`).
+  Reste lu (aucun `.detail`) : les appels directs qui ne regardent que le statut (`MasterLogin.vue`,
+  `databases.ts`, `i18n.ts`, fournisseurs d'identité).
+- **Comportements par code** (`services/errorBehaviors.ts`, nouveau) : registre `code → comportement`,
+  alimenté par le socle (`App.vue` : `WRITE_TOKEN_STALE` → notification « Votre action n'a pas été
+  appliquée… », le rechargement reste fait par l'évènement du jeton) et par le nouveau branchement
+  `AppHooks.errorBehaviors` (enregistré par `activateModules`) : `timetable_base` → `PLACEMENT_CONFLICT`
+  ouvre la fenêtre de conflit (`timetable.ts::openPlacementConflict`, d'après `details`) ;
+  `timetable_solver` → `SOLVE_LEASE_LOST` et `SOLVER_ENGINE_OUTDATED` pris en charge (le bilan « Calcul
+  interrompu » le dit déjà). Lancé par `showError(error, repli)` (store des notifications) /
+  `AppHost.notifyError` (nouveau) : chemins d'enregistrement d'`App.vue` (11 notifications d'erreur),
+  `SingleRecordForm`, `GenericListModal`, Fiche T (`CoursePopin` émet l'erreur elle-même), gestes de la
+  grille, fin d'un calcul navigateur. La fenêtre de conflit est montée à la racine par une couche du
+  module (`PlacementConflictOverlay.vue`) et non plus par `TimetableView.vue` (elle s'ouvre aussi hors
+  de la grille, et n'est plus montée deux fois quand la grille est aussi dans une fiche).
+- **GEN-5** : les six routes (`reset`, `PUT courses/{id}`, `place-displacing`, `swap`, `swap-weeks`,
+  `restore-places`) deviennent des méthodes `@requires_access("write")` de `Course`
+  (`models/course_placement_actions.py`, mixin `CoursePlacementActions`) appelées par le mécanisme
+  générique : `set_placement`, `place_displacing`, `swap_with` (instance) ; `swap_weeks`,
+  `restore_places`, `reset_placements` (classe). Plus aucun `try/except/rollback` ni `_conflict_response` :
+  l'erreur à charge utile remonte au gestionnaire, la transaction est annulée par l'appel générique /
+  `get_db`. `set_placement` n'accepte que les champs de placement. `_require_course_access` devient
+  `models/course_access.py::require_course_access` (lève `AccessDeniedError`), utilisé par
+  `reset_placements` et les routes du calcul. Front : `api.updateCourse`, `resizeCourse`,
+  `placeCourseDisplacing`, `swapCourses`, `swapCourseWeeks`, `restoreCoursePlaces`, `resetTimetable`
+  appellent `callInstanceMethod` / `callClassMethod` (même signature pour la grille, le visualiseur et la
+  Fiche T). Jeton d'écriture et mode exclusif : ceux du routeur générique (testés).
+  **Non migrés, par décision absente** : l'emploi du temps d'un élève (`GET /api/timetable/students/{id}/
+  timetable`) — une lecture calculée, que la recommandation de GEN-5 (« méthodes `@requires_access("write")`
+  de `Course` ») ne couvre pas ; il reste la seule route de `timetable_base/timetable_routes.py`.
+  `simulate-change` et `apply-change` n'existent plus depuis l'entrée 8 (SEP-4).
+- **Changements de comportement visibles** : un chevauchement enregistré depuis la fiche d'un cours (ou
+  une liste intégrée des salles) ouvre la fenêtre « Ce créneau est occupé » au lieu d'un message (spec.md
+  « Déposer un cours sur un créneau occupé ») ; une erreur de validation d'un geste de la grille est un
+  400 et non plus un 409 (même message) ; un 500 inattendu a un corps JSON.
+- **Tests** : back — `test_error_handlers.py` réécrit en tests de contrat (21 : chaque type d'erreur,
+  `HTTPException` avec et sans code, en-têtes, 401 sans code, Pydantic, 500), `test_error_codes.py` (3,
+  nouveau), `test_api.py` (gestes passés aux méthodes ; +3 : même 409 par le PATCH générique, cours en
+  création sans `details.course`, droit d'écriture exigé ; refus d'un cours épinglé, semaine Q,
+  débordement, récréation : 409 → 400 ; salle en conflit par la fiche ou la liste intégrée : 400 → 409),
+  `test_client_solve_lease.py` (+1 : un geste garde le jeton d'écriture et le mode exclusif ; lectures
+  `detail` → `code`/`details`), `test_query_budgets.py` (+1 : `set_placement`, 69 requêtes sans pente,
+  budget 72 ; l'ancienne route n'a pas été mesurée — copie de la tête dans un arbre de travail sans
+  configuration d'instance utilisable, abandonné), `test_access_control.py` (`reset_placements`,
+  `AccessDeniedError`), `test_instance_console_isolation.py`, `test_auth_endpoints.py`, `test_csrf.py`,
+  `test_delete_impact.py`, `test_save_confirmations_api.py`, `test_validation_errors.py`, `test_i18n.py`,
+  `test_solver.py` adaptés. Lancés : ce lot de 17 fichiers (385 réussis) et `test_solver.py`,
+  `test_executor.py`, `test_llm_relay.py` (288 réussis). Suite complète non lancée (consigne).
+  Front — `services/apiError.test.ts` (13, nouveau : chaque forme lue, `fromResponse`, comportements,
+  `showError`), `modules/timetable_base/timetable.conflict.test.ts` (5, nouveau : fenêtre ouverte depuis
+  la grille et depuis un formulaire, sans `details.course`, autre erreur, « Retirer et placer » puis
+  conflit restant), `timetable_solver/api.test.ts` (+1 : moteur périmé), `api.test.ts`,
+  `api.solveLease.test.ts`, `useClientSolve.*.test.ts`, `tileData.test.ts`,
+  `GenericList.server.test.ts`, `relatedRecords.test.ts`, `registry.test.ts` adaptés. **Vitest : 947
+  réussis, 155 fichiers ; typecheck OK.** Bout en bout Playwright adaptés (non lancés) :
+  `e2e/mobile.spec.ts` (le geste appelle `set_placement`), `e2e/detached-students.spec.ts` (enveloppe).
+  Catalogues : back (core 340/340, timetable_base 652/652, timetable_solver 132/132), front (1 texte).
+  Cliquet : ruff 1 131 → 1 121, ESLint 1 369 → 1 358 (références resserrées), mypy 203 (inchangé), knip 0.
+- **Vérifié dans le navigateur** (copie de la base de démo dans le dossier temporaire de la session,
+  bundle construit à part, uvicorn seul sur la copie, administrateur local ajouté à la copie ; serveur
+  arrêté ensuite) : fiche d'un cours (FRANCAIS 3E1, mardi 8h) passée à jeudi 8h et enregistrée → PATCH
+  409 → fenêtre « Ce créneau est occupé » (le cours de BOYER qui gêne, enseignant et classe partagés),
+  sans notification d'erreur ; « Échanger les deux cours » → `swap_with` 200, places échangées en base ;
+  « Annuler » de la notification → `restore_places` 200, places d'origine ; verrouillage d'un cours sur
+  le visualiseur → `set_placement` 200. **Non vérifié dans le navigateur** : le conflit au glisser-déposer
+  de la grille (le glisser HTML5 ne part pas avec les évènements simulés du navigateur intégré ; couvert
+  par `timetable.conflict.test.ts`), le 409 `WRITE_TOKEN_STALE`.
+- **Documentation** : `architecture.md` § 18.J réécrit (enveloppe, `AppError`, codes déclarés, table des
+  codes), § 15.AU (nouveau : `ApiError`, registre des comportements), § 15.O bis (gestes = méthodes de
+  `Course`, fenêtre ouverte d'où que vienne le refus), § 18.F (contournements : méthodes, route élève
+  restante, `require_course_access`), § 16 (`DATABASE_CHANGED_ELSEWHERE`), § 33.F et § 15.AJ
+  (`CONFIRMATION_REQUIRED`), jeton d'écriture (`WRITE_TOKEN_STALE`), § 28 (fin d'`HTTP_EXCEPTIONS`) ;
+  `spec.md` § 7 de la grille (« La même fenêtre, d'où que vienne le refus »).
+- **Écarts et restes** :
+  - `detail` reste dans l'enveloppe (transition) ; à retirer quand plus aucun client ne le lit (tests de
+    bout en bout `account-management.spec.ts` le lisent encore) ;
+  - depuis un formulaire, « Retirer et placer » ne pose que la place (créneau, semaine, durée) : les autres
+    champs modifiés de la fiche restent à enregistrer de nouveau (documenté dans spec.md) ;
+  - les écrans qui affichent une erreur sans passer par `showError` (DataExportDialog, actions de liste,
+    assistants…) affichent `error.message` sans comportement par code : sans conséquence aujourd'hui
+    (aucun comportement ne les concerne), à brancher si un code les touche ;
+  - `VALIDATION_ERROR` sert à 400 (métier) et 422 (Pydantic) : la déclaration porte 400 ;
+  - `details.fields` n'est pas encore affiché champ par champ par `GenericForm` (le message reste la liste
+    des phrases) ;
+  - suite complète du back non lancée (le coordinateur la lance).

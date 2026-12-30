@@ -242,7 +242,9 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'close'): void;
   (e: 'course-updated', course: Course): void;
-  (e: 'error', message: string): void;
+  // L'erreur elle-même (une `ApiError` le plus souvent), que la couche passe à `notifyError` : un
+  // chevauchement ouvre ainsi la fenêtre de conflit (audit SEP-6 point 4).
+  (e: 'error', error: unknown): void;
   (e: 'toggle-pin', courseId: number): void;
   (e: 'unassign', courseId: number): void;
   (e: 'open-form', courseId: number, inNewTab: boolean): void;
@@ -554,8 +556,8 @@ async function updateCourseField(field: string, value: any) {
   try {
     const updated = await api.updateGenericItem('courses', course.id, { [field]: value });
     emit('course-updated', updated);
-  } catch (e: any) {
-    emit('error', e.message || $gettext("Erreur lors de la mise à jour du cours."));
+  } catch (e: unknown) {
+    emit('error', e);
   }
 }
 

@@ -7,6 +7,7 @@ from sqlalchemy.orm import relationship, Session
 from sqlalchemy.ext.hybrid import hybrid_property
 from backend.app.core.models.base import Base, batch_value, exposed, constrains, onchange, requires_access
 from backend.app.core.i18n import _, N_
+from backend.app.core.errors import AppError, declare_error_code
 from backend.app.core.richtext import RichText
 
 
@@ -114,19 +115,41 @@ def _detached_students_join():
 
 
 
-class PlacementConflictError(ValueError):
+class PlacementConflictError(AppError, ValueError):
     """
-    Placement refusé pour chevauchement strict d'une ou plusieurs ressources. Reste une
-    `ValueError` (message du premier conflit, comme avant) ; porte en plus la liste de TOUS les
-    cours gênants (`conflicts`), que la route de déplacement renvoie dans sa réponse 409 pour la
-    fenêtre de conflit de la grille.
+    Placement refusé pour chevauchement strict d'une ou plusieurs ressources : erreur « avec charge
+    utile » (audit d'architecture SEP-6 point 4 et GEN-5), 409 `PLACEMENT_CONFLICT`, quelle que soit
+    la route qui l'a provoquée (placement de la grille, PATCH générique d'une fiche, liste
+    intégrée…). `message` : le premier conflit ; `details.conflicts` : TOUS les cours gênants, pour
+    la fenêtre de conflit de l'interface ; `details.course` : le cours refusé et la place demandée
+    (créneau, semaine, durée), pour que la fenêtre puisse proposer « Retirer et placer » d'où que
+    vienne l'erreur — sauf pour un cours que la requête créait (il n'existera plus). Reste une `ValueError` pour le code qui intercepte les erreurs de validation.
     """
+    code = declare_error_code("PLACEMENT_CONFLICT", 409, N_("Ce créneau est occupé : le cours chevaucherait un autre cours."))
 
-    def __init__(self, message: str, conflicts: list):
-        super().__init__(message)
-        self.conflicts = conflicts
+    def __init__(self, message: str, conflicts: list, course: "Course | None" = None):
+        details: dict = {"conflicts": conflicts}
+        # Un cours créé par la même requête (`create()`) n'existera plus après l'annulation : la place
+        # demandée n'est donnée que pour un cours déjà enregistré, que l'on peut placer ensuite.
+        if course is not None and not getattr(course, "_via_crud_mixin_create", False):
+            details["course"] = {
+                "id": course.id,
+                "name": course.display_name,
+                "timeslot_id": course.timeslot_id,
+                "week_type": getattr(course.week_type, "value", course.week_type),
+                "duration_minutes": course.duration_minutes,
+            }
+        super().__init__(message, details=details)
 
-class Course(Base):
+    @property
+    def conflicts(self) -> list:
+        return self.details["conflicts"]
+
+
+from backend.app.modules.timetable_base.models.course_placement_actions import CoursePlacementActions  # noqa: E402
+
+
+class Course(CoursePlacementActions, Base):
     __tablename__ = "courses"
 
     # Projection légère de la grille (`GET /api/generic/courses?projection=grid`, architecture.md
@@ -1068,7 +1091,7 @@ class Course(Base):
         get_conflict_query = self._conflict_query_builder(db, target_ts, target_start, target_end)
         message, conflicts = self._resource_conflicts(db, get_conflict_query)
         if conflicts:
-            raise PlacementConflictError(message, conflicts)
+            raise PlacementConflictError(message, conflicts, course=self)
 
     def _resource_conflicts(self, db, get_conflict_query):
         """

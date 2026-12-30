@@ -29,9 +29,12 @@ pourrait faire jouer à son profit. Refuser ici casserait tout l'outillage sans 
 """
 from urllib.parse import urlparse
 
-from starlette.responses import JSONResponse
-
 from backend.app.core.config import settings
+from backend.app.core.errors import declare_error_code, error_response
+from backend.app.core.i18n import N_
+
+CROSS_ORIGIN_REFUSED = declare_error_code(
+    "CROSS_ORIGIN_REFUSED", 403, N_("Requête refusée : elle ne vient pas de l'application elle-même."))
 
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
@@ -91,10 +94,7 @@ class OriginCheckMiddleware:
             return
 
         if not is_allowed_origin(origin, headers.get("host"), tls=scope.get("scheme") == "https"):
-            response = JSONResponse(
-                status_code=403,
-                content={"detail": {"code": "CROSS_ORIGIN_REFUSED"}},
-            )
+            response = error_response(403, CROSS_ORIGIN_REFUSED)
             await response(scope, receive, send)
             return
 

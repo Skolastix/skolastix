@@ -37,6 +37,7 @@ import { ref, onMounted } from 'vue';
 import BaseButton from '../components/BaseButton.vue';
 import BaseLogo from '../components/BaseLogo.vue';
 import { $gettext } from '../i18n';
+import { ApiError } from '../services/apiError';
 
 // Titre de l'onglet du navigateur (RGAA 8.6, voir composables/usePageTitle.ts).
 setPageScreen($gettext('Nouveau mot de passe'));
@@ -62,10 +63,8 @@ async function submit() {
       headers: { 'Content-Type': 'application/json', 'X-Skolastix-Database': dbSlug.value },
       body: JSON.stringify({ token: token.value, new_password: newPassword.value }),
     });
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      throw new Error(typeof data.detail === 'string' ? data.detail : $gettext('Lien invalide ou expiré.'));
-    }
+    // Appel direct (pas apiFetch, aucune session encore) : l'erreur est lue de la même façon.
+    if (!response.ok) throw await ApiError.fromResponse(response, $gettext('Lien invalide ou expiré.'));
     submitted.value = true;
   } catch (e) {
     error.value = e instanceof Error ? e.message : $gettext('Erreur inconnue.');

@@ -185,11 +185,10 @@ function followClientSolve(run: () => Promise<{ cancelled: boolean }>, snapshot:
         cancelled ? $gettext('Calcul arrêté.') : $gettext('Calcul terminé.'),
       );
     })
-    .catch((err: any) => {
-      // Calcul interrompu (verrou repris pendant une coupure, moteur périmé) : le bilan le dit déjà.
-      if (!(err instanceof api.SolverRequestError && (err.code === 'SOLVE_LEASE_LOST' || err.code === 'SOLVER_ENGINE_OUTDATED'))) {
-        host.notify('error', err?.message || $gettext('Erreur pendant la résolution.'));
-      }
+    .catch((err: unknown) => {
+      // Calcul interrompu (verrou repris pendant une coupure, moteur périmé) : le bilan le dit déjà
+      // (comportements des codes, `errorBehaviors` ci-dessous).
+      host.notifyError(err, $gettext('Erreur pendant la résolution.'));
       void notifyLocally('solver_failed', 'Skolastix', $gettext('Le calcul a échoué.'));
     })
     .finally(() => {
@@ -673,5 +672,12 @@ export function setupSolver(appHost: AppHost): AppHooks {
     // Inconditionnel (voir useLocalHeatmap.ts) — n'importe quelle ressource mutée, ou une écriture
     // concurrente (jeton périmé), invalide le cache local.
     dataChanged: () => localHeatmap.invalidate(),
+    // Calcul interrompu (verrou repris pendant une coupure, moteur périmé) : le bilan « Calcul
+    // interrompu » de la fenêtre de calcul le dit, avec la raison du serveur (useClientSolve.ts,
+    // `settleFailure`) ; aucune notification d'erreur en plus (audit SEP-6 point 4).
+    errorBehaviors: {
+      SOLVE_LEASE_LOST: () => true,
+      SOLVER_ENGINE_OUTDATED: () => true,
+    },
   };
 }

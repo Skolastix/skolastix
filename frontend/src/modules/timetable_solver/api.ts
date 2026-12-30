@@ -2,31 +2,25 @@
 // courses/{id}/heatmap et /api/solver/*). Ce module frontend n'est activé que si le serveur charge
 // ce module (voir modules/registry.ts) : ces routes existent donc toujours quand on les appelle.
 import { apiFetch } from '../../services/api';
+import { ApiError, isApiError } from '../../services/apiError';
 import { getSelectedDatabase } from '../../services/dbSession';
 import { markNewVersionAvailable } from '../../services/appVersion';
-import { $gettext } from '../../i18n';
 import type { ProgressMetrics, SolverReport, StopRule } from './progress';
 
 /**
- * Refus du serveur sur un calcul, avec son code quand il en donne un (`detail: {code, message}`) :
- * `SOLVE_IN_PROGRESS` (423), `SOLVER_ENGINE_OUTDATED`, `SOLVE_LEASE_LOST` (409),
- * `SOLVE_STOP_FORBIDDEN` (403)… — voir audit d'architecture SEP-1 et architecture.md § 9.J.
+ * Refus du serveur sur un calcul : une `ApiError` (services/apiError.ts), levée par `apiFetch`, avec
+ * son code — `SOLVE_IN_PROGRESS` (423), `SOLVER_ENGINE_OUTDATED`, `SOLVE_LEASE_LOST` (409, avec
+ * `details.taken_by_name` et `details.taken_at`), `SOLVE_STOP_FORBIDDEN` (403)… — voir audit
+ * d'architecture SEP-1 et architecture.md § 9.J. Un moteur périmé annonce aussitôt la nouvelle
+ * version de l'interface, quel que soit l'appel qui l'a révélé.
  */
-export class SolverRequestError extends Error {
-  constructor(message: string, readonly status: number, readonly code?: string, readonly detail?: Record<string, any>) {
-    super(message);
-    this.name = 'SolverRequestError';
+async function solverFetch(input: string, init: RequestInit = {}): Promise<Response> {
+  try {
+    return await apiFetch(input, init);
+  } catch (error) {
+    if (isApiError(error, 'SOLVER_ENGINE_OUTDATED')) markNewVersionAvailable();
+    throw error;
   }
-}
-
-async function solverError(response: Response, fallback: string): Promise<SolverRequestError> {
-  const data = await response.json().catch(() => ({}));
-  const detail = data?.detail;
-  if (detail && typeof detail === 'object' && !Array.isArray(detail)) {
-    if (detail.code === 'SOLVER_ENGINE_OUTDATED') markNewVersionAvailable();
-    return new SolverRequestError(String(detail.message || fallback), response.status, detail.code, detail);
-  }
-  return new SolverRequestError(typeof detail === 'string' && detail ? detail : fallback, response.status);
 }
 
 // progress/elapsed_seconds/time_limit_seconds : null tant qu'aucune résolution n'est en cours (ou
@@ -70,47 +64,35 @@ export async function fetchTimetableStatus(): Promise<Partial<SolverJobOverview>
   stop_rule?: StopRule | null;
   report?: SolverReport | null;
 }> {
-  const response = await apiFetch('/api/timetable/status');
-  if (!response.ok) {
-    throw new Error($gettext('Erreur lors de la récupération du statut'));
-  }
+  const response = await solverFetch('/api/timetable/status');
   return response.json();
 }
 
 export async function fetchTimetableScore(): Promise<{ hard_score: number; medium_score: number; soft_score: number; summary: string; matches: Record<string, { hard: number; medium: number; soft: number; count: number }> } | null> {
-  const response = await apiFetch('/api/timetable/score');
-  if (!response.ok) {
-    throw new Error($gettext('Erreur lors de la récupération du score'));
-  }
+  const response = await solverFetch('/api/timetable/score');
   return response.json();
 }
 
 export async function stopTimetable(): Promise<{ status: string; message: string }> {
-  const response = await apiFetch('/api/timetable/stop', {
+  const response = await solverFetch('/api/timetable/stop', {
     method: 'POST',
   });
-  if (!response.ok) {
-    // Message du serveur quand il en donne un : « le service de calcul ne répond pas » (503, exécuteur
-    // des calculs à part injoignable — architecture.md §9.J), arrêt réservé à l'auteur du calcul et
-    // aux administrateurs de la base (403 `SOLVE_STOP_FORBIDDEN`).
-    let detail = '';
-    try {
-      const body = await response.json();
-      if (typeof body?.detail === 'string') detail = body.detail;
-      else if (typeof body?.detail?.message === 'string') detail = body.detail.message;
-    } catch {
-      // corps absent ou illisible : message générique
-    }
-    throw new Error(detail || $gettext('Erreur lors de l\'interruption du solveur'));
-  }
+  // Un refus lève une `ApiError` avec le message du serveur : « le service de calcul ne répond pas »
+  // (503, exécuteur des calculs à part injoignable — architecture.md §9.J), arrêt réservé à l'auteur
+  // du calcul et aux administrateurs de la base (403 `SOLVE_STOP_FORBIDDEN`).
   return response.json();
 }
 
 // Aide au placement calculée par le serveur (mode `execution_mode: server`) : clé = id du créneau,
 // valeur = { hard, medium, soft, reasons } — même forme que la heatmap locale (useLocalHeatmap.ts).
 export async function fetchCourseHeatmap(courseId: number): Promise<Record<string, any> | null> {
-  const response = await apiFetch(`/api/timetable/courses/${courseId}/heatmap`);
-  return response.ok ? response.json() : null;
+  try {
+    const response = await solverFetch(`/api/timetable/courses/${courseId}/heatmap`);
+    return await response.json();
+  } catch (error) {
+    if (error instanceof ApiError) return null; // aide indisponible : la grille fait sans
+    throw error;
+  }
 }
 
 // ==========================================
@@ -120,10 +102,7 @@ export async function fetchCourseHeatmap(courseId: number): Promise<Record<strin
 // ==========================================
 
 export async function fetchSolverMode(): Promise<{ execution_mode: 'server' | 'client' }> {
-  const response = await apiFetch('/api/solver/mode');
-  if (!response.ok) {
-    throw new Error($gettext('Erreur lors de la lecture du mode solveur'));
-  }
+  const response = await solverFetch('/api/solver/mode');
   return response.json();
 }
 
@@ -168,10 +147,7 @@ export async function fetchSolverProblem(
   if (maxComputeSeconds != null) params.set('max_compute_seconds', String(maxComputeSeconds));
   if (maxNoProgressSeconds != null) params.set('max_no_progress_seconds', String(maxNoProgressSeconds));
   const query = params.toString() ? `?${params.toString()}` : '';
-  const response = await apiFetch(`/api/solver/${kind}/problem${query}`);
-  if (!response.ok) {
-    throw await solverError(response, $gettext('Erreur lors de la récupération du problème solveur'));
-  }
+  const response = await solverFetch(`/api/solver/${kind}/problem${query}`);
   return response.json();
 }
 
@@ -183,12 +159,11 @@ export async function fetchSolverProblem(
 export async function claimSolve(
   kind: SolverProblemKind, engineVersion: string, params: Record<string, unknown> = {},
 ): Promise<{ lease_id: string; lease_seconds: number; renew_seconds: number }> {
-  const response = await apiFetch(`/api/solver/${kind}/claim`, {
+  const response = await solverFetch(`/api/solver/${kind}/claim`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ engine_version: engineVersion, params }),
   });
-  if (!response.ok) throw await solverError(response, $gettext('Impossible de lancer le calcul.'));
   return response.json();
 }
 
@@ -207,8 +182,7 @@ export function leaseRenewRequest(leaseId: string): { url: string; headers: Reco
  *  Worker). Lève `SOLVE_LEASE_LOST` (409) s'il a été repris entre-temps. */
 export async function renewSolveLease(leaseId: string): Promise<void> {
   const request = leaseRenewRequest(leaseId);
-  const response = await apiFetch(request.url, { method: 'POST', headers: request.headers, body: request.body });
-  if (!response.ok) throw await solverError(response, $gettext('Le verrou de la grille a été repris.'));
+  await solverFetch(request.url, { method: 'POST', headers: request.headers, body: request.body });
 }
 
 /**
@@ -221,12 +195,11 @@ export async function resumeSolveLease(leaseId: string, engineVersion: string): 
   | { status: 'resumed'; lease_id: string; lease_seconds: number; renew_seconds: number; kind: SolverProblemKind; params: Record<string, unknown> }
   | { status: 'already_saved' }
 > {
-  const response = await apiFetch('/api/solver/lease/resume', {
+  const response = await solverFetch('/api/solver/lease/resume', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ lease_id: leaseId, engine_version: engineVersion }),
   });
-  if (!response.ok) throw await solverError(response, $gettext('Impossible de reprendre le calcul.'));
   return response.json();
 }
 
@@ -234,7 +207,7 @@ export async function resumeSolveLease(leaseId: string, engineVersion: string): 
  *  de son onglet, que son auteur abandonne). Ne lève jamais : au pire, le bail échoira. */
 export async function releaseSolveLease(leaseId: string, outcome: 'failed' | 'stopped' | 'interrupted' = 'failed'): Promise<void> {
   try {
-    await apiFetch('/api/solver/lease/release', {
+    await solverFetch('/api/solver/lease/release', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ lease_id: leaseId, outcome }),
@@ -269,15 +242,12 @@ export async function postSolverResult(
   schoolId?: number | null,
 ): Promise<{ status: string; hard_score?: number; medium_score?: number; soft_score?: number; next?: { kind: SolverProblemKind } }> {
   const params = schoolId != null ? `?school_id=${schoolId}` : '';
-  const response = await apiFetch(`/api/solver/${kind}/result${params}`, {
+  const response = await solverFetch(`/api/solver/${kind}/result${params}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(body),
   });
-  if (!response.ok) {
-    throw await solverError(response, $gettext('Erreur lors de la soumission du résultat solveur'));
-  }
   return response.json();
 }

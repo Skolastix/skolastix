@@ -36,7 +36,7 @@ describe('nameSearch', () => {
   });
 
   it('sans domaine, n\'envoie pas de paramètre domain ; une erreur du serveur est levée', async () => {
-    apiFetch.mockResolvedValue({ ok: false, json: async () => ({}) });
+    apiFetch.mockRejectedValue(new Error('Refusé'));
     await expect(nameSearch('subjects')).rejects.toThrow();
     expect(apiFetch.mock.calls[0][0]).not.toContain('domain=');
   });

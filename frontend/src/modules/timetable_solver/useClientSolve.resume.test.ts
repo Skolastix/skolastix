@@ -5,6 +5,7 @@
 // Le Worker, le réseau et IndexedDB (stockage en mémoire) sont simulés.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { ref } from 'vue';
+import { ApiError } from '../../services/apiError';
 
 vi.mock('../../composables/useScreenWakeLock', () => ({ useScreenWakeLock: () => ({ acquire: vi.fn(async () => {}), release: vi.fn(async () => {}) }) }));
 vi.mock('./wasmModule', () => ({
@@ -17,7 +18,6 @@ vi.mock('./wasmModule', () => ({
 vi.mock('./api', async (importOriginal) => {
   const original = await importOriginal<typeof import('./api')>();
   return {
-    SolverRequestError: original.SolverRequestError,
     leaseRenewRequest: original.leaseRenewRequest,
     claimSolve: vi.fn(async () => ({ lease_id: 'bail-1', lease_seconds: 180, renew_seconds: 60 })),
     fetchSolverProblem: vi.fn(async () => ({ schedule: { spent_limit_seconds: 30, courses: [] }, id_by_index: [7] })),
@@ -244,7 +244,7 @@ describe('fermeture et reprise d\'un calcul fait dans le navigateur', () => {
   });
 
   it('bail repris pendant que la proposition était affichée : bilan « interrompu », rien d\'enregistré', async () => {
-    vi.mocked(api.renewSolveLease).mockRejectedValueOnce(new api.SolverRequestError('Claire Martin a repris la main.', 409, 'SOLVE_LEASE_LOST'));
+    vi.mocked(api.renewSolveLease).mockRejectedValueOnce(new ApiError('Claire Martin a repris la main.', { status: 409, code: 'SOLVE_LEASE_LOST' }));
     const { solve, store, refs } = setup();
     await store.put(savedCheckpoint());
     const probe = await solve.probeResume();
@@ -256,8 +256,8 @@ describe('fermeture et reprise d\'un calcul fait dans le navigateur', () => {
   });
 
   it('grille modifiée entre-temps : reprise impossible, avec qui et quand ; sauvegarde effacée', async () => {
-    vi.mocked(api.resumeSolveLease).mockRejectedValueOnce(new api.SolverRequestError('interrompu', 409, 'SOLVE_LEASE_LOST', {
-      code: 'SOLVE_LEASE_LOST', taken_by_name: 'Claire Martin', taken_at: '2026-12-29T13:07:00Z',
+    vi.mocked(api.resumeSolveLease).mockRejectedValueOnce(new ApiError('interrompu', {
+      status: 409, code: 'SOLVE_LEASE_LOST', details: { taken_by_name: 'Claire Martin', taken_at: '2026-12-29T13:07:00Z' },
     }));
     const { solve, store } = setup();
     await store.put(savedCheckpoint());
@@ -268,7 +268,7 @@ describe('fermeture et reprise d\'un calcul fait dans le navigateur', () => {
   });
 
   it('nouvelle version du moteur : reprise impossible', async () => {
-    vi.mocked(api.resumeSolveLease).mockRejectedValueOnce(new api.SolverRequestError('nouvelle version', 409, 'SOLVER_ENGINE_OUTDATED'));
+    vi.mocked(api.resumeSolveLease).mockRejectedValueOnce(new ApiError('nouvelle version', { status: 409, code: 'SOLVER_ENGINE_OUTDATED' }));
     const { solve, store } = setup();
     await store.put(savedCheckpoint());
     expect(await solve.probeResume()).toMatchObject({ state: 'impossible', reason: 'outdated' });

@@ -235,9 +235,11 @@ class TestSec2DatabaseNameValidatedBeforeAnyConnection:
         assert name not in db_registry._engines
 
     def test_the_registry_error_is_a_404_not_a_500(self):
-        from backend.app.core.error_handlers import BUSINESS_EXCEPTIONS
+        from backend.app.core.errors import AppError
 
-        assert (UnknownDatabaseError, 404) in BUSINESS_EXCEPTIONS
+        error = UnknownDatabaseError("x")
+        assert isinstance(error, AppError) and error.status == 404 and error.code == "NOT_FOUND"
+        assert "x" not in error.message  # le nom reçu n'est jamais cité
 
     def test_the_database_list_survives_a_phantom_and_an_invalid_file(self, instance_dir, as_identity):
         """Bases déjà fabriquées par l'attaque avant le correctif : un fichier vide au nom valide, un

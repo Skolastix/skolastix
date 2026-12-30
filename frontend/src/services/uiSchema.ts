@@ -32,7 +32,6 @@ async function fetchUiSchema(signal?: AbortSignal): Promise<UiSchemaDocument> {
     // whoami indisponible : le schéma est demandé sans version (réponse non mise en cache).
   }
   const response = await apiFetch(uiSchemaUrl(version), { signal });
-  if (!response.ok) throw new Error(`Schéma de l'interface indisponible (${response.status}).`);
   return response.json();
 }
 

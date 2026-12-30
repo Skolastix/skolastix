@@ -67,7 +67,7 @@ describe('registre des modules frontend', () => {
 
   it('monte les couches d\'un module et lui transmet l\'hôte, dont il reçoit les branchements', async () => {
     const host: AppHost = {
-      loading: ref(false), reloadData: () => {}, notify: () => {}, dismissNotification: () => {}, queryClient: {} as any,
+      loading: ref(false), reloadData: () => {}, notify: () => {}, notifyError: () => {}, dismissNotification: () => {}, queryClient: {} as any,
       invalidateResource: () => {}, loadUiSchema: async () => ({}), schools: ref([]), periodTypes: ref([]),
       selection: { resourceKey: ref('schools'), selectedIds: ref([]), record: ref({}), leafId: ref(undefined) },
       navigate: () => {}, setSidePanelWidth: () => {}, openRecordForm: async () => null,

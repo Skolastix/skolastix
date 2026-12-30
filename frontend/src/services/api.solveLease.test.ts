@@ -2,8 +2,8 @@
  * Mode exclusif du calcul fait dans le navigateur (audit d'architecture SEP-1) et nouvelle version
  * (SEP-3, avancé avec SEP-1), côté apiFetch :
  * - une écriture qui reçoit 409 `SOLVE_LEASE_STALE` (calcul sans nouvelles) ouvre la boîte de
- *   confirmation ; confirmer rejoue la même requête avec `X-Skolastix-Take-Over-Solve`, annuler rend
- *   la réponse 409 telle quelle ;
+ *   confirmation ; confirmer rejoue la même requête avec `X-Skolastix-Take-Over-Solve`, annuler lève
+ *   l'erreur 409 telle quelle ;
  * - `X-Skolastix-Build` différent de `__SKOLASTIX_BUILD_ID__` fait afficher le bandeau « Recharger ».
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -62,7 +62,7 @@ describe('apiFetch — calcul sans nouvelles (SOLVE_LEASE_STALE)', () => {
     await vi.waitFor(() => expect(confirmation.saveConfirmationState.open).toBe(true));
     confirmation.answerSaveConfirmation(false);
 
-    expect((await pending).status).toBe(409);
+    await expect(pending).rejects.toMatchObject({ status: 409, code: 'SOLVE_LEASE_STALE' });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
@@ -70,7 +70,7 @@ describe('apiFetch — calcul sans nouvelles (SOLVE_LEASE_STALE)', () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(mockResponse(409, { detail: { code: 'SOLVE_LEASE_LOST', message: 'x' } }));
     vi.stubGlobal('fetch', fetchMock);
     const { api, confirmation } = await fresh();
-    expect((await api.apiFetch('/api/solver/lease/renew', { method: 'POST' })).status).toBe(409);
+    await expect(api.apiFetch('/api/solver/lease/renew', { method: 'POST' })).rejects.toMatchObject({ status: 409, code: 'SOLVE_LEASE_LOST' });
     expect(confirmation.saveConfirmationState.open).toBe(false);
   });
 });

@@ -93,8 +93,8 @@ test('téléphone : filtres et réglages du visualiseur en tiroirs', async ({ pa
 test('téléphone : le tiroir « à planifier » se ferme par sa croix et s\'efface pendant le glisser', async ({ page, context }, testInfo) => {
   test.skip(testInfo.project.name !== 'phone', 'tiroir propre au téléphone');
   const moves: string[] = [];
-  await page.route('**/api/timetable/courses/**', (route) => {
-    if (route.request().method() === 'GET') return route.continue();
+  // Geste de la grille : méthode `set_placement` de Course, par l'appel générique (audit GEN-5).
+  await page.route('**/api/generic/courses/*/call/set_placement', (route) => {
     moves.push(route.request().method());
     return route.abort();
   });
@@ -127,7 +127,7 @@ test('téléphone : le tiroir « à planifier » se ferme par sa croix et s\'eff
     await touch('touchMove', start.x + ((end.x - start.x) * i) / 10, start.y + ((end.y - start.y) * i) / 10);
   }
   await touch('touchEnd');
-  await expect.poll(() => moves).toEqual(['PUT']);
+  await expect.poll(() => moves).toEqual(['POST']);
 });
 
 test('tablette : menu en rail, liste et fiche côte à côte, semaine entière', async ({ page }, testInfo) => {
@@ -155,8 +155,7 @@ test('tablette : un appui long saisit un cours et le lâcher le déplace', async
   test.skip(testInfo.project.name !== 'tablet', 'glisser au doigt sur tablette');
   // Écriture bloquée : le test vérifie que le déplacement est DEMANDÉ, sans toucher aux données.
   const moves: string[] = [];
-  await page.route('**/api/timetable/courses/**', (route) => {
-    if (route.request().method() === 'GET') return route.continue();
+  await page.route('**/api/generic/courses/*/call/set_placement', (route) => {
     moves.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`);
     return route.abort();
   });
@@ -178,7 +177,7 @@ test('tablette : un appui long saisit un cours et le lâcher le déplace', async
     await touch('touchMove', start.x + ((end.x - start.x) * i) / 10, start.y);
   }
   await touch('touchEnd');
-  await expect.poll(() => moves).toEqual([expect.stringMatching(/^PUT \/api\/timetable\/courses\/\d+$/)]);
+  await expect.poll(() => moves).toEqual([expect.stringMatching(/^POST \/api\/generic\/courses\/\d+\/call\/set_placement$/)]);
 });
 
 test('téléphone : le volet de l\'assistant tient dans l\'écran', async ({ page }, testInfo) => {

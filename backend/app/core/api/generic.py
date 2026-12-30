@@ -12,6 +12,7 @@ from backend.app.core.modules import field_order, load_modules, ordered_names
 from backend.app.core.models.base import AUDIT_COLUMNS, EXTERNAL_ID_COLUMN, Base
 import backend.app.core.models  # noqa: F401
 from backend.app.core.i18n import _
+from backend.app.core.errors import ConfirmationRequiredError
 from backend.app.core.images import binary_columns, is_binary_info
 
 # Modèles, extensions et assistants de tous les modules de l'instance (voir core/modules/) — ce
@@ -855,7 +856,7 @@ def make_update_endpoint(model, payload_schema):
             spec = hook(db, cleaned_vals)
             if spec and spec.get("items"):
                 if answers is None:
-                    raise HTTPException(status_code=409, detail={"confirmation_required": spec})
+                    raise ConfirmationRequiredError(spec)
                 item._save_confirmation_answers = answers
         # Traduction des exceptions métier : core/error_handlers.py (voir create_endpoint).
         updated_item = item.update(db, cleaned_vals)
@@ -937,7 +938,7 @@ def require_delete_confirmation(db: Session, records: list, confirmations: Optio
             specs.append(hook(db))
     spec = merge_confirmations(*specs)
     if spec:
-        raise HTTPException(status_code=409, detail={"confirmation_required": spec})
+        raise ConfirmationRequiredError(spec)
 
 
 def make_delete_endpoint(model, resource_name: str):

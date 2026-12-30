@@ -17,7 +17,7 @@ import { computed, ref, shallowReactive, watch, type Ref } from 'vue';
 import { keepPreviousData, QueryClient, useQuery, useQueryClient, type QueryKey } from '@tanstack/vue-query';
 import { $gettext } from '../i18n';
 import {
-  ApiRequestError, readGroup, searchAllGenericList, searchGenericIds, searchGenericList,
+  ApiError, readGroup, searchAllGenericList, searchGenericIds, searchGenericList,
   type ReadGroupGroup,
 } from '../services/api';
 import type { DomainNode } from '../utils/domain';
@@ -80,7 +80,7 @@ function currentQueryClient(): QueryClient {
 }
 
 function asError(error: unknown): ListDataError {
-  if (error instanceof ApiRequestError) return { status: error.status, message: error.message };
+  if (error instanceof ApiError) return { status: error.status, message: error.message };
   return { status: 0, message: (error as Error)?.message || $gettext('Erreur lors du chargement de la liste.') };
 }
 

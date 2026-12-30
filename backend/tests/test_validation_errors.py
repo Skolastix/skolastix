@@ -49,7 +49,7 @@ def test_champ_obligatoire_avec_son_libelle(client):
     response = client.post("/api/generic/sites", json={"code": "ANNEXE"})
     assert response.status_code == 422
     assert response.json()["detail"] == "Le champ « Nom du site » est obligatoire."
-    assert response.json()["errors"][0]["loc"] == ["body", "name"]  # le détail technique reste disponible
+    assert response.json()["details"]["errors"][0]["loc"] == ["body", "name"]  # le détail technique reste disponible
 
 
 def test_nombre_attendu_avec_son_libelle(client):

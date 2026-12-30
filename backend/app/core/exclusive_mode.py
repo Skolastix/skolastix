@@ -52,7 +52,8 @@ from sqlalchemy import JSON, Table, Column, Integer, Boolean, String, DateTime, 
 from sqlalchemy.engine import Connection
 from sqlalchemy.orm import Session
 from backend.app.core.models.base import Base
-from backend.app.core.i18n import _
+from backend.app.core.i18n import _, N_
+from backend.app.core.errors import AppError, declare_error_code
 
 _ROW_ID = 1
 
@@ -109,13 +110,14 @@ def _utcnow() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
-class ExclusiveModeActiveError(Exception):
+class ExclusiveModeActiveError(AppError):
     """
     Levée par le garde-fou before_flush ci-dessous quand une écriture ORM est tentée pendant le
-    mode exclusif, hors de la session du solveur lui-même. Traduite en HTTP 423 (Locked) par
-    core/error_handlers.py plutôt que le 400 générique.
+    mode exclusif, hors de la session du solveur lui-même. Code `SOLVE_IN_PROGRESS`, HTTP 423
+    (Locked), plutôt que le 400 générique.
     """
-    pass
+    code = declare_error_code("SOLVE_IN_PROGRESS", 423, N_("Un calcul est en cours sur cette base : les modifications "
+                                                         "sont suspendues jusqu'à sa fin."))
 
 
 class StaleSolveLeaseError(ExclusiveModeActiveError):
@@ -126,7 +128,8 @@ class StaleSolveLeaseError(ExclusiveModeActiveError):
     demande confirmation puis rejoue la requête avec l'en-tête `X-Skolastix-Take-Over-Solve`
     (database.py::get_db pose alors `take_over_stale_solve` sur la session).
     """
-    code = "SOLVE_LEASE_STALE"
+    code = declare_error_code("SOLVE_LEASE_STALE", 409, N_("Un calcul ne donne plus de nouvelles : enregistrer "
+                                                         "maintenant l'annulera."))
 
 
 def _ensure_row(db: "Session | Connection"):

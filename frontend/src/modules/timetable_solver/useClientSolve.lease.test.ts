@@ -10,7 +10,6 @@ vi.mock('../../composables/useScreenWakeLock', () => ({ useScreenWakeLock: () =>
 vi.mock('./api', async (importOriginal) => {
   const original = await importOriginal<typeof import('./api')>();
   return {
-    SolverRequestError: original.SolverRequestError,
     leaseRenewRequest: original.leaseRenewRequest,
     claimSolve: vi.fn(async () => ({ lease_id: 'bail-1', lease_seconds: 180, renew_seconds: 60 })),
     fetchSolverProblem: vi.fn(async () => ({ schedule: { spent_limit_seconds: 30, courses: [] }, id_by_index: [7] })),
@@ -75,7 +74,7 @@ describe('calcul dans le navigateur sous bail', () => {
   });
 
   it('bail repris pendant le calcul : arrêt sans résultat, bilan « interrompu »', async () => {
-    solveReply = { type: 'lease_lost', detail: { code: 'SOLVE_LEASE_LOST', message: 'Le calcul a été interrompu : Claire Martin a repris la main.' } };
+    solveReply = { type: 'lease_lost', body: { code: 'SOLVE_LEASE_LOST', message: 'Le calcul a été interrompu : Claire Martin a repris la main.', details: {} } };
     const refs = makeRefs();
     const solve = useClientSolve(refs);
     await expect(solve.runSolve('COURSE_PLACEMENT')).rejects.toMatchObject({ code: 'SOLVE_LEASE_LOST' });

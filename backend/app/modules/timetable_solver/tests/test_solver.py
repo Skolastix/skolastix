@@ -2127,8 +2127,8 @@ def test_calculate_heatmap_java_propagates_errors_instead_of_swallowing_them(db_
 
 
 def test_heatmap_failure_reaches_the_browser_as_a_generic_error():
-    """La route transforme `HeatmapUnavailableError` en 500 au format habituel (`detail`), sans pile
-    d'appels (core/error_handlers.py, `HTTP_EXCEPTIONS` du module timetable_solver)."""
+    """La route transforme `HeatmapUnavailableError` en 500 dans l'enveloppe d'erreur, sans pile
+    d'appels (core/error_handlers.py, code `HEATMAP_UNAVAILABLE` déclaré par le module timetable_solver)."""
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
     from backend.app.core.error_handlers import register_exception_handlers
@@ -2146,7 +2146,7 @@ def test_heatmap_failure_reaches_the_browser_as_a_generic_error():
 
     response = TestClient(app, raise_server_exceptions=False).get("/heatmap")
     assert response.status_code == 500
-    assert set(response.json()) == {"detail"}
+    assert response.json()["code"] == "HEATMAP_UNAVAILABLE"
     assert "secret.py" not in response.text and "Traceback" not in response.text
 
 

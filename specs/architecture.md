@@ -2634,8 +2634,11 @@ TanStack Query passe à sa `queryFn`.
 - **Contrôle** : `Course.validate_placement_conflicts` ne s'arrête plus au premier conflit de
   ressource. `_resource_conflicts` rassemble TOUS les cours gênants (enseignant, personnel, salle
   précise, classe, élève détaché — même requête de chevauchement `_conflict_query_builder`), avec les
-  ressources partagées, et lève `PlacementConflictError` : une `ValueError` (message du premier
-  conflit, comme avant, donc tous les appelants existants sont inchangés) qui porte `conflicts`.
+  ressources partagées, et lève `PlacementConflictError` : une `AppError` de code
+  `PLACEMENT_CONFLICT` (409, § 18.J), qui reste aussi une `ValueError` (message du premier conflit),
+  avec `details.conflicts` (les cours gênants) et `details.course` (le cours refusé et la place
+  demandée : `id`, `name`, `timeslot_id`, `week_type`, `duration_minutes` ; absent pour un cours que
+  la requête créait, qui n'existera plus après l'annulation).
 - **Salle ajoutée seule à un cours placé** (audit d'architecture, SEP-1, vérifié le 2026-12-30) :
   `validate_placement_conflicts` ne se déclenche que quand le **cours** change ; une exigence de
   salle-feuille créée seule (`POST /api/generic/course_classroom_requirements`, liste intégrée,
@@ -2646,33 +2649,60 @@ TanStack Query passe à sa `queryFn`.
   `write_back_classroom_assignment_requirements` et jamais accepté de l'API) : le résultat d'un
   calcul n'est pas revalidé à l'enregistrement (décision SEP-1 du 2026-12-29). Tests :
   `backend/tests/test_api.py::test_room_*`.
-- **Réponse** : `PUT /api/timetable/courses/{id}` la traduit en 409 `{detail, conflicts}` ; le
-  frontend (`api.ts::readPlacementResponse`) en fait une `PlacementConflictError`, et
-  `timetable.ts::onMoveCourse` ouvre la fenêtre (`PlacementConflictDialog.vue`) au lieu de notifier.
-  La règle n'est jamais recopiée dans le navigateur.
-- **Retirer et placer** : `POST /api/timetable/courses/{id}/place-displacing {timeslot_id,
-  week_type?, displace_ids}` retire les cours puis place celui-ci dans la transaction de la requête
-  (`update()` ne fait que des flush ; `get_db` valide à la fin, annule sur erreur). Un cours épinglé
-  n'est jamais retiré (400). S'il reste un conflit : `db.rollback()` et 409 avec ce qui gêne encore.
-  Le replacement des cours retirés passe par le branchement `placeCourses` en `silent`, gel strict.
-- **Échanger** : `POST /api/timetable/courses/{id}/swap {other_id, timeslot_id, week_type?}` :
+- **Gestes de la grille = méthodes de `Course`** (audit d'architecture GEN-5, 2026-12-30). Les six
+  routes `/api/timetable` de placement (`PUT courses/{id}`, `place-displacing`, `swap`,
+  `swap-weeks`, `restore-places`, `reset`) existaient surtout pour renvoyer un 409 enrichi et
+  répétaient le même `try/except/rollback`. Elles sont remplacées par des méthodes
+  `@requires_access("write")` de `Course` (`models/course_placement_actions.py`, mixin
+  `CoursePlacementActions`), appelées par le mécanisme générique des méthodes (§ 18.E) :
+  `POST /api/generic/courses/{id}/call/<méthode>` (`set_placement`, `place_displacing`, `swap_with`)
+  ou `POST /api/generic/courses/call/<méthode>` (`swap_weeks`, `restore_places`, `reset_placements`),
+  corps `{"kwargs": {…}}`. Chacune rend `{status, courses}` (cours touchés et leurs enfants, même
+  sérialisation que l'API générique). Jeton d'écriture et mode exclusif : ceux du routeur générique ;
+  tout ou rien : l'appel d'une méthode d'instance annule la transaction sur erreur (`get_db` aussi) ;
+  un chevauchement remonte tel quel en 409 `PLACEMENT_CONFLICT` par le gestionnaire unique.
+  `set_placement` n'accepte que `timeslot_id`, `is_pinned`, `classroom_requirement_ids`,
+  `week_type`, `duration_minutes` (le reste passe par la fiche, PATCH générique) ; une erreur de
+  validation y est un 400 (`VALIDATION_ERROR`) comme partout, et non plus le 409 de l'ancienne route.
+  `reset_placements` garde le contrôle « tous les cours » (`models/course_access.py::
+  require_course_access`, § 18.F). Budget de requêtes : `test_query_budgets.py::
+  test_grid_gesture_query_budget` (69 requêtes pour placer un cours, sans pente).
+- **Réponse et fenêtre de conflit** : le front (`services/api.ts`) reçoit une `ApiError` de code
+  `PLACEMENT_CONFLICT` ; le module `timetable_base` a enregistré pour ce code le comportement
+  `timetable.ts::openPlacementConflict` (§ 15.AU), qui ouvre la fenêtre
+  (`PlacementConflictDialog.vue`, montée à la racine par la couche `PlacementConflictOverlay.vue`)
+  avec `details.conflicts` et `details.course` — **que le refus vienne de la grille, de la Fiche T ou
+  du formulaire générique d'un cours** (PATCH : même 409 qu'à la grille, depuis SEP-6). La règle
+  n'est jamais recopiée dans le navigateur. Depuis le formulaire, « Retirer et placer » pose le cours
+  à la place demandée ; les autres champs modifiés de la fiche restent à enregistrer (la fiche n'est
+  pas relue, la saisie n'est pas perdue).
+- **Retirer et placer** : `Course.place_displacing {timeslot_id, displace_ids, week_type?,
+  duration_minutes?}` retire les cours puis place celui-ci dans la transaction de la requête
+  (`update()` ne fait que des flush ; la transaction est annulée sur erreur). Un cours épinglé n'est
+  jamais retiré (400). S'il reste un conflit : rien n'est enregistré, 409 avec ce qui gêne encore, et
+  la fenêtre se rouvre. Le replacement des cours retirés passe par le branchement `placeCourses` en
+  `silent`, gel strict.
+- **Échanger** : `Course.swap_with {other_id, timeslot_id, week_type?}` :
   l'autre cours est d'abord retiré, celui-ci posé à la place visée, puis l'autre posé à l'ancienne
   place de celui-ci (avec sa semaine, si les deux sont en quinzaine) — ou laissé dans les cours à
   placer si celui-ci n'était pas placé. Tout ou rien.
 
-- **Inverser A et B** : `POST /api/timetable/courses/swap-weeks {course_ids}` retire tous les cours
+- **Inverser A et B** : `Course.swap_weeks {course_ids}` retire tous les cours
   puis les replace avec l'autre semaine, dans la même transaction — les changer un par un ferait
   passer la paire par un état où les deux cours sont dans la même semaine, que le contrôle refuse.
-- **Durée à la souris** : `PUT /api/timetable/courses/{id}` accepte `duration_minutes` (avec
-  `timeslot_id` pour le bord haut) et passe par le même contrôle, donc la même 409 ;
-  `place-displacing` accepte aussi `duration_minutes`. Côté grille, `CourseCard.vue` mesure un pas
+- **Durée à la souris** : `Course.set_placement` accepte `duration_minutes` (avec `timeslot_id` pour
+  le bord haut) et passe par le même contrôle, donc la même 409 ; `place_displacing` accepte aussi
+  `duration_minutes`. Côté grille, `CourseCard.vue` mesure un pas
   (hauteur de la carte / nombre de pas), arrondit le déplacement du pointeur au pas, redessine la
   carte pendant le geste et n'émet qu'au relâchement (`resize`, en minutes). Les poignées sont des
   `mousedown` avec `preventDefault`, ce qui empêche le glisser-déposer HTML5 de la carte de partir.
 
 Tests : `backend/tests/test_api.py` (liste complète, retrait-placement, refus d'un cours épinglé,
-conflit restant annulé, échange, inversion des semaines, durée) ; `PlacementConflictDialog.test.ts`,
-`CourseCard.resize.test.ts`, `CoursePopin.footer.test.ts`.
+conflit restant annulé, échange, inversion des semaines, durée, même 409 par le PATCH générique,
+cours en création sans place à reprendre, droit d'écriture exigé) ;
+`test_client_solve_lease.py::test_grid_gesture_keeps_the_exclusive_mode_and_the_write_token` ;
+`PlacementConflictDialog.test.ts`, `timetable.conflict.test.ts`, `CourseCard.resize.test.ts`,
+`CoursePopin.footer.test.ts`.
 
 ### O ter. Grilles par ressource : ordre choisi, en-têtes, ressource glissée
 
@@ -2731,7 +2761,7 @@ groupe). Le bandeau passe par l'emplacement `banner` de `GridContainer`. Tests :
 `UndoEntry` ; `offerUndo` en fait le bouton « Annuler » de la notification et la mémorise dans
 `lastUndo`, que Ctrl+Z (`TimetableView.vue`) rejoue par `undoLast` ; celle-ci ferme la notification du
 geste (`notify` renvoie son identifiant, `AppHost.dismissNotification` la retire). Rendre une place passe par
-`POST /api/timetable/courses/restore-places` : tous les cours sont retirés, reçoivent semaine et
+`Course.restore_places` (`POST /api/generic/courses/call/restore_places`) : tous les cours sont retirés, reçoivent semaine et
 durée, puis sont reposés, en une transaction (un échange s'annule sans chevauchement
 intermédiaire ; conflit : 409, rien n'est enregistré). Duplication et création s'annulent par
 `deleteGenericItems`. Tests : `timetable.undo.test.ts`, `test_api.py::test_restore_places_*`.
@@ -3057,7 +3087,7 @@ premier écran, liens, dépliage, retrait, fenêtre du menu replié).
 
 Complémentaire, pas redondant, avec le mode exclusif : le jeton détecte "vos données sont périmées" (utile même en dehors de toute résolution, ex: modification faite par un collègue), le mode exclusif bloque "une résolution tourne là, maintenant, peu importe la fraîcheur de votre jeton" (utile pour une requête déjà en vol au moment où une résolution démarre).
 
-**Frontend (`services/api.ts::apiFetch`, exporté)** : wrapper unique autour de `fetch()`. Utilisé par les ~20 fonctions du fichier (migration mécanique : seul le `fetch()` interne au wrapper lui-même reste un appel brut) **et** par tout appel `fetch()` fait ailleurs dans l'app (`App.vue`, `PreferenceGrid.vue`, `useTimeslotGrid.ts`, `TimetableGrid.vue`, `GenericForm.vue`) — aucun `fetch()` direct ne subsiste nulle part dans le frontend, y compris pour de simples lectures (`system_settings`, `period_types`, heatmap, schéma OpenAPI, `onchange`) : la détection *proactive* de péremption fonctionne donc désormais sur toute requête, pas seulement les écritures. Attache le dernier jeton connu sur chaque requête sortante ; sur chaque réponse, compare le `X-Write-Token` reçu à celui connu — un jeton différent (et un jeton déjà connu, pas le tout premier appel) déclenche un `CustomEvent('write-token:stale', {detail: {wasWriteAttempt}})` sur `window`, même pattern que `resource:mutated` (section 15.E). `App.vue` l'écoute une seule fois (`onMounted`) : `wasWriteAttempt` distingue une simple lecture devenue périmée (rechargement silencieux via `reloadAllData()`) d'une écriture activement rejetée en 409 (notification explicite en plus du rechargement — l'utilisateur doit comprendre pourquoi son action n'a pas été appliquée, pas juste voir ses données changer sous ses yeux sans explication).
+**Frontend (`services/api.ts::apiFetch`, exporté)** : wrapper unique autour de `fetch()`. Utilisé par les ~20 fonctions du fichier (migration mécanique : seul le `fetch()` interne au wrapper lui-même reste un appel brut) **et** par tout appel `fetch()` fait ailleurs dans l'app (`App.vue`, `PreferenceGrid.vue`, `useTimeslotGrid.ts`, `TimetableGrid.vue`, `GenericForm.vue`) — aucun `fetch()` direct ne subsiste nulle part dans le frontend, y compris pour de simples lectures (`system_settings`, `period_types`, heatmap, schéma OpenAPI, `onchange`) : la détection *proactive* de péremption fonctionne donc désormais sur toute requête, pas seulement les écritures. Attache le dernier jeton connu sur chaque requête sortante ; sur chaque réponse, compare le `X-Write-Token` reçu à celui connu — un jeton différent (et un jeton déjà connu, pas le tout premier appel) déclenche un `CustomEvent('write-token:stale', {detail: {wasWriteAttempt}})` sur `window`, même pattern que `resource:mutated` (section 15.E). `App.vue` l'écoute une seule fois (`onMounted`) : `wasWriteAttempt` distingue une simple lecture devenue périmée (rechargement silencieux via `reloadAllData()`) d'une écriture activement rejetée en 409 `WRITE_TOKEN_STALE` (notification explicite, donnée depuis SEP-6 par le comportement de ce code, § 15.AU, en plus du rechargement — l'utilisateur doit comprendre pourquoi son action n'a pas été appliquée, pas juste voir ses données changer sous ses yeux sans explication).
 
 **Correctif : le panneau maître/détail actuellement affiché se rafraîchit désormais génériquement, quelle que soit la ressource.** `genericItems` (panneau maître, alimenté par `App.vue::loadGenericItems()`) et `detailListItems` (panneau détail, `loadDetailListItems()`) ne se rechargeaient auparavant que sur navigation (changement de `activeAdminModel`/`activeLeaf`) — jamais en réaction à une mutation externe (une popin ailleurs, la fin d'une résolution), quelle que soit la ressource affichée. C'était le même trou structurel que le handler `resource:mutated` juste au-dessus : les deux mécanismes ne rafraîchissaient que le jeu fixe de caches qu'`App.vue` possède directement (`schools`, `period_types`, etc.), jamais le panneau générique à l'écran.
 
@@ -3821,7 +3851,7 @@ direct n'appliquait pas la règle. Désormais :
   `CRUDMixin.delete_confirmations(db)` (None par défaut, complété par chaque extension avec
   `merge_confirmations`), appelé par `generic.py::require_delete_confirmation` sur `DELETE /{id}`
   et `bulk_delete` (effets des enregistrements fusionnés, sans doublon) : sans
-  `?confirmations=…`, **409** `confirmation_required`, rien n'est écrit. Les cours que l'utilisateur
+  `?confirmations=…`, **409** `CONFIRMATION_REQUIRED` (`details.confirmation_required`), rien n'est écrit. Les cours que l'utilisateur
   peut lire sont nommés (nom et créneau), les autres seulement comptés ;
 - **l'interface** (`services/api.ts::deleteGenericItem(s)`) ouvre `SaveConfirmationDialog` (titre
   « Cours retirés de la grille », liste des cours, bouton « Supprimer et retirer de la grille » en
@@ -4791,7 +4821,7 @@ quels** au serveur ; les facettes cochées se combinent en OU, chacune ramenée 
 déformait en `(A ou B) et …`). **Un filtre que le serveur refuse** (400 : filtre enregistré sur un champ
 qui n'est plus filtrable, valeur mal formée) affiche à la place des lignes « Ce filtre ne peut pas être
 appliqué : <message du serveur> », avec « Retirer les filtres » (les facettes sont décochées, rien
-n'est supprimé) — `ApiRequestError {status, message}` (`services/api.ts`). « Correspond à » (`any`)
+n'est supprimé) — `ApiError {status, code, message}` (`services/apiError.ts`, § 15.AU). « Correspond à » (`any`)
 n'est proposé que pour une liste servie par le serveur, qui l'évalue.
 
 **6. L'évaluateur du navigateur réduit** (`utils/domain.ts`). Il évalue une condition sur **un**
@@ -4864,6 +4894,64 @@ envoyé tel quel ; brouillons), `services/tileData.test.ts` (comptage au serveur
 `GenericPivot.readGroup.test.ts`, `GenericListModal.selection.test.ts` (source, recherche après une
 pause), `utils/tiles.test.ts`, `utils/domain.test.ts` (évaluateur réduit) ; les tests des listes en
 mémoire restent ceux de `GenericList.*.test.ts`.
+
+### AU. Une seule lecture des erreurs de l'API, comportements par code (audit SEP-6 point 4, 2026-12-30)
+
+**Le constat.** La lecture d'une réponse en échec était réécrite à chaque appel : une trentaine de
+lectures de `.detail` dans `services/api.ts`, cinq copies du formatage de la liste de Pydantic,
+d'autres dans `AdminConsole.vue`, `App.vue`, les pages de connexion, le module du calcul
+(`SolverRequestError`) et la grille (`PlacementConflictError`, `readPlacementResponse`).
+
+**1. `ApiError {status, code, message, details}`** (`services/apiError.ts`). `apiFetch`
+(`services/api.ts`) rend la réponse si elle réussit, et sinon **lève** une `ApiError`, lue une seule
+fois pour toute l'application (`ApiError.fromResponse`, sur une copie du corps). Elle lit l'enveloppe
+du serveur (§ 18.J) et, pour un serveur plus ancien ou une réponse simulée, chacune des anciennes
+formes (`detail` texte, objet avec code, `confirmation_required`, liste de Pydantic, `{detail,
+conflicts}`) ; un corps illisible donne le code du statut et le texte du statut. Avant de lever,
+`apiFetch` traite les codes qui concernent toute l'application : redirections (`NOT_AUTHENTICATED`,
+`MASTER_IDENTITY_FORBIDDEN`, `WRONG_DATABASE_FOR_LOCAL_IDENTITY`, `NOT_PROVISIONED`, `USER_INACTIVE`,
+`PASSWORD_CHANGE_REQUIRED`, `DATABASE_REQUIRED`/`DATABASE_UNKNOWN`), confirmation d'un calcul sans
+nouvelles (`SOLVE_LEASE_STALE`, rejeu), jeton d'écriture (évènement `write-token:stale`, dont
+`wasWriteAttempt` vaut maintenant « code `WRITE_TOKEN_STALE` »). L'écriture refusée parce qu'un autre
+onglet a ouvert une autre base lève `DATABASE_CHANGED_ELSEWHERE` (code propre à l'interface). Les
+fonctions de `api.ts` n'ont plus de branche `if (!response.ok)` ; celles qui tolèrent un échec
+(`fetchDefaults`, droits d'accès, aide au placement) l'attrapent. La confirmation à l'enregistrement et
+la suppression avec impact lisent `CONFIRMATION_REQUIRED` (`details.confirmation_required`). Les pages
+qui appellent l'API sans `apiFetch` (connexion, réinitialisation du mot de passe : aucune session
+encore) lisent l'erreur par `ApiError.fromResponse`. Les écrans affichent `error.message` ;
+`isApiError(error, code)` reconnaît un cas. `ApiRequestError`, `SolverRequestError` et la classe
+`PlacementConflictError` du front ont disparu. Le Worker du calcul transmet le corps du refus de
+renouvellement du bail, que la page lit par `ApiError.fromBody`.
+
+**2. Comportements par code** (`services/errorBehaviors.ts`). Un code peut appeler plus qu'un
+message ; le comportement est enregistré une fois, par celui qui le connaît : le socle
+(`registerErrorBehavior`, dans `App.vue`), un module par son branchement `errorBehaviors` (`AppHooks`,
+enregistré à l'activation du module, `modules/registry.ts`). Il est lancé par `showError(error,
+repli)` (store des notifications, exposé aux modules comme `AppHost.notifyError`) : le comportement du
+code s'il y en a un — l'erreur est alors marquée `handled` et rien d'autre n'est affiché —, sinon le
+message en notification d'erreur. Un comportement peut rendre `false` pour laisser afficher le message.
+Les chemins d'enregistrement d'`App.vue` (fiche, édition en ligne, fenêtre d'une fiche, duplication,
+suppression), `SingleRecordForm`, `GenericListModal`, la Fiche T et les gestes de la grille passent par
+`showError`. Comportements livrés :
+
+| Code | Déclaré par | Comportement |
+|---|---|---|
+| `WRITE_TOKEN_STALE` | socle (`App.vue`) | notification « Les données ont été modifiées entre-temps… Votre action n'a pas été appliquée » ; le rechargement est fait par l'évènement du jeton |
+| `PLACEMENT_CONFLICT` | `timetable_base` (`timetable.ts::openPlacementConflict`) | ouvre la fenêtre de conflit avec `details.conflicts` et `details.course`, que le refus vienne de la grille, de la Fiche T ou du formulaire générique ; sans `details.course` (cours en création), simple message |
+| `SOLVE_LEASE_LOST`, `SOLVER_ENGINE_OUTDATED` | `timetable_solver` (`solver.ts`) | rien de plus : le bilan « Calcul interrompu » de la fenêtre de calcul le dit déjà, avec la raison du serveur (`useClientSolve.ts::settleFailure`) |
+
+La fenêtre de conflit est montée à la racine par une couche du module (`PlacementConflictOverlay.vue`,
+`overlays` de `timetable_base/index.ts`) et non plus par le visualiseur : elle s'ouvre aussi quand le
+refus vient d'un formulaire, hors de la grille. Après « Retirer et placer » ou « Échanger », les
+listes de cours sont marquées périmées (`invalidateResource('courses')`).
+
+Tests : `services/apiError.test.ts` (chaque forme lue, comportements, `showError`),
+`services/api.test.ts` et `api.solveLease.test.ts` (`apiFetch` lève, redirections par code, jeton),
+`modules/timetable_base/timetable.conflict.test.ts` (fenêtre ouverte depuis la grille et depuis un
+formulaire, sans `details.course`, « Retirer et placer », conflit restant),
+`modules/timetable_solver/api.test.ts` (moteur périmé). Tests de bout en bout adaptés :
+`e2e/mobile.spec.ts` (le geste appelle `set_placement`), `e2e/detached-students.spec.ts` (enveloppe
+`CONFIRMATION_REQUIRED`).
 
 ## 16. Architecture Multi-Base et Routage HTTP
 
@@ -5176,8 +5264,9 @@ sans nécessité.
   appel puis garde la valeur ; `setSelectedDatabase`/`clearSelectedDatabase` changent les deux. Un
   autre onglet ne change donc que le cookie (`getCookieDatabase()`), jamais l'en-tête des requêtes de
   cet onglet. `databaseChangedElsewhere()` détecte l'écart : `apiFetch` refuse alors toute écriture
-  (`POST`/`PUT`/`PATCH`/`DELETE`) sans l'envoyer, par une réponse 409 fabriquée sur place dont le
-  `detail` texte s'affiche comme une erreur serveur, et émet `database:changed-elsewhere` ;
+  (`POST`/`PUT`/`PATCH`/`DELETE`) sans l'envoyer, par une `ApiError` 409 `DATABASE_CHANGED_ELSEWHERE`
+  fabriquée sur place, dont le message s'affiche comme une erreur serveur, et émet
+  `database:changed-elsewhere` ;
   `DatabaseChangedBanner.vue` (sous la barre du haut) écoute cet évènement, `focus` et
   `visibilitychange`, et « Revenir à cette base » (`restoreTabDatabase`) remet le cookie sur la base
   de l'onglet. Les lectures continuent vers la base de l'onglet.
@@ -5855,24 +5944,25 @@ comportement réel d'Odoo, pas un simple alignement dessus.
 
 ### F. Audit des contournements du CRUD (`backend/app/modules/timetable_base/timetable_routes.py`)
 
-`/api/timetable/*` (score, heatmap, solve/stop/reset ; `structures/simulate-change`/`apply-change`
+`/api/timetable/*` (score, heatmap, solve/stop ; `reset` et les routes de placement jusqu'à leur
+remplacement par des méthodes de `Course`, audit GEN-5, § 15.O bis ; `structures/simulate-change`/`apply-change`
 jusqu'à leur suppression, audit SEP-4, § 15.AJ) ne passe jamais par le CRUD générique — deux traitements distincts, selon que la route mute des
 données ou non :
-- **Routes qui mutent déjà via `Course.update()`** (`PUT /courses/{id}`) :
-  héritent automatiquement du contrôle d'instance — mais leur LECTURE initiale utilisait `db.get()`/
-  une requête brute, contournant le filtre de lecture. Corrigé : `Course.read(db, domain=...)` (pas
-  `db.get()`) pour `update_course`, `Course._apply_access_read_filter()` appliqué à la requête brute
-  des routes de placement — un cours hors du domaine de l'utilisateur reste invisible
-  (404), pas juste protégé en écriture après avoir déjà révélé son existence.
-- **Routes sans équivalent CRUD** (`score`, `heatmap`, `solve`, `stop`, `reset`) :
-  vérification explicite (`_require_course_access(db, "read"|"write")`), portant sur le MODÈLE
+- **Gestes qui mutent via `Course.update()`** (placement de la grille) : devenus des méthodes de
+  `Course` appelées par `/call/` (GEN-5) ; le cours visé est lu par `Course.read()` (filtre de lecture
+  du moteur de droits : un cours hors du domaine de l'utilisateur reste invisible, 404), les autres
+  cours d'un geste aussi (`CoursePlacementActions._readable`), et `update()` vérifie le domaine
+  d'écriture de chaque cours modifié.
+- **Routes sans équivalent CRUD** (`score`, `heatmap`, `solve`, `stop`) et `Course.reset_placements` :
+  vérification explicite (`models/course_access.py::require_course_access(db, "read"|"write")`,
+  qui lève `AccessDeniedError`, 403 `ACCESS_DENIED`), portant sur le MODÈLE
   Course et non par enregistrement — ces routes agissent sur **tous** les cours à la fois, jamais
   sur un cours précis. D'où un traitement **dissymétrique entre lecture et écriture** :
   - *lecture* (`score`, `heatmap`) : `perm_read` suffit, un domaine restrictif
     n'est pas appliqué. Ces routes renvoient des agrégats calculés sur l'ensemble des cours — un
     lecteur restreint par domaine voit donc un score global. **Limite assumée**, verrouillée par un
     test pour qu'elle ne change pas par inadvertance ;
-  - *écriture* (`stop`, `reset`) :
+  - *écriture* (`stop`, `reset_placements`, calcul) :
     `perm_write` **ne suffit pas** s'il est assorti d'un domaine. Un domaine signifie « vous pouvez
     écrire sur CE sous-ensemble », or ces routes ne savent pas se restreindre à un sous-ensemble :
     les laisser passer ferait déborder l'écriture hors du domaine, exactement ce que le domaine
@@ -5881,13 +5971,13 @@ données ou non :
     `ir_model_access` sans domaine (même venue d'un autre groupe) suffit à autoriser l'action,
     cohérent avec la combinaison en OR appliquée partout ailleurs.
 
-`_require_course_access` est par ailleurs **fail-closed sur le drapeau `db.skolastix_user_id`
+`require_course_access` est par ailleurs **fail-closed sur le drapeau `db.skolastix_user_id`
 absent** (`RuntimeError`), contrairement au reste du moteur de droits (`base.py`,
 `generic.py::_check_rpc_access`) qui traite cette absence comme un mode système légitime. La
 différence tient au point d'appel : ces fonctions-là sont aussi traversées par du code interne
 (seed, cascades, `@constrains`, solveur), qui doit voir toutes les données ; celle-ci n'est appelée
-que depuis des routes HTTP, où `current_db_user` a nécessairement déjà posé le drapeau (dépendance
-de routeur, garantie au démarrage par §18.K). Un drapeau absent ne peut donc y signaler qu'un
+que depuis des routes HTTP ou des méthodes appelées à distance (`/call/`), où `current_db_user` a
+nécessairement déjà posé le drapeau (dépendance de routeur, garantie au démarrage par §18.K). Un drapeau absent ne peut donc y signaler qu'un
 câblage cassé — cas où laisser passer une remise à zéro de tous les cours serait le pire des
 comportements.
 
@@ -5907,6 +5997,12 @@ modèles (cascades, `@constrains`, propriétés `@exposed` type synthèse TRMD) 
 par construction — pas de risque nouveau pour ce cas. Une méthode `@exposed`/RPC qui retournerait
 elle-même des données agrégées d'un AUTRE modèle échapperait, elle, au filtrage ligne par ligne —
 hors du périmètre "droits par modèle" retenu ici (pas de droit au niveau champ).
+
+**Ce qui reste dans `timetable_base/timetable_routes.py`** : la seule lecture de l'emploi du temps
+effectif d'un élève (`GET /api/timetable/students/{id}/timetable`), citée par GEN-5 mais sans
+décision : c'est une lecture calculée (morceaux suivis, cours partiellement remplacés) qui n'est pas
+un enregistrement d'une ressource ; elle reste une route (lecture de l'élève par `Student.read()`,
+`require_course_access(db, "read")`).
 
 **Routes de changement de structure** (`simulate-change`, `apply-change`) : **supprimées** (audit
 d'architecture du 2026-12-29, SEP-4). La règle qu'elles orchestraient depuis l'interface — retirer de
@@ -6015,22 +6111,80 @@ calculé côté client (voir `generic.py::make_list_endpoint`), c'est une recher
 désignation. `browse()` s'adresse aux nouvelles lectures par désignation — l'endpoint d'impression
 PDF en premier.
 
-### J. Traduction HTTP des exceptions métier (`core/error_handlers.py`)
+### J. Traduction HTTP des exceptions métier (`core/error_handlers.py`) et enveloppe d'erreur unique (`core/errors.py`)
 
 La couche modèle ne connaît pas FastAPI : `base.py` lève `ValueError`, `AccessDeniedError`,
 `UnsupportedOperationError`… jamais `HTTPException`. `register_exception_handlers(app)` (appelé
-depuis `main.py`) fait la traduction **une fois pour toutes les routes** :
+depuis `main.py`) fait la traduction **une fois pour toutes les routes**.
 
-| Exception | Statut | Origine |
-|---|---|---|
-| `AccessDeniedError` | 403 | moteur de droits (`base.py`, `browse()`, `@requires_access`) |
-| `UnsupportedOperationError` | 405 | opération interdite sur ce modèle |
-| `ExclusiveModeActiveError` | 423 | écriture pendant une résolution du solveur |
-| `CompositionError` | 400 | composition de cours invalide |
-| `HeatmapUnavailableError` | 500 | aide au placement impossible (`timetable_solver`) — message générique, cause et pile d'appels au journal |
-| `ValueError` | 400 | validation métier — convention du projet (une centaine d'occurrences) |
-| `IntegrityError` | 400 | contrainte SQL — message générique, le SQL est journalisé, jamais renvoyé |
-| `RequestValidationError` | 422 | données reçues non conformes au schéma (Pydantic) — voir ci-dessous |
+**Une seule enveloppe** (audit d'architecture SEP-6 point 4, 2026-12-30). Toute réponse en échec de
+l'API, quelle que soit la route ou le module, a la même forme :
+
+```json
+{"code": "PLACEMENT_CONFLICT", "message": "Conflit : …", "details": {"conflicts": […], "course": {…}},
+ "detail": "Conflit : …"}
+```
+
+- `code` : identifiant stable, en majuscules, que l'interface reconnaît sans lire le texte ;
+- `message` : phrase lisible, **traduite** dans la langue de l'utilisateur (`gettext` au moment de la
+  réponse, comme avant) ;
+- `details` : données structurées propres au code (`{}` sinon) ;
+- `detail` : **clé de transition**, égale au message, pour un client pas encore migré (scripts,
+  tests de bout en bout). L'interface du dépôt ne la lit plus ; elle pourra disparaître.
+
+Avant, `detail` prenait cinq formes (texte, `{code}`, `{code, message}`, `{confirmation_required}`,
+liste de Pydantic), et un même chevauchement donnait 400 sans liste par le PATCH générique, 409 avec
+`conflicts` par la route de la grille.
+
+**Classe de base `AppError(message, code=…, details=…)`** (`core/errors.py`). Une exception métier en
+hérite et nomme son code une fois pour toutes ; le statut HTTP vient de la **déclaration** du code.
+Sans message, la description du code sert de message. Une route peut aussi lever
+`AppError(message, code=…, details=…)` directement (ex. `SOLVE_LEASE_LOST`, avec
+`details.taken_by_name` et `details.taken_at`). `RecordNotFoundError` (404 `NOT_FOUND`) et
+`ConfirmationRequiredError` (409 `CONFIRMATION_REQUIRED`, `details.confirmation_required` : la
+confirmation à l'enregistrement et la suppression avec impact, § 33.F et § 15.AJ) sont fournies par
+le socle. Une `AppError` peut rester une `ValueError` (`PlacementConflictError(AppError, ValueError)`) :
+Starlette choisit le gestionnaire le plus spécifique dans l'ordre du MRO, donc celui d'`AppError`.
+
+**Codes déclarés** (`declare_error_code(code, statut, description)`, comme `declare_setting`) : chaque
+module déclare les siens, à côté de l'exception ou de la route qui les lève ; `declared_error_codes()`
+en donne la liste, qui documente le contrat d'API (SEP-3). `tests/test_error_codes.py` vérifie que
+toute sous-classe d'`AppError` a un code déclaré et que tout code écrit en toutes lettres dans le
+source (`detail={"code": …}`, `code="…"`, `error_response(…, "…")`) l'est ; le gestionnaire journalise
+en plus un code non déclaré. Codes livrés :
+
+| Code | Statut | Déclaré par | Quand |
+|---|---|---|---|
+| `VALIDATION_ERROR` | 400 / 422 | socle | `ValueError` (validation métier, convention du projet) ; erreurs de Pydantic (422) avec `details.fields` |
+| `INTEGRITY_ERROR` | 400 | socle | contrainte SQL — message générique, le SQL est journalisé, jamais renvoyé |
+| `ACCESS_DENIED` | 403 | socle | `AccessDeniedError` (moteur de droits, `browse()`, `require_course_access`) |
+| `UNSUPPORTED_OPERATION` | 405 | socle | `UnsupportedOperationError` (opération interdite sur ce modèle) |
+| `CONFIRMATION_REQUIRED` | 409 | socle | effets à confirmer avant d'écrire (`details.confirmation_required`) |
+| `WRITE_TOKEN_STALE` | 409 | socle | jeton d'écriture périmé (`database.py::check_write_token`) |
+| `MODULE_INACTIVE` | 403 | socle | route ou méthode d'un module désactivé dans cette base |
+| `INTERNAL_ERROR` | 500 | socle | toute autre exception : un bug (rien de l'exception dans la réponse) |
+| `NOT_AUTHENTICATED`, `MASTER_IDENTITY_FORBIDDEN`, `WRONG_DATABASE_FOR_LOCAL_IDENTITY`, `NOT_PROVISIONED`, `USER_INACTIVE`, `PASSWORD_CHANGE_REQUIRED` | 401 / 403 | socle (`errors.py`, `database.py`) | identité et compte (l'interface redirige selon le code) |
+| `DATABASE_REQUIRED`, `DATABASE_UNKNOWN` | 428 / 404 | socle (`db_registry.py`) | base de l'onglet absente ou inconnue (retour au sélecteur) |
+| `DATABASE_UPGRADE_REQUIRED`, `DATABASE_UPGRADE_FAILED` | 503 | socle (`modules/upgrade.py`) | base indisponible |
+| `CROSS_ORIGIN_REFUSED` | 403 | socle (`csrf.py`) | requête d'une autre origine |
+| `SOLVE_IN_PROGRESS`, `SOLVE_LEASE_STALE` | 423 / 409 | socle (`exclusive_mode.py`) | écriture pendant un calcul ; calcul sans nouvelles (confirmation, § 9.K) |
+| `PRINT_QUEUE_FULL`, `PRINT_TIMEOUT`, `PRINT_ENGINE_ERROR` | 503 / 504 / 500 | socle (`pdf/pool.py`) | impression |
+| `PLACEMENT_CONFLICT` | 409 | `timetable_base` (`course.py`) | chevauchement strict (`details.conflicts`, `details.course`), § 15.O bis |
+| `COMPOSITION_ERROR` | 400 | `timetable_base` | composition de cours invalide |
+| `SOLVE_LEASE_LOST`, `SOLVE_LEASE_REQUIRED`, `SOLVER_ENGINE_OUTDATED`, `SOLVE_RESUME_FORBIDDEN`, `SOLVE_STOP_FORBIDDEN` | 409 / 422 / 409 / 403 / 403 | `timetable_solver` | calcul dans le navigateur (SEP-1, § 9.K) |
+| `HEATMAP_UNAVAILABLE` | 500 | `timetable_solver` | aide au placement impossible — message générique, cause au journal |
+| codes dérivés du statut : `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `CONFLICT`, `PAYLOAD_TOO_LARGE`, `UNPROCESSABLE`, `LOCKED`, `PRECONDITION_REQUIRED`, `TOO_MANY_REQUESTS`, `NOT_IMPLEMENTED`, `BAD_GATEWAY`, `SERVICE_UNAVAILABLE`, `GATEWAY_TIMEOUT` | — | socle | `HTTPException` levée sans code |
+
+**Les autres erreurs y sont ramenées** : une `HTTPException` garde son code (`detail={"code": …,
+"message": …}`, les autres clés allant dans `details`) ou en reçoit un dérivé de son statut, avec ses
+en-têtes (`X-Write-Token` du 409 `WRITE_TOKEN_STALE`) ; levée sans texte, la description du code
+remplace la formule anglaise de Starlette. `UNAUTHORIZED` (401 sans code, ex. mot de passe incorrect)
+est distinct de `NOT_AUTHENTICATED` (session absente), qui seul renvoie l'interface à la connexion.
+Les deux middlewares qui répondent eux-mêmes (`csrf.py`, `upload_limits.py`) passent par
+`error_response(statut, code, message)`. `UnknownDatabaseError`, dernier rempart de `db_registry`, est
+un 404 `NOT_FOUND` et non `DATABASE_UNKNOWN` : ce code-là renvoie l'interface au sélecteur de base,
+ce qui n'a de sens que pour la base de l'onglet. Le mécanisme `HTTP_EXCEPTIONS` des modules (liste
+`(exception, statut)`) a disparu : les exceptions des modules héritent d'`AppError`.
 
 **Erreurs de validation de Pydantic, en clair** (2026-12-26). Une requête dont le corps ne respecte
 pas le schéma (champ obligatoire absent, texte à la place d'un nombre…) produisait la réponse brute
@@ -6040,10 +6194,13 @@ langue de l'utilisateur, avec le **libellé** du champ (« Le champ « Nom du si
 le modèle est retrouvé d'après le chemin (premier segment qui est une ressource, `MODEL_MAP`), le
 libellé est le `title` de son schéma (`info["label"]`, traduit), le message dépend du `type` de
 l'erreur Pydantic 2 (`missing`, `int_parsing`, `string_too_long`, `greater_than_equal`…, repli
-générique). `detail` porte ces phrases, que l'interface affiche sans transformation ; le détail
-technique reste sous `errors`. Tests : `backend/tests/test_validation_errors.py`.
+générique). Code `VALIDATION_ERROR` : `message` porte ces phrases (une par ligne), que l'interface
+affiche sans transformation ; `details.fields` les donne champ par champ (`[{field, label,
+message}]`) ; le détail technique de Pydantic reste sous `details.errors`. Tests :
+`backend/tests/test_validation_errors.py`, `test_error_handlers.py`.
 
-**Tout le reste remonte en 500, avec sa traceback.** C'est le point de la centralisation. Chaque
+**Tout le reste remonte en 500, avec sa traceback** (au journal ; la réponse est l'enveloppe
+`INTERNAL_ERROR`, sans rien de l'exception). C'est le point de la centralisation. Chaque
 endpoint générique répétait auparavant la même cascade de branches, terminée par un `except
 Exception` fourre-tout qui transformait n'importe quelle exception en **400** : un `AttributeError`,
 un `KeyError`, une erreur SQLAlchemy — c'est-à-dire un **bug serveur** — était annoncé au client
@@ -6058,17 +6215,20 @@ lieu de traduire, le rollback explicite documentant qu'aucune transaction à moi
 survivre à cet endpoint (`get_db` en ferait un de toute façon).
 
 **Jamais de pile d'appels dans une réponse** (audit d'architecture du 2026-12-29, MOD-4). La pile
-d'appels va au journal (`logger.exception`), le navigateur reçoit un `detail` générique. Le dernier
+d'appels va au journal (`logger.exception`), le navigateur reçoit un message générique. Le dernier
 écart était l'adaptateur Timefold de l'aide au placement
 (`timefold_engine/course_placement_adapter.py::calculate_course_heatmap`) : en cas d'échec du code
 Java, il répondait 200 avec `{"error": …, "traceback": …}`, que le front prenait de surcroît pour une
 aide au placement. Il journalise maintenant l'erreur et lève `HeatmapUnavailableError`
-(`engine_protocol.py`, déclarée dans les `HTTP_EXCEPTIONS` du module `timetable_solver`), traduite en
-500 au format habituel ; le front affiche alors « aide indisponible » (`fetchCourseHeatmap` rend
+(`engine_protocol.py`, code `HEATMAP_UNAVAILABLE` déclaré par le module `timetable_solver`), traduite
+en 500 dans l'enveloppe ; le front affiche alors « aide indisponible » (`fetchCourseHeatmap` rend
 `null`). Le code Java (`java_heatmap_hook/`) n'est pas modifié (décision du 2026-12-29). Tests :
 `timetable_solver/tests/test_solver.py::test_calculate_heatmap_java_propagates_errors_instead_of_swallowing_them`,
-`test_heatmap_failure_reaches_the_browser_as_a_generic_error`. L'enveloppe d'erreur unique, avec des
-codes déclarés, reste à venir (SEP-6, vague 2).
+`test_heatmap_failure_reaches_the_browser_as_a_generic_error`.
+
+Tests de contrat de l'enveloppe : `backend/tests/test_error_handlers.py` (chaque type d'erreur produit
+l'enveloppe attendue), `test_error_codes.py` (codes déclarés) ; côté front, `services/apiError.test.ts`
+(§ 15.AU).
 
 ⚠️ Exception délibérée : `make_onchange_endpoint` garde son `except Exception` et répond **200**
 avec `{"status": "error", "message": …, "diff": {}}`. Un onchange qui échoue ne doit pas bloquer la
@@ -9900,8 +10060,10 @@ Avant de séparer `base_school` et `timetable_base`, le socle cesse de connaîtr
 - **comptes et personnes** : les relations `User.teacher` / `non_teaching_staff` / `student` /
   `parent` sont ajoutées par extension depuis le même fichier, et `HasUserAccount` trouve les
   modèles-personnes parmi ses propres sous-classes au lieu d'une liste écrite en dur ;
-- **exceptions métier** : `core/error_handlers.py` ne connaît plus `CompositionError` ; chaque paquet
-  de module peut déclarer `HTTP_EXCEPTIONS = [(Exception, statut), …]` ;
+- **exceptions métier** : `core/error_handlers.py` ne connaît plus `CompositionError` ; depuis
+  l'enveloppe d'erreur unique (SEP-6, § 18.J), une exception de module hérite d'`AppError` et son
+  module déclare son code (`declare_error_code`) — la liste `HTTP_EXCEPTIONS` d'un paquet de module a
+  disparu ;
 - **données initiales** : le contenu de base d'une base neuve (réglages, grille, modalité « CG »,
   pondérations) est passé de `core/init_db.py` au `post_install` du bloc
   (`modules/timetable_base/hooks.py`) ; `init_db.py` ne fait plus que créer le schéma, installer les
@@ -11935,8 +12097,8 @@ Premier usage : « Affecter » sur la liste des cours sans accompagnant (§ 33.G
 Un modèle peut déclarer `save_confirmations(self, db, vals) -> dict | None` : les effets d'une
 modification à confirmer avant d'écrire, `{title, message, items: [{key, label, detail, choices:
 [{value, label}], default}]}`. Le point d'entrée générique `PATCH /api/generic/{resource}/{id}`
-(`generic.py::make_update_endpoint`) l'appelle : sans réponses, **409** avec
-`detail.confirmation_required` ; avec `?confirmations=<json>` (`{key: value}`), les réponses sont
+(`generic.py::make_update_endpoint`) l'appelle : sans réponses, **409** `CONFIRMATION_REQUIRED`
+(`ConfirmationRequiredError`, § 18.J) avec `details.confirmation_required` ; avec `?confirmations=<json>` (`{key: value}`), les réponses sont
 posées sur l'enregistrement (`_save_confirmation_answers`), que son `update()` applique. Côté
 interface, `services/api.ts::updateGenericItem` intercepte le 409, ouvre
 `SaveConfirmationDialog.vue` (montée une fois dans `App.vue`, état dans
@@ -11961,7 +12123,7 @@ Tests : `test_save_confirmations_api.py` (409, puis enregistrement avec les choi
 **À la suppression** (audit d'architecture du 2026-12-29, SEP-4) : même mécanisme, par
 `delete_confirmations(self, db, **kwargs) -> dict | None` (`CRUDMixin`, None par défaut ; une
 surcharge complète `super()` avec `models/base.py::merge_confirmations`). `DELETE /{id}` et
-`bulk_delete` (`generic.py::require_delete_confirmation`) répondent 409 `confirmation_required` tant
+`bulk_delete` (`generic.py::require_delete_confirmation`) répondent 409 `CONFIRMATION_REQUIRED` tant
 que l'appel ne porte pas `?confirmations=…` ; l'effet lui-même est appliqué par `delete()`, dans la
 même transaction, confirmé ou non. Un effet seulement annoncé n'a pas de choix (`choices: []`) :
 `SaveConfirmationDialog` le montre dans une liste, et `danger: true` met le bouton de confirmation

@@ -5,7 +5,18 @@ from backend.app.core import db_registry
 from backend.app.core.config import settings
 from backend.app.core.db_registry import DEFAULT_DB_NAME
 from backend.app.core.instance_session import require_instance_session, InstanceSession
-from backend.app.core.i18n import _
+from backend.app.core.i18n import _, N_
+from backend.app.core.errors import WRITE_TOKEN_STALE, declare_error_code
+
+# Codes des refus d'identité (current_db_user) : l'interface redirige selon le code (services/api.ts).
+MASTER_IDENTITY_FORBIDDEN = declare_error_code(
+    "MASTER_IDENTITY_FORBIDDEN", 403, N_("Le mot de passe maître ne donne accès à aucune base : connectez-vous avec un compte."))
+WRONG_DATABASE_FOR_LOCAL_IDENTITY = declare_error_code(
+    "WRONG_DATABASE_FOR_LOCAL_IDENTITY", 403, N_("Votre connexion vaut pour une autre base : reconnectez-vous."))
+NOT_PROVISIONED = declare_error_code("NOT_PROVISIONED", 403, N_("Vous n'avez pas de compte dans cette base."))
+USER_INACTIVE = declare_error_code("USER_INACTIVE", 403, N_("Ce compte est désactivé."))
+PASSWORD_CHANGE_REQUIRED = declare_error_code(
+    "PASSWORD_CHANGE_REQUIRED", 403, N_("Vous devez changer votre mot de passe avant de continuer."))
 
 # Base par défaut des usages mono-base (scripts init_db/init_demo, application de bureau) : nom
 # constant, et base qui peut ne pas exister encore — ces scripts la créent en s'y connectant. Seul
@@ -108,8 +119,9 @@ def check_write_token(request: Request, response: Response, db: Session = Depend
     ):
         raise HTTPException(
             status_code=409,
-            detail=_("Les données ont été modifiées depuis votre dernier chargement "
-                   "(ex: une résolution automatique vient de se terminer). Rechargez la page avant de réessayer."),
+            detail={"code": WRITE_TOKEN_STALE, "message": _(
+                "Les données ont été modifiées depuis votre dernier chargement "
+                "(ex: une résolution automatique vient de se terminer). Rechargez la page avant de réessayer.")},
             headers={"X-Write-Token": current_token},
         )
 

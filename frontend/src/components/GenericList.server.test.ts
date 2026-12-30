@@ -26,7 +26,7 @@ vi.mock('../services/api', async (importOriginal) => ({
 }));
 
 import GenericList from './GenericList.vue';
-import { ApiRequestError } from '../services/api';
+import { ApiError } from '../services/apiError';
 
 // 95 cours fictifs : la page n'en montre que 30.
 const ROWS = Array.from({ length: 95 }, (_, index) => ({
@@ -206,7 +206,7 @@ describe('GenericList — liste servie par le serveur', () => {
 
   it('filtre que le serveur refuse (400) : un message clair, et de quoi retirer les filtres', async () => {
     searchGenericList.mockImplementation(async (_resource: string, params: SearchParams) => {
-      if (params.domain?.length) throw new ApiRequestError('« hours » est calculé : il ne se filtre pas côté serveur.', 400);
+      if (params.domain?.length) throw new ApiError('« hours » est calculé : il ne se filtre pas côté serveur.', { status: 400, code: 'VALIDATION_ERROR' });
       return page(params);
     });
     const w = await monter({ initialListState: { domain: [['hours', '>', 2]] } });

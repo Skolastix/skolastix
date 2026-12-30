@@ -297,8 +297,8 @@ class TestTranslation:
             raise ValueError("Enregistrer")
 
         client = TestClient(app)
-        assert client.get("/boum", headers={"Accept-Language": "en-GB,en"}).json() == {"detail": "Save"}
-        assert client.get("/boum", headers={"Accept-Language": "fr-FR"}).json() == {"detail": "Enregistrer"}
+        assert client.get("/boum", headers={"Accept-Language": "en-GB,en"}).json()["message"] == "Save"
+        assert client.get("/boum", headers={"Accept-Language": "fr-FR"}).json()["message"] == "Enregistrer"
         assert translate_detail({"code": "X", "message": "Enregistrer"}) == {"code": "X", "message": "Enregistrer"}
 
 

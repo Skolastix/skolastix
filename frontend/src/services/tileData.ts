@@ -13,7 +13,7 @@
 //   en lisent de toute façon les enregistrements.
 import type { QueryClient } from '@tanstack/vue-query';
 import {
-  ApiRequestError, countGenericList, fetchAllGenericItems, searchAllGenericList,
+  ApiError, countGenericList, fetchAllGenericItems, searchAllGenericList,
 } from './api';
 import { genericCacheKey } from '../composables/useGenericCache';
 import type { DomainNode } from '../utils/domain';
@@ -67,7 +67,7 @@ export function countQueryOptions(queryClient: QueryClient, schema: CountSchema,
         try {
           return await countGenericList(resource, { domain, signal });
         } catch (error) {
-          if (!(error instanceof ApiRequestError && error.status === 400)) throw error;
+          if (!(error instanceof ApiError && error.status === 400)) throw error;
         }
       }
       if (!schema.isSearchable(resource)) return countMatching(await loadAllRecords(queryClient, resource), domain);

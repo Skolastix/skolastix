@@ -47,7 +47,8 @@ let hooks: ReturnType<typeof setupTimetable>;
 beforeEach(() => {
   setActivePinia(createPinia());
   vi.clearAllMocks();
-  const host = { notify, dismissNotification: vi.fn(), loading: ref(false), invalidateResource: vi.fn(), queryClient } as unknown as AppHost;
+  const notifyError = (error: unknown, fallback: string) => notify('error', error instanceof Error && error.message ? error.message : fallback);
+  const host = { notify, notifyError, dismissNotification: vi.fn(), loading: ref(false), invalidateResource: vi.fn(), queryClient } as unknown as AppHost;
   setAppHost(host);
   hooks = setupTimetable(host);
   courses.value = [course(1), course(2, { timeslot_id: 13 }), course(3, { timeslot_id: null })] as unknown as Course[];

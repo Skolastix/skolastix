@@ -92,7 +92,7 @@ async function save(payload: Record<string, any>): Promise<boolean> {
     }
     return true;
   } catch (err: any) {
-    notifications.showNotification('error', err.message || $gettext('Impossible d\'enregistrer la ressource.'));
+    notifications.showError(err, $gettext('Impossible d\'enregistrer la ressource.'));
     return false;
   }
 }

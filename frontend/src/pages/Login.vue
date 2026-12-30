@@ -65,6 +65,7 @@ import { ref, onMounted } from 'vue';
 import BaseButton from '../components/BaseButton.vue';
 import BaseLogo from '../components/BaseLogo.vue';
 import { $gettext } from '../i18n';
+import { ApiError } from '../services/apiError';
 import { nextFromLocation } from '../utils/safeNext';
 import { useDemoInstance } from '../composables/useDemoInstance';
 
@@ -121,10 +122,8 @@ async function loginLocal() {
       },
       body: JSON.stringify({ identifier: identifier.value, password: password.value }),
     });
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      throw new Error(typeof data.detail === 'string' ? data.detail : $gettext('Connexion impossible.'));
-    }
+    // Appel direct (pas apiFetch, aucune session encore) : l'erreur est lue de la même façon.
+    if (!response.ok) throw await ApiError.fromResponse(response, $gettext('Connexion impossible.'));
     window.location.href = nextUrl();
   } catch (e) {
     localError.value = e instanceof Error ? e.message : $gettext('Erreur inconnue.');

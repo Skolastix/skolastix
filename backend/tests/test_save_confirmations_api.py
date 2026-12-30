@@ -76,7 +76,7 @@ def test_sans_reponses_409_avec_les_effets(project_with_link):
     project_id, link_id = project_with_link
     response = client.patch(f"/api/generic/student_accompaniment_projects/{project_id}", json={"end_date": "2027-03-01"})
     assert response.status_code == 409
-    spec = response.json()["detail"]["confirmation_required"]
+    spec = response.json()["details"]["confirmation_required"]
     assert [item["key"] for item in spec["items"]] == [f"staff:{link_id}"]
     assert spec["items"][0]["default"] == "shrink"
 

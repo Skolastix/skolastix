@@ -34,6 +34,7 @@ import { loadModuleCatalog } from '../i18n';
 import { defineAsyncComponent, shallowReactive } from 'vue';
 import type { Component, Ref } from 'vue';
 import type { QueryClient } from '@tanstack/vue-query';
+import { registerErrorBehaviors, type ApiErrorBehavior } from '../services/errorBehaviors';
 
 export type WidgetContext = 'list' | 'form';
 
@@ -60,6 +61,10 @@ export interface AppHost {
   /** Notification ; `action` ajoute un bouton (« Réactiver », « Annuler »…) qui l'exécute puis
    *  ferme la notification (stores/notifications.ts). Renvoie son identifiant. */
   notify: (type: NotificationType, message: string, options?: { action?: { label: string; handler: () => void } }) => number | void;
+  /** Erreur d'une action : le comportement enregistré pour son code s'il y en a un (`errorBehaviors`,
+   *  services/errorBehaviors.ts — fenêtre de conflit, bilan du calcul…), sinon son message en
+   *  notification d'erreur (`fallback` si elle n'en a pas). */
+  notifyError: (error: unknown, fallback: string) => void;
   /** Ferme une notification devenue sans objet (« Annuler » d'un geste déjà annulé par Ctrl+Z). */
   dismissNotification: (id: number) => void;
   /** Cache des requêtes de l'application (TanStack Query), partagé avec les écrans génériques. */
@@ -175,6 +180,10 @@ export interface AppHooks {
   leafChanged?: () => void;
   /** Options des champs horaires (`type: time`) des formulaires génériques. */
   formTimeOptions?: () => { value: string; label: string }[];
+  /** Comportements par code d'erreur de l'API (audit SEP-6 point 4) : ex. `PLACEMENT_CONFLICT`
+   *  ouvre la fenêtre de conflit, d'où que vienne l'erreur (grille, formulaire générique…). Lancés par
+   *  `AppHost.notifyError` ; enregistrés à l'activation du module (services/errorBehaviors.ts). */
+  errorBehaviors?: Record<string, ApiErrorBehavior>;
 }
 
 export interface FrontendModuleDefinition {
@@ -271,7 +280,9 @@ export async function activateModules(names: string[], loaders: Record<string, L
       llmToolLoaders[name] = definition.llmTools;
     }
     if (definition.setup) {
-      hooks.push(definition.setup(getAppHost()));
+      const moduleHooks = definition.setup(getAppHost());
+      hooks.push(moduleHooks);
+      if (moduleHooks.errorBehaviors) registerErrorBehaviors(moduleHooks.errorBehaviors);
     }
   }
 }

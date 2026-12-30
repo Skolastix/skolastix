@@ -98,7 +98,7 @@ class TestMustChangePasswordGating:
 
         blocked = client.get("/api/generic/users")
         assert blocked.status_code == 403
-        assert blocked.json()["detail"]["code"] == "PASSWORD_CHANGE_REQUIRED"
+        assert blocked.json()["code"] == "PASSWORD_CHANGE_REQUIRED"
 
     def test_whoami_remains_reachable_while_password_change_is_required(self, db_session, client):
         _make_local_user(db_session, identifier="forced2@example.com", must_change_password=True)
@@ -133,7 +133,7 @@ class TestMustChangePasswordGating:
         # PASSWORD_CHANGE_REQUIRED est exempté sur whoami, mais USER_INACTIVE ne l'est jamais.
         response = client.get("/api/ui/whoami")
         assert response.status_code == 403
-        assert response.json()["detail"]["code"] == "USER_INACTIVE"
+        assert response.json()["code"] == "USER_INACTIVE"
 
 
 class TestPasswordChangeEndpoint:
@@ -166,7 +166,7 @@ class TestPasswordChangeEndpoint:
     def test_requires_an_authenticated_session(self, db_session, client):
         response = client.post("/api/auth/password/change", json={"current_password": "x", "new_password": "NewGood9!"})
         assert response.status_code == 401
-        assert response.json()["detail"]["code"] == "NOT_AUTHENTICATED"
+        assert response.json()["code"] == "NOT_AUTHENTICATED"
 
 
 class TestCookieSecurityAttributes:
@@ -234,7 +234,7 @@ class TestSessionRevocationOnPasswordChange:
         # Le cookie de l'autre session est toujours cryptographiquement valide, et pourtant refusé.
         refuse = autre_navigateur.get("/api/generic/users")
         assert refuse.status_code == 401
-        assert refuse.json()["detail"]["code"] == "NOT_AUTHENTICATED"
+        assert refuse.json()["code"] == "NOT_AUTHENTICATED"
 
     def test_a_session_opened_after_the_change_keeps_working(self, db_session):
         _make_local_user(db_session, identifier="after@example.com")

@@ -19,6 +19,22 @@ from sqlalchemy.orm import sessionmaker
 from backend.app.core.database import get_db, current_db_user, DEFAULT_DB_NAME
 from backend.tests.db_test_utils import make_test_engine, make_admin_user_override
 
+
+def _call_course(client, course_id, method, kwargs):
+    """Geste de la grille sur un cours : méthode de `Course` appelée par le mécanisme générique
+    (audit d'architecture GEN-5, models/course_placement_actions.py)."""
+    return client.post(f"/api/generic/courses/{course_id}/call/{method}", json={"kwargs": kwargs})
+
+
+def _call_courses(client, method, kwargs):
+    """Geste de la grille sur plusieurs cours : méthode de classe de `Course`."""
+    return client.post(f"/api/generic/courses/call/{method}", json={"kwargs": kwargs})
+
+
+def _place(client, course_id, vals):
+    """Placer, retirer, épingler, changer la salle, la semaine ou la durée d'un cours."""
+    return _call_course(client, course_id, "set_placement", vals)
+
 # Voir db_test_utils.py : SQLite en mémoire (StaticPool, un seul connexion partagée) par défaut,
 # PostgreSQL local si SKOLASTIX_TEST_DB_BACKEND=postgres.
 test_engine = make_test_engine()
@@ -313,7 +329,7 @@ def test_reset_timetable(db_session: Session):
     db_session.add(course)
     db_session.commit()
 
-    response = client.post("/api/timetable/reset")
+    response = _call_courses(client, "reset_placements", {})
     assert response.status_code == 200
     data = response.json()
     assert data["status"] == "success"
@@ -346,7 +362,7 @@ def test_update_course_success(db_session: Session):
     db_session.add(course)
     db_session.commit()
 
-    response = client.put(f"/api/timetable/courses/{course.id}", json={"timeslot_id": ts.id, "classroom_requirement_ids": [{"classroom_id": c.id, "quantity": 1}]})
+    response = _place(client, course.id, {"timeslot_id": ts.id, "classroom_requirement_ids": [{"classroom_id": c.id, "quantity": 1}]})
     assert response.status_code == 200
     db_session.refresh(course)
     assert course.timeslot_id == ts.id
@@ -387,7 +403,7 @@ def test_update_course_conflict(db_session: Session):
     db_session.commit()
 
     # Tenter de placer le second cours sur le même créneau avec la même prof (Conflit !)
-    response = client.put(f"/api/timetable/courses/{course2.id}", json={"timeslot_id": ts.id, "classroom_requirement_ids": [{"classroom_id": c2.id, "quantity": 1}]})
+    response = _place(client, course2.id, {"timeslot_id": ts.id, "classroom_requirement_ids": [{"classroom_id": c2.id, "quantity": 1}]})
     assert response.status_code == 409
     assert "conflit" in response.json()["detail"].lower()
 
@@ -420,11 +436,11 @@ def test_update_course_conflict_lists_every_blocking_course(db_session: Session)
     """Fenêtre de conflit (spec.md, « Déposer un cours sur un créneau occupé ») : la réponse 409
     liste TOUS les cours gênants, avec les ressources partagées, pas seulement le premier."""
     ts, ts2, prof_a, d6a, maths_6b, francais_6a, maths_6a = _conflict_setup(db_session)
-    response = client.put(f"/api/timetable/courses/{maths_6a.id}", json={"timeslot_id": ts.id})
+    response = _place(client, maths_6a.id, {"timeslot_id": ts.id})
     assert response.status_code == 409
     body = response.json()
     assert "conflit" in body["detail"].lower()
-    by_course = {c["course_id"]: c for c in body["conflicts"]}
+    by_course = {c["course_id"]: c for c in body["details"]["conflicts"]}
     assert set(by_course) == {maths_6b.id, francais_6a.id}
     assert by_course[maths_6b.id]["resources"] == [{"type": "teacher", "id": prof_a.id, "name": prof_a.display_name}]
     assert by_course[francais_6a.id]["resources"] == [{"type": "division", "id": d6a.id, "name": d6a.display_name}]
@@ -433,8 +449,7 @@ def test_update_course_conflict_lists_every_blocking_course(db_session: Session)
 
 def test_place_displacing_removes_the_blocking_courses_and_places_in_one_go(db_session: Session):
     ts, ts2, prof_a, d6a, maths_6b, francais_6a, maths_6a = _conflict_setup(db_session)
-    response = client.post(f"/api/timetable/courses/{maths_6a.id}/place-displacing",
-                           json={"timeslot_id": ts.id, "displace_ids": [maths_6b.id, francais_6a.id]})
+    response = _call_course(client, maths_6a.id, "place_displacing", {"timeslot_id": ts.id, "displace_ids": [maths_6b.id, francais_6a.id]})
     assert response.status_code == 200, response.text
     placed = {c["id"]: c["timeslot_id"] for c in response.json()["courses"]}
     assert placed == {maths_6a.id: ts.id, maths_6b.id: None, francais_6a.id: None}
@@ -445,8 +460,7 @@ def test_place_displacing_refuses_a_pinned_course_and_changes_nothing(db_session
     francais_6a._via_crud_mixin_update = True
     francais_6a.is_pinned = True
     db_session.commit()
-    response = client.post(f"/api/timetable/courses/{maths_6a.id}/place-displacing",
-                           json={"timeslot_id": ts.id, "displace_ids": [maths_6b.id, francais_6a.id]})
+    response = _call_course(client, maths_6a.id, "place_displacing", {"timeslot_id": ts.id, "displace_ids": [maths_6b.id, francais_6a.id]})
     assert response.status_code == 400
     db_session.expire_all()
     assert db_session.get(Course, maths_6b.id).timeslot_id == ts.id
@@ -456,12 +470,65 @@ def test_place_displacing_refuses_a_pinned_course_and_changes_nothing(db_session
 def test_place_displacing_still_blocked_returns_409_and_rolls_back(db_session: Session):
     """Un seul des deux cours gênants retiré : rien n'est enregistré, la réponse liste ce qui gêne."""
     ts, ts2, prof_a, d6a, maths_6b, francais_6a, maths_6a = _conflict_setup(db_session)
-    response = client.post(f"/api/timetable/courses/{maths_6a.id}/place-displacing",
-                           json={"timeslot_id": ts.id, "displace_ids": [maths_6b.id]})
+    response = _call_course(client, maths_6a.id, "place_displacing", {"timeslot_id": ts.id, "displace_ids": [maths_6b.id]})
     assert response.status_code == 409
-    assert [c["course_id"] for c in response.json()["conflicts"]] == [francais_6a.id]
+    assert [c["course_id"] for c in response.json()["details"]["conflicts"]] == [francais_6a.id]
     db_session.expire_all()
     assert db_session.get(Course, maths_6b.id).timeslot_id == ts.id
+
+
+def test_generic_patch_gives_the_same_conflict_as_the_grid(db_session: Session):
+    """Audit SEP-6 point 4 : un même chevauchement donne la même erreur par la fiche du cours (PATCH
+    générique) que par la grille — 409 `PLACEMENT_CONFLICT`, cours gênants et place demandée — pour
+    que l'interface ouvre la même fenêtre de conflit."""
+    ts, ts2, prof_a, d6a, maths_6b, francais_6a, maths_6a = _conflict_setup(db_session)
+    response = client.patch(f"/api/generic/courses/{maths_6a.id}", json={"timeslot_id": ts.id})
+    assert response.status_code == 409, response.text
+    body = response.json()
+    assert body["code"] == "PLACEMENT_CONFLICT" and body["detail"] == body["message"]
+    assert {c["course_id"] for c in body["details"]["conflicts"]} == {maths_6b.id, francais_6a.id}
+    assert body["details"]["course"]["id"] == maths_6a.id and body["details"]["course"]["timeslot_id"] == ts.id
+    db_session.expire_all()
+    assert db_session.get(Course, maths_6a.id).timeslot_id is None
+
+
+def test_conflict_of_a_course_being_created_gives_no_place_to_retry(db_session: Session):
+    """Cours créé avec un créneau déjà pris : 409 avec les cours gênants, mais sans `details.course`
+    — le cours n'existe pas une fois la création annulée, la fenêtre ne peut pas le placer."""
+    ts, ts2, prof_a, d6a, maths_6b, francais_6a, maths_6a = _conflict_setup(db_session)
+    response = client.post("/api/generic/courses", json={
+        "subject_id": maths_6a.subject_id, "school_id": maths_6a.school_id, "teacher_ids": [prof_a.id], "timeslot_id": ts.id,
+    })
+    assert response.status_code == 409, response.text
+    assert response.json()["code"] == "PLACEMENT_CONFLICT"
+    assert "course" not in response.json()["details"]
+
+
+def test_placement_method_needs_the_write_right(db_session: Session):
+    """Méthode appelée par le mécanisme générique : `@requires_access("write")` refuse un lecteur."""
+    from backend.app.core.models.access import IrModelAccess, ResGroup
+    from backend.app.core.models.user import User
+
+    ts, ts2, prof_a, d6a, maths_6b, francais_6a, maths_6a = _conflict_setup(db_session)
+    reader = User.create(db_session, {"first_name": "Lecteur", "last_name": "Seul", "email": None})
+    group = ResGroup.create(db_session, {"name": "Lecture des cours"})
+    group.update(db_session, {"user_ids": [reader.id]})
+    IrModelAccess.create(db_session, {"model": "courses", "group_id": group.id, "perm_read": True, "perm_write": False})
+    db_session.commit()
+    from fastapi import Depends
+
+    def as_reader(db=Depends(get_db)):
+        db.skolastix_user_id = reader.id
+        return db.get(User, reader.id)
+
+    app.dependency_overrides[current_db_user] = as_reader
+    try:
+        response = _place(client, maths_6a.id, {"timeslot_id": ts2.id})
+    finally:
+        app.dependency_overrides[current_db_user] = make_admin_user_override(get_db)
+    assert response.status_code == 403, response.text
+    db_session.expire_all()
+    assert db_session.get(Course, maths_6a.id).timeslot_id is None
 
 
 def test_swap_courses_exchanges_their_places(db_session: Session):
@@ -471,8 +538,8 @@ def test_swap_courses_exchanges_their_places(db_session: Session):
     francais_6a._via_crud_mixin_update = True
     francais_6a.timeslot_id = None
     db_session.commit()
-    assert client.put(f"/api/timetable/courses/{maths_6a.id}", json={"timeslot_id": ts2.id}).status_code == 200
-    response = client.post(f"/api/timetable/courses/{maths_6a.id}/swap", json={"other_id": maths_6b.id, "timeslot_id": ts.id})
+    assert _place(client, maths_6a.id, {"timeslot_id": ts2.id}).status_code == 200
+    response = _call_course(client, maths_6a.id, "swap_with", {"other_id": maths_6b.id, "timeslot_id": ts.id})
     assert response.status_code == 200, response.text
     placed = {c["id"]: c["timeslot_id"] for c in response.json()["courses"]}
     assert placed == {maths_6a.id: ts.id, maths_6b.id: ts2.id}
@@ -485,13 +552,13 @@ def test_restore_places_undoes_a_swap_in_one_go(db_session: Session):
     francais_6a._via_crud_mixin_update = True
     francais_6a.timeslot_id = None
     db_session.commit()
-    assert client.put(f"/api/timetable/courses/{maths_6a.id}", json={"timeslot_id": ts2.id}).status_code == 200
+    assert _place(client, maths_6a.id, {"timeslot_id": ts2.id}).status_code == 200
     before = [{"id": c.id, "timeslot_id": t, "week_type": "W", "duration_minutes": c.duration_minutes}
               for c, t in ((maths_6a, ts2.id), (maths_6b, ts.id))]
-    assert client.post(f"/api/timetable/courses/{maths_6a.id}/swap", json={"other_id": maths_6b.id, "timeslot_id": ts.id}).status_code == 200
-    one_by_one = client.put(f"/api/timetable/courses/{maths_6a.id}", json={"timeslot_id": ts2.id})
+    assert _call_course(client, maths_6a.id, "swap_with", {"other_id": maths_6b.id, "timeslot_id": ts.id}).status_code == 200
+    one_by_one = _place(client, maths_6a.id, {"timeslot_id": ts2.id})
     assert one_by_one.status_code == 409
-    response = client.post("/api/timetable/courses/restore-places", json={"places": before})
+    response = _call_courses(client, "restore_places", {"places": before})
     assert response.status_code == 200, response.text
     placed = {c["id"]: c["timeslot_id"] for c in response.json()["courses"]}
     assert placed == {maths_6a.id: ts2.id, maths_6b.id: ts.id}
@@ -500,11 +567,11 @@ def test_restore_places_undoes_a_swap_in_one_go(db_session: Session):
 def test_restore_places_refuses_a_conflict_and_keeps_everything(db_session: Session):
     """La grille a changé depuis le geste : rien n'est remis, la réponse 409 liste ce qui gêne."""
     ts, ts2, prof_a, d6a, maths_6b, francais_6a, maths_6a = _conflict_setup(db_session)
-    response = client.post("/api/timetable/courses/restore-places", json={"places": [
+    response = _call_courses(client, "restore_places", {"places": [
         {"id": maths_6a.id, "timeslot_id": ts.id, "week_type": "W", "duration_minutes": maths_6a.duration_minutes},
     ]})
     assert response.status_code == 409
-    assert response.json()["conflicts"]
+    assert response.json()["details"]["conflicts"]
     db_session.expire_all()
     assert db_session.get(Course, maths_6a.id).timeslot_id is None
 
@@ -564,9 +631,9 @@ def test_swap_weeks_exchanges_a_and_b_in_one_go(db_session: Session):
         obj._via_crud_mixin_create = True
     db_session.add_all([svt, phys])
     db_session.commit()
-    one_by_one = client.put(f"/api/timetable/courses/{svt.id}", json={"week_type": "B"})
+    one_by_one = _place(client, svt.id, {"week_type": "B"})
     assert one_by_one.status_code in (400, 409)
-    response = client.post("/api/timetable/courses/swap-weeks", json={"course_ids": [svt.id, phys.id]})
+    response = _call_courses(client, "swap_weeks", {"course_ids": [svt.id, phys.id]})
     assert response.status_code == 200, response.text
     weeks = {c["id"]: (c["week_type"], c["timeslot_id"]) for c in response.json()["courses"]}
     assert weeks == {svt.id: ("B", ts.id), phys.id: ("A", ts.id)}
@@ -579,14 +646,14 @@ def test_update_course_duration_from_the_grid(db_session: Session):
     francais_6a._via_crud_mixin_update = True
     francais_6a.timeslot_id = None
     db_session.commit()
-    ok = client.put(f"/api/timetable/courses/{maths_6b.id}", json={"duration_minutes": 90})
+    ok = _place(client, maths_6b.id, {"duration_minutes": 90})
     assert ok.status_code == 200, ok.text
     assert ok.json()["courses"][0]["duration_minutes"] == 90
-    assert client.put(f"/api/timetable/courses/{maths_6a.id}", json={"timeslot_id": ts2.id}).status_code == 200
+    assert _place(client, maths_6a.id, {"timeslot_id": ts2.id}).status_code == 200
     # maths_6a (Prof A) à ts2 = 10h ; maths_6b (Prof A) de 8h : l'allonger à 3 h heurte maths_6a.
-    blocked = client.put(f"/api/timetable/courses/{maths_6b.id}", json={"duration_minutes": 180})
+    blocked = _place(client, maths_6b.id, {"duration_minutes": 180})
     assert blocked.status_code == 409
-    assert {c["course_id"] for c in blocked.json()["conflicts"]} >= {maths_6a.id}
+    assert {c["course_id"] for c in blocked.json()["details"]["conflicts"]} >= {maths_6a.id}
 
 
 def test_course_placement_respects_pin(db_session: Session):
@@ -817,7 +884,7 @@ def test_course_week_alternation_conflicts(db_session: Session):
     db_session.add(c2)
     db_session.commit()
 
-    response = client.put(f"/api/timetable/courses/{c2.id}", json={"timeslot_id": ts.id})
+    response = _place(client, c2.id, {"timeslot_id": ts.id})
     assert response.status_code == 409
     assert "occupé" in response.json()["detail"]
 
@@ -827,7 +894,7 @@ def test_course_week_alternation_conflicts(db_session: Session):
     db_session.add(c3)
     db_session.commit()
 
-    response = client.put(f"/api/timetable/courses/{c3.id}", json={"timeslot_id": ts.id})
+    response = _place(client, c3.id, {"timeslot_id": ts.id})
     assert response.status_code == 409
     
     # 4. Try to put a new course on week B with the same teacher -> Success (A and B alternate)
@@ -836,7 +903,7 @@ def test_course_week_alternation_conflicts(db_session: Session):
     db_session.add(c4)
     db_session.commit()
 
-    response = client.put(f"/api/timetable/courses/{c4.id}", json={"timeslot_id": ts.id})
+    response = _place(client, c4.id, {"timeslot_id": ts.id})
     assert response.status_code == 200
 
 
@@ -879,20 +946,19 @@ def test_pinned_course_cannot_be_moved_manually(db_session: Session):
     db_session.commit()
 
     # Créneau : refusé tant que le cours reste épinglé.
-    response = client.put(f"/api/timetable/courses/{course.id}", json={"timeslot_id": ts2.id})
-    assert response.status_code == 409
+    response = _place(client, course.id, {"timeslot_id": ts2.id})
+    assert response.status_code == 400
     assert "épinglé" in response.json()["detail"]
     db_session.refresh(course)
     assert course.timeslot_id == ts1.id
 
     # Salle : refusé tant que le cours reste épinglé.
-    response = client.put(f"/api/timetable/courses/{course.id}", json={"classroom_requirement_ids": [{"classroom_id": classroom2.id, "quantity": 1}]})
-    assert response.status_code == 409
+    response = _place(client, course.id, {"classroom_requirement_ids": [{"classroom_id": classroom2.id, "quantity": 1}]})
+    assert response.status_code == 400
     db_session.refresh(course)
     assert [r.classroom_id for r in course.classroom_requirements] == [classroom1.id]
 
-    # Semaine (via le CRUD générique — PATCH, pas PUT — week_type n'est pas encore exposé sur
-    # l'endpoint de placement dédié /api/timetable/courses/{id}, voir
+    # Semaine (via le CRUD générique — PATCH —, comme depuis la fiche du cours ; voir
     # attribution_week_type_auto.md) : refusé tant que le cours reste épinglé.
     response = client.patch(f"/api/generic/courses/{course.id}", json={"week_type": "B"})
     assert response.status_code == 400
@@ -901,11 +967,11 @@ def test_pinned_course_cannot_be_moved_manually(db_session: Session):
     assert course.week_type.value == "A"
 
     # Renvoyer le MÊME créneau (cas de la simple bascule du pin via CourseCard.vue) reste autorisé.
-    response = client.put(f"/api/timetable/courses/{course.id}", json={"timeslot_id": ts1.id, "is_pinned": True})
+    response = _place(client, course.id, {"timeslot_id": ts1.id, "is_pinned": True})
     assert response.status_code == 200
 
     # Déverrouiller ET déplacer dans le même appel reste autorisé.
-    response = client.put(f"/api/timetable/courses/{course.id}", json={"timeslot_id": ts2.id, "is_pinned": False})
+    response = _place(client, course.id, {"timeslot_id": ts2.id, "is_pinned": False})
     assert response.status_code == 200
     db_session.refresh(course)
     assert course.timeslot_id == ts2.id
@@ -947,7 +1013,7 @@ def test_course_complex_offset_propagation(db_session: Session):
     db_session.commit()
 
     # 3. Placement du parent sur ts1 (8h00)
-    response = client.put(f"/api/timetable/courses/{parent_course.id}", json={"timeslot_id": ts1.id})
+    response = _place(client, parent_course.id, {"timeslot_id": ts1.id})
     print(response.json())
     assert response.status_code == 200
     
@@ -958,7 +1024,7 @@ def test_course_complex_offset_propagation(db_session: Session):
     assert child2.timeslot_id == ts2.id
 
     # 4. Déplacement du parent sur ts2 (8h30)
-    response = client.put(f"/api/timetable/courses/{parent_course.id}", json={"timeslot_id": ts2.id})
+    response = _place(client, parent_course.id, {"timeslot_id": ts2.id})
     print(response.json())
     assert response.status_code == 200
 
@@ -1422,14 +1488,14 @@ def test_course_week_type_q_cannot_be_placed(db_session: Session):
     db_session.commit()
 
     # Tentative de placement manuel via l'API pendant qu'il est encore Q -> refusé.
-    response = client.put(f"/api/timetable/courses/{course.id}", json={"timeslot_id": ts.id})
-    assert response.status_code == 409
+    response = _place(client, course.id, {"timeslot_id": ts.id})
+    assert response.status_code == 400
     assert "quinzaine" in response.json()["detail"]
 
     # Une fois résolu en A, le placement fonctionne normalement.
     course.update(db_session, {"week_type": "A"})
     db_session.commit()
-    response = client.put(f"/api/timetable/courses/{course.id}", json={"timeslot_id": ts.id})
+    response = _place(client, course.id, {"timeslot_id": ts.id})
     assert response.status_code == 200
 
     # Sens inverse : repasser en Q un cours déjà placé (sans toucher au créneau) est refusé —
@@ -1548,15 +1614,15 @@ def test_course_week_type_w_cannot_become_a_or_b_via_placement(db_session: Sessi
     db_session.commit()
     assert course.week_type.value == "W"
 
-    response = client.put(f"/api/timetable/courses/{course.id}", json={"timeslot_id": ts1.id, "week_type": "A"})
-    assert response.status_code == 409
+    response = _place(client, course.id, {"timeslot_id": ts1.id, "week_type": "A"})
+    assert response.status_code == 400
     assert "Toutes les semaines" in response.json()["detail"]
     db_session.refresh(course)
     assert course.timeslot_id is None
     assert course.week_type.value == "W"
 
     # Le même cours peut être placé normalement (W inchangé).
-    response = client.put(f"/api/timetable/courses/{course.id}", json={"timeslot_id": ts1.id})
+    response = _place(client, course.id, {"timeslot_id": ts1.id})
     assert response.status_code == 200
 
     # Changer la semaine d'un cours W SANS toucher au créneau (hors placement) reste autorisé
@@ -1567,7 +1633,7 @@ def test_course_week_type_w_cannot_become_a_or_b_via_placement(db_session: Sessi
     assert response.status_code == 200
 
     # Un cours déjà A peut basculer vers B en le déplaçant (A/B restent librement interchangeables).
-    response = client.put(f"/api/timetable/courses/{other_course.id}", json={"timeslot_id": ts2.id, "week_type": "B"})
+    response = _place(client, other_course.id, {"timeslot_id": ts2.id, "week_type": "B"})
     assert response.status_code == 200
     db_session.refresh(other_course)
     assert other_course.week_type.value == "B"
@@ -1622,13 +1688,13 @@ def test_course_day_overflow_conflict(db_session: Session):
     db_session.commit()
 
     # 1. Placement sur l'avant-dernier créneau (17h00) : succès car il déborde sur 17h30 qui existe.
-    response = client.put(f"/api/timetable/courses/{course.id}", json={"timeslot_id": ts1.id})
+    response = _place(client, course.id, {"timeslot_id": ts1.id})
     assert response.status_code == 200
 
     # 2. Placement sur le dernier créneau (17h30) : doit échouer (Conflit 409) 
     # car il a besoin de 60 minutes et déborderait de la journée (pas de créneau à 18h00)
-    response = client.put(f"/api/timetable/courses/{course.id}", json={"timeslot_id": ts2.id})
-    assert response.status_code == 409
+    response = _place(client, course.id, {"timeslot_id": ts2.id})
+    assert response.status_code == 400
     assert "déborde" in response.json()["detail"].lower()
 
 
@@ -1667,15 +1733,15 @@ def test_course_forbid_break_overlap_rejects_straddling_placement(db_session: Se
     db_session.add(course)
     db_session.commit()
 
-    response = client.put(f"/api/timetable/courses/{course.id}", json={"timeslot_id": ts.id})
-    assert response.status_code == 409
+    response = _place(client, course.id, {"timeslot_id": ts.id})
+    assert response.status_code == 400
     assert "récréation" in response.json()["detail"].lower()
 
     # Le même créneau reste accessible pour un cours qui n'a pas coché l'option.
     course.forbid_break_overlap = False
     course._via_crud_mixin_update = True
     db_session.commit()
-    response = client.put(f"/api/timetable/courses/{course.id}", json={"timeslot_id": ts.id})
+    response = _place(client, course.id, {"timeslot_id": ts.id})
     assert response.status_code == 200
 
 
@@ -1712,7 +1778,7 @@ def test_course_forbid_break_overlap_allows_boundary_touching_placement(db_sessi
     db_session.add(course)
     db_session.commit()
 
-    response = client.put(f"/api/timetable/courses/{course.id}", json={"timeslot_id": ts.id})
+    response = _place(client, course.id, {"timeslot_id": ts.id})
     assert response.status_code == 200
 
 
@@ -2542,10 +2608,14 @@ def test_room_added_to_a_placed_course_through_the_course_is_checked(db_session:
     """Salle ajoutée par la fiche du cours (liste des exigences, `classroom_requirement_ids`)."""
     room_a, room_b, ts, ts_later, in_room_a, other = _room_setup(db_session)
     response = client.patch(f"/api/generic/courses/{other.id}", json={"classroom_requirement_ids": [{"classroom_id": room_a.id, "quantity": 1}]})
-    # API générique : un refus métier est un 400 avec le message (la liste des cours gênants n'est
-    # renvoyée que par les routes de la grille, /api/timetable/courses/…).
-    assert response.status_code == 400, response.text
-    assert "salle est déjà occupée" in response.json()["detail"]
+    # Même refus que sur la grille, quelle que soit la route (audit SEP-6 point 4) : 409
+    # `PLACEMENT_CONFLICT`, avec les cours qui gênent et la place demandée.
+    assert response.status_code == 409, response.text
+    body = response.json()
+    assert body["code"] == "PLACEMENT_CONFLICT" and "salle est déjà occupée" in body["message"]
+    assert [c["course_id"] for c in body["details"]["conflicts"]] == [in_room_a.id]
+    assert body["details"]["course"] == {"id": other.id, "name": other.display_name, "timeslot_id": ts.id, "week_type": "W",
+                                         "duration_minutes": other.duration_minutes}
 
 
 def test_room_requirement_created_on_its_own_is_checked(db_session: Session):
@@ -2554,8 +2624,8 @@ def test_room_requirement_created_on_its_own_is_checked(db_session: Session):
     écriture si la salle-feuille est déjà occupée sur un créneau qui chevauche."""
     room_a, room_b, ts, ts_later, in_room_a, other = _room_setup(db_session)
     response = client.post("/api/generic/course_classroom_requirements", json={"course_id": other.id, "classroom_id": room_a.id, "quantity": 1})
-    assert response.status_code == 400, response.text
-    assert "salle est déjà occupée" in response.json()["detail"]
+    assert response.status_code == 409, response.text
+    assert response.json()["code"] == "PLACEMENT_CONFLICT" and "salle est déjà occupée" in response.json()["message"]
     db_session.expire_all()
     assert db_session.query(CourseClassroomRequirement).filter_by(course_id=other.id).count() == 0
 
@@ -2594,6 +2664,6 @@ def test_room_requirement_cannot_bypass_the_check_through_the_api(db_session: Se
     room_a, room_b, ts, ts_later, in_room_a, other = _room_setup(db_session)
     response = client.post("/api/generic/course_classroom_requirements",
                            json={"course_id": other.id, "classroom_id": room_a.id, "quantity": 1, "_solver_result": True})
-    assert response.status_code in (400, 422), response.text
+    assert response.status_code in (400, 409, 422), response.text
     db_session.expire_all()
     assert db_session.query(CourseClassroomRequirement).filter_by(course_id=other.id).count() == 0

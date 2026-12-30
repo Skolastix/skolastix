@@ -45,8 +45,8 @@ async function renewLeaseIfDue(lease, state) {
   try {
     const response = await fetch(lease.url, { method: 'POST', credentials: 'same-origin', headers: lease.headers, body: lease.body });
     if (response.status === 409) {
-      const data = await response.json().catch(() => ({}));
-      state.lostDetail = data && data.detail;
+      // Corps de l'erreur (enveloppe `{code, message, details}`), relu par la page (ApiError.fromBody).
+      state.lostBody = await response.json().catch(() => null);
       return 'lost';
     }
     // Autre échec (serveur qui redémarre…) : réessayé au paquet suivant ; l'échéance de 3 minutes en
@@ -131,7 +131,7 @@ self.onmessage = async (event) => {
     }, resume ? resume.counters : undefined);
 
     if (outcome.type === 'lease_lost') {
-      self.postMessage({ type: 'lease_lost', detail: leaseState.lostDetail });
+      self.postMessage({ type: 'lease_lost', body: leaseState.lostBody });
       return;
     }
     self.postMessage(outcome);

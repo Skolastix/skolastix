@@ -155,7 +155,7 @@ def test_delete_announces_the_impact_without_changing_anything(db, grid, resourc
     response = client.delete(f"/api/generic/{resource}/{grid[key]}")
 
     assert response.status_code == 409, response.text
-    spec = response.json()["detail"]["confirmation_required"]
+    spec = response.json()["details"]["confirmation_required"]
     assert [item["key"] for item in spec["items"]] == [f"course:{grid['placed']}"]
     assert spec["items"][0]["choices"] == []
     assert spec["danger"] is True
@@ -192,7 +192,7 @@ def test_bulk_delete_merges_the_impacts(db, grid):
 
     response = client.post("/api/generic/teachers/bulk_delete", json={"ids": [grid["teacher"], grid["other"]]})
     assert response.status_code == 409
-    keys = [item["key"] for item in response.json()["detail"]["confirmation_required"]["items"]]
+    keys = [item["key"] for item in response.json()["details"]["confirmation_required"]["items"]]
     assert sorted(keys) == sorted([f"course:{grid['placed']}", f"course:{grid['other_placed']}"])
 
     response = client.post("/api/generic/teachers/bulk_delete?confirmations={}", json={"ids": [grid["teacher"], grid["other"]]})
@@ -237,7 +237,7 @@ def test_hidden_courses_are_counted_not_named(db, grid):
 
     response = client.delete(f"/api/generic/teachers/{grid['teacher']}")
     assert response.status_code == 409, response.text
-    items = response.json()["detail"]["confirmation_required"]["items"]
+    items = response.json()["details"]["confirmation_required"]["items"]
     assert [item["key"] for item in items] == [f"hidden_courses:teachers:{grid['teacher']}"]
     assert db.get(Course, grid["placed"]).display_name not in items[0]["label"]
 

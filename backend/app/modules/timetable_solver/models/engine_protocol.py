@@ -8,6 +8,9 @@ import importlib.util
 from dataclasses import dataclass, field
 from typing import Callable, Any, Literal, Optional, get_args
 
+from backend.app.core.errors import AppError, declare_error_code
+from backend.app.core.i18n import N_
+
 # Moteurs connus de la configuration (`timetable_solver.engine`, config.py) : une valeur hors de
 # cette liste est refusée AU DÉMARRAGE par la validation de la configuration, avec la liste des
 # valeurs possibles — plus au premier calcul (audit d'architecture, MOD-3).
@@ -19,12 +22,13 @@ COURSE_PLACEMENT = "COURSE_PLACEMENT"
 CLASSROOM_ASSIGNMENT = "CLASSROOM_ASSIGNMENT"
 
 
-class HeatmapUnavailableError(RuntimeError):
+class HeatmapUnavailableError(AppError, RuntimeError):
     """L'aide au placement (`compute_heatmap`) n'a pas pu être calculée. Le moteur journalise la
-    cause (pile d'appels comprise) ; seul un message générique part au navigateur, traduit en 500
-    par core/error_handlers.py (`HTTP_EXCEPTIONS` du module). Avant, l'adaptateur Timefold renvoyait
+    cause (pile d'appels comprise) ; seul un message générique part au navigateur : code
+    `HEATMAP_UNAVAILABLE`, 500 (core/errors.py). Avant, l'adaptateur Timefold renvoyait
     `{"error": ..., "traceback": ...}` : la pile d'appels du serveur arrivait dans le navigateur
     (audit d'architecture du 2026-12-29, MOD-4)."""
+    code = declare_error_code("HEATMAP_UNAVAILABLE", 500, N_("L'aide au placement n'a pas pu être calculée pour ce cours."))
 
 
 @dataclass(frozen=True)

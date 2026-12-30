@@ -33,15 +33,6 @@
       @clearSelection="clearCourseSelection"
       @reset="onReset"
     />
-    <PlacementConflictDialog
-      :conflict="pendingConflict"
-      :courses="courses"
-      :timeslots="timeslots"
-      :canReplace="placementAvailable()"
-      @cancel="cancelConflict"
-      @swap="resolveConflictBySwap"
-      @displace="resolveConflictByDisplacing"
-    />
     <QuickCourseDialog
       :creation="pendingCreation"
       :timeslots="timeslots"
@@ -68,7 +59,7 @@ import {
   weekType, periodTypeId, periodIds, scoreData, scoreAvailable, heatmapProvider,
   onMoveCourse, onUnassignCourse, onTogglePinCourse, toggleCourseSelection, clearCourseSelection, onReset,
   placeCourses, placementAvailable, unassignToPanel,
-  pendingConflict, cancelConflict, resolveConflictBySwap, resolveConflictByDisplacing, onResizeCourse,
+  onResizeCourse,
   resourceOrder, setResourceFilter, replaceResource, addResource, removeResource, bringResourceTo,
   students, selectedStudentIds, studentCourses, studentTimetables,
   pendingCreation, startCourseCreation, cancelCourseCreation, createAndPlaceCourse, openFullCourseCreation,
@@ -81,7 +72,6 @@ import { useStudentTimetables } from './studentTimetables';
 const props = defineProps<{ panel: any }>();
 
 const TimetableGrid = defineAsyncComponent(() => import('./components/TimetableGrid.vue'));
-const PlacementConflictDialog = defineAsyncComponent(() => import('./components/PlacementConflictDialog.vue'));
 const QuickCourseDialog = defineAsyncComponent(() => import('./components/QuickCourseDialog.vue'));
 
 const host = getAppHost();

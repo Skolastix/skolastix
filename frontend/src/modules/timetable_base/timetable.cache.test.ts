@@ -33,7 +33,7 @@ beforeEach(() => {
   setActivePinia(createPinia());
   courseMoved.mockClear();
   dataChanged.mockClear();
-  const host = { notify: vi.fn(), dismissNotification: vi.fn(), loading: ref(false), invalidateResource: vi.fn() } as any;
+  const host = { notify: vi.fn(), notifyError: vi.fn(), dismissNotification: vi.fn(), loading: ref(false), invalidateResource: vi.fn() } as any;
   setAppHost(host);
   setupTimetable(host);
   courses.value = [{ id: 7, timeslot_id: 12, week_type: 'A', duration_minutes: 60, is_pinned: false } as any];

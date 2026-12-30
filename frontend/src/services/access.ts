@@ -22,7 +22,7 @@ export function fetchResourceAccess(resource: string): Promise<ResourceAccess> {
   let pending = cache.get(resource);
   if (!pending) {
     pending = apiFetch(`/api/ui/access?resources=${encodeURIComponent(resource)}`)
-      .then(r => (r.ok ? r.json() : {}))
+      .then(r => r.json())
       .then((data: Record<string, ResourceAccess>) => data[resource] ?? FULL_ACCESS)
       .catch(() => FULL_ACCESS);
     cache.set(resource, pending);

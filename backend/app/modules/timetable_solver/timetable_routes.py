@@ -8,14 +8,19 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from backend.app.modules.timetable_base.timetable_routes import _require_course_access
+from backend.app.modules.timetable_base.models.course_access import require_course_access as _require_course_access
 from backend.app.core import db_registry
 from backend.app.core.database import get_db
 from backend.app.core.system_mode import sudo
-from backend.app.core.i18n import _
+from backend.app.core.errors import AppError, declare_error_code
+from backend.app.core.i18n import _, N_
 from backend.app.modules.timetable_solver.models.executor import get_client
 
 router = APIRouter(prefix="/api/timetable")
+
+# Arrêt d'un calcul réservé à son auteur et aux administrateurs de la base (audit SEP-1 point 8).
+SOLVE_STOP_FORBIDDEN = declare_error_code(
+    "SOLVE_STOP_FORBIDDEN", 403, N_("Seuls l'auteur du calcul et les administrateurs de la base peuvent l'arrêter."))
 
 
 def _current_user(db: Session) -> Optional[str]:
@@ -115,11 +120,11 @@ def stop_solve(db: Session = Depends(get_db)):
         user = _current_user(db)
         author = user_display_name(db, job["requested_by"]) or _("un autre utilisateur")
         if (job["kind"] or "").startswith(CLIENT_KIND_PREFIX):
-            raise HTTPException(status_code=403, detail={"code": "SOLVE_STOP_FORBIDDEN", "message": _(
-                "Ce calcul tourne dans le navigateur de {name} : seul son onglet peut l'arrêter.", name=author)})
+            raise AppError(_("Ce calcul tourne dans le navigateur de {name} : seul son onglet peut l'arrêter.", name=author),
+                           code=SOLVE_STOP_FORBIDDEN)
         if not (user is not None and job["requested_by"] == user) and not user_has_group(db, "Admin"):
-            raise HTTPException(status_code=403, detail={"code": "SOLVE_STOP_FORBIDDEN", "message": _(
-                "Seuls l'auteur du calcul ({name}) et les administrateurs de la base peuvent l'arrêter.", name=author)})
+            raise AppError(_("Seuls l'auteur du calcul ({name}) et les administrateurs de la base peuvent l'arrêter.",
+                             name=author), code=SOLVE_STOP_FORBIDDEN)
         # Nommé dans la notification de fin de calcul quand ce n'est pas l'auteur (executor.py).
         record_stop_request(db, user)
     try:

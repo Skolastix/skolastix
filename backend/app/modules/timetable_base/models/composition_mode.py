@@ -11,10 +11,12 @@ from sqlalchemy.orm import Session
 from backend.app.modules.timetable_base.models.course import Course
 from backend.app.core.models.base import TransientModel
 from backend.app.core.i18n import _, N_
+from backend.app.core.errors import AppError, declare_error_code
 
 
-class CompositionError(Exception):
-    pass
+class CompositionError(AppError):
+    """Composition de cours invalide (assistant de composition)."""
+    code = declare_error_code("COMPOSITION_ERROR", 400, N_("Composition de cours invalide."))
 
 
 class CompositionModes:

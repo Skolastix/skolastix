@@ -8,6 +8,7 @@ import type { AppHooks, AppHost, TimetableScore } from '../registry';
 import { getAppHost, getModuleHooks } from '../registry';
 import type { Course, CourseClassroomRequirement, Timeslot, Teacher, NonTeachingStaff, Division, Classroom } from '../../types';
 import * as api from '../../services/api';
+import type { ApiError } from '../../services/apiError';
 import { useDataStore } from '../../stores/data';
 import { useGridStore, readGridPreferences, writeGridPreferences } from '../../stores/grid';
 import { genericCacheKey } from '../../composables/useGenericCache';
@@ -614,15 +615,12 @@ export async function onMoveCourse(courseId: number, timeslotId: number, weekTyp
         console.warn("Could not check preferences", e);
       }
     }
-  } catch (err: any) {
+  } catch (err: unknown) {
     rollback();
-    // Chevauchement strict : la fenêtre de conflit liste les cours qui gênent et propose de les
-    // retirer (PlacementConflictDialog.vue) ; toute autre erreur reste une notification.
-    if (err instanceof api.PlacementConflictError) {
-      pendingConflict.value = { courseId, timeslotId, weekType, conflicts: err.conflicts };
-      return;
-    }
-    host().notify('error', err.message || $gettext('Créneau horaire ou salle indisponible.'));
+    // Chevauchement strict (`PLACEMENT_CONFLICT`) : la fenêtre de conflit liste les cours qui
+    // gênent et propose de les retirer (comportement du code, `openPlacementConflict`) ; toute autre
+    // erreur reste une notification.
+    host().notifyError(err, $gettext('Créneau horaire ou salle indisponible.'));
   }
 }
 
@@ -631,15 +629,42 @@ export async function onMoveCourse(courseId: number, timeslotId: number, weekTyp
 
 export interface PendingConflict {
   courseId: number;
+  /** Nom du cours refusé, s'il n'est pas dans les données de la grille. */
+  courseName?: string;
   timeslotId: number;
   weekType?: 'A' | 'B';
-  // Changement de durée à la souris (bords haut et bas) : la nouvelle durée, placée avec le cours.
+  // Changement de durée (bords haut et bas du cours, ou fiche du cours) : la nouvelle durée, placée
+  // avec le cours.
   durationMinutes?: number;
   conflicts: api.PlacementConflict[];
 }
 
 /** Dépôt refusé pour chevauchement, en attente de la décision de l'utilisateur. */
 export const pendingConflict = ref<PendingConflict | null>(null);
+
+/**
+ * Comportement du code `PLACEMENT_CONFLICT` (audit d'architecture SEP-6 point 4, enregistré par
+ * `setupTimetable`) : ouvre la fenêtre de conflit avec les cours qui gênent et la place demandée
+ * (`details.conflicts`, `details.course`), que le refus vienne d'un geste de la grille, de la Fiche T
+ * ou du formulaire générique d'un cours. Rend faux si l'erreur ne dit pas quelle place était
+ * demandée (un simple message est alors affiché).
+ */
+export function openPlacementConflict(error: ApiError): boolean {
+  const course = error.details.course as api.PlacementConflictCourse & { name?: string } | undefined;
+  const conflicts = error.details.conflicts as api.PlacementConflict[] | undefined;
+  if (!course || course.timeslot_id == null || !Array.isArray(conflicts) || !conflicts.length) return false;
+  const known = courseById.value.get(course.id);
+  pendingConflict.value = {
+    courseId: course.id,
+    courseName: course.name,
+    timeslotId: course.timeslot_id,
+    weekType: course.week_type === 'A' || course.week_type === 'B' ? course.week_type : undefined,
+    // Une durée différente de celle de la grille est placée avec le cours (sinon l'échange reste possible).
+    durationMinutes: known && known.duration_minutes !== course.duration_minutes ? course.duration_minutes : undefined,
+    conflicts,
+  };
+  return true;
+}
 
 /** Cours renvoyés par le serveur après un geste : chacun remplace le sien dans la grille, et les
  *  caches des modules suivent (delta ou vidage, voir `notifyCourseUpdated`). Une seule recherche
@@ -696,19 +721,18 @@ export async function resolveConflictByDisplacing(replaceAutomatically: boolean)
     const response = await api.placeCourseDisplacing(pending.courseId, pending.timeslotId, displaceIds, pending.weekType, pending.durationMinutes);
     pendingConflict.value = null;
     applyServerCourses(response.courses);
+    // Listes et fiches de cours (le conflit a pu venir du formulaire générique) : à relire.
+    void host().invalidateResource('courses');
     await refreshScoreAndNotify(oldScore, $ngettext(
       'Cours placé ; %{count} cours retiré de la grille.',
       'Cours placé ; %{count} cours retirés de la grille.',
       displaceIds.length, { count: displaceIds.length }), restorePlacesUndo(before, 'displace'));
     const [place] = getModuleHooks('placeCourses');
     if (replaceAutomatically && place) await place(displaceIds, { origin: 'conflict', silent: true, softFreeze: false });
-  } catch (err: any) {
-    if (err instanceof api.PlacementConflictError) {
-      pendingConflict.value = { ...pending, conflicts: err.conflicts };
-      return;
-    }
+  } catch (err: unknown) {
+    // Encore un conflit : la fenêtre se rouvre avec les cours qui gênent encore.
     pendingConflict.value = null;
-    host().notify('error', err.message || $gettext('Impossible de retirer les cours gênants.'));
+    host().notifyError(err, $gettext('Impossible de retirer les cours gênants.'));
   }
 }
 
@@ -722,10 +746,11 @@ export async function resolveConflictBySwap() {
     const response = await api.swapCourses(pending.courseId, pending.conflicts[0].course_id, pending.timeslotId, pending.weekType);
     pendingConflict.value = null;
     applyServerCourses(response.courses);
+    void host().invalidateResource('courses');
     await refreshScoreAndNotify(oldScore, $gettext('Les deux cours ont été échangés.'), restorePlacesUndo(before, 'swap'));
-  } catch (err: any) {
+  } catch (err: unknown) {
     pendingConflict.value = null;
-    host().notify('error', err.message || $gettext('Impossible d\'échanger les deux cours.'));
+    host().notifyError(err, $gettext('Impossible d\'échanger les deux cours.'));
   }
 }
 
@@ -753,12 +778,9 @@ export async function onResizeCourse(courseId: number, edge: 'top' | 'bottom', d
     const response = await api.resizeCourse(courseId, duration, timeslotId);
     applyServerCourses(response.courses);
     await refreshScoreAndNotify(oldScore, $gettext('La durée du cours a été modifiée.'), restorePlacesUndo(before, 'resize'));
-  } catch (err: any) {
-    if (err instanceof api.PlacementConflictError) {
-      pendingConflict.value = { courseId, timeslotId: timeslotId ?? ts.id, durationMinutes: duration, conflicts: err.conflicts };
-      return;
-    }
-    host().notify('error', err.message || $gettext('Impossible de changer la durée du cours.'));
+  } catch (err: unknown) {
+    // Chevauchement : la fenêtre de conflit s'ouvre avec la nouvelle durée (`details.course`).
+    host().notifyError(err, $gettext('Impossible de changer la durée du cours.'));
   }
 }
 
@@ -1088,5 +1110,6 @@ export function setupTimetable(_appHost: AppHost): AppHooks {
     // Visualiseur, plutôt que de rester affichée avec une sélection obsolète derrière un autre menu.
     leafChanged: () => gridStore.clearCourseSelection(),
     formTimeOptions,
+    errorBehaviors: { PLACEMENT_CONFLICT: openPlacementConflict },
   };
 }

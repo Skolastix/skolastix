@@ -703,19 +703,17 @@ async function paintCell(day: number, hour: number) {
             week_type: selectedWeekType.value,
             period_ids: [...selectedPeriodIds.value]
           }),
-        }).then(async res => {
-          if (!res.ok) {
-            const text = await res.text();
-            console.error('[paintCell] POST failed:', res.status, text, {
-              resource_type: resourceType.value,
-              resource_id: id,
-              timeslot_id: ts.id,
-              preference_level: newLevel,
-              week_type: selectedWeekType.value,
-              period_ids: [...selectedPeriodIds.value]
-            });
-            throw new Error(`HTTP ${res.status}: ${text}`);
-          }
+        }).catch((error: unknown) => {
+          // Refus du serveur (ApiError, message traduit), journalisé avec ce qui était envoyé.
+          console.error('[paintCell] POST failed:', error, {
+            resource_type: resourceType.value,
+            resource_id: id,
+            timeslot_id: ts.id,
+            preference_level: newLevel,
+            week_type: selectedWeekType.value,
+            period_ids: [...selectedPeriodIds.value]
+          });
+          throw error;
         })
       )
     );

@@ -255,6 +255,7 @@ import { patchCachedRows } from './services/listCache';
 import type { ServerListSource } from './composables/useServerListData';
 import type { ListRow } from './composables/listData';
 import { useNotificationStore } from './stores/notifications';
+import { registerErrorBehavior } from './services/errorBehaviors';
 import { getSelectedDatabase } from './services/dbSession';
 import { useQueryClient, useQuery } from '@tanstack/vue-query';
 
@@ -763,7 +764,7 @@ async function loadGenericItems() {
     }
     await genericListQuery.refetch();
   } catch (err: any) {
-    showNotification('error', err.message || $gettext('Erreur lors du chargement des ressources'));
+    notificationStore.showError(err, $gettext('Erreur lors du chargement des ressources'));
   }
 }
 
@@ -1225,7 +1226,7 @@ async function onSubmitGeneric(value: Record<string, any>): Promise<boolean> {
     }));
     return true;
   } catch (err: any) {
-    showNotification('error', err.message || $gettext('Impossible d\'enregistrer la ressource.'));
+    notificationStore.showError(err, $gettext('Impossible d\'enregistrer la ressource.'));
     return false;
   }
 }
@@ -1268,7 +1269,7 @@ async function onUpdateGenericInline(item: any) {
       detail: { resource_name: activeAdminModel.value }
     }));
   } catch (err: any) {
-    showNotification('error', err.message || $gettext('Échec de l\'enregistrement en ligne.'));
+    notificationStore.showError(err, $gettext('Échec de l\'enregistrement en ligne.'));
     // En cas d'erreur, on restaure l'ancienne valeur, sauf si c'est une nouvelle ligne (pour ne pas perdre la saisie)
     if (oldItem && !String(item.id).startsWith('new_')) {
       updateMainRow(item.id, () => oldItem);
@@ -1431,7 +1432,7 @@ async function duplicateRecords(items: any[]) {
       onEditGeneric(copies[0]);
     }
   } catch (err: any) {
-    showNotification('error', err.message || $gettext('Impossible de dupliquer.'));
+    notificationStore.showError(err, $gettext('Impossible de dupliquer.'));
   }
 }
 
@@ -1446,7 +1447,7 @@ async function onConfirmPendingDelete() {
       deleted = true;
     } catch (err: any) {
       if (!(err instanceof api.ConfirmationCancelledError)) {
-        showNotification('error', err.message || $gettext('Échec de l\'opération de suppression.'));
+        notificationStore.showError(err, $gettext('Échec de l\'opération de suppression.'));
       }
     } finally {
       pendingDeleteCallback.value = null;
@@ -1617,7 +1618,7 @@ async function loadDetailListItems() {
     try {
       detailListItems.value = (await api.fetchAllGenericItems(detailPanel.resourceKey)).items;
     } catch (err: any) {
-      showNotification('error', err.message || $gettext('Erreur lors du chargement de la liste détaillée'));
+      notificationStore.showError(err, $gettext('Erreur lors du chargement de la liste détaillée'));
       detailListItems.value = [];
     } finally {
       detailListLoading.value = false;
@@ -1652,7 +1653,7 @@ async function loadDetailListItems() {
     const filterSet = new Set(filterValues);
     detailListItems.value = res.items.filter((item: any) => filterSet.has(item[filterField]));
   } catch (err: any) {
-    showNotification('error', err.message || $gettext('Erreur lors du chargement de la liste détaillée'));
+    notificationStore.showError(err, $gettext('Erreur lors du chargement de la liste détaillée'));
     detailListItems.value = [];
   } finally {
     detailListLoading.value = false;
@@ -1759,7 +1760,7 @@ async function onUpdateDetailGenericInline(item: any) {
       detail: { resource_name: detailPanel.resourceKey }
     }));
   } catch (err: any) {
-    showNotification('error', err.message || $gettext('Échec de l\'enregistrement en ligne.'));
+    notificationStore.showError(err, $gettext('Échec de l\'enregistrement en ligne.'));
     if (oldItem && !String(item.id).startsWith('new_')) {
       updateDetailRow(resource, item.id, () => oldItem);
     }
@@ -2047,7 +2048,7 @@ async function openRecordForm(
       if (!res.items[0]) throw new Error($gettext('Élément introuvable.'));
       model = { ...res.items[0] };
     } catch (e: any) {
-      showNotification('error', e?.message || $gettext('Élément introuvable.'));
+      notificationStore.showError(e, $gettext('Élément introuvable.'));
       return null;
     }
   }
@@ -2086,7 +2087,7 @@ async function saveRecordDialog(dialog: RecordDialog, value: Record<string, any>
     closeRecordDialog(dialog, saved);
     return true;
   } catch (e: any) {
-    showNotification('error', e?.message || $gettext("Échec de l'enregistrement."));
+    notificationStore.showError(e, $gettext("Échec de l'enregistrement."));
     return false;
   }
 }
@@ -2100,6 +2101,7 @@ setAppHost({
   loading,
   reloadData: () => { reloadModuleData(); },
   notify: (type, message, options) => notificationStore.showNotification(type, message, options),
+  notifyError: (error, fallback) => { notificationStore.showError(error, fallback); },
   dismissNotification: (id) => notificationStore.removeNotification(id),
   queryClient,
   invalidateResource: (resourceName) => invalidateResourceCache(resourceName),
@@ -2137,7 +2139,7 @@ setAppHost({
         if (!showDeleteConfirmModal.value) settlePendingDelete(false);
       })
       .catch((err: any) => {
-        showNotification('error', err?.message || $gettext('Échec de l\'opération de suppression.'));
+        notificationStore.showError(err, $gettext('Échec de l\'opération de suppression.'));
         settlePendingDelete(false);
       });
   }),
@@ -2183,18 +2185,20 @@ onMounted(async () => {
   // réponse. Deux cas, distingués par wasWriteAttempt :
   // - Simple lecture devenue périmée (ex: on vient d'apprendre qu'une résolution automatique
   //   s'est terminée en arrière-plan) : rechargement silencieux, sans interrompre l'utilisateur.
-  // - Une ÉCRITURE vient d'être activement rejetée (409, voir write_token_middleware.py) parce que
-  //   son jeton ne correspondait plus : l'utilisateur doit comprendre pourquoi son action n'a pas
-  //   été appliquée, pas juste voir ses données changer sous ses yeux sans explication.
+  // - Une ÉCRITURE vient d'être activement rejetée (409 `WRITE_TOKEN_STALE`, voir
+  //   core/database.py::check_write_token) parce que son jeton ne correspondait plus : les données
+  //   sont rechargées ici aussi ; l'explication est le comportement du code (ci-dessous), donné par
+  //   l'écran qui affiche l'erreur (`showError`, audit SEP-6 point 4).
+  registerErrorBehavior('WRITE_TOKEN_STALE', () => {
+    showNotification('error', $gettext('Les données ont été modifiées entre-temps (ex: une résolution automatique vient de se terminer). Votre action n\'a pas été appliquée — les données à jour ont été rechargées, merci de réessayer.'));
+  });
   window.addEventListener('write-token:stale', (e: any) => {
     // Une écriture concurrente d'un autre utilisateur ou la fin d'une résolution en arrière-plan
     // rend potentiellement périmés les caches des modules (ex. : heatmap locale du calcul
     // automatique), qu'il s'agisse d'une simple lecture périmée ou d'une écriture activement
-    // rejetée (les deux cas ci-dessous).
+    // rejetée (les deux cas ci-dessus).
     notifyDataChanged();
-    if (e.detail?.wasWriteAttempt) {
-      showNotification('error', $gettext('Les données ont été modifiées entre-temps (ex: une résolution automatique vient de se terminer). Votre action n\'a pas été appliquée — les données à jour ont été rechargées, merci de réessayer.'));
-    } else {
+    if (!e.detail?.wasWriteAttempt) {
       showNotification('info', $gettext('Les données ont été mises à jour en arrière-plan (ex: une résolution automatique vient de se terminer) et ont été rechargées.'));
     }
     reloadAllData();

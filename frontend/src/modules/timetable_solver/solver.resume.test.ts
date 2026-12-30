@@ -21,7 +21,6 @@ vi.mock('./useClientSolve', () => ({ useClientSolve: () => ({ probeResume, resum
 vi.mock('./placementReport', () => ({ takePlacementSnapshot: vi.fn(async () => ({ snapshot: true })), reportPlacement: vi.fn() }));
 vi.mock('../../services/pwa', () => ({ notifyLocally: vi.fn(async () => {}) }));
 vi.mock('./api', () => ({
-  SolverRequestError: class extends Error {},
   fetchSolverMode: vi.fn(),
   fetchTimetableStatus: vi.fn(async () => ({ status: 'SOLVING', mode: 'client', is_mine: true, kind: 'COURSE_PLACEMENT' })),
 }));

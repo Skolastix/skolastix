@@ -166,10 +166,28 @@ def test_claim_locks_the_base_and_a_concurrent_write_is_refused(db):
     assert refused.status_code == 423
 
 
+def test_grid_gesture_keeps_the_exclusive_mode_and_the_write_token(db):
+    """Audit GEN-5 : un geste de la grille passe par l'appel générique d'une méthode de `Course`
+    (`set_placement`) ; il garde le verrou du calcul (423 `SOLVE_IN_PROGRESS`) et le jeton
+    d'écriture (409 `WRITE_TOKEN_STALE`), dans l'enveloppe d'erreur commune."""
+    course_id = db.query(Course).one().id
+    timeslot_id = db.query(Timeslot).order_by(Timeslot.id).first().id
+    gesture = f"/api/generic/courses/{course_id}/call/set_placement"
+
+    stale = client.post(gesture, headers=_as("martin", **{"X-Write-Token": "jeton-perime"}), json={"kwargs": {"timeslot_id": timeslot_id}})
+    assert stale.status_code == 409 and stale.json()["code"] == "WRITE_TOKEN_STALE"
+    assert stale.headers["X-Write-Token"] == get_write_token(db)
+
+    assert _claim().status_code == 200
+    refused = client.post(gesture, headers=_as("martin"), json={"kwargs": {"timeslot_id": timeslot_id}})
+    assert refused.status_code == 423 and refused.json()["code"] == "SOLVE_IN_PROGRESS"
+    assert not _placed(db)
+
+
 def test_engine_of_another_version_is_refused_before_anything_is_locked(db):
     refused = _claim(engine_version="0.0.0+ancien")
     assert refused.status_code == 409
-    assert refused.json()["detail"]["code"] == "SOLVER_ENGINE_OUTDATED"
+    assert refused.json()["code"] == "SOLVER_ENGINE_OUTDATED"
     assert read_job(db)["status"] == JOB_IDLE
 
 
@@ -177,8 +195,8 @@ def test_second_claim_is_refused_while_a_solve_runs(db):
     assert _claim().status_code == 200
     second = _claim(login="martin")
     assert second.status_code == 423
-    assert second.json()["detail"]["code"] == "SOLVE_IN_PROGRESS"
-    assert "Alice Dupont" in second.json()["detail"]["message"]
+    assert second.json()["code"] == "SOLVE_IN_PROGRESS"
+    assert "Alice Dupont" in second.json()["message"]
 
 
 def test_claim_is_refused_while_a_server_solve_is_queued(db):
@@ -189,11 +207,11 @@ def test_claim_is_refused_while_a_server_solve_is_queued(db):
 def test_problem_needs_the_current_lease(db):
     missing = client.get("/api/solver/COURSE_PLACEMENT/problem", headers=_as("dupont"))
     assert missing.status_code == 422
-    assert missing.json()["detail"]["code"] == "SOLVE_LEASE_REQUIRED"
+    assert missing.json()["code"] == "SOLVE_LEASE_REQUIRED"
     # L'aide au placement et le score du navigateur lisent le même problème sans bail.
     assert client.get("/api/solver/COURSE_PLACEMENT/problem", params={"preview": "true"}, headers=_as("dupont")).status_code == 200
     unknown = client.get("/api/solver/COURSE_PLACEMENT/problem", params={"lease": "inconnu"}, headers=_as("dupont"))
-    assert unknown.status_code == 409 and unknown.json()["detail"]["code"] == "SOLVE_LEASE_LOST"
+    assert unknown.status_code == 409 and unknown.json()["code"] == "SOLVE_LEASE_LOST"
 
 
 # --- Enregistrement du résultat (point 4) --------------------------------------------------------
@@ -231,14 +249,14 @@ def test_result_without_lease_is_refused(db):
     payload = _solved(lease)
     payload.pop("lease_id")
     refused = _post_result(payload)
-    assert refused.status_code == 422 and refused.json()["detail"]["code"] == "SOLVE_LEASE_REQUIRED"
+    assert refused.status_code == 422 and refused.json()["code"] == "SOLVE_LEASE_REQUIRED"
     assert not _placed(db)
 
 
 def test_result_of_another_engine_is_refused_and_the_lock_given_back(db):
     lease = _claim().json()["lease_id"]
     refused = _post_result({**_solved(lease), "engine_version": "0.0.0+ancien"})
-    assert refused.status_code == 409 and refused.json()["detail"]["code"] == "SOLVER_ENGINE_OUTDATED"
+    assert refused.status_code == 409 and refused.json()["code"] == "SOLVER_ENGINE_OUTDATED"
     assert not _placed(db)
     assert read_job(db)["status"] == JOB_IDLE
 
@@ -307,8 +325,8 @@ def test_write_on_a_stale_lease_asks_for_confirmation_then_takes_it_over(db):
 
     asked = _write("martin")
     assert asked.status_code == 409
-    detail = asked.json()["detail"]
-    assert detail["code"] == "SOLVE_LEASE_STALE" and "Alice Dupont" in detail["message"]
+    body = asked.json()
+    assert body["code"] == "SOLVE_LEASE_STALE" and "Alice Dupont" in body["message"]
     assert read_job(db)["lease_id"] == lease  # rien de repris sans confirmation
 
     assert _write("martin", take_over=True).status_code == 200
@@ -318,11 +336,11 @@ def test_write_on_a_stale_lease_asks_for_confirmation_then_takes_it_over(db):
     assert job["last_lease_taken_by"] == _user_id(db, "martin")
 
     renew = client.post("/api/solver/lease/renew", headers=_as("dupont"), json={"lease_id": lease})
-    assert renew.status_code == 409 and renew.json()["detail"]["code"] == "SOLVE_LEASE_LOST"
+    assert renew.status_code == 409 and renew.json()["code"] == "SOLVE_LEASE_LOST"
     lost = _post_result(payload)
     assert lost.status_code == 409
-    assert lost.json()["detail"]["code"] == "SOLVE_LEASE_LOST"
-    assert lost.json()["detail"]["taken_by_name"] == "Claire Martin"
+    assert lost.json()["code"] == "SOLVE_LEASE_LOST"
+    assert lost.json()["details"]["taken_by_name"] == "Claire Martin"
     assert not _placed(db)
 
 
@@ -390,7 +408,7 @@ def test_lease_marked_stale_on_page_close_is_taken_over_by_the_first_write(db, m
 
     job = read_job(db)
     assert job["lease_id"] == lease and job["lease_expires_at"] <= _utcnow()  # échu, pas rendu
-    assert _write("martin").json()["detail"]["code"] == "SOLVE_LEASE_STALE"
+    assert _write("martin").json()["code"] == "SOLVE_LEASE_STALE"
     assert _write("martin", take_over=True).status_code == 200
 
 
@@ -420,7 +438,7 @@ def test_resume_is_accepted_when_nobody_wrote_and_gives_a_new_lease(db):
     assert job["lease_id"] == new_lease and job["lease_expires_at"] > _utcnow()  # échéance repoussée
     # L'ancien identifiant ne vaut plus rien : un vieil onglet ne peut ni renouveler ni enregistrer.
     assert client.post("/api/solver/lease/renew", headers=_as("dupont"), json={"lease_id": lease}).status_code == 409
-    assert _post_result(payload).json()["detail"]["code"] == "SOLVE_LEASE_LOST"
+    assert _post_result(payload).json()["code"] == "SOLVE_LEASE_LOST"
     # Le calcul repris enregistre son résultat avec le nouveau bail, et lève le verrou.
     assert _post_result({**payload, "lease_id": new_lease}).status_code == 200
     assert _placed(db) and read_job(db)["exclusive_active"] is False
@@ -432,9 +450,9 @@ def test_resume_is_refused_when_someone_wrote_meanwhile(db):
     assert _write("martin", take_over=True).status_code == 200  # la grille a été modifiée
     refused = _resume(lease)
     assert refused.status_code == 409
-    detail = refused.json()["detail"]
-    assert detail["code"] == "SOLVE_LEASE_LOST"
-    assert detail["taken_by_name"] == "Claire Martin" and detail["taken_at"].endswith("Z")
+    body = refused.json()
+    assert body["code"] == "SOLVE_LEASE_LOST"
+    assert body["details"]["taken_by_name"] == "Claire Martin" and body["details"]["taken_at"].endswith("Z")
 
 
 def test_resume_is_refused_after_another_solve_took_the_base(db):
@@ -442,7 +460,7 @@ def test_resume_is_refused_after_another_solve_took_the_base(db):
     _expire_lease(db)
     assert _claim(login="martin").status_code == 200
     refused = _resume(lease)
-    assert refused.status_code == 409 and refused.json()["detail"]["taken_by_name"] == "Claire Martin"
+    assert refused.status_code == 409 and refused.json()["details"]["taken_by_name"] == "Claire Martin"
 
 
 def test_only_one_of_two_simultaneous_resumes_succeeds(db):
@@ -484,7 +502,7 @@ def test_resume_after_the_result_was_saved_is_already_saved(db):
 def test_resume_of_another_users_solve_is_forbidden(db):
     lease = _claim().json()["lease_id"]
     refused = _resume(lease, login="martin")
-    assert refused.status_code == 403 and refused.json()["detail"]["code"] == "SOLVE_RESUME_FORBIDDEN"
+    assert refused.status_code == 403 and refused.json()["code"] == "SOLVE_RESUME_FORBIDDEN"
     assert read_job(db)["lease_id"] == lease  # rien n'a changé
 
 
@@ -492,7 +510,7 @@ def test_resume_with_another_engine_gives_the_lock_back(db):
     lease = _claim().json()["lease_id"]
     token = get_write_token(db)
     refused = _resume(lease, engine_version="ancien-moteur")
-    assert refused.status_code == 409 and refused.json()["detail"]["code"] == "SOLVER_ENGINE_OUTDATED"
+    assert refused.status_code == 409 and refused.json()["code"] == "SOLVER_ENGINE_OUTDATED"
     job = read_job(db)
     assert job["status"] == JOB_IDLE and job["exclusive_active"] is False
     assert job["last_lease_outcome"] == "interrupted" and get_write_token(db) == token
@@ -559,7 +577,7 @@ def test_status_tells_whose_server_solve_it_is(db, stub_executor):
 def test_stop_is_reserved_to_the_author_and_the_base_admins(db, stub_executor):
     _server_job(db, "dupont")
     refused = client.post("/api/timetable/stop", headers=_as("martin"))
-    assert refused.status_code == 403 and refused.json()["detail"]["code"] == "SOLVE_STOP_FORBIDDEN"
+    assert refused.status_code == 403 and refused.json()["code"] == "SOLVE_STOP_FORBIDDEN"
     assert stub_executor == []
     assert client.post("/api/timetable/stop", headers=_as("dupont")).status_code == 200
     assert client.post("/api/timetable/stop", headers=_as("admin")).status_code == 200

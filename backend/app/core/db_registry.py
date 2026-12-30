@@ -17,6 +17,13 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
 from backend.app.core.config import settings, build_database_url, DatabaseBackend, REPO_ROOT
+from backend.app.core.errors import AppError, declare_error_code
+from backend.app.core.i18n import N_
+
+# Base demandée absente de l'instance, ou en-tête de base manquant (core/database.py::resolve_database) ;
+# l'interface renvoie alors au sélecteur de base.
+DATABASE_UNKNOWN = declare_error_code("DATABASE_UNKNOWN", 404, N_("Base introuvable."))
+DATABASE_REQUIRED = declare_error_code("DATABASE_REQUIRED", 428, N_("Aucune base choisie."))
 
 # Un slug doit rester un identifiant simple : il finit dans un chemin de fichier (SQLite) et dans
 # le nom de base d'une URL de connexion (PostgreSQL, voir build_database_url) — jamais de séparateur
@@ -36,16 +43,21 @@ _engines: dict[str, tuple] = {}
 _verified: set[str] = set()
 
 
-class UnknownDatabaseError(LookupError):
+class UnknownDatabaseError(AppError, LookupError):
     """
     Nom de base invalide (hors SLUG_PATTERN) ou absent de l'instance, refusé AVANT toute connexion
-    (voir engine_for). Traduite en 404 par core/error_handlers.py. Une route qui la laisse remonter
+    (voir engine_for). Code `NOT_FOUND` (404, core/errors.py). Une route qui la laisse remonter
     a oublié son propre contrôle (`is_known_slug`) : le refus tient quand même, c'est le dernier
     rempart, mais le message ne cite jamais le nom reçu.
     """
 
+    # `NOT_FOUND` et non `DATABASE_UNKNOWN` : ce code-là dit « la base de CET onglet n'existe plus »
+    # (resolve_database) et renvoie l'interface au sélecteur de base ; ce dernier rempart peut viser
+    # une autre base (console d'instance), où une simple erreur suffit.
+    code = "NOT_FOUND"
+
     def __init__(self, slug: str):
-        super().__init__("Base introuvable.")
+        super().__init__(N_("Base introuvable."))
         self.slug = slug
 
 

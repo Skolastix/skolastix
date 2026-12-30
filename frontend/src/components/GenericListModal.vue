@@ -423,7 +423,7 @@ async function onUpdateItem(item: any) {
       }
       notifyResourceMutated();
     } catch (err) {
-      notificationStore.showNotification('error', (err as Error).message || $gettext('Échec de l\'enregistrement.'));
+      notificationStore.showError(err, $gettext('Échec de l\'enregistrement.'));
     }
     return;
   }
@@ -458,7 +458,7 @@ async function onUpdateItem(item: any) {
     } else if (idx !== -1) {
       items.value.splice(idx, 1);
     }
-    notificationStore.showNotification('error', err.message || $gettext('Échec de l\'enregistrement.'));
+    notificationStore.showError(err, $gettext('Échec de l\'enregistrement.'));
   }
 }
 

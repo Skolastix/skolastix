@@ -292,6 +292,15 @@ def install_new_database(session_factory) -> None:
         db.close()
 
 
+# Base en retard sur les modules chargés, ou dont la mise à niveau a échoué (resolve_database : 503).
+from backend.app.core.errors import declare_error_code as _declare_error_code  # noqa: E402
+from backend.app.core.i18n import N_ as _N  # noqa: E402
+
+DATABASE_UPGRADE_REQUIRED = _declare_error_code(
+    "DATABASE_UPGRADE_REQUIRED", 503, _N("Cette base doit être mise à niveau avant d'être utilisée."))
+DATABASE_UPGRADE_FAILED = _declare_error_code("DATABASE_UPGRADE_FAILED", 503, _N("La mise à niveau de cette base a échoué."))
+
+
 class DatabaseUnavailable(Exception):
     def __init__(self, slug: str, code: str, message: str):
         super().__init__(message)
@@ -388,7 +397,7 @@ def ensure_database_ready(slug: str) -> None:
                     _STATUS[slug] = status
     state, message = status
     if state != "ready":
-        raise DatabaseUnavailable(slug, "DATABASE_UPGRADE_REQUIRED" if state == "upgrade_required" else "DATABASE_UPGRADE_FAILED", message)
+        raise DatabaseUnavailable(slug, DATABASE_UPGRADE_REQUIRED if state == "upgrade_required" else DATABASE_UPGRADE_FAILED, message)
 
 
 @contextmanager

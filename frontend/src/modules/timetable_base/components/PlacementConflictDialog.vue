@@ -90,7 +90,7 @@ const replaceAutomatically = ref(true);
 watch(() => props.conflict?.courseId, () => { replaceAutomatically.value = true; });
 
 const movingCourse = computed(() => props.courses.find(c => c.id === props.conflict?.courseId) || null);
-const courseName = computed(() => (movingCourse.value as any)?.display_name || '');
+const courseName = computed(() => (movingCourse.value as any)?.display_name || props.conflict?.courseName || '');
 
 function slotLabel(timeslotId: number | null, durationMinutes: number): string {
   const ts = props.timeslots.find(t => t.id === timeslotId);

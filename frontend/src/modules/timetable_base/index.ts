@@ -14,6 +14,9 @@ export default {
   pages: ['TimetableGrid'],
   overlays: {
     CoursePopin: () => import('./CoursePopinOverlay.vue'),
+    // Fenêtre de conflit au dépôt : montée à la racine, pour s'ouvrir d'où que vienne le refus
+    // (grille, Fiche T, formulaire générique d'un cours — code d'erreur `PLACEMENT_CONFLICT`).
+    PlacementConflict: () => import('./PlacementConflictOverlay.vue'),
   },
   setup: setupTimetable,
   // Outils de l'assistant (emploi du temps d'une ressource, salles libres), téléchargés seulement si

@@ -36,7 +36,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from backend.app.modules.timetable_base.timetable_routes import _require_course_access
+from backend.app.modules.timetable_base.models.course_access import require_course_access as _require_course_access
 from backend.app.modules.timetable_solver.models.config import solver_config
 from backend.app.core.database import get_db
 from backend.app.core.system_mode import sudo
@@ -55,9 +55,21 @@ from backend.app.core.exclusive_mode import (
     CLIENT_KIND_PREFIX, LEASE_RENEW_SECONDS, LEASE_SECONDS, claim_lease, lease_status, read_job, release_lease,
     renew_lease, resume_lease, settle_lease, user_display_name,
 )
-from backend.app.core.i18n import _
+from backend.app.core.errors import AppError, declare_error_code
+from backend.app.core.exclusive_mode import ExclusiveModeActiveError
+from backend.app.core.i18n import _, N_
 
 logger = logging.getLogger(__name__)
+
+# Codes des refus du calcul dans le navigateur (audit d'architecture SEP-1, architecture.md § 9.K).
+SOLVE_LEASE_LOST = declare_error_code(
+    "SOLVE_LEASE_LOST", 409, N_("Le calcul a été interrompu : le verrou de la grille a été repris."))
+SOLVE_LEASE_REQUIRED = declare_error_code(
+    "SOLVE_LEASE_REQUIRED", 422, N_("Cette opération demande l'identifiant du bail du calcul."))
+SOLVER_ENGINE_OUTDATED = declare_error_code(
+    "SOLVER_ENGINE_OUTDATED", 409, N_("Une nouvelle version du moteur de calcul est disponible : rechargez la page."))
+SOLVE_RESUME_FORBIDDEN = declare_error_code(
+    "SOLVE_RESUME_FORBIDDEN", 403, N_("Seul l'auteur d'un calcul peut le reprendre."))
 
 router = APIRouter(prefix="/api/solver")
 
@@ -86,11 +98,11 @@ def _assert_same_engine(engine_version: Optional[str]) -> None:
         logger.warning("Version du moteur du serveur inconnue (klepsydrix_solver_py absent ou ancien) : "
                        "calcul dans le navigateur refusé. Recompiler le moteur (build_solverforge.sh).")
     if server_version is None or engine_version != server_version:
-        raise HTTPException(status_code=409, detail={"code": "SOLVER_ENGINE_OUTDATED", "message": _(
-            "Une nouvelle version du moteur de calcul est disponible : rechargez la page, puis relancez le calcul.")})
+        raise AppError(_("Une nouvelle version du moteur de calcul est disponible : rechargez la page, puis relancez le "
+                         "calcul."), code=SOLVER_ENGINE_OUTDATED)
 
 
-def _lease_lost(db: Session, lease_id: str) -> HTTPException:
+def _lease_lost(db: Session, lease_id: str) -> AppError:
     """409 `SOLVE_LEASE_LOST` : le bail a été repris (une écriture ou un autre calcul pendant que
     l'onglet ne donnait plus de nouvelles), ou n'existe plus. Rien n'est écrit. Nomme celui qui l'a
     repris, et quand (`taken_at`, UTC), si c'est ce qui s'est passé."""
@@ -105,9 +117,8 @@ def _lease_lost(db: Session, lease_id: str) -> HTTPException:
     else:
         message = _("Le calcul a été interrompu : le verrou de la grille a été repris pendant qu'il ne donnait plus "
                     "de nouvelles. Le résultat n'est pas enregistré.")
-    return HTTPException(status_code=409, detail={
-        "code": "SOLVE_LEASE_LOST", "message": message, "taken_by_name": taken_by,
-        "taken_at": taken_at.isoformat() + "Z" if taken_at is not None else None,
+    return AppError(message, code=SOLVE_LEASE_LOST, details={
+        "taken_by_name": taken_by, "taken_at": taken_at.isoformat() + "Z" if taken_at is not None else None,
     })
 
 
@@ -155,7 +166,7 @@ def claim_client_solve(kind: str, body: ClaimBody, db: Session = Depends(get_db)
         name = user_display_name(db, job["requested_by"]) if job else None
         message = (_("Un calcul lancé par {name} est déjà en cours sur cette base : réessayez quand il sera terminé.", name=name)
                    if name else _("Un calcul est déjà en cours sur cette base : réessayez quand il sera terminé."))
-        raise HTTPException(status_code=423, detail={"code": "SOLVE_IN_PROGRESS", "message": message})
+        raise ExclusiveModeActiveError(message)
     return {"lease_id": lease_id, "lease_seconds": LEASE_SECONDS, "renew_seconds": LEASE_RENEW_SECONDS}
 
 
@@ -191,8 +202,8 @@ def resume_client_solve(body: ResumeBody, db: Session = Depends(get_db)):
     if state != "current":
         raise _lease_lost(db, body.lease_id)
     if (job["requested_by"] or None) != _requester(db):
-        raise HTTPException(status_code=403, detail={"code": "SOLVE_RESUME_FORBIDDEN", "message": _(
-            "Ce calcul a été lancé par un autre utilisateur : seul son auteur peut le reprendre.")})
+        raise AppError(_("Ce calcul a été lancé par un autre utilisateur : seul son auteur peut le reprendre."),
+                       code=SOLVE_RESUME_FORBIDDEN)
     if body.engine_version != server_engine_version():
         release_lease(db, body.lease_id, outcome="interrupted")
         _assert_same_engine(body.engine_version)
@@ -358,8 +369,8 @@ def get_solver_problem(
         if lease_status(db, lease) != "current":
             raise _lease_lost(db, lease)
     elif not preview:
-        raise HTTPException(status_code=422, detail={"code": "SOLVE_LEASE_REQUIRED", "message": _(
-            "Le problème d'un calcul se lit après la prise du verrou (identifiant de bail manquant).")})
+        raise AppError(_("Le problème d'un calcul se lit après la prise du verrou (identifiant de bail manquant)."),
+                       code=SOLVE_LEASE_REQUIRED)
     args = (school_id, optimize_target, max_compute_seconds, max_no_progress_seconds, _parse_course_ids(course_ids), soft_freeze)
     if lease or _reads_all_courses(db):
         # Mode système délibéré (voir la docstring et architecture.md § 18.F) : calcul sous bail
@@ -429,8 +440,7 @@ def post_solver_result(
         raise HTTPException(status_code=422, detail=_("Champ manquant dans le corps de la requête : {error}.", error=error))
     lease_id = body.get("lease_id")
     if not isinstance(lease_id, str) or not lease_id:
-        raise HTTPException(status_code=422, detail={"code": "SOLVE_LEASE_REQUIRED", "message": _(
-            "Le résultat d'un calcul s'enregistre avec son identifiant de bail.")})
+        raise AppError(_("Le résultat d'un calcul s'enregistre avec son identifiant de bail."), code=SOLVE_LEASE_REQUIRED)
     # Bail (SEP-1 point 4) : toujours à cet onglet, déjà enregistré (renvoi après une réponse
     # perdue), ou repris entre-temps — dans ce dernier cas, rien n'est écrit. Lu avant toute
     # écriture : `read_job` termine sa transaction.

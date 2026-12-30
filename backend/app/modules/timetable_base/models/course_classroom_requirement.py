@@ -140,6 +140,7 @@ class CourseClassroomRequirement(Base):
                 "duration_minutes": other.duration_minutes,
                 "resources": [room],
             } for other in blocking],
+            course=course,
         )
 
     @validates('classroom_id')

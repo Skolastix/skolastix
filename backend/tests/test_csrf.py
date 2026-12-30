@@ -49,7 +49,7 @@ class TestUnsafeMethods:
         response = TestClient(app).post("/ecrire", headers={"Origin": "https://site-malveillant.example"})
 
         assert response.status_code == 403
-        assert response.json()["detail"]["code"] == "CROSS_ORIGIN_REFUSED"
+        assert response.json()["code"] == "CROSS_ORIGIN_REFUSED"
 
     def test_a_configured_origin_is_accepted(self, client):
         response = client.post("/ecrire", headers={"Origin": "http://localhost:3000"})

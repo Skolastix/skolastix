@@ -29,9 +29,9 @@ réponse est un 413, quelle que soit la façon d'envoyer le corps. L'en-tête, q
 permet toujours de refuser avant de lire quoi que ce soit.
 """
 from fastapi import HTTPException
-from starlette.responses import JSONResponse
 
 from backend.app.core.config import settings
+from backend.app.core.errors import error_response
 from backend.app.core.i18n import _
 
 _MB = 1024 * 1024
@@ -95,7 +95,7 @@ class ContentLengthLimitMiddleware:
 
         # Taille annoncée : refus immédiat, sans rien lire.
         if declared is not None and declared > limit:
-            await JSONResponse(status_code=413, content={"detail": _too_large_detail(limit)})(scope, receive, send)
+            await error_response(413, "PAYLOAD_TOO_LARGE", _too_large_detail(limit))(scope, receive, send)
             return
 
         # Taille réelle : comptée au fil des morceaux reçus (corps « chunked », ou en-tête menteur).
@@ -124,4 +124,4 @@ class ContentLengthLimitMiddleware:
             # Lecture abandonnée : la suite du corps est ignorée (uvicorn ferme la connexion).
             if response_started:
                 raise
-            await JSONResponse(status_code=413, content={"detail": error.detail})(scope, receive, send)
+            await error_response(413, "PAYLOAD_TOO_LARGE", error.detail)(scope, receive, send)

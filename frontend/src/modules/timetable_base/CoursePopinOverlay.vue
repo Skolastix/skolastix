@@ -25,7 +25,7 @@
     @place="(ids: number[]) => placeCourses(ids, 'selection')"
     @swap-weeks="swapCourseWeeks"
     @course-updated="onCoursePopinCourseUpdated"
-    @error="(message: string) => host.notify('error', message)"
+    @error="(error: unknown) => host.notifyError(error, $gettext('Erreur lors de la mise à jour du cours.'))"
   />
 </template>
 

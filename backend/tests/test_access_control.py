@@ -117,13 +117,15 @@ class TestRpcGuard:
 
 class TestTimetableEndpointsGuard:
     """
-    backend/app/modules/timetable_base/timetable_routes.py (/api/timetable/*) ne passe pas par le CRUD générique — voir
-    architecture.md, "audit des contournements". _require_course_access() y a été ajouté
-    explicitement ; ce test vérifie qu'il bloque bien plutôt que de se fier à la seule lecture du code.
+    Les routes /api/timetable/* (score, calcul…) et `Course.reset_placements` (remise à zéro de la
+    grille, appelée par le mécanisme générique des méthodes) portent sur TOUS les cours — voir
+    architecture.md, "audit des contournements". `require_course_access()` (models/course_access.py)
+    y est appelé explicitement ; ce test vérifie qu'il bloque bien plutôt que de se fier à la seule
+    lecture du code.
     """
     @pytest.mark.requires_modules("timetable_solver")
     def test_score_endpoint_requires_read_access(self, db_session):
-        from fastapi import HTTPException
+        from backend.app.core.models.base import AccessDeniedError
         from backend.app.modules.timetable_solver.timetable_routes import get_score
 
         user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
@@ -131,13 +133,14 @@ class TestTimetableEndpointsGuard:
         group.update(db_session, {"user_ids": [user.id]})
         _make_user_as(db_session, user.id)
 
-        with pytest.raises(HTTPException) as exc_info:
+        with pytest.raises(AccessDeniedError) as exc_info:
             get_score(school_id=None, db=db_session)
-        assert exc_info.value.status_code == 403
+        assert exc_info.value.status == 403
 
     def test_reset_endpoint_requires_write_access(self, db_session):
-        from fastapi import HTTPException
-        from backend.app.modules.timetable_base.timetable_routes import reset
+        from backend.app.core.models.base import AccessDeniedError
+        from backend.app.modules.timetable_base.models.course import Course
+        reset = Course.reset_placements
 
         user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
         group = ResGroup.create(db_session, {"name": "Lecture seule Cours"})
@@ -145,12 +148,13 @@ class TestTimetableEndpointsGuard:
         IrModelAccess.create(db_session, {"model": "courses", "group_id": group.id, "perm_read": True, "perm_write": False})
         _make_user_as(db_session, user.id)
 
-        with pytest.raises(HTTPException) as exc_info:
-            reset(db=db_session)
-        assert exc_info.value.status_code == 403
+        with pytest.raises(AccessDeniedError) as exc_info:
+            reset(db_session)
+        assert exc_info.value.status == 403
 
     def test_reset_endpoint_allowed_with_write_access(self, db_session):
-        from backend.app.modules.timetable_base.timetable_routes import reset
+        from backend.app.modules.timetable_base.models.course import Course
+        reset = Course.reset_placements
 
         user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
         group = ResGroup.create(db_session, {"name": "Écriture Cours"})
@@ -158,7 +162,7 @@ class TestTimetableEndpointsGuard:
         IrModelAccess.create(db_session, {"model": "courses", "group_id": group.id, "perm_read": True, "perm_write": True})
         _make_user_as(db_session, user.id)
 
-        result = reset(db=db_session)
+        result = reset(db_session)
         assert result == {"status": "success"}
 
     def test_write_endpoint_refused_when_write_right_carries_a_domain(self, db_session):
@@ -168,8 +172,9 @@ class TestTimetableEndpointsGuard:
         sur TOUS les cours et ne sait pas se restreindre — le laisser passer ferait déborder
         l'écriture hors du domaine, exactement ce que le domaine interdit.
         """
-        from fastapi import HTTPException
-        from backend.app.modules.timetable_base.timetable_routes import reset
+        from backend.app.core.models.base import AccessDeniedError
+        from backend.app.modules.timetable_base.models.course import Course
+        reset = Course.reset_placements
 
         user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
         group = ResGroup.create(db_session, {"name": "Écriture Cours restreinte"})
@@ -180,10 +185,10 @@ class TestTimetableEndpointsGuard:
         })
         _make_user_as(db_session, user.id)
 
-        with pytest.raises(HTTPException) as exc_info:
-            reset(db=db_session)
-        assert exc_info.value.status_code == 403
-        assert "ensemble des cours" in exc_info.value.detail
+        with pytest.raises(AccessDeniedError) as exc_info:
+            reset(db_session)
+        assert exc_info.value.status == 403
+        assert "ensemble des cours" in exc_info.value.message
 
     @pytest.mark.requires_modules("timetable_solver")
 
@@ -246,18 +251,20 @@ class TestTimetableEndpointsGuard:
         signaler qu'un câblage cassé — pas un mode système légitime, et surtout pas une raison de
         laisser passer une remise à zéro de TOUS les cours.
         """
-        from backend.app.modules.timetable_base.timetable_routes import reset
+        from backend.app.modules.timetable_base.models.course import Course
+        reset = Course.reset_placements
 
         # Aucun _make_user_as() : le drapeau reste absent.
         with pytest.raises(RuntimeError, match="câblage de routage"):
-            reset(db=db_session)
+            reset(db_session)
 
     def test_write_endpoint_allowed_when_another_group_grants_write_without_domain(self, db_session):
         """
         Même règle de combinaison que partout ailleurs (access_domain_clause) : une seule ligne
         SANS domaine suffit à lever la restriction, y compris venue d'un autre groupe.
         """
-        from backend.app.modules.timetable_base.timetable_routes import reset
+        from backend.app.modules.timetable_base.models.course import Course
+        reset = Course.reset_placements
 
         user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
         restreint = ResGroup.create(db_session, {"name": "Écriture restreinte"})
