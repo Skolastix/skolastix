@@ -1408,3 +1408,29 @@ msgstr "An allocation cannot be negative."
 
 msgid "Les HSA font partie de la dotation globale : elles ne peuvent pas la dépasser."
 msgstr "HSA are part of the global allocation: they cannot exceed it."
+
+msgid ""
+"Dotation horaire globale notifiée à l'établissement (heures postes et HSA), "
+"en heures."
+msgstr "Global hourly allocation notified to the school (post hours and HSA), in hours."
+
+msgid "HSA de la DHG"
+msgstr "HSA of the DHG"
+
+msgid "TRMD et dotation"
+msgstr "TRMD and allocation"
+
+msgid "Choisissez un établissement dans la liste de gauche pour voir sa dotation."
+msgstr "Choose a school in the list on the left to see its allocation."
+
+msgid "Dotation"
+msgstr "Allocation"
+
+msgid "Écart"
+msgstr "Gap"
+
+msgid "Choisissez un établissement dans la liste du haut pour voir son TRMD."
+msgstr "Choose a school in the list above to see its TRMD."
+
+msgid "Établissements dont les HSA nécessaires dépassent la DHG"
+msgstr "Schools whose needed HSA exceed the DHG"

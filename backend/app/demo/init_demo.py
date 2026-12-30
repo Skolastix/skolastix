@@ -190,6 +190,13 @@ def seed_demo_data():
             db.execute(text(
                 "INSERT INTO trmd_budgets (school_id, discipline_id, allocated_hp, allocated_hsa, allocated_posts) VALUES (:s, :d, :hp, 2.0, :posts)"
             ), {"s": school_id, "d": discipline_id, "hp": round(float(hours)), "posts": round(float(hours) / 18, 1)})
+        # DHG de chaque établissement (écran « TRMD et dotation ») : la somme de sa ventilation par
+        # discipline (heures postes + HSA), dont HSA, et 10 h d'IMP.
+        db.execute(text(
+            "UPDATE schools SET dhg_total_minutes = COALESCE((SELECT ROUND(SUM(allocated_hp + allocated_hsa) * 60) FROM trmd_budgets b WHERE b.school_id = schools.id), 0), "
+            "dhg_hsa_minutes = COALESCE((SELECT ROUND(SUM(allocated_hsa) * 60) FROM trmd_budgets b WHERE b.school_id = schools.id), 0), "
+            "dhg_imp_minutes = 600"
+        ))
         db.commit()
 
         # Personnels non enseignants, quatre par établissement.

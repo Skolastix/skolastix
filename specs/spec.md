@@ -323,19 +323,23 @@ relèvent de la qualité (§ 4).
 
 #### 3. Dotation horaire globale
 
-Graphique en anneau, à partir de la synthèse TRMD (`TrmdLine`, sommée sur toutes les disciplines) et de
-la dotation saisie (`TRMDBudget`). Le centre affiche les **besoins totaux** (heures pondérées + ARE). Les
+Graphique en anneau, à partir de la synthèse de la dotation (`TrmdDotation`, une ligne par
+établissement, sommée sur tous les établissements ; 2026-12-30, lot 6 de `proposition_pre_rentree.md`,
+avant : la synthèse TRMD et la ventilation `TRMDBudget`). Le centre affiche les **besoins totaux** (heures pondérées + ARE). Les
 segments les répartissent :
 
-| Segment | Calcul (somme sur les disciplines) |
+| Segment | Calcul (somme sur les disciplines du TRMD de chaque établissement) |
 |---|---|
-| Heures postes employées | `min(total_needs, total_ressource_duration_minutes)` |
-| Heures supplémentaires nécessaires | `total_hsa_duration_minutes` |
+| Heures postes employées | `min(total_needs, total_ressource_duration_minutes)` (`covered_duration_minutes`) |
+| Heures supplémentaires nécessaires | `total_hsa_duration_minutes` (`need_hsa_minutes`) |
 
 et un troisième segment, à part (anneau extérieur ou segment grisé), pour les **heures postes non
-employées** (`total_gap_duration_minutes` : moyens au-delà des besoins). La légende donne les trois
-valeurs en heures. Sous l'anneau, une ligne compare les **HSA nécessaires** aux **HSA allouées**
-(`Σ allocated_hsa`) et passe en rouge en cas de dépassement. Un clic ouvre l'écran TRMD. Sans dotation
+employées** (`total_gap_duration_minutes` : moyens au-delà des besoins, `unused_hp_duration_minutes`).
+La légende donne les trois valeurs en heures. Sous l'anneau, une ligne compare les **HSA nécessaires**
+aux **HSA de la DHG** saisie (`dotation_hsa_minutes`, « allouées (DHG) ») et passe en rouge en cas de
+dépassement ; le point à traiter « Établissements dont les HSA nécessaires dépassent la DHG »
+(`hsa_over_dhg`) le signale par établissement, à côté de celui des disciplines (ventilation).
+Un clic ouvre l'écran « TRMD et dotation ». Sans dotation
 saisie, la ligne l'indique (« aucune dotation saisie »). Le bloc n'existe qu'avec
 `timetable_preparation`.
 
@@ -422,7 +426,7 @@ sous-groupes suivant les dépendances (1. Structure, 2. Services, 3. Contrôler,
 
 | Phase | Écrans et assistants, dans l'ordre | État (étape du tableau de bord) |
 |---|---|---|
-| 1. Besoins (novembre – mars) | MEF · Services par classe · Tous les services (alignements) · Heures par discipline / MEF · Répartitions par discipline / division · Groupes de spécialité · TRMD | MEF |
+| 1. Besoins (novembre – mars) | MEF · Services par classe · Tous les services (alignements) · Heures par discipline / MEF · Répartitions par discipline / division · Groupes de spécialité · TRMD et dotation | MEF |
 | 2. Élèves (juin) | Élèves à regrouper / séparer · ▶ Affecter les élèves aux classes · ▶ Répartir les élèves dans les groupes | Élèves |
 | 3. Équipes (juillet) | ▶ Affecter les professeurs · Heures par professeur / division · Professeurs par discipline / division | Services (services pourvus d'un enseignant) |
 | 4. Cours (juillet) | ▶ Générer les cours | Cours |
@@ -2082,6 +2086,8 @@ Modèle virtuel (`TransientModel`, non stocké — voir `architecture.md` §5.A)
 | **Écart** (`gap_*`) | Dotation − Besoins | idem | idem | idem |
 
 Lire calcule ; enregistrer la fiche écrit les trois valeurs saisies sur l'établissement (`School.update`, avec ses droits et contrôles), sur le patron de la page Réglages. Le calcul n'a lieu que là où on le demande (écran « TRMD et dotation », tableau de bord), jamais à chaque lecture d'un établissement. Champs de support du tableau de bord, jamais à l'écran : `covered_duration_minutes` (Σ besoins couverts par les postes), `unused_hp_duration_minutes` (Σ heures postes non employées), `hsa_over_dhg` (HSA nécessaires au-delà de la DHG). La ventilation par discipline (`TrmdBudget`) ne change pas (décision 6) ; sa comparaison à la DHG (« Ventilé », « Reste à ventiler ») viendra plus tard.
+
+**Écran « Pré-rentrée › 1. Besoins › TRMD et dotation »** (2026-12-30, montage S2 en panneaux imbriqués, décisions 11 à 13) : en haut à gauche, la liste des établissements (`trmd_dotations`) ; en haut à droite, la fiche de dotation de l'établissement choisi, en trois groupes (Dotation, Besoins, Écart) de quatre valeurs (Global, Heures postes, HSA, IMP), **en heures décimales** comme dans EDT — seules les trois valeurs de la DHG se saisissent ; en bas, le TRMD de cet établissement (`trmd_syntheses`, liste de détail filtrée sur `school_id`), **en consultation**. Avec un seul établissement, sa ligne est sélectionnée d'office (sélection d'office de l'unique ligne, `architecture.md` § 15.E). Enregistrer la fiche recharge la liste, la fiche et le TRMD.
 
 ### 2quater. Family (Famille / Catégorie)
 Regroupement transversal et hiérarchique de ressources permettant de mutualiser des contraintes ou de filtrer l'affichage (ex: familles de matières "Sciences", familles de cours "Spécialités Terminale", familles de professeurs "Sciences Humaines").

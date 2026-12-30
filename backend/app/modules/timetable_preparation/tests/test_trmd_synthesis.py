@@ -290,9 +290,11 @@ class TestTrmdDotation:
         school.update(db_session, {"dhg_total_minutes": 300, "dhg_hsa_minutes": 60, "dhg_imp_minutes": 30})
 
         dotation = TrmdDotation.read(db_session, {"id": school.id})[0]
-        assert (dotation.dotation_total, dotation.dotation_hp, dotation.dotation_hsa, dotation.dotation_imp) == (300, 240, 60, 30)
-        assert (dotation.need_total, dotation.need_hp, dotation.need_hsa, dotation.need_imp) == (180, 60, 120, 0)
-        assert (dotation.gap_total, dotation.gap_hp, dotation.gap_hsa, dotation.gap_imp) == (120, 180, -60, 30)
+        # La grille parle en heures décimales, comme EDT ; le tableau de bord lit les minutes.
+        assert (dotation.dotation_total, dotation.dotation_hp, dotation.dotation_hsa, dotation.dotation_imp) == (5, 4, 1, 0.5)
+        assert (dotation.need_total, dotation.need_hp, dotation.need_hsa, dotation.need_imp) == (3, 1, 2, 0)
+        assert (dotation.gap_total, dotation.gap_hp, dotation.gap_hsa, dotation.gap_imp) == (2, 3, -1, 0.5)
+        assert (dotation.need_hsa_minutes, dotation.dotation_hsa_minutes) == (120, 60)
         assert dotation.hsa_over_dhg is True
         assert dotation.covered_duration_minutes == 60 and dotation.display_name == "Collège Test"
 
@@ -302,7 +304,7 @@ class TestTrmdDotation:
         other = _second_school(db_session, discipline)
         dotations = {d.school_id: d for d in TrmdDotation.read(db_session)}
         assert set(dotations) == {school.id, other.id}
-        assert dotations[other.id].need_total == 120
+        assert dotations[other.id].need_total == 2
         assert [d.id for d in TrmdDotation.read(db_session, {"school_id": str(other.id)})] == [other.id]
 
     def test_update_writes_the_three_values_on_the_school(self, db_session):
@@ -310,12 +312,12 @@ class TestTrmdDotation:
         school, *_rest = _base_setup(db_session)
         dotation = TrmdDotation.read(db_session, {"id": school.id})[0]
 
-        updated = dotation.update(db_session, {"dotation_total": 600, "dotation_hsa": 120, "dotation_imp": 60, "need_total": 999})
+        updated = dotation.update(db_session, {"dotation_total": 10, "dotation_hsa": 2, "dotation_imp": 1.5, "need_total": 999})
 
         db_session.refresh(school)
-        assert (school.dhg_total_minutes, school.dhg_hsa_minutes, school.dhg_imp_minutes) == (600, 120, 60)
-        assert updated.dotation_hp == 480
+        assert (school.dhg_total_minutes, school.dhg_hsa_minutes, school.dhg_imp_minutes) == (600, 120, 90)
+        assert updated.dotation_hp == 8
         with pytest.raises(ValueError, match="ne peuvent pas la dépasser"):
-            updated.update(db_session, {"dotation_hsa": 700})
+            updated.update(db_session, {"dotation_hsa": 12})
         with pytest.raises(ValueError, match="négative"):
             updated.update(db_session, {"dotation_imp": -1})
