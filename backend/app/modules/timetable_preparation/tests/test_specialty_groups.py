@@ -122,3 +122,79 @@ class TestAddRequestedSpecialties:
     def test_action_is_offered_without_selection(self):
         action = next(a for a in SpecialtyGroupConfig.__actions__ if a["id"] == "add_requested_specialties")
         assert action["type"] == "bulk_api" and action["selection"] == "optional"
+
+
+from backend.app.modules.timetable_preparation.wizards.specialty_group_creation import (  # noqa: E402
+    WizardSpecialtyGroupCreation, create_specialty_groups,
+)
+
+
+def _services_of(db, line):
+    return db.query(Service).filter(Service.mef_service_id == line.id).all()
+
+
+class TestCreateGroups:
+    def test_creates_empty_groups_with_planned_sizes_and_one_service_each(self, ctx):
+        db = ctx["db"]
+        config = _config(ctx, ctx["math"], max_students_per_group=2)
+
+        result = create_specialty_groups(db, [config])
+
+        assert result["created_groups"] == 3 and result["created_services"] == 3
+        groups = db.query(Group).filter(Group.id.in_(config.group_ids)).order_by(Group.id).all()
+        assert [g.student_count for g in groups] == [2, 2, 1]
+        assert all(not g.class_parts for g in groups)
+        line = db.query(MefService).filter(MefService.subject_id == ctx["math"].id).one()
+        assert line.generates_class_services is False
+        services = _services_of(db, line)
+        assert sorted(s.group_id for s in services) == sorted(config.group_ids)
+        assert all(s.mef_division_id is None for s in services)
+        # Le besoin compte dans le TRMD par les services de groupe : 3 × 4h.
+        assert sum(s.total_weekly_duration_minutes for s in services) == 3 * 240
+
+    def test_existing_class_services_of_the_line_go_to_zero(self, ctx):
+        db = ctx["db"]
+        line = MefService.create(db, {"mef_id": ctx["mef"].id, "subject_id": ctx["math"].id, "weekly_duration_full_class_minutes": 240})
+        assert len([s for s in _services_of(db, line) if s.mef_division_id]) == 2
+        config = _config(ctx, ctx["math"], max_students_per_group=5)
+
+        create_specialty_groups(db, [config])
+
+        class_services = [s for s in _services_of(db, line) if s.mef_division_id]
+        group_services = [s for s in _services_of(db, line) if s.group_id]
+        assert len(class_services) == 2 and all(s.total_weekly_duration_minutes == 0 for s in class_services)
+        assert len(group_services) == 1 and group_services[0].total_weekly_duration_minutes == 240
+
+    def test_relaunch_replaces_groups_services_and_courses(self, ctx):
+        from backend.app.modules.timetable_base.models.course import Course
+        db = ctx["db"]
+        config = _config(ctx, ctx["math"], max_students_per_group=2)
+        create_specialty_groups(db, [config])
+        first_ids = config.group_ids
+        Course.create(db, {"subject_id": ctx["math"].id, "school_id": ctx["mef"].school_id, "duration_minutes": 60, "group_ids": [first_ids[0]]})
+
+        preview = WizardSpecialtyGroupCreation(id=1).rpc_preview(db, config_ids=[config.id])
+        row = preview["preview_rows"][0]
+        assert (row["groups_to_create"], row["replaced_groups"], row["courses_removed"]) == (3, 3, 1)
+
+        config.update(db, {"max_students_per_group": 5})
+        create_specialty_groups(db, [config])
+
+        # SQLite peut réutiliser un identifiant supprimé : on compte les groupes, pas leurs ids.
+        assert len(config.group_ids) == 1
+        assert db.query(Group).count() == 1
+        line = db.query(MefService).filter(MefService.subject_id == ctx["math"].id).one()
+        assert len(_services_of(db, line)) == 1
+        assert db.query(Course).count() == 0
+
+    def test_no_wish_creates_nothing_and_warns(self, ctx):
+        db = ctx["db"]
+        other = Subject.create(db, {"code": "SES", "code_nomenclature": "N_SES", "short_name": "SES", "name": "SES", "discipline_id": ctx["math"].discipline_id, "is_specialty": True})
+        config = _config(ctx, other, max_students_per_group=10)
+        preview = WizardSpecialtyGroupCreation(id=1).rpc_preview(db, config_ids=[config.id])
+        assert "aucun vœu" in preview["warnings_html"]
+        assert create_specialty_groups(db, [config])["created_groups"] == 0
+
+    def test_action_opens_the_wizard_on_the_selection(self):
+        action = next(a for a in SpecialtyGroupConfig.__actions__ if a["id"] == "create_specialty_groups")
+        assert action["type"] == "bulk_wizard" and action["resourceKey"] == "wizard_specialty_group_creations"

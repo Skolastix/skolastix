@@ -61,6 +61,15 @@ class SpecialtyGroupConfig(Base):
             "type": "bulk_api",
             "selection": "optional",
         },
+        {
+            # Premier temps des groupes de spécialité (spec.md § 4octies) : assistant ouvert sur la
+            # sélection (wizards/specialty_group_creation.py).
+            "id": "create_specialty_groups",
+            "label": N_("Créer les groupes"),
+            "type": "bulk_wizard",
+            "resourceKey": "wizard_specialty_group_creations",
+            "actionId": "create_specialty_groups",
+        },
     ]
 
     @exposed(info={"label": N_("Vœux"), "readOnly": True, "after": "ref_grade_id"})

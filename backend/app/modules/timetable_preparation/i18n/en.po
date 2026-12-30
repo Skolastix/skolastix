@@ -1215,3 +1215,68 @@ msgstr "Class parts"
 
 msgid "Groupe"
 msgstr "Group"
+
+msgid "Créer les groupes"
+msgstr "Create groups"
+
+msgid "<p>Crée, pour chaque spécialité sélectionnée, les groupes nécessaires, <b>vides</b>, avec leur effectif prévu et un service chacun : le besoin compte dans le TRMD dès maintenant. Les élèves y entreront plus tard, avec « Ranger les élèves dans les groupes » (2. Élèves).</p><p>Une spécialité qui a déjà des groupes les voit <b>remplacés</b> : l'aperçu dit ce qui disparaît.</p>"
+msgstr "<p>Creates, for each selected specialty, the groups needed, <b>empty</b>, with their planned size and one service each: the need counts in the TRMD right away. Students will join them later, with “Put students into groups” (2. Students).</p><p>A specialty that already has groups sees them <b>replaced</b>: the preview tells what disappears.</p>"
+
+msgid "« {subject} » ({grade}) : aucun vœu, aucun groupe ne sera créé."
+msgstr "“{subject}” ({grade}): no wish, no group will be created."
+
+msgid "« {subject} » : {count} vœu dépasse la capacité des groupes (nombre de groupes plafonné)."
+msgid_plural "« {subject} » : {count} vœux dépassent la capacité des groupes (nombre de groupes plafonné)."
+msgstr[0] "“{subject}”: {count} wish exceeds the capacity of the groups (number of groups capped)."
+msgstr[1] "“{subject}”: {count} wishes exceed the capacity of the groups (number of groups capped)."
+
+msgid "« {subject} » : {count} cours déjà placé disparaîtra ({names}{more})."
+msgid_plural "« {subject} » : {count} cours déjà placés disparaîtront ({names}{more})."
+msgstr[0] "“{subject}”: {count} course already placed will disappear ({names}{more})."
+msgstr[1] "“{subject}”: {count} courses already placed will disappear ({names}{more})."
+
+msgid "Aucun MEF au niveau {grade} : impossible de rattacher les groupes de « {subject} »."
+msgstr "No MEF at grade {grade}: the groups of “{subject}” cannot be attached."
+
+msgid "{subject} — groupe {number} ({grade})"
+msgstr "{subject} — group {number} ({grade})"
+
+msgid "Groupes à créer"
+msgstr "Groups to create"
+
+msgid "Aperçu"
+msgstr "Preview"
+
+msgid "Effectifs prévus"
+msgstr "Planned sizes"
+
+msgid "Groupes remplacés"
+msgstr "Replaced groups"
+
+msgid "Élèves retirés"
+msgstr "Students removed"
+
+msgid "Cours retirés"
+msgstr "Courses removed"
+
+msgid "dont placés"
+msgstr "of which placed"
+
+msgid "Sélectionnez au moins une spécialité dans la liste."
+msgstr "Select at least one specialty in the list."
+
+msgid "{count} groupe créé, avec son service."
+msgid_plural "{count} groupes créés, chacun avec son service."
+msgstr[0] "{count} group created, with its service."
+msgstr[1] "{count} groups created, each with its service."
+
+msgid "{count} groupe précédent remplacé."
+msgid_plural "{count} groupes précédents remplacés."
+msgstr[0] "{count} previous group replaced."
+msgstr[1] "{count} previous groups replaced."
+
+msgid "Les élèves y entreront avec « Ranger les élèves dans les groupes » (2. Élèves)."
+msgstr "Students will join them with “Put students into groups” (2. Students)."
+
+msgid "Présentation"
+msgstr "Overview"
