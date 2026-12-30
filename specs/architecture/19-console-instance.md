@@ -147,6 +147,13 @@ sauvegarder → restaurer → supprimer une base jetable) vérifié via curl ET 
 suppression désactivée tant que la ressaisie ne correspond pas exactement au nom de la base,
 déconnexion, redirection `/admin` → `/login` sans session.
 
+**Déconnexion de la console** (2026-12-30, audit d'architecture SEC-5 point 5) : la session du mot
+de passe maître, et le droit de super-administrateur d'une paire `super_admins`, ne vivent dans
+aucune base ; se déconnecter avance une date d'instance (`run/console_session_epoch`), et toutes les
+sessions de console ouvertes avant perdent leurs droits de console. Une session révoquée dans une
+base n'y a plus de droit de console non plus (`is_db_admin`, `identity_exists_in`). Voir § 17.D,
+« Révocation ».
+
 ### E. Deux garanties de la console : identité liée à sa base, nom validé avant toute connexion
 
 Les deux failles critiques de l'audit d'architecture du 2026-12-29 (`audit_architecture.md`, SEC-1

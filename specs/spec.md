@@ -581,7 +581,25 @@ qu'aucune version n'est publiée).
 l'appareil ; **Langue**, en sous-menu (chaque langue écrite dans sa propre langue, puis dans celle de
 l'interface : « Deutsch — Allemand »), qui s'ouvre à côté du menu sur ordinateur et à sa place sur
 téléphone ; Notifications, Installer l'application, Changer mon mot de passe (mêmes conditions
-qu'avant) ; **Console d'administration** (administrateurs seulement) ; Se déconnecter.
+qu'avant) ; **Console d'administration** (administrateurs seulement) ; Se déconnecter ; **Me
+déconnecter de tous mes appareils** (juste en dessous, absent de l'instance de démonstration).
+
+**Sessions** (décidé le 2026-12-30, audit d'architecture SEC-5) :
+
+- **Se déconnecter** ferme la session de ce navigateur pour de bon : le même cookie, recopié sur un
+  autre poste (poste partagé, logiciel espion), est refusé ensuite. Les autres appareils du compte
+  restent connectés.
+- **Me déconnecter de tous mes appareils** ferme, après confirmation, toutes les sessions du compte,
+  celle-ci comprise : tout le monde se reconnecte. Pour un compte ENT ou OpenID, dans toutes les
+  bases où il a un compte. C'est aussi l'effet d'un changement de mot de passe, à ceci près que le
+  changement de mot de passe garde ouvert le navigateur qui l'a fait. Refusé sur l'instance de
+  démonstration (compte partagé : il déconnecterait tous les visiteurs).
+- **Durée de vie** : une session expire après 12 heures sans activité, et dans tous les cas 12 heures
+  après la connexion, même en restant actif (réglages `auth.session_idle_timeout_minutes` et
+  `auth.session_absolute_timeout_minutes` d'`instance.yaml`).
+- **Console d'instance** : se déconnecter d'une session ouverte avec le mot de passe maître (ou d'une
+  session de super-administrateur) ferme toutes les sessions de console ouvertes avant ; les autres
+  super-administrateurs se reconnectent pour y revenir.
 
 ### Tablette et téléphone
 

@@ -79,6 +79,21 @@
     }
    }
   },
+  "/api/auth/logout-everywhere": {
+   "post": {
+    "operationId": "logout_everywhere_api_auth_logout_everywhere_post",
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/auth/oidc/callback/{provider_key}": {
    "get": {
     "operationId": "oidc_callback_api_auth_oidc_callback__provider_key__get",

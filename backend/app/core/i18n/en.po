@@ -93,38 +93,42 @@ msgstr "“{operation}” permission denied on {tablename}."
 msgid "Cette action porte sur tous les enregistrements de {tablename}, or votre droit « {operation} » y est restreint à une partie d'entre eux."
 msgstr "This action concerns all the records of {tablename}, but your “{operation}” permission is restricted to some of them."
 
-#: backend/app/core/api/auth_endpoints.py:102
+#: backend/app/core/api/auth_endpoints.py:106
 msgid "Identifiant ou mot de passe incorrect."
 msgstr "Incorrect username or password."
 
-#: backend/app/core/api/auth_endpoints.py:110 backend/app/core/database.py:17
+#: backend/app/core/api/auth_endpoints.py:114 backend/app/core/database.py:17
 msgid "Ce compte est désactivé."
 msgstr "This account is disabled."
 
-#: backend/app/core/api/auth_endpoints.py:139
+#: backend/app/core/api/auth_endpoints.py:143
 msgid "Les mots de passe ne peuvent pas être changés sur une instance de démonstration."
 msgstr "Passwords cannot be changed on a demo instance."
 
-#: backend/app/core/api/auth_endpoints.py:219
+#: backend/app/core/api/auth_endpoints.py:223
 msgid "Lien invalide ou expiré."
 msgstr "Invalid or expired link."
 
-#: backend/app/core/api/auth_endpoints.py:265
+#: backend/app/core/api/auth_endpoints.py:269
 msgid "Aucun compte local associé à cet utilisateur."
 msgstr "No local account is linked to this user."
 
-#: backend/app/core/api/auth_endpoints.py:267
+#: backend/app/core/api/auth_endpoints.py:271
 msgid "Mot de passe actuel incorrect."
 msgstr "Current password is incorrect."
 
-#: backend/app/core/api/auth_endpoints.py:318
-#: backend/app/core/api/auth_endpoints.py:348
+#: backend/app/core/api/auth_endpoints.py:322
+#: backend/app/core/api/auth_endpoints.py:352
 msgid "Fournisseur d'identité inconnu."
 msgstr "Unknown identity provider."
 
-#: backend/app/core/api/auth_endpoints.py:366
+#: backend/app/core/api/auth_endpoints.py:370
 msgid "Le fournisseur d'identité n'a pas renvoyé d'identifiant exploitable."
 msgstr "The identity provider did not return a usable identifier."
+
+#: backend/app/core/api/auth_endpoints.py:433
+msgid "Le compte de démonstration est partagé : il ne peut pas être déconnecté de tous les appareils."
+msgstr "The demo account is shared: it cannot be logged out of all devices."
 
 #: backend/app/core/api/avatar_endpoints.py:54
 msgid "Aucune image."
@@ -254,7 +258,7 @@ msgstr "The \"local\" provider is not active on this instance."
 #: backend/app/core/api/instance_endpoints.py:303
 #: backend/app/core/api/instance_endpoints.py:319
 #: backend/app/core/db_registry.py:25 backend/app/core/db_registry.py:60
-#: backend/app/core/instance_admin.py:165
+#: backend/app/core/instance_admin.py:171
 msgid "Base introuvable."
 msgstr "Database not found."
 
@@ -398,11 +402,15 @@ msgstr "printing: timeout_seconds and max_tasks_per_worker must be at least 1."
 msgid "printing.max_queue : entier positif ou nul."
 msgstr "printing.max_queue: zero or a positive integer."
 
-#: backend/app/core/config.py:294
+#: backend/app/core/config.py:258
+msgid "auth : session_idle_timeout_minutes et session_absolute_timeout_minutes doivent valoir au moins 1."
+msgstr "auth: session_idle_timeout_minutes and session_absolute_timeout_minutes must be at least 1."
+
+#: backend/app/core/config.py:308
 msgid "super_admins: provider_key 'local' est refusé (usurpable par n'importe quel admin de base, voir SuperAdminPair) — utiliser un fournisseur OIDC fédéré, ou le mot de passe maître (master_db_local_auth) si aucun OIDC n'est encore actif."
 msgstr "super_admins: provider_key 'local' is refused (can be impersonated by any database admin, see SuperAdminPair) — use a federated OIDC provider, or the master password (master_db_local_auth) if no OIDC provider is active yet."
 
-#: backend/app/core/config.py:386
+#: backend/app/core/config.py:400
 msgid "Compte local"
 msgstr "Local account"
 
@@ -514,7 +522,7 @@ msgstr "Unreadable Excel workbook: {error}"
 #: backend/app/core/data_exchange/importer.py:123
 #: backend/app/core/data_exchange/importer.py:127
 #: backend/app/core/data_exchange/importer.py:137
-#: backend/app/core/models/base.py:1533 backend/app/core/models/user.py:186
+#: backend/app/core/models/base.py:1534 backend/app/core/models/user.py:186
 msgid "Identifiant externe"
 msgstr "External identifier"
 
@@ -1119,11 +1127,11 @@ msgstr "Thumbnail"
 msgid "Version de la vignette"
 msgstr "Thumbnail version"
 
-#: backend/app/core/instance_admin.py:29
+#: backend/app/core/instance_admin.py:37
 msgid "Réservé aux super-administrateurs."
 msgstr "Restricted to super-administrators."
 
-#: backend/app/core/instance_admin.py:168
+#: backend/app/core/instance_admin.py:174
 #, python-brace-format
 msgid "Vous n'êtes pas administrateur de la base « {slug} »."
 msgstr "You are not an administrator of the database “{slug}”."
@@ -1227,67 +1235,67 @@ msgstr "Records of \"{tablename}\" cannot be duplicated."
 msgid "Droit « {operation} » refusé sur cet enregistrement de {tablename}."
 msgstr "“{operation}” permission denied on this {tablename} record."
 
-#: backend/app/core/models/base.py:889 backend/app/core/models/base.py:892
+#: backend/app/core/models/base.py:896 backend/app/core/models/base.py:899
 #, python-brace-format
 msgid "Ordre de tri invalide : « {order} »."
 msgstr "Invalid sort order: “{order}”."
 
-#: backend/app/core/models/base.py:894
+#: backend/app/core/models/base.py:901
 #, python-brace-format
 msgid "Tri impossible sur « {key} » : ce n'est pas une colonne de {tablename}."
 msgstr "Cannot sort on “{key}”: it is not a column of {tablename}."
 
-#: backend/app/core/models/base.py:994
+#: backend/app/core/models/base.py:1001
 #, python-brace-format
 msgid "Certains enregistrements demandés de {tablename} sont inaccessibles ou n'existent plus."
 msgstr "Some of the requested {tablename} records are inaccessible or no longer exist."
 
-#: backend/app/core/models/base.py:1307
+#: backend/app/core/models/base.py:1321
 #, python-brace-format
 msgid "Impossible de supprimer : au moins un enregistrement dans « {name} » y fait encore référence."
 msgstr "Cannot delete: at least one record in “{name}” still references it."
 
-#: backend/app/core/models/base.py:1441
+#: backend/app/core/models/base.py:1442
 msgid "(copie)"
 msgstr "(copy)"
 
-#: backend/app/core/models/base.py:1443
+#: backend/app/core/models/base.py:1444
 #, python-brace-format
 msgid "(copie {number})"
 msgstr "(copy {number})"
 
-#: backend/app/core/models/base.py:1448
+#: backend/app/core/models/base.py:1449
 #, python-brace-format
 msgid "Impossible de trouver une valeur libre pour la copie de « {value} »."
 msgstr "No free value found for the copy of \"{value}\"."
 
-#: backend/app/core/models/base.py:1497
+#: backend/app/core/models/base.py:1498
 msgid "Créé par"
 msgstr "Created by"
 
-#: backend/app/core/models/base.py:1504
+#: backend/app/core/models/base.py:1505
 msgid "Dernière modification par"
 msgstr "Last modified by"
 
-#: backend/app/core/models/base.py:1509
+#: backend/app/core/models/base.py:1510
 msgid "Créé le"
 msgstr "Created on"
 
-#: backend/app/core/models/base.py:1514
+#: backend/app/core/models/base.py:1515
 msgid "Dernière modification le"
 msgstr "Last modified on"
 
-#: backend/app/core/models/base.py:2022
+#: backend/app/core/models/base.py:2023
 #, python-brace-format
 msgid "La création n'est pas supportée pour la ressource transitoire {value}."
 msgstr "Creation is not supported for the transient resource {value}."
 
-#: backend/app/core/models/base.py:2025
+#: backend/app/core/models/base.py:2026
 #, python-brace-format
 msgid "La mise à jour n'est pas supportée pour la ressource transitoire {value}."
 msgstr "Update is not supported for the transient resource {value}."
 
-#: backend/app/core/models/base.py:2028
+#: backend/app/core/models/base.py:2029
 #, python-brace-format
 msgid "La suppression n'est pas supportée pour la ressource transitoire {value}."
 msgstr "Deletion is not supported for the transient resource {value}."

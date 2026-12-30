@@ -1,7 +1,9 @@
 """
 Routes d'authentification au niveau instance — voir architecture.md, "Architecture de routage
 HTTP". Toutes publiques (aucune session requise) sauf /logout, qui accepte l'absence de session
-sans erreur (déconnecter un utilisateur déjà déconnecté doit rester un no-op réussi, pas une 401).
+sans erreur (déconnecter un utilisateur déjà déconnecté doit rester un no-op réussi, pas une 401),
+et les routes d'un utilisateur connecté (changement de mot de passe, déconnexion de tous ses
+appareils).
 """
 import logging
 from typing import Optional
@@ -17,8 +19,10 @@ from backend.app.core.client_ip import client_ip
 from backend.app.core.log_privacy import identifier_fingerprint
 from backend.app.core import rate_limit
 from backend.app.core.instance_session import (
-    set_session_cookie, clear_session_cookie, cookies_secure, require_instance_session,
+    InstanceSession, set_session_cookie, clear_session_cookie, cookies_secure, read_session,
+    require_instance_session,
 )
+from backend.app.core.session_revocation import revoke_all_sessions_of, revoke_session
 from backend.app.core.oidc import oauth, claim_is_true, claim_mapping_for, provider_trusts_email
 from backend.app.core.route_guard import system_scoped
 from backend.app.core.mailer import send_password_reset_email
@@ -396,6 +400,41 @@ def login_master(payload: MasterLoginPayload, request: Request, response: Respon
 
 @router.post("/logout")
 @system_scoped("Déconnecter quelqu'un de déjà déconnecté doit rester un no-op réussi, pas une 401 (voir docstring du module).")
-def logout(response: Response):
+def logout(request: Request, response: Response):
+    """
+    Efface le cookie de CE navigateur, et inscrit la session dans la liste des sessions révoquées
+    (core/session_revocation.py, audit d'architecture SEC-5 point 5) : le même cookie, recopié
+    ailleurs, ne sert plus. Sans session valide (déjà déconnecté, cookie expiré ou révoqué), seul le
+    cookie est effacé.
+    """
+    session = read_session(request)
+    if session is not None:
+        revoke_session(session)
+    clear_session_cookie(response)
+    return {"status": "success"}
+
+
+@router.post("/logout-everywhere")
+def logout_everywhere(
+    response: Response,
+    user=Depends(current_db_user),
+    session: InstanceSession = Depends(require_instance_session),
+    db: Session = Depends(get_db),
+):
+    """
+    « Me déconnecter de tous mes appareils » (menu du compte) : avance `User.session_epoch`, le
+    mécanisme du changement de mot de passe, dans chaque base où cette identité a un compte. Toutes
+    ses sessions ouvertes avant maintenant sont refusées, CELLE-CI comprise : contrairement au
+    changement de mot de passe, le cookie n'est pas réémis, l'utilisateur se reconnecte. Refusé sur
+    l'instance de démonstration, dont le compte est partagé par tous les visiteurs.
+    """
+    if settings.demo_instance:
+        raise HTTPException(status_code=403, detail=_(
+            "Le compte de démonstration est partagé : il ne peut pas être déconnecté de tous les appareils."))
+    # Chaque base est écrite dans sa propre session (core/session_revocation.py), celle-ci comprise :
+    # la transaction de la requête (qui a pu écrire `last_login_at`) est close d'abord, sans quoi
+    # SQLite refuserait la seconde écriture.
+    db.commit()
+    revoke_all_sessions_of(session)
     clear_session_cookie(response)
     return {"status": "success"}

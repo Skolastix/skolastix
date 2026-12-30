@@ -85,6 +85,27 @@ journaux dans `/var/log/skolastix/backend.log` (attendus par les jails fail2ban)
 aussi l'IHM compilée ; le reverse proxy ne fait que le HTTPS, la compression et le relais (§23.C,
 `deploy/reverse-proxy/Caddyfile.example`).
 
+**Unités durcies** (audit d'architecture, SEC-5 point 6, 2026-12-30). Les deux services du paquet
+(`deploy/deb/*.service`) et les deux exemples (`deploy/systemd/*.service.example`) portent le même
+bloc, commenté ligne à ligne dans les exemples : `ProtectSystem=strict` (tout le système en lecture
+seule, code compris), `ReadWritePaths=` limité aux données, à `run/` et aux journaux de la JVM
+(paquet : `/var/lib/skolastix`, qui contient bases, `run/` et `HOME` ; exemples : `data/`, `run/`
+et `logs/` du dépôt, à créer avant le premier démarrage, avec `database.directory` réglé sur
+`data/`), journaux par `LogsDirectory` ; `PrivateTmp`, `PrivateDevices`, `ProtectHome` (`true` pour
+le paquet, `read-only` pour un dépôt qui peut vivre sous `/home`), `ProtectKernel*`,
+`ProtectControlGroups`, `ProtectClock`, `ProtectHostname`, `ProtectProc=invisible`,
+`RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6`, `RestrictNamespaces`, `RestrictRealtime`,
+`RestrictSUIDSGID`, `LockPersonality`, `CapabilityBoundingSet=` vide, `SystemCallFilter=@system-service`
+avec `SystemCallErrorNumber=EPERM` (un appel refusé échoue au lieu de tuer le service), `UMask=0027`,
+`MemoryMax=75%`. Les exemples ajoutent `CacheDirectory=skolastix` (cache des polices hors de `HOME`).
+**Écartés volontairement** : `MemoryDenyWriteExecute` (la JVM de Timefold compile à la volée),
+`ProcSubset=pid` (la JVM et l'impression lisent `/proc/meminfo`), `RemoveIPC` (le site et le service
+de calcul partagent le même compte), `PrivateNetwork`. Note de `systemd-analyze security` (0 sûr,
+10 exposé, systemd 259) : 8,4 → 1,5 pour le paquet, 8,7 → 1,6 pour les exemples. Vérifié sous ce
+bloc (unités transitoires `systemd-run --user`) : démarrage du site, connexion, impression PDF (pool
+de processus), tests Timefold avec une vraie JVM. Test de contrat : `backend/tests/test_systemd_units.py`
+(bloc identique dans les quatre fichiers, options interdites, note si `systemd-analyze` est présent).
+
 ### D. Arrêt pendant une résolution
 
 À l'arrêt de l'exécuteur des calculs (§9.J : le site en `server_executor: in_web`, par son

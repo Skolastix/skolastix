@@ -225,6 +225,12 @@ export async function saveLanguage(language: string | null): Promise<void> {
   });
 }
 
+/** « Me déconnecter de tous mes appareils » (menu du compte) : toutes les sessions du compte, celle-ci
+ * comprise, sont refusées ensuite (architecture.md § 17.D). */
+export async function logoutEverywhere(): Promise<void> {
+  await apiFetch('/api/auth/logout-everywhere', { method: 'POST' });
+}
+
 export async function fetchWhoAmI(): Promise<{ id: number; display_name: string; email: string | null; is_admin: boolean; must_change_password: boolean; max_upload_mb: number; capabilities?: { export: boolean; import: boolean }; ui_schema_version?: string }> {
   const response = await apiFetch('/api/ui/whoami');
   const data = await response.json();

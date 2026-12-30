@@ -130,6 +130,10 @@ donc annulé d'un coup les trois barrières de §24.A. Refusé par un validateur
   celui qui fait le changement est réémise dans la foulée : les autres navigateurs tombent, le sien
   continue — sans quoi le parcours `must_change_password` deviendrait une impasse. Durée
   d'inactivité par défaut ramenée de 30 jours à 12 heures.
+  **Depuis le 2026-12-30** (audit d'architecture, SEC-5 point 5), les sessions sont révocables une
+  à une : identifiant de session dans le cookie, liste des sessions révoquées dans chaque base
+  (« Se déconnecter »), bouton « Me déconnecter de tous mes appareils » qui avance `session_epoch`,
+  durée de vie absolue (12 heures par défaut) — voir § 17.D, « Révocation ».
 
   ⚠️ **Seule nouveauté de schéma de ce lot, et donc seule action de déploiement.** Une base CRÉÉE
   après ce lot porte la colonne d'office (`init_db.py::init_prod_data` appelle

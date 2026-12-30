@@ -2546,3 +2546,99 @@ Suites complètes après l'entrée 27, sur le commit `7a721791` :
 `plan_montee_en_charge_multi_base.md`), rangé en vague 3 par l'audit, ne sera pas réalisé dans ce
 chantier ; l'utilisateur l'a refusé. La vague 3 se limite à SEC-5 et BACK-8, sous réserve de sa
 décision sur ces deux points.
+
+### 28. SEC-5 points 5 et 6 — sessions révocables, durée de vie absolue, « Me déconnecter de tous mes appareils », unités systemd durcies — vague 3 — fait
+
+- **Identifiant de session.** Le cookie signé porte `sid` (`InstanceSession.session_id`, 128 bits tirés
+  à chaque vraie connexion, reportés tels quels par les réémissions de la fenêtre glissante, nouveaux
+  après un changement de mot de passe). Un cookie sans `sid` est refusé (401) : **tout le monde se
+  reconnecte une fois** au déploiement, comme pour `db_slug`. `instance_session.py` : décodage commun
+  `_decode_session`, `read_session` (sans lever, pour la déconnexion).
+- **Stockage choisi : une table dans chaque base**, `revoked_sessions` (`session_id`, `logged_in_at`,
+  `revoked_at` ; table Core hors ORM comme `exclusive_mode_state`, jamais exposée par l'API générique,
+  créée dans les bases existantes par `detect_core_changes`, sans migration à écrire). Pourquoi : la base
+  est déjà partagée par toutes les copies du serveur (workers, et machines avec PostgreSQL), aucun
+  fichier ni service de plus, et `current_db_user` y lit déjà l'identité : la vérification est une
+  colonne `EXISTS` de **la même requête** (`session_revocation.py::lookup_identity`). **Aucune requête
+  de plus** : `test_query_budgets.py` mesure toujours 12 requêtes pour une lecture simple et 8 pour un
+  avatar (les deux tests forgeaient un cookie daté du 2026-01-01 et sans `sid` : date passée à
+  « maintenant », `sid` ajouté). Seul chemin à une requête de plus : identité encore inconnue de la base
+  (pré-appariement, création automatique), rare. `POST /api/auth/logout` inscrit la session dans sa base
+  (identité locale) ou dans chaque base où l'identité fédérée a un compte (`databases_for_identity`),
+  puis purge les entrées dont la session aurait expiré (`logged_in_at` + durée absolue, réglage courant) ;
+  une base en panne est journalisée et sautée, la déconnexion du navigateur réussit. `INSERT … ON
+  CONFLICT DO NOTHING` (double déconnexion).
+- **Console d'instance : une date dans `run/console_session_epoch`.** Le mot de passe maître et les
+  paires `super_admins` ne vivent dans aucune base. Le plus simple : une date d'instance, comme
+  `session_epoch`, écrite atomiquement (`os.replace`) dans `run/`, déjà partagé par les copies du serveur
+  (`run/secret_key`). Se déconnecter d'une session de console l'avance : la session du mot de passe
+  maître ouverte avant est refusée (`_decode_session`, lecture du fichier seulement pour elle), une paire
+  `super_admins` n'est plus super-administrateur (`is_super_admin`) mais garde ses bases. Revers assumé :
+  une déconnexion de console ferme toutes les sessions de console (secret partagé, sans compte).
+  La console vérifie aussi la révocation dans les bases qu'elle ouvre (`is_db_admin`,
+  `identity_exists_in`, via `lookup_identity(..., table_may_be_missing=True)` : une base dont la mise à
+  niveau a échoué reste restaurable) — **ces deux fonctions ignoraient aussi `session_epoch`** : un
+  cookie volé gardait les droits de console (sauvegarde, restauration, suppression) d'un administrateur
+  de base après un changement de mot de passe ; corrigé au passage.
+- **Durée de vie absolue** : `auth.session_absolute_timeout_minutes` (12 h par défaut, validé ≥ 1 avec
+  l'inactivité), comptée depuis `logged_in_at`, refusée au-delà même en restant actif ; le cookie est posé
+  avec `Max-Age` = min(inactivité, temps restant).
+- **« Me déconnecter de tous mes appareils »** : `POST /api/auth/logout-everywhere` (utilisateur
+  connecté, `current_db_user`) avance `User.session_epoch` dans chaque base de l'identité (et la date de
+  console si super-administrateur), efface le cookie, ne le réémet pas (toutes les sessions, celle-ci
+  comprise). Refusé sur l'instance de démonstration (403, compte partagé). La transaction de la requête
+  est validée avant (SQLite refuserait la seconde écriture). Front : `AccountMenu.vue`, entrée sous « Se
+  déconnecter » (icône Lucide `monitor-smartphone` ajoutée), absente sur l'instance de démonstration,
+  `ConfirmModal` avant l'action, `services/api.ts::logoutEverywhere`, erreur par
+  `notifications.showError` ; textes traduits (en).
+- **Unités systemd** (`deploy/deb/*.service`, `deploy/systemd/*.service.example`) : même bloc dans les
+  quatre, commenté dans les exemples — `ProtectSystem=strict`, `ReadWritePaths=` (paquet :
+  `/var/lib/skolastix`, qui contient bases, `run/` et `HOME` ; exemples : `data/`, `run/`, `logs/` du
+  dépôt, à créer, avec `database.directory` sur `data/`), `PrivateTmp`, `PrivateDevices`, `ProtectHome`
+  (`true` pour le paquet, `read-only` pour un dépôt sous `/home`), `ProtectKernelTunables/Modules/Logs`,
+  `ProtectControlGroups`, `ProtectClock`, `ProtectHostname`, `ProtectProc=invisible`,
+  `RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6`, `RestrictNamespaces`, `RestrictRealtime`,
+  `RestrictSUIDSGID`, `LockPersonality`, `CapabilityBoundingSet=` vide, `SystemCallFilter=@system-service`
+  avec `SystemCallErrorNumber=EPERM`, `UMask=0027`, `MemoryMax=75%` ; exemples : `CacheDirectory` et
+  `XDG_CACHE_HOME` (cache des polices). Écartés : `MemoryDenyWriteExecute` (JIT de la JVM),
+  `ProcSubset=pid` (`/proc/meminfo`), `RemoveIPC` (site et calcul sous le même compte), `PrivateNetwork`.
+  **`systemd-analyze security --offline=true` (systemd 259) : paquet 8,4 → 1,5 ; exemples 8,7 → 1,6.**
+  `systemd-analyze verify` ne sert à rien ici (il exige que `ExecStart` existe sur la machine).
+  **Vérifié en vrai** (pas de `sudo` sur la VM : unités transitoires `systemd-run --user` avec le même
+  bloc) : site sur une copie de la base de démo (port 8765, arrêté ensuite), connexion, déconnexion,
+  impression PDF (pool de 3 processus) ; tests Timefold avec une vraie JVM
+  (`test_period_masks.py -k timefold`, 11 réussis) ; aucun nouveau `hs_err`. Le service de calcul à part
+  (`executor`) n'a pas été lancé seul, mais il tournait dans le site (`in_web`, 4 places).
+- **Navigateur** (même serveur durci, copie de la base, compte de démonstration du seed) : « Se
+  déconnecter » puis rejeu de l'ancien cookie → 401 (et la ligne ajoutée dans `revoked_sessions`) ;
+  deux sessions, « Me déconnecter de tous mes appareils » → confirmation affichée, retour à la connexion,
+  l'autre session → 401, nouvelle connexion → 200. Vu : une requête encore en vol au moment de « Se
+  déconnecter » reçoit 401 et renvoie vers `/login?next=…` au lieu de `/login` (même écran).
+- **Tests** : nouveau `tests/test_session_revocation.py` (17, sur deux vraies bases SQLite : cookie
+  rejoué refusé, autres sessions intactes, console, identité fédérée dans ses deux bases, purge, base
+  sans table, tous les appareils, démonstration, cookie sans `sid`, durée absolue, `Max-Age`, `sid`
+  reporté, mot de passe maître, super-administrateur nommé ; contre-épreuve : sans la vérification, 5
+  échouent) ; nouveau `tests/test_systemd_units.py` (12 : bloc identique, options interdites, chemins
+  inscriptibles, note de `systemd-analyze` si présent) ; `test_auth_endpoints.py` (la révocation écrit
+  dans la base de test, jamais dans celle du dépôt) ; `topbarMenus.test.ts` (3). Pytest ciblé
+  (révocation, systemd, authentification, console, restauration, connexion locale, OIDC, garde des
+  routes, CSRF, codes d'erreur, réinitialisation, schéma, budgets de requêtes, clé secrète, démarrage,
+  contrat de l'API, documentation, textes non traduits, i18n, fail2ban, routes `async`, démonstration,
+  mise à niveau des modules, bail du calcul) : **398 réussis**. Vitest complet : **1 003 réussis,
+  167 fichiers** ; typecheck sans erreur. Cliquet : ruff 1 106 (référence resserrée, 1 108 avant), mypy
+  203, ESLint 1 047, knip 0.
+- **Documentation** : `architecture.md` § 17.D (révocation, deux échéances ; « défaut 30 jours » périmé
+  corrigé), § 17.F (routes), § 19.D (déconnexion de la console), § 24.C, § 27.C (unités durcies) ;
+  référence générée et contrat de l'API régénérés ; `spec.md` (menu du compte, règles des sessions) ;
+  `chef_etablissement_doc.md` § 3 ; `superadmin_doc.md` §§ 2.7 (dossiers à créer, `database.directory`),
+  2.9 (surcharges `MemoryMax`, `ReadWritePaths`), 3 (réglages ; « 30 jours » périmé corrigé) ;
+  `instance.example.yaml` ; `audit_architecture.md` SEC-5 points 5 et 6 (« Fait le 2026-12-30 »).
+- **Écarts et restes** :
+  - une base restaurée depuis une sauvegarde antérieure perd les révocations inscrites depuis, et une
+    base hors service à la déconnexion n'en reçoit pas : la durée de vie absolue borne ces deux cas ;
+  - `POST /api/solve/lease/stale` (marquer un bail de calcul sans nouvelles) ne lit que le cookie, pas
+    la liste des révoquées : sans effet sur les données, laissé tel quel ;
+  - installations existantes par le dépôt : le nouvel exemple d'unité exige `data/` (bases déplacées
+    hors de la racine du dépôt), `run/` et `logs/` ; une unité recopiée sans ces étapes ne démarre pas
+    ou ne peut plus écrire ses bases (documenté § 2.7) ;
+  - `MemoryMax=75%` est un plafond générique, à ajuster par machine (surtout avec PostgreSQL local).

@@ -50,6 +50,7 @@ Ne pas modifier à la main : `backend/.venv/bin/python tools/docs/architecture_r
 - `POST /api/auth/login/local`
 - `POST /api/auth/login/master`
 - `POST /api/auth/logout`
+- `POST /api/auth/logout-everywhere`
 - `GET /api/auth/oidc/callback/{provider_key}`
 - `GET /api/auth/oidc/login/{provider_key}`
 - `POST /api/auth/password-reset/confirm`

@@ -238,12 +238,25 @@ class AuthConfig(BaseModel):
     # Durée maximale d'INACTIVITÉ avant qu'une session instance (core/instance_session.py) expire —
     # pas une durée fixe depuis la connexion : chaque requête authentifiée valide fait glisser la
     # fenêtre (voir instance_session.py::require_instance_session).
-    # Ramené de 30 jours à 12 heures : une session sans état serveur ne peut pas être révoquée à
-    # distance autrement qu'en changeant le mot de passe (voir User.session_epoch), et une fenêtre
-    # d'un mois sur un poste partagé d'établissement (salle des professeurs, poste de vie scolaire)
-    # est la plus grande exposition résiduelle de l'authentification. 12 h couvre confortablement
-    # une journée de travail sans jamais enjamber la nuit.
+    # Ramené de 30 jours à 12 heures : une fenêtre d'un mois sur un poste partagé d'établissement
+    # (salle des professeurs, poste de vie scolaire) était la plus grande exposition résiduelle de
+    # l'authentification. 12 h couvre confortablement une journée de travail sans jamais enjamber la
+    # nuit. Les sessions sont aussi révocables (core/session_revocation.py).
     session_idle_timeout_minutes: int = 60 * 12
+    # Durée de vie ABSOLUE d'une session, comptée depuis la connexion : au-delà, il faut se
+    # reconnecter, même en restant actif (audit d'architecture, SEC-5 point 5). La fenêtre
+    # d'inactivité ci-dessus glisse ; celle-ci non : un cookie volé ne sert jamais plus longtemps.
+    # 12 heures : une journée de travail, jamais la nuit. Une instance où chacun travaille sur son
+    # propre poste peut l'allonger (par exemple 7 jours, 10080), en gardant l'inactivité courte.
+    session_absolute_timeout_minutes: int = 60 * 12
+
+    @field_validator("session_idle_timeout_minutes", "session_absolute_timeout_minutes")
+    @classmethod
+    def _positive_session_duration(cls, value: int) -> int:
+        if value < 1:
+            raise ValueError(_("auth : session_idle_timeout_minutes et session_absolute_timeout_minutes doivent valoir au moins 1."))
+        return value
+
     # Limitation de débit applicative sur les points d'entrée d'authentification (voir
     # core/rate_limit.py) : nombre de tentatives RETENUES par fenêtre glissante et par clé
     # (IP + identifiant visé). 0 désactive complètement le mécanisme — à ne faire que si fail2ban

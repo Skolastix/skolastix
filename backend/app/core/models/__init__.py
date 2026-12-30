@@ -24,6 +24,11 @@ import backend.app.core.exclusive_mode  # noqa: E402,F401
 # mise à niveau des bases la créent.
 import backend.app.core.notifications  # noqa: E402,F401
 
+# Table revoked_sessions (sessions révoquées à la déconnexion, voir core/session_revocation.py) : PAS
+# un modèle ORM non plus, jamais exposée par l'API générique — importée tôt pour que create_all() et
+# la mise à niveau des bases la créent.
+import backend.app.core.session_revocation  # noqa: E402,F401
+
 # Table ir_modules (modules réellement présents dans une base, voir core/modules/state.py) : PAS un
 # modèle ORM, même raisonnement que ci-dessus — importée tôt pour que create_all() la crée.
 import backend.app.core.modules.state  # noqa: E402,F401

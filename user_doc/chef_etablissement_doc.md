@@ -259,7 +259,18 @@ votre **compte** (pastille à vos initiales).
 - **Compte** : votre nom et votre adresse ; **Apparence** (Clair, Sombre, Contrasté — mémorisée sur
   cet appareil) ; **Langue** (§ 2) ; Notifications, Installer l'application, « Changer mon mot de
   passe » ; **Console d'administration** (visible seulement si votre compte est administrateur —
-  voir [superadmin_doc.md §7](superadmin_doc.md#7-console-dadministration)) ; « Se déconnecter ».
+  voir [superadmin_doc.md §7](superadmin_doc.md#7-console-dadministration)) ; « Se déconnecter » ;
+  « Me déconnecter de tous mes appareils ».
+
+**Se déconnecter, ou se déconnecter partout.** « Se déconnecter » ferme votre session sur cet
+appareil, pour de bon : même si quelqu'un avait recopié votre connexion (sur un poste partagé, par
+exemple), elle ne sert plus. Vos autres appareils restent connectés. « Me déconnecter de tous mes
+appareils », juste en dessous, ferme après confirmation **toutes** vos sessions : cet ordinateur,
+votre téléphone, la tablette, le poste de la salle des professeurs où vous auriez oublié de vous
+déconnecter. Il faudra vous reconnecter partout. Utilisez-le si vous avez un doute (appareil perdu,
+poste partagé) ; si vous pensez que quelqu'un connaît votre mot de passe, changez-le : cela ferme
+aussi vos autres sessions. Dans tous les cas, une session se ferme d'elle-même au bout de 12 heures,
+même si vous travaillez sans interruption : reconnectez-vous simplement.
 
 ## 4. Paramétrer l'établissement (Étape 1)
 

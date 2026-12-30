@@ -44,7 +44,7 @@ CPUWeight=50
 
 # Mémoire : avec `server_calculations: process`, un processus par place de calcul
 # (max_concurrent_solves), et une JVM par processus avec Timefold (jusqu'à
-# max_concurrent_solves × jvm_max_heap_mb de tas Java). À compter si vous fixez MemoryMax.
+# max_concurrent_solves × jvm_max_heap_mb de tas Java). Plafond : MemoryMax, plus bas.
 
 # Arrêt : SIGTERM, puis les calculs en cours s'interrompent et enregistrent leur meilleure solution
 # (timetable_solver.shutdown_timeout_seconds, 60 s par défaut) ; les demandes en file restent
@@ -62,8 +62,60 @@ LogsDirectory=skolastix
 StandardOutput=append:/var/log/skolastix/solver.log
 StandardError=inherit
 
+# Durcissement (audit d'architecture du 2026-12-29, SEC-5 point 6), le même que celui des services
+# du paquet (deploy/deb/skolastix-solver.service). Vérification : `systemd-analyze security skolastix-solver` (note
+# d'exposition de 0, sûr, à 10 ; 8,7 avec les deux seules lignes d'avant, 1,6 avec ce bloc).
+# Ni droits supplémentaires (setuid), ni /tmp partagé, ni périphériques matériels.
 NoNewPrivileges=true
 PrivateTmp=true
+PrivateDevices=true
+# Tout le système en lecture seule, y compris le code du dépôt. Inscriptibles : les journaux
+# (LogsDirectory, CacheDirectory), et ces trois dossiers, À CRÉER avant le premier démarrage :
+#   sudo install -d -o skolastix -g skolastix -m 0750 /chemin/vers/skolastix/{data,run,logs}
+# - data : les bases SQLite (`database.directory: /chemin/vers/skolastix/data` dans instance.yaml,
+#   au lieu de la racine du dépôt ; y déplacer les *.db existants, service arrêté) et leurs
+#   sauvegardes automatiques (data/backups). Inutile avec PostgreSQL ;
+# - run : clé de session générée, verrous, date de la console, canal de l'exécuteur des calculs
+#   (dossier `run/` à côté d'instance.yaml, architecture.md § 9.J) ;
+# - logs : journaux de plantage de la JVM de Timefold (logs/log_jvm), si Timefold est installé.
+ProtectSystem=strict
+ReadWritePaths=/chemin/vers/skolastix/data /chemin/vers/skolastix/run /chemin/vers/skolastix/logs
+# Lecture seule plutôt qu'invisible : le dépôt peut vivre sous /home. `true` (comme le paquet) s'il
+# est ailleurs.
+ProtectHome=read-only
+# Cache des polices de l'impression (fontconfig) hors de HOME, en lecture seule ci-dessus.
+CacheDirectory=skolastix
+Environment=XDG_CACHE_HOME=/var/cache/skolastix
+# Noyau, journaux du noyau, horloge, nom d'hôte, groupes de contrôle : intouchables.
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+# Les processus des autres comptes sont invisibles dans /proc.
+ProtectProc=invisible
+# Réseau ordinaire (HTTP, SMTP, PostgreSQL, OIDC, assistant IA) et sockets locales seulement.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+# Aucune capacité root : le port (8000) n'a pas besoin d'être privilégié.
+CapabilityBoundingSet=
+AmbientCapabilities=
+# Appels système d'un service ordinaire ; un appel refusé échoue (EPERM) au lieu de tuer le service.
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+# Fichiers créés (bases, sauvegardes) illisibles des autres comptes.
+UMask=0027
+# Jamais MemoryDenyWriteExecute : la JVM de Timefold compile à la volée (pages écrites puis
+# exécutées), elle ne démarrerait plus.
+# Plafond de mémoire : un calcul hors de contrôle arrête ce service (relancé ensuite) plutôt
+# que la machine, et le site reste joignable. Avec `server_calculations: process` et Timefold,
+# max_concurrent_solves × jvm_max_heap_mb de tas Java doivent tenir dessous.
+MemoryMax=75%
 
 [Install]
 WantedBy=multi-user.target

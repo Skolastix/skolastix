@@ -16,12 +16,20 @@ logger = logging.getLogger(__name__)
 
 
 def is_super_admin(session: InstanceSession) -> bool:
+    """Mot de passe maître (sa session révoquée est déjà refusée par require_instance_session), ou
+    paire nommée de `super_admins`, sauf si une déconnexion de la console a eu lieu depuis sa
+    connexion (core/session_revocation.py : le droit vient d'instance.yaml, pas d'une base, et se
+    révoque donc par la date de la console)."""
     if session.provider_key == MASTER_PROVIDER_KEY:
         return True
-    return any(
+    if not any(
         pair.provider_key == session.provider_key and pair.subject == session.subject
         for pair in settings.super_admins
-    )
+    ):
+        return False
+    from backend.app.core.session_revocation import console_session_revoked
+
+    return not console_session_revoked(session)
 
 
 def require_super_admin(session: InstanceSession = Depends(require_instance_session)) -> InstanceSession:
@@ -43,20 +51,19 @@ def is_db_admin(session: InstanceSession, slug: str) -> bool:
     if not identity_valid_in(session, slug):
         return False
     from backend.app.core import db_registry
-    from backend.app.core.models.user import UserIdentityProvider
     from backend.app.core.access_control import resolve_effective_group_objects
+    from backend.app.core.session_revocation import lookup_identity
 
     # MODE SYSTÈME assumé : autorisation de PORTÉE INSTANCE, évaluée sur une base qui n'est pas
     # celle de la requête en cours (la console d'administration n'en a aucune). L'utilisateur n'y
     # est par définition pas encore résolu — c'est ce que cette fonction cherche à établir. Lecture
     # seule, limitée aux identités et aux groupes.
+    # Session révoquée dans cette base (déconnexion, changement de mot de passe) : plus aucun droit
+    # de console sur elle (core/session_revocation.py).
     db = db_registry.sessionmaker_for(slug)()
     try:
-        idp = db.query(UserIdentityProvider).filter(
-            UserIdentityProvider.provider_key == session.provider_key,
-            UserIdentityProvider.external_subject == session.subject,
-        ).first()
-        if not idp:
+        idp, revoked = lookup_identity(db, session, table_may_be_missing=True)
+        if not idp or revoked:
             return False
         return any(g.name == "Admin" for g in resolve_effective_group_objects(idp.user))
     finally:
@@ -104,17 +111,16 @@ def identity_exists_in(session: InstanceSession, slug: str) -> bool:
     if not identity_valid_in(session, slug):
         return False
     from backend.app.core import db_registry
-    from backend.app.core.models.user import UserIdentityProvider
+    from backend.app.core.session_revocation import lookup_identity
 
     # MODE SYSTÈME assumé, même raison que is_db_admin ci-dessus : question de portée instance
     # posée à une base qui n'est pas celle de la requête. Lecture seule d'une seule ligne, dont on
     # ne renvoie qu'un booléen — jamais de donnée applicative.
+    # Une session révoquée dans cette base n'y a plus de compte à proposer.
     db = db_registry.sessionmaker_for(slug)()
     try:
-        return db.query(UserIdentityProvider).filter(
-            UserIdentityProvider.provider_key == session.provider_key,
-            UserIdentityProvider.external_subject == session.subject,
-        ).first() is not None
+        idp, revoked = lookup_identity(db, session, table_may_be_missing=True)
+        return idp is not None and not revoked
     finally:
         db.close()
 

@@ -49,9 +49,9 @@ Environment=SKOLASTIX_CONFIG=/chemin/vers/skolastix/instance.yaml
 #   vit dans le site — un deuxième worker refuserait de démarrer. Avec `server_executor: separate`,
 #   l'exécuteur est un service à part (skolastix-solver.service.example) et --workers est libre (par
 #   exemple le nombre de cœurs). Mémoire : chaque worker a ses propres processus d'impression
-#   (printing.workers, par défaut cœurs moins un, 100 à 200 Mo chacun) — à compter si vous limitez la
-#   mémoire du service (MemoryMax). Le limiteur de débit de la connexion est par worker : N workers le
-#   rendent N fois plus permissif (fail2ban reste la protection recommandée, deploy/fail2ban/).
+#   (printing.workers, par défaut cœurs moins un, 100 à 200 Mo chacun) — à compter dans le plafond
+#   de mémoire du service (MemoryMax, plus bas). Le limiteur de débit de la connexion est par
+#   worker : N workers le rendent N fois plus permissif (fail2ban reste la protection recommandée, deploy/fail2ban/).
 # - Pas de --reload : c'est un outil de développement.
 # - --proxy-headers --forwarded-allow-ips 127.0.0.1 (défaut d'uvicorn, rendu explicite) : le
 #   schéma https et l'hôte public sont repris des en-têtes du proxy local, sans quoi les URL
@@ -79,9 +79,61 @@ LogsDirectory=skolastix
 StandardOutput=append:/var/log/skolastix/backend.log
 StandardError=inherit
 
-# Durcissement léger, sans effet sur le fonctionnement.
+# Durcissement (audit d'architecture du 2026-12-29, SEC-5 point 6), le même que celui des services
+# du paquet (deploy/deb/skolastix.service). Vérification : `systemd-analyze security skolastix` (note
+# d'exposition de 0, sûr, à 10 ; 8,7 avec les deux seules lignes d'avant, 1,6 avec ce bloc).
+# Ni droits supplémentaires (setuid), ni /tmp partagé, ni périphériques matériels.
 NoNewPrivileges=true
 PrivateTmp=true
+PrivateDevices=true
+# Tout le système en lecture seule, y compris le code du dépôt. Inscriptibles : les journaux
+# (LogsDirectory, CacheDirectory), et ces trois dossiers, À CRÉER avant le premier démarrage :
+#   sudo install -d -o skolastix -g skolastix -m 0750 /chemin/vers/skolastix/{data,run,logs}
+# - data : les bases SQLite (`database.directory: /chemin/vers/skolastix/data` dans instance.yaml,
+#   au lieu de la racine du dépôt ; y déplacer les *.db existants, service arrêté) et leurs
+#   sauvegardes automatiques (data/backups). Inutile avec PostgreSQL ;
+# - run : clé de session générée, verrous, date de la console, canal de l'exécuteur des calculs
+#   (dossier `run/` à côté d'instance.yaml, architecture.md § 9.J) ;
+# - logs : journaux de plantage de la JVM de Timefold (logs/log_jvm), si Timefold est installé.
+ProtectSystem=strict
+ReadWritePaths=/chemin/vers/skolastix/data /chemin/vers/skolastix/run /chemin/vers/skolastix/logs
+# Lecture seule plutôt qu'invisible : le dépôt peut vivre sous /home. `true` (comme le paquet) s'il
+# est ailleurs.
+ProtectHome=read-only
+# Cache des polices de l'impression (fontconfig) hors de HOME, en lecture seule ci-dessus.
+CacheDirectory=skolastix
+Environment=XDG_CACHE_HOME=/var/cache/skolastix
+# Noyau, journaux du noyau, horloge, nom d'hôte, groupes de contrôle : intouchables.
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+# Les processus des autres comptes sont invisibles dans /proc.
+ProtectProc=invisible
+# Réseau ordinaire (HTTP, SMTP, PostgreSQL, OIDC, assistant IA) et sockets locales seulement.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+# Aucune capacité root : le port (8000) n'a pas besoin d'être privilégié.
+CapabilityBoundingSet=
+AmbientCapabilities=
+# Appels système d'un service ordinaire ; un appel refusé échoue (EPERM) au lieu de tuer le service.
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+# Fichiers créés (bases, sauvegardes) illisibles des autres comptes.
+UMask=0027
+# Jamais MemoryDenyWriteExecute : la JVM de Timefold compile à la volée (pages écrites puis
+# exécutées), elle ne démarrerait plus.
+# Plafond de mémoire : le service est arrêté (puis relancé, Restart=on-failure) plutôt que de
+# faire tomber la machine. Les trois quarts de la mémoire : assez pour les processus d'impression
+# (printing.workers, 100 à 200 Mo chacun) et, avec `server_executor: in_web`, les calculs ; à
+# ajuster (valeur en Mo ou en %) si la machine fait aussi tourner PostgreSQL.
+MemoryMax=75%
 
 [Install]
 WantedBy=multi-user.target

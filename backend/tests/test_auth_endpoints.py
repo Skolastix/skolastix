@@ -33,8 +33,12 @@ def override_get_db():
 
 
 @pytest.fixture(scope="function", autouse=True)
-def setup_dependency_overrides():
+def setup_dependency_overrides(monkeypatch):
     app.dependency_overrides[get_db] = override_get_db
+    # Déconnexion : la révocation s'écrit dans la base de la session, ouverte par le registre
+    # (core/session_revocation.py) — ici, la base de test, jamais celle du dépôt.
+    from backend.app.core import session_revocation
+    monkeypatch.setattr(session_revocation, "_open_base", lambda slug: TestSessionLocal())
     yield
     app.dependency_overrides.pop(get_db, None)
 

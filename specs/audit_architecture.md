@@ -2442,6 +2442,10 @@ une déconnexion. Seul un changement de mot de passe révoque toutes les session
 - **un bouton « Me déconnecter de tous mes appareils »** dans le menu du compte, qui avance
   `session_epoch` : le mécanisme existe déjà, il manque seulement le bouton.
 
+*Fait le 2026-12-30* (vague 3, `suivi_audit_architecture.md`, entrée 28) : liste des sessions
+révoquées dans chaque base, date de la console dans `run/` pour le mot de passe maître et les
+super-administrateurs, durée de vie absolue de 12 heures par défaut, bouton dans le menu du compte.
+
 **6. Unités systemd inégalement durcies.** *Correction :* les unités du paquet `.deb`
 (`deploy/deb/skolastix.service:36-39`, idem pour le service de calcul) ont déjà
 `NoNewPrivileges`, `PrivateTmp`, `ProtectSystem=full` et `ProtectHome`. Les **exemples** de
@@ -2456,6 +2460,10 @@ de mémoire ni de filtre d'appels système.
   `CapabilityBoundingSet=` vide, `SystemCallFilter=@system-service`, et `MemoryMax=` (surtout
   pour le service de calcul) ;
 - vérifier le résultat avec `systemd-analyze security skolastix`, qui note chaque unité.
+
+*Fait le 2026-12-30* (entrée 28 du suivi) : même bloc dans les quatre unités, note d'exposition de
+8,4 (paquet) et 8,7 (exemples) ramenée à 1,5 et 1,6 ; site, impression et JVM de Timefold vérifiés
+sous ce bloc.
 
 **7. Dépendances Python non figées.** `backend/requirements.txt` ne contient que des `>=` : deux
 installations à un mois d'écart n'ont pas les mêmes versions, et une version défectueuse ou

@@ -322,9 +322,20 @@ importants :
   redémarrage pendant une résolution enregistre sa meilleure solution ;
 - journaux dans `/var/log/skolastix/backend.log`, l'emplacement attendu par les jails fail2ban
   (§4) ;
-- redémarrage automatique en cas de plantage.
+- redémarrage automatique en cas de plantage ;
+- **durci** : tout le système est en lecture seule pour le service, code du dépôt compris, sauf
+  trois dossiers à créer avant le premier démarrage, `data/` (bases SQLite et leurs sauvegardes
+  automatiques), `run/` (clé de session générée, verrous) et `logs/` (journaux de la JVM de
+  Timefold) ; plus ni droits root, ni périphériques, ni `/tmp` partagé, appels système limités, et
+  au plus les trois quarts de la mémoire (`MemoryMax`). Les commentaires de l'exemple expliquent
+  chaque ligne ; `systemd-analyze security skolastix` note l'exposition (1,6 sur 10, contre 8,7
+  avant ce durcissement). Les bases SQLite doivent donc vivre dans `data/` :
+  `database.directory: /chemin/vers/skolastix/data` dans `instance.yaml` (sur une installation
+  existante, déplacer les `*.db` de la racine du dépôt vers `data/`, service arrêté). Inutile avec
+  PostgreSQL.
 
 ```bash
+sudo install -d -o skolastix -g skolastix -m 0750 /chemin/vers/skolastix/{data,run,logs}
 sudo cp deploy/systemd/skolastix.service.example /etc/systemd/system/skolastix.service
 sudo nano /etc/systemd/system/skolastix.service       # chemins, utilisateur, port
 sudo systemctl daemon-reload
@@ -487,6 +498,17 @@ Environment=SKOLASTIX_WORKERS=4
 
 Plusieurs workers demandent `server_executor: separate` et le service de calcul (§2.8).
 
+Les deux services du paquet sont **durcis** (même bloc que l'exemple du §2.7) : seul
+`/var/lib/skolastix` est inscriptible, en plus des journaux, et la mémoire est plafonnée aux trois
+quarts de celle de la machine (`MemoryMax=75%`). Pour changer ce plafond, ou ouvrir un dossier de
+plus en écriture (bases sur un autre disque, par exemple), même méthode :
+
+```ini
+[Service]
+MemoryMax=4G
+ReadWritePaths=/srv/skolastix-bases
+```
+
 **Désinstaller** : `sudo apt remove skolastix` retire l'application et garde la configuration ;
 `sudo apt purge skolastix` supprime aussi la configuration et les journaux. Les bases
 (`/var/lib/skolastix`) ne sont **jamais** supprimées par le paquet.
@@ -557,7 +579,8 @@ smtp:                             # voir §8
 
 auth:
   password_reset_ttl_minutes: 60
-  session_idle_timeout_minutes: 43200   # 30 jours par défaut
+  session_idle_timeout_minutes: 720       # 12 heures sans activité
+  session_absolute_timeout_minutes: 720   # 12 heures après la connexion, même actif
 
 printing:                         # impression PDF, section facultative
   workers: auto                   # processus d'impression (0 = dans le serveur)
@@ -652,7 +675,18 @@ printing:                         # impression PDF, section facultative
 - **`master_db_local_auth.ip_allowlist`** : restreint par IP/CIDR l'accès au mot de passe maître —
   vide par défaut (aucune restriction).
 - **`auth.session_idle_timeout_minutes`** : durée d'inactivité avant expiration d'une session
-  instance (30 jours par défaut) — chaque requête authentifiée fait glisser cette fenêtre.
+  instance (12 heures par défaut) — chaque requête authentifiée fait glisser cette fenêtre.
+- **`auth.session_absolute_timeout_minutes`** : durée de vie d'une session depuis la connexion
+  (12 heures par défaut), au-delà de laquelle il faut se reconnecter même en restant actif. Un
+  cookie volé ne sert donc jamais plus longtemps. Une instance où chacun travaille sur son propre
+  poste peut l'allonger (par exemple 10080, sept jours) en gardant l'inactivité courte.
+- **Déconnexion** : « Se déconnecter » révoque la session (le cookie recopié ailleurs ne sert plus) ;
+  « Me déconnecter de tous mes appareils », dans le menu du compte, ferme toutes les sessions du
+  compte. Les sessions révoquées sont notées dans chaque base (table `revoked_sessions`, qui se vide
+  d'elle-même) ; celles de la console d'instance (mot de passe maître, super-administrateurs), dans
+  `run/console_session_epoch` : se déconnecter de la console y ferme toutes les sessions de console
+  ouvertes avant. Au déploiement de cette version (2026-12-30), tout le monde se reconnecte une
+  fois.
 - **Limitation de débit de la connexion locale** (`auth:`) : trois compteurs d'échecs sur une
   fenêtre de `rate_limit_window_minutes` (15 min) — `rate_limit_attempts` (10) pour un compte depuis
   une adresse, `rate_limit_attempts_per_ip` (50) pour une adresse tous comptes confondus (contre la

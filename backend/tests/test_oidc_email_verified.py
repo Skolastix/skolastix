@@ -90,7 +90,7 @@ class TestSession:
         from starlette.requests import Request
         from fastapi import Response
 
-        token = instance_session._serializer.dumps({"provider_key": "idp", "subject": "s1", "email": "a@example.fr"})
+        token = instance_session._serializer.dumps({"provider_key": "idp", "subject": "s1", "email": "a@example.fr", "sid": "s"})
         request = Request({"type": "http", "headers": [(b"cookie", f"{instance_session.COOKIE_NAME}={token}".encode())]})
         assert instance_session.require_instance_session(request, Response()).email_verified is False
 

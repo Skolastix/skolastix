@@ -389,8 +389,8 @@ def test_simple_read_fixed_overhead_with_real_authentication():
 
         client = TestClient(app)
         client.cookies.set(COOKIE_NAME, _serializer.dumps({
-            "provider_key": "local", "subject": "ada", "db_slug": "timetable",
-            "logged_in_at": datetime(2026, 1, 1, tzinfo=timezone.utc).isoformat(),
+            "provider_key": "local", "subject": "ada", "db_slug": "timetable", "sid": "budget",
+            "logged_in_at": datetime.now(timezone.utc).isoformat(),
         }))
         url = f"/api/generic/timeslots/{timeslot_id}"
         assert client.get(url).status_code == 200, "amorçage (et première connexion : last_login_at)"
@@ -515,8 +515,8 @@ def test_avatar_fixed_overhead_with_real_authentication():
 
         client = TestClient(app)
         client.cookies.set(COOKIE_NAME, _serializer.dumps({
-            "provider_key": "local", "subject": "ada", "db_slug": "timetable",
-            "logged_in_at": datetime(2026, 1, 1, tzinfo=timezone.utc).isoformat(),
+            "provider_key": "local", "subject": "ada", "db_slug": "timetable", "sid": "budget",
+            "logged_in_at": datetime.now(timezone.utc).isoformat(),
         }))
         assert client.get(url).status_code == 200, "amorçage (et première connexion : last_login_at)"
         statements: list[tuple[str, str]] = []

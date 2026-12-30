@@ -314,10 +314,18 @@ auth:
   # Chaque requête authentifiée valide fait glisser cette fenêtre (le cookie est réémis avec un
   # nouvel horodatage) — seule une période d'inactivité ininterrompue supérieure à cette valeur
   # déclenche l'expiration. Défaut : 12 heures — ramené de 30 jours au lot sécurité (§24.C) : une
-  # session sans état serveur ne se révoque pas à distance (sauf changement de mot de passe, voir
-  # User.session_epoch), et une fenêtre d'un mois sur un poste partagé d'établissement était la plus
-  # grande exposition résiduelle de l'authentification.
+  # fenêtre d'un mois sur un poste partagé d'établissement était la plus grande exposition
+  # résiduelle de l'authentification.
   session_idle_timeout_minutes: 720
+
+  # Durée de vie ABSOLUE d'une session, comptée depuis la connexion : au-delà, il faut se
+  # reconnecter, même en restant actif (la fenêtre d'inactivité ci-dessus glisse, celle-ci non). Un
+  # cookie volé ne sert donc jamais plus longtemps. Défaut : 12 heures. Une instance où chacun
+  # travaille sur son propre poste peut l'allonger (par exemple 10080, sept jours) en gardant
+  # l'inactivité courte. Les sessions sont aussi révocables : « Se déconnecter » ferme la session pour
+  # de bon, « Me déconnecter de tous mes appareils » (menu du compte) ferme toutes celles du compte
+  # (voir architecture.md § 17.D).
+  session_absolute_timeout_minutes: 720
 
   # Limitation de débit applicative sur les points d'entrée d'authentification (connexion locale,
   # mot de passe maître, demande de réinitialisation) — voir core/rate_limit.py. Nombre de

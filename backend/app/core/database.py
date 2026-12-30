@@ -186,20 +186,23 @@ def current_db_user(
         raise HTTPException(status_code=403, detail={"code": "WRONG_DATABASE_FOR_LOCAL_IDENTITY"})
 
     from backend.app.core.models.user import User, UserIdentityProvider, normalize_email
-    from datetime import datetime, timezone
+    from backend.app.core.session_revocation import is_listed, lookup_identity
+    from datetime import timezone
     from sqlalchemy import func
-    from sqlalchemy.orm import joinedload
 
-    # L'identité et son compte en une requête ; les groupes du compte ne sont pas chargés ici : la
-    # résolution des droits les lit sur la session système (access_control.py::current_user), qui
-    # les charge niveau par niveau — les charger aussi dans cette session doublerait ces requêtes
-    # (audit d'architecture, BACK-8 point 3).
-    idp = db.query(UserIdentityProvider).options(
-        joinedload(UserIdentityProvider.user).lazyload(User.groups),
-    ).filter(
-        UserIdentityProvider.provider_key == session.provider_key,
-        UserIdentityProvider.external_subject == session.subject,
-    ).first()
+    # L'identité et son compte en une requête, avec la révocation de la session (liste des sessions
+    # révoquées de cette base, colonne `EXISTS` de la même requête, et `User.session_epoch`) — voir
+    # core/session_revocation.py. Les groupes du compte ne sont pas chargés ici : la résolution des
+    # droits les lit sur la session système (access_control.py::current_user), qui les charge
+    # niveau par niveau — les charger aussi dans cette session doublerait ces requêtes (audit
+    # d'architecture, BACK-8 point 3).
+    idp, revoked = lookup_identity(db, session)
+    # Session révoquée : « Se déconnecter » (le cookie recopié ne sert plus), « Me déconnecter de
+    # tous mes appareils » ou changement de mot de passe (`session_epoch`). Le cookie reste
+    # cryptographiquement valide — c'est bien pour ça qu'il faut ce contrôle. Refusé AVANT toute
+    # écriture (`last_login_at`, pré-appariement, création de compte).
+    if revoked:
+        raise HTTPException(status_code=401, detail={"code": "NOT_AUTHENTICATED"})
 
     if idp is None:
         # Pré-appariement par email (voir architecture.md §20, console d'administration —
@@ -226,6 +229,10 @@ def current_db_user(
         # quiconque déclarait celle de l'administrateur désigné prenait sa place (audit
         # d'architecture du 2026-12-29, SEC-5). Adresses comparées après normalisation (casse,
         # espaces) : « Admin@Lycee.fr » saisi à la création reste la même personne.
+        # Identité inconnue de cette base : la liste des révoquées n'a pas encore été lue (la requête
+        # ci-dessus ne renvoie aucune ligne). Chemin rare, une requête de plus seulement ici.
+        if is_listed(db, session.session_id):
+            raise HTTPException(status_code=401, detail={"code": "NOT_AUTHENTICATED"})
         pending = None
         if session.email and session.provider_key != "local" and session.email_verified:
             pending = db.query(UserIdentityProvider).filter(
@@ -278,21 +285,6 @@ def current_db_user(
 
     if not idp.user.active:
         raise HTTPException(status_code=403, detail={"code": "USER_INACTIVE"})
-
-    # Sessions révoquées avant cette date (voir User.session_epoch) : posée par tout changement de
-    # mot de passe. Le cookie reste cryptographiquement valide — c'est bien pour ça qu'il faut ce
-    # contrôle : sans état serveur, rien d'autre ne peut invalider une session déjà émise.
-    # Comparaison contre `logged_in_at`, l'instant du VRAI parcours de connexion, jamais recalculé
-    # par les réémissions de fenêtre glissante (voir instance_session.py) — une session ouverte
-    # avant le changement reste donc bien du mauvais côté de la frontière, même si son cookie a été
-    # réémis depuis. DateTime naïve en base, toujours écrite en UTC : tzinfo réattaché avant
-    # comparaison (même piège que last_login_at ci-dessus).
-    epoch = idp.user.session_epoch
-    if epoch is not None:
-        if epoch.tzinfo is None:
-            epoch = epoch.replace(tzinfo=timezone.utc)
-        if session.logged_in_at < epoch:
-            raise HTTPException(status_code=401, detail={"code": "NOT_AUTHENTICATED"})
 
     if (
         idp.provider_key == "local"

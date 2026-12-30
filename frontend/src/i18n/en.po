@@ -1192,63 +1192,86 @@ msgstr "%{count} above tolerance"
 msgid "Filtrer les points à traiter sur cette étape"
 msgstr "Filter the issues on this step"
 
-#: src/components/topbar/AccountMenu.vue:14
+#: src/components/topbar/AccountMenu.vue:15
+#: src/components/topbar/AccountMenu.vue:130
+msgid "Me déconnecter de tous mes appareils"
+msgstr "Log out of all my devices"
+
+#: src/components/topbar/AccountMenu.vue:16
+msgid ""
+"Vous serez déconnecté partout où votre compte est ouvert : sur cet appareil "
+"et sur tous les autres (autre navigateur, tablette, téléphone, poste "
+"partagé). Il faudra vous reconnecter."
+msgstr ""
+"You will be logged out wherever your account is open: on this device and on "
+"all others (another browser, tablet, phone, shared computer). You will need "
+"to log in again."
+
+#: src/components/topbar/AccountMenu.vue:17
+msgid "Me déconnecter partout"
+msgstr "Log out everywhere"
+
+#: src/components/topbar/AccountMenu.vue:23
 msgid "Compte : %{name}"
 msgstr "Account: %{name}"
 
-#: src/components/topbar/AccountMenu.vue:14
+#: src/components/topbar/AccountMenu.vue:23
 msgid "Compte"
 msgstr "Account"
 
-#: src/components/topbar/AccountMenu.vue:28
-#: src/components/topbar/AccountMenu.vue:31
-#: src/components/topbar/AccountMenu.vue:90
-#: src/components/topbar/AccountMenu.vue:128
+#: src/components/topbar/AccountMenu.vue:37
+#: src/components/topbar/AccountMenu.vue:40
+#: src/components/topbar/AccountMenu.vue:99
+#: src/components/topbar/AccountMenu.vue:141
 msgid "Langue"
 msgstr "Language"
 
-#: src/components/topbar/AccountMenu.vue:62
-#: src/components/topbar/AccountMenu.vue:63
+#: src/components/topbar/AccountMenu.vue:71
+#: src/components/topbar/AccountMenu.vue:72
 msgid "Apparence"
 msgstr "Appearance"
 
-#: src/components/topbar/AccountMenu.vue:97
+#: src/components/topbar/AccountMenu.vue:106
 #: src/pages/NotificationSettings.vue:5 src/pages/NotificationSettings.vue:68
 msgid "Notifications"
 msgstr "Notifications"
 
-#: src/components/topbar/AccountMenu.vue:101
+#: src/components/topbar/AccountMenu.vue:110
 msgid "Installer l'application"
 msgstr "Install the app"
 
-#: src/components/topbar/AccountMenu.vue:105 src/pages/PasswordChange.vue:6
+#: src/components/topbar/AccountMenu.vue:114 src/pages/PasswordChange.vue:6
 #: src/pages/PasswordChange.vue:52
 msgid "Changer mon mot de passe"
 msgstr "Change my password"
 
-#: src/components/topbar/AccountMenu.vue:111 src/pages/AdminConsole.vue:191
+#: src/components/topbar/AccountMenu.vue:120 src/pages/AdminConsole.vue:191
 msgid "Console d'administration"
 msgstr "Administration console"
 
-#: src/components/topbar/AccountMenu.vue:117 src/pages/AdminConsole.vue:5
+#: src/components/topbar/AccountMenu.vue:126 src/pages/AdminConsole.vue:5
 msgid "Se déconnecter"
 msgstr "Log out"
 
-#: src/components/topbar/AccountMenu.vue:189
+#: src/components/topbar/AccountMenu.vue:203
 msgid "Clair"
 msgstr "Light"
 
-#: src/components/topbar/AccountMenu.vue:190
+#: src/components/topbar/AccountMenu.vue:204
 msgid "Sombre"
 msgstr "Dark"
 
-#: src/components/topbar/AccountMenu.vue:192
+#: src/components/topbar/AccountMenu.vue:206
 msgid "Contrasté"
 msgstr "High contrast"
 
-#: src/components/topbar/AccountMenu.vue:313
+#: src/components/topbar/AccountMenu.vue:327
 msgid "Compris"
 msgstr "Got it"
+
+#: src/components/topbar/AccountMenu.vue:359
+msgid "La déconnexion de tous vos appareils a échoué."
+msgstr "Logging out of all your devices failed."
 
 #: src/components/topbar/HelpMenu.vue:16
 msgid "Sur cet écran"
@@ -2377,11 +2400,11 @@ msgstr "Calculation not responding"
 msgid "Continuer et annuler ce calcul"
 msgstr "Continue and cancel this calculation"
 
-#: src/services/api.ts:501
+#: src/services/api.ts:507
 msgid "Enregistrement annulé."
 msgstr "Save cancelled."
 
-#: src/services/api.ts:528
+#: src/services/api.ts:534
 msgid "Suppression annulée."
 msgstr "Deletion cancelled."
 

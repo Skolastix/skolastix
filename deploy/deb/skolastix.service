@@ -33,10 +33,38 @@ LogsDirectory=skolastix
 StandardOutput=append:/var/log/skolastix/backend.log
 StandardError=inherit
 
+# Durcissement (audit d'architecture du 2026-12-29, SEC-5 point 6 ; architecture.md § 27.J). Même
+# bloc dans les deux services du paquet et dans les exemples de deploy/systemd/, qui l'expliquent
+# ligne à ligne. Vérification : `systemd-analyze security skolastix` (exposition 8,4 avant ce
+# bloc, 1,5 avec, sur 10).
 NoNewPrivileges=true
 PrivateTmp=true
-ProtectSystem=full
+PrivateDevices=true
+# Tout le système en lecture seule ; seuls les bases, run/ et HOME (/var/lib/skolastix) et les
+# journaux (LogsDirectory) sont inscriptibles.
+ProtectSystem=strict
+ReadWritePaths=/var/lib/skolastix
 ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+UMask=0027
+# Jamais MemoryDenyWriteExecute : la JVM de Timefold (installation par install.sh) compile à la volée.
+MemoryMax=75%
 
 [Install]
 WantedBy=multi-user.target

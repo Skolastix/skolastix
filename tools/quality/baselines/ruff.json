@@ -44,7 +44,6 @@
    "I001": 2
   },
   "backend/app/core/database.py": {
-   "F401": 1,
    "I001": 2
   },
   "backend/app/core/db_admin_ops.py": {
@@ -69,7 +68,7 @@
    "I001": 3
   },
   "backend/app/core/instance_admin.py": {
-   "I001": 2
+   "I001": 1
   },
   "backend/app/core/instance_session.py": {
    "I001": 1
@@ -1124,5 +1123,5 @@
   }
  },
  "tool": "ruff",
- "total": 1108
+ "total": 1106
 }

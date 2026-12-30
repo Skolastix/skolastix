@@ -66,13 +66,20 @@ Deux notions séparées, deux cookies séparés (voir §16 pour le cookie de bas
 - **`skolastix_session`** (`core/instance_session.py`) : prouve QUI l'utilisateur prétend être
   (identité vérifiée par un fournisseur), indépendamment de toute base. Cookie **signé**
   (`itsdangerous.URLSafeTimedSerializer`, `settings.secret_key`), **HttpOnly** (jamais lu par le
-  JS). Pas de table : une session n'a aucune raison de survivre différemment d'un cookie expiré,
-  contrairement à `exclusive_mode_state` qui doit être visible par tout le process.
+  JS). Pas de table des sessions ouvertes : le cookie porte tout. Il porte un **identifiant de
+  session** tiré au hasard à chaque connexion (`sid`, `InstanceSession.session_id`), qui sert à le
+  révoquer (voir « Révocation » ci-dessous).
 - **`skolastix_db`** : quelle base est active (§16), non-HttpOnly (lu par `apiFetch()`).
 
+**Deux échéances.** Une durée de vie **absolue**, `auth.session_absolute_timeout_minutes`
+(instance.yaml, défaut 12 heures = 720 minutes), comptée depuis la vraie connexion (`logged_in_at`) :
+au-delà, il faut se reconnecter même en restant actif, et le cookie est posé avec un `Max-Age` qui
+ne la dépasse jamais. Et une **fenêtre d'inactivité** glissante, ci-dessous. Un cookie sans
+identifiant de session (émis avant le 2026-12-30) est refusé : une reconnexion, une fois.
+
 **Expiration par INACTIVITÉ, pas par durée fixe depuis la connexion** — `auth.
-session_idle_timeout_minutes` (instance.yaml, défaut 30 jours = 43200 minutes, voir
-instance.example.yaml) : `require_instance_session` réémet le cookie (nouvel horodatage signé, même
+session_idle_timeout_minutes` (instance.yaml, défaut 12 heures = 720 minutes depuis le lot sécurité,
+30 jours avant, voir instance.example.yaml) : `require_instance_session` réémet le cookie (nouvel horodatage signé, même
 identité) une fois le jeton courant plus vieux que `_REFRESH_THRESHOLD_SECONDS` (5 minutes). La
 fenêtre glisse donc au fil de l'activité ; seule une période d'inactivité ININTERROMPUE supérieure à
 la valeur configurée laisse le cookie expirer et force une reconnexion. Lu dynamiquement à chaque
@@ -88,6 +95,46 @@ valide) écrase la suppression et ressuscite silencieusement la session. Le seui
 cette course impossible en pratique (un jeton tout juste émis à la connexion ne déclenche plus aucun
 `Set-Cookie` lors des requêtes qui suivent immédiatement), tout en restant largement dominé par
 `session_idle_timeout_minutes` — le comportement de fenêtre glissante réel n'en est pas affecté.
+
+**Révocation** (audit d'architecture du 2026-12-29, SEC-5 point 5 ; `core/session_revocation.py`).
+Le cookie signé reste valable cryptographiquement jusqu'à son échéance ; trois mécanismes le font
+tomber avant :
+
+- **Liste des sessions révoquées, dans chaque base** (table `revoked_sessions` : `session_id`,
+  `logged_in_at`, `revoked_at` ; table hors ORM comme `exclusive_mode_state`, jamais exposée par
+  l'API générique, créée dans les bases existantes par la détection des ajouts du socle,
+  `modules/upgrade.py::detect_core_changes`). `POST /api/auth/logout` y inscrit la session courante :
+  le même cookie, recopié sur un autre poste, ne sert plus. Chaque inscription purge les entrées dont
+  la session aurait de toute façon expiré (`logged_in_at` + durée de vie absolue, réglage courant) :
+  la table garde la taille des déconnexions du dernier jour. **Pourquoi dans la base** : elle est
+  déjà partagée par toutes les copies du serveur (workers uvicorn, et machines avec PostgreSQL), et
+  `current_db_user` y lit déjà l'identité à chaque requête ; la vérification est une colonne
+  `EXISTS` de CETTE lecture (`session_revocation.py::lookup_identity`), sans requête de plus
+  (`test_query_budgets.py` inchangé : 12 requêtes pour une lecture simple). Identité locale : sa
+  base (`db_slug`). Identité fédérée : chacune des bases où elle a un compte (même parcours que le
+  sélecteur, `instance_admin.py::databases_for_identity`). Une base illisible au moment de la
+  déconnexion est journalisée et sautée.
+- **`User.session_epoch`** (§ 24.C) : toute session ouverte avant cette date est refusée. Avancée
+  par toute pose de mot de passe, et par `POST /api/auth/logout-everywhere` (« Me déconnecter de tous
+  mes appareils », menu du compte), dans chaque base où l'identité a un compte ; ce dernier n'est pas
+  réémis pour l'appelant (contrairement au changement de mot de passe) : tout le monde se
+  reconnecte. Refusé sur l'instance de démonstration (compte partagé).
+- **Console d'instance : `run/console_session_epoch`.** Le mot de passe maître et le droit de
+  super-administrateur (paires `super_admins` d'instance.yaml) ne vivent dans aucune base : pas de
+  table où inscrire leur session. Une date, comme `session_epoch`, dans le répertoire d'exécution de
+  l'instance (partagé par les copies du serveur, comme `run/secret_key` ; écriture atomique par
+  `os.replace`). Se déconnecter d'une session de console l'avance : toutes les sessions de console
+  ouvertes avant perdent leurs droits de console (`require_instance_session` refuse la session du mot
+  de passe maître, `instance_admin.py::is_super_admin` ne reconnaît plus la paire). Le mot de passe
+  maître est un secret partagé, sans compte : fermer « sa » session, c'est fermer toutes les siennes.
+  Un super-administrateur fédéré garde ses bases et se reconnecte pour revenir à la console.
+
+La console vérifie aussi la révocation dans chaque base qu'elle consulte (`is_db_admin`,
+`identity_exists_in`) : une session révoquée n'administre plus la base ni ne la voit dans le
+sélecteur. Elle lit la liste seulement si la table existe (une base dont la mise à niveau a échoué
+doit rester restaurable). Limites connues : une base restaurée depuis une sauvegarde antérieure
+perd les révocations inscrites depuis ; une base hors service au moment de la déconnexion n'en
+reçoit pas ; la durée de vie absolue borne ces deux cas. Tests : `tests/test_session_revocation.py`.
 
 `require_instance_session` (dépendance FastAPI) décode et valide le cookie, lève `401
 {code: "NOT_AUTHENTICATED"}` sinon. `current_db_user` (`database.py`) compose dessus : résout **ou
@@ -155,14 +202,16 @@ callback n'a plus d'effet. Vérifié par un fournisseur simulé (`test_auth_redi
 ### F. Routes `/api/auth/*` et flux de connexion — pourquoi le provider local a besoin d'un champ "base"
 
 Toutes publiques (`/logout` y compris — déconnecter un utilisateur déjà déconnecté doit rester un
-no-op réussi, pas une 401) :
+no-op réussi, pas une 401), sauf `POST /password/change` et `POST /logout-everywhere`, qui exigent
+un utilisateur connecté :
 - `GET /providers` : fournisseurs actifs de l'instance (jamais `params`, qui porte les secrets
   client OIDC).
 - `POST /login/local {identifier, password}` : voir ci-dessous.
 - `GET /oidc/login/{provider_key}` / `GET /oidc/callback/{provider_key}` : Authlib standard.
 - `POST /password-reset/request {identifier}` / `POST /password-reset/confirm {token,
   new_password}` : voir §17.G.
-- `POST /logout`.
+- `POST /logout` : efface le cookie et révoque la session (§ 17.D, « Révocation »).
+- `POST /logout-everywhere` : « Me déconnecter de tous mes appareils » (§ 17.D).
 
 **Tension découverte à l'implémentation, pas anticipée en conception** : la spécification initiale
 prévoyait une authentification "au niveau instance" (avant tout choix de base, pour ne pas exposer
