@@ -1,7 +1,7 @@
 # Pré-rentrée : comprendre l'enchaînement et simplifier le menu — proposition
 
 *Statut : **proposition en cours de travail, ouverte le 29 décembre 2026** (décisions prises : n° 1 à 15
-(la 5 revue, la 6 reportée, la 7 : pas d'état « désactivé ») ; seule la correction C13 est implémentée). Elle porte sur la rubrique **Pré-rentrée** du menu (module `timetable_preparation`,
+(la 5 revue, la 6 reportée, la 7 : pas d'état « désactivé ») ; lot 1 : C13 implémenté, C14 à faire). Elle porte sur la rubrique **Pré-rentrée** du menu (module `timetable_preparation`,
 `backend/app/modules/timetable_preparation/ui.json`), ses écrans et ses quatre assistants
 (`wizards/`), et sur les règles de propagation MEF → services (`base_school/models/mef.py`,
 `service.py`). Fonctionnel actuel : `spec.md`, « Menu de la pré-rentrée : un parcours guidé » et
@@ -9,7 +9,7 @@
 
 *Point de départ : la rubrique a été écrite en s'inspirant du module **Prérentrée** d'EDT (Index
 Éducation), mais on s'y perd. Ce document explique comment les écrans s'enchaînent, quand utiliser
-lequel, le compare à EDT, liste ce qui rend le parcours confus (dont deux bugs : le double comptage des spécialités, à corriger plus tard, et le placement à la main qui ignore les liens entre parties, premier lot)
+lequel, le compare à EDT, liste ce qui rend le parcours confus (dont trois bugs : le double comptage des spécialités, lot 4 ; le placement à la main qui ignorait les parties de classe, C13, corrigé ; la vue d'une classe sans les cours de ses groupes, C14, lot 1)
 et propose des simplifications. Les décisions à prendre sont rassemblées en section 7.*
 
 **Sources.**
@@ -464,7 +464,9 @@ temps ne peut jamais être enregistré avec un chevauchement strict sur une ress
 contrôle ; règle dans `spec.md` BR-001, « Contrôle immédiat au placement à la main » ; tests
 `timetable_base/tests/test_placement_class_parts.py` : classe entière et groupe dans les deux sens,
 même groupe, même partie, parties liées refusés ; même partition, lien ôté, créneaux disjoints
-acceptés ; déplacement et ajout d'un groupe à un cours placé contrôlés). La fenêtre de conflit
+acceptés ; déplacement et ajout d'un groupe à un cours placé contrôlés ; enfants alignés d'un même
+cours composé acceptés ensemble, même sur des parties liées, mais un cours de la classe au même
+moment refusé). La fenêtre de conflit
 affiche la partie en cause (type `class_part`).
 
 *Décision d'origine* : **à corriger dans le premier lot, ultra prioritaire**, avant le reste
@@ -491,6 +493,26 @@ toujours le même enseignant, que le contrôle voit) ; à la lecture du code, il
 refusés non plus. Tests : un test par cas (classe entière et groupe, même groupe, même partie,
 parties liées), et le même jeu que le moteur pour que placement à la main et calcul disent la même
 chose.
+
+### C14. Bug : la vue d'une classe ne montre pas les cours de ses groupes — *premier lot*
+
+Constaté le 30 décembre 2026 en vérifiant C13 dans le navigateur. Dans **Emploi du temps ›
+Visualiseur**, filtré sur la seule **6E1**, le cours ALLEMAND LV1 du groupe 6LV1ALL1 (lundi 8 h)
+**n'apparaît pas**, alors que ce groupe contient la partie ALL1 de la 6E1 ; il n'apparaît qu'en
+ajoutant son enseignante au filtre. Cause, dans `TimetableGrid.vue::belongsTo` : un cours
+appartient à la grille d'une classe seulement s'il porte cette classe **directement**
+(`division_ids`) ; un cours de groupe n'en porte jamais (c'est normal, voir C13), il n'est donc
+jamais montré dans la vue de ses classes. Le chef d'établissement qui regarde l'emploi du temps
+d'une classe ne voit ni ses langues, ni ses options, ni ses spécialités, et peut croire un créneau
+libre — d'autant que, depuis C13, le placement le refusera.
+
+Comme EDT, la vue d'une classe doit montrer **aussi les cours de ses groupes et de ses parties**
+(un cours de groupe y est un cours « partiel » : seule une partie de la classe y assiste). À
+réaliser dans le premier lot. Pistes à vérifier à la réalisation : un champ calculé du cours listant
+les classes atteintes par ses groupes et ses parties (lu par `belongsTo` et par le chargement des
+cours filtrés), la présentation d'un cours partiel dans la case (partie concernée), et la même
+règle pour l'impression de l'emploi du temps d'une classe (`reports/timetable.py`) et pour la carte
+de chaleur. Test : vue 6E1 montrant le cours de 6LV1ALL1.
 
 ## 4. Propositions
 
@@ -1582,7 +1604,7 @@ un lien depuis la fenêtre de conflit du visualiseur, comme le mode diagnostic d
 | 5 | Dotation et provisoires modifiables dans le TRMD (P5) ? | **Décidé le 30 décembre 2026 (après réexamen) : dotation oui, moyens provisoires non.** La dotation se saisit dans l'encadré sous le TRMD (décisions 9 à 13) ; le TRMD est entièrement en consultation ; les moyens provisoires se saisissent dans Ressources › Enseignants (enseignant « provisoire » et ses heures par discipline), avec des liens génériques depuis le TRMD (« Ouvrir dans l'écran » dans les fenêtres « N éléments » ; lien par ligne vers un écran filtré, à spécifier) |
 | 6 | Que devient la dotation par discipline (`TrmdBudget`) ? *Reformulée le 30 décembre 2026* : c'est la **ventilation validée** de la DHG (TRM, EPP), contrôlée par STS-web (C9, correction). | **Décidé le 30 décembre 2026 : ne rien changer pour l'instant, et laisser la saisie dans la fiche Discipline** (pas de retrait du bloc « Budgets TRMD »). Cible pour plus tard, avec l'encadré de DHG et le TRMD par établissement (décisions 9 à 13, C11), qui touchent les mêmes calculs : **la ventilation s'affiche dans le panneau de dotation en haut à droite, pas dans le TRMD** (précisé le 30 décembre) — lignes « Ventilé » (Σ `TrmdBudget` de l'établissement) et « Reste à ventiler », voir « DHG et ventilation » sous P5 ; un point à traiter signale une somme ventilée au-delà de la DHG (l'« écart TRMD » de STS-web) ; le point à traiter par discipline existant (« HSA nécessaires au-delà des HSA allouées », le contrôle des HSA par discipline de STS-web) reste, calculé établissement par établissement. Le TRMD lui-même n'ajoute pas de colonne. Défauts connus en attendant : HSA additionnées sur tous les établissements, heures postes et postes non lus. **DHG et ventilation ne sont pas deux sources d'une même vérité** (examiné le 30 décembre) : voir « DHG et ventilation » sous P5. |
 | 7 | Désactiver un service (P9) ? | **Décidé le 30 décembre 2026 : non, pas d'état « désactivé »** (trop de lecteurs à filtrer, risque d'incohérence, nouvel état à expliquer). Un enseignement non ouvert dans une classe se met à **0 h** (retouche locale conservée, décision 1 ; « Revenir au MEF » la rétablit) ; deux retouches d'affichage dans `ui.json` : ligne d'un service à 0 h grisée, « Services sans enseignant » limité aux services qui ont des heures ; une phrase dans le guide. « Exclure de la remontée STS » reste indépendant |
-| 8 | Ordre de réalisation | **Décidé le 30 décembre 2026.** Lot 1, ultra prioritaire : correction du placement à la main par parties de classe (C13) — **réalisé le 30 décembre 2026**. Lot 2 : menu par phase (décision 3, 14 entrées), Élèves dans Ressources (décision 2), retouches `ui.json` des services à 0 h (décision 7). Lot 3 : recopie champ par champ depuis le MEF et « Revenir au MEF » (décision 1). Lot 4 : groupes de spécialité en deux temps (décision 4), avec les exigences de P1 (bug C7) et la protection des cours placés (P8). Lot 5 : liens entre parties de classe (décision 15). Lot 6 : TRMD par établissement et encadré de dotation (décisions 5, 9 à 14), loupes du TRMD — les loupes (colonnes, ouverture générique d'une fiche ou d'un écran depuis une ligne) restent au lot 6 (décidé le 30 décembre 2026) |
+| 8 | Ordre de réalisation | **Décidé le 30 décembre 2026.** Lot 1, ultra prioritaire : correction du placement à la main par parties de classe (C13) — **réalisé le 30 décembre 2026** ; vue d'une classe qui montre aussi les cours de ses groupes (C14, ajouté le 30 décembre 2026) — **à faire**. Lot 2 : menu par phase (décision 3, 14 entrées), Élèves dans Ressources (décision 2), retouches `ui.json` des services à 0 h (décision 7). Lot 3 : recopie champ par champ depuis le MEF et « Revenir au MEF » (décision 1). Lot 4 : groupes de spécialité en deux temps (décision 4), avec les exigences de P1 (bug C7) et la protection des cours placés (P8). Lot 5 : liens entre parties de classe (décision 15). Lot 6 : TRMD par établissement et encadré de dotation (décisions 5, 9 à 14), loupes du TRMD — les loupes (colonnes, ouverture générique d'une fiche ou d'un écran depuis une ligne) restent au lot 6 (décidé le 30 décembre 2026) |
 | 9 | Encadré de dotation sous le TRMD (P5) : où calculer ? | **Décidé le 29 décembre 2026 : modèle de synthèse transitoire (B)**, les 3 valeurs saisies rangées sur l'établissement |
 | 10 | Unité des IMP dans l'encadré (P5) ? | **Décidé le 29 décembre 2026 : en heures**, comme la colonne IMP actuelle du TRMD |
 | 11 | Montage de l'écran TRMD + dotation (P5) ? | **Décidé le 29 décembre 2026 : montage S2** (liste des établissements, fiche de dotation, TRMD de l'établissement choisi), disposé en panneaux imbriqués (décision 13) ; sélecteur d'établissement global écarté |

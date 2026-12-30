@@ -177,3 +177,39 @@ def test_adding_a_group_to_a_placed_course_is_checked(ctx):
     with pytest.raises(PlacementConflictError):
         other.update(db, {"group_ids": [ctx["groups"]["all"].id, ctx["groups"]["lat"].id]})
     db.rollback()
+
+
+def _composed(ctx, minutes, *group_keys):
+    """Cours composé (alignement) placé à `minutes`, un enfant par groupe, chacun son enseignant."""
+    db = ctx["db"]
+    parent = ctx["course"](minutes=None)
+    parent.update(db, {"is_composed": True})
+    children = [ctx["course"](minutes=None, parent_id=parent.id, group_ids=[ctx["groups"][key].id]) for key in group_keys]
+    parent.update(db, {"timeslot_id": _slot(db, minutes).id})
+    db.commit()
+    return parent, children
+
+
+def test_aligned_children_of_one_composed_course_run_together(ctx):
+    """Orthogonalité structurelle (BR-001, règle 1) : les enfants d'un même cours composé sont un
+    seul événement — l'alignement est voulu, même sur des parties liées (Espagnol et Latin) ; le
+    contrôle des parties de classe ne les oppose ni entre eux ni à leur parent."""
+    db = ctx["db"]
+    parent, children = _composed(ctx, 600, "esp", "lat")
+    for child in children:
+        db.refresh(child)
+        assert child.timeslot_id == parent.timeslot_id  # les deux enfants au même créneau
+    # Déplacer le cours composé entier reste possible ; les enfants suivent.
+    parent.update(db, {"timeslot_id": _slot(db, 660).id})
+    db.commit()
+    for child in children:
+        db.refresh(child)
+        assert child.timeslot_id == _slot(db, 660).id
+
+
+def test_course_of_the_class_against_an_aligned_course_is_refused(ctx):
+    """L'alignement ne protège que ses propres enfants : un cours de la classe entière au même
+    moment occupe les élèves des groupes alignés, il est refusé."""
+    _composed(ctx, 600, "esp", "all")
+    error = _refused(ctx, division_ids=[ctx["d4b"].id])
+    assert "partie de classe commune" in str(error)
