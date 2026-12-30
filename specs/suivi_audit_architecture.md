@@ -2767,3 +2767,87 @@ entrées 5 et 11.
   × processus d'impression « auto » peuvent peser (documenté, réglable par `SKOLASTIX_WORKERS` ou
   `printing.workers`) ; une installation par le dépôt reste en `in_web` tant que l'administrateur ne
   change pas son `instance.yaml` (les exemples d'unités le guident).
+
+### Clôture de la vague 3 — 2026-12-30
+
+Suite complète du back après l'entrée 29, sur le commit `0b0fde8e` : `pytest` — 2 795 réussis,
+3 ignorés, en 10 min 30. Front : `vitest run` — 1 003 réussis (entrée 28, dernier changement du
+front) ; `npm run typecheck` sans erreur.
+
+## Bilan de la mise en œuvre — 2026-12-30
+
+### Ce qui est fait
+
+Toutes les recommandations des vagues 0, 0 bis, 1, 2 et 3 de l'audit, **sauf BACK-6** (plan
+multi-base, écarté par l'utilisateur le 2026-12-30), en 29 étapes (entrées 1 à 29) et une vingtaine
+de commits sur la branche `005-improve-ui`, aucun poussé.
+
+| | Début | Fin |
+|---|---|---|
+| Tests du back (`pytest`) | 2 425 réussis | 2 795 réussis |
+| Tests du front (`vitest`) | 855 réussis | 1 003 réussis |
+| ruff / ESLint (cliquet) | — / 1 393 (entrée 19) | 1 106 / 1 047 |
+
+Mesures principales (détail dans chaque entrée) :
+
+| Point | Avant | Après |
+|---|---|---|
+| Requêtes SQL d'une lecture minimale (surcoût fixe) | 23 | 12 |
+| Liste des cours : requêtes SQL | 2 374 | 57 |
+| Liste des cours : données de la liste | 757 Ko | 27 Ko |
+| Liste des élèves (photos hors des listes) | 29,8 Mo | 1,26 Mo |
+| Grille en mode système / requêtes du score | 20 s / 10 115 | 3 s / 99 |
+| Morceau d'entrée du front | 432 Ko | 203 Ko |
+| `App.vue` / `GenericForm.vue` / `GenericList.vue` (lignes) | 2 451 / 3 253 / 3 827 | 305 / 679 / 582 |
+| `architecture.md` | 12 886 lignes | sommaire de 87 lignes + 34 fichiers |
+| Note `systemd-analyze security` des unités du paquet | 8,4 | 1,5 |
+
+### Décisions qui attendent l'utilisateur
+
+*Apparence (rien n'a changé à l'écran ; à activer ou non) :*
+1. Deux règles CSS qui n'avaient jamais d'effet (cadre des champs durée et créneau dans la fiche,
+   marges des paragraphes du HTML des assistants), retirées plutôt qu'activées (entrée 22).
+2. Le type des champs calculés dans le schéma servi à l'interface : il changerait l'affichage
+   d'une vingtaine de champs (entrée 24).
+3. Les règles `.help-tooltip strong|em…`, inactives, déplacées telles quelles (entrée 23).
+
+*Choix faits pendant la mise en œuvre, à valider :*
+4. `!=` et `not in` incluent les valeurs vides (sémantique d'Odoo), règles de droits comprises.
+5. Une colonne calculée sans expression SQL ne se trie plus et n'a plus de sous-total.
+6. Unicité : deux valeurs vides sont distinctes (ville sans code postal, enseignant sans prénom) ;
+   le code INSEE ne fait plus partie de la règle des villes ; un lien MEF/classe ne se duplique
+   plus seul (entrée 26).
+7. Une base qui a des doublons refuse sa mise à niveau, avec leur liste ; la correction se fait en
+   SQL, l'application n'a pas d'outil (entrée 26).
+8. `label` seul nom de libellé des `ui.json` (`string` et `overrideLabel` refusés) (entrée 24).
+9. Journaux gardés 6 mois ; calendrier des périodes non importable ligne par ligne.
+10. Sessions : chacun se reconnecte une fois au déploiement ; durée de vie absolue de 12 h ; avec
+    la fenêtre d'une heure, 20 échecs sur un compte depuis plusieurs adresses le bloquent une heure.
+11. Depuis une fiche, « Retirer et placer » ne pose que la place (entrée 20).
+
+*Non fait, à décider :*
+12. Préfixe des routes par module (`/api/timetable_solver/…`) : les onglets restés sur l'ancienne
+    version recevraient des 404 (entrée 25).
+13. Route de l'emploi du temps d'un élève, laissée à part (lecture, hors du périmètre de GEN-5).
+14. Erreurs de validation affichées champ par champ (`details.fields`) dans la fiche.
+15. Restauration d'une base PostgreSQL avec plusieurs processus (entrée 29).
+16. Groupes dépliés d'office : une requête par groupe (≈ 30 sur Cours › Liste regroupée).
+17. Purge de `revoked_sessions` sans déconnexion (au démarrage ou par une tâche régulière).
+18. Contrôle de la paire de sites, devenu redondant (paire toujours rangée), qui pourrait être
+    retiré.
+
+### À faire ou à vérifier par l'utilisateur
+
+- Redémarrer le serveur de développement (il écoute désormais `127.0.0.1` ; `--network` pour le
+  réseau) et se reconnecter (nouvelle clé secrète, identifiant de session).
+- La CI n'a jamais tourné sur GitHub (rien n'est poussé) ; le paquet `.deb` n'a été ni construit
+  ni installé sous un vrai systemd ; les tests Playwright adaptés n'ont pas été relancés.
+- Installation par le dépôt : créer `data/`, `run/` et `logs/` avant de reprendre les nouveaux
+  exemples d'unités (guide super-admin § 2.7).
+- PostgreSQL : donner `CREATEROLE` au rôle applicatif pour la restauration ; ajouter l'hôte d'un
+  assistant IA autre qu'Albert à `llm_base.allowed_hosts`.
+- Bases fantômes créées avant le correctif de SEC-2, à supprimer à la main ; `trust_email` à
+  régler par fournisseur d'identité.
+- Restes de dépendances : 3 alertes Java en attente, passage de PyO3 0.22 à 0.29, outils
+  étrangers installés dans `backend/.venv`.
+- Faire relire les traductions anglaises ajoutées par un humain.
