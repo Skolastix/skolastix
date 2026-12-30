@@ -144,7 +144,7 @@ def current_db_user(
     """
     Résout (ou crée) le `User` de la base courante pour l'identité déjà vérifiée au niveau
     instance (`require_instance_session`) — un `User` vit par base, une session instance non. Pose
-    le drapeau ambiant `db.skolastix_user_id` (même idiome que `db.filter_discipline_id`,
+    le drapeau ambiant `db.skolastix_user_id` (même idiome que les gardes `db._syncing_…`,
     architecture.md §15.V) : lu par le moteur de droits (lot suivant), absent = mode système. Un
     utilisateur inconnu de cette base est créé à la volée SANS aucun droit (voir
     UserIdentityProvider) — visible nulle part tant qu'aucun `ResGroup` ne lui est assigné.

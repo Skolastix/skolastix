@@ -377,10 +377,17 @@ def test_computed_fields_publish_their_server_capabilities():
     subjects = field_capabilities(MODEL_MAP["subjects"])
     assert subjects["display_name"]["sortable"] is True  # nom générique : la colonne `name`
     courses = field_capabilities(MODEL_MAP["courses"])
-    assert {k: courses["unassigned_classroom_count"][k] for k in ("sortable", "filterable", "groupable")} == \
+    # Calculé en Python, sans expression SQL : aucune capacité.
+    assert {k: courses["weighted_duration_minutes"][k] for k in ("sortable", "filterable", "groupable")} == \
         {"sortable": False, "filterable": False, "groupable": False}
+    # Champ calculé stocké (core/models/stored.py) : une colonne, capable comme une colonne.
+    assert {k: courses["unassigned_classroom_count"][k] for k in ("sortable", "filterable", "groupable")} == \
+        {"sortable": True, "filterable": True, "groupable": True}
+    assert teachers["hsa_duration_minutes"]["aggregator"] == "sum"
+    # `hybrid_property` : le même calcul en Python et en SQL.
     half_board = field_capabilities(MODEL_MAP["half_board_services"])
     assert half_board["end_minutes_after_midnight"]["sortable"] is True
+    assert field_capabilities(MODEL_MAP["services"])["total_weekly_duration_minutes"]["aggregator"] == "sum"
 
 
 def _real_models():

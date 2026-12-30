@@ -306,8 +306,9 @@ déclarations de `@exposed` (`core/models/base.py`) :
   ligne concernée (§ 18.M). Champs par lot : `Course.student_ids` et `Course.student_previews`
   (`_compute_rosters`, sur `student_timetable.effective_rosters` : élèves de la structure de tous
   les cours en une requête, lignes d'aménagement de ces élèves en une, élèves détachés en une),
-  `Course.course_constraint_ids`, `Division.total_computed_student_count` et
-  `MefDivision.computed_student_count` (une requête groupée par classe et MEF).
+  `Course.course_constraint_ids`. Un champ **stocké** peut aussi déclarer `batch=` : la méthode sert
+  alors à son recalcul (§ 5.I, point 5), pas à la lecture — `Division.total_computed_student_count`
+  et `MefDivision.computed_student_count` (une requête groupée par classe et MEF).
 
 **4. Recherche par nom.** `GET /api/generic/{ressource}/name_search?q=&limit=&domain=` renvoie les
 `[id, display_name]` des enregistrements **lisibles** dont le nom correspond — le `name_search`
@@ -459,10 +460,13 @@ l'établissement des budgets, quelle que soit sa taille).
 
 **4. Champs calculés : une expression SQL, ou aucune capacité.** Le serveur ne trie, ne filtre et ne
 regroupe que ce qu'il peut écrire en SQL. Comme pour un champ calculé non stocké d'Odoo, un champ
-calculé **sans expression SQL** est désormais publié **ni triable, ni filtrable, ni regroupable**
+calculé **sans expression SQL** est publié **ni triable, ni filtrable, ni regroupable**
 (`_publish_capabilities(…, sql=False)` ; un `info` du modèle ne peut pas le rendre capable) : une
-colonne qui ne se trie pas au serveur ne se présente plus comme triable. `field_sql_expression(modèle,
-champ)` dit si un champ en a une :
+colonne qui ne se trie pas au serveur ne se présente pas comme triable. **Jamais de calcul écrit deux
+fois** (décision du 2026-12-30) : pas d'expression SQL écrite à côté d'une propriété Python qui
+calcule la même chose ; un champ calculé obtient ses capacités par une `hybrid_property` (un seul
+calcul, valable sur les deux) ou en étant **stocké** (point 5). `field_sql_expression(modèle, champ)`
+dit si un champ a une expression :
 - une **colonne** : elle-même ;
 - un **champ lié** (`related_field`) : la valeur de la cible en **sous-requête scalaire corrélée**
   sur la relation, critères de la jointure compris (la ligne de contraintes d'un enseignant se
@@ -470,10 +474,16 @@ champ)` dit si un champ en a une :
   liés (`School.academie_id` → ville → département) s'emboîte. La cible est lue sur un alias de sa
   table, hors règles de lecture, comme le champ lié lui-même (D11, § 18.M) ; une relation sur le
   modèle lui-même ou vers une propriété Python n'a pas d'expression ;
-- un champ exposé qui déclare **`@exposed(sql=lambda cls: …)`** : l'expression déclarée, qui doit
-  rendre la même valeur que la propriété et ne lire que des colonnes de la ligne (ou des champs liés),
-  jamais des lignes soumises aux droits ;
-- une `hybrid_property` qui a une expression (`@x.expression`) ;
+- un champ calculé **stocké** (`@exposed(store=True)`, point 5) : c'est une colonne ;
+- une **`hybrid_property`** : son expression (`@x.expression`), ou à défaut **son corps lu sur la
+  classe** — le même calcul en Python et en SQL. C'est la forme de l'arithmétique sur les colonnes de
+  la ligne : `total_weekly_duration_minutes` des services et des gabarits MEF (somme des trois durées,
+  `timetable_preparation/models/mef.py::total_weekly_duration`), `end_minutes_after_midnight` des
+  services de demi-pension (début + durée). `zero_if_null(x)` (`models/base.py`) y rend une valeur
+  vide nulle : `coalesce(x, 0)` sur une expression, `x or 0` sur une valeur. Un corps qui ne produit
+  pas d'expression SQL sur la classe (il lit une session, une relation) n'en a pas : le champ reste
+  sans capacité, sans erreur. L'ancien `@exposed(sql=lambda cls: …)`, qui obligeait à écrire le
+  calcul une seconde fois en SQL, est **retiré** (ses deux usages sont devenus des `hybrid_property`) ;
 - `display_name` d'un modèle qui garde le nom générique (`CRUDMixin.display_name`) et a une colonne
   `name` : cette colonne. Un nom redéfini en Python n'est ni triable ni regroupable ; il reste
   **filtrable** (par `ilike`, recherche par nom) si le modèle a des colonnes de nom.
@@ -484,37 +494,165 @@ regroupable et l'agrégat s'il est déclaré (`test_every_published_capability_w
 une capacité publiée est une capacité réelle du serveur. Le fichier passe sous SQLite et sous
 PostgreSQL (`SKOLASTIX_TEST_DB_BACKEND=postgres`).
 
-**Inventaire des champs calculés** (relevé le 2026-12-30 sur tous les modèles de l'instance ; « en
-liste » : colonne déclarée par un écran, affichée par défaut ou masquée ; toute autre colonne reste
-proposée par le sélecteur de colonnes) :
+**Inventaire des champs calculés** (relevé le 2026-12-30 sur tous les modèles de l'instance, mis à
+jour le même jour avec les champs stockés ; « en liste » : colonne déclarée par un écran, affichée par
+défaut ou masquée ; toute autre colonne reste proposée par le sélecteur de colonnes) :
 
 | Modèle | Champ(s) | En liste | Décision |
 |---|---|---|---|
 | `teachers` (18), `divisions` (14) | contraintes horaires recopiées (`max_hours_per_day`…, `HasResourceConstraint`) | — | champ lié : expression SQL automatique |
 | `services` | `division_id`, `reduced_group_student_count` | par défaut | champ lié : expression SQL automatique |
 | `services`, `class_parts`, `mef_services`, `ref_cities`, `schools`, `service_repartitions` | `mef_id`, `ref_grade_id`, `alignment_color`, `division_id`, `academie_id`, `mef_service_id` | — | champ lié : expression SQL automatique |
-| `services`, `mef_services` | `total_weekly_duration_minutes` | par défaut (services) | `sql=` : somme des trois durées de la ligne ; agrégat `sum` (tableau croisé des services) |
-| `half_board_services` | `end_minutes_after_midnight` | — | `sql=` : début + durée |
+| `services`, `mef_services` | `total_weekly_duration_minutes` | par défaut (services) | `hybrid_property` : somme des trois durées de la ligne ; agrégat `sum` (tableau croisé des services) |
+| `half_board_services` | `end_minutes_after_midnight` | — | `hybrid_property` : début + durée |
 | 44 modèles au nom générique | `display_name` | — | la colonne `name` |
 | 49 modèles au nom redéfini (`teachers`, `students`, `courses`…) | `display_name` | — | ni triable ni regroupable ; filtrable par nom (`ilike`) pour 14 d'entre eux |
-| `divisions` | `total_forecast_student_count`, `total_computed_student_count` | par défaut | aucune capacité : somme et comptage sur des lignes soumises aux droits (liens MEF, élèves) ; une expression SQL les lirait sans droits. À stocker si le tri est demandé |
-| `mef_divisions` | `computed_student_count` | — | aucune capacité (comptage d'élèves, même raison) |
+| `divisions` | `total_forecast_student_count`, `total_computed_student_count` | masquées | **stockés** : liens MEF–classe (prévision), élèves (effectif) ; « Classes sans élève » = effectif nul |
+| `mef_divisions` | `computed_student_count` | — | **stocké** : élèves de la classe dans ce MEF |
+| `teachers` | 9 durées (`discipline_duration_minutes`, `hsa_duration_minutes`…) | — | **stockées** : lignes de volumes horaires, cours (durée, alternance, périodes et leurs dates, enfants, pondération) ; totaux de toutes les disciplines (la part d'une discipline : `Teacher.durations_for_discipline`) |
+| `courses` | `unassigned_classroom_count` | — | **stocké** : salles demandées et groupes de salles |
+| `half_board_services` | `is_conform` | — | **stocké** : colonnes du service, et toute écriture des réglages de la grille (`GridDaySettings`) ou d'un paramètre système (`depends_models`) |
 | `subject_to_subject_constraints` | `summary` | par défaut | aucune capacité : texte traduit, composé en Python |
-| `student_course_adjustments` | `effective_begin_date`, `effective_end_date`, `state` | masquées | aucune capacité : lisent le projet d'accompagnement (droits) ; `state` dépend du jour |
+| `student_course_adjustments` | `effective_begin_date`, `effective_end_date`, `state` | masquées | aucune capacité : lisent le projet d'accompagnement ; `state` dépend du jour |
+| `student_accompaniment_projects` | `unaccompanied_course_count`, heures de cours et accompagnées, `below_notification` | — | aucune capacité, **non stockables** : dépendent du **jour** (accompagnants actifs, aménagements en cours) et de tout l'emploi du temps de l'élève ; voir la proposition plus bas |
 | `alternations`, `courses`, `subjects` | `week_calendar_ids`, `course_constraint_ids`, `student_ids`, `student_previews`, `subject_constraint_ids` | masquée (alternances) | aucune capacité : listes calculées |
-| `teachers` | 9 durées (`discipline_duration_minutes`, `hsa_duration_minutes`…) | — | aucune capacité : sommes sur les cours, services et missions |
-| `courses` | `weighted_duration_minutes`, `weekly_average_duration_minutes`, `unassigned_classroom_count`, `composition_mode`, `composition_mapping`, `has_heterogeneous_weighting`, `is_exported_to_sts` | — | aucune capacité : calcul Python sur les relations et les réglages |
-| autres | `classroom_is_group`, `is_conform`, `is_synced_with_mef_service`, 5 champs des projets d'accompagnement, `unaccompanied_courses`, `criterion_city_id`, 4 champs des créneaux, `week_calendars.end_date` | — | aucune capacité : calcul Python (réglages, calendrier, relations) |
+| `courses` | `weighted_duration_minutes`, `weekly_average_duration_minutes`, `composition_mode`, `composition_mapping`, `has_heterogeneous_weighting`, `is_exported_to_sts` | — | aucune capacité : calcul Python sur les relations et les réglages |
+| autres | `classroom_is_group`, `is_synced_with_mef_service`, `unaccompanied_courses`, `criterion_city_id`, 4 champs des créneaux, `week_calendars.end_date` | — | aucune capacité : calcul Python (réglages, calendrier, relations) |
 
 Les ressources virtuelles (`TransientModel`) gardent leurs capacités : leurs lignes sont calculées en
 Python, elles restent une autre source de données pour la liste (SEP-5 : comme les lignes d'un
 assistant).
 
-**Ce que voit l'utilisateur dès maintenant.** Le navigateur lit ces capacités telles quelles
-(§ 15.X) : les colonnes calculées sans expression SQL (effectifs des classes, heures des
-enseignants, résumé d'une règle entre matières…) ne se trient plus au clic, ne se proposent plus
-dans le filtre personnalisé ni dans le regroupement, alors que la liste du navigateur les triait
-encore en mémoire.
+**Ce que voit l'utilisateur.** Le navigateur lit ces capacités telles quelles (§ 15.X) : une
+colonne calculée sans expression SQL (résumé d'une règle entre matières, cours sans accompagnant…)
+ne se trie pas au clic et ne se propose ni dans le filtre personnalisé ni dans le regroupement. Les
+effectifs des classes et les heures des enseignants, qui ne se triaient plus depuis l'entrée 18 du
+suivi de l'audit, se trient, se filtrent et se regroupent de nouveau depuis qu'ils sont stockés.
+
+**5. Champs calculés stockés : `@exposed(store=True)`, le `store=True` d'Odoo** (`core/models/stored.py`,
+décision du 2026-12-30, n° 5 du suivi de l'audit). Un champ qui lit d'autres lignes (effectifs d'une
+classe, heures d'un enseignant) n'a pas d'expression SQL simple, et l'écrire une seconde fois en SQL est
+exclu. Sa valeur est donc **stockée** dans une colonne et tenue à jour par l'ORM ; le calcul reste
+celui de la propriété Python :
+
+```python
+@exposed(store=True, depends=("mef_links.forecast_student_count",))
+@property
+def total_forecast_student_count(self) -> int:
+    return sum(link.forecast_student_count or 0 for link in self.mef_links)
+```
+
+- **Déclaration.** À la création de la classe (`Base.__init_subclass__`) ou à l'application d'une
+  extension (`apply_extension`, pour un champ ajouté par un module), la propriété devient une
+  **colonne du même nom**, du type de son annotation de retour (`int`, `float`, `bool` — autre chose
+  est refusé), non nulle avec une valeur par défaut en base (0, faux) — la règle 1 des extensions est
+  donc tenue —, en lecture seule (`readOnly`), jamais recopiée (`copy: False`). Comme une colonne,
+  elle se trie, se filtre, se regroupe et s'agrège (`sum` par défaut pour un nombre), et le schéma la
+  publie avec son type et non nulle (le contrat typé du § 5.J aussi). Elle n'est **jamais une
+  entrée** : absente des schémas de création et de modification (comme les champs d'audit), ignorée
+  par `create`/`update`/`clean_payload` et par les commandes d'une liste intégrée
+  (`_is_read_only_computed`), non importable (`data_exchange/fields.py`), seulement exportée.
+- **Dépendances.** `depends` : des chemins pointés de **relations**, terminés au besoin par une
+  **colonne** (`courses.duration_minutes`, `classroom_requirements.classroom.children_classrooms`, ou
+  une colonne de la ligne : `start_minutes_after_midnight`) — un chemin qui désigne autre chose
+  (propriété, champ stocké d'un autre modèle) est refusé à la résolution, que vérifie un test.
+  `depends_models` : des modèles dont **toute** écriture recalcule **tous** les enregistrements, pour
+  une dépendance qui n'est pas un chemin (`HalfBoardService.is_conform` : `GridDaySettings`,
+  `SystemSetting` ; quelques lignes). Un champ calculé par une méthode `batch=` (§ 5.H) l'emploie pour
+  son recalcul, en une requête pour tous les enregistrements ; ses chemins servent alors aux seuls
+  déclencheurs, ils ne sont pas préchargés.
+- **Déclencheurs.** Les chemins sont résolus une fois en « déclencheurs » : pour chaque modèle et
+  chaque maillon, les attributs dont le changement compte — la clé étrangère ou la relation inverse
+  qui fait entrer une ligne dans le maillon ou l'en sortir, la relation ou la colonne suivante.
+  Trois écouteurs de la session : `before_flush` relève, **dans l'état d'avant l'écriture**, les
+  enregistrements concernés par une ligne supprimée ou qui change de liens (l'ancienne classe d'un
+  élève) ; `after_flush`, **dans l'état d'après**, ceux d'une ligne créée ou modifiée (sa nouvelle
+  classe ; un enregistrement créé est toujours calculé) ; `after_flush_postexec` recalcule. Le premier
+  maillon d'un one2many se lit sur la clé étrangère de la ligne (ancienne et nouvelle valeur), sans
+  requête ; les suivants, en une requête par maillon (`relation.any(…)`), sur la connexion. Une ligne
+  qui ne change que la colonne au bout du chemin n'est relevée qu'après l'écriture (ses liens n'ont
+  pas changé).
+- **Recalcul, en lot, dans la même transaction.** Les enregistrements relevés sont relus en une
+  requête (`populate_existing`), leurs relations chargées en lot (`selectinload` des chemins), les
+  champs calculés dans l'ordre de leur déclaration — un champ peut lire un champ stocké du même modèle
+  déclaré avant lui (`hsa_duration_minutes` additionne les huit autres) —, et les valeurs qui
+  changent sont écrites par **une seule** requête `UPDATE` à plusieurs jeux de paramètres. Elles sont
+  posées aussi sur les objets déjà chargés (`set_committed_value`) : la réponse d'une écriture montre
+  la valeur recalculée. Tout est dans la transaction de l'écriture : un retour arrière annule aussi
+  les valeurs.
+- **Droits : calculé sans les règles de lecture**, comme Odoo calcule un champ stocké — sinon la
+  valeur dépendrait de qui a écrit en dernier. Les relevés passent par la connexion ; le calcul, par la
+  session elle-même pour un utilisateur sans restriction (suspendu le temps du calcul, comme `sudo`) ou
+  sans utilisateur, par la seconde session du mode système pour un utilisateur restreint (§ 18.M).
+  **Conséquence à surveiller** : un champ stocké est lisible par quiconque lit le modèle ; il ne doit
+  donc rien contenir qu'un lecteur du modèle n'ait le droit de voir. Les champs stockés d'aujourd'hui
+  sont des nombres d'élèves, des sommes de durées, un nombre de salles et un booléen : aucun nom ni
+  aucune donnée d'une ligne illisible n'en sort. (Avant, les effectifs étaient comptés avec les règles
+  du lecteur : un compte restreint aux élèves d'une classe voyait des effectifs partiels.)
+- **Ce qui échappe à l'ORM** : SQL brut (données de démonstration, `hooks.py`, migrations), cascade
+  faite par la base seule, restauration d'un fichier. Rien ne le voit ; `recompute_stored_fields(db,
+  modèles)` recalcule tout (en mode système, sans valider) — appelé à la fin de `init_demo.py`, par les
+  migrations qui créent un champ stocké, et par la commande
+  `python -m backend.app.core.modules recompute --db <base>` (ou `--all`). Les écritures de
+  l'application passent toutes par `create`/`update`/`delete` (une écriture directe d'un objet est
+  refusée), et les suppressions en cascade de `CRUDMixin.delete` aussi.
+- **Bases existantes.** Les ajouts automatiques du schéma (§ 28.C) créent la colonne à sa valeur par
+  défaut ; une migration `post_` du module, écrite avant la montée de version, la remplit
+  (`recompute_stored_fields`) : `base_school` 1.14.0, `timetable_base` 1.13.0, `timetable_preparation`
+  1.2.0.
+- **Limites assumées.** Un champ stocké ne dépend pas d'un champ stocké d'un **autre** modèle (refusé :
+  le recalcul ne chaîne pas les modèles). Une dépendance au **jour** ne se déclare pas : un tel champ
+  ne peut pas être stocké. Les valeurs suivent les écritures de l'ORM de la même transaction ; une
+  lecture dans une autre transaction voit la dernière valeur validée.
+- **Pourquoi pas une bibliothèque** (comparaison du 2026-12-30). SQLAlchemy n'a pas d'équivalent du
+  `store=True` + `depends` d'Odoo : il fournit `hybrid_property` (même ligne, utilisé ci-dessus),
+  `Computed` (colonne générée par la base, même ligne), `column_property` (calcul écrit en SQL) et les
+  évènements de session sur lesquels `stored.py` repose. **sqlalchemy-utils** (0.43, maintenu) propose
+  deux outils voisins, écartés d'après leur documentation et leur source :
+  - `@observes('chemin')` : calcul Python appelé en `before_flush` **une fois par enregistrement
+    racine**, relations chargées à la demande objet par objet (aucun lot : N+1 sur une liste), sur la
+    collection liée **entière** ; ne suit que des relations (pas d'écriture d'un réglage, pas de
+    `depends_models`) ; recalcul de l'**ancien** parent d'une ligne déplacée non garanti ; aucun
+    mode système ;
+  - `@aggregated` : agrégat écrit **en SQL** (`func.count`, `func.sum`), une requête `UPDATE` par champ
+    et par écriture, mais l'ancien parent d'une ligne déplacée n'est pas recalculé (la condition ne lit
+    que la clé étrangère actuelle), et il ne couvre que des agrégats.
+  Les besoins du projet (calcul Python en lot, états avant et après l'écriture, dépendance aux
+  réglages, calcul hors règles de lecture, recalcul complet après du SQL brut) ne sont couverts par
+  aucun des deux : d'où `stored.py`.
+
+**Champs stockés aujourd'hui** : les effectifs des classes (`divisions.total_forecast_student_count`,
+`total_computed_student_count`) et des liens MEF–classe (`mef_divisions.computed_student_count`), les
+neuf durées des enseignants (totaux de toutes leurs disciplines : la synthèse TRMD et l'affectation
+automatique lisent la part d'une discipline par `Teacher.durations_for_discipline(discipline_id)` — le
+contexte ambiant `db.filter_discipline_id` du § 15.V, qui changeait la valeur d'une propriété selon
+l'appelant, est retiré : une valeur stockée ne dépend pas de qui la lit), les salles à attribuer d'un
+cours (`courses.unassigned_classroom_count`) et la conformité d'un service de demi-pension à la grille
+(`half_board_services.is_conform`). Les points à traiter du tableau de bord qui portent sur eux se
+comptent au serveur (§ 28.Q) et leurs listes s'ouvrent ; « Classes sans élève » et l'étape « Élèves »
+portent sur `total_computed_student_count` (`= 0`, `> 0`) : un élève rattaché à une classe a toujours
+un des MEF de la classe (`Student._check_student_mef_matches_division`), l'effectif calculé compte donc
+tous les élèves de la classe — un one2many (`student_ids`) n'est pas filtrable (§ 15.X).
+
+**Non stockable : les cours sans accompagnant d'un projet d'accompagnement**
+(`student_accompaniment_projects.unaccompanied_course_count`, point à traiter « Projets
+d'accompagnement dont des cours n'ont aucun accompagnant »). Le calcul dépend du **jour** (accompagnants
+actifs aujourd'hui, aménagements en cours) et de tout l'emploi du temps de l'élève (structure de la
+classe, groupes, aménagements, personnels des cours) : aucune écriture ne signale le passage d'un jour,
+et la liste des dépendances serait aussi longue que l'emploi du temps. Il reste compté dans le
+navigateur sur ses colonnes (repli de `services/tileData.ts`), et sa liste ne s'ouvre toujours pas
+filtrée. **Proposition** (non faite, à décider) : une **méthode de recherche** déclarée par le champ,
+le `search=` d'Odoo pour un champ calculé non stocké — `@exposed(search="_search_unaccompanied")`, une
+méthode qui reçoit l'opérateur et la valeur, calcule en Python, par lot, les projets qui vérifient la
+condition et rend un domaine `[("id", "in", ids)]`. Le calcul reste écrit une fois ; le champ devient
+filtrable (pas triable). Le coût est celui d'un calcul complet à chaque filtre (deux projets dans la
+démo).
+
+**Coût en écriture** (budgets du § 9.L) : un élève qui change de classe, 43 requêtes dont 8 de
+recalcul (deux classes et leurs liens MEF–classe) ; la durée d'un cours, 65 dont 12 (ses enseignants :
+leurs cours et leurs lignes de volumes horaires, chargés en lot) ; aucune pente. Un geste de la grille
+(changer de créneau) ne touche aucune dépendance : rien n'est recalculé. Les listes ne chargent plus
+ce que lisaient ces champs : `teachers` 31 → 28 requêtes, `divisions` 26 → 25, `courses` 50 → 48.
 
 **Mesures** (copie de la base de démo, administrateur de test, à chaud) : cours filtrés par
 `subject_id ilike "fran"` et triés sur le nom de la matière, 118 lignes : 12 requêtes, 10 ms ;
@@ -559,7 +697,10 @@ précisions, sur les seuls schémas de lecture des ressources typées :
 champ calculé avec le type de l'annotation de retour de sa méthode (`def display_name(self) -> str`,
 `-> int`, `-> bool`, `-> list[dict]`), comme un champ d'Odoo déclare le sien :
 `generic.computed_return_type`. Le contrat le reprend tel quel. Sans annotation, avec une annotation
-illisible ou un type sans forme JSON, le champ reste sans type (`Any`). Deux conséquences :
+illisible ou un type sans forme JSON, le champ reste sans type (`Any`). Un champ calculé **stocké**
+(§ 5.I, point 5) est une colonne du type de son annotation : il est publié comme une colonne, non nul,
+donc obligatoire et non nul dans le contrat (`number` et non `number | null` côté TypeScript). Deux
+conséquences :
 
 - **le rendu** : l'interface en tire le type du champ (`interfaceTypeOf`) — un nombre s'aligne à
   droite et se filtre par comparaison, un booléen devient une case à cocher. Un widget déclaré

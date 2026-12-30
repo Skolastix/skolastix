@@ -600,6 +600,14 @@ nom d'un lien `subject_id ilike`) et triée sur le nom de la matière : 22 + 0 (
 `read_group` des cours par matière (many2one) et par enseignant (many2many), avec la somme des
 durées : 15 + 0 chacun (borne 18).
 
+**Champs calculés stockés** (§ 5.I, point 5, 2026-12-30) : deux **écritures** mesurées (un `PATCH`
+amorcé par une première écriture différente) qui déclenchent un recalcul — un élève qui change de
+classe, 43 + 0 (borne 46 ; 35 sans les écouteurs du recalcul), la durée d'un cours non placé, 65 + 0
+(borne 68 ; 53 sans eux). Les listes ne chargent plus ce que lisaient ces champs : `teachers` 31 → 28,
+`divisions` 26 → 25, `courses` 50 → 48 (bornes resserrées à 31, 28, 51). Le geste de la grille
+(`set_placement`, 69 + 0 à sa création) mesure 74 + 0 depuis le contrôle des parties de classe au
+placement (commit `a56c056a`), à l'identique sans les écouteurs : sa borne passe à 77.
+
 ### M. Analyseurs statiques : un cliquet, seules les nouvelles erreurs bloquent (2026-12-29)
 
 Audit d'architecture du 2026-12-29, [TRANS-2](../audit_architecture.md#trans-2) point 1. Quatre

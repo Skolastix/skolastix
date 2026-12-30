@@ -931,9 +931,9 @@
                 "resourceKey": "divisions",
                 "domain": [
                   [
-                    "student_ids",
+                    "total_computed_student_count",
                     "=",
-                    false
+                    0
                   ]
                 ],
                 "screen": "divisions_setting"

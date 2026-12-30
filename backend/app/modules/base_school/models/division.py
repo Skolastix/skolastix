@@ -55,27 +55,39 @@ class Division(Base):
         info={"label": N_("Services (tous MEF)"), "readOnly": True}
     )
 
-    @exposed
+    # Effectifs : champs calculés STOCKÉS (core/models/stored.py, architecture.md § 5.I) — colonnes
+    # tenues à jour par l'ORM, donc triables, filtrables et regroupables au serveur. Calculés sans
+    # les règles de lecture de l'utilisateur (un nombre d'élèves, pas leurs noms).
+    @exposed(store=True, depends=("mef_links.forecast_student_count",))
     @property
     def total_forecast_student_count(self) -> int:
         return sum((link.forecast_student_count or 0) for link in self.mef_links)
 
-    @exposed(batch="_compute_student_counts")
+    @exposed(store=True, batch="_compute_student_counts", depends=("mef_links.mef_id", "students.mef_id"))
     @property
     def total_computed_student_count(self) -> int:
-        """Élèves répartis dans la classe, tous MEF liés confondus — calculé par lot (audit BACK-2) :
-        une requête groupée pour toute une liste de classes, au lieu d'une par lien MEF."""
+        """Élèves répartis dans la classe, tous MEF liés confondus — calculé par lot : une requête
+        groupée pour toutes les classes à recalculer. Un élève rattaché à une classe a toujours un
+        des MEF de cette classe (`Student._check_student_mef_matches_division`) : zéro, c'est une
+        classe sans élève (point à traiter « Classes sans élève » du tableau de bord)."""
         return batch_value(self, "total_computed_student_count", 0)
 
     @classmethod
     def _compute_student_counts(cls, db: Session, records: list, fields: set) -> dict:
-        from backend.app.modules.base_school.models.mef import MefDivision
+        """Élèves de chaque classe dont le MEF est un des MEF de la classe, en une requête groupée."""
+        from sqlalchemy import and_, func, select
 
-        counts = MefDivision.student_counts(db, [division.id for division in records])
-        return {"total_computed_student_count": {
-            division.id: sum(counts.get((division.id, link.mef_id), 0) for link in division.mef_links)
-            for division in records
-        }}
+        from backend.app.modules.base_school.models.mef import MefDivision
+        from backend.app.modules.base_school.models.student import Student
+
+        ids = [division.id for division in records]
+        counts = dict(db.execute(
+            select(Student.division_id, func.count(Student.id))
+            .join(MefDivision, and_(MefDivision.division_id == Student.division_id, MefDivision.mef_id == Student.mef_id))
+            .where(Student.division_id.in_(ids))
+            .group_by(Student.division_id)
+        ).all()) if ids else {}
+        return {"total_computed_student_count": {division.id: counts.get(division.id, 0) for division in records}}
 
     # Limites horaires (max_hours_per_day…), tirées de ResourceConstraint : ajoutées par le module
     # timetable_base.

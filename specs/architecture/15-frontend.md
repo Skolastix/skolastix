@@ -1139,51 +1139,28 @@ façon (enseignants, classes, salles…), le défaut se voyait sur les autres : 
 TRMD affichait « Aucun » sur toutes les lignes après un rechargement de la page. Corrigé en ajoutant
 `activeTab` aux sources du watch (le garde reste le même).
 
-### V. Contexte Ambiant Générique sur `db` pour des Propriétés Calculées (extension de la section G)
+### V. Contexte Ambiant Générique sur `db` pour des Propriétés Calculées (extension de la section G) — retiré le 2026-12-30
 
-> Ces drapeaux ambiants sont recopiés sur la seconde session de `sudo(db)` à chaque entrée dans
-> un bloc système (§ 18.M) : une garde de réentrance posée par l'appelant reste vue du code
-> système (contrôles et cascades, qui tournent en mode système depuis le lot 0 du chantier
-> import/export).
-
-Le drapeau ambiant posé sur `db` (section G — réentrance de cascades ORM) se généralise à un
-second usage : transmettre une valeur de filtre à une propriété `@exposed`, sans passer par un
-paramètre de méthode (les `@property` Python n'acceptent aucun argument). Même support (`db`,
-scopé à la durée de vie de la Session/requête HTTP), usage différent — pas un garde-fou de
-réentrance mais un vrai paramètre de calcul, l'équivalent direct du `self.env.context` d'Odoo.
-
-**Convention** : l'appelant pose l'attribut directement sur `db` avant de lire la propriété, avec
-`try`/`finally` pour garantir le nettoyage même en cas d'exception — aucune fonction utilitaire
-dédiée, pas de wrapper `contextmanager` : l'idiome est volontairement le même que celui déjà en
-place pour les drapeaux de réentrance (`db._weekly_duration_sync_service_id`, etc.), pour rester
-reconnaissable et ne pas ajouter une seconde façon de faire la même chose.
-```python
-db.filter_discipline_id = discipline.id
-try:
-    total = teacher.are_duration_minutes  # lit le contexte en interne via object_session(self)
-finally:
-    db.filter_discipline_id = None
-```
-Côté propriété : `getattr(object_session(self), "filter_discipline_id", None)` — sans contexte
-actif (ex: un `GET /api/generic/teachers` normal), la valeur est absente et la propriété retombe
-sur un comportement par défaut sensé ("aucun filtre" = agrégat total), jamais une erreur.
-
-**Implémentation de référence** : `Teacher.discipline_duration_minutes`/`are_duration_minutes`/
-`ara_duration_minutes`/`particular_mission_duration_minutes`/`pacte_mission_duration_minutes`/
-`other_school_duration_minutes` (`backend/app/modules/base_school/models/teacher.py`), lues sous
-`db.filter_discipline_id` par `TrmdLine.read()` (`trmd_synthesis.py`, voir spec.md « TrmdLine ») pour ne compter
-que l'apport d'un enseignant sur UNE discipline précise. Deux façons de filtrer selon le champ :
-`discipline_duration_minutes` filtre ligne à ligne (chaque `TeacherDiscipline` porte sa propre
-`discipline_id`) ; les 5 autres (ARE/ARA/mission particulière/mission Pacte/autre établissement)
-n'ont pas de discipline propre — elles sont attribuées en bloc à la **discipline majeure** du
-professeur (`Teacher._discipline_majeure_id`, la ligne `discipline_lines` au `duration_minutes` le
-plus élevé, jamais elle-même filtrée par le contexte) : la propriété renvoie 0 si le contexte ne
-correspond pas à cette discipline majeure, la somme complète sinon.
-
-**Portée délibérément limitée à un usage interne** pour cette première itération : pas de nouveau
-paramètre de requête sur le moteur générique (`generic.py`) pour piloter ce contexte depuis une
-URL — seul du code Python interne (`trmd_synthesis.py`) le pose aujourd'hui. Rien n'empêche un
-futur besoin de réutiliser exactement le même idiome pour une autre clé de contexte.
+> **Retiré le 2026-12-30** avec les champs calculés stockés (§ 5.I, point 5). Le drapeau ambiant
+> `db.filter_discipline_id` changeait la valeur des propriétés `Teacher.discipline_duration_minutes`,
+> `are_duration_minutes`, `ara_duration_minutes`, `particular_mission_duration_minutes`,
+> `pacte_mission_duration_minutes` et `other_school_duration_minutes` selon l'appelant (la synthèse
+> TRMD et l'affectation automatique le posaient pour ne compter qu'une discipline). Une valeur
+> stockée ne peut pas dépendre de qui la lit : ces six champs sont désormais **stockés et
+> totalisent toutes les disciplines** du professeur, et la part d'une discipline se demande
+> explicitement, par une méthode à paramètre :
+>
+> ```python
+> share = teacher.durations_for_discipline(discipline.id)
+> share["are_duration_minutes"]  # ARE, si `discipline` est la discipline majeure du professeur ; 0 sinon
+> ```
+>
+> Les deux règles de ventilation sont inchangées : `discipline_duration_minutes` filtre ligne à
+> ligne (chaque `TeacherDiscipline` porte sa `discipline_id`) ; les cinq autres sont attribuées en
+> bloc à la **discipline majeure** (`Teacher._discipline_majeure_id`, la ligne `discipline_lines`
+> au `duration_minutes` le plus élevé). Appelants : `TrmdLine.read()` (`trmd_synthesis.py`) et
+> `_teacher_capacity_by_discipline` (`teacher_assignment_solver.py`, § 20.C). L'idiome du drapeau
+> ambiant reste celui des gardes de réentrance (§ G) ; il ne sert plus de paramètre de calcul.
 
 ### W. Ligne de Total et Sur-en-têtes de Colonnes Génériques (`GenericList.vue`)
 
@@ -1257,7 +1234,7 @@ l'interface les lit telles quelles, sans aucune règle à elle sur le type du ch
 
 | Champ | triable | filtrable | regroupable |
 |---|---|---|---|
-| colonne ordinaire, many2one, champ d'audit, champ calculé **qui a une expression SQL** (§ 5.I) | oui | oui | oui |
+| colonne ordinaire, many2one, champ d'audit, champ calculé **qui a une expression SQL** (§ 5.I : champ lié, `hybrid_property`) ou **stocké** (`@exposed(store=True)`, § 5.I point 5) | oui | oui | oui |
 | champ calculé **sans expression SQL** (§ 5.I) | non | non (sauf `display_name` : recherche par nom) | non |
 | many2many | non (pas d'ordre) | oui | oui (une ligne dans le groupe de chacune de ses valeurs) |
 | one2many (relation possédée, `parentField`) | non | non (ses lignes ne sont pas chargées avec la liste) | non |

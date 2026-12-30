@@ -184,10 +184,12 @@ class MefDivision(Base):
         division_name = self.division.name if self.division else str(self.division_id)
         return f"{mef_name} - {division_name}"
 
-    @exposed(batch="_compute_student_counts")
+    # Champ calculé STOCKÉ (core/models/stored.py, architecture.md § 5.I), recalculé quand un élève
+    # entre dans la classe, en sort ou change de MEF.
+    @exposed(store=True, batch="_compute_student_counts", depends=("mef_id", "division_id", "division.students.mef_id"))
     @property
     def computed_student_count(self) -> int:
-        """Élèves de la classe inscrits dans ce MEF — calculé par lot (audit BACK-2)."""
+        """Élèves de la classe inscrits dans ce MEF — calculé par lot (une requête groupée)."""
         return batch_value(self, "computed_student_count", 0)
 
     @classmethod
@@ -201,9 +203,8 @@ class MefDivision(Base):
     def student_counts(db: Session, division_ids) -> dict:
         """
         Élèves par (classe, MEF) pour ces classes, en UNE requête groupée — la source des effectifs
-        calculés des liens MEF–classe et des classes (`Division.total_computed_student_count`).
-        Requête de l'ORM ordinaire : les règles de lecture de l'utilisateur s'y appliquent, comme au
-        comptage ligne par ligne qu'elle remplace.
+        stockés des liens MEF–classe et des classes (`Division.total_computed_student_count`),
+        exécutée par le recalcul des champs stockés, sans règle de lecture (core/models/stored.py).
         """
         from sqlalchemy import func, select
         from backend.app.modules.base_school.models.student import Student

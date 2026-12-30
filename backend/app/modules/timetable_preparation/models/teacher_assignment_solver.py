@@ -56,23 +56,17 @@ class Warning_:
 
 def _teacher_capacity_by_discipline(db: Session, teacher: Teacher, discipline_id: int) -> int:
     """
-    assignable_capacity(T, D) — calculée sous db.filter_discipline_id (même contexte ambiant que
-    trmd_synthesis.py, voir teacher.py) pour que discipline_duration_minutes/ara_duration_minutes/
-    are_duration_minutes/other_school_duration_minutes ne portent que sur CETTE discipline (ARA/
-    ARE/CSD sont attribuées à la discipline majeure du professeur par ce même mécanisme, aucun
-    code spécifique nécessaire ici).
+    assignable_capacity(T, D) — sur la part de CETTE discipline (`Teacher.durations_for_discipline`,
+    comme la synthèse TRMD) : ARA/ARE/CSD sont attribuées à la discipline majeure du professeur,
+    aucun code spécifique nécessaire ici.
     """
-    previous = getattr(db, "filter_discipline_id", None)
-    db.filter_discipline_id = discipline_id
-    try:
-        return (
-            teacher.discipline_duration_minutes
-            - teacher.ara_duration_minutes
-            + teacher.are_duration_minutes
-            - teacher.other_school_duration_minutes
-        )
-    finally:
-        db.filter_discipline_id = previous
+    share = teacher.durations_for_discipline(discipline_id)
+    return (
+        share["discipline_duration_minutes"]
+        - share["ara_duration_minutes"]
+        + share["are_duration_minutes"]
+        - share["other_school_duration_minutes"]
+    )
 
 
 def _qualified_teachers(db: Session, discipline_id: int) -> list:

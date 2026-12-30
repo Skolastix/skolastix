@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, JsonValue
 from backend.app.core.database import get_db
 from backend.app.core.modules import field_order, load_modules, ordered_names
 from backend.app.core.models.base import AUDIT_COLUMNS, EXTERNAL_ID_COLUMN, Base
+from backend.app.core.models.stored import is_stored
 import backend.app.core.models  # noqa: F401
 from backend.app.core.i18n import _
 from backend.app.core.errors import ConfirmationRequiredError
@@ -408,7 +409,9 @@ def make_pydantic_model(model, all_optional=False, include_id=False, binaries=Tr
         column = columns_by_name[column_name]
         if column.name == "id":
             continue
-        if (column.name in AUDIT_COLUMNS or column.name == EXTERNAL_ID_COLUMN) and not include_id:
+        if (column.name in AUDIT_COLUMNS or column.name == EXTERNAL_ID_COLUMN or is_stored(model, column.name)) and not include_id:
+            # Champ calculé stocké (core/models/stored.py) : une colonne, recalculée par l'ORM,
+            # jamais une entrée — comme les champs d'audit ci-dessous.
             # Champs d'audit (voir models/base.py) : présents dans le schéma de LECTURE — une vue
             # peut les afficher si elle les nomme explicitement — mais absents des schémas de
             # création et de mise à jour, exactement comme `id`. Ils ne sont pas « en lecture seule

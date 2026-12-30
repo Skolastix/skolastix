@@ -74,8 +74,11 @@ def test_computed_fields_are_typed_from_their_annotation():
     assert teachers["display_name"] == {"anyOf": [{"type": "string"}, {"type": "null"}]}
     # Dérive relevée par l'audit : `Teacher.name` était déclaré au front, il n'existe pas.
     assert "name" not in teachers
-    courses = _committed()["components"]["schemas"]["courses_ReadPayload"]["properties"]
-    assert courses["unassigned_classroom_count"]["anyOf"][0] == {"type": "integer"}
+    courses = _committed()["components"]["schemas"]["courses_ReadPayload"]
+    assert courses["properties"]["weighted_duration_minutes"]["anyOf"][0] == {"type": "integer"}
+    # Champ calculé stocké (architecture.md § 5.I) : une colonne non nulle, toujours lue.
+    assert courses["properties"]["unassigned_classroom_count"] == {"type": "integer"}
+    assert "unassigned_classroom_count" in courses["required"]
 
 
 def test_solver_result_body_is_typed():

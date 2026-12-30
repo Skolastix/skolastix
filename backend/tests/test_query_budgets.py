@@ -89,13 +89,16 @@ class Budget:
 # aucune liste n'a de pente : `teachers` 28 + 51 → 31 + 0, `courses` 45 + 42 → 50 + 0, `divisions`
 # 25 + 15 → 26 + 0, `course_classroom_requirements` 18 + 2 → 19 + 0 ; le fixe monte d'une requête
 # par relation chargée en lot. Score et problème : 36 + 45 et 41 + 54 avant BACK-1, 48 + 0 et 55 + 0.
+# Champs calculés stockés (2026-12-30, core/models/stored.py) : les heures des enseignants, les
+# effectifs des classes et les salles à attribuer d'un cours sont des colonnes, plus rien à charger
+# pour les calculer à la lecture — `teachers` 31 → 28, `divisions` 26 → 25, `courses` 50 → 48.
 BUDGETS: dict[str, Budget] = {
     # Ouverture de la grille et filtre par élève.
-    "liste teachers": Budget(fixed=34, per_unit=0.5),
+    "liste teachers": Budget(fixed=31, per_unit=0.5),
     "liste classrooms": Budget(fixed=21, per_unit=0.5),
-    "liste divisions": Budget(fixed=29, per_unit=0.5),
+    "liste divisions": Budget(fixed=28, per_unit=0.5),
     "liste non_teaching_staffs": Budget(fixed=18, per_unit=0.5),
-    "liste courses": Budget(fixed=53, per_unit=0.5),
+    "liste courses": Budget(fixed=51, per_unit=0.5),
     "liste timeslots": Budget(fixed=20, per_unit=0.5),
     "liste course_classroom_requirements": Budget(fixed=22, per_unit=0.5),
     "liste sites": Budget(fixed=18, per_unit=0.5),
@@ -114,8 +117,17 @@ BUDGETS: dict[str, Budget] = {
     "score": Budget(fixed=51, per_unit=0.5),
     "problème du solveur": Budget(fixed=58, per_unit=0.5),
     # Geste de la grille (audit GEN-5, `set_placement` par l'appel générique) : 69 + 0, mesuré le
-    # 2026-12-30.
-    "geste de la grille (set_placement)": Budget(fixed=72, per_unit=0.5),
+    # 2026-12-30 ; 74 + 0 depuis le contrôle des parties de classe au placement (commit a56c056a,
+    # « Placement à la main : contrôle des parties de classe ») — mesuré à l'identique sans les
+    # écouteurs des champs stockés : un placement ne touche aucune de leurs dépendances.
+    "geste de la grille (set_placement)": Budget(fixed=77, per_unit=0.5),
+    # Écritures qui déclenchent le recalcul de champs stockés (core/models/stored.py, architecture.md
+    # § 5.I), mesurées le 2026-12-30 : un élève qui change de classe (effectifs des deux classes et
+    # de leurs liens MEF–classe), la durée d'un cours (heures de son enseignant) : 43 + 0 et 65 + 0.
+    # Sans pente : le recalcul est fait en lot. Il coûte lui-même 8 et 12 requêtes (mesuré en
+    # retirant ses écouteurs : 35 et 53 sans lui).
+    "écriture students (effectifs recalculés)": Budget(fixed=46, per_unit=0.5),
+    "écriture courses (heures des enseignants recalculées)": Budget(fixed=68, per_unit=0.5),
 }
 
 
@@ -540,3 +552,58 @@ def test_avatar_fixed_overhead_with_real_authentication():
     finally:
         app.dependency_overrides.pop(get_db, None)
         Base.metadata.drop_all(bind=test_engine)
+
+
+def _measure_write(client: TestClient, request_for: Callable[[Session], tuple[str, dict, dict]]) -> tuple[int, int]:
+    """Requêtes d'une écriture (`PATCH`) aux deux tailles. `request_for(session)` renvoie l'adresse, le
+    corps d'amorçage (une écriture différente, qui chauffe les caches et les droits) et le corps
+    mesuré."""
+    counts = []
+    for units in (UNITS_SMALL, UNITS_LARGE):
+        Base.metadata.create_all(bind=test_engine)
+        try:
+            session = TestSessionLocal()
+            try:
+                _build_school(session, units)
+                url, priming, measured = request_for(session)
+            finally:
+                session.close()
+            assert client.patch(url, json=priming).status_code == 200
+            statements: list[str] = []
+
+            def count(conn, cursor, statement, parameters, context, executemany):
+                statements.append(statement)
+
+            event.listen(test_engine, "before_cursor_execute", count)
+            try:
+                response = client.patch(url, json=measured)
+            finally:
+                event.remove(test_engine, "before_cursor_execute", count)
+            assert response.status_code == 200, response.text
+            counts.append(len(statements))
+        finally:
+            Base.metadata.drop_all(bind=test_engine)
+    return counts[0], counts[1]
+
+
+def test_stored_fields_write_query_budget(client):
+    """Écritures qui recalculent des champs stockés : un élève change de classe, un cours change de
+    durée. Le recalcul est fait en lot, dans la même transaction : aucune pente."""
+    from backend.app.modules.base_school.models.division import Division
+    from backend.app.modules.base_school.models.student import Student
+    from backend.app.modules.timetable_base.models.course import Course
+
+    def move_student(session):
+        first, second = session.query(Division).order_by(Division.id).limit(2).all()
+        student = session.query(Student).filter(Student.division_id == first.id).order_by(Student.id).first()
+        return f"/api/generic/students/{student.id}", {"first_name": "Amorce"}, {"division_id": second.id}
+
+    small, large = _measure_write(client, move_student)
+    _check("écriture students (effectifs recalculés)", small, large)
+
+    def course_duration(session):
+        course = session.query(Course).filter(Course.parent_id.is_(None), Course.timeslot_id.is_(None)).order_by(Course.id).first()
+        return f"/api/generic/courses/{course.id}", {"duration_minutes": 120}, {"duration_minutes": 60}
+
+    small, large = _measure_write(client, course_duration)
+    _check("écriture courses (heures des enseignants recalculées)", small, large)

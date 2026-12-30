@@ -2906,6 +2906,9 @@
      "school_id": {
       "type": "integer"
      },
+     "unassigned_classroom_count": {
+      "type": "integer"
+     },
      "create_user_id": {
       "anyOf": [
        {
@@ -2979,16 +2982,6 @@
       ]
      },
      "weekly_average_duration_minutes": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ]
-     },
-     "unassigned_classroom_count": {
       "anyOf": [
        {
         "type": "integer"
@@ -3263,7 +3256,8 @@
      "status",
      "modality_id",
      "weighting_coefficient_id",
-     "is_excluded_from_sts"
+     "is_excluded_from_sts",
+     "unassigned_classroom_count"
     ]
    },
    "divisions_ReadPayload": {
@@ -3308,6 +3302,12 @@
         "type": "null"
        }
       ]
+     },
+     "total_forecast_student_count": {
+      "type": "integer"
+     },
+     "total_computed_student_count": {
+      "type": "integer"
      },
      "create_user_id": {
       "anyOf": [
@@ -3511,26 +3511,6 @@
        }
       ]
      },
-     "total_forecast_student_count": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ]
-     },
-     "total_computed_student_count": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ]
-     },
      "mef_link_ids": {
       "anyOf": [
        {
@@ -3629,7 +3609,9 @@
      "school_id",
      "student_count",
      "color",
-     "is_excluded_from_sts"
+     "is_excluded_from_sts",
+     "total_forecast_student_count",
+     "total_computed_student_count"
     ]
    },
    "groups_ReadPayload": {
@@ -4653,6 +4635,33 @@
        }
       ]
      },
+     "discipline_duration_minutes": {
+      "type": "integer"
+     },
+     "are_duration_minutes": {
+      "type": "integer"
+     },
+     "ara_duration_minutes": {
+      "type": "integer"
+     },
+     "particular_mission_duration_minutes": {
+      "type": "integer"
+     },
+     "pacte_mission_duration_minutes": {
+      "type": "integer"
+     },
+     "other_school_duration_minutes": {
+      "type": "integer"
+     },
+     "taught_raw_duration_minutes": {
+      "type": "integer"
+     },
+     "taught_weighted_duration_minutes": {
+      "type": "integer"
+     },
+     "hsa_duration_minutes": {
+      "type": "integer"
+     },
      "max_hours_per_day": {
       "anyOf": [
        {
@@ -4843,96 +4852,6 @@
        }
       ]
      },
-     "discipline_duration_minutes": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ]
-     },
-     "are_duration_minutes": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ]
-     },
-     "ara_duration_minutes": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ]
-     },
-     "particular_mission_duration_minutes": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ]
-     },
-     "pacte_mission_duration_minutes": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ]
-     },
-     "other_school_duration_minutes": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ]
-     },
-     "taught_raw_duration_minutes": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ]
-     },
-     "taught_weighted_duration_minutes": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ]
-     },
-     "hsa_duration_minutes": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ]
-     },
      "course_ids": {
       "anyOf": [
        {
@@ -5087,7 +5006,16 @@
      "email_diffusion_authorized",
      "is_epp",
      "is_board_member",
-     "is_temporary_support"
+     "is_temporary_support",
+     "discipline_duration_minutes",
+     "are_duration_minutes",
+     "ara_duration_minutes",
+     "particular_mission_duration_minutes",
+     "pacte_mission_duration_minutes",
+     "other_school_duration_minutes",
+     "taught_raw_duration_minutes",
+     "taught_weighted_duration_minutes",
+     "hsa_duration_minutes"
     ]
    },
    "timeslots_ReadPayload": {

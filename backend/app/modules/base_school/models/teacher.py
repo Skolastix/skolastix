@@ -116,22 +116,10 @@ class Teacher(HasUserAccount, HasDocumentLanguage, Base):
             return f"{self.first_name} {self.last_name}"
         return self.last_name
 
-    # --- Champs calculés pour le TRMD (volet D) ---
-    #
-    # Contexte ambiant : trmd_synthesis.py pose `db.filter_discipline_id = <id>` avant de lire ces
-    # propriétés (try/finally, même idiome que db._weekly_duration_sync_service_id, voir
-    # architecture.md §15.G) pour restreindre leur calcul à une discipline précise. Sans contexte
-    # actif (ex: une liste Teacher normale), filter_discipline_id est absent et ces propriétés
-    # retombent sur "aucun filtre" = somme totale du professeur.
-
-    # --- HSA/sous-service réels (voir teacher-assignment-proposal.md §6) ---
-    #
-    # Calculées à la demande, jamais stockées : elles dépendent de Course (via course_teachers)
-    # et des lignes ARA/ARE/CSD/discipline, qui vivent toutes sur d'autres tables — rien ne
-    # déclencherait leur recalcul si elles étaient stockées sur Teacher (éditer un Course ou une
-    # ligne ARA ne déclenche aucune @constrains() ici). Portée volontairement GLOBALE (pas de
-    # contexte db.filter_discipline_id positionné) : contrairement à discipline_duration_minutes
-    # et consorts ci-dessus, ces trois propriétés totalisent toutes les disciplines du professeur.
+    # Volumes horaires annexes, heures enseignées et HSA/sous-service : champs calculés STOCKÉS
+    # ajoutés par le module timetable_preparation (core/models/stored.py), recalculés quand une
+    # ligne, un cours ou ce qu'il lit change. Totaux de toutes les disciplines du professeur ; la
+    # part d'une discipline (synthèse TRMD) se lit par `Teacher.durations_for_discipline`.
 
 
 

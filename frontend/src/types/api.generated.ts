@@ -1110,6 +1110,7 @@ export interface components {
             election_method_id?: number | null;
             family_id?: number | null;
             school_id: number;
+            unassigned_classroom_count: number;
             create_user_id?: number | null;
             write_user_id?: number | null;
             create_date?: string | null;
@@ -1118,7 +1119,6 @@ export interface components {
             display_name?: string | null;
             weighted_duration_minutes?: number | null;
             weekly_average_duration_minutes?: number | null;
-            unassigned_classroom_count?: number | null;
             course_constraint_ids?: unknown[] | null;
             student_ids?: number[] | null;
             student_previews?: {
@@ -1156,6 +1156,8 @@ export interface components {
             school_id: number;
             main_teacher_id?: number | null;
             preferred_classroom_id?: number | null;
+            total_forecast_student_count: number;
+            total_computed_student_count: number;
             create_user_id?: number | null;
             write_user_id?: number | null;
             create_date?: string | null;
@@ -1176,8 +1178,6 @@ export interface components {
             max_site_changes_per_day?: number | null;
             max_site_changes_per_week?: number | null;
             display_name?: string | null;
-            total_forecast_student_count?: number | null;
-            total_computed_student_count?: number | null;
             mef_link_ids?: number[] | null;
             partition_ids?: number[] | null;
             course_ids?: number[] | null;
@@ -1328,6 +1328,15 @@ export interface components {
             create_date?: string | null;
             write_date?: string | null;
             external_id?: string | null;
+            discipline_duration_minutes: number;
+            are_duration_minutes: number;
+            ara_duration_minutes: number;
+            particular_mission_duration_minutes: number;
+            pacte_mission_duration_minutes: number;
+            other_school_duration_minutes: number;
+            taught_raw_duration_minutes: number;
+            taught_weighted_duration_minutes: number;
+            hsa_duration_minutes: number;
             max_hours_per_day?: number | null;
             max_hours_per_am?: number | null;
             max_hours_per_pm?: number | null;
@@ -1347,15 +1356,6 @@ export interface components {
             max_site_changes_per_day?: number | null;
             max_site_changes_per_week?: number | null;
             display_name?: string | null;
-            discipline_duration_minutes?: number | null;
-            are_duration_minutes?: number | null;
-            ara_duration_minutes?: number | null;
-            particular_mission_duration_minutes?: number | null;
-            pacte_mission_duration_minutes?: number | null;
-            other_school_duration_minutes?: number | null;
-            taught_raw_duration_minutes?: number | null;
-            taught_weighted_duration_minutes?: number | null;
-            hsa_duration_minutes?: number | null;
             course_ids?: number[] | null;
             subject_ids?: number[] | null;
             ara_line_ids?: number[] | null;

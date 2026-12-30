@@ -56,7 +56,7 @@ _WROTE = "skolastix_system_wrote"          # la seconde session a écrit pendant
 SYSTEM_READ = "skolastix_system_read"
 
 # Attributs d'une Session neuve : tout le reste (drapeaux ambiants `db._syncing_…`,
-# `db.filter_discipline_id`, langue…) est recopié sur la seconde session à chaque entrée dans
+# langue…) est recopié sur la seconde session à chaque entrée dans
 # `sudo`, pour qu'une garde de réentrance posée par l'appelant soit vue par le code système.
 _SESSION_BASELINE: Optional[frozenset] = None
 _NEVER_COPIED = {"skolastix_user_id", "skolastix_audit_user_id"}

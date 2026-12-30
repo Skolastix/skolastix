@@ -7,6 +7,7 @@ Outils en ligne de commande du mécanisme de modules (voir architecture.md § 28
     python -m backend.app.core.modules ensure-config instance.yaml  # liste « modules » (mises à jour)
     python -m backend.app.core.modules ensure-setting instance.yaml section.clé valeur  # réglage absent
     python -m backend.app.core.modules purge <module> --db college-x [--yes]  # effacer un module retiré
+    python -m backend.app.core.modules recompute --db college-x  # recalculer les champs stockés (ou --all)
 """
 import argparse
 import sys
@@ -32,6 +33,13 @@ def main(argv=None) -> int:
     p_setting.add_argument("key", help="Réglage, sous la forme section.clé (timetable_solver.server_executor)")
     p_setting.add_argument("value", help="Valeur, écrite telle quelle (scalaire YAML)")
     p_setting.add_argument("--comment", help="Commentaire écrit au-dessus du réglage ajouté (une ligne par ligne)")
+    p_recompute = sub.add_parser(
+        "recompute",
+        help="Recalculer tous les champs calculés stockés d'une base (après un import ou des écritures en SQL brut)",
+    )
+    recompute_target = p_recompute.add_mutually_exclusive_group(required=True)
+    recompute_target.add_argument("--db", help="Nom de la base")
+    recompute_target.add_argument("--all", action="store_true", help="Toutes les bases de l'instance")
     p_purge = sub.add_parser(
         "purge",
         help="Effacer d'une base ce qu'un module retiré y a apporté (tables, colonnes, droits, groupes, paramètres)",
@@ -70,6 +78,26 @@ def main(argv=None) -> int:
 
     import backend.app.core.models  # noqa: F401  (charge aussi les modules)
     from backend.app.core.modules import describe_extensions, loaded_modules
+
+    if args.command == "recompute":
+        from backend.app.core import db_registry
+        from backend.app.core.models.stored import recompute_stored_fields
+        slugs = sorted(db_registry.known_slugs()) if args.all else [args.db]
+        for slug in slugs:
+            if not db_registry.is_known_slug(slug):
+                print(f"✗ {slug} : base inconnue", file=sys.stderr)
+                return 1
+            # Mode système voulu : commande d'administration hors requête, qui recalcule des valeurs
+            # stockées pour toute la base, sans utilisateur ni règle de lecture (comme `sync`).
+            db = db_registry.sessionmaker_for(slug)()
+            try:
+                written = recompute_stored_fields(db)
+                db.commit()
+            finally:
+                db.close()
+            details = ", ".join(f"{table} {count}" for table, count in written.items()) or "aucun champ stocké"
+            print(f"✓ {slug} : lignes réécrites — {details}")
+        return 0
 
     if args.command == "sync":
         from backend.app.core import db_registry

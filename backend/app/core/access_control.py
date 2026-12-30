@@ -324,7 +324,7 @@ def _relation_clause(model, rel, op: str, value, user, guard=None):
 
 def _field_clause(model, name: str, op: str, value, guard=None):
     """Condition sur un champ non relationnel : une colonne, ou un champ calculé qui a une
-    expression SQL (`models/base.py::field_sql_expression` : champ lié, `@exposed(sql=…)`…)."""
+    expression SQL (`models/base.py::field_sql_expression` : champ lié, `hybrid_property`, champ stocké…)."""
     from backend.app.core.models.base import field_sql_expression
 
     if name == "display_name" and op in ("like", "ilike") and field_sql_expression(model, name) is None and name_searchable(model):

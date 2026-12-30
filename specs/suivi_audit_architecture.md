@@ -2819,7 +2819,7 @@ Rien n'a changé à l'écran. La question, pour chacun : faut-il l'activer ?
 | N° | Sujet | Choix retenu | Entrée |
 |---|---|---|---|
 | 4 | Opérateurs `!=` et `not in` | Ils incluent les valeurs vides, comme dans Odoo, règles de droits comprises — **validé le 2026-12-30** | 8 |
-| 5 | Colonnes calculées sans expression SQL | Elles ne se trient plus, ne se filtrent plus et n'ont plus de sous-total. **Conséquence (régression de l'entrée 19, trouvée le 2026-12-30)** : 5 liens « Ouvrir » du tableau de bord donnent une liste vide avec « Ce filtre ne peut pas être appliqué », car le serveur refuse un filtre sur ces champs alors que le tableau de bord compte les lignes dans le navigateur (le chiffre s'affiche, la liste ne s'ouvre pas) : cours placés en attente de salle (`unassigned_classroom_count`), enseignants en sous-service et en sur-service (`hsa_duration_minutes`), services de demi-pension non conformes (`is_conform`), projets d'accompagnement sans accompagnant (`unaccompanied_course_count`), classes sans élève (`student_ids`) — **décidé le 2026-12-30 : pas de doublon Python/SQL.** (1) Arithmétique sur les colonnes de la ligne : `hybrid_property`, un seul calcul valable en Python et en SQL (remplace les deux `sql=` existants, `total_weekly_duration_minutes` et `end_minutes_after_midnight`). (2) Champs calculés **stockés** (le `store=True` d'Odoo) comme mécanisme générique du socle, recalculés quand leurs `depends=` changent, activés champ par champ : effectifs des classes, heures des enseignants, et les cinq champs des liens « Ouvrir » ci-dessus, ce qui corrige la régression. Chantier à concevoir avant d'écrire du code (recalcul, migration de remplissage, écritures SQL brutes des données de démonstration) | 18-19 |
+| 5 | Colonnes calculées sans expression SQL | Elles ne se trient plus, ne se filtrent plus et n'ont plus de sous-total. **Conséquence (régression de l'entrée 19, trouvée le 2026-12-30)** : 5 liens « Ouvrir » du tableau de bord donnent une liste vide avec « Ce filtre ne peut pas être appliqué », car le serveur refuse un filtre sur ces champs alors que le tableau de bord compte les lignes dans le navigateur (le chiffre s'affiche, la liste ne s'ouvre pas) : cours placés en attente de salle (`unassigned_classroom_count`), enseignants en sous-service et en sur-service (`hsa_duration_minutes`), services de demi-pension non conformes (`is_conform`), projets d'accompagnement sans accompagnant (`unaccompanied_course_count`), classes sans élève (`student_ids`) — **décidé le 2026-12-30 : pas de doublon Python/SQL.** (1) Arithmétique sur les colonnes de la ligne : `hybrid_property`, un seul calcul valable en Python et en SQL (remplace les deux `sql=` existants, `total_weekly_duration_minutes` et `end_minutes_after_midnight`). (2) Champs calculés **stockés** (le `store=True` d'Odoo) comme mécanisme générique du socle, recalculés quand leurs `depends=` changent, activés champ par champ : effectifs des classes, heures des enseignants, et les cinq champs des liens « Ouvrir » ci-dessus, ce qui corrige la régression. Chantier à concevoir avant d'écrire du code (recalcul, migration de remplissage, écritures SQL brutes des données de démonstration) — **fait le 2026-12-30** (entrée 30) : les deux `sql=` sont devenus des `hybrid_property` (`sql=` retiré du mécanisme) ; `@exposed(store=True, depends=…)` stocke la valeur dans une colonne recalculée en lot, dans la transaction de l'écriture, sans les règles de lecture ; 13 champs stockés (effectifs des classes et des liens MEF–classe, 9 durées des enseignants, salles à attribuer, conformité demi-pension), remplis par les migrations et en fin de `init_demo.py`, commande `recompute` ; **4 des 5 liens « Ouvrir » marchent** (« Classes sans élève » porte sur l'effectif stocké). Le 5ᵉ (projets d'accompagnement sans accompagnant) **ne peut pas être stocké** (il dépend du jour) : proposition d'une méthode de recherche, le `search=` d'Odoo, **à décider** | 18-19, 30 |
 | 6 | Unicité et valeurs vides | Deux valeurs vides sont distinctes (ville sans code postal, enseignant sans prénom) ; le code INSEE ne fait plus partie de la règle des villes ; un lien MEF/classe ne se duplique plus seul — **validé le 2026-12-30** | 26 |
 | 7 | Base qui contient des doublons | Sa mise à niveau est refusée, avec la liste des doublons ; la correction se fait en SQL, l'application n'a pas d'outil — **validé le 2026-12-30** | 26 |
 | 8 | Nom du libellé dans les `ui.json` | `label` seul ; `string` et `overrideLabel` sont refusés au démarrage — **validé le 2026-12-30** | 24 |
@@ -2855,3 +2855,155 @@ Rien n'a changé à l'écran. La question, pour chacun : faut-il l'activer ?
 - Restes de dépendances : 3 alertes Java en attente, passage de PyO3 0.22 à 0.29, outils
   étrangers installés dans `backend/.venv`.
 - Faire relire les traductions anglaises ajoutées par un humain.
+
+### 30. Décision n° 5 — champs calculés : `hybrid_property` et champs stockés (`store=True`), liens « Ouvrir » du tableau de bord — suites du bilan — fait
+
+- **Un seul calcul, en Python et en SQL : `hybrid_property`.** `total_weekly_duration_minutes` des services
+  et des gabarits MEF (`timetable_preparation/models/mef.py::total_weekly_duration`, partagé) et
+  `end_minutes_after_midnight` des services de demi-pension sont des `hybrid_property` ; `zero_if_null`
+  (`models/base.py`) rend une valeur vide nulle des deux côtés. `field_sql_expression` reconnaissait
+  seulement une `hybrid_property` à `@x.expression` : elle lit désormais aussi son corps sur la classe
+  (sans erreur si ce corps ne donne pas d'expression SQL). Type publié inchangé (`int`, annotation du
+  corps), agrégat `sum` gardé, schéma, tri et filtre vérifiés. **`@exposed(sql=…)` est retiré** (plus
+  aucun utilisateur ; garder une porte vers un calcul écrit deux fois contredisait la décision).
+- **Champs calculés stockés** (`core/models/stored.py`, nouveau ; architecture.md § 5.I point 5).
+  `@exposed(store=True, depends=(…), depends_models=(…), batch=…)` sur une propriété : elle devient une
+  **colonne** du même nom (type de l'annotation : `int`, `float`, `bool` ; non nulle, 0 ou faux par défaut
+  en base ; `readOnly`, `copy: False`), déclarée par `Base.__init_subclass__` ou par `apply_extension`
+  (champ ajouté par un module). Jamais une entrée : hors des schémas de création et de modification,
+  ignorée par `create`/`update`/`clean_payload` et les commandes d'une liste intégrée, non importable ;
+  exportée. Dépendances : chemins pointés de relations terminés au besoin par une colonne
+  (`courses.duration_minutes`), résolus une fois en « déclencheurs » (attributs qui comptent à chaque
+  maillon) ; `depends_models` pour une dépendance qui n'est pas un chemin (toute écriture du modèle
+  recalcule tout). Écouteurs de session : `before_flush` (état d'avant : ancienne classe d'un élève,
+  ligne supprimée — seulement si la ligne change de liens), `after_flush` (état d'après, lignes
+  créées), `after_flush_postexec` (recalcul). Premier maillon d'un one2many lu sur la clé étrangère de la
+  ligne, sans requête ; les suivants en une requête par maillon, sur la connexion. Recalcul **en lot**
+  (`populate_existing`, `selectinload` des chemins, méthode `batch` en une requête), dans l'ordre de
+  déclaration (un champ lit un champ stocké déclaré avant lui), valeurs changées écrites en **une**
+  requête `UPDATE` à plusieurs jeux de paramètres, posées aussi sur les objets chargés ; **même
+  transaction**. **Sans les règles de lecture** (comme Odoo) : la session elle-même pour un utilisateur
+  sans restriction (suspendu), la seconde session du mode système sinon. Refusés à la déclaration ou à
+  la résolution : `store=True` sans dépendance, type non pris en charge, chemin qui ne désigne pas des
+  relations puis une colonne, dépendance à un champ stocké d'un autre modèle.
+- **Écritures hors ORM** : `recompute_stored_fields(db, modèles)` (mode système, sans valider) — en fin de
+  `init_demo.py`, dans les migrations, et commande `python -m backend.app.core.modules recompute --db <base>`
+  (ou `--all`). Constat : toute écriture de l'application passe par `create`/`update`/`delete` (une
+  écriture directe d'objet est refusée par `before_insert`/`before_update`), cascades de `delete` comprises.
+  Vérifié : `init_demo.py` sur une base neuve du dossier temporaire (37 s) puis comparaison de chaque
+  valeur stockée au calcul de la propriété — 0 écart (33 classes, 41 liens, 827 cours, 2 services, 89
+  enseignants) ; `recompute --db` sur la copie migrée : « lignes réécrites — … 0 » partout.
+- **Champs stockés, champ par champ** :
+
+  | Champ | Dépendances déclarées |
+  |---|---|
+  | `divisions.total_forecast_student_count` | `mef_links.forecast_student_count` |
+  | `divisions.total_computed_student_count` (`batch`, une requête de jointure élèves × liens MEF) | `mef_links.mef_id`, `students.mef_id` |
+  | `mef_divisions.computed_student_count` (`batch`) | `mef_id`, `division_id`, `division.students.mef_id` |
+  | `teachers` : 6 volumes (discipline, ARE, ARA, missions particulière et Pacte, autre établissement) | `<lignes>.duration_minutes` |
+  | `teachers.taught_raw_duration_minutes`, `taught_weighted_duration_minutes` | durée, alternance, enfants, périodes et dates des périodes (du cours et de son type), pondération du cours |
+  | `teachers.hsa_duration_minutes` | la réunion des précédentes (déclaré en dernier, lit les huit autres) |
+  | `courses.unassigned_classroom_count` | `classroom_requirements.quantity`, `classroom_requirements.classroom.children_classrooms` |
+  | `half_board_services.is_conform` | ses colonnes ; `depends_models` : `GridDaySettings`, `SystemSetting` (pas horaire) |
+
+  **Non stockable : `student_accompaniment_projects.unaccompanied_course_count`** — il dépend du **jour**
+  (accompagnants actifs, aménagements en cours) et de tout l'emploi du temps de l'élève : aucune écriture
+  ne signale le passage d'un jour. Non fait, sans doublon SQL ; **proposition** (§ 5.I) : une méthode de
+  recherche déclarée par le champ (le `search=` d'Odoo pour un champ non stocké), qui calcule en Python
+  les projets qui vérifient la condition et rend `[("id", "in", ids)]` — filtrable, pas triable.
+  **« Classes sans élève »** : un one2many n'est pas filtrable (§ 15.X) ; le point à traiter et l'étape
+  « Élèves » portent désormais sur `total_computed_student_count` (`= 0`, `> 0`), ce qui compte tous les
+  élèves de la classe puisque le MEF d'un élève est toujours un des MEF de sa classe
+  (`Student._check_student_mef_matches_division`) — `base_school/ui.json`, `timetable_preparation/ui.json`.
+- **Heures des enseignants : le contexte ambiant `db.filter_discipline_id` est retiré** (§ 15.V). Il changeait
+  la valeur de six propriétés selon l'appelant, ce qu'une valeur stockée ne peut pas faire : les champs
+  stockés totalisent toutes les disciplines, la part d'une discipline se demande par
+  `Teacher.durations_for_discipline(discipline_id)` (mêmes règles : ligne à ligne, ou tout à la discipline
+  majeure), appelée par `TrmdLine.read()` et `_teacher_capacity_by_discipline`. Les colonnes des enseignants
+  passent en fin de liste des colonnes (`after: None` : une colonne ne se place pas après `display_name`).
+- **Droits** : une valeur stockée est calculée sans les règles du lecteur et lisible par quiconque lit le
+  modèle. Vérifié champ par champ : des nombres d'élèves, des sommes de durées, un nombre de salles, un
+  booléen — aucun nom, aucune donnée d'une ligne illisible. Changement : un compte restreint à une partie
+  des élèves voyait des effectifs partiels (comptés avec ses règles), il voit désormais l'effectif réel
+  (test).
+- **Schéma et migrations** (écrites avant la montée des manifestes) : `base_school` **1.14.0**
+  (`post_fill_stored_student_counts`), `timetable_base` **1.13.0**
+  (`post_fill_stored_course_and_half_board_fields`), `timetable_preparation` **1.2.0**
+  (`post_fill_stored_teacher_hours`) : les colonnes sont ajoutées par les ajouts automatiques (§ 28.C),
+  les scripts les remplissent (`recompute_stored_fields`). **Essai sur une copie de `timetable.db`**
+  (dossier temporaire de la session, colonnes retirées pour retrouver l'état d'avant, configuration
+  d'instance pointant dessus, `python -m backend.app.core.modules sync --db demo`) : « mise à niveau
+  faite » (1,7 s) ; versions 1.14.0 / 1.13.0 / 1.2.0 ; 0 écart entre la valeur stockée et le calcul de la
+  propriété sur les 33 classes, 41 liens MEF–classe, 827 cours, 2 services, 89 enseignants. **La vraie
+  `timetable.db` a été mise à niveau par le serveur de développement** (`--reload`) : colonnes ajoutées à
+  zéro dès le changement des modèles (détection des ajouts du socle), puis remplies à la montée des
+  manifestes (versions constatées : 1.14.0 / 1.13.0 / 1.2.0 ; 85 enseignants sur 89 avec une HSA non
+  nulle).
+- **Les liens « Ouvrir » par l'API** (copie migrée, administrateur de test, `?domain=&fields=id&limit=1`) :
+  cours placés en attente de salle **372** (= le calcul de la propriété en Python), enseignants en
+  sous-service **0** et en sur-service **85** (= Python), services de demi-pension non conformes **0**,
+  classes sans élève **0** (avec élèves 33) — **200** pour les quatre ; projets d'accompagnement sans
+  accompagnant : **400** « ne se filtre pas côté serveur » (voir plus haut). Tri : `teachers?order=
+  hsa_duration_minutes desc` (1 260, 1 200, 1 110), `divisions?order=total_computed_student_count` ;
+  `read_group` des enseignants par établissement avec `hsa_duration_minutes:sum`. Front :
+  `services/tileData.ts` passe de lui-même au comptage serveur (capacité `filterable` publiée) — seul son
+  commentaire a changé ; contrat typé régénéré (`npm run api:types` : les 13 champs deviennent des
+  colonnes `number` obligatoires).
+- **Coût en écriture** (`test_query_budgets.py`, nouveau `test_stored_fields_write_query_budget`) : un élève
+  qui change de classe 43 + 0 (borne 46 ; 35 sans les écouteurs), la durée d'un cours 65 + 0 (borne 68 ;
+  53 sans eux). Listes resserrées : `teachers` 31 → 28, `divisions` 26 → 25, `courses` 50 → 48 (bornes 31,
+  28, 51). **Hors de ce lot** : `set_placement` mesure 74 + 0 pour une borne de 72 depuis le commit
+  `a56c056a` (contrôle des parties de classe au placement, autre session) — mesuré à l'identique sans les
+  écouteurs des champs stockés ; borne portée à 77 avec cette explication.
+- **Tests.** Nouveau `backend/tests/test_stored_fields.py` (15) : colonne typée et valeur par défaut, jamais
+  une entrée (schémas, import), toutes les dépendances déclarées se résolvent, déclarations fautives
+  refusées ; recalcul sur **chaque dépendance** — liens MEF–classe (création, prévision, suppression),
+  élèves (création, changement de classe : ancienne **et** nouvelle classe, changement de MEF, sortie,
+  suppression), exigences de salle et groupes de salles (trois maillons), heures des enseignants (lignes,
+  cours many2many des deux côtés, durée, alternance, pondération et sa valeur, périodes et leurs dates,
+  changement d'enseignant, suppression du cours, cours composé qui ne compte que par ses enfants),
+  conformité demi-pension (jour de la grille, jours du service, pas horaire) ; valeurs écrites en base
+  avant validation et annulées par un retour arrière ; **lot** (2 puis 8 classes touchées par un même
+  vidage : seules les insertions s'ajoutent) ; **droits** (un compte restreint à un élève déclenche le
+  recalcul : l'effectif compte les trois élèves) ; **recalcul complet** après du SQL brut (et rien à
+  réécrire au second passage) ; **migrations** des trois modules sur des colonnes remises à zéro ; **API**
+  (filtre, tri, `read_group` avec somme, valeur envoyée ignorée). **15 réussis sous SQLite et sous
+  PostgreSQL.** Adaptés : `test_generic_search.py` (capacités : `unassigned_classroom_count` capable,
+  `weighted_duration_minutes` sans capacité, `hybrid_property` agrégeable ; **79 réussis sous SQLite et
+  sous PostgreSQL**), `test_api_contract.py` (champ stocké obligatoire et non nul dans le contrat),
+  `test_query_budgets.py` (deux écritures mesurées, trois listes resserrées, `set_placement` voir plus
+  haut), `timetable_preparation/tests/test_teacher.py` (part d'une discipline par
+  `durations_for_discipline`). Résultats (pytest ciblé, un lot à la fois) : champs stockés, budgets,
+  recherche **116 réussis** ; `base_school` et `timetable_preparation` **218** ; `timetable_base`,
+  `base_school_french`, `timetable_french` **565** ; `timetable_solver` et `llm_base` **567** ;
+  `test_api`, `test_generic`, copie, import/export (4), droits, règles de lecture de l'ORM, mode système,
+  préchargement, noms des liens, listes restreintes, noms d'usage, types des champs liés **321 réussis, 1
+  ignoré** (et `test_api` relancé depuis la racine du dépôt : son pool d'impression ne trouvait pas le
+  paquet lancé depuis `backend/tests`) ; mise à niveau et mécanisme des modules, activation, `ui.json`,
+  schéma des écrans, validation, gestionnaire d'erreurs, unicité, élève sans classe, champs d'audit,
+  instance de démonstration, réglages, confirmations, identifiants externes, modèles d'export, filtres,
+  relations des domaines, ordre par défaut, parité, conditions d'interface, cliquet, contrôles au
+  démarrage **353 réussis** ; contrat, renvois de l'architecture, i18n, textes non traduits, architecture
+  **57 + 6 réussis**. Front : **vitest 1 006 réussis (168 fichiers), typecheck sans erreur**. Cliquet :
+  mypy 203, ESLint 1 047, knip 0 (= références) ; ruff 1 108 pour 1 106 — les **deux** erreurs de plus
+  (`I001` dans `timetable_base/models/course.py` et `test_placement_class_parts.py`) viennent du commit
+  `a56c056a` de l'autre session (vérifié sur `HEAD`), aucune de ce lot.
+- **Documentation** : architecture.md § 5.H (champ par lot stocké), **§ 5.I** (point 4 : jamais de calcul
+  écrit deux fois, `hybrid_property`, `sql=` retiré ; **point 5, nouveau : le mécanisme** ; inventaire mis
+  à jour ; champs stockés ; proposition pour le champ non stockable ; coût), § 5.J (type d'un champ
+  stocké), § 9.L (budgets), § 15.V (contexte ambiant retiré), § 15.X (capacités), § 18.M (drapeaux),
+  § 20.C, § 28.Q (tuiles comptées au serveur) ; spec.md (points à traiter, `Division`, `MefDivision`,
+  champs TRMD et HSA des enseignants, TRMD).
+- **Écarts et restes** :
+  - **lien « Ouvrir » des projets d'accompagnement sans accompagnant** toujours cassé (champ non
+    stockable) : proposition `search=` à décider ;
+  - un champ stocké ne suit pas une écriture faite hors de l'ORM (SQL brut, cascade de la base seule,
+    restauration d'un fichier) : `recompute` après coup ; il ne dépend pas d'un champ stocké d'un autre
+    modèle ;
+  - `depends_models` recalcule **tout** le modèle à chaque écriture du modèle cité (ici, tout paramètre
+    système recalcule les services de demi-pension : quelques lignes) ; à réserver aux petites tables ;
+  - les caches du navigateur ne sont pas invalidés entre ressources (un élève écrit ne relit pas la
+    liste des classes avant 30 s) — comme avant, où l'effectif était calculé à la lecture ;
+  - les colonnes des enseignants changent de place dans le schéma (fin des colonnes) : sans effet sur
+    les écrans déclarés ;
+  - suite complète du back non lancée (consigne).

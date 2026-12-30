@@ -7,12 +7,13 @@ import enum
 import math
 import random
 from typing import Optional, Any
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
 from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, Table, Enum, false as sa_false
 from backend.app.core.modules import ModelExtension
 from backend.app.core.models.base import Base, constrains, exposed, related_field, requires_access, mark_as_copy
 from backend.app.modules.base_school.models.service import Service
-from backend.app.modules.timetable_preparation.models.mef import total_weekly_duration_sql
+from backend.app.modules.timetable_preparation.models.mef import total_weekly_duration
 from backend.app.core.i18n import _, N_
 
 
@@ -618,15 +619,11 @@ class ServicePlanning(ModelExtension):
         # n'a lui-même changé sur ce Service précis.
         _sync_reduced_pool(db, self)
 
-    # Expression SQL (tri, filtre, regroupement et somme au serveur, architecture.md § 5.I) : la même
-    # somme, sur les colonnes de la ligne.
-    @exposed(info={"type": "duration", "readOnly": True, "after": "display_name", "aggregator": "sum"},
-             sql=lambda cls: total_weekly_duration_sql(cls))
-    @property
+    # Même calcul en Python et en SQL (`hybrid_property`, architecture.md § 5.I).
+    @exposed(info={"type": "duration", "readOnly": True, "after": "display_name", "aggregator": "sum"})
+    @hybrid_property
     def total_weekly_duration_minutes(self) -> int:
-        return (self.weekly_duration_full_class_minutes or 0) \
-            + (self.weekly_duration_reduced_minutes or 0) \
-            + (self.weekly_duration_split_minutes or 0)
+        return total_weekly_duration(self)
 
     @classmethod
     @requires_access("write")

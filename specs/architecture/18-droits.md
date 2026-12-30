@@ -700,7 +700,7 @@ with sudo(db) as sdb:   # mode système délibéré : <pourquoi> (exigé par tes
   (`after_transaction_end`), et oublie son cache à chaque entrée si l'utilisateur a écrit entre-temps.
   À la sortie, ses écritures sont envoyées en base et, s'il y en a eu, la session de l'utilisateur
   est rafraîchie (`expire_all`).
-- Les drapeaux ambiants de `db` (§ 15.G, § 15.V : `_syncing_…`, `filter_discipline_id`…) sont recopiés
+- Les drapeaux ambiants de `db` (§ 15.G : `_syncing_…`…) sont recopiés
   sur la seconde session à chaque entrée, pour qu'une garde de réentrance posée par l'appelant soit
   vue du code système. **Piège rencontré** : `Session.info` est une propriété mémoïsée, absente de
   `vars()` tant qu'on n'y a pas accédé ; la recopier faisait partager le même `info` aux deux

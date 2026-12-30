@@ -201,7 +201,7 @@ class TeacherPlanning(ModelExtension):
     def _discipline_majeure_id(self) -> Optional[int]:
         """
         Discipline dont l'apport (discipline_lines) est le plus important pour ce professeur —
-        toujours calculée sur l'ENSEMBLE de ses lignes, jamais filtrée par le contexte ambiant.
+        toujours calculée sur l'ENSEMBLE de ses lignes, jamais filtrée par discipline.
         Sert de référence pour ventiler ARE/ARA/missions/dons de service à une discipline précise
         quand l'apport d'un enseignant est réparti sur plusieurs disciplines (voir spec.md — TODO
         d'origine : "l'ARE/ARA/mission particulière/mission PACTE/dons de service sont rattachés
@@ -212,62 +212,90 @@ class TeacherPlanning(ModelExtension):
             return None
         return max(lines, key=lambda l: l.duration_minutes or 0).discipline_id
 
-    def _filter_discipline_id(self) -> Optional[int]:
-        from sqlalchemy.orm import object_session
-        return getattr(object_session(self), "filter_discipline_id", None)
-
-    def _sum_lines_by_own_discipline(self, lines) -> int:
+    def _sum_lines_by_own_discipline(self, lines, discipline_id: Optional[int] = None) -> int:
         """Chaque ligne porte sa propre discipline_id (ex: discipline_lines) — filtrage ligne à
-        ligne, pas de recours à la discipline majeure."""
-        filter_discipline_id = self._filter_discipline_id()
-        if filter_discipline_id is None:
+        ligne, pas de recours à la discipline majeure. Sans discipline : toutes les lignes."""
+        if discipline_id is None:
             return sum(l.duration_minutes or 0 for l in lines)
-        return sum(l.duration_minutes or 0 for l in lines if l.discipline_id == filter_discipline_id)
+        return sum(l.duration_minutes or 0 for l in lines if l.discipline_id == discipline_id)
 
-    def _sum_lines_by_discipline_majeure(self, lines) -> int:
+    def _sum_lines_by_discipline_majeure(self, lines, discipline_id: Optional[int] = None) -> int:
         """Ces lignes (ARE/ARA/missions/dons de service) ne portent aucune discipline propre —
-        attribuées en bloc à la discipline majeure du professeur (tout ou rien)."""
-        filter_discipline_id = self._filter_discipline_id()
-        if filter_discipline_id is not None and filter_discipline_id != self._discipline_majeure_id:
+        attribuées en bloc à la discipline majeure du professeur (tout ou rien). Sans discipline :
+        toutes les lignes."""
+        if discipline_id is not None and discipline_id != self._discipline_majeure_id:
             return 0
         return sum(l.duration_minutes or 0 for l in lines)
 
-    @exposed(info={"after": "display_name", "label": N_("Heures dans sa discipline"), "type": "duration", "readOnly": True})
+    def durations_for_discipline(self, discipline_id: int) -> dict[str, int]:
+        """
+        Part de CETTE discipline dans les volumes horaires annexes du professeur — pour la synthèse
+        TRMD (trmd_synthesis.py) et la capacité de l'affectation automatique
+        (teacher_assignment_solver.py) : heures dans la discipline (ses lignes), ARE, ARA, missions et
+        heures données à un autre établissement (toutes, si c'est sa discipline majeure ; rien
+        sinon). Les champs stockés du même nom, eux, totalisent toutes les disciplines.
+        """
+        return {
+            "discipline_duration_minutes": self._sum_lines_by_own_discipline(self.discipline_lines, discipline_id),
+            "are_duration_minutes": self._sum_lines_by_discipline_majeure(self.are_lines, discipline_id),
+            "ara_duration_minutes": self._sum_lines_by_discipline_majeure(self.ara_lines, discipline_id),
+            "particular_mission_duration_minutes": self._sum_lines_by_discipline_majeure(self.particular_mission_lines, discipline_id),
+            "pacte_mission_duration_minutes": self._sum_lines_by_discipline_majeure(self.pacte_mission_lines, discipline_id),
+            "other_school_duration_minutes": self._sum_lines_by_discipline_majeure(self.other_school_lines, discipline_id),
+        }
+
+    # Volumes horaires et heures du professeur : champs calculés STOCKÉS (core/models/stored.py,
+    # architecture.md § 5.I) — des colonnes tenues à jour par l'ORM quand une ligne, un cours ou ce
+    # qu'il lit change, donc triables, filtrables et regroupables au serveur (points à traiter
+    # « enseignants en sous-service / sur-service » du tableau de bord). Totaux de TOUTES les
+    # disciplines ; la part d'une discipline se lit par `durations_for_discipline`.
+    @exposed(store=True, depends=("discipline_lines.duration_minutes",),
+             info={"after": None, "label": N_("Heures dans sa discipline"), "type": "duration", "readOnly": True})
     @property
     def discipline_duration_minutes(self) -> int:
         return self._sum_lines_by_own_discipline(self.discipline_lines)
 
-    @exposed(info={"after": "discipline_duration_minutes", "label": N_("ARE"), "type": "duration", "readOnly": True})
+    @exposed(store=True, depends=("are_lines.duration_minutes",),
+             info={"after": "discipline_duration_minutes", "label": N_("ARE"), "type": "duration", "readOnly": True})
     @property
     def are_duration_minutes(self) -> int:
         return self._sum_lines_by_discipline_majeure(self.are_lines)
 
-    @exposed(info={"after": "are_duration_minutes", "label": N_("ARA"), "type": "duration", "readOnly": True})
+    @exposed(store=True, depends=("ara_lines.duration_minutes",),
+             info={"after": "are_duration_minutes", "label": N_("ARA"), "type": "duration", "readOnly": True})
     @property
     def ara_duration_minutes(self) -> int:
         return self._sum_lines_by_discipline_majeure(self.ara_lines)
 
-    @exposed(info={"after": "ara_duration_minutes", "label": N_("Mission particulière"), "type": "duration", "readOnly": True})
+    @exposed(store=True, depends=("particular_mission_lines.duration_minutes",),
+             info={"after": "ara_duration_minutes", "label": N_("Mission particulière"), "type": "duration", "readOnly": True})
     @property
     def particular_mission_duration_minutes(self) -> int:
         return self._sum_lines_by_discipline_majeure(self.particular_mission_lines)
 
-    @exposed(info={"after": "particular_mission_duration_minutes", "label": N_("Mission Pacte"), "type": "duration", "readOnly": True})
+    @exposed(store=True, depends=("pacte_mission_lines.duration_minutes",),
+             info={"after": "particular_mission_duration_minutes", "label": N_("Mission Pacte"), "type": "duration", "readOnly": True})
     @property
     def pacte_mission_duration_minutes(self) -> int:
         return self._sum_lines_by_discipline_majeure(self.pacte_mission_lines)
 
-    @exposed(info={"after": "pacte_mission_duration_minutes", "label": N_("Heures données à un autre établissement"), "type": "duration", "readOnly": True})
+    @exposed(store=True, depends=("other_school_lines.duration_minutes",),
+             info={"after": "pacte_mission_duration_minutes", "label": N_("Heures données à un autre établissement"), "type": "duration", "readOnly": True})
     @property
     def other_school_duration_minutes(self) -> int:
         return self._sum_lines_by_discipline_majeure(self.other_school_lines)
 
-    # Relations lues par les heures enseignées (Course.week_fraction compris) : chargées en lot pour
-    # toute une liste d'enseignants (`depends`, audit BACK-2), au lieu de quatre requêtes par cours.
-    _TAUGHT_DEPENDS = ("courses.children", "courses.periods", "courses.period_type.periods")
+    # Ce que lisent les heures enseignées (Course.week_fraction compris) : durée, alternance,
+    # périodes et leurs dates, cours enfants (un cours composé ne compte que par ses enfants).
+    _TAUGHT_DEPENDS = (
+        "courses.duration_minutes", "courses.week_type", "courses.children",
+        "courses.periods.start_date", "courses.periods.end_date",
+        "courses.period_type.periods.start_date", "courses.period_type.periods.end_date",
+    )
+    _WEIGHTED_DEPENDS = _TAUGHT_DEPENDS + ("courses.weighting_coefficient_ref.weighting_coefficient",)
 
-    @exposed(info={"after": "other_school_duration_minutes", "label": N_("Heures enseignées (brutes)"), "type": "duration", "readOnly": True},
-             depends=_TAUGHT_DEPENDS)
+    @exposed(store=True, depends=_TAUGHT_DEPENDS,
+             info={"after": "other_school_duration_minutes", "label": N_("Heures enseignées (brutes)"), "type": "duration", "readOnly": True})
     @property
     def taught_raw_duration_minutes(self) -> int:
         """Moyenne hebdomadaire des cours réels (placés ou non) rattachés au professeur, hors cours
@@ -277,16 +305,21 @@ class TeacherPlanning(ModelExtension):
         répartition « une semaine sur deux » pour moitié. Arrondi une seule fois, sur la somme."""
         return round(sum(c.duration_minutes * c.week_fraction() for c in self.courses if not c.children))
 
-    @exposed(info={"after": "taught_raw_duration_minutes", "label": N_("Heures enseignées (pondérées)"), "type": "duration", "readOnly": True},
-             depends=_TAUGHT_DEPENDS + ("courses.weighting_coefficient_ref",))
+    @exposed(store=True, depends=_WEIGHTED_DEPENDS,
+             info={"after": "taught_raw_duration_minutes", "label": N_("Heures enseignées (pondérées)"), "type": "duration", "readOnly": True})
     @property
     def taught_weighted_duration_minutes(self) -> int:
         def coefficient(course) -> float:
             return course.weighting_coefficient_ref.weighting_coefficient if course.weighting_coefficient_ref else 1.0
         return round(sum(c.duration_minutes * c.week_fraction() * coefficient(c) for c in self.courses if not c.children))
 
-    @exposed(info={"after": "taught_weighted_duration_minutes", "label": N_("HSA (surservice, si > 0) / Sous-service (si < 0)"), "type": "duration", "readOnly": True},
-             depends=_TAUGHT_DEPENDS + ("courses.weighting_coefficient_ref",))
+    # Déclaré APRÈS les champs qu'il additionne (stockés eux aussi, recalculés avant lui dans le
+    # même passage) ; ses dépendances sont la réunion des leurs.
+    @exposed(store=True, depends=_WEIGHTED_DEPENDS + (
+                 "discipline_lines.duration_minutes", "are_lines.duration_minutes", "ara_lines.duration_minutes",
+                 "other_school_lines.duration_minutes",
+             ),
+             info={"after": "taught_weighted_duration_minutes", "label": N_("HSA (surservice, si > 0) / Sous-service (si < 0)"), "type": "duration", "readOnly": True})
     @property
     def hsa_duration_minutes(self) -> int:
         """

@@ -16,6 +16,7 @@ from backend.app.core.i18n import _, N_
 from backend.app.core.errors import ACCESS_DENIED, UNSUPPORTED_OPERATION, AppError
 from backend.app.core.images import binary_field_companions
 from backend.app.core.models.unique import add_unique_table_args, register_unique_rules, unique_violation_error
+from backend.app.core.models.stored import declare_stored_fields, is_stored, stored_fields
 
 logger = logging.getLogger(__name__)
 
@@ -594,7 +595,10 @@ class CRUDMixin:
 
     @staticmethod
     def _is_read_only_computed(cls, key: str) -> bool:
-        """Champ calculé exposé (`@exposed`, cls._extra_fields) sans setter : jamais écrivable."""
+        """Champ calculé exposé (`@exposed`, cls._extra_fields) sans setter, ou champ calculé stocké
+        (core/models/stored.py) : jamais écrivable."""
+        if is_stored(cls, key):
+            return True
         if key not in getattr(cls, "_extra_fields", []):
             return False
         import inspect as py_inspect
@@ -760,7 +764,7 @@ class CRUDMixin:
                     if relation_name not in related_vals:
                         related_vals[relation_name] = {}
                     related_vals[relation_name][k] = v
-                else:
+                elif not is_stored(cls, k):
                     local_vals[k] = v
 
             # 3. Créer l'enregistrement local principal
@@ -881,7 +885,7 @@ class CRUDMixin:
         Clés d'un ordre de tri écrit comme le `_order` d'Odoo (`"name, start_date desc"`) :
         liste de couples (champ, décroissant). Chaque clé doit être un champ qui se trie en SQL : une
         colonne du modèle, ou un champ calculé qui a une expression SQL (`field_sql_expression` :
-        champ lié, `@exposed(sql=…)`, `display_name` d'un modèle nommé par sa colonne `name`). Les
+        champ lié, `hybrid_property`, champ stocké, `display_name` d'un modèle nommé par sa colonne `name`). Les
         chemins `relation.champ` ne se trient pas. Un sens autre que `asc`/`desc` ou une clé inconnue
         lève ValueError (400 à travers l'API).
         """
@@ -1059,7 +1063,8 @@ class CRUDMixin:
         cleaned = {}
         # `external_id` : jamais accepté d'un payload générique (seuls l'import et le chargeur des
         # données de modules le fixent, voir Base.external_id).
-        valid_keys = [c.name for c in cls.__table__.columns if c.name not in ("id", EXTERNAL_ID_COLUMN)]
+        # Un champ calculé stocké (core/models/stored.py) est une colonne, mais jamais une entrée.
+        valid_keys = [c.name for c in cls.__table__.columns if c.name not in ("id", EXTERNAL_ID_COLUMN) and not is_stored(cls, c.name)]
         # Nom trompeur historique (ce n'est PAS cls._extra_fields, où vivent les champs @exposed
         # calculés à la demande comme Course.student_ids) — ce sont uniquement les related_field
         # (property _is_related, ex: Service.division_id). L'exclusion de cls._extra_fields d'un
@@ -1140,7 +1145,7 @@ class CRUDMixin:
                     if relation_name not in related_vals:
                         related_vals[relation_name] = {}
                     related_vals[relation_name][k] = v
-                else:
+                elif not is_stored(type(self), k):
                     local_vals[k] = v
 
             # 3. Mettre à jour l'enregistrement principal
@@ -1475,6 +1480,9 @@ class Base(DeclarativeBase, CRUDMixin):
         for name, value in list(cls.__dict__.items()):
             for companion_name, companion in binary_field_companions(name, value).items():
                 setattr(cls, companion_name, companion)
+        # Champs calculés stockés (`@exposed(store=True)`, core/models/stored.py) : la propriété
+        # devient une colonne, mappée comme les autres.
+        declare_stored_fields(cls)
         # Règles d'unicité (`_unique`, core/models/unique.py) : contraintes ajoutées au
         # `__table_args__` avant la construction de la table, inscrites une fois la table construite.
         add_unique_table_args(cls)
@@ -1534,7 +1542,7 @@ class Base(DeclarativeBase, CRUDMixin):
             info={"label": N_("Identifiant externe"), "readOnly": True},
         )
 
-def exposed(attr=None, *, info=None, depends=None, batch=None, sql=None):
+def exposed(attr=None, *, info=None, depends=None, batch=None, store=False, depends_models=None):
     """
     Décorateur pour exposer un champ virtuel (@property ou @hybrid_property) dans la
     sérialisation automatique du CRUDMixin / API générique. Utilisable nu (@exposed) ou avec
@@ -1556,16 +1564,26 @@ def exposed(attr=None, *, info=None, depends=None, batch=None, sql=None):
       lesquels sont demandés). La sérialisation l'appelle une fois par page ; la propriété, elle,
       l'appelle pour son seul enregistrement (`batch_value`).
 
-    Et une troisième, pour la recherche au serveur (audit SEP-5 temps 2, architecture.md § 5.I) :
+    Recherche au serveur (audit SEP-5 temps 2, architecture.md § 5.I) : un champ calculé ne se
+    trie, ne se filtre et ne se regroupe au serveur que s'il a une expression SQL. Deux façons d'en
+    avoir une, **sans jamais écrire le calcul deux fois** (décision du 2026-12-30) :
 
-    - `sql=lambda cls: …` : l'expression SQL qui vaut le champ, construite sur la classe (le
-      `store`/`search` d'un champ calculé d'Odoo, en plus simple). Avec elle, le champ se trie, se
-      filtre et se regroupe au serveur ; sans elle, il n'est ni triable, ni filtrable, ni
-      regroupable (capacités publiées, `generic.py::_publish_capabilities`), comme un champ calculé
-      non stocké d'Odoo. L'expression doit rendre **la même valeur** que la propriété : elle ne lit
-      que les colonnes de la ligne (ou des champs liés), jamais des lignes soumises aux droits.
+    - une `hybrid_property` dont le corps vaut en Python comme en SQL (arithmétique sur les colonnes
+      de la ligne ; `zero_if_null` pour une valeur vide) ;
+    - `store=True` : un champ calculé **stocké**, le `store=True` d'Odoo (core/models/stored.py).
+      La propriété devient une colonne de la table, du type de son annotation de retour ; sa
+      valeur, calculée par la propriété (ou par la méthode `batch`), est réécrite chaque fois
+      qu'une écriture de l'ORM touche une de ses dépendances : `depends` (chemins pointés de
+      relations, terminés au besoin par une colonne : `courses.duration_minutes`) et
+      `depends_models` (noms de classes de modèles dont toute écriture recalcule tous les
+      enregistrements, pour une dépendance qui n'est pas un chemin : réglages de la grille…).
     """
-    meta = {"depends": tuple(depends or ()), "batch": batch, "sql": sql}
+    meta = {
+        "depends": tuple(depends or ()), "batch": batch, "store": bool(store),
+        "depends_models": tuple(depends_models or ()),
+    }
+    if store and depends is None and depends_models is None:
+        raise TypeError("@exposed(store=True) : déclarer `depends` (ou `depends_models`) — sans eux, rien ne recalculerait le champ.")
     if attr is not None:
         return _exposed_impl(attr, info, meta)
 
@@ -1574,10 +1592,17 @@ def exposed(attr=None, *, info=None, depends=None, batch=None, sql=None):
     return decorator
 
 
+_META_KEYS = ("depends", "batch", "store", "depends_models")
+
+
 def _exposed_impl(attr, info, meta=None):
     from sqlalchemy.ext.hybrid import hybrid_property
 
-    meta = meta or {"depends": (), "batch": None, "sql": None}
+    meta = meta or {"depends": (), "batch": None, "store": False, "depends_models": ()}
+
+    def put_meta(target):
+        for key in _META_KEYS:
+            setattr(target, key, meta[key])
 
     # 1. Si c'est un property natif (qui n'autorise pas les attributs dynamiques en C)
     if isinstance(attr, property) and not type(attr).__name__.endswith("exposed_property"):
@@ -1585,11 +1610,13 @@ def _exposed_impl(attr, info, meta=None):
             _is_exposed = True
         result = custom_exposed_property(attr.fget, attr.fset, attr.fdel, attr.__doc__)
         result.info = info or {}
-        result.depends, result.batch, result.sql = meta["depends"], meta["batch"], meta["sql"]
+        put_meta(result)
         return result
 
-    # 2. Si c'est une hybrid_property
+    # 2. Si c'est une hybrid_property (jamais stockée : elle a déjà son expression SQL)
     if isinstance(attr, hybrid_property):
+        if meta["store"]:
+            raise TypeError("@exposed(store=True) s'applique à une propriété, pas à une hybrid_property.")
         try:
             attr._is_exposed = True
             attr.info = info or {}
@@ -1606,7 +1633,7 @@ def _exposed_impl(attr, info, meta=None):
     if callable(attr):
         attr._is_exposed = True
         attr.info = info or {}
-        attr.depends, attr.batch, attr.sql = meta["depends"], meta["batch"], meta["sql"]
+        put_meta(attr)
         return attr
 
     # 4. Par défaut, on tente de poser l'attribut
@@ -1618,9 +1645,22 @@ def _exposed_impl(attr, info, meta=None):
     return attr
 
 
+def zero_if_null(value):
+    """
+    0 pour une valeur vide, dans le corps d'une `hybrid_property` qui doit valoir en Python comme
+    en SQL (architecture.md § 5.I) : `coalesce(x, 0)` sur une expression SQL (la propriété lue sur
+    la classe), `x or 0` sur une valeur Python (lue sur un enregistrement).
+    """
+    from sqlalchemy.sql.operators import ColumnOperators
+
+    if isinstance(value, ColumnOperators):
+        return func.coalesce(value, 0)
+    return value or 0
+
+
 def field_declaration(model: type, name: str, key: str):
     """
-    Déclaration `key` (`depends`, `batch`, `sql`) d'un champ dérivé de `model` : portée par le descripteur
+    Déclaration `key` (`depends`, `batch`, `store`, `depends_models`) d'un champ dérivé de `model` : portée par le descripteur
     (`@exposed` au-dessus de `@property`) ou par sa fonction de lecture (`@exposed` en dessous).
     Lue sur la classe, sans jamais exécuter le champ.
     """
@@ -1696,6 +1736,11 @@ def batch_value(record, field: str, default=None):
     session = object_session(record)
     if session is None or getattr(record, "id", None) is None:
         return default
+    stored = stored_fields(type(record)).get(field)
+    if stored is not None and stored.batch:
+        # Champ stocké calculé par lot (core/models/stored.py) : la même méthode, hors du
+        # registre des champs calculés à la lecture.
+        return getattr(type(record), stored.batch)(session, [record], {field}).get(field, {}).get(record.id, default)
     values = compute_batch(type(record), session, [record], (field,))
     return values.get(field, {}).get(record.id, default)
 
@@ -1716,8 +1761,10 @@ def field_sql_expression(model: Any, name: str):
     - une colonne : elle-même ;
     - un champ lié (`related_field`) : la valeur de sa cible, en sous-requête corrélée
       (`related_field.sql_expression`), lue sans les droits comme le champ lui-même (D11, § 18.M) ;
-    - un champ exposé qui déclare `@exposed(sql=…)` : l'expression déclarée ;
-    - une `hybrid_property` qui a une expression (`@x.expression`) : celle-ci ;
+    - un champ calculé stocké (`@exposed(store=True)`, core/models/stored.py) : c'est une colonne ;
+    - une `hybrid_property` : son expression (`@x.expression`), ou à défaut son corps évalué sur la
+      classe — le même calcul en Python et en SQL (arithmétique sur les colonnes de la ligne) ; un
+      corps qui ne donne pas d'expression SQL sur la classe n'en a pas ;
     - `display_name` d'un modèle qui garde le nom générique et a une colonne `name` : `name` ;
     - tout autre champ calculé : None (calculé en Python, comme un champ non stocké d'Odoo).
     """
@@ -1735,12 +1782,27 @@ def field_sql_expression(model: Any, name: str):
         if descriptor is CRUDMixin.__dict__["display_name"] and "name" in mapper.column_attrs:
             return getattr(model, "name")
         return None
-    declared = field_declaration(model, name, "sql")
-    if callable(declared):
-        return declared(model)
-    if isinstance(descriptor, hybrid_property) and descriptor.expr is not None:
-        return getattr(model, name)
+    if isinstance(descriptor, hybrid_property):
+        return _hybrid_sql_expression(model, name)
     return None
+
+
+def _hybrid_sql_expression(model: Any, name: str):
+    """L'expression SQL d'une `hybrid_property` lue sur la classe, ou None si son corps n'en
+    produit pas (il lit une session, une relation…) : jamais d'erreur, le champ reste alors
+    calculé en Python, sans capacité au serveur."""
+    from sqlalchemy.sql.elements import ColumnElement
+
+    try:
+        expression = getattr(model, name)
+    except Exception:  # noqa: BLE001 — un corps écrit pour Python seul échoue sur la classe
+        return None
+    clause = getattr(expression, "__clause_element__", None)
+    try:
+        element = clause() if callable(clause) else expression
+    except Exception:  # noqa: BLE001
+        return None
+    return expression if isinstance(element, ColumnElement) else None
 
 
 def name_order_keys(model: Any) -> list[str]:

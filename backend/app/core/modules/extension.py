@@ -284,6 +284,14 @@ def apply_extension(target: type, extension: type) -> None:
     if is_transient:
         _extend_transient_fields(target, extension, label, owners, module)
 
+    # Champ calculé stocké (`@exposed(store=True)`, core/models/stored.py) : la propriété devient une
+    # colonne (non nulle, avec une valeur par défaut en base : règle 1), ajoutée comme les autres.
+    from backend.app.core.models.stored import declare_stored_field, is_stored_declaration
+
+    for name, value in list(fields.items()):
+        if not is_transient and is_stored_declaration(value):
+            fields[name] = declare_stored_field(target, name, value)
+
     after_map = dict(target.__dict__.get("__extension_field_after__", {}))
     for name, value in fields.items():
         delattr(extension, name)

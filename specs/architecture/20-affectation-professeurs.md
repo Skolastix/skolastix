@@ -49,9 +49,9 @@ temporelle), un flot à coût minimal s'y résout instantanément.
 ### C. Capacité palier 1 — cohérence avec le TRMD
 
 `assignable_capacity(T, D) = discipline_duration_minutes − ara_duration_minutes +
-are_duration_minutes − other_school_duration_minutes`, calculée sous le contexte ambiant
-`db.filter_discipline_id` (même mécanisme que `trmd_synthesis.py`, voir §15.G) — ARA/ARE/CSD sont
-attribuées à la discipline majeure du professeur par ce même mécanisme, sans code spécifique.
+are_duration_minutes − other_school_duration_minutes`, sur la part de la discipline D
+(`Teacher.durations_for_discipline(D)`, comme `trmd_synthesis.py`, voir §15.V) — ARA/ARE/CSD sont
+attribuées à la discipline majeure du professeur par cette même méthode, sans code spécifique.
 Cohérente terme à terme avec `TrmdLine.def_teached_duration_minutes`/`def_given_duration_minutes`
 (ARA et CSD soustraits, identique) — une seule divergence assumée : ARE, ajoutée ici (jamais
 décrémentée), quand le TRMD la range côté besoin plutôt que côté ressource (raisonnement en masse

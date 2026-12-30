@@ -488,8 +488,12 @@ def seed_demo_data():
         # en SQL brut, qui contourne leur attribution à la création.
         from backend.app.core.modules.security import sync_rights
         from backend.app.core.data_exchange.external_ids import backfill_external_ids
+        from backend.app.core.models.stored import recompute_stored_fields
         sync_rights(db)
         backfill_external_ids(db.connection())
+        # Champs calculés stockés (effectifs, heures des enseignants…, core/models/stored.py) : les
+        # insertions en SQL brut ci-dessus contournent l'ORM, qui les tient à jour d'ordinaire.
+        recompute_stored_fields(db)
         db.commit()
 
         counts = {table: db.execute(text(f"SELECT count(*) FROM {table}")).scalar()

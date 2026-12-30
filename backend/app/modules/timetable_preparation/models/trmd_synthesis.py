@@ -125,10 +125,10 @@ class TrmdLine(TransientModel):
         Pour chaque discipline : les besoins viennent des ServiceRepartition de tous les Service
         dont le MefService porte cette discipline (dédupliquées, voir _dedup_shared_reduced_repartitions) ;
         les moyens viennent des Teacher rattachés à la discipline via TeacherDiscipline, répartis
-        en définitifs/provisoires selon is_temporary_support (voir teacher.py, Volet D). Les
-        propriétés calculées de Teacher (discipline_duration_minutes, are_duration_minutes, ...)
-        sont lues sous le contexte ambiant db.filter_discipline_id (voir teacher.py, architecture.md
-        §15.G) pour ne compter que l'apport de CETTE discipline.
+        en définitifs/provisoires selon is_temporary_support (voir teacher.py, Volet D). La part de
+        CETTE discipline dans les volumes de chaque professeur (heures dans la discipline, ARE, ARA,
+        missions, heures données ailleurs) vient de `Teacher.durations_for_discipline` (les champs
+        stockés du même nom totalisent toutes ses disciplines).
         """
         from backend.app.modules.base_school.models.discipline import Discipline
         from backend.app.modules.base_school.models.teacher import Teacher, TeacherDiscipline
@@ -162,18 +162,15 @@ class TrmdLine(TransientModel):
             need_raw_duration_minutes = sum(r.raw_need_weekly_duration_minutes for r in need_rows)
             need_weighted_duration_minutes = sum(r.weighted_need_weekly_duration_minutes for r in need_rows)
 
-            db.filter_discipline_id = discipline.id
-            try:
-                are_duration_minutes = sum(t.are_duration_minutes for t in teachers)
-                imp_duration_minutes = sum(t.particular_mission_duration_minutes for t in teachers)
+            share = {t.id: t.durations_for_discipline(discipline.id) for t in teachers}
+            are_duration_minutes = sum(share[t.id]["are_duration_minutes"] for t in teachers)
+            imp_duration_minutes = sum(share[t.id]["particular_mission_duration_minutes"] for t in teachers)
 
-                def_teached_duration_minutes = sum(t.discipline_duration_minutes - t.ara_duration_minutes for t in def_teachers)
-                def_given_duration_minutes = sum(t.other_school_duration_minutes for t in def_teachers)
+            def_teached_duration_minutes = sum(share[t.id]["discipline_duration_minutes"] - share[t.id]["ara_duration_minutes"] for t in def_teachers)
+            def_given_duration_minutes = sum(share[t.id]["other_school_duration_minutes"] for t in def_teachers)
 
-                temp_teached_duration_minutes = sum(t.discipline_duration_minutes - t.ara_duration_minutes for t in temp_teachers)
-                temp_given_duration_minutes = sum(t.other_school_duration_minutes for t in temp_teachers)
-            finally:
-                db.filter_discipline_id = None
+            temp_teached_duration_minutes = sum(share[t.id]["discipline_duration_minutes"] - share[t.id]["ara_duration_minutes"] for t in temp_teachers)
+            temp_given_duration_minutes = sum(share[t.id]["other_school_duration_minutes"] for t in temp_teachers)
 
             total_needs = need_weighted_duration_minutes + are_duration_minutes
             def_gap_duration_minutes = def_teached_duration_minutes - def_given_duration_minutes - total_needs

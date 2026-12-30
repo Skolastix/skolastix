@@ -511,15 +511,16 @@ class Course(CoursePlacementActions, Base):
             return {}
         return dict(db.execute(select(Division.id, Division.name).where(Division.id.in_(sorted(ids)))).all())
 
-    @exposed(info={"label": N_("Salles à attribuer"), "readOnly": True},
-             depends=("classroom_requirements.classroom.children_classrooms",))
+    @exposed(store=True, info={"label": N_("Salles à attribuer"), "readOnly": True},
+             depends=("classroom_requirements.quantity", "classroom_requirements.classroom.children_classrooms"))
     @property
     def unassigned_classroom_count(self) -> int:
         """
         Salles encore demandées sur un GROUPE de salles, pas sur une salle précise : l'attribution
         des salles (domaine CLASSROOM_ASSIGNMENT) ne les a pas encore résolues. Somme des quantités
         de ces exigences (voir CourseClassroomRequirement.classroom_is_group). Sert au point à
-        traiter « cours placés en attente de salle » du tableau de bord (architecture.md § 28.Q).
+        traiter « cours placés en attente de salle » du tableau de bord (architecture.md § 28.Q) :
+        champ STOCKÉ (core/models/stored.py), donc filtrable au serveur.
         """
         return sum(
             requirement.quantity or 0

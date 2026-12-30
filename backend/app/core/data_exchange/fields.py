@@ -25,6 +25,7 @@ from sqlalchemy.orm import RelationshipDirection
 
 from backend.app.core.i18n import gettext
 from backend.app.core.images import THUMBNAIL_OF
+from backend.app.core.models.stored import is_stored
 
 AUDIT_COLUMNS = ("create_user_id", "write_user_id", "create_date", "write_date")
 # Colonnes techniques jamais proposées en tant que telles : `id` et `external_id` forment la colonne
@@ -140,7 +141,8 @@ def model_fields(model) -> list[ExchangeField]:
             name=name, label=_label(info, name), kind="column", model=model, python_type=python_type,
             enum_class=enum_class if isinstance(enum_class, type) and issubclass(enum_class, enum.Enum) else None,
             options=_options(info), nullable=column.nullable and not info.get("required"),
-            importable=name not in AUDIT_COLUMNS,
+            # Champ calculé stocké (core/models/stored.py) : exporté, jamais importé.
+            importable=name not in AUDIT_COLUMNS and not is_stored(model, name),
         ))
 
     related = list(getattr(model, "_fields", []))

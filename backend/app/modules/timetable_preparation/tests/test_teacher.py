@@ -133,8 +133,9 @@ class TestTeacherRequiresAtLeastOneDiscipline:
 
 
 class TestTeacherComputedFieldsForTrmd:
-    """Volet D : discipline_duration_minutes / are_duration_minutes / _discipline_majeure_id, et
-    le contexte ambiant db.filter_discipline_id (voir teacher.py, architecture.md §15.G)."""
+    """Volet D : discipline_duration_minutes / are_duration_minutes (champs stockés, toutes
+    disciplines), _discipline_majeure_id, et la part d'une discipline (`durations_for_discipline`,
+    lue par la synthèse TRMD et l'affectation automatique)."""
 
     def _make_discipline(self, db, code="GEN"):
         return Discipline.create(db, {"code": code, "name": f"Discipline {code}"})
@@ -147,18 +148,14 @@ class TestTeacherComputedFieldsForTrmd:
 
         assert teacher.discipline_duration_minutes == 900
 
-    def test_discipline_duration_minutes_filtered_by_context(self, db_session):
+    def test_discipline_duration_minutes_for_one_discipline(self, db_session):
         d1, d2 = self._make_discipline(db_session, "GEN"), self._make_discipline(db_session, "SPE")
         teacher = _make_teacher(db_session)
         TeacherDiscipline.create(db_session, {"teacher_id": teacher.id, "discipline_id": d1.id, "duration_minutes": 600})
         TeacherDiscipline.create(db_session, {"teacher_id": teacher.id, "discipline_id": d2.id, "duration_minutes": 300})
 
-        db_session.filter_discipline_id = d2.id
-        try:
-            assert teacher.discipline_duration_minutes == 300
-        finally:
-            db_session.filter_discipline_id = None
-        # Contexte nettoyé : retombe sur la somme totale.
+        assert teacher.durations_for_discipline(d2.id)["discipline_duration_minutes"] == 300
+        # Le champ stocké, lui, totalise toutes les disciplines.
         assert teacher.discipline_duration_minutes == 900
 
     def test_discipline_majeure_is_the_line_with_highest_duration(self, db_session):
@@ -180,19 +177,9 @@ class TestTeacherComputedFieldsForTrmd:
         ref_are = RefAre.create(db_session, {"code": "ARE1", "name": "ARE Test"})
         TeacherAre.create(db_session, {"teacher_id": teacher.id, "ref_are_id": ref_are.id, "duration_minutes": 60})
 
-        assert teacher.are_duration_minutes == 60  # pas de contexte -> somme totale
-
-        db_session.filter_discipline_id = d2.id  # discipline majeure
-        try:
-            assert teacher.are_duration_minutes == 60
-        finally:
-            db_session.filter_discipline_id = None
-
-        db_session.filter_discipline_id = d1.id  # pas la discipline majeure
-        try:
-            assert teacher.are_duration_minutes == 0
-        finally:
-            db_session.filter_discipline_id = None
+        assert teacher.are_duration_minutes == 60  # champ stocké : somme totale
+        assert teacher.durations_for_discipline(d2.id)["are_duration_minutes"] == 60  # discipline majeure
+        assert teacher.durations_for_discipline(d1.id)["are_duration_minutes"] == 0  # pas la discipline majeure
 
 
 class TestTeacherIdentityUnique:
