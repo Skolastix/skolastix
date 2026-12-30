@@ -2470,3 +2470,23 @@ msgstr "Links between parts"
 
 msgid "Classe"
 msgstr "Class"
+
+msgid ""
+"Deux parties liées ne peuvent pas avoir cours en même temps : elles ont, ou "
+"peuvent avoir, des élèves en commun. Un lien sans élève en commun peut être "
+"ôté (corbeille) ; « Ajouter un lien » en pose un entre deux parties de "
+"partitions différentes de la classe. Enregistrez la fiche pour appliquer."
+msgstr ""
+"Two linked parts cannot have lessons at the same time: they have, or may "
+"have, students in common. A link with no student in common can be removed "
+"(bin); “Add a link” sets one between two parts of different partitions of "
+"the class. Save the form to apply."
+
+msgid "Ajouter un lien"
+msgstr "Add a link"
+
+msgid "Partie A"
+msgstr "Part A"
+
+msgid "Partie B"
+msgstr "Part B"

@@ -940,6 +940,71 @@
                               ]
                             }
                           ]
+                        },
+                        {
+                          "id": "page_liens_parties",
+                          "type": "page",
+                          "label": "Liens entre parties",
+                          "children": [
+                            {
+                              "id": "group_liens_parties",
+                              "type": "group",
+                              "label": "Liens entre parties",
+                              "col": 1,
+                              "children": [
+                                {
+                                  "key": "class_part_link_ids",
+                                  "readOnly": false,
+                                  "label": null,
+                                  "fullWidth": true,
+                                  "help": "Deux parties liées ne peuvent pas avoir cours en même temps : elles ont, ou peuvent avoir, des élèves en commun. Un lien sans élève en commun peut être ôté (corbeille) ; « Ajouter un lien » en pose un entre deux parties de partitions différentes de la classe. Enregistrez la fiche pour appliquer.",
+                                  "widgetParams": {
+                                    "createText": "Ajouter un lien",
+                                    "columns": [
+                                      {
+                                        "key": "class_part_a_id",
+                                        "label": "Partie A",
+                                        "resource": "class_parts",
+                                        "domain": [
+                                          [
+                                            "division_id",
+                                            "=",
+                                            {
+                                              "field": "parent.id"
+                                            }
+                                          ]
+                                        ]
+                                      },
+                                      {
+                                        "key": "class_part_b_id",
+                                        "label": "Partie B",
+                                        "resource": "class_parts",
+                                        "domain": [
+                                          [
+                                            "division_id",
+                                            "=",
+                                            {
+                                              "field": "parent.id"
+                                            }
+                                          ]
+                                        ]
+                                      },
+                                      {
+                                        "key": "common_student_count",
+                                        "label": "Élèves en commun",
+                                        "readOnly": true
+                                      },
+                                      {
+                                        "key": "is_system_generated",
+                                        "label": "Créé automatiquement",
+                                        "readOnly": true
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          ]
                         }
                       ]
                     }

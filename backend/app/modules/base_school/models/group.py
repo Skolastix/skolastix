@@ -242,6 +242,11 @@ def common_student_counts(db: Session, pairs) -> dict:
     return {pair: counts.get(pair, 0) for pair in pairs}
 
 
+# Un lien ne se modifie pas (update refusé) : ses parties ne se choisissent qu'à la création, une
+# ligne déjà enregistrée a un identifiant (un brouillon a `id` faux, utils/fieldExpressions.ts).
+_LINK_SAVED = [["id", "!=", False]]
+
+
 class ClassPartLink(Base):
     """
     Lien entre deux parties de classe d'une même classe : leurs cours ne peuvent pas avoir lieu en
@@ -254,8 +259,8 @@ class ClassPartLink(Base):
     __copyable__ = False
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    class_part_a_id: Mapped[int] = mapped_column(Integer, ForeignKey("class_parts.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Partie de classe A")})
-    class_part_b_id: Mapped[int] = mapped_column(Integer, ForeignKey("class_parts.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Partie de classe B")})
+    class_part_a_id: Mapped[int] = mapped_column(Integer, ForeignKey("class_parts.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Partie de classe A"), "readOnlyExpr": _LINK_SAVED})
+    class_part_b_id: Mapped[int] = mapped_column(Integer, ForeignKey("class_parts.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Partie de classe B"), "readOnlyExpr": _LINK_SAVED})
     # Classe du lien, posée par create() d'après ses deux parties (de la même classe) : porte la
     # liste « Liens entre parties » de la fiche Classe. Facultative en base pour pouvoir s'ajouter à
     # une table existante (la migration 1.16.0 la remplit), toujours remplie par create().
@@ -318,7 +323,13 @@ class ClassPartLink(Base):
                 raise ValueError(_("Impossible de lier deux parties d'une même partition, elles sont disjointes par nature."))
 
     def update(self, db: Session, vals: dict):
-        raise ValueError(_("Il est strictement interdit de modifier un lien entre parties de classe après sa création. Supprimez-le et recréez-le si nécessaire."))
+        # La liste intégrée de la fiche Classe renvoie à l'enregistrement chaque ligne entière
+        # (dates de suivi comprises, en texte) : seule une modification de ce qui définit le lien
+        # est refusée.
+        if any(key in ("class_part_a_id", "class_part_b_id", "division_id") and getattr(self, key) != value
+               for key, value in vals.items()):
+            raise ValueError(_("Il est strictement interdit de modifier un lien entre parties de classe après sa création. Supprimez-le et recréez-le si nécessaire."))
+        return self
 
     def delete(self, db: Session):
         # Un élève inscrit aujourd'hui dans les deux parties (« un hispaniste est aussi latiniste »)

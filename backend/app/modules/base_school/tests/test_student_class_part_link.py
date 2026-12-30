@@ -294,3 +294,12 @@ class TestReglesDuLien:
         counts = ClassPartLink._compute_common_students(db_session, db_session.query(ClassPartLink).all(), {"common_student_count"})
         assert counts["common_student_count"][link.id] == 1
         assert sum(counts["common_student_count"].values()) == 1
+
+    def test_ecriture_sans_changement_acceptee_modification_refusee(self, db_session):
+        """La liste intégrée de la fiche Classe renvoie les lignes inchangées à l'enregistrement."""
+        ctx = _scaffold(db_session)
+        link = _auto_link(db_session, ctx["allemand"], ctx["foot"])
+        link.update(db_session, {"class_part_a_id": link.class_part_a_id, "class_part_b_id": link.class_part_b_id,
+                                 "create_date": "2026-12-30T18:00:00", "is_system_generated": True})
+        with pytest.raises(ValueError, match="strictement interdit"):
+            link.update(db_session, {"class_part_b_id": ctx["anglais"].id})

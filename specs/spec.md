@@ -2457,6 +2457,7 @@ Lien d'incompatibilité logique. L'existence d'un lien entre deux parties de cla
 > - **Orthogonalité stricte (@constrains) :** Il est strictement interdit de lier deux `ClassPart` appartenant à la même `Partition`. Au sein d'une même partition, les parties sont disjointes par nature.
 > - **Immutabilité (Surcharge update) :** Il est strictement impossible de modifier un `ClassPartLink` après sa création. Pour changer un lien, il faut le supprimer et le recréer.
 > - **Validation de suppression (Surcharge delete) :** Un utilisateur ne peut supprimer un lien d'incompatibilité que si et seulement si l'intersection des élèves inscrits dans les deux parties de classe est vide (aucun élève n'est membre des deux parties à la fois).
+> - **Écran (2026-12-30, lot 5 de `proposition_pre_rentree.md`) :** onglet « Liens entre parties » de la fiche Classe (Ressources › Classes), une liste intégrée — partie A, partie B, élèves en commun, créé automatiquement. La corbeille ôte un lien, « Ajouter un lien » en pose un, parties proposées limitées à la classe ; tout s'applique à l'enregistrement de la fiche. Les parties d'une ligne déjà enregistrée ne se modifient pas (`readOnlyExpr` : `id` renseigné) ; `update` accepte une ligne renvoyée inchangée et ne refuse que la modification d'une partie ou de la classe.
 
 ### 6ter. Student (Élève)
 Représente un élève physique inscrit dans l'établissement, rattaché à un MEF (sa formation propre), en général à une division, et éventuellement à plusieurs parties de classe.
