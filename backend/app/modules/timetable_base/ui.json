@@ -146,6 +146,7 @@
                                   "type": "group",
                                   "col": 1,
                                   "children": [
+                                    "name",
                                     "subject_id",
                                     "teacher_ids",
                                     "division_ids",

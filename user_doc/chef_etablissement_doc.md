@@ -845,6 +845,13 @@ que l'on applique aux cases de la grille horaire :
 
 | Couleur | Niveau | Sens |
 |---|---|---|
+**Nom d'un cours** (champ « Nom / Libellé », en tête de l'onglet Ressources de la fiche) : il est
+calculé d'après la matière, les classes, les groupes et les professeurs, et suit leurs
+modifications. Un cours composé sans matière propre (un pôle) est nommé d'après les matières de ses
+cours enfants, par exemple « Composé : Français / Histoire-géographie - 2D1 ». Vous pouvez saisir
+votre propre nom (« Pôle Sciences ») : il n'est alors plus recalculé. Effacez-le pour revenir au nom
+calculé.
+
 | 🔴 Rouge | Indisponible | **Contrainte dure** — le solveur ne peut pas placer de cours sur ce créneau pour cette ressource |
 | 🟠 Orange | Indésirable | Vœu négatif (pénalité) |
 | 🟢 Vert | Préféré | Vœu positif (bonus) |

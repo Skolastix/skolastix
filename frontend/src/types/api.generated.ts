@@ -1074,6 +1074,7 @@ export interface components {
             is_co_teaching: boolean;
             duration_minutes: number;
             name?: string | null;
+            has_custom_name: boolean;
             memo?: unknown | null;
             is_composed: boolean;
             lock_structure: boolean;

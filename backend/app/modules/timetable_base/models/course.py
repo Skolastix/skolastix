@@ -360,7 +360,9 @@ class Course(CoursePlacementActions, Base):
     is_co_teaching: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": N_("Co-enseignement")})
     
     duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=60, info={"label": N_("Durée"), "type": "duration"})
-    name: Mapped[Optional[str]] = mapped_column(String(100), nullable=True, info={"label": N_("Nom / Libellé"), "placeholder": N_("ex: Cours de maths avancé")})
+    name: Mapped[Optional[str]] = mapped_column(String(100), nullable=True, info={"label": N_("Nom / Libellé"), "placeholder": N_("ex: Cours de maths avancé"), "help": N_("Calculé d'après la matière, les classes, les groupes et les professeurs. Un nom saisi n'est plus recalculé ; effacez-le pour revenir au nom calculé.")})
+    # Vrai quand `name` a été saisi (voir _resolve_name_vals) : compute_name ne le réécrit plus.
+    has_custom_name: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": N_("Nom saisi"), "hidden": True, "readOnly": True})
     # Texte mis en forme (RichText, migration timetable_base 1.11.0).
     memo: Mapped[Optional[str]] = mapped_column(RichText, nullable=True, info={"label": N_("Mémo / Note interne")})
     is_composed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": N_("Cours composé"), "help": N_("Cours réunissant plusieurs parties qui ont lieu en même temps (ex. des groupes de langue) : il se place d'un bloc, ses parties avec lui.")})
@@ -913,10 +915,53 @@ class Course(CoursePlacementActions, Base):
         if total == 0:
             raise ValueError(_("Impossible de retirer la dernière ressource d'un cours : au moins un professeur, personnel non enseignant, salle, classe, groupe, matériel ou partie de classe doit rester."))
 
-    @constrains('subject_id', 'teacher_ids', 'division_ids', 'group_ids', 'class_part_ids', 'is_composed')
+    @constrains('subject_id', 'teacher_ids', 'division_ids', 'group_ids', 'class_part_ids', 'is_composed', 'has_custom_name')
     def compute_name(self, db):
-        """Met à jour dynamiquement le nom du cours en fonction de ses attributs clés."""
+        """Met à jour dynamiquement le nom du cours en fonction de ses attributs clés — sauf s'il a
+        été saisi (has_custom_name, voir _resolve_name_vals). `has_custom_name` figure parmi les
+        déclencheurs : effacer un nom saisi fait revenir aussitôt le nom calculé."""
+        if self.has_custom_name:
+            return
         self.name = self._default_name(db)
+
+    @constrains('subject_id', 'parent_id')
+    def _sync_parent_name(self, db):
+        """Le nom calculé d'un cours composé sans matière liste les matières de ses enfants (voir
+        _default_name) : un enfant qui le rejoint ou change de matière le fait recalculer, sauf
+        nom saisi. Même patron que _sync_parent_week_type."""
+        if not self.parent_id:
+            return
+        parent = db.get(self.__class__, self.parent_id)
+        # Seul le nom d'un cours composé SANS matière dépend de ses enfants.
+        if parent is None or parent.has_custom_name or parent.subject_id is not None or not parent.is_composed:
+            return
+        new_name = parent._default_name(db)
+        # Par update() (une écriture directe du parent est refusée, voir base.py), et seulement si
+        # le nom change.
+        if new_name != parent.name:
+            parent.update(db, {"name": new_name})
+
+    def _resolve_name_vals(self, vals: dict) -> dict:
+        """
+        Écriture de `name` : la fiche envoie tous ses champs à chaque enregistrement, un nom n'est
+        donc « saisi » que s'il diffère du nom enregistré. Renvoyé tel quel, il est ignoré (sans
+        quoi changer un professeur figerait l'ancien nom) ; effacé, ou égal au nom calculé, il
+        redevient calculé ; autre chose, il est saisi et n'est plus recalculé (has_custom_name).
+        """
+        if "name" not in vals or "has_custom_name" in vals:
+            return vals
+        from sqlalchemy.orm import object_session
+        vals = dict(vals)
+        new_name = (vals["name"] or "").strip()
+        if new_name == (self.name or ""):
+            vals.pop("name")
+        elif not new_name or new_name == self._default_name(object_session(self)):
+            vals["name"] = new_name or None
+            vals["has_custom_name"] = False
+        else:
+            vals["name"] = new_name
+            vals["has_custom_name"] = True
+        return vals
 
     @property
     def display_name(self) -> str:
@@ -927,6 +972,30 @@ class Course(CoursePlacementActions, Base):
         les données de démonstration — s'affichait par son seul numéro (repli de Base.display_name).
         """
         return self.name or self._default_name()
+
+    def _children_for_name(self, db=None) -> list:
+        """Enfants du cours, par ordre de création. Requête directe quand une session est fournie :
+        la collection `children` peut être obsolète pendant une écriture (voir recompute_status)."""
+        if db is not None and self.id is not None:
+            return db.query(self.__class__).filter(self.__class__.parent_id == self.id).order_by(self.__class__.id).all()
+        return sorted(getattr(self, 'children', None) or [], key=lambda c: c.id or 0)
+
+    @staticmethod
+    def _subject_name(course, db=None) -> Optional[str]:
+        """Nom de la matière d'un cours, lu par son identifiant quand une session est fournie : la
+        relation `subject_relation` n'est pas encore rafraîchie pendant l'écriture de `subject_id`."""
+        if db is not None and course.subject_id is not None:
+            from backend.app.modules.base_school.models.subject import Subject
+            subject = db.get(Subject, course.subject_id)
+            return subject.name if subject else None
+        subject = getattr(course, 'subject_relation', None)
+        return subject.name if subject else None
+
+    @classmethod
+    def _truncate_name(cls, name: str) -> str:
+        """Le nom tient dans sa colonne (String(100)) : au-delà, coupé et terminé par « … »."""
+        limit = cls.__table__.c.name.type.length
+        return name if len(name) <= limit else name[:limit - 1] + "…"
 
     def _default_name(self, db=None) -> str:
         """
@@ -944,6 +1013,19 @@ class Course(CoursePlacementActions, Base):
             if subj:
                 parts.append(subj.name)
                 
+        if not parts and self.is_composed:
+            # Pôle sans matière propre : les matières de ses enfants, puis ses classes et groupes
+            # (« Composé : Français / Histoire-géographie - 2D1 »), au lieu de « Composé : Cours »
+            # pour tous les pôles.
+            subjects = list(dict.fromkeys(
+                name for name in (self._subject_name(child, db) for child in self._children_for_name(db)) if name
+            ))
+            audiences = [d.name for d in (self.divisions or [])] + [g.name for g in (self.groups or [])]
+            label = " / ".join(subjects) or "Cours"
+            if audiences:
+                label = f"{label} - {', '.join(audiences)}"
+            return self._truncate_name(f"Composé : {label}")
+
         if not parts:
             parts.append("Cours")
             
@@ -1609,7 +1691,14 @@ class Course(CoursePlacementActions, Base):
     @classmethod
     def create(cls, db: Session, vals: dict):
         detached_student_ids = vals.pop("detached_student_ids", None)
+        # Un nom fourni à la création est saisi (voir _resolve_name_vals), sauf si l'appelant dit le
+        # contraire (copie d'un cours au nom calculé : copy_data recopie has_custom_name).
+        if (vals.get("name") or "").strip() and "has_custom_name" not in vals:
+            vals = {**vals, "has_custom_name": True}
         instance = cls._create_course(db, vals)
+        # Nom fourni identique au nom calculé (import d'un export, par exemple) : il reste calculé.
+        if instance.has_custom_name and instance.name == instance._default_name(db):
+            instance.update(db, {"has_custom_name": False})
         if detached_student_ids is not None:
             instance._sync_detached_students(db, detached_student_ids)
         return instance
@@ -1686,6 +1775,13 @@ class Course(CoursePlacementActions, Base):
         return instance
 
     def update(self, db: Session, vals: dict):
+        # Une écriture vide reste permise : `child.update(db, {})` force le recalcul d'un enfant
+        # (propagation du créneau du parent, voir _update_course). Seule une écriture vidée par le
+        # retrait du nom inchangé (_resolve_name_vals) n'a plus rien à faire.
+        if vals:
+            vals = self._resolve_name_vals(vals)
+            if not vals:
+                return self
         if "detached_student_ids" in vals:
             vals = dict(vals)
             detached_student_ids = vals.pop("detached_student_ids")
