@@ -553,12 +553,20 @@ précisions, sur les seuls schémas de lecture des ressources typées :
   non nulle** : le schéma la dit facultative parce qu'une création peut l'omettre (valeur par
   défaut), une lecture complète la fournit toujours ;
 - une relation possédée se lit en **identifiants** (les commandes `{id?, …}` du § 15.J ne servent
-  qu'à l'écriture) ;
-- un **champ calculé** prend le type de l'annotation de retour de sa méthode (`def display_name(self)
-  -> str`), comme un champ d'Odoo déclare le sien. Le schéma *vivant* ne change pas : il pilote le
-  rendu des champs (`interfaceTypeOf`), et typer ses champs calculés aurait changé l'affichage d'une
-  vingtaine d'entre eux (nombre aligné à droite, case à cocher, liste au lieu d'un texte…) — décision
-  d'apparence non prise.
+  qu'à l'écriture).
+
+**Type des champs calculés** (décision du 2026-12-30). Le schéma *vivant* lui-même publie chaque
+champ calculé avec le type de l'annotation de retour de sa méthode (`def display_name(self) -> str`,
+`-> int`, `-> bool`, `-> list[dict]`), comme un champ d'Odoo déclare le sien :
+`generic.computed_return_type`. Le contrat le reprend tel quel. Sans annotation, avec une annotation
+illisible ou un type sans forme JSON, le champ reste sans type (`Any`). Deux conséquences :
+
+- **le rendu** : l'interface en tire le type du champ (`interfaceTypeOf`) — un nombre s'aligne à
+  droite et se filtre par comparaison, un booléen devient une case à cocher. Un widget déclaré
+  (`info={"widget": …}` ou `ui.json`) garde la priorité sur l'éditeur (§ 15.AW) ;
+- **la validation** : ce schéma est aussi le `response_model` des lectures. L'annotation doit donc
+  dire vrai : une méthode `-> int` qui renverrait `3.5` ferait échouer la lecture. Annoter large
+  (`-> float`, `-> Optional[…]`) plutôt que faux.
 
 **Génération et vérification.** `npm run api:types` (`frontend/scripts/api-types.mjs`) fait écrire
 au serveur le contrat et le schéma des écrans (§ 28.R), puis en génère `src/types/api.generated.ts`

@@ -339,6 +339,32 @@ def _add_relation_names_field(model, fields: dict) -> None:
         }))
 
 
+def computed_return_type(model, field: str) -> Any:
+    """Type publié d'un champ calculé (`@exposed` sur une propriété) : l'annotation de retour de sa
+    méthode (`-> int`, `-> bool`, `-> list[dict]`…). L'interface en tire son widget, son alignement
+    et ses filtres (nombre, case à cocher…), et la réponse est validée contre lui. `Any` si la
+    méthode n'est pas annotée, si l'annotation est illisible ou si son type n'a pas de forme JSON.
+    Décision du 2026-12-30 (suivi de l'audit, décision n° 2) ; architecture.md § 5.J."""
+    import typing
+
+    from pydantic import TypeAdapter
+
+    descriptor = next((klass.__dict__[field] for klass in model.__mro__ if field in klass.__dict__), None)
+    getter = getattr(descriptor, "fget", None)
+    if getter is None:
+        return Any
+    try:
+        hint = typing.get_type_hints(getter).get("return")
+        if hint is None or hint is Any:
+            return Any
+        TypeAdapter(Optional[hint]).json_schema()
+    except (NameError, TypeError):
+        # Nom inconnu dans l'annotation, ou type sans forme JSON (les erreurs de schéma de Pydantic
+        # sont des TypeError) : le champ reste sans type.
+        return Any
+    return hint
+
+
 def make_pydantic_model(model, all_optional=False, include_id=False, binaries=True):
     """
     Schéma d'une ressource : création (`all_optional=False`), mise à jour (`all_optional=True`),
@@ -478,6 +504,8 @@ def make_pydantic_model(model, all_optional=False, include_id=False, binaries=Tr
                     field_type = target_column.type.python_type
                 except NotImplementedError:
                     pass
+        if field_type is Any:
+            field_type = computed_return_type(model, field)
         info = getattr(descriptor, "info", None)
         json_schema_extra = {}
         if info:

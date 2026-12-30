@@ -2811,7 +2811,7 @@ Rien n'a changé à l'écran. La question, pour chacun : faut-il l'activer ?
 | N° | Sujet | État actuel | Si on l'active | Entrée |
 |---|---|---|---|---|
 | 1 | Deux règles CSS qui n'avaient jamais d'effet | Retirées — **décidé le 2026-12-30 : on les laisse retirées** | Un cadre autour des champs durée et créneau dans la fiche ; d'autres marges pour les paragraphes du HTML des assistants | 22 |
-| 2 | Type des champs calculés dans le schéma servi à l'interface | Non typés | L'affichage d'une vingtaine de champs change | 24 |
+| 2 | Type des champs calculés dans le schéma servi à l'interface | Non typés — **décidé le 2026-12-30 : tous typés, fait** (`generic.computed_return_type`, type de l'annotation de retour de la méthode ; le schéma valide aussi la réponse : suite complète 2 795 réussis) | L'affichage d'une vingtaine de champs change | 24 |
 | 3 | Règles `.help-tooltip strong`, `em`… | Inactives, déplacées telles quelles — **décidé le 2026-12-30 : activées** (`:deep()`, alignées sur `BaseTooltip.vue`) | La mise en forme des infobulles d'aide change | 23 |
 
 #### Choix faits pendant la mise en œuvre, à valider

@@ -23,10 +23,9 @@ l'interface (`filterable`, `resource`…).
 défaut (elle peut être omise d'une création) ; le contrat la rend obligatoire et non nulle quand la
 colonne n'accepte pas `null` (`nullable: false`) : une lecture complète la fournit toujours.
 
-**Champs calculés.** Le schéma vivant les publie sans type (`Optional[Any]`) : l'interface en
-déduit leur rendu, et leur donner un type changerait l'affichage d'une vingtaine de champs. Le
-contrat, lui, prend le type de l'annotation de retour de leur méthode (`def display_name(self) ->
-str`), comme un champ d'Odoo déclare le sien.
+**Champs calculés.** Le schéma vivant les publie déjà avec le type de l'annotation de retour de
+leur méthode (`def display_name(self) -> str`, `generic.computed_return_type`, décision du
+2026-12-30), comme un champ d'Odoo déclare le sien : le contrat le reprend tel quel.
 
 `python -m backend.app.core.api.contract` écrit `frontend/src/types/api.contract.json` ; `npm run
 api:types` (frontend) l'appelle puis génère `api.generated.ts`. Le test `test_api_contract.py`
@@ -36,9 +35,8 @@ from __future__ import annotations
 
 import copy
 import json
-import typing
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 CONTRACT_PATH = REPO_ROOT / "frontend" / "src" / "types" / "api.contract.json"
@@ -130,31 +128,6 @@ def _model_classes() -> dict[str, type]:
             if hasattr(mapper.class_, "__tablename__")}
 
 
-def computed_field_schema(model: type, field: str) -> Optional[dict]:
-    """Type d'un champ calculé tiré de l'annotation de retour de sa méthode ; rien si elle n'est pas
-    annotée ou si son type n'a pas de forme JSON."""
-    from pydantic import TypeAdapter
-
-    descriptor = next((klass.__dict__[field] for klass in model.__mro__ if field in klass.__dict__), None)
-    getter = getattr(descriptor, "fget", None)
-    if getter is None:
-        return None
-    try:
-        hint = typing.get_type_hints(getter).get("return")
-        if hint is None or hint is Any:
-            return None
-        return TypeAdapter(Optional[hint]).json_schema()
-    except (NameError, TypeError):
-        # Annotation illisible (nom inconnu) ou type sans forme JSON (erreurs de Pydantic, des
-        # TypeError) : le champ reste sans type, comme dans le schéma vivant.
-        return None
-
-
-def _is_untyped(schema: dict) -> bool:
-    members = schema.get("anyOf", [schema])
-    return not any(("type" in member and member["type"] != "null") or "$ref" in member for member in members)
-
-
 def _owned_ids_to_integers(prop: dict) -> bool:
     """Relation possédée (one2many) : la création et la modification acceptent des commandes
     (`{id?, …champs}`, § 15.J), une lecture ne renvoie que des identifiants."""
@@ -172,7 +145,7 @@ def _type_read_payloads(schemas: dict) -> None:
       présente dans une lecture complète, et jamais nulle — le schéma la dit facultative parce
       qu'elle peut être omise d'une création (valeur par défaut) ;
     - une relation possédée se lit en identifiants (ses commandes ne servent qu'à l'écriture) ;
-    - un champ calculé prend le type de l'annotation de retour de sa méthode."""
+    (un champ calculé y a déjà le type de l'annotation de retour de sa méthode, generic.py)."""
     classes = _model_classes()
     for resource in TYPED_RESOURCES:
         model = classes.get(resource)
@@ -188,12 +161,8 @@ def _type_read_payloads(schemas: dict) -> None:
                     prop.update(members[0])
                 if name not in required:
                     required.append(name)
-            elif prop.get("parentField") and _owned_ids_to_integers(prop):
-                pass
-            elif _is_untyped(prop):
-                published = computed_field_schema(model, name)
-                if published is not None:
-                    read["properties"][name] = {**published, **({"description": prop["description"]} if "description" in prop else {})}
+            elif prop.get("parentField"):
+                _owned_ids_to_integers(prop)
         read["required"] = required
 
 
