@@ -84,7 +84,7 @@ def _make_teacher(db, school, code, discipline=None, discipline_minutes=0, prior
 
 def _make_cross_division_service(db, mef_service, discipline, subject, division_a, division_b):
     """
-    Service directement lié à un Group cross-division (voir wizard_specialty_group_generation.py)
+    Service directement lié à un Group cross-division (groupes de spécialité, architecture.md § 21)
     — couvre les deux divisions à la fois, jamais via MefDivision. `mef_service` doit être
     RÉUTILISÉ depuis l'appelant (jamais recréé ici) : un seul MefService par couple (mef_id,
     subject_id), voir MefService._check_unique_mef_subject_pair.

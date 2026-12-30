@@ -84,7 +84,7 @@ def _division_ids_for_service(service: Service) -> list[int]:
     Résout la ou les Division(s) réelle(s) d'un Service, qu'il soit lié directement (MefDivision,
     via le related_field division_id déjà présent sur Service) ou via un Group — dans ce second
     cas, les ClassPart d'un Group peuvent appartenir à des Divisions DIFFÉRENTES (groupes de
-    spécialité cross-division, voir wizard_specialty_group_generation.py) : on retourne donc
+    spécialité cross-division, voir architecture.md § 21) : on retourne donc
     toutes les divisions distinctes couvertes par le Group, pas une seule arbitrairement choisie.
     Liste vide (jamais None) si aucune division ne peut être résolue.
     """

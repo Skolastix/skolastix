@@ -431,8 +431,9 @@ La **liste des élèves** n'est pas dans la pré-rentrée : c'est une ressource,
 **Ressources › Élèves**, après « Groupes », avec ses deux voisins (**Liste · Projets
 d'accompagnement · Aménagements**). « Tous les services (alignements) » est l'ancienne « Liste des
 services » : son menu Actions propose « Aligner » et « Désaligner » sur une sélection de services de
-plusieurs classes. Les entrées des spécialités (« Seuils de spécialité », « ▶ Générer les groupes de
-spécialité ») changeront avec les groupes de spécialité en deux temps (lot 4 de la proposition).
+plusieurs classes. Les groupes de spécialité se font en deux temps (lot 4 de la proposition,
+réalisé le 2026-12-30) : l'écran « Groupes de spécialité » en « 1. Besoins », avant le TRMD, puis
+l'assistant « ▶ Répartir les élèves dans les groupes » en « 2. Élèves » (4octies).
 
 **L'ordre suit le calendrier, et respecte les dépendances entre écrans et assistants :**
 - le **MEF** d'abord : c'est le gabarit des services ; le modifier ensuite se recopie champ par champ

@@ -711,12 +711,12 @@ async def capture(durations):
             finally:
                 await close_modal(page)
             try:
-                await open_tree_path(page, ["Pré-rentrée", "Générer les groupes de spécialité"])
+                await open_tree_path(page, ["Pré-rentrée", "2. Élèves", "Répartir les élèves dans les groupes"])
                 await page.wait_for_selector(".generic-wizard", timeout=15000)
                 await asyncio.sleep(1.5)
-                print("  ✅ Wizard 'Générer les groupes de spécialité' affiché")
+                print("  ✅ Wizard 'Répartir les élèves dans les groupes' affiché")
             except Exception as e:
-                print(f"  ⚠️  Générer les groupes de spécialité : {e}")
+                print(f"  ⚠️  Répartir les élèves dans les groupes : {e}")
             finally:
                 await close_modal(page)
             await narrator.end(padding=1.0)

@@ -587,7 +587,8 @@ def find_or_create_specialty_partition(db: Session, division_id: int, subject) -
     `timetable_preparation`, voir architecture.md § 28.S).
 
     Partition scopée à (division_id, matière) par un code déterministe, pour les groupes de
-    spécialité (voir wizard_specialty_group_generation.py) — ni la stratégie `subject_ids` de
+    spécialité (voir wizards/specialty_group_generation.py de timetable_preparation, « Répartir les
+    élèves dans les groupes ») — ni la stratégie `subject_ids` de
     find_or_create_partition ci-dessus (qui ne produit qu'UNE SEULE ClassPart par matière, alors
     qu'un groupe de spécialité peut en nécessiter plusieurs par division), ni sa stratégie
     `part_count` (qui réutiliserait n'importe quelle Partition de la division au même nombre de

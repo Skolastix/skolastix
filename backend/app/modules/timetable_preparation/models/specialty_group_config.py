@@ -32,7 +32,8 @@ class SpecialtyGroupConfig(Base):
     """
     Seuils de constitution des groupes de spécialité (réforme du lycée) pour un couple
     (Subject, RefGrade) — jamais par MEF : un établissement propose en général une seule offre de
-    spécialités pour tous ses MEF d'un même niveau (voir wizard_specialty_group_generation.py).
+    spécialités pour tous ses MEF d'un même niveau (voir architecture.md § 21 : « Créer les groupes »
+    puis « Répartir les élèves dans les groupes »).
     Même frontière que RefGrade.specialty_choice_limit/Service._reduced_pool_services.
     """
     __tablename__ = "specialty_group_configs"

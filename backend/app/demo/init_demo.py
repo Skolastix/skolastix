@@ -161,6 +161,11 @@ def seed_demo_data():
         db.execute(text(
             f"UPDATE subjects SET is_specialty = TRUE WHERE code_nomenclature IN ({', '.join(repr(c) for c in LYCEE_SPECIALTY_CODES)})"
         ))
+        # Seuils des groupes de spécialité (Pré-rentrée › 1. Besoins › Groupes de spécialité) : une
+        # ligne par spécialité demandée et par niveau, effectif max par défaut — l'action
+        # « Ajouter les spécialités demandées » de l'écran. Les groupes eux-mêmes viennent des flux.
+        from backend.app.modules.timetable_preparation.models.specialty_group_config import SpecialtyGroupConfig
+        print(f"  {SpecialtyGroupConfig.add_requested_specialties(db)['created_count']} lignes de seuils de spécialité")
         # Matières enseignées et matière préférée (pré-saisie de l'assistant de décomposition de
         # cours) : celles des cours de chaque enseignant, la plus lourde en préférée.
         rows = db.execute(text(

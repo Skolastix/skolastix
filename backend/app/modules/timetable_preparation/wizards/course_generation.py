@@ -82,7 +82,7 @@ def _school_id_for_group(db: Session, group_id: int) -> Optional[int]:
     """
     school_id d'un Group : dérivé de la Division de n'importe laquelle de ses ClassPart (un Group
     de spécialité peut couvrir plusieurs divisions, mais toutes appartiennent au même
-    établissement — voir wizard_specialty_group_generation.py).
+    établissement — voir architecture.md § 21).
     """
     from backend.app.modules.base_school.models.group import Group
     group = db.get(Group, group_id)
@@ -96,7 +96,7 @@ def _school_id_for_group(db: Session, group_id: int) -> Optional[int]:
 def _courses_from_group_service(db: Session, service: Service) -> list[dict]:
     """
     Cours simples issus d'un Service non aligné directement lié à un Group déjà constitué (cas
-    des groupes de spécialité, voir wizard_specialty_group_generation.py) — la population est
+    des groupes de spécialité, voir architecture.md § 21) — la population est
     déjà figée par le Group, aucune dérivation de partition/sous-groupe supplémentaire ici
     (contrairement à _courses_from_service, dont le Group est dérivé d'une Division source).
     """
