@@ -548,7 +548,7 @@ requête à chaque lecture (18 requêtes par professeur d'une liste). Le mixin p
 - sa **suppression** avec la ressource (écouteur `after_delete` de l'ORM, même transaction, quel que
   soit le chemin). Risque vérifié : la ligne restait orpheline, et SQLite réattribue l'identifiant
   le plus haut une fois libéré — l'enseignant créé ensuite en héritait. La migration
-  `timetable_base` 1.12.0 (`post_delete_orphan_resource_constraints`) retire les orphelines déjà
+  `timetable_base` 1.12.0 (`pre_delete_orphan_resource_constraints`) retire les orphelines déjà
   présentes et les doublons (la plus ancienne ligne est gardée) ; une orpheline dont l'identifiant a
   déjà été réattribué n'est plus reconnaissable.
 
@@ -808,6 +808,83 @@ vérifie qu'aucune route n'a plus de corps sans modèle nommé.
 n'ont pas de `response_model` — leurs types générés sont `unknown` ; les en déclarer un est le moyen
 de les typer au front. Les corps de ces routes (`LocalLoginPayload`, `ChatPayload`…) sont générés mais
 pas encore employés par leurs appelants.
+
+### K. Unicité déclarative : `_unique`, l'équivalent des `_sql_constraints` d'Odoo (`core/models/unique.py`, 2026-12-30)
+
+Audit d'architecture GEN-6 point 2. Avant, une règle d'unicité s'écrivait à la main dans un
+`@constrains` : une requête qui cherche un doublon, puis une `ValueError`. Une requête de plus à chaque
+écriture, et aucune protection contre deux écritures simultanées (chacune vérifie, ne voit rien,
+écrit). À l'inverse, les contraintes en base existantes (`UniqueConstraint`) protégeaient, mais leur
+violation donnait le message générique « Cette opération viole une contrainte d'unicité… ».
+
+**La déclaration.** Un modèle déclare ses règles une fois, avec leur message :
+
+```python
+class MefService(Base):
+    _unique = [
+        ("uq_mef_services_mef_subject", ("mef_id", "subject_id"),
+         N_("Un MefService existe déjà pour ce couple MEF/matière.")),
+    ]
+```
+
+- **Une contrainte en base nommée.** `Base.__init_subclass__` ajoute `UniqueConstraint(*colonnes,
+  name=nom)` au `__table_args__` de la classe **avant** que SQLAlchemy ne construise la table : la
+  règle est connue de l'indexation automatique des clés étrangères (§ 9, BACK-3), qui ne pose pas
+  d'index sur une clé étrangère placée en tête d'une règle (l'index de la règle sert aux mêmes
+  lectures). C'est la base qui tient la règle, pour toute écriture (API, import, assistant, script,
+  assistant IA) et contre deux écritures simultanées. **Plus aucune requête de vérification.**
+- **Le message.** `CRUDMixin.create()`/`update()` lèvent, à la place de l'`IntegrityError` du moteur,
+  une `UniqueViolationError` (code `UNIQUE_VIOLATION`, 400 comme les autres refus de validation ;
+  `details.constraint` et `details.columns`) qui porte le message traduit de la règle. Elle hérite
+  aussi de `ValueError` : un assistant ou un import qui relève les `ValueError` la relève avec son
+  message. Le gestionnaire d'`IntegrityError` de l'API (§ 18.J) et l'import générique (§ 29)
+  traduisent de même une violation survenue à une autre écriture (vidage de session ailleurs).
+- **Reconnaître la règle violée, sous les deux moteurs.** PostgreSQL donne le nom de la contrainte
+  (diagnostic de psycopg, état `23505`), sa table et sa clé (`Key (a, b)=(…)`) ; SQLite ne donne que la
+  table et les colonnes (`UNIQUE constraint failed: t.a, t.b`), ou le nom pour un index sur une
+  expression. Chaque règle est donc inscrite par son nom **et** par sa table et l'ensemble de ses
+  colonnes ; deux règles d'une même table sur les mêmes colonnes sont refusées à la déclaration.
+  Une violation d'une unicité non déclarée (colonne `unique=True`, comme un code ou l'identifiant
+  externe) reçoit un message tiré du libellé de ses champs (« La valeur du champ « Code de la classe »
+  est déjà utilisée par un autre enregistrement. ») ; à défaut de modèle, la description du code. Une
+  autre violation (clé étrangère, `NOT NULL`, `CHECK`) garde `INTEGRITY_ERROR`.
+- **NULL.** SQLite et PostgreSQL tiennent deux `NULL` pour distincts : une règle ne vaut que pour les
+  lignes dont toutes les colonnes sont renseignées. L'enseignant sans date de naissance n'était déjà
+  pas contrôlé ; un enseignant sans prénom, une ville sans code postal ne le sont plus (voir spec.md).
+- **Limites.** Une règle porte sur des colonnes de sa propre table : une unicité calculée ou
+  conditionnelle reste un `@constrains`. La paire de sites (`SiteTravelTime`) garde son contrôle, qui
+  donne le même message avant l'écriture (exception de l'audit) ; la base tient en plus la règle
+  `uq_site_travel_pair`. Un module ne déclare pas de règle sur le modèle d'un autre
+  (`ModelExtension` refuse `_unique`) : une contrainte en base vaut pour toute la base, alors qu'un
+  module s'active base par base (§ 28.M).
+
+**Les bases existantes** (§ 28.C, `core/modules/schema.py`). L'ajout automatique du schéma crée la
+contrainte manquante sous la forme d'un **index unique du même nom** (SQLite n'ajoute pas de
+contrainte à une table existante sans la recréer) : une base neuve a une contrainte de table, une base
+mise à niveau un index unique, même nom, même effet. Une contrainte est présente si la base a une
+contrainte ou un index unique de ce nom, ou sur les mêmes colonnes (`missing_schema` la signale sinon,
+la mise à niveau se déclenche). **Avant d'en créer une seule**, toutes les tables concernées sont
+examinées : si l'une a déjà des doublons, la mise à niveau est refusée (`DuplicateRowsError`) avec la
+liste des lignes en double — table, colonnes, nombre et identifiants, jamais les valeurs (elles
+peuvent être personnelles, et finissent dans le message d'indisponibilité de la base). La base est
+restaurée ; l'administrateur corrige les doublons, puis relance `python -m backend.app.core.modules
+sync`. Rien n'est supprimé d'office, sauf les doublons de lignes de contraintes horaires, retirés
+depuis `timetable_base` 1.12.0 (script passé de `post_` à `pre_` pour s'exécuter avant). Les
+migrations `base_school` 1.13.0 et `timetable_preparation` 1.1.0 retirent ensuite les index de clé
+étrangère que les nouvelles règles rendent redondants (`drop_index_covered_by_unique`).
+
+**Règles livrées** (25) : les 14 contraintes déjà en base, qui gardent leur nom et reçoivent un message
+(filtres personnels, modèles d'export, correspondances d'import, identités de connexion, liens de
+parties de classe, contraintes entre matières, salles demandées, réglages d'un jour, paire de sites,
+créneaux, pondérations d'un intervenant, préférences de niveau, budgets TRMD) et l'index unique du code
+de période par calendrier (§ 10.E) ; les 8 contrôles écrits à la main de l'audit (MEF et matière,
+service MEF et lien MEF/classe, identité d'un enseignant, répartition d'un service, seuil d'une
+spécialité, ville — les deux contrôles, celui de `base_school_french` compris) et 4 autres du même
+patron (MEF et classe, vœu de spécialité, responsable d'un élève, rattachement à une partie de
+classe) ; la ligne de contraintes horaires d'une ressource (GEN-6 point 3). Tests :
+`backend/tests/test_unique_constraints.py` (déclaration, chaque règle reconnue sous les deux moteurs
+et traduite, ORM, API, import, écritures simultanées, mise à niveau SQLite et PostgreSQL), et les
+migrations dans les dossiers de tests des modules.
 
 ---
 
@@ -1836,13 +1913,14 @@ générique, un import ou l'assistant IA pouvaient écrire un calendrier troué.
   la première période et la fin de la dernière de chaque calendrier
   (`period.py::align_period_calendars`), puis contrôle les calendriers déplacés seulement — enregistrer
   la fiche sans toucher aux dates ne bute pas sur un calendrier ancien.
-- **Code unique par calendrier** : `Index("uq_periods_type_school_code", period_type_id, school_id,
-  code, unique=True)` au lieu de `unique=True` sur `code` (le « bogue probable » de l'audit, confirmé
-  par un essai sur une copie de la base de démonstration : `UNIQUE constraint failed: periods.code`
-  dès le deuxième établissement). Index unique plutôt que `UniqueConstraint` : l'ajout automatique du
-  schéma (§ 28.C) crée un index manquant, pas une contrainte de table. Migration `base_school` 1.12.0
-  (`pre_period_code_unique_per_calendar.py`) : retire l'ancien index unique `ix_periods_code` ; l'ajout
-  automatique crée ensuite l'index ordinaire et l'index unique.
+- **Code unique par calendrier** : règle `uq_periods_type_school_code` (type, établissement, code)
+  au lieu de `unique=True` sur `code` (le « bogue probable » de l'audit, confirmé par un essai sur une
+  copie de la base de démonstration : `UNIQUE constraint failed: periods.code` dès le deuxième
+  établissement). D'abord un index unique ; depuis l'unicité déclarative (§ 5.K), une règle `_unique`
+  du même nom, qui donne son message (« Une période de ce calendrier porte déjà ce code. ») : une base
+  neuve a la contrainte de table, une base existante garde son index unique (reconnu par son nom).
+  Migration `base_school` 1.12.0 (`pre_period_code_unique_per_calendar.py`) : retire l'ancien index
+  unique `ix_periods_code` ; l'ajout automatique crée ensuite l'index ordinaire et l'index unique.
 - **Écran** : `PeriodTransitionManager.vue` reste un composant spécialisé (décision du 2026-12-29 : une
   fiche avec liste intégrée et `@onchange` ne sait pas modifier les lignes voisines) ; il travaille sur
   une copie des lignes du cache, appelle `set_calendar` une fois, et passe par les notifications de
@@ -4224,8 +4302,8 @@ doit déclarer `copy`, sinon la copie violerait la contrainte) :
   paramètres système, établissement (un par base, UAI obligatoire), réglages par jour, créneaux,
   calendrier des semaines, préférences et contraintes de ressource, correspondances d'import,
   coefficients de pondération, services générés (services MEF, services, répartitions), seuils de
-  spécialité, et les lignes dont l'unicité — SQL ou métier — porte sur le couple (pondération
-  cours/intervenant, besoin cours/salle, vœu par niveau, temps de trajet, contrainte entre
+  spécialité, et les lignes dont l'unicité — SQL ou métier — porte sur le couple (lien MEF/classe,
+  passé à `__copyable__ = False` avec sa règle `_unique` (§ 5.K), pondération cours/intervenant, besoin cours/salle, vœu par niveau, temps de trajet, contrainte entre
   matières, budget TRMD, lien entre parties de classe, vœu de spécialité, rattachement
   élève/partie de classe, lien élève/responsable, aménagement d'emploi du temps).
 
@@ -6503,7 +6581,8 @@ en plus un code non déclaré. Codes livrés :
 | Code | Statut | Déclaré par | Quand |
 |---|---|---|---|
 | `VALIDATION_ERROR` | 400 / 422 | socle | `ValueError` (validation métier, convention du projet) ; erreurs de Pydantic (422) avec `details.fields` |
-| `INTEGRITY_ERROR` | 400 | socle | contrainte SQL — message générique, le SQL est journalisé, jamais renvoyé |
+| `INTEGRITY_ERROR` | 400 | socle | contrainte SQL (clé étrangère, `NOT NULL`…) — message générique, le SQL est journalisé, jamais renvoyé |
+| `UNIQUE_VIOLATION` | 400 | socle | règle d'unicité violée (`UniqueViolationError`, § 5.K) : message de la règle `_unique`, ou tiré des libellés des champs ; `details.constraint`, `details.columns` |
 | `ACCESS_DENIED` | 403 | socle | `AccessDeniedError` (moteur de droits, `browse()`, `require_model_access`) |
 | `UNSUPPORTED_OPERATION` | 405 | socle | `UnsupportedOperationError` (opération interdite sur ce modèle) |
 | `CONFIRMATION_REQUIRED` | 409 | socle | effets à confirmer avant d'écrire (`details.confirmation_required`) |
@@ -9943,7 +10022,9 @@ l'ordre des dépendances, dans une seule transaction :
 
 1. `hooks.pre_install(db)` des modules nouveaux, scripts `migrations/vX_Y_Z/pre_*.py` des autres ;
 2. ajouts automatiques (`schema.py`) : tables, colonnes, clés étrangères, index manquants — une
-   colonne `unique` reçoit un index unique séparé (SQLite refuse `ADD COLUMN … UNIQUE`) ;
+   colonne `unique` reçoit un index unique séparé (SQLite refuse `ADD COLUMN … UNIQUE`) ; une règle
+   d'unicité nommée (`_unique`, § 5.K) absente devient un index unique du même nom, après un examen de
+   toutes les tables concernées qui refuse la mise à niveau, en listant les doublons, si l'une en a ;
    `rebuild_sqlite_table()` est fourni aux scripts qui doivent recréer une table SQLite ;
    `drop_column()` supprime une colonne, clé étrangère comprise : SQLite refuse alors `DROP COLUMN`,
    et la table est recréée d'après sa propre définition, sans la colonne ni sa clause `FOREIGN KEY`

@@ -1,7 +1,7 @@
 from typing import Optional
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session, validates
 from sqlalchemy import inspect as sa_inspect
-from sqlalchemy import Integer, ForeignKey, UniqueConstraint
+from sqlalchemy import Integer, ForeignKey
 from backend.app.core.models.base import Base, constrains, exposed
 from backend.app.core.i18n import _, N_
 
@@ -60,9 +60,10 @@ class CourseClassroomRequirement(Base):
     # l'API générique : un utilisateur ne peut pas s'en servir pour passer outre.
     _solver_result: bool = False
 
-    __table_args__ = (
-        UniqueConstraint("course_id", "classroom_id", name="uq_course_classroom_requirement"),
-    )
+    _unique = [
+        ("uq_course_classroom_requirement", ("course_id", "classroom_id"),
+         N_("Cette salle est déjà demandée pour ce cours.")),
+    ]
 
     course: Mapped["Course"] = relationship("Course", back_populates="classroom_requirements")
     # viewonly : Course est le seul propriétaire au sens CRUDMixin (collection possédée sur

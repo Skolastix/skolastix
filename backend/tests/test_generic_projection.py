@@ -22,7 +22,7 @@ from datetime import date
 import pytest
 from fastapi import Depends
 from fastapi.testclient import TestClient
-from sqlalchemy import event, select
+from sqlalchemy import event, select, text
 from sqlalchemy.orm import sessionmaker
 
 from backend.app.core.api.relation_names import RELATION_NAMES_FIELD
@@ -36,7 +36,7 @@ from backend.app.modules.base_school.models.ref_grade import RefGrade
 from backend.app.modules.base_school.models.school import School
 from backend.app.modules.base_school.models.student import Student
 from backend.app.modules.base_school.models.teacher import Teacher
-from backend.tests.db_test_utils import is_postgres_backend, make_test_engine
+from backend.tests.db_test_utils import drop_sqlite_unique_constraint, is_postgres_backend, make_test_engine
 
 pytestmark = pytest.mark.requires_modules("base_school_french", "timetable_base", "timetable_preparation")
 
@@ -382,12 +382,20 @@ class TestResourceConstraint:
         assert db.query(ResourceConstraint).filter_by(resource_type="Division").count() == 0
 
     def test_orphan_cleanup_migration(self, db, school):
-        from backend.app.modules.timetable_base.migrations.v1_12_0.post_delete_orphan_resource_constraints import (
+        from backend.app.modules.timetable_base.migrations.v1_12_0.pre_delete_orphan_resource_constraints import (
             migrate,
         )
         from backend.app.modules.timetable_base.models.constraint import ResourceConstraint
 
         kept = school["teachers"][0]
+        # Base d'avant la règle `uq_resource_constraints_resource` (GEN-6 point 2) : le script, joué
+        # avant l'ajout automatique du schéma, retire les doublons qu'elle refuserait.
+        db.commit()
+        if test_engine.dialect.name == "sqlite":
+            drop_sqlite_unique_constraint(test_engine, "resource_constraints", "uq_resource_constraints_resource")
+        else:
+            db.execute(text('ALTER TABLE resource_constraints DROP CONSTRAINT "uq_resource_constraints_resource"'))
+            db.commit()
         for resource_type, resource_id in (("Teacher", kept), ("Teacher", 9999), ("Division", 9999), ("Teacher", kept), ("Classroom", 9999)):
             db.execute(ResourceConstraint.__table__.insert().values(resource_type=resource_type, resource_id=resource_id, half_board_exempt=False))
         db.commit()

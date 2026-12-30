@@ -244,6 +244,9 @@ class TestServiceStructure:
     def test_service_rejects_both_structures(self, db_session):
         _, _, subject, mef, division, mef_division, mef_service, service = _base_fixtures(db_session)
         group = Group.create(db_session, {"name": "GRP1"})
+        # Le couple service MEF / lien MEF-classe est déjà pris par `service` : la règle d'unicité de
+        # la base (uq_services_mef_service_mef_division) refuserait avant ce contrôle-ci.
+        service.delete(db_session)
 
         with pytest.raises(ValueError, match="ne peut pas être rattaché"):
             Service.create(db_session, {

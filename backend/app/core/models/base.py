@@ -5,15 +5,17 @@ import types
 import unicodedata
 import weakref
 from contextlib import contextmanager
-from typing import Any, Iterator, Optional
+from typing import Any, Iterator, Optional, Sequence
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, declared_attr, mapped_column
 from sqlalchemy import Column, DateTime, Enum as SqlEnum, ForeignKey, Index, String, Table, UniqueConstraint, event, select, func
 from sqlalchemy.engine import Connection, Engine
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.hybrid import hybrid_property
 from datetime import date, datetime, timezone
 from backend.app.core.i18n import _, N_
 from backend.app.core.errors import ACCESS_DENIED, UNSUPPORTED_OPERATION, AppError
 from backend.app.core.images import binary_field_companions
+from backend.app.core.models.unique import add_unique_table_args, register_unique_rules, unique_violation_error
 
 logger = logging.getLogger(__name__)
 
@@ -247,6 +249,12 @@ def _active_constraint_methods(cls: type, inactive: frozenset):
 
 
 class CRUDMixin:
+    # Règles d'unicité du modèle, façon `_sql_constraints` d'Odoo (audit GEN-6 point 2,
+    # core/models/unique.py, architecture.md § 5.I) : `[(nom, (colonnes…), N_(message)), …]`. Chacune
+    # devient une contrainte en base nommée ; sa violation, une `UniqueViolationError` portant le
+    # message traduit. Ne s'hérite pas : lue dans la classe qui a la table.
+    _unique: Sequence[tuple[str, tuple[str, ...], str]] = ()
+
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)
         # Recherche et assigne automatiquement les champs 'related' du modèle
@@ -815,6 +823,13 @@ class CRUDMixin:
             db.flush()
             instance._reload_after_write(db)
             return instance
+        except IntegrityError as e:
+            _rollback_unless_nested(db)
+            # Règle d'unicité (`_unique`, core/models/unique.py) : son message au lieu de l'erreur brute.
+            violation = unique_violation_error(e)
+            if violation is None:
+                raise
+            raise violation from e
         except Exception as e:
             _rollback_unless_nested(db)
             raise e
@@ -1193,6 +1208,13 @@ class CRUDMixin:
             db.flush()
             self._reload_after_write(db)
             return self
+        except IntegrityError as e:
+            _rollback_unless_nested(db)
+            # Règle d'unicité (`_unique`, core/models/unique.py) : son message au lieu de l'erreur brute.
+            violation = unique_violation_error(e)
+            if violation is None:
+                raise
+            raise violation from e
         except Exception as e:
             _rollback_unless_nested(db)
             raise e
@@ -1453,7 +1475,12 @@ class Base(DeclarativeBase, CRUDMixin):
         for name, value in list(cls.__dict__.items()):
             for companion_name, companion in binary_field_companions(name, value).items():
                 setattr(cls, companion_name, companion)
+        # Règles d'unicité (`_unique`, core/models/unique.py) : contraintes ajoutées au
+        # `__table_args__` avant la construction de la table, inscrites une fois la table construite.
+        add_unique_table_args(cls)
         super().__init_subclass__(**kwargs)
+        if "__table__" in cls.__dict__:
+            register_unique_rules(cls)
 
     @declared_attr
     def create_user_id(cls) -> Mapped[Optional[int]]:

@@ -1,6 +1,6 @@
 from typing import Optional
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
-from sqlalchemy import Integer, ForeignKey, UniqueConstraint
+from sqlalchemy import Integer, ForeignKey
 from backend.app.core.models.base import Base, constrains
 from backend.app.core.i18n import _, N_
 
@@ -33,9 +33,10 @@ class CourseTeacherWeighting(Base):
     _display_name_depends = ("teacher", "course", "weighting_coefficient_ref")
     # Jamais dupliqué seul (architecture.md § 15.AM) : l'unicité porte sur le couple cours/intervenant (recopiée avec son cours).
     __copyable__ = False
-    __table_args__ = (
-        UniqueConstraint("course_id", "teacher_id", name="uq_course_teacher_weighting"),
-    )
+    _unique = [
+        ("uq_course_teacher_weighting", ("course_id", "teacher_id"),
+         N_("Cet intervenant a déjà une pondération pour ce cours.")),
+    ]
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     course_id: Mapped[int] = mapped_column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Cours")})

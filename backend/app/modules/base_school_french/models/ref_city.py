@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session, mapped_column, relationship
 from backend.app.core.models.base import constrains, related_field
 from backend.app.core.modules import ModelExtension
 from backend.app.modules.base_school.models.ref_city import RefCity
-from backend.app.core.i18n import _, N_
+from backend.app.core.i18n import N_
 
 
 class RefCityFrench(ModelExtension):
@@ -56,21 +56,6 @@ class RefCityFrench(ModelExtension):
         (pays de code FR) se déduit de son code INSEE, toujours exact, à défaut de son code postal ;
         toute autre ville, ou une ville sans pays, n'en a pas."""
         self.department_id = compute_department_id(db, self.country_id, self.insee_code, self.zip_code)
-
-    @constrains("name", "zip_code", "insee_code")
-    def _check_name_zip_code_unique(self, db: Session, **kwargs):
-        """Deux communes homonymes au même code postal ne sont des doublons que si leur code INSEE
-        est le même : les arrondissements de Paris, créés par l'import SIECLE à partir du seul code
-        INSEE de l'établissement d'origine (`eleves_import.py::_find_or_create_city_by_insee`),
-        s'appellent tous « PARIS », sans code postal, mais restent des communes distinctes."""
-        query = db.query(RefCity).filter(
-            RefCity.name == self.name,
-            RefCity.zip_code == self.zip_code,
-            RefCity.id != (self.id or 0),
-        )
-        query = query.filter(RefCity.insee_code == self.insee_code) if self.insee_code else query.filter(RefCity.insee_code.is_(None))
-        if query.first():
-            raise ValueError(_("Une ville « {name} » avec le code postal « {zip_code} » existe déjà.", name=self.name, zip_code=self.zip_code))
 
 
 def compute_department_id(db: Session, country_id, insee_code, zip_code) -> Optional[int]:

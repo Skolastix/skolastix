@@ -11,7 +11,7 @@ qu'en validation à l'écriture (voir _validate_domain), pour rejeter un domaine
 invalide avant qu'il n'atteigne le frontend.
 """
 from typing import Optional
-from sqlalchemy import String, Text, Boolean, ForeignKey, UniqueConstraint, false as sa_false
+from sqlalchemy import String, Text, Boolean, ForeignKey, false as sa_false
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
 from backend.app.core.models.base import Base, constrains, mark_as_copy
 from backend.app.core.i18n import _, N_
@@ -19,9 +19,10 @@ from backend.app.core.i18n import _, N_
 
 class CustomFilter(Base):
     __tablename__ = "custom_filters"
-    __table_args__ = (
-        UniqueConstraint("user_id", "resource", "name", name="uq_custom_filter_user_resource_name"),
-    )
+    _unique = [
+        ("uq_custom_filter_user_resource_name", ("user_id", "resource", "name"),
+         N_("Vous avez déjà un filtre de ce nom pour cette liste.")),
+    ]
     # Préférence utilisateur, orthogonale aux données de planning que le mode exclusif protège —
     # même raisonnement que ResGroup/IrModelAccess (voir access.py).
     __exclusive_mode_exempt__ = True

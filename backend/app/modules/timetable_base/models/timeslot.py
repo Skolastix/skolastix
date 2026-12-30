@@ -2,7 +2,7 @@ from datetime import date, datetime, time
 from typing import Optional, Any
 import json
 from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import Column, Integer, UniqueConstraint, Float, func
+from sqlalchemy import Column, Integer, Float, func
 from sqlalchemy.orm import relationship
 from sqlalchemy.ext.hybrid import hybrid_property
 from backend.app.core.models.base import Base, constrains, exposed
@@ -114,10 +114,11 @@ class Timeslot(Base):
         return cls.read(db, domain={"active": True})
 
 
-    # Index unique composé pour empêcher les doublons de créneaux
-    __table_args__ = (
-        UniqueConstraint("day_of_week", "minutes_from_midnight", name="uq_timeslot_day_minutes"),
-    )
+    # Un créneau par jour et par heure de début.
+    _unique = [
+        ("uq_timeslot_day_minutes", ("day_of_week", "minutes_from_midnight"),
+         N_("Un créneau commence déjà à cette heure ce jour-là.")),
+    ]
 
     def get_offset_timeslot(self, db, offset: int):
         """

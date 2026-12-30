@@ -15,6 +15,10 @@ class SpecialtyGroupConfig(Base):
     __tablename__ = "specialty_group_configs"
     # Jamais dupliqué seul (architecture.md § 15.AM) : un seul seuil par couple spécialité/niveau.
     __copyable__ = False
+    _unique = [
+        ("uq_specialty_group_configs_subject_grade", ("subject_id", "ref_grade_id"),
+         N_("Un seuil existe déjà pour ce couple Spécialité/Niveau.")),
+    ]
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     subject_id: Mapped[int] = mapped_column(Integer, ForeignKey("subjects.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Spécialité")})
@@ -36,13 +40,3 @@ class SpecialtyGroupConfig(Base):
     def _check_max_students_positive(self, db: Session):
         if not self.max_students_per_group or self.max_students_per_group <= 0:
             raise ValueError(_("Le seuil groupe (effectif max.) doit être strictement supérieur à 0."))
-
-    @constrains()
-    def _check_unique_subject_ref_grade_pair(self, db: Session):
-        duplicate = db.query(SpecialtyGroupConfig).filter(
-            SpecialtyGroupConfig.subject_id == self.subject_id,
-            SpecialtyGroupConfig.ref_grade_id == self.ref_grade_id,
-            SpecialtyGroupConfig.id != self.id,
-        ).first()
-        if duplicate:
-            raise ValueError(_("Un seuil existe déjà pour ce couple Spécialité/Niveau."))

@@ -123,3 +123,34 @@ def seed_standard_timeslot_duration(db, value: str = "30") -> None:
 
     if module_manifest("timetable_base") is not None:
         SystemSetting.create(db, {"key": "STANDARD_TIMESLOT_DURATION", "value": value})
+
+
+def drop_sqlite_unique_constraint(engine, table_name: str, constraint_name: str) -> None:
+    """
+    Retire d'une table SQLite une contrainte d'unicité de table (`CONSTRAINT <nom> UNIQUE (…)`),
+    pour reproduire une base créée avant une règle `_unique` (core/models/unique.py) : SQLite ne sait
+    pas supprimer une contrainte, la table est recréée d'après sa propre définition, sans la clause.
+    """
+    import re
+
+    from backend.app.core.models.base import sqlite_foreign_keys_suspended
+    from backend.app.core.modules.schema import _rebuild_sqlite_from_master
+
+    clause = re.compile(rf',\s*CONSTRAINT\s+"?{re.escape(constraint_name)}"?\s+UNIQUE\s*\([^)]*\)', re.IGNORECASE)
+    with sqlite_foreign_keys_suspended(engine) as connection:
+        _rebuild_sqlite_from_master(connection, table_name, lambda sql: clause.subn("", sql, count=1))
+        connection.commit()
+
+
+def postgres_server_available() -> bool:
+    """Un serveur PostgreSQL local répond-il (socket unix, rôle courant) ? Pour les tests qui créent
+    leur propre base PostgreSQL jetable, à côté de la passe SQLite."""
+    try:
+        import psycopg
+    except ImportError:
+        return False
+    try:
+        with psycopg.connect("dbname=postgres host=/var/run/postgresql", connect_timeout=3):
+            return True
+    except psycopg.Error:
+        return False

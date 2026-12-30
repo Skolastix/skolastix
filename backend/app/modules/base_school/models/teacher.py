@@ -4,7 +4,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import Column, Integer, String, Boolean, Date, JSON, ForeignKey, Table, true as sa_true, Enum
 from sqlalchemy.orm import relationship, Session
 from backend.app.modules.base_school.models.gender import Gender, gender_field_info
-from backend.app.core.models.base import Base, related_field, constrains, onchange, exposed, mark_as_copy
+from backend.app.core.models.base import Base, related_field, onchange, exposed, mark_as_copy
 from backend.app.core.models.user import HasUserAccount
 from backend.app.core.i18n import _, N_
 from backend.app.modules.base_school.models.document_language import HasDocumentLanguage, document_language_column
@@ -22,6 +22,12 @@ class Teacher(HasUserAccount, HasDocumentLanguage, Base):
     # Recherche par nom dans un filtre (access_control._name_search_clause, architecture.md § 15.AO) :
     # pas de colonne `name`, le nom d'usage est calculé.
     _rec_names_search = ["last_name", "first_name", "code"]
+    # Même nom, prénom et date de naissance : un doublon. Sans date de naissance (ou sans prénom),
+    # rien n'est contrôlé : deux NULL sont distincts pour la base (core/models/unique.py).
+    _unique = [
+        ("uq_teachers_identity", ("last_name", "first_name", "birth_date"),
+         N_("Un enseignant avec le même nom, prénom et date de naissance existe déjà.")),
+    ]
 
     # Action « Imprimer l'emploi du temps » : ajoutée par le module timetable_base.
 
@@ -91,19 +97,6 @@ class Teacher(HasUserAccount, HasDocumentLanguage, Base):
     # relations/collections : App.vue la fusionne directement dans le même `required` frontend que
     # les champs scalaires classiques, donc utilisable sur n'importe quel type de champ.
     discipline_lines: Mapped[list["TeacherDiscipline"]] = relationship("TeacherDiscipline", back_populates="teacher", passive_deletes="all", info={"copy": True, "label": N_("Lignes Discipline"), "required_field": True})
-
-    @constrains("last_name", "first_name", "birth_date")
-    def _check_identity_unique(self, db: Session):
-        if not self.birth_date:
-            return
-        existing = db.query(Teacher).filter(
-            Teacher.last_name == self.last_name,
-            Teacher.first_name == self.first_name,
-            Teacher.birth_date == self.birth_date,
-            Teacher.id != (self.id or 0),
-        ).first()
-        if existing:
-            raise ValueError(_("Un enseignant avec le même nom, prénom et date de naissance existe déjà."))
 
     @onchange("address_city_id")
     def _onchange_address_city(self, db: Session):

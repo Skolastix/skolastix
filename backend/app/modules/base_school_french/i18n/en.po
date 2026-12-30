@@ -988,11 +988,6 @@ msgstr "Department"
 msgid "Déduit du code INSEE de la commune, à défaut de son code postal, pour une ville de France."
 msgstr "Derived from the town's INSEE code, or failing that its postcode, for a town in France."
 
-#: backend/app/modules/base_school_french/models/ref_city.py:73
-#, python-brace-format
-msgid "Une ville « {name} » avec le code postal « {zip_code} » existe déjà."
-msgstr "A town “{name}” with postcode “{zip_code}” already exists."
-
 #: backend/app/modules/base_school_french/models/ref_degree.py:12
 msgid "Diplôme"
 msgstr "Degree"

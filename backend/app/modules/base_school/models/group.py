@@ -2,7 +2,7 @@ from datetime import date, datetime, time
 from typing import Optional, Any
 import enum
 from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, UniqueConstraint, CheckConstraint, Table, Enum
+from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, CheckConstraint, Table, Enum
 from sqlalchemy.orm import relationship, Session
 from backend.app.core.models.base import Base, constrains, related_field, mark_as_copy
 from backend.app.core.i18n import _, N_
@@ -228,8 +228,11 @@ class ClassPartLink(Base):
     class_part_a: Mapped[Optional["ClassPart"]] = relationship("ClassPart", foreign_keys=[class_part_a_id])
     class_part_b: Mapped[Optional["ClassPart"]] = relationship("ClassPart", foreign_keys=[class_part_b_id])
 
+    _unique = [
+        ("uq_class_part_pair", ("class_part_a_id", "class_part_b_id"),
+         N_("Ces deux parties de classe sont déjà liées.")),
+    ]
     __table_args__ = (
-        UniqueConstraint("class_part_a_id", "class_part_b_id", name="uq_class_part_pair"),
         CheckConstraint("class_part_a_id < class_part_b_id", name="check_class_part_order"),
     )
 

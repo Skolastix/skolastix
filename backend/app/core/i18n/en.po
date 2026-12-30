@@ -82,8 +82,8 @@ msgstr "Unsupported domain operator: {op}"
 msgid "Le paramètre « domain » doit être un domaine JSON (une liste)."
 msgstr "The “domain” parameter must be a JSON domain (a list)."
 
-#: backend/app/core/access_control.py:534 backend/app/core/models/base.py:698
-#: backend/app/core/models/base.py:711 backend/app/core/system_mode.py:185
+#: backend/app/core/access_control.py:534 backend/app/core/models/base.py:706
+#: backend/app/core/models/base.py:719 backend/app/core/system_mode.py:185
 #, python-brace-format
 msgid "Droit « {operation} » refusé sur {tablename}."
 msgstr "“{operation}” permission denied on {tablename}."
@@ -164,7 +164,7 @@ msgid "La ressource « {resource} » ne se filtre pas côté serveur."
 msgstr "The resource “{resource}” cannot be filtered on the server."
 
 #: backend/app/core/api/generic.py:749 backend/app/core/api/generic.py:833
-#: backend/app/core/api/generic.py:949 backend/app/core/errors.py:106
+#: backend/app/core/api/generic.py:949 backend/app/core/errors.py:109
 msgid "Élément introuvable."
 msgstr "Item not found."
 
@@ -218,7 +218,7 @@ msgid "Droit refusé : il faut appartenir au groupe « {group} »."
 msgstr "Access denied: you must belong to the \"{group}\" group."
 
 #: backend/app/core/api/generic.py:1200
-#: backend/app/core/data_exchange/importer.py:478
+#: backend/app/core/data_exchange/importer.py:483
 #: backend/app/core/data_exchange/wizard.py:64
 msgid "Cette liste ne peut pas être importée."
 msgstr "This list cannot be imported."
@@ -423,8 +423,8 @@ msgstr "The \"{label}\" field cannot be exported."
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:131
 #: backend/app/modules/timetable_base/models/course.py:578
 #: backend/app/modules/timetable_base/models/ref_classroom_type.py:12
-#: backend/app/modules/timetable_preparation/models/service_planning.py:360
-#: backend/app/modules/timetable_preparation/models/service_planning.py:500
+#: backend/app/modules/timetable_preparation/models/service_planning.py:365
+#: backend/app/modules/timetable_preparation/models/service_planning.py:493
 #: backend/app/modules/timetable_preparation/models/student_grouping_constraint.py:40
 #: backend/app/modules/timetable_solver/models/timetable_quality.py:124
 msgid "Nom"
@@ -511,131 +511,131 @@ msgstr "Sheet not found: {sheet}."
 msgid "Classeur Excel illisible : {error}"
 msgstr "Unreadable Excel workbook: {error}"
 
-#: backend/app/core/data_exchange/importer.py:122
-#: backend/app/core/data_exchange/importer.py:126
-#: backend/app/core/data_exchange/importer.py:136
-#: backend/app/core/models/base.py:1507 backend/app/core/models/user.py:185
+#: backend/app/core/data_exchange/importer.py:123
+#: backend/app/core/data_exchange/importer.py:127
+#: backend/app/core/data_exchange/importer.py:137
+#: backend/app/core/models/base.py:1533 backend/app/core/models/user.py:186
 msgid "Identifiant externe"
 msgstr "External identifier"
 
-#: backend/app/core/data_exchange/importer.py:165
-#: backend/app/core/data_exchange/importer.py:174
+#: backend/app/core/data_exchange/importer.py:166
+#: backend/app/core/data_exchange/importer.py:175
 #, python-brace-format
 msgid "Champ inconnu : {path}."
 msgstr "Unknown field: {path}."
 
-#: backend/app/core/data_exchange/importer.py:169
+#: backend/app/core/data_exchange/importer.py:170
 #, python-brace-format
 msgid "« {label} » : choisissez un champ de l'enfant ({path}/…)."
 msgstr "\"{label}\": choose a field of the child ({path}/…)."
 
-#: backend/app/core/data_exchange/importer.py:178
-#: backend/app/core/data_exchange/importer.py:182
+#: backend/app/core/data_exchange/importer.py:179
+#: backend/app/core/data_exchange/importer.py:183
 #, python-brace-format
 msgid "Ce champ ne peut pas être importé : {path}."
 msgstr "This field cannot be imported: {path}."
 
-#: backend/app/core/data_exchange/importer.py:184
+#: backend/app/core/data_exchange/importer.py:185
 #, python-brace-format
 msgid "« {label} » n'est pas une relation : « /id » n'a pas de sens ici."
 msgstr "\"{label}\" is not a relation: \"/id\" makes no sense here."
 
-#: backend/app/core/data_exchange/importer.py:206
+#: backend/app/core/data_exchange/importer.py:207
 #, python-brace-format
 msgid "« {value} » n'est pas une valeur oui/non."
 msgstr "\"{value}\" is not a yes/no value."
 
-#: backend/app/core/data_exchange/importer.py:211
-#: backend/app/core/data_exchange/importer.py:219
+#: backend/app/core/data_exchange/importer.py:212
+#: backend/app/core/data_exchange/importer.py:220
 #, python-brace-format
 msgid "« {value} » n'est pas un nombre."
 msgstr "\"{value}\" is not a number."
 
-#: backend/app/core/data_exchange/importer.py:222
+#: backend/app/core/data_exchange/importer.py:223
 #, python-brace-format
 msgid "« {value} » n'est pas un nombre entier."
 msgstr "\"{value}\" is not a whole number."
 
-#: backend/app/core/data_exchange/importer.py:244
+#: backend/app/core/data_exchange/importer.py:245
 #, python-brace-format
 msgid "« {value} » n'est pas une date (JJ/MM/AAAA ou AAAA-MM-JJ)."
 msgstr "\"{value}\" is not a date (DD/MM/YYYY or YYYY-MM-DD)."
 
-#: backend/app/core/data_exchange/importer.py:275
+#: backend/app/core/data_exchange/importer.py:276
 #, python-brace-format
 msgid "« {value} » n'est pas une heure (HH:MM)."
 msgstr "\"{value}\" is not a time (HH:MM)."
 
-#: backend/app/core/data_exchange/importer.py:294
+#: backend/app/core/data_exchange/importer.py:295
 #, python-brace-format
 msgid "« {value} » n'est pas une valeur possible ({choices})."
 msgstr "\"{value}\" is not an allowed value ({choices})."
 
-#: backend/app/core/data_exchange/importer.py:359
+#: backend/app/core/data_exchange/importer.py:360
 #, python-brace-format
 msgid "« {value} » : aucun enregistrement de ce nom."
 msgstr "\"{value}\": no record with this name."
 
-#: backend/app/core/data_exchange/importer.py:361
+#: backend/app/core/data_exchange/importer.py:362
 #, python-brace-format
 msgid "« {value} » : plusieurs enregistrements portent ce nom ; utilisez son identifiant externe (colonne « …/id »)."
 msgstr "\"{value}\": several records have this name; use its external identifier (\"…/id\" column)."
 
-#: backend/app/core/data_exchange/importer.py:370
-#: backend/app/core/data_exchange/importer.py:577
-#: backend/app/core/data_exchange/importer.py:634
+#: backend/app/core/data_exchange/importer.py:371
+#: backend/app/core/data_exchange/importer.py:582
+#: backend/app/core/data_exchange/importer.py:639
 #, python-brace-format
 msgid "Identifiant externe introuvable : {value}."
 msgstr "External identifier not found: {value}."
 
-#: backend/app/core/data_exchange/importer.py:439
+#: backend/app/core/data_exchange/importer.py:440
 msgid "Ligne d'enfant sans enregistrement parent au-dessus."
 msgstr "Child row without a parent record above it."
 
-#: backend/app/core/data_exchange/importer.py:452
+#: backend/app/core/data_exchange/importer.py:457
 #, python-brace-format
 msgid "Refusé par la base de données : {detail}"
 msgstr "Refused by the database: {detail}"
 
-#: backend/app/core/data_exchange/importer.py:454
+#: backend/app/core/data_exchange/importer.py:459
 #, python-brace-format
 msgid "Erreur de la base de données : {detail}"
 msgstr "Database error: {detail}"
 
-#: backend/app/core/data_exchange/importer.py:480
+#: backend/app/core/data_exchange/importer.py:485
 msgid "La correspondance ne couvre pas toutes les colonnes du fichier."
 msgstr "The mapping does not cover all the columns of the file."
 
-#: backend/app/core/data_exchange/importer.py:483
+#: backend/app/core/data_exchange/importer.py:488
 #, python-brace-format
 msgid "Fichier trop long : {count} lignes, au plus {limit} par import (paramètre système DATA_IMPORT_MAX_ROWS)."
 msgstr "File too long: {count} rows, at most {limit} per import (DATA_IMPORT_MAX_ROWS system setting)."
 
-#: backend/app/core/data_exchange/importer.py:490
+#: backend/app/core/data_exchange/importer.py:495
 #, python-brace-format
 msgid "Plusieurs colonnes visent le même champ : {fields}."
 msgstr "Several columns target the same field: {fields}."
 
-#: backend/app/core/data_exchange/importer.py:492
+#: backend/app/core/data_exchange/importer.py:497
 msgid "Aucune colonne n'est associée à un champ."
 msgstr "No column is mapped to a field."
 
-#: backend/app/core/data_exchange/importer.py:495
+#: backend/app/core/data_exchange/importer.py:500
 #, python-brace-format
 msgid "Un import ne peut remplir qu'une seule relation à plusieurs lignes à la fois ({fields})."
 msgstr "An import can only fill one multi-row relation at a time ({fields})."
 
-#: backend/app/core/data_exchange/importer.py:499
+#: backend/app/core/data_exchange/importer.py:504
 #, python-brace-format
 msgid "Colonne ignorée : « {column} »."
 msgstr "Ignored column: \"{column}\"."
 
-#: backend/app/core/data_exchange/importer.py:516
+#: backend/app/core/data_exchange/importer.py:521
 #, python-brace-format
 msgid "Identifiant externe présent deux fois dans le fichier : {value}."
 msgstr "External identifier present twice in the file: {value}."
 
-#: backend/app/core/data_exchange/importer.py:616
+#: backend/app/core/data_exchange/importer.py:621
 #, python-brace-format
 msgid "Champ obligatoire manquant : {label}."
 msgstr "Missing required field: {label}."
@@ -856,7 +856,7 @@ msgstr "You have no account in this database."
 msgid "Vous devez changer votre mot de passe avant de continuer."
 msgstr "You must change your password before continuing."
 
-#: backend/app/core/database.py:123 backend/app/core/errors.py:92
+#: backend/app/core/database.py:123 backend/app/core/errors.py:95
 msgid "Les données ont été modifiées depuis votre dernier chargement (ex: une résolution automatique vient de se terminer). Rechargez la page avant de réessayer."
 msgstr "The data has been modified since you last loaded it (e.g. an automatic solve has just finished). Reload the page before trying again."
 
@@ -900,86 +900,86 @@ msgstr "The restore failed, nothing was replaced: {error}"
 msgid "Aucune base choisie."
 msgstr "No database selected."
 
-#: backend/app/core/error_handlers.py:134
-#: backend/app/core/error_handlers.py:136
+#: backend/app/core/error_handlers.py:143
+#: backend/app/core/error_handlers.py:145
 #, python-brace-format
 msgid "Le champ « {label} » est obligatoire."
 msgstr "The field “{label}” is required."
 
-#: backend/app/core/error_handlers.py:138
+#: backend/app/core/error_handlers.py:147
 #, python-brace-format
 msgid "Le champ « {label} » doit compter au moins {count} caractères."
 msgstr "The field “{label}” must have at least {count} characters."
 
-#: backend/app/core/error_handlers.py:140
+#: backend/app/core/error_handlers.py:149
 #, python-brace-format
 msgid "Le champ « {label} » ne peut pas dépasser {count} caractères."
 msgstr "The field “{label}” cannot exceed {count} characters."
 
-#: backend/app/core/error_handlers.py:142
+#: backend/app/core/error_handlers.py:151
 #, python-brace-format
 msgid "Le champ « {label} » attend un nombre entier."
 msgstr "The field “{label}” expects a whole number."
 
-#: backend/app/core/error_handlers.py:144
+#: backend/app/core/error_handlers.py:153
 #, python-brace-format
 msgid "Le champ « {label} » attend un nombre."
 msgstr "The field “{label}” expects a number."
 
-#: backend/app/core/error_handlers.py:146
+#: backend/app/core/error_handlers.py:155
 #, python-brace-format
 msgid "Le champ « {label} » attend oui ou non."
 msgstr "The field “{label}” expects yes or no."
 
-#: backend/app/core/error_handlers.py:148
+#: backend/app/core/error_handlers.py:157
 #, python-brace-format
 msgid "Le champ « {label} » attend une date."
 msgstr "The field “{label}” expects a date."
 
-#: backend/app/core/error_handlers.py:150
+#: backend/app/core/error_handlers.py:159
 #, python-brace-format
 msgid "Le champ « {label} » attend une date ou une heure valide."
 msgstr "The field “{label}” expects a valid date or time."
 
-#: backend/app/core/error_handlers.py:152
+#: backend/app/core/error_handlers.py:161
 #, python-brace-format
 msgid "Le champ « {label} » doit valoir au moins {limit}."
 msgstr "The field “{label}” must be at least {limit}."
 
-#: backend/app/core/error_handlers.py:154
+#: backend/app/core/error_handlers.py:163
 #, python-brace-format
 msgid "Le champ « {label} » doit valoir au plus {limit}."
 msgstr "The field “{label}” must be at most {limit}."
 
-#: backend/app/core/error_handlers.py:156
+#: backend/app/core/error_handlers.py:165
 #, python-brace-format
 msgid "Valeur non permise pour le champ « {label} »."
 msgstr "Value not allowed for the field “{label}”."
 
-#: backend/app/core/error_handlers.py:158
+#: backend/app/core/error_handlers.py:167
 #, python-brace-format
 msgid "Le champ « {label} » n'a pas la forme attendue."
 msgstr "The field “{label}” does not have the expected form."
 
-#: backend/app/core/error_handlers.py:162
+#: backend/app/core/error_handlers.py:171
 #, python-brace-format
 msgid "Champ « {label} » : {message}"
 msgstr "Field “{label}”: {message}"
 
-#: backend/app/core/error_handlers.py:164
+#: backend/app/core/error_handlers.py:173
 msgid "La requête envoyée n'est pas lisible (JSON invalide)."
 msgstr "The request sent cannot be read (invalid JSON)."
 
-#: backend/app/core/error_handlers.py:165
+#: backend/app/core/error_handlers.py:174
 #, python-brace-format
 msgid "Valeur invalide pour le champ « {label} »."
 msgstr "Invalid value for the field “{label}”."
 
-#: backend/app/core/error_handlers.py:184
+#: backend/app/core/error_handlers.py:193
 msgid "valeur"
 msgstr "value"
 
-#: backend/app/core/error_handlers.py:186 backend/app/core/errors.py:83
+#: backend/app/core/error_handlers.py:195 backend/app/core/errors.py:83
 msgid "Les données envoyées sont invalides."
 msgstr "The data sent is invalid."
 
@@ -987,80 +987,84 @@ msgstr "The data sent is invalid."
 msgid "Cette opération viole une contrainte d'unicité ou de référence en base."
 msgstr "This operation violates a uniqueness or reference constraint in the database."
 
-#: backend/app/core/errors.py:86 backend/app/core/errors.py:105
+#: backend/app/core/errors.py:88
+msgid "Un enregistrement avec les mêmes valeurs existe déjà."
+msgstr "A record with the same values already exists."
+
+#: backend/app/core/errors.py:89 backend/app/core/errors.py:108
 #: backend/app/core/master_auth.py:83 backend/app/core/master_auth.py:87
 msgid "Accès refusé."
 msgstr "Access denied."
 
-#: backend/app/core/errors.py:87
+#: backend/app/core/errors.py:90
 msgid "Opération non permise sur cette ressource."
 msgstr "Operation not allowed on this resource."
 
-#: backend/app/core/errors.py:89
+#: backend/app/core/errors.py:92
 msgid "Cette opération a des effets à confirmer avant d'être appliquée."
 msgstr "This operation has effects to confirm before it is applied."
 
-#: backend/app/core/errors.py:94
+#: backend/app/core/errors.py:97
 msgid "Ce module n'est pas activé dans cette base."
 msgstr "This module is not enabled in this database."
 
-#: backend/app/core/errors.py:95
+#: backend/app/core/errors.py:98
 msgid "Erreur interne du serveur."
 msgstr "Internal server error."
 
-#: backend/app/core/errors.py:98
+#: backend/app/core/errors.py:101
 msgid "Vous n'êtes pas connecté."
 msgstr "You are not signed in."
 
-#: backend/app/core/errors.py:103
+#: backend/app/core/errors.py:106
 msgid "Requête invalide."
 msgstr "Invalid request."
 
-#: backend/app/core/errors.py:104
+#: backend/app/core/errors.py:107
 msgid "Authentification refusée."
 msgstr "Authentication refused."
 
-#: backend/app/core/errors.py:107
+#: backend/app/core/errors.py:110
 msgid "Méthode non permise."
 msgstr "Method not allowed."
 
-#: backend/app/core/errors.py:108
+#: backend/app/core/errors.py:111
 msgid "Conflit avec l'état actuel des données."
 msgstr "Conflict with the current state of the data."
 
-#: backend/app/core/errors.py:109
+#: backend/app/core/errors.py:112
 msgid "Envoi trop volumineux."
 msgstr "Upload too large."
 
-#: backend/app/core/errors.py:110
+#: backend/app/core/errors.py:113
 msgid "Requête impossible à traiter."
 msgstr "The request cannot be processed."
 
-#: backend/app/core/errors.py:111
+#: backend/app/core/errors.py:114
 msgid "Ressource verrouillée."
 msgstr "Resource locked."
 
-#: backend/app/core/errors.py:112
+#: backend/app/core/errors.py:115
 msgid "Précondition requise."
 msgstr "Precondition required."
 
-#: backend/app/core/errors.py:113
+#: backend/app/core/errors.py:116
 msgid "Trop de requêtes : réessayez dans un instant."
 msgstr "Too many requests: please try again in a moment."
 
-#: backend/app/core/errors.py:115
+#: backend/app/core/errors.py:118
 msgid "Fonction non disponible."
 msgstr "Feature not available."
 
-#: backend/app/core/errors.py:116
+#: backend/app/core/errors.py:119
 msgid "Service intermédiaire injoignable."
 msgstr "Upstream service unreachable."
 
-#: backend/app/core/errors.py:117
+#: backend/app/core/errors.py:120
 msgid "Service momentanément indisponible."
 msgstr "Service temporarily unavailable."
 
-#: backend/app/core/errors.py:118
+#: backend/app/core/errors.py:121
 msgid "Délai dépassé."
 msgstr "Timed out."
 
@@ -1129,13 +1133,13 @@ msgid "Mot de passe incorrect."
 msgstr "Incorrect password."
 
 #: backend/app/core/models/access.py:41
-#: backend/app/modules/base_school/models/group.py:278
+#: backend/app/modules/base_school/models/group.py:281
 msgid "Nom du groupe"
 msgstr "Group name"
 
 #: backend/app/core/models/access.py:47 backend/app/core/models/access.py:139
 #: backend/app/modules/base_school/models/group.py:225
-#: backend/app/modules/base_school/models/group.py:285
+#: backend/app/modules/base_school/models/group.py:288
 msgid "Généré par le système"
 msgstr "System-generated"
 
@@ -1179,7 +1183,7 @@ msgid "Modèle (nom de table)"
 msgstr "Model (table name)"
 
 #: backend/app/core/models/access.py:127
-#: backend/app/modules/base_school/models/service.py:49
+#: backend/app/modules/base_school/models/service.py:55
 #: backend/app/modules/timetable_base/reports/timetable.py:88
 msgid "Groupe"
 msgstr "Group"
@@ -1201,7 +1205,7 @@ msgid "Suppression"
 msgstr "Delete"
 
 #: backend/app/core/models/access.py:134
-#: backend/app/core/models/custom_filter.py:34
+#: backend/app/core/models/custom_filter.py:35
 msgid "Domaine (JSON)"
 msgstr "Domain (JSON)"
 
@@ -1213,155 +1217,167 @@ msgstr "This permission is generated by the system: it cannot be modified."
 msgid "Ce droit est généré par le système : il ne peut pas être supprimé."
 msgstr "This permission is generated by the system: it cannot be deleted."
 
-#: backend/app/core/models/base.py:668
+#: backend/app/core/models/base.py:676
 #, python-brace-format
 msgid "Les éléments de « {tablename} » ne peuvent pas être dupliqués."
 msgstr "Records of \"{tablename}\" cannot be duplicated."
 
-#: backend/app/core/models/base.py:715
+#: backend/app/core/models/base.py:723
 #, python-brace-format
 msgid "Droit « {operation} » refusé sur cet enregistrement de {tablename}."
 msgstr "“{operation}” permission denied on this {tablename} record."
 
-#: backend/app/core/models/base.py:881 backend/app/core/models/base.py:884
+#: backend/app/core/models/base.py:889 backend/app/core/models/base.py:892
 #, python-brace-format
 msgid "Ordre de tri invalide : « {order} »."
 msgstr "Invalid sort order: “{order}”."
 
-#: backend/app/core/models/base.py:886
+#: backend/app/core/models/base.py:894
 #, python-brace-format
 msgid "Tri impossible sur « {key} » : ce n'est pas une colonne de {tablename}."
 msgstr "Cannot sort on “{key}”: it is not a column of {tablename}."
 
-#: backend/app/core/models/base.py:986
+#: backend/app/core/models/base.py:994
 #, python-brace-format
 msgid "Certains enregistrements demandés de {tablename} sont inaccessibles ou n'existent plus."
 msgstr "Some of the requested {tablename} records are inaccessible or no longer exist."
 
-#: backend/app/core/models/base.py:1299
+#: backend/app/core/models/base.py:1307
 #, python-brace-format
 msgid "Impossible de supprimer : au moins un enregistrement dans « {name} » y fait encore référence."
 msgstr "Cannot delete: at least one record in “{name}” still references it."
 
-#: backend/app/core/models/base.py:1420
+#: backend/app/core/models/base.py:1441
 msgid "(copie)"
 msgstr "(copy)"
 
-#: backend/app/core/models/base.py:1422
+#: backend/app/core/models/base.py:1443
 #, python-brace-format
 msgid "(copie {number})"
 msgstr "(copy {number})"
 
-#: backend/app/core/models/base.py:1427
+#: backend/app/core/models/base.py:1448
 #, python-brace-format
 msgid "Impossible de trouver une valeur libre pour la copie de « {value} »."
 msgstr "No free value found for the copy of \"{value}\"."
 
-#: backend/app/core/models/base.py:1471
+#: backend/app/core/models/base.py:1497
 msgid "Créé par"
 msgstr "Created by"
 
-#: backend/app/core/models/base.py:1478
+#: backend/app/core/models/base.py:1504
 msgid "Dernière modification par"
 msgstr "Last modified by"
 
-#: backend/app/core/models/base.py:1483
+#: backend/app/core/models/base.py:1509
 msgid "Créé le"
 msgstr "Created on"
 
-#: backend/app/core/models/base.py:1488
+#: backend/app/core/models/base.py:1514
 msgid "Dernière modification le"
 msgstr "Last modified on"
 
-#: backend/app/core/models/base.py:1996
+#: backend/app/core/models/base.py:2022
 #, python-brace-format
 msgid "La création n'est pas supportée pour la ressource transitoire {value}."
 msgstr "Creation is not supported for the transient resource {value}."
 
-#: backend/app/core/models/base.py:1999
+#: backend/app/core/models/base.py:2025
 #, python-brace-format
 msgid "La mise à jour n'est pas supportée pour la ressource transitoire {value}."
 msgstr "Update is not supported for the transient resource {value}."
 
-#: backend/app/core/models/base.py:2002
+#: backend/app/core/models/base.py:2028
 #, python-brace-format
 msgid "La suppression n'est pas supportée pour la ressource transitoire {value}."
 msgstr "Deletion is not supported for the transient resource {value}."
 
-#: backend/app/core/models/custom_filter.py:30
+#: backend/app/core/models/custom_filter.py:24
+msgid "Vous avez déjà un filtre de ce nom pour cette liste."
+msgstr "You already have a filter with this name for this list."
+
+#: backend/app/core/models/custom_filter.py:31
 msgid "Nom du filtre"
 msgstr "Filter name"
 
-#: backend/app/core/models/custom_filter.py:32
-#: backend/app/core/models/data_import_mapping.py:64
-#: backend/app/core/models/export_template.py:32
+#: backend/app/core/models/custom_filter.py:33
+#: backend/app/core/models/data_import_mapping.py:67
+#: backend/app/core/models/export_template.py:33
 #: backend/app/modules/timetable_french/models/sts_audit_line.py:38
 msgid "Ressource"
 msgstr "Resource"
 
-#: backend/app/core/models/custom_filter.py:35
-#: backend/app/core/models/export_template.py:38
+#: backend/app/core/models/custom_filter.py:36
+#: backend/app/core/models/export_template.py:39
 msgid "Partagé"
 msgstr "Shared"
 
-#: backend/app/core/models/custom_filter.py:36
+#: backend/app/core/models/custom_filter.py:37
 msgid "Application automatique"
 msgstr "Applied automatically"
 
-#: backend/app/core/models/custom_filter.py:52
-#: backend/app/core/models/export_template.py:43
+#: backend/app/core/models/custom_filter.py:53
+#: backend/app/core/models/export_template.py:44
 msgid "Propriétaire"
 msgstr "Owner"
 
-#: backend/app/core/models/custom_filter.py:87
+#: backend/app/core/models/custom_filter.py:88
 msgid "Un filtre personnalisé doit avoir un propriétaire."
 msgstr "A custom filter must have an owner."
 
-#: backend/app/core/models/custom_filter.py:93
-#: backend/app/core/models/export_template.py:82
+#: backend/app/core/models/custom_filter.py:94
+#: backend/app/core/models/export_template.py:83
 #, python-brace-format
 msgid "« {resource} » n'est pas une ressource connue."
 msgstr "“{resource}” is not a known resource."
 
-#: backend/app/core/models/custom_filter.py:112
+#: backend/app/core/models/custom_filter.py:113
 #, python-brace-format
 msgid "Domaine de filtre invalide pour « {resource} » : {e}"
 msgstr "Invalid filter domain for “{resource}”: {e}"
 
-#: backend/app/core/models/data_import_mapping.py:65
+#: backend/app/core/models/data_import_mapping.py:61
+msgid "Une correspondance de colonnes est déjà enregistrée pour ce fichier sur cette liste."
+msgstr "A column mapping is already saved for this file on this list."
+
+#: backend/app/core/models/data_import_mapping.py:68
 msgid "Empreinte de l'en-tête"
 msgstr "Header fingerprint"
 
-#: backend/app/core/models/data_import_mapping.py:67
+#: backend/app/core/models/data_import_mapping.py:70
 msgid "Correspondance (JSON)"
 msgstr "Mapping (JSON)"
 
-#: backend/app/core/models/data_import_mapping.py:74
+#: backend/app/core/models/data_import_mapping.py:77
 #, python-brace-format
 msgid "Import : {resource}"
 msgstr "Import: {resource}"
 
-#: backend/app/core/models/export_template.py:31
+#: backend/app/core/models/export_template.py:23
+msgid "Vous avez déjà un modèle d'export de ce nom pour cette liste."
+msgstr "You already have an export template with this name for this list."
+
+#: backend/app/core/models/export_template.py:32
 msgid "Nom du modèle d'export"
 msgstr "Export template name"
 
-#: backend/app/core/models/export_template.py:34
+#: backend/app/core/models/export_template.py:35
 msgid "Colonnes (JSON)"
 msgstr "Columns (JSON)"
 
-#: backend/app/core/models/export_template.py:36
+#: backend/app/core/models/export_template.py:37
 msgid "Compatible import"
 msgstr "Import-compatible"
 
-#: backend/app/core/models/export_template.py:73
+#: backend/app/core/models/export_template.py:74
 msgid "Un modèle d'export doit avoir un propriétaire."
 msgstr "An export template must have an owner."
 
-#: backend/app/core/models/export_template.py:86
+#: backend/app/core/models/export_template.py:87
 msgid "Colonnes du modèle d'export illisibles (liste JSON attendue)."
 msgstr "Unreadable export template columns (JSON list expected)."
 
-#: backend/app/core/models/export_template.py:88
+#: backend/app/core/models/export_template.py:89
 msgid "Un modèle d'export doit contenir au moins une colonne."
 msgstr "An export template must contain at least one column."
 
@@ -1449,6 +1465,16 @@ msgstr "Settings"
 msgid "« {label} » est obligatoire."
 msgstr "“{label}” is required."
 
+#: backend/app/core/models/unique.py:268
+#, python-brace-format
+msgid "La valeur du champ « {label} » est déjà utilisée par un autre enregistrement."
+msgstr "The value of the field “{label}” is already used by another record."
+
+#: backend/app/core/models/unique.py:271
+#, python-brace-format
+msgid "Cette combinaison de valeurs ({labels}) est déjà utilisée par un autre enregistrement."
+msgstr "This combination of values ({labels}) is already used by another record."
+
 #: backend/app/core/models/user.py:54
 #, python-brace-format
 msgid "Le mot de passe doit contenir au moins {min_length} caractères."
@@ -1462,7 +1488,7 @@ msgstr "The password must combine at least 3 of the following 4 categories: uppe
 #: backend/app/modules/base_school/models/non_teaching_staff.py:23
 #: backend/app/modules/base_school/models/parent.py:16
 #: backend/app/modules/base_school/models/student.py:21
-#: backend/app/modules/base_school/models/teacher.py:31
+#: backend/app/modules/base_school/models/teacher.py:37
 #: backend/app/modules/base_school/ui.json:1192
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:132
 #: backend/app/modules/timetable_base/models/course.py:579
@@ -1472,7 +1498,7 @@ msgstr "First name"
 #: backend/app/core/models/user.py:84
 #: backend/app/modules/base_school/models/parent.py:18
 #: backend/app/modules/base_school/models/ref_external_school.py:27
-#: backend/app/modules/base_school/models/teacher.py:52
+#: backend/app/modules/base_school/models/teacher.py:58
 #: backend/app/modules/base_school/ui.json:1473
 msgid "Email"
 msgstr "Email"
@@ -1514,36 +1540,40 @@ msgstr "Cannot remove a user's email address."
 msgid "Impossible de supprimer le dernier utilisateur du groupe Admin."
 msgstr "Cannot delete the last user of the Admin group."
 
-#: backend/app/core/models/user.py:183
+#: backend/app/core/models/user.py:176
+msgid "Cette identité de connexion est déjà rattachée à un compte."
+msgstr "This sign-in identity is already linked to an account."
+
+#: backend/app/core/models/user.py:184
 msgid "Utilisateur"
 msgstr "User"
 
-#: backend/app/core/models/user.py:184
+#: backend/app/core/models/user.py:185
 msgid "Fournisseur"
 msgstr "Provider"
 
-#: backend/app/core/models/user.py:184
+#: backend/app/core/models/user.py:185
 msgid "ex: educonnect"
 msgstr "e.g. educonnect"
 
-#: backend/app/core/models/user.py:186
+#: backend/app/core/models/user.py:187
 msgid "Première connexion"
 msgstr "First login"
 
-#: backend/app/core/models/user.py:187
+#: backend/app/core/models/user.py:188
 msgid "Dernière connexion"
 msgstr "Last login"
 
-#: backend/app/core/models/user.py:188
+#: backend/app/core/models/user.py:189
 #: backend/app/modules/base_school/ui.json:380
 msgid "Paramètres"
 msgstr "Settings"
 
-#: backend/app/core/models/user.py:200
+#: backend/app/core/models/user.py:201
 msgid "Doit changer son mot de passe à la prochaine connexion"
 msgstr "Must change password at next login"
 
-#: backend/app/core/models/user.py:314
+#: backend/app/core/models/user.py:315
 #, python-brace-format
 msgid "Cet utilisateur est déjà rattaché à {name} #{id} — un même compte utilisateur ne peut être rattaché qu'à un seul enregistrement."
 msgstr "This user is already linked to {name} #{id} — a user account can only be linked to a single record."

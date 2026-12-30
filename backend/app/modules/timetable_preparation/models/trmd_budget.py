@@ -1,7 +1,7 @@
 from datetime import date, datetime, time
 from typing import Optional, Any
 from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import Column, Integer, ForeignKey, Float, UniqueConstraint
+from sqlalchemy import Column, Integer, ForeignKey, Float
 from sqlalchemy.orm import relationship
 from backend.app.core.models.base import Base
 from backend.app.core.i18n import N_
@@ -18,10 +18,11 @@ class TrmdBudget(Base):
     allocated_hsa: Mapped[float] = mapped_column(Float, nullable=False, default=0.0, info={"label": N_("Heures Supp. Annuelles (HSA)"), "min": 0.0, "max": 1000.0, "step": "0.5"}) # Heures Supplémentaires Annuelles
     allocated_posts: Mapped[float] = mapped_column(Float, nullable=False, default=0.0, info={"label": N_("Postes budgétés (ETP)"), "min": 0.0, "max": 100.0, "step": "0.1"}) # ETP
 
-    # Contrainte d'unicité sur le couple school_id, discipline_id
-    __table_args__ = (
-        UniqueConstraint("school_id", "discipline_id", name="uq_school_discipline_budget"),
-    )
+    # Un budget par discipline et par établissement.
+    _unique = [
+        ("uq_school_discipline_budget", ("school_id", "discipline_id"),
+         N_("Un budget existe déjà pour cette discipline dans cet établissement.")),
+    ]
 
     # Relations de navigation
     school: Mapped[Optional["School"]] = relationship("School")

@@ -9,7 +9,7 @@ crée, modifie ou supprime que les siens ; Consultation lit les siens et ceux pa
 import json
 from typing import Optional
 
-from sqlalchemy import Boolean, ForeignKey, String, Text, UniqueConstraint, false as sa_false
+from sqlalchemy import Boolean, ForeignKey, String, Text, false as sa_false
 from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from backend.app.core.i18n import N_, _
@@ -18,9 +18,10 @@ from backend.app.core.models.base import Base, constrains, mark_as_copy
 
 class ExportTemplate(Base):
     __tablename__ = "export_templates"
-    __table_args__ = (
-        UniqueConstraint("user_id", "resource", "name", name="uq_export_template_user_resource_name"),
-    )
+    _unique = [
+        ("uq_export_template_user_resource_name", ("user_id", "resource", "name"),
+         N_("Vous avez déjà un modèle d'export de ce nom pour cette liste.")),
+    ]
     # Préférence d'affichage, orthogonale aux données que le mode exclusif protège (même
     # raisonnement que CustomFilter).
     __exclusive_mode_exempt__ = True

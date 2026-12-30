@@ -333,8 +333,11 @@ class TestImportResponsables:
 class TestHomonymousCities:
     """Deux communes homonymes sans code postal, aux codes INSEE différents (les arrondissements de
     Paris, créés par l'import depuis le seul code INSEE de l'établissement d'origine), ne sont pas
-    des doublons ; le même code INSEE, si. Faisait échouer l'import des 500 élèves du jeu de
-    démonstration (architecture.md § 34.D)."""
+    des doublons. Faisait échouer l'import des 500 élèves du jeu de démonstration (architecture.md
+    § 34.D). Depuis l'unicité déclarative (audit GEN-6 point 2), la règle est celle de la base,
+    `uq_ref_cities_name_zip_code` : même nom et même code postal ; une ville sans code postal n'est
+    pas contrôlée (deux NULL sont distincts) — l'import cherche d'abord la commune par son code INSEE
+    (`_find_or_create_city_by_insee`), et ne crée donc pas de doublon."""
 
     def test_distinct_insee_codes_are_distinct_cities(self, db_session):
         from backend.app.modules.base_school.models.ref_city import RefCity
@@ -342,8 +345,8 @@ class TestHomonymousCities:
         RefCity.create(db_session, {"name": "PARIS", "insee_code": "75116"})
         assert db_session.query(RefCity).filter(RefCity.name == "PARIS").count() == 2
 
-    def test_same_insee_code_is_a_duplicate(self, db_session):
+    def test_same_name_and_zip_code_is_a_duplicate(self, db_session):
         from backend.app.modules.base_school.models.ref_city import RefCity
-        RefCity.create(db_session, {"name": "PARIS", "insee_code": "75101"})
-        with pytest.raises(ValueError, match="existe déjà"):
-            RefCity.create(db_session, {"name": "PARIS", "insee_code": "75101"})
+        RefCity.create(db_session, {"name": "PARIS", "zip_code": "75001", "insee_code": "75101"})
+        with pytest.raises(ValueError, match="Une ville du même nom avec le même code postal existe déjà."):
+            RefCity.create(db_session, {"name": "PARIS", "zip_code": "75001", "insee_code": "75101"})

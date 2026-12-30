@@ -1,6 +1,6 @@
 from typing import Optional
 from sqlalchemy.orm import Mapped, mapped_column, Session
-from sqlalchemy import Integer, String, ForeignKey, UniqueConstraint, CheckConstraint
+from sqlalchemy import Integer, String, ForeignKey, CheckConstraint
 from sqlalchemy.orm import relationship
 from backend.app.core.models.base import Base, constrains, mark_as_copy
 from backend.app.core.i18n import _, N_
@@ -56,8 +56,15 @@ class SiteTravelTime(Base):
     from_site: Mapped[Optional["Site"]] = relationship("Site", foreign_keys=[from_site_id])
     to_site: Mapped[Optional["Site"]] = relationship("Site", foreign_keys=[to_site_id])
 
+    # La paire est rangée dans l'ordre des identifiants (`_order_sites`, contrainte CHECK) : la règle
+    # vaut donc dans les deux sens. Le contrôle `_refuse_duplicate_pair`, gardé (exception de l'audit
+    # GEN-6 point 2), donne le même message avant l'écriture ; la règle en base protège en plus
+    # contre deux écritures simultanées (core/models/unique.py).
+    _unique = [
+        ("uq_site_travel_pair", ("from_site_id", "to_site_id"),
+         N_("Un temps de trajet existe déjà entre ces deux sites : il vaut dans les deux sens.")),
+    ]
     __table_args__ = (
-        UniqueConstraint("from_site_id", "to_site_id", name="uq_site_travel_pair"),
         CheckConstraint("from_site_id < to_site_id", name="check_travel_site_order"),
     )
 

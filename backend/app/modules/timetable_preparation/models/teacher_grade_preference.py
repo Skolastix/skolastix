@@ -9,7 +9,7 @@ architecture.md §15.G). Consommée par backend/app/modules/timetable_preparatio
 """
 from typing import Optional
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
-from sqlalchemy import Integer, ForeignKey, UniqueConstraint
+from sqlalchemy import Integer, ForeignKey
 from backend.app.core.models.base import Base, constrains
 from backend.app.core.i18n import _, N_
 
@@ -34,9 +34,10 @@ class TeacherGradePreference(Base):
     teacher: Mapped["Teacher"] = relationship("Teacher", back_populates="grade_preference_lines")
     ref_grade: Mapped["RefGrade"] = relationship("RefGrade")
 
-    __table_args__ = (
-        UniqueConstraint("teacher_id", "ref_grade_id", name="uq_teacher_grade_preference"),
-    )
+    _unique = [
+        ("uq_teacher_grade_preference", ("teacher_id", "ref_grade_id"),
+         N_("Ce niveau figure déjà dans les préférences de cet enseignant.")),
+    ]
 
     @constrains("priority")
     def _validate_priority(self, db: Session):

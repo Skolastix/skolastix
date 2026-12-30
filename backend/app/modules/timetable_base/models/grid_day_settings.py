@@ -7,7 +7,7 @@ supplémentaire ne peut être créée, aucune ne peut être supprimée.
 """
 from typing import Optional
 from sqlalchemy.orm import Mapped, mapped_column, Session
-from sqlalchemy import Integer, UniqueConstraint
+from sqlalchemy import Integer
 from backend.app.core.models.base import Base, constrains, exposed
 from backend.app.core.i18n import _, N_
 
@@ -40,9 +40,9 @@ class GridDaySettings(Base):
         "readOnlyExpr": [["hour_day_start_minutes_after_midnight", "=", False]],
     })
 
-    __table_args__ = (
-        UniqueConstraint("day_of_week", name="uq_grid_day_settings_day_of_week"),
-    )
+    _unique = [
+        ("uq_grid_day_settings_day_of_week", ("day_of_week",), N_("Ce jour a déjà ses réglages de grille.")),
+    ]
 
     @exposed
     @property

@@ -48,6 +48,7 @@ from backend.app.core.data_exchange.fields import ExchangeField, field_map, mode
 from backend.app.core.data_exchange.formats import Table
 from backend.app.core.i18n import _
 from backend.app.core.models.base import AccessDeniedError, EXTERNAL_ID_COLUMN
+from backend.app.core.models.unique import unique_violation_error
 
 LIST_SEPARATOR = ","
 TRUE_WORDS = {"1", "oui", "vrai", "true", "yes", "x", "o", "y"}
@@ -448,6 +449,10 @@ def _group_records(table: Table, targets: list[Optional[Target]], first_line: in
 
 def _error_message(error: Exception) -> str:
     if isinstance(error, IntegrityError):
+        # Règle d'unicité (`_unique`, core/models/unique.py) : son message, sans le détail du moteur.
+        violation = unique_violation_error(error)
+        if violation is not None:
+            return violation.message
         detail = str(getattr(error, "orig", error)).split("\n")[0]
         return _("Refusé par la base de données : {detail}", detail=detail)
     if isinstance(error, SQLAlchemyError):

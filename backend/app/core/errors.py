@@ -83,6 +83,9 @@ def error_code(code: str) -> Optional[ErrorCode]:
 VALIDATION_ERROR = declare_error_code("VALIDATION_ERROR", 400, N_("Les données envoyées sont invalides."))
 INTEGRITY_ERROR = declare_error_code(
     "INTEGRITY_ERROR", 400, N_("Cette opération viole une contrainte d'unicité ou de référence en base."))
+# Règle d'unicité violée (core/models/unique.py) : le message est celui de la règle déclarée par le
+# modèle (`_unique`), ou tiré des libellés des champs ; `details.constraint`, `details.columns`.
+UNIQUE_VIOLATION = declare_error_code("UNIQUE_VIOLATION", 400, N_("Un enregistrement avec les mêmes valeurs existe déjà."))
 ACCESS_DENIED = declare_error_code("ACCESS_DENIED", 403, N_("Accès refusé."))
 UNSUPPORTED_OPERATION = declare_error_code("UNSUPPORTED_OPERATION", 405, N_("Opération non permise sur cette ressource."))
 CONFIRMATION_REQUIRED = declare_error_code(

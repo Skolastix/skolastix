@@ -246,6 +246,13 @@ def apply_extension(target: type, extension: type) -> None:
     is_transient = isinstance(target, type) and issubclass(target, TransientModel)
     existing = _existing_field_names(target)
     owners = _FIELD_OWNERS.setdefault(target, {})
+    if "_unique" in extension.__dict__:
+        # Une contrainte en base vaut pour toute la base, alors qu'un module s'active base par base
+        # (core/modules/activation.py) : elle ne se retirerait pas avec lui. Un `@constrains` le peut.
+        raise ModuleError(
+            f"{label} : un module ne déclare pas de règle d'unicité (`_unique`) sur le modèle d'un autre ; "
+            "utiliser une règle `@constrains`."
+        )
 
     fields: dict[str, Any] = {}
     overrides: dict[str, Any] = {}

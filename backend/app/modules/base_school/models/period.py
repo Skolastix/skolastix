@@ -18,7 +18,7 @@ from contextlib import contextmanager
 from datetime import date, timedelta
 from typing import Iterator, Optional
 
-from sqlalchemy import Date, ForeignKey, Index, Integer, String
+from sqlalchemy import Date, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from backend.app.core.i18n import N_, _, format_date
@@ -144,11 +144,13 @@ def align_period_calendars(db: Session, school, start: Optional[date], end: Opti
 class Period(Base):
     __tablename__ = "periods"
     # Code unique par type et par établissement (et non plus dans toute la base, audit GEN-6) : l'écran
-    # propose P1, P2… pour chaque calendrier. Index unique plutôt que contrainte de table : le
-    # mécanisme de mise à niveau crée seul un index manquant (core/modules/schema.py, § 28.C).
-    __table_args__ = (
-        Index("uq_periods_type_school_code", "period_type_id", "school_id", "code", unique=True),
-    )
+    # propose P1, P2… pour chaque calendrier. Une base existante a reçu un index unique de ce nom
+    # (base_school 1.12.0), une base neuve reçoit la contrainte : même nom, même effet
+    # (core/models/unique.py).
+    _unique = [
+        ("uq_periods_type_school_code", ("period_type_id", "school_id", "code"),
+         N_("Une période de ce calendrier porte déjà ce code.")),
+    ]
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     period_type_id: Mapped[int] = mapped_column(Integer, ForeignKey("period_types.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Type de Période")})

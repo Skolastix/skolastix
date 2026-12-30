@@ -1,12 +1,18 @@
 from typing import Optional
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
 from sqlalchemy import Integer, String, ForeignKey
-from backend.app.core.models.base import Base, constrains, mark_as_copy
-from backend.app.core.i18n import _, N_
+from backend.app.core.models.base import Base, mark_as_copy
+from backend.app.core.i18n import N_
 
 
 class RefCity(Base):
     __tablename__ = "ref_cities"
+    # Une ville par nom et code postal. Une ville sans code postal n'est pas contrôlée (deux NULL sont
+    # distincts pour la base) : les arrondissements de Paris, créés par l'import SIECLE à partir du
+    # seul code INSEE, s'appellent tous « PARIS », sans code postal (core/models/unique.py).
+    _unique = [
+        ("uq_ref_cities_name_zip_code", ("name", "zip_code"), N_("Une ville du même nom avec le même code postal existe déjà.")),
+    ]
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False, info={"copy": mark_as_copy, "label": N_("Ville")})
@@ -15,16 +21,6 @@ class RefCity(Base):
 
     # Relations de navigation
     country: Mapped[Optional["RefCountry"]] = relationship("RefCountry")
-
-    @constrains("name", "zip_code")
-    def _check_name_zip_code_unique(self, db: Session):
-        existing = db.query(RefCity).filter(
-            RefCity.name == self.name,
-            RefCity.zip_code == self.zip_code,
-            RefCity.id != (self.id or 0),
-        ).first()
-        if existing:
-            raise ValueError(_("Une ville « {name} » avec le code postal « {zip_code} » existe déjà.", name=self.name, zip_code=self.zip_code))
 
     @classmethod
     def find_by_name_zip(cls, db: Session, name: Optional[str], zip_code: Optional[str]) -> Optional["RefCity"]:

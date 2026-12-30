@@ -340,6 +340,11 @@ class ServiceRepartition(Base):
     __tablename__ = "service_repartitions"
     # Jamais dupliqué seul (architecture.md § 15.AM) : une seule répartition par service, périodicité, regroupement et durée.
     __copyable__ = False
+    _unique = [
+        ("uq_service_repartitions_service_periodicity_group_duration",
+         ("service_id", "periodicity", "group_type", "duration_minutes"),
+         N_("Une répartition existe déjà pour ce service avec la même périodicité, le même type de regroupement et la même durée.")),
+    ]
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     service_id: Mapped[int] = mapped_column(Integer, ForeignKey("services.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Service")})
@@ -380,18 +385,6 @@ class ServiceRepartition(Base):
     def validate_duration_multiple(self, db: Session):
         from backend.app.modules.timetable_base.models.time_utils import validate_multiple_of_standard_timeslot
         validate_multiple_of_standard_timeslot(db, self.duration_minutes, "La durée de la répartition")
-
-    @constrains()
-    def _check_unique_service_periodicity_group_type_duration(self, db: Session):
-        duplicate = db.query(ServiceRepartition).filter(
-            ServiceRepartition.service_id == self.service_id,
-            ServiceRepartition.periodicity == self.periodicity,
-            ServiceRepartition.group_type == self.group_type,
-            ServiceRepartition.duration_minutes == self.duration_minutes,
-            ServiceRepartition.id != self.id,
-        ).first()
-        if duplicate:
-            raise ValueError(_("Une répartition existe déjà pour ce service avec la même périodicité, le même type de regroupement et la même durée."))
 
     @constrains()
     def _compute_name(self, db: Session):

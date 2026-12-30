@@ -1,7 +1,7 @@
 from datetime import date, datetime, time
 from typing import Optional, Any
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy import Column, Integer, String, Boolean, Float, ForeignKey, Enum, UniqueConstraint, CheckConstraint, false as sa_false
+from sqlalchemy import Column, Integer, String, Boolean, Float, ForeignKey, Enum, CheckConstraint, false as sa_false
 import enum
 from backend.app.core.models.base import Base, constrains, onchange, CRUDMixin, exposed
 from backend.app.core.i18n import _, N_, format_duration, ngettext
@@ -67,6 +67,11 @@ class ResourceConstraint(Base):
     __tablename__ = "resource_constraints"
     # Jamais dupliqué seul (architecture.md § 15.AM) : une ligne de contraintes par ressource.
     __copyable__ = False
+    # Une ligne par ressource (audit GEN-6 points 2 et 3) : la base l'impose désormais.
+    _unique = [
+        ("uq_resource_constraints_resource", ("resource_type", "resource_id"),
+         N_("Cette ressource a déjà sa ligne de contraintes horaires.")),
+    ]
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     resource_type: Mapped[str] = mapped_column(String(30), nullable=False) # 'Teacher', 'Division', 'Classroom'
@@ -264,7 +269,10 @@ class SubjectToSubjectConstraint(Base):
     __tablename__ = "subject_to_subject_constraints"
     # Jamais dupliqué seul (architecture.md § 15.AM) : l'unicité porte sur le couple de matières.
     __copyable__ = False
-    __table_args__ = (UniqueConstraint('target_subject_a_id', 'target_subject_b_id', name='uix_subject_a_b'),)
+    _unique = [
+        ("uix_subject_a_b", ("target_subject_a_id", "target_subject_b_id"),
+         N_("Une contrainte existe déjà entre ces deux matières.")),
+    ]
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     target_subject_a_id: Mapped[int] = mapped_column(Integer, ForeignKey("subjects.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Matière A")})

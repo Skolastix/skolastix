@@ -239,6 +239,10 @@ class StudentSpecialtyChoice(Base):
     __tablename__ = "student_specialty_choices"
     # Jamais dupliqué seul (architecture.md § 15.AM) : un seul vœu par spécialité et par élève.
     __copyable__ = False
+    _unique = [
+        ("uq_student_specialty_choices_student_subject", ("student_id", "subject_id"),
+         N_("Cet élève a déjà un vœu pour cette spécialité.")),
+    ]
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Élève"), "widget": "many2one_avatar"})
@@ -265,15 +269,6 @@ class StudentSpecialtyChoice(Base):
         if count > limit:
             raise ValueError(_("L'élève a déjà {limit} vœu(x) de spécialité, le plafond pour son niveau.", limit=limit))
 
-    @constrains()
-    def _check_unique_student_subject(self, db: Session):
-        duplicate = db.query(StudentSpecialtyChoice).filter(
-            StudentSpecialtyChoice.student_id == self.student_id,
-            StudentSpecialtyChoice.subject_id == self.subject_id,
-            StudentSpecialtyChoice.id != self.id,
-        ).first()
-        if duplicate:
-            raise ValueError(_("Cet élève a déjà un vœu pour cette spécialité."))
 
 
 class StudentAccompanimentProject(Base):
@@ -457,6 +452,10 @@ class StudentParentLink(Base):
     __tablename__ = "student_parent_links"
     # Jamais dupliqué seul (architecture.md § 15.AM) : un responsable n'est rattaché qu'une fois à un élève (recopié avec son élève).
     __copyable__ = False
+    _unique = [
+        ("uq_student_parent_links_student_parent", ("student_id", "parent_id"),
+         N_("Ce responsable est déjà rattaché à cet élève.")),
+    ]
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Élève"), "widget": "many2one_avatar"})
@@ -478,15 +477,6 @@ class StudentParentLink(Base):
     relative_link: Mapped[Optional["RefRelativeLink"]] = relationship("RefRelativeLink")
     legal_guardian: Mapped[Optional["RefLegalGuardian"]] = relationship("RefLegalGuardian")
 
-    @constrains()
-    def _check_unique_student_parent(self, db: Session):
-        duplicate = db.query(StudentParentLink).filter(
-            StudentParentLink.student_id == self.student_id,
-            StudentParentLink.parent_id == self.parent_id,
-            StudentParentLink.id != (self.id or 0),
-        ).first()
-        if duplicate:
-            raise ValueError(_("Ce responsable est déjà rattaché à cet élève."))
 
 
 class StudentClassPartLink(Base):
@@ -505,6 +495,10 @@ class StudentClassPartLink(Base):
     __tablename__ = "student_class_part_links"
     # Jamais dupliqué seul (architecture.md § 15.AM) : un rattachement par élève, partie de classe et date (recopié avec son élève).
     __copyable__ = False
+    _unique = [
+        ("uq_student_class_part_links_part_student_begin", ("class_part_id", "student_id", "begin_date"),
+         N_("Cet élève a déjà un rattachement à cette partie de classe commençant à la même date.")),
+    ]
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     class_part_id: Mapped[int] = mapped_column(Integer, ForeignKey("class_parts.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Partie de classe")})
@@ -519,22 +513,6 @@ class StudentClassPartLink(Base):
     def _check_exit_date_after_begin_date(self, db: Session):
         if self.end_date and self.end_date < self.begin_date:
             raise ValueError(_("La date de fin doit être postérieure ou égale à la date de début."))
-
-    @constrains()
-    def _check_unique_triplet(self, db: Session):
-        """Unicité (class_part_id, student_id, begin_date) — vérifiée en Python plutôt que par une
-        contrainte SQL pour produire un message exploitable (même patron que
-        StudentParentLink._check_unique_student_parent), pas une IntegrityError brute."""
-        duplicate = db.query(StudentClassPartLink).filter(
-            StudentClassPartLink.class_part_id == self.class_part_id,
-            StudentClassPartLink.student_id == self.student_id,
-            StudentClassPartLink.begin_date == self.begin_date,
-            StudentClassPartLink.id != (self.id or 0),
-        ).first()
-        if duplicate:
-            raise ValueError(
-                _("Cet élève a déjà un rattachement à cette partie de classe commençant à la même date.")
-            )
 
     @constrains("class_part_id", "student_id", "end_date")
     def _check_no_two_open_links(self, db: Session):

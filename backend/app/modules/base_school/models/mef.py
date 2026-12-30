@@ -3,8 +3,8 @@ from typing import Optional, Any
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, false as sa_false
 from sqlalchemy.orm import relationship, Session
-from backend.app.core.models.base import Base, batch_value, constrains, exposed, related_field
-from backend.app.core.i18n import _, N_
+from backend.app.core.models.base import Base, batch_value, exposed, related_field
+from backend.app.core.i18n import N_
 
 class Mef(Base):
     __tablename__ = "mefs"
@@ -50,6 +50,15 @@ class MefService(Base):
     _display_name_depends = ("subject", "mef")
     # Jamais dupliqué seul (architecture.md § 15.AM) : un seul service par couple MEF/matière (recopié avec son MEF).
     __copyable__ = False
+    # Un seul MefService (gabarit) par couple MEF/matière : le besoin en heures d'une matière pour un
+    # MEF ne dépend pas des professeurs qui la dispensent ; la multiplicité vient de Service (un par
+    # groupe ou classe, voir Service._MEF_SERVICE_MIRROR_FIELDS). Condition de la recherche
+    # « trouver ou créer » de l'assistant des groupes de spécialité. Règle tenue par la base
+    # (core/models/unique.py).
+    _unique = [
+        ("uq_mef_services_mef_subject", ("mef_id", "subject_id"),
+         N_("Un MefService existe déjà pour ce couple MEF/matière.")),
+    ]
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     mef_id: Mapped[int] = mapped_column(Integer, ForeignKey("mefs.id", ondelete="CASCADE"), nullable=False, info={"label": N_("MEF")})
@@ -74,23 +83,6 @@ class MefService(Base):
         GENERALE »."""
         parts = [self.subject.name if self.subject else "", self.mef.name if self.mef else ""]
         return " — ".join(part for part in parts if part) or str(self.id or "")
-
-    @constrains()
-    def _check_unique_mef_subject_pair(self, db: Session):
-        """
-        Un seul MefService (gabarit) par couple (mef_id, subject_id) — le besoin en heures d'une
-        matière pour un MEF donné est indépendant des professeurs qui la dispensent ensuite : la
-        multiplicité vient de Service (un par groupe/division, voir Service._MEF_SERVICE_MIRROR_FIELDS),
-        jamais de MefService lui-même. Condition nécessaire à la recherche "find-or-create" du
-        wizard de génération des groupes de spécialité (wizard_specialty_group_generation.py).
-        """
-        duplicate = db.query(MefService).filter(
-            MefService.mef_id == self.mef_id,
-            MefService.subject_id == self.subject_id,
-            MefService.id != self.id,
-        ).first()
-        if duplicate:
-            raise ValueError(_("Un MefService existe déjà pour ce couple MEF/matière."))
 
     @classmethod
     def create(cls, db, vals: dict):
@@ -155,6 +147,13 @@ class MefDivision(Base):
     __tablename__ = "mef_divisions"
     # Relations lues par display_name, préchargées en lot pour nommer une page (base.py).
     _display_name_depends = ("mef", "division")
+    # Jamais dupliqué seul (architecture.md § 15.AM) : la copie aurait le même couple MEF/classe.
+    __copyable__ = False
+    # Un MEF au plus une fois par classe. La liste intégrée de la fiche classe ne retire pas les MEF
+    # déjà liés de ses choix : la base est seule juge (core/models/unique.py).
+    _unique = [
+        ("uq_mef_divisions_mef_division", ("mef_id", "division_id"), N_("Ce MEF est déjà rattaché à cette classe.")),
+    ]
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     mef_id: Mapped[int] = mapped_column(Integer, ForeignKey("mefs.id", ondelete="CASCADE"), nullable=False, info={"label": N_("MEF")})
@@ -178,20 +177,6 @@ class MefDivision(Base):
         for mef_service in mef_services:
             Service.generate_from_mef_service(db, mef_service, instance)
         return instance
-
-    @constrains()
-    def _check_unique_mef_division(self, db: Session):
-        """Un MEF au plus une fois par classe — vérifié en Python pour un message clair (même patron
-        que StudentParentLink._check_unique_student_parent). L'ancien widget de la fiche classe
-        écartait les MEF déjà liés de sa liste de choix ; la liste intégrée (widget one2many) ne le
-        fait pas, le serveur est seul juge."""
-        duplicate = db.query(MefDivision).filter(
-            MefDivision.mef_id == self.mef_id,
-            MefDivision.division_id == self.division_id,
-            MefDivision.id != (self.id or 0),
-        ).first()
-        if duplicate:
-            raise ValueError(_("Ce MEF est déjà rattaché à cette classe."))
 
     @property
     def display_name(self) -> str:

@@ -12,7 +12,7 @@ import json
 import re
 import unicodedata
 
-from sqlalchemy import String, Text, UniqueConstraint
+from sqlalchemy import String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.app.core.i18n import N_
@@ -56,7 +56,10 @@ class DataImportMapping(Base):
     __tablename__ = "data_import_mappings"
     # Jamais dupliqué seul (architecture.md § 15.AM) : correspondance technique, une par fichier reconnu.
     __copyable__ = False
-    __table_args__ = (UniqueConstraint("resource", "signature", name="uq_data_import_mapping_resource_signature"),)
+    _unique = [
+        ("uq_data_import_mapping_resource_signature", ("resource", "signature"),
+         N_("Une correspondance de colonnes est déjà enregistrée pour ce fichier sur cette liste.")),
+    ]
     __exclusive_mode_exempt__ = True
     __importable__ = False
 

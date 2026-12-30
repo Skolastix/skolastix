@@ -36,6 +36,12 @@ class Service(Base):
     _display_name_depends = ("subject", "group", "mef_division.division", "mef_service.mef")
     # Jamais dupliqué seul (architecture.md § 15.AM) : générés automatiquement par couple service MEF/classe.
     __copyable__ = False
+    # Un seul Service par couple MefService/MefDivision (un service de groupe, sans MefDivision,
+    # n'est pas concerné : deux NULL sont distincts). Règle tenue par la base (core/models/unique.py).
+    _unique = [
+        ("uq_services_mef_service_mef_division", ("mef_service_id", "mef_division_id"),
+         N_("Un Service existe déjà pour ce couple MefService/MefDivision (générés automatiquement à la création du MefService ou du MefDivision).")),
+    ]
     # Recherche par nom dans un filtre (access_control._name_search_clause, architecture.md § 15.AO),
     # sur les parties du nom calculé : la matière, le groupe, la classe, le MEF.
     _rec_names_search = ["subject.name", "group.name", "mef_division.division.name", "mef_service.mef.name"]
@@ -103,18 +109,6 @@ class Service(Base):
         if self.mef_division_id and self.mef_service and self.mef_division:
             if self.mef_service.mef_id != self.mef_division.mef_id:
                 raise ValueError(_("Le service MEF d'origine et le lien MEF/Division doivent concerner le même MEF."))
-
-    @constrains()
-    def _check_unique_mef_service_mef_division_pair(self, db: Session):
-        if not self.mef_service_id or not self.mef_division_id:
-            return
-        duplicate = db.query(Service).filter(
-            Service.mef_service_id == self.mef_service_id,
-            Service.mef_division_id == self.mef_division_id,
-            Service.id != self.id,
-        ).first()
-        if duplicate:
-            raise ValueError(_("Un Service existe déjà pour ce couple MefService/MefDivision (générés automatiquement à la création du MefService ou du MefDivision)."))
 
     @exposed
     @property

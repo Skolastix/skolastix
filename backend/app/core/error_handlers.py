@@ -8,7 +8,7 @@ pour toutes les routes.
 échec est `{"code", "message", "details"}` (plus `detail`, clé de transition égale au message),
 message traduit dans la langue de l'utilisateur. Une `AppError` (socle ou module) porte son code
 déclaré et ses détails ; `ValueError` devient `VALIDATION_ERROR` (400), `IntegrityError`
-`INTEGRITY_ERROR` (400), une erreur de Pydantic `VALIDATION_ERROR` (422) avec `details.fields` ;
+`UNIQUE_VIOLATION` (400, message de la règle d'unicité) ou `INTEGRITY_ERROR` (400), une erreur de Pydantic `VALIDATION_ERROR` (422) avec `details.fields` ;
 une `HTTPException` garde son code, ou en reçoit un dérivé de son statut (`NOT_FOUND`…) ; toute
 autre exception, un bug, `INTERNAL_ERROR` (500), sans rien de l'exception interne.
 
@@ -35,6 +35,7 @@ from backend.app.core.errors import (
     INTEGRITY_ERROR, INTERNAL_ERROR, VALIDATION_ERROR, AppError, code_for_status, error_body, error_code,
 )
 from backend.app.core.i18n import _, translate_detail
+from backend.app.core.models.unique import unique_violation_error
 
 logger = logging.getLogger(__name__)
 
@@ -97,8 +98,16 @@ async def integrity_error_handler(request, exc: IntegrityError):
     Violation de contrainte SQL (unicité, clé étrangère). `str(exc)` contient la requête et ses
     paramètres : journalisé, jamais renvoyé au client — un message d'erreur ne doit pas exposer le
     schéma. 400 plutôt que 409, pour ne pas changer le contrat déjà connu du frontend.
+
+    Une violation d'unicité est reconnue (core/models/unique.py, par le nom de la contrainte sous
+    PostgreSQL, par la table et les colonnes sous SQLite) : code `UNIQUE_VIOLATION` et message de la
+    règle déclarée par le modèle (`_unique`), ou tiré des libellés des champs. `create()`/`update()`
+    la traduisent déjà ; ce gestionnaire couvre une violation survenue à une autre écriture.
     """
     logger.warning("Violation de contrainte d'intégrité sur %s : %s", request.url.path, exc)
+    violation = unique_violation_error(exc)
+    if violation is not None:
+        return _response(violation.status, violation.code, violation.message, violation.details)
     return _response(400, INTEGRITY_ERROR, None)
 
 

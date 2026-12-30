@@ -26,11 +26,11 @@ msgid "Mission"
 msgstr "Assignment"
 
 #: backend/app/modules/timetable_preparation/models/course.py:26
-#: backend/app/modules/timetable_preparation/models/course_teacher.py:45
+#: backend/app/modules/timetable_preparation/models/course_teacher.py:46
 #: backend/app/modules/timetable_preparation/models/inline_columns.py:10
 #: backend/app/modules/timetable_preparation/models/mef.py:29
 #: backend/app/modules/timetable_preparation/models/ref_weighting_coefficient.py:30
-#: backend/app/modules/timetable_preparation/models/service_planning.py:554
+#: backend/app/modules/timetable_preparation/models/service_planning.py:547
 #: backend/app/modules/timetable_preparation/ui.json:20
 msgid "Pondération"
 msgstr "Weighting"
@@ -59,22 +59,26 @@ msgstr "Duration counted in the teacher's service: half for a course held every 
 msgid "Pondérations hétérogènes"
 msgstr "Mixed weightings"
 
-#: backend/app/modules/timetable_preparation/models/course_teacher.py:41
+#: backend/app/modules/timetable_preparation/models/course_teacher.py:38
+msgid "Cet intervenant a déjà une pondération pour ce cours."
+msgstr "This teacher already has a weighting for this course."
+
+#: backend/app/modules/timetable_preparation/models/course_teacher.py:42
 #: backend/app/modules/timetable_preparation/models/ref_pacte_mission.py:18
 #: backend/app/modules/timetable_preparation/ui.json:38
 msgid "Cours"
 msgstr "Lesson"
 
-#: backend/app/modules/timetable_preparation/models/course_teacher.py:42
+#: backend/app/modules/timetable_preparation/models/course_teacher.py:43
 msgid "Enseignant"
 msgstr "Teacher"
 
-#: backend/app/modules/timetable_preparation/models/course_teacher.py:59
+#: backend/app/modules/timetable_preparation/models/course_teacher.py:60
 #, python-brace-format
 msgid "{name} (pondération {coefficient})"
 msgstr "{name} (weighting {coefficient})"
 
-#: backend/app/modules/timetable_preparation/models/course_teacher.py:74
+#: backend/app/modules/timetable_preparation/models/course_teacher.py:75
 msgid "Impossible de pondérer un enseignant qui n'intervient pas sur ce cours : ajoutez-le d'abord aux enseignants du cours."
 msgstr "A teacher who does not teach this lesson cannot be given a weighting: first add them to the lesson's teachers."
 
@@ -102,22 +106,22 @@ msgid "Durée totale"
 msgstr "Total duration"
 
 #: backend/app/modules/timetable_preparation/models/mef.py:30
-#: backend/app/modules/timetable_preparation/models/service_planning.py:561
+#: backend/app/modules/timetable_preparation/models/service_planning.py:554
 msgid "Durée hebdo classe entière (min)"
 msgstr "Weekly whole-class duration (min)"
 
 #: backend/app/modules/timetable_preparation/models/mef.py:31
-#: backend/app/modules/timetable_preparation/models/service_planning.py:562
+#: backend/app/modules/timetable_preparation/models/service_planning.py:555
 msgid "Durée hebdo effectif réduit (min)"
 msgstr "Weekly reduced-size group duration (min)"
 
 #: backend/app/modules/timetable_preparation/models/mef.py:32
-#: backend/app/modules/timetable_preparation/models/service_planning.py:563
+#: backend/app/modules/timetable_preparation/models/service_planning.py:556
 msgid "Durée hebdo effectif dédoublé (min)"
 msgstr "Weekly split-class duration (min)"
 
 #: backend/app/modules/timetable_preparation/models/mef.py:33
-#: backend/app/modules/timetable_preparation/models/service_planning.py:581
+#: backend/app/modules/timetable_preparation/models/service_planning.py:574
 #: backend/app/modules/timetable_preparation/ui.json:20
 msgid "Élèves en effectif réduit"
 msgstr "Students in reduced-size group"
@@ -125,7 +129,7 @@ msgstr "Students in reduced-size group"
 #: backend/app/modules/timetable_preparation/models/ref_ara.py:12
 #: backend/app/modules/timetable_preparation/models/ref_are.py:12
 #: backend/app/modules/timetable_preparation/models/ref_pacte_mission.py:12
-#: backend/app/modules/timetable_preparation/models/service_planning.py:499
+#: backend/app/modules/timetable_preparation/models/service_planning.py:492
 msgid "Code"
 msgstr "Code"
 
@@ -162,15 +166,19 @@ msgstr "Pacte assignment"
 msgid "Mission particulière"
 msgstr "Special assignment"
 
-#: backend/app/modules/timetable_preparation/models/service_planning.py:345
+#: backend/app/modules/timetable_preparation/models/service_planning.py:346
+msgid "Une répartition existe déjà pour ce service avec la même périodicité, le même type de regroupement et la même durée."
+msgstr "A distribution already exists for this teaching assignment with the same frequency, grouping type and duration."
+
+#: backend/app/modules/timetable_preparation/models/service_planning.py:350
 msgid "Service"
 msgstr "Teaching assignment"
 
-#: backend/app/modules/timetable_preparation/models/service_planning.py:346
+#: backend/app/modules/timetable_preparation/models/service_planning.py:351
 msgid "Nombre d'occurrences"
 msgstr "Number of occurrences"
 
-#: backend/app/modules/timetable_preparation/models/service_planning.py:347
+#: backend/app/modules/timetable_preparation/models/service_planning.py:352
 #: backend/app/modules/timetable_preparation/models/teacher.py:43
 #: backend/app/modules/timetable_preparation/models/teacher.py:60
 #: backend/app/modules/timetable_preparation/models/teacher.py:77
@@ -181,118 +189,114 @@ msgstr "Number of occurrences"
 msgid "Durée"
 msgstr "Duration"
 
-#: backend/app/modules/timetable_preparation/models/service_planning.py:349
+#: backend/app/modules/timetable_preparation/models/service_planning.py:354
 #: backend/app/modules/timetable_preparation/ui.json:20
 msgid "Périodicité"
 msgstr "Frequency"
 
-#: backend/app/modules/timetable_preparation/models/service_planning.py:350
+#: backend/app/modules/timetable_preparation/models/service_planning.py:355
 msgid "Chaque semaine"
 msgstr "Every week"
 
-#: backend/app/modules/timetable_preparation/models/service_planning.py:350
+#: backend/app/modules/timetable_preparation/models/service_planning.py:355
 msgid "Une semaine sur deux"
 msgstr "Every other week"
 
-#: backend/app/modules/timetable_preparation/models/service_planning.py:353
+#: backend/app/modules/timetable_preparation/models/service_planning.py:358
 #: backend/app/modules/timetable_preparation/ui.json:20
 msgid "Type de regroupement"
 msgstr "Grouping type"
 
-#: backend/app/modules/timetable_preparation/models/service_planning.py:355
+#: backend/app/modules/timetable_preparation/models/service_planning.py:360
 msgid "Classe entière"
 msgstr "Whole class"
 
-#: backend/app/modules/timetable_preparation/models/service_planning.py:356
+#: backend/app/modules/timetable_preparation/models/service_planning.py:361
 msgid "Dédoublement"
 msgstr "Split class"
 
-#: backend/app/modules/timetable_preparation/models/service_planning.py:357
+#: backend/app/modules/timetable_preparation/models/service_planning.py:362
 msgid "Effectif réduit"
 msgstr "Reduced-size group"
 
-#: backend/app/modules/timetable_preparation/models/service_planning.py:365
+#: backend/app/modules/timetable_preparation/models/service_planning.py:370
 msgid "Nb groupes"
 msgstr "No. of groups"
 
-#: backend/app/modules/timetable_preparation/models/service_planning.py:368
+#: backend/app/modules/timetable_preparation/models/service_planning.py:373
 msgid "Besoin brut"
 msgstr "Gross requirement"
 
-#: backend/app/modules/timetable_preparation/models/service_planning.py:369
+#: backend/app/modules/timetable_preparation/models/service_planning.py:374
 msgid "Besoin pondéré"
 msgstr "Weighted requirement"
 
-#: backend/app/modules/timetable_preparation/models/service_planning.py:373
+#: backend/app/modules/timetable_preparation/models/service_planning.py:378
 msgid "Service MEF d'origine"
 msgstr "Original MEF teaching assignment"
 
-#: backend/app/modules/timetable_preparation/models/service_planning.py:377
+#: backend/app/modules/timetable_preparation/models/service_planning.py:382
 msgid "Partagé avec les classes suivantes"
 msgstr "Shared with the following classes"
 
-#: backend/app/modules/timetable_preparation/models/service_planning.py:394
-msgid "Une répartition existe déjà pour ce service avec la même périodicité, le même type de regroupement et la même durée."
-msgstr "A distribution already exists for this teaching assignment with the same frequency, grouping type and duration."
-
-#: backend/app/modules/timetable_preparation/models/service_planning.py:499
+#: backend/app/modules/timetable_preparation/models/service_planning.py:492
 msgid "ex: BARRETTE_LV2_3EME"
 msgstr "e.g. BLOCK_LV2_3EME"
 
-#: backend/app/modules/timetable_preparation/models/service_planning.py:500
+#: backend/app/modules/timetable_preparation/models/service_planning.py:493
 msgid "ex: Barrette LV2 - Niveau 3ème"
 msgstr "e.g. LV2 block - 3EME level"
 
-#: backend/app/modules/timetable_preparation/models/service_planning.py:505
+#: backend/app/modules/timetable_preparation/models/service_planning.py:498
 msgid "Couleur"
 msgstr "Colour"
 
-#: backend/app/modules/timetable_preparation/models/service_planning.py:505
+#: backend/app/modules/timetable_preparation/models/service_planning.py:498
 msgid "ex: #3498DB"
 msgstr "e.g. #3498DB"
 
-#: backend/app/modules/timetable_preparation/models/service_planning.py:508
+#: backend/app/modules/timetable_preparation/models/service_planning.py:501
 msgid "Services alignés"
 msgstr "Aligned teaching assignments"
 
-#: backend/app/modules/timetable_preparation/models/service_planning.py:537
+#: backend/app/modules/timetable_preparation/models/service_planning.py:530
 msgid "Aligner"
 msgstr "Align"
 
-#: backend/app/modules/timetable_preparation/models/service_planning.py:544
+#: backend/app/modules/timetable_preparation/models/service_planning.py:537
 msgid "Désaligner"
 msgstr "Unalign"
 
-#: backend/app/modules/timetable_preparation/models/service_planning.py:550
+#: backend/app/modules/timetable_preparation/models/service_planning.py:543
 msgid "Alignement"
 msgstr "Alignment"
 
-#: backend/app/modules/timetable_preparation/models/service_planning.py:560
+#: backend/app/modules/timetable_preparation/models/service_planning.py:553
 #: backend/app/modules/timetable_preparation/ui.json:20
 msgid "Professeurs verrouillés"
 msgstr "Locked teachers"
 
-#: backend/app/modules/timetable_preparation/models/service_planning.py:574
+#: backend/app/modules/timetable_preparation/models/service_planning.py:567
 msgid "Détail cours par élève"
 msgstr "Lesson details per student"
 
-#: backend/app/modules/timetable_preparation/models/service_planning.py:575
+#: backend/app/modules/timetable_preparation/models/service_planning.py:568
 msgid "Chaque ligne décrit les séances qu'un même élève suit chaque semaine. Le nombre de groupes parallèles nécessaires (dédoublement, effectif réduit) est calculé séparément dans la colonne \"Nb groupes\"."
 msgstr "Each row describes the sessions that a given student attends each week. The number of parallel groups required (split class, reduced-size group) is calculated separately in the \"No. of groups\" column."
 
-#: backend/app/modules/timetable_preparation/models/service_planning.py:585
+#: backend/app/modules/timetable_preparation/models/service_planning.py:578
 msgid "Couleur alignement"
 msgstr "Alignment colour"
 
-#: backend/app/modules/timetable_preparation/models/service_planning.py:619
+#: backend/app/modules/timetable_preparation/models/service_planning.py:612
 msgid "Tous les services d'un même alignement doivent partager le même modèle de répartition."
 msgstr "All the teaching assignments in the same alignment must share the same distribution pattern."
 
-#: backend/app/modules/timetable_preparation/models/service_planning.py:656
+#: backend/app/modules/timetable_preparation/models/service_planning.py:649
 msgid "Il faut sélectionner au moins 2 services pour créer un alignement."
 msgstr "At least 2 teaching assignments must be selected to create an alignment."
 
-#: backend/app/modules/timetable_preparation/models/service_planning.py:658
+#: backend/app/modules/timetable_preparation/models/service_planning.py:651
 msgid "Tous les services sélectionnés doivent partager le même modèle de répartition pour être alignés."
 msgstr "All the selected teaching assignments must share the same distribution pattern to be aligned."
 
@@ -306,11 +310,15 @@ msgid "Pré-rentrée"
 msgstr "Start of year"
 
 #: backend/app/modules/timetable_preparation/models/specialty_group_config.py:20
+msgid "Un seuil existe déjà pour ce couple Spécialité/Niveau."
+msgstr "A threshold already exists for this specialist subject/level pair."
+
+#: backend/app/modules/timetable_preparation/models/specialty_group_config.py:24
 #: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:286
 msgid "Spécialité"
 msgstr "Specialist subject"
 
-#: backend/app/modules/timetable_preparation/models/specialty_group_config.py:21
+#: backend/app/modules/timetable_preparation/models/specialty_group_config.py:25
 #: backend/app/modules/timetable_preparation/models/teacher_grade_preference.py:24
 #: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:242
 #: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:259
@@ -319,25 +327,21 @@ msgstr "Specialist subject"
 msgid "Niveau"
 msgstr "Level"
 
-#: backend/app/modules/timetable_preparation/models/specialty_group_config.py:22
+#: backend/app/modules/timetable_preparation/models/specialty_group_config.py:26
 msgid "Seuil groupe (effectif max)"
 msgstr "Group threshold (max headcount)"
 
-#: backend/app/modules/timetable_preparation/models/specialty_group_config.py:23
+#: backend/app/modules/timetable_preparation/models/specialty_group_config.py:27
 msgid "Nombre de groupes max."
 msgstr "Max. number of groups"
 
-#: backend/app/modules/timetable_preparation/models/specialty_group_config.py:33
+#: backend/app/modules/timetable_preparation/models/specialty_group_config.py:37
 msgid "Ce seuil doit porter sur une matière marquée « Matière de Spécialité »."
 msgstr "This threshold must relate to a subject marked “Specialist subject”."
 
-#: backend/app/modules/timetable_preparation/models/specialty_group_config.py:38
+#: backend/app/modules/timetable_preparation/models/specialty_group_config.py:42
 msgid "Le seuil groupe (effectif max.) doit être strictement supérieur à 0."
 msgstr "The group threshold (max. headcount) must be strictly greater than 0."
-
-#: backend/app/modules/timetable_preparation/models/specialty_group_config.py:48
-msgid "Un seuil existe déjà pour ce couple Spécialité/Niveau."
-msgstr "A threshold already exists for this specialist subject/level pair."
 
 #: backend/app/modules/timetable_preparation/models/student.py:20
 msgid "Assiduité"
@@ -504,11 +508,15 @@ msgstr "Max. number of classes at this level"
 msgid "Laisser vide pour aucun plafond."
 msgstr "Leave empty for no ceiling."
 
-#: backend/app/modules/timetable_preparation/models/teacher_grade_preference.py:44
+#: backend/app/modules/timetable_preparation/models/teacher_grade_preference.py:39
+msgid "Ce niveau figure déjà dans les préférences de cet enseignant."
+msgstr "This grade is already in this teacher's preferences."
+
+#: backend/app/modules/timetable_preparation/models/teacher_grade_preference.py:45
 msgid "La priorité doit être comprise entre 1 et 5."
 msgstr "The priority must be between 1 and 5."
 
-#: backend/app/modules/timetable_preparation/models/teacher_grade_preference.py:49
+#: backend/app/modules/timetable_preparation/models/teacher_grade_preference.py:50
 msgid "Le nombre max de classes ne peut pas être négatif."
 msgstr "The maximum number of classes cannot be negative."
 
@@ -533,6 +541,10 @@ msgstr "Annual overtime hours (HSA)"
 #: backend/app/modules/timetable_preparation/models/trmd_budget.py:19
 msgid "Postes budgétés (ETP)"
 msgstr "Budgeted posts (FTE)"
+
+#: backend/app/modules/timetable_preparation/models/trmd_budget.py:24
+msgid "Un budget existe déjà pour cette discipline dans cet établissement."
+msgstr "A budget already exists for this discipline in this school."
 
 #: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:60
 msgid "Besoins"

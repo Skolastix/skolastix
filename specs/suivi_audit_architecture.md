@@ -2337,3 +2337,137 @@ préalable par `ensure_database_ready`, avec sauvegarde) :
     script local qui importait encore ainsi échoue, avec le bon chemin dans le message ;
   - les déplacements faits par `git mv` sont **indexés** (non commités) ;
   - suite complète du back non lancée (consigne).
+
+### 26. GEN-6 point 2 — unicité déclarative (`_unique`), messages des contraintes existantes — vague 2 — fait
+
+- **Mécanisme** (`core/models/unique.py`, nouveau ; architecture.md § 5.K). `_unique = [(nom, (colonnes…),
+  N_(message))]` sur le modèle, l'équivalent des `_sql_constraints` d'Odoo. `Base.__init_subclass__`
+  ajoute `UniqueConstraint(*colonnes, name=nom)` au `__table_args__` **avant** la construction de la
+  table (tuple, dict ou tuple terminé par un dict ; nom déjà présent → refus) : l'indexation automatique
+  des clés étrangères (BACK-3) voit la règle et ne pose plus d'index sur une clé étrangère placée en
+  tête. Les règles sont inscrites par nom **et** par (table, ensemble des colonnes) ; deux règles sur les
+  mêmes colonnes d'une table, un nom de plus de 63 caractères, une règle mal formée : refus à la
+  déclaration. `ModelExtension` refuse `_unique` (une contrainte en base ne suit pas l'activation d'un
+  module base par base).
+- **Message.** `UniqueViolationError(AppError, ValueError)`, code déclaré **`UNIQUE_VIOLATION`** (400, comme
+  `VALIDATION_ERROR` et `INTEGRITY_ERROR`), `details.constraint` et `details.columns`.
+  `CRUDMixin.create()`/`update()` la lèvent à la place de l'`IntegrityError` (une autre violation d'intégrité
+  est relancée telle quelle) ; le gestionnaire d'`IntegrityError` de l'API et l'import générique
+  (`_error_message`, qui renvoyait le texte brut du moteur) font la même traduction. **Reconnaissance**,
+  méthode retenue pour les deux moteurs : PostgreSQL — état `23505`, nom de la contrainte dans le
+  diagnostic de psycopg (`diag.constraint_name`), à défaut table + clé (`Key (a, b)=`) ; SQLite — table et
+  colonnes du message `UNIQUE constraint failed: t.a, t.b` (dans n'importe quel ordre), ou le nom pour un
+  index sur une expression ; `sqlite_errorname` écarte `NOT NULL`, `CHECK`, clé étrangère. Unicité non
+  déclarée (colonne `unique=True`) : message tiré des libellés (« La valeur du champ « Code Enseignant »
+  est déjà utilisée par un autre enregistrement. ») ; sans modèle : description du code.
+- **Contrôles remplacés** (plus de requête avant l'écriture) : les 8 de l'audit — `MefService` (MEF,
+  matière), `Service` (service MEF, lien MEF/classe), `Teacher` (nom, prénom, date de naissance),
+  `ServiceRepartition` (service, périodicité, regroupement, durée), `SpecialtyGroupConfig` (spécialité,
+  niveau), `RefCity` de `base_school` **et** celui de `base_school_french` (supprimé : une seule règle,
+  nom + code postal) — et **4 de plus, du même patron, non comptés par l'audit** : `MefDivision` (MEF,
+  classe), `StudentSpecialtyChoice`, `StudentParentLink`, `StudentClassPartLink`. Plus la ligne de
+  contraintes horaires d'une ressource (`resource_constraints`, reste de l'entrée 16). **Exception gardée**
+  : la paire de sites garde `_refuse_duplicate_pair` (consigne) ; elle reçoit aussi un message en base.
+  Constat : la paire est **déjà** rangée dans l'ordre des identifiants (`_order_sites`, CHECK
+  `from_site_id < to_site_id`) — la condition que l'audit posait pour s'en passer est remplie ; le
+  contrôle fait main est donc redondant (à retirer si on le décide).
+- **Contraintes existantes** : les 14 `UniqueConstraint` réelles (l'audit en comptait 23 ; le décompte
+  actuel donne 14 contraintes de table nommées, plus l'index unique des périodes) passent dans `_unique`
+  **sous le même nom** (aucun renommage en base) et reçoivent un message ; l'index
+  `uq_periods_type_school_code` (entrée 14) devient une règle du même nom. 25 règles en tout. Messages
+  nouveaux, traduits : filtres, modèles d'export, correspondances d'import, identités de connexion, liens
+  de parties de classe, contraintes entre matières, salles demandées, réglages d'un jour, créneaux,
+  pondérations, préférences de niveau, budgets TRMD, code de période, ligne de contraintes.
+- **Bases existantes** (`core/modules/schema.py`, architecture.md § 28.C). `missing_schema` signale une
+  règle nommée absente (ni ce nom, ni une contrainte / un index unique sur les mêmes colonnes) ;
+  `add_missing_schema` examine **d'abord toutes** les tables concernées (`check_no_duplicates`,
+  `find_duplicate_rows` : lignes entièrement renseignées seulement), refuse s'il y a des doublons
+  (`DuplicateRowsError` : table, colonnes, nom de la règle, nombre et identifiants — **jamais les valeurs**,
+  qui finiraient dans le message 503 de la base), puis crée un **index unique du même nom** (SQLite
+  n'ajoute pas de contrainte de table sans recréer la table ; une base neuve a la contrainte de table).
+  Une règle sur une colonne ajoutée dans le même passage est examinée après l'ajout. **Migrations** (écrites
+  avant de monter les manifestes) : `base_school` **1.13.0** et `timetable_preparation` **1.1.0**
+  (`post_drop_foreign_key_indexes_covered_by_unique.py`, nouveau helper `drop_index_covered_by_unique`)
+  retirent les index de clé étrangère que les règles rendent redondants (`ix_mef_services_mef_id`,
+  `ix_mef_divisions_mef_id`, `ix_services_mef_service_id`, `ix_student_specialty_choices_student_id`,
+  `ix_student_parent_links_student_id`, `ix_student_class_part_links_class_part_id`,
+  `ix_service_repartitions_service_id`, `ix_specialty_group_configs_subject_id`), seulement si la règle est
+  en base ; `timetable_base` 1.12.0 : `post_delete_orphan_resource_constraints` renommé **`pre_`** (`git
+  mv`) pour retirer les doublons de lignes de contraintes avant que la règle ne soit créée.
+- **Essai sur une copie de `timetable.db`** (dossier temporaire de la session, configuration d'instance
+  pointant dessus, `python -m backend.app.core.modules sync --db demo`) : aucune des 11 tables n'avait de
+  doublon ; mise à niveau faite (base_school 1.12.0 → 1.13.0, timetable_base 1.11.0 → 1.12.0,
+  timetable_preparation 1.0.0 → 1.1.0), les 11 index uniques créés, les 8 index de clé étrangère retirés ;
+  rejeu : « déjà à jour » (les 14 contraintes existantes reconnues par leur nom). Seconde copie avec un
+  enseignant et un lien MEF/classe en double : « ✗ dup : échec, base restaurée (… - teachers (last_name,
+  first_name, birth_date), contrainte uq_teachers_identity : 2 lignes identiques, id 1, 90 - mef_divisions
+  (mef_id, division_id), contrainte uq_mef_divisions_mef_division : 2 lignes identiques, id 1, 42) »,
+  versions inchangées. **La vraie `timetable.db` a été mise à niveau** par le serveur de développement
+  lancé (`uvicorn --reload`) dès le changement des manifestes (base_school 1.13.0, timetable_base 1.12.0,
+  timetable_preparation 1.1.0 constatés) — sans doublon, donc sans incident.
+- **Vérifié** : import générique (message de la règle par ligne, au lieu de « Refusé par la base de
+  données : UNIQUE constraint failed… ») ; écritures simultanées (une session vérifie, l'autre écrit et
+  valide, la première écrit : refus par la base, SQLite fichier et PostgreSQL) ; route générique POST et
+  PATCH (400 `UNIQUE_VIOLATION`, message français, anglais avec `Accept-Language: en`). **Assistant IA** :
+  ses outils sont en lecture seule (`list_resources`, `describe_resource`, `search_records`, `get_record`,
+  `aggregate`), il ne peut pas provoquer de doublon ; une erreur d'outil lui est transmise par
+  `error.message` (le message de l'enveloppe, `harness.ts`), donc le message traduit s'il écrivait un jour.
+- **Changements de comportement** (spec.md « RefCity », « Teacher », nouvel FR-023 bis) : une ville sans
+  code postal et un enseignant sans prénom ne sont plus contrôlés (deux NULL distincts ; l'ancien contrôle
+  comparait `IS NULL`) ; avec `base_school_french`, le code INSEE n'entre plus dans la règle des villes
+  (deux homonymes au même code postal sont des doublons même de codes INSEE différents ; deux villes sans
+  code postal de même nom et même INSEE ne le sont plus) ; le message des villes ne cite plus le nom ni le
+  code postal (« Une ville du même nom avec le même code postal existe déjà. ») ; `MefDivision` passe à
+  `__copyable__ = False` (sa copie violait toujours la règle ; `test_copy.py` l'a relevé) ; la violation
+  arrive au premier vidage de session, **avant** les `@constrains` (un test de `test_service.py` qui
+  créait un doublon pour tester une autre règle a été ajusté).
+- **Tests.** Nouveaux : `backend/tests/test_unique_constraints.py` (56 : déclaration et refus, contrôles
+  écrits à la main disparus, noms gardés, **chaque règle** reconnue sous SQLite — deux ordres de colonnes —
+  et sous PostgreSQL, avec sa traduction anglaise ; repli PostgreSQL par table et clé ; autres violations
+  non prises ; messages par libellés et par défaut, traduits ; ORM création et modification ; NULL ; plus
+  de requête de vérification ; import ; écritures simultanées SQLite et PostgreSQL ; nom de la règle sous
+  PostgreSQL ; API POST/PATCH, français et anglais ; mise à niveau SQLite et PostgreSQL avec refus des
+  doublons, rejeu, reconnaissance par nom ou par colonnes), `base_school/tests/test_unique_rules_migration.py`
+  (3, SQLite et PostgreSQL), `timetable_preparation/tests/test_unique_rules_migration.py` (2),
+  `timetable_base/tests/test_resource_constraint_unique.py` (2). Adaptés : `test_error_handlers.py`
+  (clé étrangère → `INTEGRITY_ERROR` ; règle déclarée et colonne `unique` → `UNIQUE_VIOLATION`, sans SQL
+  ni valeur), `test_period_calendar.py` (`UniqueViolationError` et son message ; état « avant 1.12.0 » par
+  `drop_sqlite_unique_constraint`, nouvel outil de `db_test_utils.py`, avec `postgres_server_available`),
+  `test_wizard_eleves_import.py` (règle des villes), `test_service.py`, `test_generic_projection.py`
+  (règle retirée avant d'insérer des doublons ; ce fichier ne passe pas sous PostgreSQL, antérieur : clés
+  étrangères des données de départ). Résultats, **après la dernière modification**, par lots : unicité,
+  migrations, gestionnaire et codes d'erreur, copie, import/export (5 fichiers), projection : **202
+  réussis, 1 ignoré** (PostgreSQL non configuré pour un test d'import) ; `base_school`,
+  `base_school_french`, `timetable_preparation` : **401 réussis** ; `timetable_base`, `timetable_french`,
+  `llm_base` : **418 réussis** ; i18n, textes non traduits, architecture, budgets de requêtes, `test_api`,
+  lectures ORM, utilisateurs, filtres, modèles d'export, authentification : **249 réussis** ; montée et
+  mécanisme des modules, activation, connexion SQLite, identifiants externes : **136 réussis**. Avant la
+  dernière retouche (forme des `except` de `create`/`update`, sans effet sur le comportement) : `test_solver.py`
+  **216 réussis**, collecte et moteurs demi-pension et sites, règles des deux moteurs : **143 réussis**,
+  `test_api`, contrat, `test_generic`, droits : **168 réussis**, quatorze autres fichiers du socle
+  (confirmations, validation, élève sans classe, champs d'audit, restauration…) : **171 réussis**.
+  **Budgets de requêtes** : inchangés (aucune route mesurée n'écrit dans une table concernée) ; le test
+  `test_no_query_is_spent_on_a_check_before_writing` vérifie qu'une création ne lit plus la table.
+  Catalogues : 18 textes nouveaux traduits en anglais (socle 7, `base_school` 3, `timetable_base` 5,
+  `timetable_preparation` 3) ; `stats` : tous à 100 %. Cliquet : ruff 1 108, mypy 203, ESLint 1 047,
+  knip 0 (= références). Front non modifié (aucun code ni message lu par l'interface : elle affiche
+  `message`) : ni vitest ni typecheck relancés.
+- **Documentation** : `architecture.md` § 5.K (nouveau), § 10.E (code de période), § 15.AM (lien MEF/classe
+  non duplicable), § 18.J (table des codes : `UNIQUE_VIOLATION`, `INTEGRITY_ERROR` précisé), § 28.C
+  (ajouts automatiques), renvoi `pre_delete_orphan_resource_constraints` ; `spec.md` FR-023 bis (nouveau),
+  FR-023 (lien MEF/classe), « RefCity », « Teacher ».
+- **Écarts et restes** :
+  - **index unique et non `UniqueConstraint`** pour une base existante : la déclaration produit bien une
+    `UniqueConstraint` nommée (base neuve), mais la mise à niveau crée un index unique du même nom
+    (SQLite ne sait pas ajouter une contrainte sans recréer la table, ce qui perdrait les colonnes des
+    modules non chargés) ; même nom, même protection, même reconnaissance ;
+  - **doublons existants : refus**, pas de nettoyage d'office (sauf lignes de contraintes horaires, déjà
+    décidé à l'entrée 16). Une base refusée reste indisponible (503) jusqu'à la correction des doublons
+    en SQL, puis `sync` : aucun outil dans l'application pour les corriger ;
+  - un **index de clé étrangère redondant** subsiste dans les bases anciennes pour `periods.period_type_id`
+    (règle de l'entrée 14, hors de ce lot) ;
+  - les messages ne citent plus de valeur (la violation reconnue par la base ne les donne pas de façon
+    fiable) ;
+  - la passe PostgreSQL complète de la suite n'a pas été lancée ; les tests PostgreSQL du mécanisme
+    créent leur propre base jetable ;
+  - suite complète du back non lancée (consigne) ; navigateur non utilisé.

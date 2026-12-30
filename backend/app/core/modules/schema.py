@@ -14,6 +14,15 @@ les index devenus redondants avec la clé primaire (`ix_<table>_id`, posés par 
 `primary_key=True, index=True`). Ces deux changements sont détectés comme un ajout du socle
 (`missing_schema`) : une base existante les reçoit à sa prochaine mise à niveau.
 
+Il crée aussi les **contraintes d'unicité nommées** déclarées qui manquent (règles `_unique` des
+modèles, core/models/unique.py ; audit d'architecture GEN-6 point 2), sous la forme d'un index
+unique du même nom : SQLite n'ajoute pas de contrainte à une table existante sans la recréer. Une
+contrainte est présente si la base a une contrainte ou un index unique de ce nom, ou sur les mêmes
+colonnes. **Avant** d'en créer une seule, toutes les tables concernées sont examinées : si l'une a
+déjà des doublons, la mise à niveau est refusée (`DuplicateRowsError`), avec la liste des lignes en
+double (table, colonnes, identifiants) — la base est alors restaurée, et l'administrateur corrige
+les doublons avant de relancer. Aucune ligne n'est supprimée d'office.
+
 Deux limites de SQLite, gérées ici :
 
 - une colonne ne peut pas être ajoutée avec une contrainte `UNIQUE` : l'unicité passe par un index
@@ -29,7 +38,7 @@ from __future__ import annotations
 
 from typing import Any, Optional, Sequence
 
-from sqlalchemy import Index, inspect, text
+from sqlalchemy import Index, UniqueConstraint, inspect, text
 from sqlalchemy.engine import Connection
 from sqlalchemy.schema import CreateColumn, CreateIndex
 
@@ -79,6 +88,105 @@ def _redundant_primary_key_indexes(connection: Connection, table, indexes: Seque
     ]
 
 
+class DuplicateRowsError(RuntimeError):
+    """Une contrainte d'unicité à créer ne peut pas l'être : la table a déjà des lignes en double. Le
+    message liste les doublons (table, colonnes, identifiants des lignes — jamais leurs valeurs, qui
+    peuvent être personnelles et finissent dans le message d'indisponibilité de la base)."""
+
+
+def _present_unique_keys(inspector, table_name: str) -> tuple[set[str], set[tuple[str, ...]]]:
+    """Noms et colonnes des contraintes et index uniques que la base a déjà sur une table."""
+    names: set[str] = set()
+    column_sets: set[tuple[str, ...]] = set()
+    for constraint in inspector.get_unique_constraints(table_name):
+        if constraint.get("name"):
+            names.add(constraint["name"])
+        column_sets.add(tuple(constraint.get("column_names") or ()))
+    for index in inspector.get_indexes(table_name):
+        if index.get("name"):
+            names.add(index["name"])
+        if index.get("unique"):
+            column_sets.add(tuple(index.get("column_names") or ()))
+    return names, column_sets
+
+
+def _missing_unique_constraints(connection: Connection, table, inspector=None) -> list[UniqueConstraint]:
+    """Contraintes d'unicité NOMMÉES que décrit le modèle et que la base n'a pas encore, ni sous ce
+    nom, ni sur les mêmes colonnes (contrainte de table d'une base neuve, ou index unique créé ici)."""
+    declared = [
+        constraint for constraint in table.constraints
+        if isinstance(constraint, UniqueConstraint) and isinstance(constraint.name, str) and constraint.name
+    ]
+    if not declared:
+        return []
+    names, column_sets = _present_unique_keys(inspector or inspect(connection), table.name)
+    return [
+        constraint for constraint in declared
+        if constraint.name not in names and tuple(column.name for column in constraint.columns) not in column_sets
+    ]
+
+
+def find_duplicate_rows(connection: Connection, table_name: str, columns: Sequence[str], limit: int = 10) -> list[tuple[int, list]]:
+    """
+    Groupes de lignes qui violeraient une contrainte d'unicité sur `columns` : `(nombre, identifiants)`
+    pour au plus `limit` groupes. Les lignes dont une colonne est vide (NULL) ne comptent pas : SQLite
+    et PostgreSQL tiennent deux NULL pour distincts.
+    """
+    quoted = ", ".join(f'"{name}"' for name in columns)
+    filled = " AND ".join(f'"{name}" IS NOT NULL' for name in columns)
+    groups = connection.execute(text(
+        f'SELECT {quoted}, COUNT(*) FROM "{table_name}" WHERE {filled} '
+        f"GROUP BY {quoted} HAVING COUNT(*) > 1 ORDER BY COUNT(*) DESC LIMIT {int(limit)}"
+    )).fetchall()
+    found = []
+    for row in groups:
+        values = {f"v{position}": value for position, value in enumerate(row[:-1])}
+        condition = " AND ".join(f'"{name}" = :v{position}' for position, name in enumerate(columns))
+        ids = [value for (value,) in connection.execute(
+            text(f'SELECT id FROM "{table_name}" WHERE {condition} ORDER BY id'), values
+        )]
+        found.append((row[-1], ids))
+    return found
+
+
+def check_no_duplicates(connection: Connection, constraints: Sequence[UniqueConstraint]) -> None:
+    """Refuse (`DuplicateRowsError`) si l'une des contraintes à créer a déjà des doublons, en les
+    listant tous, table par table, avant toute écriture."""
+    problems: list[str] = []
+    for constraint in constraints:
+        columns = [column.name for column in constraint.columns]
+        for count, ids in find_duplicate_rows(connection, constraint.table.name, columns):
+            problems.append(
+                f"- {constraint.table.name} ({', '.join(columns)}), contrainte {constraint.name} : "
+                f"{count} lignes identiques, id {', '.join(str(value) for value in ids)}"
+            )
+    if problems:
+        raise DuplicateRowsError(
+            "Contrainte d'unicité impossible à créer : des lignes en double existent déjà. "
+            "Corriger ou supprimer les doublons, puis relancer la mise à niveau "
+            "(python -m backend.app.core.modules sync).\n" + "\n".join(problems)
+        )
+
+
+def drop_index_covered_by_unique(connection: Connection, table_name: str, index_name: str, unique_name: str) -> bool:
+    """
+    Supprime un index ordinaire devenu redondant parce qu'une contrainte d'unicité commence par la
+    même colonne (l'index de la contrainte sert aux mêmes lectures) ; retourne True s'il l'a fait.
+    Rien n'est fait si l'index est absent ou unique, ni si la contrainte n'existe pas (encore) dans la
+    base. Pour les scripts de migration : une base neuve ne crée jamais ces index
+    (`models/base.py::_index_foreign_key`).
+    """
+    inspector = inspect(connection)
+    if table_name not in inspector.get_table_names():
+        return False
+    names, _column_sets = _present_unique_keys(inspector, table_name)
+    index = next((item for item in inspector.get_indexes(table_name) if item.get("name") == index_name), None)
+    if unique_name not in names or index is None or index.get("unique"):
+        return False
+    connection.execute(text(f'DROP INDEX "{index_name}"'))
+    return True
+
+
 def missing_schema(connection: Connection, metadata) -> list[str]:
     """
     Ce qu'`add_missing_schema` ferait (tables, colonnes, index), sans rien écrire. Sert à détecter
@@ -98,6 +206,7 @@ def missing_schema(connection: Connection, metadata) -> list[str]:
         indexes = inspector.get_indexes(table.name)
         missing += [f"index {index.name}" for index in _missing_indexes(connection, table, {i["name"] for i in indexes})]
         missing += [f"index redondant {name}" for name in _redundant_primary_key_indexes(connection, table, indexes)]
+        missing += [f"contrainte d'unicité {constraint.name}" for constraint in _missing_unique_constraints(connection, table, inspector)]
     return missing
 
 
@@ -111,6 +220,16 @@ def add_missing_schema(connection: Connection, metadata) -> list[str]:
     if missing_tables:
         metadata.create_all(connection, tables=missing_tables, checkfirst=True)
         done += [f"table {table.name}" for table in missing_tables]
+
+    # Contraintes d'unicité manquantes : toutes examinées AVANT la moindre écriture, pour lister
+    # d'un coup tous les doublons qui empêchent de les créer.
+    missing_uniques = [
+        constraint for table in metadata.sorted_tables if table.name in existing_tables
+        for constraint in _missing_unique_constraints(connection, table, inspector)
+    ]
+    columns_present = {table: {column["name"] for column in inspector.get_columns(table)} for table in existing_tables}
+    ready = [c for c in missing_uniques if all(column.name in columns_present[c.table.name] for column in c.columns)]
+    check_no_duplicates(connection, ready)
 
     for table in metadata.sorted_tables:
         if table.name not in existing_tables:
@@ -138,6 +257,12 @@ def add_missing_schema(connection: Connection, metadata) -> list[str]:
         for name in _redundant_primary_key_indexes(connection, table, indexes):
             connection.execute(text(f'DROP INDEX "{name}"'))
             done.append(f"index redondant retiré {name}")
+    # Contrainte sur une colonne ajoutée ci-dessus : examinée maintenant (valeur par défaut commune).
+    check_no_duplicates(connection, [constraint for constraint in missing_uniques if not any(constraint is c for c in ready)])
+    for constraint in missing_uniques:
+        columns = ", ".join(f'"{column.name}"' for column in constraint.columns)
+        connection.execute(text(f'CREATE UNIQUE INDEX "{constraint.name}" ON "{constraint.table.name}" ({columns})'))
+        done.append(f"contrainte d'unicité {constraint.name}")
     return done
 
 
@@ -323,7 +448,7 @@ def drop_column(connection: Connection, table_name: str, column_name: str) -> bo
     return True
 
 
-__all__ = ["add_missing_schema", "drop_column", "rebuild_sqlite_table", "relax_not_null", "set_foreign_key_ondelete", "set_server_default", "Index"]
+__all__ = ["add_missing_schema", "check_no_duplicates", "DuplicateRowsError", "drop_column", "drop_index_covered_by_unique", "find_duplicate_rows", "rebuild_sqlite_table", "relax_not_null", "set_foreign_key_ondelete", "set_server_default", "Index"]
 
 
 def widen_to_text(connection: Connection, table_name: str, column_name: str) -> bool:

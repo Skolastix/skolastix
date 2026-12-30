@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from typing import Optional
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError, InvalidHash
-from sqlalchemy import ForeignKey, String, JSON, DateTime, Boolean, UniqueConstraint, true as sa_true, false as sa_false
+from sqlalchemy import ForeignKey, String, JSON, DateTime, Boolean, true as sa_true, false as sa_false
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
 from backend.app.core.models.base import Base, constrains
 from backend.app.core.i18n import _, N_
@@ -171,9 +171,10 @@ class UserIdentityProvider(Base):
     __tablename__ = "user_identity_providers"
     # Jamais dupliqué seul (architecture.md § 15.AM) : une identité de connexion est propre à un compte.
     __copyable__ = False
-    __table_args__ = (
-        UniqueConstraint("provider_key", "external_subject", name="uq_user_identity_provider_subject"),
-    )
+    _unique = [
+        ("uq_user_identity_provider_subject", ("provider_key", "external_subject"),
+         N_("Cette identité de connexion est déjà rattachée à un compte.")),
+    ]
     # Voir User.__exclusive_mode_exempt__ ci-dessus — couvre notamment last_login_at, mis à jour à
     # CHAQUE requête authentifiée (voir database.py::current_db_user), y compris pendant une
     # résolution automatique en cours sur cette même base.

@@ -8,16 +8,16 @@ from datetime import date
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, inspect, text
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
 
 from backend.app.core.database import current_db_user, get_db
 from backend.app.core.models.base import Base
+from backend.app.core.models.unique import UniqueViolationError
 from backend.app.main import app
 from backend.app.modules.base_school.models.period import Period, period_calendar_batch
 from backend.app.modules.base_school.models.period_type import PeriodType
 from backend.app.modules.base_school.models.school import School
-from backend.tests.db_test_utils import make_admin_user_override, make_test_engine
+from backend.tests.db_test_utils import drop_sqlite_unique_constraint, make_admin_user_override, make_test_engine
 
 test_engine = make_test_engine()
 TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
@@ -73,7 +73,7 @@ class TestCodeUniquePerCalendar:
         school = _school(db_session, start=None, end=None)
         semestre = PeriodType.create(db_session, {"name": "Semestre"})
         _period(db_session, semestre, school, "P1", date(2026, 9, 1), date(2027, 1, 31))
-        with pytest.raises(IntegrityError):
+        with pytest.raises(UniqueViolationError, match="Une période de ce calendrier porte déjà ce code."):
             _period(db_session, semestre, school, "P1", date(2027, 2, 1), date(2027, 6, 30))
 
 
@@ -335,8 +335,10 @@ class TestMigration:
 
         engine = create_engine(f"sqlite:///{tmp_path / 'old.db'}")
         Base.metadata.create_all(bind=engine)
-        with engine.begin() as connection:  # état d'avant 1.12.0
-            connection.execute(text('DROP INDEX "uq_periods_type_school_code"'))
+        # État d'avant 1.12.0 : ni la règle par calendrier (contrainte de table d'une base neuve depuis
+        # l'unicité déclarative, GEN-6 point 2), ni l'index ordinaire, mais l'index unique sur le code.
+        drop_sqlite_unique_constraint(engine, "periods", "uq_periods_type_school_code")
+        with engine.begin() as connection:
             connection.execute(text('DROP INDEX "ix_periods_code"'))
             connection.execute(text('CREATE UNIQUE INDEX "ix_periods_code" ON "periods" ("code")'))
         with sqlite_foreign_keys_suspended(engine) as connection:

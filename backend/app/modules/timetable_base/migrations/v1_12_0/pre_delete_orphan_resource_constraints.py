@@ -9,6 +9,11 @@ celle que lisait l'ancienne propriété `constraint_record`).
 
 Une ligne orpheline dont l'identifiant a DÉJÀ été réattribué n'est pas reconnaissable : elle est
 devenue celle de la nouvelle ressource, qui garde ces valeurs.
+
+Script `pre_` (et non plus `post_`) depuis l'unicité déclarative (GEN-6 point 2) : la règle
+`uq_resource_constraints_resource` (une ligne par ressource) est créée par l'ajout automatique du
+schéma, entre les scripts `pre_` et `post_`, qui refuse de la créer sur une table qui a des doublons.
+Ils doivent donc être retirés avant. Le script ne lit que des colonnes présentes depuis toujours.
 """
 from sqlalchemy import text
 

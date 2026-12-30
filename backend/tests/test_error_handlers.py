@@ -148,18 +148,47 @@ def test_pydantic_validation_error_lists_the_fields():
 def test_integrity_error_is_400_and_does_not_leak_sql():
     """
     `str(IntegrityError)` contient la requête et ses paramètres. Journalisé, jamais renvoyé : un
-    message d'erreur ne doit pas exposer le schéma de la base.
+    message d'erreur ne doit pas exposer le schéma de la base. Une violation qui n'est pas d'unicité
+    (clé étrangère) garde le code `INTEGRITY_ERROR` et son message générique.
     """
     exception = IntegrityError(
-        "INSERT INTO schools (uai, name) VALUES (?, ?)",
-        {"uai": "1234567A"},
-        Exception("UNIQUE constraint failed: schools.uai"),
+        "INSERT INTO res_groups (name, parent_id) VALUES (?, ?)",
+        {"name": "Secret", "parent_id": 999},
+        Exception("FOREIGN KEY constraint failed"),
     )
     response = TestClient(_app_raising(exception)).get("/boum")
     assert response.status_code == 400
-    assert response.json()["code"] == "INTEGRITY_ERROR"
+    assert response.json() == _envelope("INTEGRITY_ERROR", "Cette opération viole une contrainte d'unicité ou de référence en base.")
     assert "INSERT INTO" not in response.text
-    assert "1234567A" not in response.text
+    assert "Secret" not in response.text
+
+
+def test_unique_violation_is_400_with_the_declared_message_and_no_sql():
+    """Règle d'unicité déclarée (`_unique`, core/models/unique.py) : reconnue par la table et les
+    colonnes que donne SQLite, son message traduit, code `UNIQUE_VIOLATION` (audit GEN-6 point 2)."""
+    exception = IntegrityError(
+        "INSERT INTO custom_filters (user_id, resource, name) VALUES (?, ?, ?)",
+        {"user_id": 1, "resource": "teachers", "name": "Mes profs"},
+        Exception("UNIQUE constraint failed: custom_filters.user_id, custom_filters.resource, custom_filters.name"),
+    )
+    response = TestClient(_app_raising(exception)).get("/boum")
+    assert response.status_code == 400
+    assert response.json() == _envelope(
+        "UNIQUE_VIOLATION", "Vous avez déjà un filtre de ce nom pour cette liste.",
+        {"constraint": "uq_custom_filter_user_resource_name", "columns": ["user_id", "resource", "name"]},
+    )
+    assert "Mes profs" not in response.text and "INSERT INTO" not in response.text
+
+
+def test_undeclared_unique_column_gets_a_message_from_its_label():
+    """Colonne `unique=True` sans règle déclarée : message tiré du libellé du champ."""
+    exception = IntegrityError("INSERT INTO res_groups (name) VALUES (?)", {"name": "Admin"},
+                               Exception("UNIQUE constraint failed: res_groups.name"))
+    response = TestClient(_app_raising(exception)).get("/boum")
+    assert response.status_code == 400
+    assert response.json()["code"] == "UNIQUE_VIOLATION"
+    assert response.json()["message"] == "La valeur du champ « Nom du groupe » est déjà utilisée par un autre enregistrement."
+    assert "Admin" not in response.text
 
 
 def test_unexpected_exception_is_500_not_400():
