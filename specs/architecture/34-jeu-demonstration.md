@@ -29,6 +29,28 @@ placées dont 36 groupes (barrettes de langues, groupes de section).
 - Résultat : emploi du temps faisable (0 au niveau dur hors les deux cours d'élèves détachés,
   laissés à placer).
 
+### A bis. Les barrettes en cours composés (collège et lycée)
+
+Les groupes d'une même barrette — même niveau, même famille : `6LV1.*`, `5LV2.*`, `1S2.*`, `TOP.*` —
+ont lieu en même temps. Après la création des cours, `emp_sts_courses.py::_group_barrettes` fait de
+chaque séance simultanée un **cours composé** dont ces cours sont les enfants (cinématique
+« bottom-up » de la spec, `Course.group_into_complex_course`), avec un nom saisi (« Barrette LV1 6e »,
+« Barrette LV2 2nde », « Barrette spécialités S2 1re », « Barrette options Tle ») :
+- **collège** : les cours placés d'un même créneau, d'une même semaine et d'une même durée. Ils sont
+  retirés de la grille le temps du regroupement, puis le cours composé est placé sur leur créneau et
+  ses enfants l'y suivent : l'emploi du temps placé est inchangé, cours par cours. 22 cours composés
+  (LV1 de la 6e à la 3e, LV2 de la 5e à la 3e) ;
+- **lycée** : la k-ième séance de chaque groupe, dans l'ordre du fichier ; une séance sans pendant
+  reste un cours simple. 20 cours composés non placés (LV2 par niveau, spécialités S1 à S3 et T1-T2,
+  options), que le placement automatique place d'un bloc ;
+- un cours n'entre dans une séance que si son enseignant n'y est pas déjà : deux enfants d'un même
+  cours composé ont lieu en même temps. Au lycée, quelques groupes restent ainsi en cours simples (un
+  enseignant d'espagnol pour plusieurs groupes de la même barrette, par exemple).
+
+Tous sont entièrement ventilés : aucune anomalie bloquante au tableau de bord. `init_demo.py` ne
+compte que les cours réels (`is_composed = FALSE`) pour les matières enseignées, les budgets TRMD
+et les besoins de salle. Tests : `backend/tests/test_demo_barrettes.py`.
+
 ### B. Le lycée : mêmes fichiers, construits
 
 `data/lycee_0750002B/` (voir son `README.md`) contient les mêmes quatre fichiers pour le Lycée

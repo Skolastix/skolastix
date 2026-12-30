@@ -167,10 +167,13 @@ def seed_demo_data():
         from backend.app.modules.timetable_preparation.models.specialty_group_config import SpecialtyGroupConfig
         print(f"  {SpecialtyGroupConfig.add_requested_specialties(db)['created_count']} lignes de seuils de spécialité")
         # Matières enseignées et matière préférée (pré-saisie de l'assistant de décomposition de
-        # cours) : celles des cours de chaque enseignant, la plus lourde en préférée.
+        # cours) : celles des cours de chaque enseignant, la plus lourde en préférée. Ici comme
+        # pour les budgets et les besoins de salle ci-dessous, seuls les cours réels comptent : un
+        # cours composé (barrette, emp_sts_courses.py) reprend les ressources de ses enfants.
         rows = db.execute(text(
             "SELECT ct.teacher_id, c.subject_id, SUM(c.duration_minutes) FROM course_teachers ct "
-            "JOIN courses c ON c.id = ct.course_id GROUP BY ct.teacher_id, c.subject_id ORDER BY ct.teacher_id, 3 DESC"
+            "JOIN courses c ON c.id = ct.course_id WHERE c.is_composed = FALSE "
+            "GROUP BY ct.teacher_id, c.subject_id ORDER BY ct.teacher_id, 3 DESC"
         )).all()
         preferred = {}
         for teacher_id, subject_id, _minutes in rows:
@@ -181,7 +184,7 @@ def seed_demo_data():
         # Budgets TRMD : par établissement et discipline, les heures des cours, arrondies.
         budgets = db.execute(text(
             "SELECT c.school_id, sub.discipline_id, SUM(c.duration_minutes * CASE WHEN c.week_type = 'W' THEN 1.0 ELSE 0.5 END) / 60.0 "
-            "FROM courses c JOIN subjects sub ON sub.id = c.subject_id WHERE sub.discipline_id IS NOT NULL GROUP BY 1, 2"
+            "FROM courses c JOIN subjects sub ON sub.id = c.subject_id WHERE sub.discipline_id IS NOT NULL AND c.is_composed = FALSE GROUP BY 1, 2"
         )).all()
         for school_id, discipline_id, hours in budgets:
             db.execute(text(
@@ -299,7 +302,7 @@ def seed_demo_data():
             db.execute(text(
                 "INSERT INTO course_classroom_requirements (course_id, classroom_id, quantity) "
                 "SELECT c.id, :g, 1 FROM courses c JOIN subjects s ON s.id = c.subject_id "
-                f"WHERE c.school_id = :school AND s.code_nomenclature {'NOT IN' if exclude else 'IN'} ({codes})"
+                f"WHERE c.school_id = :school AND c.is_composed = FALSE AND s.code_nomenclature {'NOT IN' if exclude else 'IN'} ({codes})"
             ), {"g": group_id, "school": school_id})
 
         # Collège. Ses groupes suivent l'emploi du temps placé du fichier emp_sts : jusqu'à 19 cours

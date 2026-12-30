@@ -21,7 +21,10 @@ Traduction retenue (architecture.md § 34) :
 - **les élèves** rejoignent la partie de leur langue (options SIECLE, `StudentSpecialtyChoice`) ou,
   pour un groupe de section, celle de leur MEF de section ;
 - **les enseignants** sont aussi rattachés aux services de la pré-rentrée (`Service.teachers`) de
-  la classe et de la matière concernées.
+  la classe et de la matière concernées ;
+- **les barrettes** (les groupes d'une même famille et d'un même niveau : `6LV1.*`, `1S2.*`…) ont lieu
+  en même temps : leurs cours deviennent les enfants d'un **cours composé** nommé (« Barrette LV1
+  6e », « Barrette spécialités S2 1re »), voir `_group_barrettes`.
 """
 from __future__ import annotations
 
@@ -34,6 +37,9 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 WEEK_TYPE_BY_ALTERNATION = {"H": "W", "A": "A", "B": "B"}
+
+# Niveau d'un code de groupe (premier caractère) tel qu'on le dit : `6LV1.ALL1` → « 6e ».
+LEVEL_LABELS = {"6": "6e", "5": "5e", "4": "4e", "3": "3e", "2": "2nde", "1": "1re", "T": "Tle"}
 
 
 def _minutes(hhmm: str) -> int:
@@ -68,6 +74,82 @@ def _family_and_part(group_code: str, division_codes: set) -> tuple[str, str]:
     return head[1:] or head, tail
 
 
+def _barrette_name(level: str, family: str) -> str:
+    """Nom du cours composé d'une barrette : `("6", "LV1")` → « Barrette LV1 6e », `("2", "LVB")` →
+    « Barrette LV2 2nde », `("1", "S2")` → « Barrette spécialités S2 1re », `("T", "OP")` →
+    « Barrette options Tle »."""
+    if family in ("LV2", "LVB"):
+        label = "LV2"
+    elif family == "OP":
+        label = "options"
+    elif len(family) == 2 and family[0] in "ST" and family[1].isdigit():
+        label = f"spécialités {family}"
+    else:
+        label = family
+    return f"Barrette {label} {LEVEL_LABELS.get(level, level)}"
+
+
+def _barrette_occurrences(courses_by_group: dict) -> list[list]:
+    """
+    Séances simultanées d'une barrette, chacune une liste de cours (au plus un par groupe) :
+    - cours placés (collège) : ceux d'un même créneau, d'une même semaine et d'une même durée ;
+    - cours non placés (lycée) : la k-ième séance de chaque groupe, dans l'ordre du fichier — un
+      groupe qui a une séance de plus que les autres la garde en cours simple.
+    Un cours n'y figure que si son enseignant n'y est pas déjà : deux enfants d'un même cours
+    composé ont lieu en même temps.
+    """
+    placed = defaultdict(list)
+    unplaced = []
+    for courses in courses_by_group.values():
+        by_slot = {}
+        for course in courses:
+            if course.timeslot_id is not None:
+                by_slot.setdefault((course.timeslot_id, course.week_type, course.duration_minutes), course)
+        for key, course in by_slot.items():
+            placed[key].append(course)
+        unplaced.append([c for c in courses if c.timeslot_id is None])
+    occurrences = list(placed.values())
+    for index in range(max((len(c) for c in unplaced), default=0)):
+        occurrences.append([courses[index] for courses in unplaced if len(courses) > index])
+    result = []
+    for occurrence in occurrences:
+        kept, teacher_ids = [], set()
+        for course in occurrence:
+            ids = {t.id for t in course.teachers}
+            if ids & teacher_ids:
+                continue
+            kept.append(course)
+            teacher_ids |= ids
+        if len(kept) >= 2:
+            result.append(kept)
+    return result
+
+
+def _group_barrettes(db: Session, barrettes: dict, counters: dict) -> None:
+    """
+    Cours composés des barrettes : chaque séance simultanée (_barrette_occurrences) devient un cours
+    composé nommé (nom saisi, voir Course._resolve_name_vals) dont les cours de la séance sont les
+    enfants. Un cours placé est d'abord retiré de la grille (le regroupement n'accepte que des cours
+    non placés, spec « cinématique bottom-up »), puis le cours composé est placé sur son créneau : ses
+    enfants l'y suivent (décalage nul).
+    """
+    from backend.app.modules.timetable_base.models.course import Course
+
+    for (level, family), courses_by_group in barrettes.items():
+        if len(courses_by_group) < 2:
+            continue
+        for children in _barrette_occurrences(courses_by_group):
+            timeslot_id = children[0].timeslot_id
+            if timeslot_id is not None:
+                for child in children:
+                    child.update(db, {"timeslot_id": None})
+            parent = Course.group_into_complex_course(db, [c.id for c in children])
+            parent.update(db, {"name": _barrette_name(level, family)})
+            if timeslot_id is not None:
+                parent.update(db, {"timeslot_id": timeslot_id})
+            counters["composed_courses"] += 1
+
+
 def import_emp_sts(db: Session, path: Path, school_id: int, school_year_start: date) -> dict:
     """Crée groupes, parties de classe, rattachements d'élèves et cours placés du fichier `path`
     pour l'établissement `school_id`. Rend des compteurs."""
@@ -100,8 +182,9 @@ def import_emp_sts(db: Session, path: Path, school_id: int, school_year_start: d
                 service.update(db, {"teacher_ids": [t.id for t in service.teachers] + [teacher.id]})
                 counters["service_teachers"] += 1
 
-    def create_courses(service: ET.Element, *, division: Optional[Division] = None, group=None, division_list=()):
+    def create_courses(service: ET.Element, *, division: Optional[Division] = None, group=None, division_list=()) -> list:
         subject = subjects[service.get("CODE_MATIERE")]
+        created = []
         for epp, alternation, day, start, duration in _sessions(service):
             teacher = teachers[epp]
             vals = {
@@ -113,10 +196,11 @@ def import_emp_sts(db: Session, path: Path, school_id: int, school_year_start: d
                 "timeslot_id": timeslots[(day, start)] if day else None,
             }
             vals.update({"division_ids": [division.id]} if division else {"group_ids": [group.id]})
-            Course.create(db, vals)
+            created.append(Course.create(db, vals))
             counters["courses"] += 1
             for target in ([division] if division else division_list):
                 attach_teacher(target, subject, teacher)
+        return created
 
     structure = root.find("DONNEES/STRUCTURE")
     for division_el in structure.iter("DIVISION"):
@@ -124,6 +208,8 @@ def import_emp_sts(db: Session, path: Path, school_id: int, school_year_start: d
         for service in division_el.iter("SERVICE"):
             create_courses(service, division=division)
 
+    # Cours de chaque groupe de barrette, par (niveau, famille) : voir _group_barrettes.
+    barrettes: dict = defaultdict(dict)
     for group_el in structure.iter("GROUPE"):
         code = group_el.get("CODE")
         division_list = [divisions[d.get("CODE")] for d in group_el.iter("DIVISION_APPARTENANCE")]
@@ -161,7 +247,12 @@ def import_emp_sts(db: Session, path: Path, school_id: int, school_year_start: d
                 StudentClassPartLink.create(db, {"class_part_id": part.id, "student_id": student.id, "begin_date": school_year_start})
                 counters["student_links"] += 1
         group.update(db, {"class_part_ids": part_ids})
+        group_courses = []
         for service in group_el.iter("SERVICE"):
-            create_courses(service, group=group, division_list=division_list)
+            group_courses += create_courses(service, group=group, division_list=division_list)
+        head = code.partition(".")[0]
+        if head not in divisions:  # groupe de barrette, pas groupe d'une seule classe
+            barrettes[(head[:1], family)][group.id] = group_courses
 
+    _group_barrettes(db, barrettes, counters)
     return dict(counters)
