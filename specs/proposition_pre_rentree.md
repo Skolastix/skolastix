@@ -1,7 +1,7 @@
 # Pré-rentrée : comprendre l'enchaînement et simplifier le menu — proposition
 
-*Statut : **proposition en cours de travail, ouverte le 29 décembre 2026** (décisions prises : n° 1 à 7
-(la 5 revue, la 6 reportée, la 7 : pas d'état « désactivé »), 9 à 15 ; seule la correction C13 est implémentée). Elle porte sur la rubrique **Pré-rentrée** du menu (module `timetable_preparation`,
+*Statut : **proposition en cours de travail, ouverte le 29 décembre 2026** (décisions prises : n° 1 à 15
+(la 5 revue, la 6 reportée, la 7 : pas d'état « désactivé ») ; seule la correction C13 est implémentée). Elle porte sur la rubrique **Pré-rentrée** du menu (module `timetable_preparation`,
 `backend/app/modules/timetable_preparation/ui.json`), ses écrans et ses quatre assistants
 (`wizards/`), et sur les règles de propagation MEF → services (`base_school/models/mef.py`,
 `service.py`). Fonctionnel actuel : `spec.md`, « Menu de la pré-rentrée : un parcours guidé » et
@@ -501,6 +501,18 @@ chose.
 - Un nouveau lancement **remplace** les services de groupe de la matière et du niveau, au lieu
   d'en ajouter.
 - Un test compte **tous** les services et les cours générés.
+
+**Avec la décision 4 (précisé le 30 décembre 2026)**, P1 n'est plus un correctif à part de
+l'assistant actuel, qui disparaît : ses trois points deviennent des **exigences** de la nouvelle
+action « ▶ Créer les groupes » (lot 4). La décision 4 ne règle pas le bug toute seule :
+- *cause 1* : un service exige une ligne de MEF (`Service.mef_service_id`, obligatoire), et
+  `MefService.create` crée d'office un service de classe entière pour chaque classe du MEF
+  (`Service.generate_from_mef_service`). La nouvelle action devra donc créer la ligne de MEF d'une
+  spécialité **sans** ces services de classe (ou réutiliser une ligne existante) — c'est le premier
+  point de P1, à écrire et à tester ;
+- *cause 2* : « relancer sur une ligne remplace ses groupes » (décision 4) doit remplacer aussi
+  leurs **services**, sans en ajouter — le deuxième point de P1 ;
+- le test qui compte tous les services et cours générés reste à écrire.
 
 ### P2. Les élèves dans Ressources
 
@@ -1348,6 +1360,8 @@ restent une piste si un jour deux tableaux répondent à la même question avec 
 
 ### P8. Protéger les cours déjà placés (C6)
 
+*Retenu le 30 décembre 2026, au lot 4 (décision 8), avec les groupes de spécialité : même génération des cours.*
+
 Avant de générer, l'assistant compte et nomme les cours **placés** qui vont disparaître, et
 demande une confirmation explicite. Pas de génération par niveau : Index lui-même recommande une
 génération en une fois.
@@ -1568,7 +1582,7 @@ un lien depuis la fenêtre de conflit du visualiseur, comme le mode diagnostic d
 | 5 | Dotation et provisoires modifiables dans le TRMD (P5) ? | **Décidé le 30 décembre 2026 (après réexamen) : dotation oui, moyens provisoires non.** La dotation se saisit dans l'encadré sous le TRMD (décisions 9 à 13) ; le TRMD est entièrement en consultation ; les moyens provisoires se saisissent dans Ressources › Enseignants (enseignant « provisoire » et ses heures par discipline), avec des liens génériques depuis le TRMD (« Ouvrir dans l'écran » dans les fenêtres « N éléments » ; lien par ligne vers un écran filtré, à spécifier) |
 | 6 | Que devient la dotation par discipline (`TrmdBudget`) ? *Reformulée le 30 décembre 2026* : c'est la **ventilation validée** de la DHG (TRM, EPP), contrôlée par STS-web (C9, correction). | **Décidé le 30 décembre 2026 : ne rien changer pour l'instant, et laisser la saisie dans la fiche Discipline** (pas de retrait du bloc « Budgets TRMD »). Cible pour plus tard, avec l'encadré de DHG et le TRMD par établissement (décisions 9 à 13, C11), qui touchent les mêmes calculs : **la ventilation s'affiche dans le panneau de dotation en haut à droite, pas dans le TRMD** (précisé le 30 décembre) — lignes « Ventilé » (Σ `TrmdBudget` de l'établissement) et « Reste à ventiler », voir « DHG et ventilation » sous P5 ; un point à traiter signale une somme ventilée au-delà de la DHG (l'« écart TRMD » de STS-web) ; le point à traiter par discipline existant (« HSA nécessaires au-delà des HSA allouées », le contrôle des HSA par discipline de STS-web) reste, calculé établissement par établissement. Le TRMD lui-même n'ajoute pas de colonne. Défauts connus en attendant : HSA additionnées sur tous les établissements, heures postes et postes non lus. **DHG et ventilation ne sont pas deux sources d'une même vérité** (examiné le 30 décembre) : voir « DHG et ventilation » sous P5. |
 | 7 | Désactiver un service (P9) ? | **Décidé le 30 décembre 2026 : non, pas d'état « désactivé »** (trop de lecteurs à filtrer, risque d'incohérence, nouvel état à expliquer). Un enseignement non ouvert dans une classe se met à **0 h** (retouche locale conservée, décision 1 ; « Revenir au MEF » la rétablit) ; deux retouches d'affichage dans `ui.json` : ligne d'un service à 0 h grisée, « Services sans enseignant » limité aux services qui ont des heures ; une phrase dans le guide. « Exclure de la remontée STS » reste indépendant |
-| 8 | Ordre de réalisation | **En partie décidé le 30 décembre 2026 : premier lot, ultra prioritaire = correction du placement à la main pour qu'il tienne compte des parties de classe (C13 : cours de groupe, même partie, parties liées) — réalisé le 30 décembre 2026.** Le reste de l'ordre est à décider (P1 — bug C7, reporté —, puis le reste) |
+| 8 | Ordre de réalisation | **Décidé le 30 décembre 2026.** Lot 1, ultra prioritaire : correction du placement à la main par parties de classe (C13) — **réalisé le 30 décembre 2026**. Lot 2 : menu par phase (décision 3, 14 entrées), Élèves dans Ressources (décision 2), retouches `ui.json` des services à 0 h (décision 7). Lot 3 : recopie champ par champ depuis le MEF et « Revenir au MEF » (décision 1). Lot 4 : groupes de spécialité en deux temps (décision 4), avec les exigences de P1 (bug C7) et la protection des cours placés (P8). Lot 5 : liens entre parties de classe (décision 15). Lot 6 : TRMD par établissement et encadré de dotation (décisions 5, 9 à 14), loupes du TRMD — les loupes (colonnes, ouverture générique d'une fiche ou d'un écran depuis une ligne) restent au lot 6 (décidé le 30 décembre 2026) |
 | 9 | Encadré de dotation sous le TRMD (P5) : où calculer ? | **Décidé le 29 décembre 2026 : modèle de synthèse transitoire (B)**, les 3 valeurs saisies rangées sur l'établissement |
 | 10 | Unité des IMP dans l'encadré (P5) ? | **Décidé le 29 décembre 2026 : en heures**, comme la colonne IMP actuelle du TRMD |
 | 11 | Montage de l'écran TRMD + dotation (P5) ? | **Décidé le 29 décembre 2026 : montage S2** (liste des établissements, fiche de dotation, TRMD de l'établissement choisi), disposé en panneaux imbriqués (décision 13) ; sélecteur d'établissement global écarté |
