@@ -4,7 +4,7 @@ import enum
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, CheckConstraint, Table, Enum
 from sqlalchemy.orm import relationship, Session
-from backend.app.core.models.base import Base, constrains, related_field, mark_as_copy
+from backend.app.core.models.base import Base, batch_value, constrains, exposed, related_field, mark_as_copy
 from backend.app.core.i18n import _, N_
 
 # Table de jointure Many-to-Many pour Group <-> ClassPart
@@ -210,11 +210,45 @@ class ClassPart(Base):
             ClassPartLink.create(db, {
                 "class_part_a_id": cp_a_id,
                 "class_part_b_id": cp_b_id,
-                "is_system_generated": True
+                "_system_write": True,
             })
 
 
+def common_student_counts(db: Session, pairs) -> dict:
+    """
+    **Élèves en commun** de paires de parties de classe : `{(partie_a_id, partie_b_id): nombre}`,
+    en une seule requête groupée, sur les rattachements EN COURS (end_date NULL) — un élève passé
+    de l'une à l'autre à des dates distinctes ne compte pas. Seule définition de « élève en
+    commun » (proposition_pre_rentree.md, P10) : la colonne « Élèves en commun » des liens, le refus
+    de supprimer un lien et l'action « Supprimer les liens facultatifs » l'appellent toutes.
+    """
+    from sqlalchemy import and_, func, select
+    from sqlalchemy.orm import aliased
+    from backend.app.modules.base_school.models.student import StudentClassPartLink
+
+    pairs = {(a, b) for a, b in pairs if a and b}
+    if not pairs:
+        return {}
+    first, second = aliased(StudentClassPartLink), aliased(StudentClassPartLink)
+    rows = db.execute(
+        select(first.class_part_id, second.class_part_id, func.count(func.distinct(first.student_id)))
+        .join(second, and_(second.student_id == first.student_id, second.end_date.is_(None)))
+        .where(first.end_date.is_(None),
+               first.class_part_id.in_({a for a, _b in pairs}),
+               second.class_part_id.in_({b for _a, b in pairs}))
+        .group_by(first.class_part_id, second.class_part_id)
+    ).all()
+    counts = {(a, b): n for a, b, n in rows if (a, b) in pairs}
+    return {pair: counts.get(pair, 0) for pair in pairs}
+
+
 class ClassPartLink(Base):
+    """
+    Lien entre deux parties de classe d'une même classe : leurs cours ne peuvent pas avoir lieu en
+    même temps (elles ont, ou peuvent avoir, des élèves en commun). Créé automatiquement entre les
+    parties de partitions différentes d'une classe (`ClassPart._auto_generate_links`), ôté ou ajouté
+    à la main dans l'onglet « Liens entre parties » de la fiche Classe (spec.md § 5bis).
+    """
     __tablename__ = "class_part_links"
     # Jamais dupliqué seul (architecture.md § 15.AM) : l'unicité porte sur le couple de parties de classe.
     __copyable__ = False
@@ -222,11 +256,19 @@ class ClassPartLink(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     class_part_a_id: Mapped[int] = mapped_column(Integer, ForeignKey("class_parts.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Partie de classe A")})
     class_part_b_id: Mapped[int] = mapped_column(Integer, ForeignKey("class_parts.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Partie de classe B")})
-    is_system_generated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, info={"label": N_("Généré par le système")})
+    # Classe du lien, posée par create() d'après ses deux parties (de la même classe) : porte la
+    # liste « Liens entre parties » de la fiche Classe. Facultative en base pour pouvoir s'ajouter à
+    # une table existante (la migration 1.16.0 la remplit), toujours remplie par create().
+    division_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("divisions.id", ondelete="CASCADE"), nullable=True, index=True, info={"label": N_("Classe"), "readOnly": True})
+    # Oui pour un lien posé par l'application, non pour un lien saisi à la main ; jamais saisi :
+    # create() le déduit de `_system_write`. « Supprimer les liens facultatifs » ne touche qu'aux
+    # liens automatiques — un lien posé à la main est une décision de l'utilisateur.
+    is_system_generated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": N_("Créé automatiquement"), "readOnly": True})
 
     # Relations de navigation
     class_part_a: Mapped[Optional["ClassPart"]] = relationship("ClassPart", foreign_keys=[class_part_a_id])
     class_part_b: Mapped[Optional["ClassPart"]] = relationship("ClassPart", foreign_keys=[class_part_b_id])
+    division: Mapped[Optional["Division"]] = relationship("Division", back_populates="class_part_links")
 
     _unique = [
         ("uq_class_part_pair", ("class_part_a_id", "class_part_b_id"),
@@ -235,6 +277,37 @@ class ClassPartLink(Base):
     __table_args__ = (
         CheckConstraint("class_part_a_id < class_part_b_id", name="check_class_part_order"),
     )
+
+    @classmethod
+    def create(cls, db: Session, vals: dict):
+        """Paire remise dans l'ordre (la base exige A < B), même classe imposée et classe posée,
+        « créé automatiquement » déduit de `_system_write`."""
+        vals = dict(vals)
+        vals["is_system_generated"] = bool(vals.pop("_system_write", False))
+        part_a_id, part_b_id = vals.get("class_part_a_id"), vals.get("class_part_b_id")
+        if part_a_id and part_b_id:
+            if part_a_id == part_b_id:
+                raise ValueError(_("Une partie de classe ne se lie pas à elle-même."))
+            if part_a_id > part_b_id:
+                vals["class_part_a_id"], vals["class_part_b_id"] = part_b_id, part_a_id
+            part_a, part_b = db.get(ClassPart, part_a_id), db.get(ClassPart, part_b_id)
+            if part_a is None or part_b is None:
+                raise ValueError(_("Partie de classe introuvable."))
+            division_id = part_a.division_id
+            if part_b.division_id != division_id or vals.get("division_id") not in (None, division_id):
+                raise ValueError(_("Les deux parties d'un lien doivent être de la même classe."))
+            vals["division_id"] = division_id
+        return super().create(db, vals)
+
+    @exposed(info={"label": N_("Élèves en commun"), "readOnly": True}, batch="_compute_common_students")
+    @property
+    def common_student_count(self) -> int:
+        return batch_value(self, "common_student_count", 0)
+
+    @classmethod
+    def _compute_common_students(cls, db: Session, records: list, fields: set) -> dict:
+        counts = common_student_counts(db, [(link.class_part_a_id, link.class_part_b_id) for link in records])
+        return {"common_student_count": {link.id: counts.get((link.class_part_a_id, link.class_part_b_id), 0) for link in records}}
 
     @constrains("class_part_a_id", "class_part_b_id")
     def _check_partition_overlap(self, db: Session):
@@ -248,24 +321,11 @@ class ClassPartLink(Base):
         raise ValueError(_("Il est strictement interdit de modifier un lien entre parties de classe après sa création. Supprimez-le et recréez-le si nécessaire."))
 
     def delete(self, db: Session):
-        from sqlalchemy import select
-        from backend.app.modules.base_school.models.student import StudentClassPartLink
-        # 1. Vérifier s'il y a des élèves communs (rattachement ACTUEL, end_date NULL) entre les
-        # deux parties — un élève qui les a fréquentées toutes les deux à des moments distincts
-        # (lien clos) ne fait pas obstacle à la suppression.
-        active = StudentClassPartLink.end_date.is_(None)
-        stmt_a = select(StudentClassPartLink.student_id).filter(StudentClassPartLink.class_part_id == self.class_part_a_id, active)
-        stmt_b = select(StudentClassPartLink.student_id).filter(StudentClassPartLink.class_part_id == self.class_part_b_id, active)
-
-        common_students = db.execute(
-            select(StudentClassPartLink.student_id)
-            .filter(StudentClassPartLink.student_id.in_(stmt_a))
-            .filter(StudentClassPartLink.student_id.in_(stmt_b))
-        ).scalars().all()
-
-        if common_students:
+        # Un élève inscrit aujourd'hui dans les deux parties (« un hispaniste est aussi latiniste »)
+        # rend le lien obligatoire.
+        pair = (self.class_part_a_id, self.class_part_b_id)
+        if common_student_counts(db, [pair]).get(pair):
             raise ValueError(_("Impossible de supprimer ce lien d'incompatibilité car des élèves appartiennent simultanément aux deux parties de classe."))
-            
         return super().delete(db)
 
 class Group(Base):

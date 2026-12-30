@@ -1,13 +1,15 @@
 """
 Parties de classe et groupes dans l'emploi du temps (module timetable_base) : leurs cours,
-l'impression de leur emploi du temps, et la protection d'une partie de classe utilisée par un
-cours (suppression refusée, pas de nettoyage automatique). Ajoutés à `ClassPart` et `Group` du
-module base_school.
+l'impression de leur emploi du temps, la protection d'une partie de classe utilisée par un
+cours (suppression refusée, pas de nettoyage automatique), et le refus d'un lien entre parties qui
+contredit des cours déjà placés. Ajoutés à `ClassPart`, `Group` et `ClassPartLink` du module
+base_school.
 """
 from sqlalchemy.orm import relationship, Session
 
 from backend.app.core.modules import ModelExtension
-from backend.app.modules.base_school.models.group import ClassPart, Group
+from backend.app.core.models.base import constrains
+from backend.app.modules.base_school.models.group import ClassPart, ClassPartLink, Group
 from backend.app.core.i18n import _, N_, ngettext
 
 
@@ -87,3 +89,58 @@ class GroupTimetable(ModelExtension):
     ]
 
     courses = relationship("Course", secondary="course_groups", back_populates="groups", info={"copy": False, "after": "class_part_ids", "label": N_("Cours")})
+
+
+def placed_overlaps_between(db: Session, part_a_id: int, part_b_id: int) -> list:
+    """
+    Paires de cours DÉJÀ PLACÉS qui ont lieu en même temps, l'un occupant la partie A sans la B,
+    l'autre la B sans la A — ce qu'un lien entre A et B interdirait. Même définition du
+    chevauchement que le placement (`Course._conflict_query_builder`) et mêmes parties occupées par
+    un cours (`Course._student_class_part_ids`) ; une paire qui partage déjà une classe directe
+    (cours de classe entière) relève du conflit de classe, comme au placement.
+    """
+    from sqlalchemy import or_
+    from backend.app.modules.timetable_base.models.course import Course
+
+    ids = (part_a_id, part_b_id)
+    placed = db.query(Course).filter(Course.timeslot_id.isnot(None), or_(
+        Course.class_parts.any(ClassPart.id.in_(ids)),
+        Course.groups.any(Group.class_parts.any(ClassPart.id.in_(ids))),
+    )).all()
+    parts_of = {course.id: course._student_class_part_ids() for course in placed}
+    side_a = [c for c in placed if part_a_id in parts_of[c.id] and part_b_id not in parts_of[c.id]]
+    side_b_ids = [c.id for c in placed if part_b_id in parts_of[c.id] and part_a_id not in parts_of[c.id]]
+    pairs = []
+    if not side_b_ids:
+        return pairs
+    for course in side_a:
+        start = course.timeslot.minutes_from_midnight
+        query = course._conflict_query_builder(db, course.timeslot, start, start + course.duration_minutes)
+        for other in query(Course.id.in_(side_b_ids)).all():
+            if not {d.id for d in course.divisions} & {d.id for d in other.divisions}:
+                pairs.append((course, other))
+    return pairs
+
+
+class ClassPartLinkTimetable(ModelExtension):
+    __extends__ = ClassPartLink
+
+    @constrains("class_part_a_id", "class_part_b_id")
+    def _check_no_placed_overlap(self, db: Session):
+        """
+        Un lien saisi à la main est refusé si des cours des deux parties sont déjà placés en même
+        temps, comme le placement refuse un chevauchement (principe d'intégrité). Un lien posé par
+        l'application (une partie créée, un élève inscrit dans deux parties) n'est pas bloqué : une
+        inscription ou un import ne doit pas échouer pour un emploi du temps déjà placé ; le conflit
+        est alors signalé par le placement (proposition_pre_rentree.md, plan du lot 5).
+        """
+        if self.is_system_generated or not (self.class_part_a_id and self.class_part_b_id):
+            return
+        pairs = placed_overlaps_between(db, self.class_part_a_id, self.class_part_b_id)
+        if pairs:
+            names = ", ".join(f"{a.display_name} / {b.display_name}" for a, b in pairs[:5])
+            raise ValueError(ngettext(
+                "Impossible de lier ces parties : {count} paire de cours déjà placés en même temps ({names}).",
+                "Impossible de lier ces parties : {count} paires de cours déjà placés en même temps ({names}).",
+                len(pairs), count=len(pairs), names=names,
+            ))

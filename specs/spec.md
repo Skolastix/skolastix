@@ -2445,10 +2445,14 @@ Lien d'incompatibilité logique. L'existence d'un lien entre deux parties de cla
 *   `id` : Clé primaire (Entier)
 *   `class_part_a_id` : Clé étrangère vers la première **ClassPart** (Entier)
 *   `class_part_b_id` : Clé étrangère vers la seconde **ClassPart** (Entier)
-*   `is_system_generated` : Vrai si le lien a été généré automatiquement par le système lors de la création de partitions croisées (Booléen, par défaut `True`)
+*   `division_id` : Clé étrangère vers la **Division** des deux parties (Entier) — posée par `create`, jamais saisie ; porte l'onglet « Liens entre parties » de la fiche Classe (2026-12-30, lot 5 de `proposition_pre_rentree.md`). Facultative en base pour s'ajouter à une table existante (migration `base_school` 1.16.0, qui la remplit), toujours remplie par `create`.
+*   `is_system_generated` : « Créé automatiquement » (Booléen, par défaut `False`) — vrai pour un lien posé par l'application (création d'une partie de classe, élève inscrit dans deux parties non liées), faux pour un lien saisi à la main ; jamais saisi, déduit par `create` (`_system_write`). « Supprimer les liens facultatifs » ne touche qu'aux liens automatiques.
+*   `common_student_count` : « Élèves en commun », calculé (non stocké, en une requête groupée pour une liste) — les élèves inscrits aujourd'hui dans les deux parties (rattachements en cours). Une seule définition (`common_student_counts`, `group.py`), partagée par cette colonne, le refus de suppression et « Supprimer les liens facultatifs ».
 
 > **Contraintes et règles métier de ClassPartLink :**
-> - **Tri des IDs :** La base de données impose `class_part_a_id < class_part_b_id` afin d'éviter les doublons de paires désordonnées.
+> - **Tri des IDs :** La base de données impose `class_part_a_id < class_part_b_id` afin d'éviter les doublons de paires désordonnées ; `create` remet la paire dans l'ordre, et refuse une partie liée à elle-même.
+> - **Même classe (Surcharge create) :** les deux parties d'un lien sont de la même classe (un élève n'appartient qu'aux parties de sa classe) ; la classe passée par l'onglet d'une fiche Classe doit être la leur.
+> - **Cours déjà placés (module `timetable_base`, @constrains) :** un lien **saisi à la main** est refusé si des cours des deux parties sont déjà placés en même temps (même chevauchement et mêmes parties occupées que le contrôle au placement), avec les cours en cause. Un lien posé par l'application n'est pas bloqué — une inscription ou un import ne doit pas échouer pour un emploi du temps déjà placé : le conflit est alors signalé par le placement.
 > - **Unicité :** Il existe une contrainte d'unicité sur le couple `(class_part_a_id, class_part_b_id)`.
 > - **Orthogonalité stricte (@constrains) :** Il est strictement interdit de lier deux `ClassPart` appartenant à la même `Partition`. Au sein d'une même partition, les parties sont disjointes par nature.
 > - **Immutabilité (Surcharge update) :** Il est strictement impossible de modifier un `ClassPartLink` après sa création. Pour changer un lien, il faut le supprimer et le recréer.

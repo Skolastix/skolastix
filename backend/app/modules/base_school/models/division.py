@@ -39,6 +39,9 @@ class Division(Base):
         }
     )
     partitions: Mapped[list["Partition"]] = relationship("Partition", back_populates="division", passive_deletes="all", info={"copy": True, "label": N_("Partitions")})
+    # Liens entre parties de la classe (onglet « Liens entre parties » de la fiche) : chacun porte
+    # sa classe (ClassPartLink.division_id, posée à la création).
+    class_part_links: Mapped[list["ClassPartLink"]] = relationship("ClassPartLink", back_populates="division", passive_deletes="all", info={"copy": False, "label": N_("Liens entre parties")})
     students: Mapped[list["Student"]] = relationship("Student", back_populates="division", info={"label": N_("Élèves")})
 
     # Raccourci en lecture seule vers les MEF liés (la gestion réelle du lien passe par mef_links/MefDivision)

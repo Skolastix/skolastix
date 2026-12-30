@@ -2936,3 +2936,12 @@ msgstr "No course will be unscheduled by this change."
 msgid "Grille horaire mise à jour."
 msgstr "Timetable grid updated."
 
+
+msgid ""
+"Impossible de lier ces parties : {count} paire de cours déjà placés en même "
+"temps ({names})."
+msgid_plural ""
+"Impossible de lier ces parties : {count} paires de cours déjà placés en même "
+"temps ({names})."
+msgstr[0] "These parts cannot be linked: {count} pair of courses already placed at the same time ({names})."
+msgstr[1] "These parts cannot be linked: {count} pairs of courses already placed at the same time ({names})."

@@ -213,3 +213,43 @@ def test_course_of_the_class_against_an_aligned_course_is_refused(ctx):
     _composed(ctx, 600, "esp", "all")
     error = _refused(ctx, division_ids=[ctx["d4b"].id])
     assert "partie de classe commune" in str(error)
+
+
+def _remove_esp_lat_link(ctx):
+    db, esp, lat = ctx["db"], ctx["esp"].id, ctx["lat"].id
+    db.query(ClassPartLink).filter(
+        ClassPartLink.class_part_a_id == min(esp, lat), ClassPartLink.class_part_b_id == max(esp, lat)
+    ).one().delete(db)
+    db.commit()
+
+
+def test_manual_link_refused_when_courses_already_run_together(ctx):
+    """Lot 5 de proposition_pre_rentree.md : ajouter à la main un lien que des cours déjà placés
+    contredisent est refusé, avec les cours en cause, comme le placement refuse un chevauchement."""
+    _remove_esp_lat_link(ctx)
+    esp_course = ctx["course"](group_ids=[ctx["groups"]["esp"].id])
+    lat_course = ctx["course"](group_ids=[ctx["groups"]["lat"].id])
+
+    with pytest.raises(ValueError, match="1 paire de cours déjà placés en même temps") as excinfo:
+        ClassPartLink.create(ctx["db"], {"class_part_a_id": ctx["lat"].id, "class_part_b_id": ctx["esp"].id})
+    assert esp_course.display_name in str(excinfo.value) and lat_course.display_name in str(excinfo.value)
+
+
+def test_manual_link_accepted_when_courses_do_not_overlap(ctx):
+    _remove_esp_lat_link(ctx)
+    ctx["course"](group_ids=[ctx["groups"]["esp"].id], minutes=600)
+    ctx["course"](group_ids=[ctx["groups"]["lat"].id], minutes=660)
+
+    link = ClassPartLink.create(ctx["db"], {"class_part_a_id": ctx["lat"].id, "class_part_b_id": ctx["esp"].id})
+    assert link.is_system_generated is False and link.division_id == ctx["d4b"].id
+
+
+def test_system_link_is_not_blocked_by_placed_courses(ctx):
+    """Un lien posé par l'application (élève inscrit dans les deux parties) ne bloque pas : le
+    conflit est signalé par le placement."""
+    _remove_esp_lat_link(ctx)
+    ctx["course"](group_ids=[ctx["groups"]["esp"].id])
+    ctx["course"](group_ids=[ctx["groups"]["lat"].id])
+
+    link = ClassPartLink.create(ctx["db"], {"class_part_a_id": ctx["lat"].id, "class_part_b_id": ctx["esp"].id, "_system_write": True})
+    assert link.is_system_generated is True

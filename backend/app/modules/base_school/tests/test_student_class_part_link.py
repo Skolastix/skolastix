@@ -244,3 +244,53 @@ class TestSuppressionClassPartLink:
             "student_id": ctx["student"].id, "class_part_id": ctx["foot"].id, "begin_date": date(2026, 9, 2),
         })
         cpl.delete(db_session)  # ne lève pas : le lien vers Allemand est clos
+
+
+class TestReglesDuLien:
+    """Lot 5 de proposition_pre_rentree.md : classe du lien, paire dans l'ordre, lien saisi à la main,
+    élèves en commun."""
+
+    def test_lien_automatique_porte_sa_classe_et_le_drapeau(self, db_session):
+        ctx = _scaffold(db_session)
+        link = _auto_link(db_session, ctx["allemand"], ctx["foot"])
+        assert link.division_id == ctx["division"].id
+        assert link.is_system_generated is True
+        assert link in ctx["division"].class_part_links
+
+    def test_lien_saisi_a_la_main_paire_remise_dans_l_ordre(self, db_session):
+        ctx = _scaffold(db_session)
+        _auto_link(db_session, ctx["anglais"], ctx["foot"]).delete(db_session)
+
+        link = ClassPartLink.create(db_session, {"class_part_a_id": ctx["foot"].id, "class_part_b_id": ctx["anglais"].id,
+                                                 "is_system_generated": True})
+
+        assert (link.class_part_a_id, link.class_part_b_id) == tuple(sorted((ctx["foot"].id, ctx["anglais"].id)))
+        assert link.division_id == ctx["division"].id
+        assert link.is_system_generated is False  # jamais saisi : un lien créé par l'API est manuel
+
+    def test_refuse_deux_parties_de_classes_differentes(self, db_session):
+        ctx = _scaffold(db_session)
+        with pytest.raises(ValueError, match="même classe"):
+            ClassPartLink.create(db_session, {"class_part_a_id": ctx["allemand"].id, "class_part_b_id": ctx["ailleurs"].id})
+
+    def test_refuse_une_classe_qui_n_est_pas_celle_des_parties(self, db_session):
+        """Une ligne ajoutée dans l'onglet d'une autre classe arrive avec ce `division_id`."""
+        ctx = _scaffold(db_session)
+        _auto_link(db_session, ctx["anglais"], ctx["foot"]).delete(db_session)
+        other = db_session.query(Division).filter(Division.code == "6B").one()
+        with pytest.raises(ValueError, match="même classe"):
+            ClassPartLink.create(db_session, {"class_part_a_id": ctx["anglais"].id, "class_part_b_id": ctx["foot"].id,
+                                              "division_id": other.id})
+
+    def test_eleves_en_commun(self, db_session):
+        ctx = _scaffold(db_session)
+        link = _auto_link(db_session, ctx["allemand"], ctx["foot"])
+        assert link.common_student_count == 0
+        for part in ("allemand", "foot"):
+            StudentClassPartLink.create(db_session, {
+                "student_id": ctx["student"].id, "class_part_id": ctx[part].id, "begin_date": date(2026, 9, 2),
+            })
+        assert link.common_student_count == 1
+        counts = ClassPartLink._compute_common_students(db_session, db_session.query(ClassPartLink).all(), {"common_student_count"})
+        assert counts["common_student_count"][link.id] == 1
+        assert sum(counts["common_student_count"].values()) == 1

@@ -2449,3 +2449,24 @@ msgstr "Reset from MEF"
 
 msgid "Service par classe"
 msgstr "One service per class"
+
+msgid "Créé automatiquement"
+msgstr "Created automatically"
+
+msgid "Élèves en commun"
+msgstr "Students in common"
+
+msgid "Une partie de classe ne se lie pas à elle-même."
+msgstr "A class part cannot be linked to itself."
+
+msgid "Partie de classe introuvable."
+msgstr "Class part not found."
+
+msgid "Les deux parties d'un lien doivent être de la même classe."
+msgstr "Both parts of a link must belong to the same class."
+
+msgid "Liens entre parties"
+msgstr "Links between parts"
+
+msgid "Classe"
+msgstr "Class"
