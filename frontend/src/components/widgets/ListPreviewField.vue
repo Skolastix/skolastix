@@ -201,7 +201,7 @@ async function applyPrefills(previous: any, updated: any): Promise<void> {
     const current = rows.value.find((r) => r.id === updated.id);
     if (!current || JSON.stringify(current[prefill.sourceField]) !== JSON.stringify(newSource)) continue;
     if (prefill.onlyIfEmpty && current[col.key] !== null && current[col.key] !== undefined) continue;
-    emit('update:modelValue', applyCrossRowRules({ ...current, [col.key]: prefillValue }, rows.value));
+    emit('update:modelValue', applyCrossRowRules({ ...current, [col.key]: prefillValue }, rows.value, current));
   }
 }
 
@@ -216,11 +216,37 @@ async function applyPrefills(previous: any, updated: any): Promise<void> {
 // - `crossRowMaxRowsByMode` plafonne en plus le nombre de lignes portant un `id` donné pour les
 //   modes qui y figurent (au-delà, les lignes les plus anciennes perdent cette entrée) — la ligne
 //   éditée n'est jamais celle qu'on retire.
-function applyCrossRowRules(enriched: any, allRows: any[]): any[] {
+// - un `id` qu'on vient d'AJOUTER à la ligne (absent de sa version précédente) arrive toujours
+//   avec le premier mode de la liste (SearchableMultiSelect.vue) : s'il figure déjà sur une autre
+//   ligne, il prend le mode qu'il y porte au lieu d'évincer cette autre ligne. Sans ça, un
+//   dédoublement (ou une classe entière) sur deux lignes était impossible à saisir : chaque ajout
+//   retirait la classe de l'autre ligne. Changer le mode d'un `id` DÉJÀ présent garde la règle
+//   « la ligne éditée fait foi ».
+function applyCrossRowRules(enriched: any, allRows: any[], previous?: any): any[] {
   const columnKey = props.widgetParams?.crossRowExclusiveColumn;
-  let rows2 = allRows.map((r) => (r.id === enriched.id ? enriched : r));
-  if (!columnKey) return rows2;
+  if (!columnKey) return allRows.map((r) => (r.id === enriched.id ? enriched : r));
 
+  const previousIds = new Set(((previous?.[columnKey]) || []).map((e: any) => String(e?.id)));
+  const modeElsewhere = (id: any): string | undefined => {
+    for (const r of allRows) {
+      if (r.id === enriched.id || !Array.isArray(r[columnKey])) continue;
+      const found = r[columnKey].find((e: any) => String(e?.id) === String(id));
+      if (found?.mode) return found.mode;
+    }
+    return undefined;
+  };
+  if (Array.isArray(enriched[columnKey])) {
+    enriched = {
+      ...enriched,
+      [columnKey]: enriched[columnKey].map((e: any) => {
+        if (e == null || typeof e !== 'object' || previousIds.has(String(e.id))) return e;
+        const mode = modeElsewhere(e.id);
+        return mode && mode !== e.mode ? { ...e, mode } : e;
+      }),
+    };
+  }
+
+  let rows2 = allRows.map((r) => (r.id === enriched.id ? enriched : r));
   const maxRowsByMode: Record<string, number> = props.widgetParams?.crossRowMaxRowsByMode || {};
   const entries: { id: any; mode: string }[] = enriched[columnKey] || [];
 
@@ -252,7 +278,7 @@ function applyCrossRowRules(enriched: any, allRows: any[]): any[] {
 function onUpdateItem(updated: any) {
   if (props.disabled) return;
   const previous = rows.value.find((r) => r.id === updated.id);
-  emit('update:modelValue', applyCrossRowRules(updated, rows.value));
+  emit('update:modelValue', applyCrossRowRules(updated, rows.value, previous));
   void applyPrefills(previous, updated);
 }
 </script>
