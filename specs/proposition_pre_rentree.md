@@ -1738,6 +1738,43 @@ Choix pris à la lecture du code, au lancement du lot :
    avec chaque autre partie de la classe où l'élève est inscrit.
 5. *Documentation et clôture* : spec.md, guide, lot 5 marqué réalisé.
 
+### Plan détaillé du lot 6 (30 décembre 2026)
+
+Choix pris à la lecture du code, au lancement du lot :
+- **TRMD par établissement** : une ligne par établissement et par discipline, pour les seules
+  disciplines qui ont, dans cet établissement, un besoin, un enseignant ou une ventilation
+  (`TrmdBudget`) — sans quoi chaque établissement listerait toutes les disciplines de la base, la
+  plupart vides. Le besoin d'un établissement vient des services de ses MEF (`Mef.school_id`) ; ses
+  moyens, des enseignants qui y sont rattachés (« Établissement principal ») ;
+- **tableau de bord** : l'anneau et sa comparaison « HSA nécessaires / allouées » lisent la synthèse
+  de dotation (`trmd_dotations`, DHG saisie) au lieu des `TrmdBudget` ; le point à traiter par
+  discipline reste, calculé par établissement ;
+- **la grille 3 × 4 d'EDT** : trois groupes titrés (Dotation, Besoins, Écart) de quatre champs,
+  sans nouveau mécanisme de fiche (choix par défaut prévu sous P5).
+
+Étapes, chacune testée et commitée à part :
+1. *Panneaux imbriqués (générique)* : un panneau peut être un conteneur (`layout`, `panels`, sans
+   composant) ; schéma et assemblage des `ui.json` récursifs ; `SplitPanel.vue` se rend lui-même
+   pour un conteneur ; le contrôleur d'écran lit les panneaux à plat ; téléphone : un panneau à la
+   fois, dans l'ordre aplati ; `architecture.md` et tests.
+2. *Sélection d'office de l'unique ligne (générique, décision 12)* : une liste principale qui pilote
+   un détail ou une fiche, qui n'affiche qu'une ligne et où rien n'est sélectionné, sélectionne
+   cette ligne ; jamais juste après une désélection de l'utilisateur ; sans changer de panneau sur
+   téléphone ; `architecture.md` et tests.
+3. *Modèle* : DHG sur l'établissement (`dhg_total_minutes`, `dhg_hsa_minutes`, `dhg_imp_minutes`,
+   extension de `timetable_preparation`) ; `TrmdLine.school_id` et TRMD par établissement ;
+   modèle transitoire `TrmdDotation` (une ligne par établissement, 12 champs, dont 3 écrits sur
+   l'établissement) ; tests ; spec.md.
+4. *Écran « TRMD et dotation »* : panneaux imbriqués (établissements et dotation en haut, TRMD de
+   l'établissement en bas) ; tableau de bord (anneau sur la dotation, point à traiter « HSA
+   nécessaires au-delà de la DHG ») ; DHG semée par le jeu de démonstration.
+5. *Loupes du TRMD* : colonnes déclarées des trois fenêtres (Besoins, Moyens définitifs, Moyens
+   provisoires) ; action par ligne « Ouvrir la fiche » (`open` des `rowActions`, générique).
+6. *« Ouvrir dans l'écran » (générique)* : bouton de pied des fenêtres de liste, sur les
+   enregistrements listés ; une méthode appelée par une action peut renvoyer une ouverture
+   (`{"open": {"resource", "ids" ou "domain"}}`).
+7. *Documentation et clôture* : guide, lot 6 marqué réalisé.
+
 **Reporté, hors lots** : la cible de la décision 6 (ventilation par discipline affichée dans le
 panneau de dotation) ; ce qu'EDT fait et que Skolastix ne fait pas encore (section 5), à verser
 dans `roadmap.md`.
