@@ -2837,7 +2837,7 @@ Rien n'a changé à l'écran. La question, pour chacun : faut-il l'activer ?
 | 15 | Restauration d'une base PostgreSQL avec plusieurs processus | Il faut une vraie instance PostgreSQL pour la traiter — **laissé de côté le 2026-12-30**, noté « à tester » dans `roadmap.md` (§ 11) | 29 |
 | 16 | Groupes dépliés d'office | Une requête par groupe (≈ 30 sur Cours › Liste regroupée par matière) ; il faudrait faire évoluer `read_group` — **à faire (décidé le 2026-12-30)**, sur le modèle de `web_read_group(expand=…)` d'Odoo : (1) `listConfig.autoExpandLevel` reste l'option des `ui.json`, sans changement pour les écrans ; (2) `read_group` reçoit un paramètre `expand` et renvoie les groupes du premier niveau **avec leurs premières lignes, en une seule requête SQL** (fonction de fenêtre qui numérote les lignes de chaque groupe) ; le nombre de lignes par groupe est **la taille de page choisie dans la liste déroulante en bas de la liste** (et non une valeur fixe) ; « Voir plus » d'un groupe inchangé ; (3) garde-fou : au-delà d'un nombre de groupes (par exemple 50), pas de dépliage d'office ; plafond réglable dans le `listConfig` ; (4) sous-groupes et arbre : chargés au dépliage, comme aujourd'hui — **fait le 2026-12-30** (entrée 35) : `read_group(expand=true, expand_limit, expand_orderby, expand_fields, expand_max_groups)` renvoie avec chaque groupe de la page ses premières lignes (`__records`), lues pour tous les groupes en une requête SQL (`ROW_NUMBER() OVER (PARTITION BY …)`, SQLite et PostgreSQL ; many2one, sélection, booléen, date par période, champ lié et many2many), mêmes droits, projection et `relation_names` que la liste ; lignes par groupe = taille de page choisie (1 000 pour « Tout »), « Voir plus » aussi ; garde-fou `listConfig.autoExpandMaxGroups` (50 par défaut). Cours › Liste regroupée par matière : 32 → 2 requêtes HTTP, 1 010 → 52 requêtes SQL | 19, 35 |
 | 17 | Purge de `revoked_sessions` sans déconnexion | Proposée (au démarrage ou par une tâche régulière) ; aujourd'hui, chaque déconnexion purge — décidé le 2026-12-30 : au démarrage du serveur, dans chaque base, avec la même règle que la purge d'une déconnexion — **fait le 2026-12-30** (entrée 36) : une seule fonction, `session_revocation.py::purge_expired`, appelée par la déconnexion et par `main.py::lifespan` juste après la mise à niveau des bases (`purge_at_startup`, bases prêtes seulement) ; une entrée dont la session vit encore n'est jamais supprimée, une base en panne est journalisée et sautée | 28, 36 |
-| 18 | Contrôle de la paire de sites | Devenu redondant (la paire est toujours rangée dans le même ordre) ; il pourrait être retiré — **à faire (décidé le 2026-12-30)** : retirer le `@constrains` de la paire de sites (`site.py`) et le remplacer par une règle `_unique` sur la paire rangée (`_order_sites` et le CHECK garantissent déjà l'ordre), après avoir vérifié qu'aucune écriture ne passe à côté de ce rangement | 26 |
+| 18 | Contrôle de la paire de sites | Devenu redondant (la paire est toujours rangée dans le même ordre) ; il pourrait être retiré — **à faire (décidé le 2026-12-30)** : retirer le `@constrains` de la paire de sites (`site.py`) et le remplacer par une règle `_unique` sur la paire rangée (`_order_sites` et le CHECK garantissent déjà l'ordre), après avoir vérifié qu'aucune écriture ne passe à côté de ce rangement — **fait le 2026-12-30** (entrée 37) : la règle `uq_site_travel_pair` existait déjà (entrée 26), avec le même message ; seul `_refuse_duplicate_pair` (contrôle écrit à la main dans `create()`/`update()`, pas un `@constrains`) a été retiré. Toutes les écritures passent par `create()`/`update()` (route générique, import, listes intégrées ; copie interdite ; assistant IA en lecture seule ; SQL brut de la démonstration déjà rangé) et le CHECK `from_site_id < to_site_id` est en base depuis la création de la table (vérifié sur une copie de `timetable.db` et sur les 4 sauvegardes de `logs/db_backups/`) : aucune migration, aucune montée de version | 26, 37 |
 | 19 | Fraîcheur des données en cache côté navigateur | **À faire (décidé le 2026-12-30)** : passer le `staleTime` des **données** (pages de liste, groupes, comptages : `LIST_STALE_TIME` de `composables/useServerListData.ts`, `COUNT_STALE_TIME` de `services/tileData.ts`, défaut de 60 s de `main.ts` pour les requêtes de données) à **0**, comme Odoo qui relit les données à chaque ouverture de vue : la version en mémoire s'affiche aussitôt, puis le serveur est relu en arrière-plan et l'écran mis à jour (plus de données vieilles de 30 à 60 s modifiées par un autre utilisateur). Les **métadonnées** (schéma, menus, actions : `staleTime: Infinity`) restent en cache pour la session | — |
 | 20 | Lien « Ouvrir » des projets d'accompagnement sans accompagnant | **À faire (décidé le 2026-12-30)**. `student_accompaniment_projects.unaccompanied_course_count` dépend du jour (accompagnants actifs, aménagements en cours) et de tout l'emploi du temps de l'élève : il ne peut pas être stocké (entrée 30), et le serveur refuse donc le filtre du point à traiter. Mécanisme générique, le `search=` d'Odoo : le champ déclare une **méthode de recherche** qui calcule en Python les enregistrements vérifiant la condition et rend `[("id", "in", ids)]` ; le champ devient **filtrable** (pas triable ni regroupable), publié comme tel dans ses capacités. Pas de calcul écrit en SQL | 30 |
 
@@ -3512,3 +3512,66 @@ Rien n'a changé à l'écran. La question, pour chacun : faut-il l'activer ?
   redémarre jamais et où personne ne se déconnecte garde ses entrées jusqu'au prochain démarrage ou à
   la prochaine déconnexion — quelques lignes par déconnexion, sans effet sur la vérification (une
   colonne `EXISTS` sur la clé primaire).
+
+### 37. Décision n° 18 — paire de sites : le contrôle écrit à la main retiré, la règle `_unique` seule — suites du bilan — fait
+
+- **Ce qui existait.** La règle `uq_site_travel_pair` sur `(from_site_id, to_site_id)` était déjà déclarée
+  dans `_unique` (entrée 26, contrainte existante reprise sous son nom), avec le message « Un temps de
+  trajet existe déjà entre ces deux sites : il vaut dans les deux sens. » Le contrôle à retirer n'était
+  pas un `@constrains` mais `SiteTravelTime._refuse_duplicate_pair`, une requête de recherche d'un doublon
+  appelée par `create()` et `update()` avant l'écriture, avec le même texte. **Retiré** ; `create()` et
+  `update()` ne font plus que ranger la paire (`_order_sites`) avant d'appeler le socle. Le doublon est
+  désormais refusé par la base, au premier vidage de session : `UniqueViolationError` (code
+  `UNIQUE_VIOLATION`, 400, `details.constraint` = `uq_site_travel_pair`), même message, traduit — y
+  compris entre deux écritures simultanées, que l'ancien contrôle ne voyait pas. Une paire d'un seul site
+  garde son propre refus dans `_order_sites` (« Un temps de trajet relie deux sites différents. »), avant
+  le CHECK.
+- **Vérifié avant de retirer : aucune écriture ne contourne le rangement.**
+  - route générique `POST`/`PATCH` (`generic.py` : `model.create`, `item.update`), import générique
+    (`importer.py` : `model.create`, `existing.update`), listes intégrées one2many
+    (`_apply_owned_collection_commands` : `target_cls.create`, `child.update` — aucun modèle n'a d'ailleurs
+    de one2many vers les temps de trajet) : tous passent par `SiteTravelTime.create()`/`update()`, donc
+    par `_order_sites` ;
+  - copie : `__copyable__ = False` (et `copy()` passe aussi par `create()`) ;
+  - assistant IA : outils en lecture seule (constat de l'entrée 26, inchangé) ;
+  - SQL brut : la seule écriture est celle de `init_demo.py` (`INSERT … VALUES (min, max)`), déjà rangée ;
+    aucune autre écriture SQL ni `db.add(SiteTravelTime(…))` dans le code (`git grep`) ; aucune donnée de
+    module ne crée de temps de trajet.
+  - **CHECK en base** : `check_travel_site_order` (`from_site_id < to_site_id`) est déclaré depuis la
+    création de la table (commit `b5f862c4`, 2026-05-17), donc présent dans toute base créée depuis.
+    Constaté sur une copie de `timetable.db` (copie par l'API de sauvegarde de SQLite, journal WAL compris,
+    dans le dossier temporaire de la session) : `CONSTRAINT uq_site_travel_pair UNIQUE (from_site_id,
+    to_site_id)` et `CONSTRAINT check_travel_site_order CHECK (from_site_id < to_site_id)` dans le
+    `CREATE TABLE`, une seule ligne (1, 2) ; de même dans les 4 sauvegardes de `logs/db_backups/`
+    (`timetable` et `college-a`, avant les réparations des lots 4 et 5). Même une écriture qui
+    contournerait `_order_sites` ne pourrait donc pas poser la paire à l'envers (test ci-dessous).
+- **Aucune migration, aucune montée de version** : la contrainte et le CHECK existent déjà partout ; le
+  serveur de développement n'a rien migré pour ce point. (Le manifeste de `timetable_base` est à 1.14.0
+  dans l'arbre de travail : modification de l'autre session, pas de celle-ci.)
+- **Tests** (`backend/app/modules/timetable_base/tests/test_sites.py`, +8) : doublon refusé avec le message
+  et `details` de la règle, paramétré sur l'ordre des deux saisies (A→B puis B→A, B→A puis A→B, A→B deux
+  fois), une seule ligne restante ; modification d'une ligne vers un couple existant saisi dans l'autre
+  ordre refusée, la ligne intacte, une autre modification de la ligne toujours permise ; plus de méthode
+  `_refuse_duplicate_pair` ni de `SELECT … WHERE site_travel_times.from_site_id …` avant l'écriture ; la
+  base refuse une paire non rangée insérée en SQL brut (`IntegrityError`, CHECK) ; import générique
+  (sites désignés par leur nom) : le doublon d'une ligne existante dans l'autre ordre et le doublon
+  interne au fichier reçoivent le message de la règle, lignes 2 et 4 ; route générique : `POST` dans
+  l'autre ordre → 400 `UNIQUE_VIOLATION`, message français, anglais avec `Accept-Language: en`, paire
+  d'un seul site → 400 avec son message. Le test existant « paire identique refusée » est gardé.
+  Résultats : `test_sites.py` **23 réussis** ; `test_unique_constraints.py`, `test_validation_errors.py`,
+  `test_display_names.py` : **68 réussis** ; `test_sites_collection.py`, `test_sites_engines.py`,
+  `test_half_board_collection.py` : **79 réussis** ; `test_i18n.py`, `test_architecture_docs.py`,
+  `test_copy.py` : **44 réussis** ; `test_untranslated_texts.py`, `test_data_exchange_import.py` : **40
+  réussis, 1 ignoré** ; tout `timetable_base/tests` : **348 réussis**. Cliquet : mypy 203 (= référence),
+  knip 0 ; ruff 1 110 pour 1 106 et ESLint 1 057 pour 1 047, hausses toutes dans des fichiers de l'autre
+  session (les mêmes qu'à l'entrée 36) ; références non resserrées. Suite complète non lancée (consigne).
+- **Documentation** : architecture § 5.K (puce « Limites » : une unicité dans les deux sens se ramène à
+  une règle quand la paire est rangée et que la base refuse une paire non rangée ; retrait du contrôle) ;
+  docstring de `core/models/unique.py` (même point) ; commentaire de `SiteTravelTime._unique` ; docstring
+  de `test_the_hand_written_checks_are_gone` (`test_unique_constraints.py`) ; ligne 18 du tableau des
+  décisions. `spec.md` inchangé : le message visible ne change pas (§ 8b décrivait déjà la contrainte et
+  l'unicité). Catalogue : `timetable_base/i18n/en.po`, seule la référence de l'entrée du message
+  (`site.py:65` et `site.py:91` → `site.py:67`) ; texte et traduction inchangés.
+- **Écarts et restes** : aucun. Le refus arrive désormais à l'écriture et non avant : la session est
+  annulée (`_rollback_unless_nested`, comme pour toute règle `_unique`), sans différence pour la route
+  générique ni l'import (savepoint par ligne).

@@ -126,8 +126,9 @@ class TestDeclaration:
             assert tuple(column.name for column in constraint.columns) == rule.columns
 
     def test_the_hand_written_checks_are_gone(self):
-        """Plus de requête de vérification avant l'écriture (audit GEN-6 point 2) ; la paire de sites
-        garde la sienne (exception de l'audit)."""
+        """Plus de requête de vérification avant l'écriture (audit GEN-6 point 2). La paire de sites,
+        exception de l'audit, a perdu la sienne à son tour (décision n° 18, testé dans
+        timetable_base/tests/test_sites.py, le modèle relevant de timetable_base)."""
         from backend.app.modules.base_school.models.mef import MefDivision, MefService
         from backend.app.modules.base_school.models.ref_city import RefCity
         from backend.app.modules.base_school.models.service import Service

@@ -56,10 +56,12 @@ class SiteTravelTime(Base):
     from_site: Mapped[Optional["Site"]] = relationship("Site", foreign_keys=[from_site_id])
     to_site: Mapped[Optional["Site"]] = relationship("Site", foreign_keys=[to_site_id])
 
-    # La paire est rangée dans l'ordre des identifiants (`_order_sites`, contrainte CHECK) : la règle
-    # vaut donc dans les deux sens. Le contrôle `_refuse_duplicate_pair`, gardé (exception de l'audit
-    # GEN-6 point 2), donne le même message avant l'écriture ; la règle en base protège en plus
-    # contre deux écritures simultanées (core/models/unique.py).
+    # La paire est rangée dans l'ordre des identifiants avant toute écriture (`_order_sites`, appelé
+    # par create() et update(), par où passent la route générique, l'import et les listes intégrées)
+    # et la base refuse une paire non rangée (CHECK `check_travel_site_order`) : la règle d'unicité
+    # sur la paire rangée vaut donc dans les deux sens (A→B puis B→A : même ligne). Plus de contrôle
+    # écrit à la main avant l'écriture (décision n° 18 du suivi de l'audit, 2026-12-30) : la base
+    # refuse le doublon, avec ce message (core/models/unique.py), même entre deux écritures simultanées.
     _unique = [
         ("uq_site_travel_pair", ("from_site_id", "to_site_id"),
          N_("Un temps de trajet existe déjà entre ces deux sites : il vaut dans les deux sens.")),
@@ -80,28 +82,14 @@ class SiteTravelTime(Base):
         vals["from_site_id"], vals["to_site_id"] = min(a, b), max(a, b)
 
     @classmethod
-    def _refuse_duplicate_pair(cls, db: Session, vals: dict, current_id: Optional[int] = None) -> None:
-        a, b = vals.get("from_site_id"), vals.get("to_site_id")
-        if a is None or b is None:
-            return
-        query = db.query(cls).filter(cls.from_site_id == a, cls.to_site_id == b)
-        if current_id is not None:
-            query = query.filter(cls.id != current_id)
-        if query.first() is not None:
-            raise ValueError(_("Un temps de trajet existe déjà entre ces deux sites : il vaut dans les deux sens."))
-
-    @classmethod
     def create(cls, db: Session, vals: dict):
         vals = dict(vals)
         cls._order_sites(vals)
-        cls._refuse_duplicate_pair(db, vals)
         return super().create(db, vals)
 
     def update(self, db: Session, vals: dict):
         vals = dict(vals)
         self._order_sites(vals, self)
-        if "from_site_id" in vals or "to_site_id" in vals:
-            self._refuse_duplicate_pair(db, vals, self.id)
         return super().update(db, vals)
 
     @constrains("teacher_change_moment", "division_change_moment")

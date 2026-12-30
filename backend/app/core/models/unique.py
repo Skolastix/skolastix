@@ -39,9 +39,11 @@ une règle ne s'applique qu'aux lignes dont toutes les colonnes sont renseignée
 date de naissance n'est pas contrôlé, la ville sans code postal non plus).
 
 **Limites.** Une règle porte sur des colonnes de sa propre table (pas d'unicité calculée, ni
-conditionnelle : un `@constrains` reste la réponse, comme pour la paire de sites, valable dans les
-deux sens). Un module ne déclare pas de règle sur le modèle d'un autre (`ModelExtension`) : une
-contrainte en base ne suivrait pas l'activation du module base par base.
+conditionnelle : un `@constrains` reste la réponse). Une unicité « dans les deux sens » se ramène à
+une règle si le modèle range la paire avant d'écrire et que la base refuse une paire non rangée :
+c'est le cas de la paire de sites (`SiteTravelTime._order_sites`, CHECK `from_site_id < to_site_id`,
+règle `uq_site_travel_pair`). Un module ne déclare pas de règle sur le modèle d'un autre
+(`ModelExtension`) : une contrainte en base ne suivrait pas l'activation du module base par base.
 """
 from __future__ import annotations
 

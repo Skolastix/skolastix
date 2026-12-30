@@ -818,9 +818,15 @@ class MefService(Base):
   lignes dont toutes les colonnes sont renseignées. L'enseignant sans date de naissance n'était déjà
   pas contrôlé ; un enseignant sans prénom, une ville sans code postal ne le sont plus (voir spec.md).
 - **Limites.** Une règle porte sur des colonnes de sa propre table : une unicité calculée ou
-  conditionnelle reste un `@constrains`. La paire de sites (`SiteTravelTime`) garde son contrôle, qui
-  donne le même message avant l'écriture (exception de l'audit) ; la base tient en plus la règle
-  `uq_site_travel_pair`. Un module ne déclare pas de règle sur le modèle d'un autre
+  conditionnelle reste un `@constrains`. Une unicité « dans les deux sens » se ramène à une règle
+  quand la paire est rangée avant toute écriture et que la base refuse une paire non rangée : la paire
+  de sites (`SiteTravelTime`) est rangée dans l'ordre des identifiants par `_order_sites` (appelé par
+  `create()` et `update()`, donc par la route générique, l'import et les listes intégrées ; une paire
+  d'un seul site y est refusée avec son propre message), le CHECK `check_travel_site_order`
+  (`from_site_id < to_site_id`, présent depuis la création de la table) refuse toute paire non rangée,
+  et la règle `uq_site_travel_pair` refuse le doublon, saisi dans un sens ou dans l'autre. Son contrôle
+  écrit à la main, longtemps gardé comme exception de l'audit, a été retiré le 2026-12-30 (décision
+  n° 18 du suivi de l'audit, même message). Un module ne déclare pas de règle sur le modèle d'un autre
   (`ModelExtension` refuse `_unique`) : une contrainte en base vaut pour toute la base, alors qu'un
   module s'active base par base (§ 28.M).
 
