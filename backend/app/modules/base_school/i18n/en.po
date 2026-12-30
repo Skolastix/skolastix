@@ -1148,6 +1148,10 @@ msgstr "Partitions"
 msgid "Élèves"
 msgstr "Students"
 
+#: backend/app/modules/base_school/ui.json
+msgid "Liste"
+msgstr "List"
+
 #: backend/app/modules/base_school/models/division.py:45
 msgid "MEF liés"
 msgstr "Linked MEFs"

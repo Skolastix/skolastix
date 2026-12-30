@@ -129,8 +129,8 @@ async function run() {
     await openTreePath(page, ['Emploi du temps', 'Cours', 'Liste']);
     await capture(page, { docFile: DOC_FILE, id: 'courses-list', caption: 'Cours — Liste', subdir: SUBDIR });
 
-    // --- Pré-rentrée > 3. Contrôler > TRMD ---
-    await openTreePath(page, ['Pré-rentrée', '3. Contrôler', 'TRMD']);
+    // --- Pré-rentrée > 1. Besoins > TRMD ---
+    await openTreePath(page, ['Pré-rentrée', '1. Besoins', 'TRMD']);
     await capture(page, { docFile: DOC_FILE, id: 'trmd', caption: 'Synthèse TRMD', subdir: SUBDIR });
 
     // --- Paramètres > Comptes & droits > Utilisateurs ---

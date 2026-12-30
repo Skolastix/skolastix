@@ -7,7 +7,7 @@ import { loginAsDemo } from './helpers';
 // vérifient ce que l'interface DEMANDE au serveur, sans toucher aux données.
 
 const VIEWER = '/timetable_root/timetable_viewer';
-const PROJECTS = '/ressources_root/accompaniment_projects_setting';
+const PROJECTS = '/ressources_root/students_root/accompaniment_projects_setting';
 
 test.beforeEach(async ({ page }) => {
   await loginAsDemo(page);

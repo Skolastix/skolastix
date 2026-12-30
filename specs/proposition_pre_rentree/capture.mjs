@@ -41,20 +41,20 @@ if (doReel) {
     });
   };
   const shots = [
-    { id: 'reel-1-trmd', url: '/prerentree_root/prerentree_controls/trmd_setting', wait: 'text=Besoins issus des services prévisionnels' },
-    { id: 'reel-2-trmd-droite', url: '/prerentree_root/prerentree_controls/trmd_setting', wait: 'text=Besoins issus des services prévisionnels', before: scrollTableRight },
+    { id: 'reel-1-trmd', url: '/prerentree_root/prerentree_needs/trmd_setting', wait: 'text=Besoins issus des services prévisionnels' },
+    { id: 'reel-2-trmd-droite', url: '/prerentree_root/prerentree_needs/trmd_setting', wait: 'text=Besoins issus des services prévisionnels', before: scrollTableRight },
     { id: 'reel-3-tableau-de-bord', url: '/', wait: 'text=Heures postes employées' },
     { id: 'reel-4-discipline', url: '/settings_root/referentiels_root/ref_teaching_root/disciplines_setting', wait: 'text=MATHEMATIQUES',
       before: async () => { await page.locator('tr', { hasText: 'MATHEMATIQUES' }).first().click(); await page.waitForSelector('text=Budgets TRMD', { timeout: 15000 }); } },
     // Figures 6 et 7 : les quatre tableaux croisés, les seuils de spécialité et l'assistant des groupes.
-    { id: 'reel-5-heures-discipline-mef', url: '/prerentree_root/prerentree_controls/services_by_discipline_mef', wait: 'table' },
-    { id: 'reel-6-repartitions-discipline-division', url: '/prerentree_root/prerentree_controls/services_by_discipline_division_repartitions', wait: 'table' },
-    { id: 'reel-7-heures-professeur-division', url: '/prerentree_root/prerentree_controls/services_by_teacher_division', wait: 'table' },
-    { id: 'reel-8-professeurs-discipline-division', url: '/prerentree_root/prerentree_controls/services_by_discipline_division_teachers', wait: 'table' },
+    { id: 'reel-5-heures-discipline-mef', url: '/prerentree_root/prerentree_needs/services_by_discipline_mef', wait: 'table' },
+    { id: 'reel-6-repartitions-discipline-division', url: '/prerentree_root/prerentree_needs/services_by_discipline_division_repartitions', wait: 'table' },
+    { id: 'reel-7-heures-professeur-division', url: '/prerentree_root/prerentree_teams/services_by_teacher_division', wait: 'table' },
+    { id: 'reel-8-professeurs-discipline-division', url: '/prerentree_root/prerentree_teams/services_by_discipline_division_teachers', wait: 'table' },
     { id: 'reel-9-seuils-specialite', url: '/prerentree_root/prerentree_students/specialty_group_configs_setting', wait: 'table' },
     { id: 'reel-10-assistant-specialites', url: '/prerentree_root/prerentree_students/generate_specialty_groups_action', wait: 'text=Niveau' },
     // Figure 8 : la loupe « Moyens définitifs » du français dans le TRMD, et l'écran Enseignants.
-    { id: 'reel-11-trmd-loupe', url: '/prerentree_root/prerentree_controls/trmd_setting', wait: 'text=Besoins issus des services prévisionnels',
+    { id: 'reel-11-trmd-loupe', url: '/prerentree_root/prerentree_needs/trmd_setting', wait: 'text=Besoins issus des services prévisionnels',
       before: async () => { await page.locator('tr', { hasText: 'FRANCAIS' }).first().locator('button.btn-relation-browser').nth(1).click(); await page.waitForSelector('[role=dialog]', { timeout: 15000 }); await page.waitForTimeout(3000); } },
     { id: 'reel-12-enseignants', url: '/ressources_root/teachers_setting', wait: 'table' },
   ];

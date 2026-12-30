@@ -221,15 +221,16 @@ partir des données, jamais coché à la main :
   (§ 2) — les points *à vérifier* n'empêchent pas une étape d'être terminée ;
 - *en cours* : dans tous les autres cas.
 
-Une étape dont le module est absent ou désactivé disparaît de la frise. **Un clic sur une étape filtre
+Les étapes suivent l'ordre des phases de la pré-rentrée (MEF, Élèves, puis Services pourvus d'un
+enseignant, Cours ; ordre revu le 2026-12-30). Une étape dont le module est absent ou désactivé disparaît de la frise. **Un clic sur une étape filtre
 les points à traiter sur cette étape** ; un second clic retire le filtre.
 
 | Étape | Module | Détail affiché | Commencée quand |
 |---|---|---|---|
 | Établissement | `base_school` | nombre de classes | au moins une classe existe |
 | MEF | `timetable_preparation` | nombre de MEF | au moins un MEF existe |
-| Services | `timetable_preparation` | services pourvus / total | au moins un service existe |
 | Élèves | `timetable_preparation` | classes avec élèves / total | au moins une classe a des élèves |
+| Services | `timetable_preparation` | services pourvus / services qui ont des heures (un service à 0 h n'est pas compté) | au moins un service existe |
 | Cours | `timetable_preparation` | nombre de cours (hors cours composés parents) | au moins un cours existe |
 | Placement | `timetable_base` | cours placés / total (hors cours composés parents) | au moins un cours est placé |
 | Salles | `timetable_base` | cours placés encore en attente de salle | au moins un cours placé a une exigence de salle |
@@ -307,7 +308,7 @@ libellé, dans la liste des cours en violation d'une règle stricte.
 
 **Écrans ouverts par les points à traiter.** Chaque point ouvre une liste existante filtrée (classes,
 cours, enseignants, TRMD), ou l'un des quatre écrans ajoutés pour l'occasion, tous en lecture seule :
-- **Pré-rentrée › Liste des services** : tous les services, à plat (classe, groupe, matière,
+- **Pré-rentrée › 1. Besoins › Tous les services (alignements)** (ancienne « Liste des services ») : tous les services, à plat (classe, groupe, matière,
   discipline, enseignants, effectif, durée hebdomadaire) ;
 - **Pré-rentrée › Contrôle de la remontée STS-web** : les anomalies de l'audit d'export (gravité,
   contrôle, objet en cause, anomalie), sans avoir à lancer l'assistant d'export ;
@@ -413,43 +414,53 @@ menu guidé ».
 fonctionnalités avaient été ajoutées, et mêlait trois natures d'écrans : la saisie (MEF, services),
 le contrôle (tableaux croisés, TRMD) et des assistants qui écrivent en base (génération,
 affectation). Rien ne disait par où commencer ni ce qui restait à faire. La rubrique est désormais un
-**parcours en cinq sous-groupes numérotés**, dans l'ordre du travail, chacun avec son état.
+**parcours en quatre phases numérotées, dans l'ordre du calendrier de la campagne**, chacune avec son
+état ; chaque écran de contrôle est rangé dans la phase qu'il vérifie. *Réorganisé le 2026-12-30 (lot 2
+de `proposition_pre_rentree.md`, décisions 2, 3 et 7) : la version précédente comptait cinq
+sous-groupes suivant les dépendances (1. Structure, 2. Services, 3. Contrôler, 4. Élèves,
+5. Générer).*
 
-| Sous-groupe | Écrans et assistants, dans l'ordre | État (étape du tableau de bord) |
+| Phase | Écrans et assistants, dans l'ordre | État (étape du tableau de bord) |
 |---|---|---|
-| 1. Structure | MEF | MEF |
-| 2. Services | Services par classe · Liste des services · ▶ Affecter les professeurs | Services |
-| 3. Contrôler | TRMD · Heures par discipline / MEF · Heures par professeur / division · Professeurs par discipline / division · Répartitions par discipline / division | — |
-| 4. Élèves | Élèves · Élèves à regrouper / séparer · ▶ Affecter les élèves aux classes · Seuils de spécialité · ▶ Générer les groupes de spécialité | Élèves |
-| 5. Générer | ▶ Générer les cours | Cours |
+| 1. Besoins (novembre – mars) | MEF · Services par classe · Tous les services (alignements) · Heures par discipline / MEF · Répartitions par discipline / division · TRMD | MEF |
+| 2. Élèves (juin) | Élèves à regrouper / séparer · ▶ Affecter les élèves aux classes · Seuils de spécialité · ▶ Générer les groupes de spécialité | Élèves |
+| 3. Équipes (juillet) | ▶ Affecter les professeurs · Heures par professeur / division · Professeurs par discipline / division | Services (services pourvus d'un enseignant) |
+| 4. Cours (juillet) | ▶ Générer les cours | Cours |
 
-**L'ordre suit les dépendances réelles entre écrans et assistants :**
-- le **MEF** d'abord : c'est le gabarit des services, et le modifier se répercute sur tous les
-  services déjà générés, même retouchés à la main ;
-- **Affecter les professeurs avant Générer les cours** : l'affectation n'écrit que dans les services,
-  et la génération recopie les enseignants des services dans les cours qu'elle crée. Dans l'ordre
-  inverse, les cours générés n'auraient pas les enseignants affectés ensuite. L'assistant d'affectation
-  est rangé avec les services, qu'il complète : l'étape « Services » est terminée quand chaque service
-  a son enseignant, à la main ou par l'assistant ;
+La **liste des élèves** n'est pas dans la pré-rentrée : c'est une ressource, rangée dans
+**Ressources › Élèves**, après « Groupes », avec ses deux voisins (**Liste · Projets
+d'accompagnement · Aménagements**). « Tous les services (alignements) » est l'ancienne « Liste des
+services » : son menu Actions propose « Aligner » et « Désaligner » sur une sélection de services de
+plusieurs classes. Les entrées des spécialités (« Seuils de spécialité », « ▶ Générer les groupes de
+spécialité ») changeront avec les groupes de spécialité en deux temps (lot 4 de la proposition).
+
+**L'ordre suit le calendrier, et respecte les dépendances entre écrans et assistants :**
+- le **MEF** d'abord : c'est le gabarit des services, et le modifier se répercute sur les services
+  déjà générés ;
+- les **besoins** se chiffrent sur des effectifs prévisionnels, avant que les élèves ne soient connus :
+  la répartition des moyens (TRMD) se fait en février – mars ;
 - **Élèves à regrouper / séparer avant Affecter les élèves aux classes**, qui lit ces contraintes et
   donne une classe aux élèves qui n'en ont pas encore (§6ter, « Élève sans classe ») ;
   **Affecter les élèves aux classes avant Générer les groupes de spécialité**, qui répartit les élèves
-  de chaque classe ;
-- **Générer les groupes de spécialité** crée des services (un par groupe) : il faut revenir ensuite au
-  contrôle (« 3. Contrôler ») avant de générer les cours.
+  de chaque classe ; **Générer les groupes de spécialité** crée des services (un par groupe) : on
+  revient ensuite aux contrôles de « 1. Besoins » avant de générer les cours ;
+- **Affecter les professeurs avant Générer les cours** : l'affectation n'écrit que dans les services,
+  et la génération recopie les enseignants des services dans les cours qu'elle crée. L'étape
+  « Services » du tableau de bord, portée par « 3. Équipes », est terminée quand chaque service qui a
+  des heures a son enseignant, à la main ou par l'assistant.
 
-Les services et leur contrôle précèdent les élèves parce que c'est l'ordre de la campagne : la
-répartition des moyens (TRMD) se fait sur des effectifs prévisionnels, avant que les élèves ne soient
-connus.
+**Un enseignement non ouvert cette année dans une classe** se met à **0 h** dans le service de la
+classe (retouche locale) ; sa ligne est grisée dans les listes de services, et il ne compte ni dans les
+besoins, ni dans l'affectation des enseignants, ni dans la génération des cours, ni dans le point à
+traiter « Services sans enseignant ». Il n'y a pas d'état « désactivé » (décision 7 de la proposition).
 
 **Guidage dans le menu :**
 - **Pastille d'état** devant chaque sous-groupe qui porte une étape : *à faire* (cercle vide),
   *en cours* (point orange), *terminée* (coche verte). C'est l'état de l'étape du même nom dans la frise
-  du tableau de bord, calculé de la même façon (§ « Tableau de bord » ci-dessus). « 3. Contrôler » n'en a
-  pas : on y consulte, il n'y a rien à terminer. Une étape illisible pour l'utilisateur (droits) ou
+  du tableau de bord, calculé de la même façon (§ « Tableau de bord » ci-dessus). Une étape illisible pour l'utilisateur (droits) ou
   absente (module désactivé) ne donne pas de pastille.
 - **Compteur** à droite d'un écran : le nombre d'un point à traiter du tableau de bord qui ouvre cet
-  écran (ex. « Services sans enseignant » sur « Liste des services »). Même nombre que sur le tableau de
+  écran (ex. « Services sans enseignant » sur « Tous les services (alignements) »). Même nombre que sur le tableau de
   bord ; masqué à zéro ; rouge pour *bloquant* et *à corriger*, orange pour *à vérifier* ; le libellé du
   point en infobulle. Un clic sur l'entrée ouvre l'écran comme d'habitude.
 - **Icône « lancer »** (▶) devant les assistants : on distingue d'un coup d'œil ce qui consulte de ce
@@ -1019,7 +1030,7 @@ après chaque calcul ; une contrainte du solveur sur la matière à remplacer.
 
 #### Écrans
 
-- **Ressources › Aménagements**, juste après **Projets d'accompagnement** (2026-12-28 ; l'entrée
+- **Ressources › Élèves › Aménagements**, juste après **Projets d'accompagnement** (2026-12-28 ; l'entrée
   était sous Emploi du temps, loin des projets qui la justifient) : toutes les lignes (élève, cours,
   mode, dispositif, dates effectives, état *en cours / à venir / passé*). La fiche range ses champs en
   deux groupes, « Aménagement » (élève, cours, mode, dispositif) et « Période » (dates ; les dates
@@ -1043,7 +1054,7 @@ après chaque calcul ; une contrainte du solveur sur la matière à remplacer.
   sinon.
 - **Fiche du projet d'accompagnement** : champ « Accompagnants » et action « Affecter les
   accompagnants aux cours » (§ suivant).
-- **Ressources › Projets d'accompagnement** (nouvelle entrée) : tous les projets, avec les heures
+- **Ressources › Élèves › Projets d'accompagnement** (nouvelle entrée) : tous les projets, avec les heures
   d'accompagnement quand le module emploi du temps est actif (§ suivant).
 
 **Emploi du temps imprimé de l'élève.** Un nouvel état imprimé **« Emploi du temps (élève) »**,
@@ -1128,7 +1139,7 @@ lise comme celui de tout personnel.
 
 **Suivi des heures d'accompagnement.** Le projet porte un champ facultatif **« Heures
 d'accompagnement notifiées »** (durée hebdomadaire, celle de la notification de la MDPH). Une
-nouvelle entrée **Ressources › Projets d'accompagnement** (module `base_school`, qui porte le modèle)
+nouvelle entrée **Ressources › Élèves › Projets d'accompagnement** (module `base_school`, qui porte le modèle)
 liste tous les projets : élève, dispositif, dates. Le module `timetable_base` y ajoute, par une
 extension du modèle, des durées hebdomadaires calculées à partir de l'emploi du temps effectif de
 l'élève et de ses liens d'accompagnement actifs :

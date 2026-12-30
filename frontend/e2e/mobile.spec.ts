@@ -6,7 +6,7 @@ import { loginAsDemo } from './helpers';
 // 712 px) de playwright.config.ts. Mêmes prérequis que les autres suites : serveurs de
 // start_services.sh, base de démonstration « timetable ».
 
-const STUDENTS = '/prerentree_root/prerentree_students/students_setting';
+const STUDENTS = '/ressources_root/students_root/students_setting';
 const VIEWER = '/timetable_root/timetable_viewer';
 
 test.beforeEach(async ({ page }) => {

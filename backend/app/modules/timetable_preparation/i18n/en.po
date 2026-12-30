@@ -635,24 +635,20 @@ msgid "HSA au-delà de la dotation"
 msgstr "Overtime (HSA) above allocation"
 
 #: backend/app/modules/timetable_preparation/ui.json:2
-msgid "1. Structure"
-msgstr "1. Structure"
+msgid "1. Besoins"
+msgstr "1. Needs"
 
 #: backend/app/modules/timetable_preparation/ui.json:2
-msgid "2. Services"
-msgstr "2. Teaching assignments"
+msgid "2. Élèves"
+msgstr "2. Students"
 
 #: backend/app/modules/timetable_preparation/ui.json:2
-msgid "3. Contrôler"
-msgstr "3. Check"
+msgid "3. Équipes"
+msgstr "3. Teaching teams"
 
 #: backend/app/modules/timetable_preparation/ui.json:2
-msgid "4. Élèves"
-msgstr "4. Students"
-
-#: backend/app/modules/timetable_preparation/ui.json:2
-msgid "5. Générer"
-msgstr "5. Generate"
+msgid "4. Cours"
+msgstr "4. Courses"
 
 #: backend/app/modules/timetable_preparation/ui.json:8
 msgid "Missions particulières"
@@ -822,8 +818,8 @@ msgid "Pondérations"
 msgstr "Weightings"
 
 #: backend/app/modules/timetable_preparation/ui.json:37
-msgid "Liste des services"
-msgstr "Service list"
+msgid "Tous les services (alignements)"
+msgstr "All services (alignments)"
 
 #: backend/app/modules/timetable_preparation/ui.json:38
 #, python-brace-format

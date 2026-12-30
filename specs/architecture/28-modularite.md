@@ -1494,8 +1494,8 @@ désigne une tuile `step` par son `id`, et un compteur s'affiche à côté de l'
 ```json
 {"path": "$", "after": "timetable_root", "insert": [{"id": "prerentree_root", "title": "Pré-rentrée",
   "guided": true, "children": [
-    {"id": "prerentree_structure", "title": "1. Structure", "step": "mefs", "children": []},
-    {"id": "prerentree_controls", "title": "3. Contrôler", "children": []}, …]}]}
+    {"id": "prerentree_needs", "title": "1. Besoins", "step": "mefs", "children": []},
+    {"id": "prerentree_teams", "title": "3. Équipes", "step": "services", "children": []}, …]}]}
 ```
 
 - `utils/tiles.ts::menuTiles(menu)` rassemble les tuiles de tous les panneaux `GenericDashboard` du

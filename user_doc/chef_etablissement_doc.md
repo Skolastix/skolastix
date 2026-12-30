@@ -243,8 +243,8 @@ recalculé à l'affichage ; le bouton **Actualiser** relance le calcul.
   au-delà de la tolérance » ouvre l'écran **Emploi du temps › Qualité**, qui liste chaque enseignant
   et chaque groupe d'élèves de même emploi du temps, du plus grand trou au plus petit.
 
-Quatre écrans en lecture seule servent de destination aux points à traiter : **Pré-rentrée › 2. Services
-› Liste des services**, **Import / exports › Flux STS-Web › Contrôle de la remontée STS-web** (les anomalies de l'export, sans
+Quatre écrans en lecture seule servent de destination aux points à traiter : **Pré-rentrée › 1. Besoins
+› Tous les services (alignements)**, **Import / exports › Flux STS-Web › Contrôle de la remontée STS-web** (les anomalies de l'export, sans
 lancer l'assistant), **Emploi du temps › Qualité** et **Emploi du temps › Règles strictes
 enfreintes** (chaque cours placé qui enfreint une règle stricte, avec les règles en cause).
 
@@ -635,22 +635,24 @@ par matériel est disponible.
 Une fois les ressources de base en place, la pré-rentrée détermine les besoins en heures
 d'enseignement et génère automatiquement l'essentiel des cours et des groupes à placer.
 
-**Le menu « Pré-rentrée » suit l'ordre du travail**, en cinq sous-groupes numérotés :
+**Le menu « Pré-rentrée » suit le calendrier de la campagne**, en quatre phases numérotées ; chaque
+tableau de contrôle est rangé dans la phase qu'il vérifie :
 
-| Sous-groupe | Contenu, dans l'ordre |
+| Phase | Contenu, dans l'ordre |
 |---|---|
-| 1. Structure | MEF (§6.1) |
-| 2. Services | Services par classe, Liste des services (§6.2), ▶ Affecter les professeurs (§6.6) |
-| 3. Contrôler | TRMD (§6.3), puis les quatre tableaux croisés (§6.2) |
-| 4. Élèves | Élèves (§6.4), Élèves à regrouper / séparer, ▶ Affecter les élèves aux classes, Seuils de spécialité (§6.5), ▶ Générer les groupes de spécialité (§6.6) |
-| 5. Générer | ▶ Générer les cours (§6.6) |
+| 1. Besoins (novembre – mars) | MEF (§6.1), Services par classe, Tous les services (alignements), Heures par discipline / MEF, Répartitions par discipline / division (§6.2), TRMD (§6.3) |
+| 2. Élèves (juin) | Élèves à regrouper / séparer, ▶ Affecter les élèves aux classes, Seuils de spécialité (§6.5), ▶ Générer les groupes de spécialité (§6.6) |
+| 3. Équipes (juillet) | ▶ Affecter les professeurs (§6.6), Heures par professeur / division, Professeurs par discipline / division (§6.2) |
+| 4. Cours (juillet) | ▶ Générer les cours (§6.6) |
+
+La **liste des élèves** (§6.4) n'est pas dans la pré-rentrée : elle est dans **Ressources ›
+Élèves › Liste**, à côté des **Projets d'accompagnement** et des **Aménagements**.
 
 Le menu vous dit aussi où vous en êtes :
 - une **pastille** devant chaque sous-groupe donne l'état de l'étape correspondante du tableau de
-  bord : cercle vide *à faire*, point orange *en cours*, coche verte *terminée* (« 3. Contrôler »
-  n'en a pas : on y consulte seulement) ;
+  bord : cercle vide *à faire*, point orange *en cours*, coche verte *terminée* ;
 - un **compteur** à droite d'un écran signale des points à traiter qu'il permet de régler (ex. le
-  nombre de services sans enseignant à côté de « Liste des services ») ; rouge s'il faut corriger,
+  nombre de services sans enseignant à côté de « Tous les services (alignements) ») ; rouge s'il faut corriger,
   orange s'il faut vérifier ; survolez-le pour lire le détail ;
 - l'icône **▶** repère les **assistants**, qui modifient vos données (génération, affectation),
   par opposition aux écrans de saisie et de consultation.
@@ -658,7 +660,12 @@ Le menu vous dit aussi où vous en êtes :
 Deux règles d'ordre à retenir : **affectez les professeurs avant de générer les cours** (la
 génération recopie dans chaque cours les enseignants de son service ; une affectation faite après
 coup n'atteint pas les cours déjà générés) ; et **générer les groupes de spécialité crée des
-services** : repassez par « 3. Contrôler » avant de générer les cours.
+services** : repassez par les contrôles de « 1. Besoins » avant de générer les cours.
+
+**Un enseignement qui n'ouvre pas cette année dans une classe** : mettez ses heures à 0 dans le
+service de la classe (Services par classe). Sa ligne apparaît grisée ; il ne compte plus ni dans
+les besoins, ni dans l'affectation des professeurs, ni dans la génération des cours, ni dans le
+point à traiter « Services sans enseignant ». Votre retouche est gardée si le MEF change ensuite.
 
 ### 6.1 MEF
 
@@ -681,11 +688,12 @@ gabarit MEF avant d'affiner les Services classe par classe (§6.2).
 
 Un **Service** est l'affectation opérationnelle réelle (matière + classe ou groupe +
 professeur(s)), toujours dérivée d'un MefService (§6.1) — jamais créé ou supprimé directement.
-Les deux premiers écrans sont dans « 2. Services », les quatre tableaux croisés dans
-« 3. Contrôler » :
+Les écrans de saisie et les deux premiers tableaux croisés sont dans « 1. Besoins », les deux
+tableaux croisés des enseignants dans « 3. Équipes » :
 
-1. **Services par classe** (écran principal de saisie ; la **Liste des services**, juste en
-   dessous dans le menu, les montre tous à plat) — panneau maître/détail : la liste des
+1. **Services par classe** (écran principal de saisie ; **Tous les services (alignements)**, juste
+   en dessous dans le menu, les montre tous à plat et propose « Aligner » et « Désaligner » dans son
+   menu Actions) — panneau maître/détail : la liste des
    classes à gauche (avec Nom, MEF, Effectif prévisionnel, Effectif calculé), et à droite tous
    les Services de la classe sélectionnée, éditables en ligne (matière, discipline, effectif, les
    3 durées hebdomadaires — classe entière / effectif réduit / dédoublé —, pondération,
@@ -765,7 +773,7 @@ Trois assistants (icône ▶ dans le menu), dans l'ordre où les lancer :
   répartition se fait au fil de l'eau (« glouton »), sans corréler les différents vœux de
   spécialité d'un même élève entre eux — relancer l'assistant après un changement d'effectif peut
   faire migrer un élève d'un groupe à un autre.
-- **Affecter les professeurs** (sous-groupe « 2. Services ») — 3 étapes : simulation (aucune
+- **Affecter les professeurs** (phase « 3. Équipes ») — 3 étapes : simulation (aucune
   écriture), résultat de la simulation sous forme de propositions que vous pouvez cocher/décocher
   individuellement, puis application. Ne porte que sur les Services non verrouillés. À lancer
   *avant* « Générer les cours ».
@@ -1094,11 +1102,11 @@ détachés (le regroupement ULIS, par exemple).
   premier jour de l'année scolaire) ; un élève retiré voit son détachement s'arrêter la veille ;
 - dans la fiche de l'élève, rubrique **« Emploi du temps aménagé »** : toutes ses lignes, avec leurs
   dates et leur dispositif ; c'est là qu'on saisit un cours *non suivi* ;
-- dans **Ressources › Aménagements**, juste sous les projets d'accompagnement : toutes les lignes de tous les élèves, avec leur état
+- dans **Ressources › Élèves › Aménagements**, juste sous les projets d'accompagnement : toutes les lignes de tous les élèves, avec leur état
   (en cours, à venir, passé).
 
 **Le dispositif et les dates.** Une ligne peut être rattachée à un projet d'accompagnement de
-l'élève (ULIS, UPE2A, PPS : **Ressources › Projets d'accompagnement**). Laissez alors ses dates vides :
+l'élève (ULIS, UPE2A, PPS : **Ressources › Élèves › Projets d'accompagnement**). Laissez alors ses dates vides :
 elle suit celles du projet. Si vous changez les dates du projet alors que certaines lignes ont
 leurs propres dates, une fenêtre vous propose, ligne par ligne, de les raccourcir, de les décaler,
 de les détacher du projet ou de les supprimer.
@@ -1428,7 +1436,7 @@ Points d'attention :
    établissement).
 3. Si la classe doit être partagée en parties (dédoublement, LV2, spécialités) : configurez son
    découpage, puis créez les **Groupes** (§5.3) qui rassemblent les parties concernées.
-4. **Pré-rentrée > 1. Structure > MEF** (§6.1) : rattachez la classe à son MEF — un Service à volume nul est créé
+4. **Pré-rentrée > 1. Besoins > MEF** (§6.1) : rattachez la classe à son MEF — un Service à volume nul est créé
    automatiquement pour chaque ligne d'heures déjà définie sur ce MEF.
 5. **Services par classe** (§6.2) : ajustez les volumes horaires réels de la classe et affectez
    les professeurs.
@@ -1465,7 +1473,7 @@ niveau.
 
 **Des élèves importés de SIECLE n'apparaissent dans aucune classe.** Ce sont des nouveaux inscrits
 que le fichier ne rattache à aucune classe : ils sont créés sans classe (§6.4). Lancez **Affecter
-les élèves aux classes** (Pré-rentrée › 4. Élèves), ou choisissez leur classe sur leur fiche ; le
+les élèves aux classes** (Pré-rentrée › 2. Élèves), ou choisissez leur classe sur leur fiche ; le
 filtre « Sans classe » de la liste des élèves les retrouve.
 
 **Le calcul refuse de démarrer : « services de demi-pension non conformes ».** La grille horaire a
