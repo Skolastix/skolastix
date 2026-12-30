@@ -1223,3 +1223,12 @@ Avant toute modification, sur le commit `d3984d3` :
     signalé tant qu'on ne retouche pas la ligne (le score le montre) ;
   - **non vérifié dans le navigateur** (machine à ménager) : panneau de l'assistant, mesure des colonnes ;
     suite complète du back non lancée (consigne), ni PostgreSQL ; Caddy validé mais pas servi.
+
+### Clôture de la vague 1 — 2026-12-30
+
+Suites complètes après l'entrée 15, sur le commit `74307f1` (base de démo mise à niveau au
+préalable par `ensure_database_ready`, avec sauvegarde) :
+
+- back : `pytest` — 2 540 réussis, 3 ignorés, en 9 min 33 ;
+- front : `vitest run` — 873 réussis, 143 fichiers ; `npm run typecheck` sans erreur.
+
