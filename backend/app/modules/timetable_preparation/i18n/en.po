@@ -1173,3 +1173,45 @@ msgstr[1] "{count} proposals ignored (service locked in the meantime)."
 
 msgid "Conforme au MEF"
 msgstr "Matches MEF"
+
+msgid "Groupes de spécialité"
+msgstr "Specialty groups"
+
+msgid "Ajouter les spécialités demandées"
+msgstr "Add requested specialties"
+
+msgid "Vœux"
+msgstr "Wishes"
+
+msgid "Vœux non servis"
+msgstr "Unserved wishes"
+
+msgid "Horaire d'un groupe"
+msgstr "Weekly hours per group"
+
+msgid "Besoin"
+msgstr "Need"
+
+msgid "Groupes"
+msgstr "Groups"
+
+msgid "Groupes créés"
+msgstr "Groups created"
+
+msgid "Élèves max / groupe"
+msgstr "Max students / group"
+
+msgid "Groupes max"
+msgstr "Max groups"
+
+msgid "Choisissez une spécialité dans la liste de gauche pour voir ses groupes."
+msgstr "Choose a specialty in the list on the left to see its groups."
+
+msgid "Effectif max. d'un groupe de spécialité par défaut"
+msgstr "Default maximum size of a specialty group"
+
+msgid "Parties de classe"
+msgstr "Class parts"
+
+msgid "Groupe"
+msgstr "Group"

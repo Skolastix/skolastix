@@ -1,8 +1,31 @@
+import math
 from typing import Optional
-from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
-from sqlalchemy import Integer, ForeignKey
-from backend.app.core.models.base import Base, constrains
+from sqlalchemy.orm import Mapped, mapped_column, relationship, Session, object_session
+from sqlalchemy import Integer, ForeignKey, func
+from backend.app.core.models.base import Base, constrains, exposed, requires_access
 from backend.app.core.i18n import _, N_
+
+
+def default_specialty_group_minutes(ref_grade) -> int:
+    """
+    Horaire hebdomadaire par défaut d'un groupe de spécialité, faute de ligne de MEF : 4h en
+    Première (plafond de vœux = 3, trois spécialités), 6h en Terminale (plafond = 2) — la
+    corrélation officielle de la réforme du lycée.
+    """
+    return 240 if ref_grade is not None and ref_grade.specialty_choice_limit == 3 else 360
+
+
+def specialty_group_services_query(db: Session, subject_id: int, ref_grade_id: int):
+    """Services de groupe d'une spécialité à un niveau : le lien seuil → groupes (spec.md,
+    « Groupes de spécialité ») passe par eux, sans champ supplémentaire sur le groupe."""
+    from backend.app.modules.base_school.models.mef import Mef, MefService
+    from backend.app.modules.base_school.models.service import Service
+    return (
+        db.query(Service)
+        .join(MefService, Service.mef_service_id == MefService.id)
+        .join(Mef, MefService.mef_id == Mef.id)
+        .filter(Service.group_id.isnot(None), MefService.subject_id == subject_id, Mef.ref_grade_id == ref_grade_id)
+    )
 
 
 class SpecialtyGroupConfig(Base):
@@ -28,6 +51,113 @@ class SpecialtyGroupConfig(Base):
 
     subject: Mapped["Subject"] = relationship("Subject")
     ref_grade: Mapped["RefGrade"] = relationship("RefGrade")
+
+    # Écran « 1. Besoins › Groupes de spécialité » (spec.md, « Groupes de spécialité ») : une action
+    # sans sélection (la liste peut être vide), puis la création des groupes sur la sélection.
+    __actions__ = [
+        {
+            "id": "add_requested_specialties",
+            "label": N_("Ajouter les spécialités demandées"),
+            "type": "bulk_api",
+            "selection": "optional",
+        },
+    ]
+
+    @exposed(info={"label": N_("Vœux"), "readOnly": True, "after": "ref_grade_id"})
+    @property
+    def wish_count(self) -> int:
+        """Élèves du niveau (par leur MEF) qui ont demandé cette spécialité, classe ou non."""
+        from backend.app.modules.base_school.models.mef import Mef
+        from backend.app.modules.base_school.models.student import Student, StudentSpecialtyChoice
+        db = object_session(self)
+        if db is None or not self.subject_id or not self.ref_grade_id:
+            return 0
+        return (
+            db.query(func.count(StudentSpecialtyChoice.id))
+            .join(Student, StudentSpecialtyChoice.student_id == Student.id)
+            .join(Mef, Student.mef_id == Mef.id)
+            .filter(StudentSpecialtyChoice.subject_id == self.subject_id, Mef.ref_grade_id == self.ref_grade_id)
+            .scalar() or 0
+        )
+
+    @exposed(info={"label": N_("Groupes nécessaires"), "readOnly": True, "after": "max_groups_count"})
+    @property
+    def groups_needed(self) -> int:
+        """Groupes pour servir tous les vœux au seuil, plafonnés au nombre de groupes max."""
+        if not self.max_students_per_group:
+            return 0
+        needed = math.ceil(self.wish_count / self.max_students_per_group)
+        return min(needed, self.max_groups_count) if self.max_groups_count else needed
+
+    @exposed(info={"label": N_("Vœux non servis"), "readOnly": True, "after": "groups_needed"})
+    @property
+    def unserved_wish_count(self) -> int:
+        """Vœux au-delà de la capacité (groupes × seuil) : positif quand le plafond de groupes bloque."""
+        return max(0, self.wish_count - self.groups_needed * (self.max_students_per_group or 0))
+
+    @exposed(info={"label": N_("Horaire d'un groupe"), "type": "duration", "readOnly": True, "after": "unserved_wish_count"})
+    @property
+    def group_weekly_duration_minutes(self) -> int:
+        """Horaire de la ligne de MEF de la spécialité au niveau (la plus longue s'il y en a plusieurs),
+        sinon l'horaire officiel par défaut."""
+        from backend.app.modules.base_school.models.mef import Mef, MefService
+        db = object_session(self)
+        if db is None:
+            return 0
+        lines = db.query(MefService).join(Mef, MefService.mef_id == Mef.id).filter(
+            MefService.subject_id == self.subject_id, Mef.ref_grade_id == self.ref_grade_id,
+        ).all()
+        durations = [line.total_weekly_duration_minutes for line in lines if getattr(line, "total_weekly_duration_minutes", 0)]
+        return max(durations) if durations else default_specialty_group_minutes(self.ref_grade)
+
+    @exposed(info={"label": N_("Besoin"), "type": "duration", "readOnly": True, "aggregator": "sum", "after": "group_weekly_duration_minutes"})
+    @property
+    def need_minutes(self) -> int:
+        """Besoin en heures : groupes nécessaires × horaire d'un groupe."""
+        return self.groups_needed * self.group_weekly_duration_minutes
+
+    @exposed(info={"label": N_("Groupes"), "resource": "groups", "readOnly": True, "after": "need_minutes"})
+    @property
+    def group_ids(self) -> list:
+        """Groupes déjà créés pour cette spécialité à ce niveau (par leurs services de groupe)."""
+        db = object_session(self)
+        if db is None or not self.subject_id or not self.ref_grade_id:
+            return []
+        return sorted({service.group_id for service in specialty_group_services_query(db, self.subject_id, self.ref_grade_id)})
+
+    @exposed(info={"label": N_("Groupes créés"), "readOnly": True, "after": "group_ids"})
+    @property
+    def created_group_count(self) -> int:
+        return len(self.group_ids)
+
+    @classmethod
+    @requires_access("create")
+    def add_requested_specialties(cls, db: Session, ids: list[int] = None) -> dict:
+        """
+        Action « Ajouter les spécialités demandées » : une ligne de seuils pour chaque couple
+        (spécialité, niveau) demandé par au moins un élève et qui n'en a pas encore, avec l'effectif
+        max proposé par le réglage SPECIALTY_GROUP_DEFAULT_MAX_STUDENTS. La sélection est ignorée.
+        """
+        from backend.app.core.models.system_setting import SystemSetting
+        from backend.app.modules.base_school.models.mef import Mef
+        from backend.app.modules.base_school.models.student import Student, StudentSpecialtyChoice
+        from backend.app.modules.base_school.models.subject import Subject
+        raw = SystemSetting.get_system_setting_value(db, "SPECIALTY_GROUP_DEFAULT_MAX_STUDENTS")
+        default_max = int(raw) if raw and str(raw).isdigit() and int(raw) > 0 else 35
+        requested = (
+            db.query(StudentSpecialtyChoice.subject_id, Mef.ref_grade_id)
+            .join(Student, StudentSpecialtyChoice.student_id == Student.id)
+            .join(Mef, Student.mef_id == Mef.id)
+            .join(Subject, StudentSpecialtyChoice.subject_id == Subject.id)
+            .filter(Subject.is_specialty.is_(True))
+            .distinct().all()
+        )
+        existing = {(c.subject_id, c.ref_grade_id) for c in db.query(cls).all()}
+        created = 0
+        for subject_id, ref_grade_id in sorted(set(requested) - existing):
+            cls.create(db, {"subject_id": subject_id, "ref_grade_id": ref_grade_id, "max_students_per_group": default_max})
+            created += 1
+        return {"created_count": created}
 
     @constrains()
     def _check_subject_is_specialty(self, db: Session):

@@ -1892,7 +1892,10 @@ fiche (§ AH), les actions sont regroupées dans **un seul menu « Actions »** 
    `GenericPivot.vue`, § 15.L), seulement s'il y a une sélection et si leur `condition` — évaluée
    sur le tableau `records` des lignes sélectionnées — est vraie. Appel identique à celui du
    pivot : `api.callClassMethod(ressource, action.id, { kwargs: { ids } })`, puis
-   `resource:mutated` pour recharger la liste ; un échec s'affiche en notification. Les actions
+   `resource:mutated` pour recharger la liste ; un échec s'affiche en notification. Une action déclarée
+   `"selection": "optional"` est aussi offerte **sans sélection** (liste vide comprise) et reçoit
+   alors `ids: []` (2026-12-30 ; premier usage : « Ajouter les spécialités demandées » de l'écran
+   « Groupes de spécialité », qui crée des lignes quand la liste est encore vide). Les actions
    unitaires (`api`, `wizard`) restent dans la fiche : elles portent sur un seul enregistrement.
    Les actions `type: "bulk_wizard"` (ci-dessous) se rangent au même endroit, sous les mêmes
    conditions.

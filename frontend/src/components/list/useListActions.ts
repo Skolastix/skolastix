@@ -57,12 +57,13 @@ export function useListActions(props: ListActionsSource, emit: GenericListEmits,
   const listActions = computed(() => modelActions.value.filter(action => action.type === 'report'));
 
   // Actions groupées métier, seulement sur une sélection, et si leur `condition` (évaluée sur le
-  // tableau `records`, utils/fieldExpressions.ts — audit SEP-2) est vraie.
+  // tableau `records`, utils/fieldExpressions.ts — audit SEP-2) est vraie. Une action déclarée
+  // `selection: "optional"` est aussi offerte sans sélection (liste vide comprise), appelée alors
+  // avec `ids: []` (§ 15.AK).
   const bulkActions = computed(() => {
-    if (!options.selectedRecords.value.length) return [];
-    return modelActions.value
-      .filter(action => BULK_ACTION_TYPES.has(action.type ?? ''))
-      .filter(action => selectionConditionMet(action.condition, options.selectedRecords.value));
+    const bulk = modelActions.value.filter(action => BULK_ACTION_TYPES.has(action.type ?? ''));
+    if (!options.selectedRecords.value.length) return bulk.filter(action => action.selection === 'optional');
+    return bulk.filter(action => selectionConditionMet(action.condition, options.selectedRecords.value));
   });
 
   // Dupliquer la sélection (voir architecture.md § 15.AM) : seulement si le parent la gère et que le

@@ -26,6 +26,7 @@ vi.mock('../services/api', async (importOriginal) => ({
       id: 'plan_rooms', type: 'bulk_wizard', label: 'Planifier', condition: { domain: [['id', '!=', 2]], min_records: 1 },
       resourceKey: 'wizard_room_plannings', actionId: 'start_room_planning',
     },
+    { id: 'add_missing', type: 'bulk_api', label: 'Compléter', selection: 'optional' },
     { id: 'roster', type: 'report', report: 'room_roster', label: 'Fiche de salle' },
     { id: 'single', type: 'api', label: 'Action unitaire' },
   ],
@@ -86,10 +87,11 @@ beforeEach(() => {
 });
 
 describe('GenericList — menu « Actions »', () => {
-  it("sans sélection : ni action groupée ni Supprimer, impression et export de toute la liste", async () => {
+  it("sans sélection : seulement les actions groupées à sélection facultative, ni Supprimer, impression et export de toute la liste", async () => {
     const w = await monter();
     const lignes = await ouvrir(w);
     expect(lignes).toEqual([
+      'Compléter',
       'Imprimer', 'Fiche de salle',
       'Exporter', 'Exporter (Excel, .xlsx)', 'Exporter (LibreOffice, .ods)', 'Exporter (CSV)',
       'Exporter en choisissant les colonnes…', 'Exporter pour réimporter (Excel, .xlsx)',
@@ -101,7 +103,7 @@ describe('GenericList — menu « Actions »', () => {
     const w = await monter();
     await selectionner(w, [0, 2]);
     const lignes = await ouvrir(w);
-    expect(lignes.slice(0, 5)).toEqual(['Aligner', 'Archiver', 'Planifier', 'Imprimer (2)', 'Fiche de salle']);
+    expect(lignes.slice(0, 6)).toEqual(['Aligner', 'Archiver', 'Planifier', 'Compléter', 'Imprimer (2)', 'Fiche de salle']);
     expect(lignes).toContain('Exporter (2)');
     expect(lignes).not.toContain('Action unitaire');
     expect(lignes[lignes.length - 1]).toBe('Supprimer les 2 lignes sélectionnées');
@@ -117,6 +119,15 @@ describe('GenericList — menu « Actions »', () => {
     expect(lignesSeule).not.toContain('Planifier');
     expect(lignesSeule[0]).toBe('Archiver');
     seule.unmount();
+  });
+
+  it("lance sans sélection une action à sélection facultative, avec ids vide", async () => {
+    const w = await monter();
+    await ouvrir(w);
+    entree('Compléter').click();
+    await flushPromises();
+    expect(callClassMethod).toHaveBeenCalledWith('classrooms', 'add_missing', { kwargs: { ids: [] } });
+    w.unmount();
   });
 
   it("lance l'action groupée sur les ids sélectionnés (kwargs.ids) et imprime la sélection", async () => {

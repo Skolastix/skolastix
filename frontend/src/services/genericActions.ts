@@ -27,6 +27,8 @@ export interface ModelAction {
   // Action groupée ouvrant un assistant d'une autre ressource (`bulk_wizard`, § 15.AK).
   resourceKey?: string;
   actionId?: string;
+  // Action groupée offerte aussi sans sélection (liste vide comprise), appelée avec `ids: []`.
+  selection?: 'optional';
 }
 
 const GENERIC_ACTIONS_KEY = 'genericActions';
