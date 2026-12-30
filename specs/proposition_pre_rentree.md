@@ -1,7 +1,7 @@
 # Pré-rentrée : comprendre l'enchaînement et simplifier le menu — proposition
 
 *Statut : **proposition en cours de travail, ouverte le 29 décembre 2026** (décisions prises : n° 1 à 15
-(la 3 ajustée, la 5 revue, la cible de la 6 reportée, la 7 : pas d'état « désactivé ») ; lots 1 à 4 réalisés). Elle porte sur la rubrique **Pré-rentrée** du menu (module `timetable_preparation`,
+(la 3 ajustée, la 5 revue, la cible de la 6 reportée, la 7 : pas d'état « désactivé ») ; lots 1 à 5 réalisés). Elle porte sur la rubrique **Pré-rentrée** du menu (module `timetable_preparation`,
 `backend/app/modules/timetable_preparation/ui.json`), ses écrans et ses quatre assistants
 (`wizards/`), et sur les règles de propagation MEF → services (`base_school/models/mef.py`,
 `service.py`). Fonctionnel actuel : `spec.md`, « Menu de la pré-rentrée : un parcours guidé » et
@@ -1599,6 +1599,12 @@ tout part des deux contrôles déjà en place :
 qui ouvre un assistant sur la sélection (§ 15.AK) ; rien de propre à cet écran. *Plus tard* : ôter
 un lien depuis la fenêtre de conflit du visualiseur, comme le mode diagnostic d'EDT.
 
+**Réalisé le 30 décembre 2026 (lot 5)**, avec trois précisions (plan détaillé du lot 5) : le refus
+« cours déjà placés ensemble » ne vaut que pour un lien **saisi à la main** (un lien recréé par une
+inscription ne bloque pas un import) ; l'option de « Répartir les élèves dans les groupes » est
+**décochée** par défaut ; l'action vit dans le menu « Actions » de la **liste** des classes (le
+bouton ⚙ de sa barre d'outils), comme toute action sur une sélection.
+
 ## 5. Ce qu'EDT fait et que Skolastix ne fait pas encore
 
 À verser dans `roadmap.md` § 3 une fois tranché :
@@ -1650,7 +1656,7 @@ vérification dans le navigateur quand l'écran change, un commit par étape tes
 | 2. Menu et rangement | Menu de la pré-rentrée par phase (1. Besoins, 2. Élèves, 3. Équipes, 4. Cours), tableaux croisés rangés dans leur phase, frise du tableau de bord dans le même ordre (MEF → Élèves → Services → Cours). « Élèves » dans Ressources, après « Groupes », avec Liste · Projets d'accompagnement · Aménagements. Services à 0 h : ligne grisée (`decorations`), « Services sans enseignant » limité aux services qui ont des heures, phrase du guide. Les entrées des spécialités restent celles d'aujourd'hui jusqu'au lot 4. | P2, P4 ; décisions 2, 3, 7 ; figure 5 | — | **Réalisé le 30 décembre 2026** (menu en quatre phases, Ressources › Élèves, services à 0 h grisés et hors du point à traiter, frise réordonnée ; Salles, Matériels et Aménagements déclarés directement dans Ressources) |
 | 3. Recopie du MEF champ par champ | Modifier une ligne de MEF ne recopie que les champs modifiés, et seulement dans les services qui ne les ont pas retouchés ; alignements traités en bloc ; colonne « Conforme au MEF » ; action « Réinitialiser depuis le MEF ». Rend sûr le geste « mettre à 0 h » de la décision 7. | P3 (C2) ; décision 1 | — | **Réalisé le 30 décembre 2026** (recopie champ par champ, règle des alignements, colonnes « Services retouchés » et « Conforme au MEF », action « Réinitialiser depuis le MEF » dans Services par classe et Tous les services (alignements) ; le message après enregistrement prévu par P3 est remplacé par la colonne « Services retouchés », faute de mécanisme générique) |
 | 4. Groupes de spécialité en deux temps | Écran « 1. Besoins › Groupes de spécialité » (seuils modifiables dans la ligne, vœux, groupes, besoin, créés ; Actions › « Créer les groupes », « Ajouter les spécialités demandées » ; réglage « Effectif max. d'un groupe de spécialité par défaut », 35 ; seuil vide : spécialité ignorée et signalée) ; assistant « 2. Élèves › Répartir les élèves dans les groupes ». Exigences de P1 : aucune ligne de MEF de spécialité ne crée de service de classe, relancer remplace groupes et services, test qui compte tous les services et cours. Protection des cours placés avant « Générer les cours » (P8). Menu ajusté (14 entrées). | P6, P7 (écarté ; son aller-retour réglé par « Ajouter les spécialités demandées »), P1 (bug C7), P8 ; décisions 3 (ajustée), 4 ; figures 5, 9 | 2 (menu), 3 (services) | Réalisé |
-| 5. Liens entre parties de classe | Onglet « Liens entre parties » de la fiche Classe (`division_id` stocké sur le lien, champ calculé « Élèves en commun ») ; règles d'ajout (même classe, paire remise dans l'ordre, lien saisi marqué non automatique, refus si des cours des deux parties sont déjà placés ensemble) ; action « Supprimer les liens facultatifs », proposée aussi à la fin de « Répartir les élèves dans les groupes » ; lien recréé quand un élève entre dans deux parties non liées. | P10 (C12) ; décision 15 ; figure 10 | 1 (contrôle au placement), 4 (assistant de répartition) | À faire |
+| 5. Liens entre parties de classe | Onglet « Liens entre parties » de la fiche Classe (`division_id` stocké sur le lien, champ calculé « Élèves en commun ») ; règles d'ajout (même classe, paire remise dans l'ordre, lien saisi marqué non automatique, refus si des cours des deux parties sont déjà placés ensemble) ; action « Supprimer les liens facultatifs », proposée aussi à la fin de « Répartir les élèves dans les groupes » ; lien recréé quand un élève entre dans deux parties non liées. | P10 (C12) ; décision 15 ; figure 10 | 1 (contrôle au placement), 4 (assistant de répartition) | Réalisé |
 | 6. TRMD par établissement et dotation | Écran « TRMD et dotation » en panneaux imbriqués (liste des établissements, fiche de dotation, TRMD de l'établissement choisi) ; modèle de synthèse de la dotation, trois valeurs saisies sur l'établissement, IMP en heures ; sélection d'office d'une liste à une seule ligne (générique) ; imbrication de panneaux (générique) ; TRMD en consultation, liens « Ouvrir dans l'écran Enseignants » ; loupes du TRMD (colonnes, ouverture d'une fiche ou d'un écran depuis une ligne). | P5 (C3, C9, C11) ; décisions 5, 9 à 14 ; figures 2 bis, 4, 8 | 2 (entrée de menu) | À faire |
 
 ### Plan détaillé du lot 4 (30 décembre 2026)
@@ -1699,6 +1705,8 @@ Choix pris avec l'utilisateur au lancement du lot, après lecture des fiches 162
    semés).
 
 ### Plan détaillé du lot 5 (30 décembre 2026)
+
+*Réalisé le 30 décembre 2026, étape par étape (un commit chacune).*
 
 Choix pris à la lecture du code, au lancement du lot :
 - **`division_id` du lien** : une vraie clé vers la classe (la liste intégrée de la fiche Classe en a

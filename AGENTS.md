@@ -23,8 +23,8 @@ Contexte du projet, à lire avant d'intervenir :
     [audit_architecture/](specs/audit_architecture/) ;
   - [proposition_pre_rentree.md](specs/proposition_pre_rentree.md) — proposition en cours sur la
     rubrique Pré-rentrée (décisions 1 à 15 prises les 2026-12-29 et 30, dont l'ordre de réalisation
-    en six lots ; lots 1 à 4 réalisés : C13, C14, menu par phase, recopie du MEF champ par champ,
-    groupes de spécialité en deux temps) :
+    en six lots ; lots 1 à 5 réalisés : C13, C14, menu par phase, recopie du MEF champ par champ,
+    groupes de spécialité en deux temps, liens entre parties de classe) :
     enchaînement des écrans et des assistants, comparaison avec le module Prérentrée d'EDT, constats
     dont le double comptage des spécialités (corrigé par le lot 4) et le placement à la main qui
     ignorait les parties de classe (C13, corrigé le 2026-12-30) et la vue d'une classe sans les

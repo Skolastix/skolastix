@@ -530,16 +530,32 @@ manuellement en pré-rentrée.
 
 Une **classe** (Division) regroupe un ensemble d'élèves suivant le même parcours. La liste
 affiche le nom de la classe (les autres colonnes s'ajoutent par le sélecteur de colonnes). La
-fiche compte six onglets : **Général** (identification, professeur principal, salle préférée),
+fiche compte huit onglets : **Général** (identification, professeur principal, salle préférée),
 **Effectifs** (nombre d'élèves, effectifs par MEF, MEF et services liés), **Élèves** (partitions
-et élèves de la classe), **Contraintes mobiles** et **Contraintes fixes** (voir §7.1), et
-**Cours** (la liste, en consultation, des cours de la classe).
+et élèves de la classe), **Contraintes mobiles** et **Contraintes fixes** (voir §7.1), **Cours**
+(la liste, en consultation, des cours de la classe), **Emploi du temps** et **Liens entre
+parties** (ci-dessous).
 
 Une classe peut être découpée en **parties de classe** — un découpage (Partition) de la classe
 en parts (ex. dédoublement en deux, LV2, spécialités), chaque part étant elle-même une
 « ClassPart ». Ce découpage sert ensuite de brique pour constituer des **Groupes** (§5.3) qui
 peuvent mélanger des parties de classes différentes (ex. un groupe de LV2 allemand rassemblant
 des élèves de plusieurs classes).
+
+**Liens entre parties.** Deux parties de partitions différentes d'une même classe (un hispaniste
+peut aussi être latiniste) sont **liées** : leurs cours ne peuvent pas avoir lieu en même temps.
+L'application pose ces liens d'office, par précaution, à la création des parties. L'onglet
+**Liens entre parties** de la fiche les montre, avec pour chacun le nombre d'**élèves en commun**
+et s'il a été **créé automatiquement**. La corbeille ôte un lien (refusé s'il a des élèves en
+commun) ; **Ajouter un lien** en pose un entre deux parties de la classe (refusé si des cours de
+ces parties sont déjà placés en même temps) ; enregistrez la fiche pour appliquer. Un lien ôté
+revient tout seul dès qu'un élève est inscrit dans les deux parties.
+
+Une fois les élèves dans leurs groupes, **Actions › Supprimer les liens facultatifs**, sur les
+classes sélectionnées, ôte d'un coup les liens créés automatiquement qu'aucun élève commun ne
+justifie, après un aperçu par classe ; un lien saisi à la main est gardé. « Répartir les élèves
+dans les groupes » (§6.5) le propose aussi en option. Ôter ces liens laisse plus de liberté au
+placement : les cours de ces parties peuvent alors avoir lieu en même temps.
 
 ### 5.3 Groupes
 
@@ -788,7 +804,9 @@ spécialités sans groupe et les élèves sans place, puis l'assistant met chaqu
 de chacune de ses spécialités, **sans dépasser l'effectif prévu**, en gardant autant que possible
 ensemble les élèves d'une même classe. Il crée à ce moment les parties de classe (une par classe et
 par groupe) qui composent les groupes ; l'option « Supprimer les parties de classe restées vides »
-(cochée) fait le ménage. Relancer remplace la répartition précédente. Nécessite qu'un plafond de
+(cochée) fait le ménage, et l'option « Supprimer ensuite les liens facultatifs des classes du
+niveau » (décochée) ôte les liens sans élève commun (§5.2). Relancer remplace la répartition
+précédente. Nécessite qu'un plafond de
 vœux soit défini pour le niveau (référentiel « Niveaux »).
 
 ### 6.6 Génération automatique des cours et des groupes
