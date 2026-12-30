@@ -1698,6 +1698,38 @@ Choix pris avec l'utilisateur au lancement du lot, après lecture des fiches 162
    dans les groupes » dans 2. Élèves ; « Seuils de spécialité » retiré (fait à l'étape 2) ; documentation (spec.md, guide) et jeu de démonstration (seuils
    semés).
 
+### Plan détaillé du lot 5 (30 décembre 2026)
+
+Choix pris à la lecture du code, au lancement du lot :
+- **`division_id` du lien** : une vraie clé vers la classe (la liste intégrée de la fiche Classe en a
+  besoin), posée par `create` d'après les deux parties, qui doivent être de la même classe. Pas de
+  champ calculé stocké : il donne un entier, pas une clé, et un lien ne se modifie jamais (une partie
+  ne change pas de classe). Migration de `base_school` : remplir la colonne des liens existants ;
+- **« créé automatiquement »** : le défaut du champ passe à non ; seule la création automatique (à la
+  création d'une partie, et quand un élève entre dans deux parties non liées) le met à oui. Le champ
+  n'est pas saisissable ;
+- **refus « cours déjà placés ensemble »** : contrôlé pour les liens **saisis à la main** seulement.
+  Un lien recréé parce qu'un élève entre dans les deux parties ne bloque pas cette inscription (un
+  import SIECLE ne doit pas échouer pour un emploi du temps déjà placé) ; le conflit est alors signalé
+  par le placement, comme tout conflit d'élèves.
+
+Étapes, chacune testée et commitée à part :
+1. *Modèle* : `division_id`, paire remise dans l'ordre, même classe imposée, défaut « créé
+   automatiquement » à non ; une seule fonction « élèves en commun », appelée par `delete` (refus
+   inchangé) et par le champ calculé `common_student_count` (calcul groupé pour une liste) ; refus de
+   l'ajout si des cours des deux parties sont placés en même temps (extension de `timetable_base`) ;
+   relation `Division.class_part_link_ids` ; migration.
+2. *Onglet « Liens entre parties » de la fiche Classe* (Ressources › Classes) : liste intégrée
+   (partie A, partie B, élèves en commun, créé automatiquement), parties proposées limitées à la
+   classe ; la croix ôte, « + Ajouter » crée.
+3. *Action « Supprimer les liens facultatifs »* (Ressources › Classes › Actions, sur la sélection) :
+   assistant avec aperçu du nombre de liens par classe ; liens automatiques sans élève commun
+   seulement. Proposée aussi en option, décochée, à la fin de « ▶ Répartir les élèves dans les
+   groupes ».
+4. *Le lien suit les élèves* : une inscription dans une partie recrée, s'il avait été ôté, le lien
+   avec chaque autre partie de la classe où l'élève est inscrit.
+5. *Documentation et clôture* : spec.md, guide, lot 5 marqué réalisé.
+
 **Reporté, hors lots** : la cible de la décision 6 (ventilation par discipline affichée dans le
 panneau de dotation) ; ce qu'EDT fait et que Skolastix ne fait pas encore (section 5), à verser
 dans `roadmap.md`.
