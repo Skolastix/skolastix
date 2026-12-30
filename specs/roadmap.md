@@ -237,6 +237,12 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
 
 ### 11. Gestion des gros volumes d'établissements
 - Migration vers PostgreSQL
+  - *À tester (noté le 2026-12-30, suivi de l'audit d'architecture n° 15) :* la **restauration
+    d'une base PostgreSQL** quand plusieurs processus serveur tournent (plusieurs workers et
+    l'exécuteur des calculs à part, réglage par défaut du paquet depuis BACK-8). Sous SQLite, chaque
+    processus suit désormais le fichier remplacé ; sous PostgreSQL, les autres processus peuvent
+    garder des connexions vers l'ancienne base. Piste : `pg_terminate_backend` avant le `DROP`, et
+    `pool_pre_ping`. Il faut une vraie instance PostgreSQL pour l'essayer.
 - Possibilité de versionner / snapshot de la base de données (que l'on travaille en local ou sur le serveur centralisé)
   *Réflexion en cours (décembre 2026) : les essais d'emploi du temps par duplication de base (pas de
   photos dans la base), et une base par année scolaire — voir
