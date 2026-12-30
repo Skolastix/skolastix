@@ -2180,7 +2180,7 @@ Gabarit réglementaire d'enseignement lié à un MEF. Il sert de « patron » po
 > - **Alignements** : les services d'un même alignement partagent leur découpage (voir « Alignement » plus bas). Une **durée** n'est donc recopiée que sur **tout** l'alignement ou sur **aucun** de ses services : aucun si l'un d'eux l'a retouchée, ou si l'alignement compte des services d'une autre ligne de MEF.
 > - **Effectif réduit** : `reduced_group_student_count` n'est pas un champ miroir (lu en direct sur le gabarit) ; quand il change, les répartitions en effectif réduit de tous les services du gabarit sont recalculées.
 > - **Suivi** : la ligne de MEF affiche le nombre de ses services qui s'en écartent (`diverging_service_count`, « Services retouchés »), et chaque service l'indicateur `is_synced_with_mef_service` (« Conforme au MEF »).
-> - **Revenir au MEF** : action groupée sur une sélection de services (Pré-rentrée › 1. Besoins › Tous les services (alignements)), qui leur redonne toutes les valeurs de leur gabarit ; seul moyen de défaire une retouche d'un coup.
+> - **Revenir au MEF** : action groupée sur une sélection de services (Services par classe, Tous les services (alignements)), qui leur redonne toutes les valeurs de leur gabarit ; seul moyen de défaire une retouche d'un coup.
 > - `student_count` n'est jamais propagé (voir ci-dessous).
 
 > **Suppression en cascade** : supprimer un `MEFService` supprime aussi tous les `Service` (et leurs `ServiceRepartition`) générés à partir de lui. Un `Service` référence toujours un `MEFService` (voir 4quinquies) — il ne peut donc jamais y avoir de `Service` orphelin après cette suppression.
