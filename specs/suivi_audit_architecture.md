@@ -2824,7 +2824,7 @@ Rien n'a changé à l'écran. La question, pour chacun : faut-il l'activer ?
 | 7 | Base qui contient des doublons | Sa mise à niveau est refusée, avec la liste des doublons ; la correction se fait en SQL, l'application n'a pas d'outil | 26 |
 | 8 | Nom du libellé dans les `ui.json` | `label` seul ; `string` et `overrideLabel` sont refusés au démarrage | 24 |
 | 9 | Journaux et calendrier des périodes | Journaux gardés 6 mois ; le calendrier des périodes ne s'importe plus ligne par ligne | 14-15 |
-| 10 | Sessions | Chacun se reconnecte une fois au déploiement ; durée de vie absolue de 12 h ; avec la fenêtre d'une heure, 20 échecs sur un compte depuis plusieurs adresses le bloquent une heure | 28-29 |
+| 10 | Sessions | Chacun se reconnecte une fois au déploiement ; durée de vie absolue de 12 h ; avec la fenêtre d'une heure, 20 échecs sur un compte depuis plusieurs adresses le bloquent une heure — **validé le 2026-12-30** | 28-29 |
 | 11 | « Retirer et placer » depuis une fiche | Seule la place est posée (créneau, semaine, durée) ; les autres champs modifiés sont à enregistrer de nouveau | 20 |
 
 #### Non fait, à décider
