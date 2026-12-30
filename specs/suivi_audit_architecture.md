@@ -2825,7 +2825,7 @@ Rien n'a changé à l'écran. La question, pour chacun : faut-il l'activer ?
 | 8 | Nom du libellé dans les `ui.json` | `label` seul ; `string` et `overrideLabel` sont refusés au démarrage — **validé le 2026-12-30** | 24 |
 | 9 | Journaux et calendrier des périodes | Journaux gardés 6 mois ; le calendrier des périodes ne s'importe plus ligne par ligne — **validé le 2026-12-30** | 14-15 |
 | 10 | Sessions | Chacun se reconnecte une fois au déploiement ; durée de vie absolue de 12 h ; avec la fenêtre d'une heure, 20 échecs sur un compte depuis plusieurs adresses le bloquent une heure — **validé le 2026-12-30** | 28-29 |
-| 11 | « Retirer et placer » depuis une fiche | Seule la place est posée (créneau, semaine, durée) ; les autres champs modifiés sont à enregistrer de nouveau | 20 |
+| 11 | « Retirer et placer » depuis une fiche | Seule la place est posée (créneau, semaine, durée) ; les autres champs modifiés sont à enregistrer de nouveau — **à faire (décidé le 2026-12-30)** : voir n° 20 | 20 |
 
 #### Non fait, à décider
 
@@ -2839,6 +2839,7 @@ Rien n'a changé à l'écran. La question, pour chacun : faut-il l'activer ?
 | 17 | Purge de `revoked_sessions` sans déconnexion | Proposée (au démarrage ou par une tâche régulière) ; aujourd'hui, chaque déconnexion purge | 28 |
 | 18 | Contrôle de la paire de sites | Devenu redondant (la paire est toujours rangée dans le même ordre) ; il pourrait être retiré | 26 |
 | 19 | **Régression (entrée 19)** : 5 liens « Ouvrir » du tableau de bord donnent une liste vide avec « Ce filtre ne peut pas être appliqué » — cours placés en attente de salle (`unassigned_classroom_count`), enseignants en sous-service et en sur-service (`hsa_duration_minutes`), services de demi-pension non conformes (`is_conform`), projets d'accompagnement sans accompagnant (`unaccompanied_course_count`), classes sans élève (`student_ids`) | Trouvé le 2026-12-30 en vérifiant la décision n° 2 ; noté sans correction, à la demande de l'utilisateur. Le serveur refuse un filtre sur un champ calculé sans expression SQL, alors que le tableau de bord compte ces lignes dans le navigateur : le chiffre s'affiche, la liste ne s'ouvre pas. Correctif proposé : une expression SQL (`@exposed(sql=…)`) pour ces cinq champs | 19 |
+| 20 | « Retirer et placer » depuis une fiche en **une seule transaction** | **À faire (décidé le 2026-12-30).** Aujourd'hui (n° 11), le bouton pose seulement la place (`place_displacing` : créneau, semaine, durée) ; les autres champs modifiés de la fiche (enseignant, salles…) restent à enregistrer de nouveau, au risque d'être perdus si l'on quitte la fiche. À faire : le bouton envoie aussi ces champs, et le serveur pose la place et les enregistre dans la même transaction — tout passe ou rien. Élargir `place_displacing` ou en créer une variante pour la fiche ; mettre à jour `spec.md` (§ 7 de la grille) | 20 |
 
 ### À faire ou à vérifier par l'utilisateur
 
