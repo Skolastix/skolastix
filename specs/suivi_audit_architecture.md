@@ -2831,7 +2831,7 @@ Rien n'a changé à l'écran. La question, pour chacun : faut-il l'activer ?
 
 | N° | Sujet | Pourquoi ce n'est pas fait | Entrée |
 |---|---|---|---|
-| 12 | Préfixe des routes par module (`/api/timetable_solver/…`) | Les onglets restés sur l'ancienne version recevraient des 404 ; le risque de collision est déjà couvert par un contrôle au démarrage | 25 |
+| 12 | Préfixe des routes par module (`/api/timetable_solver/…`) | Les onglets restés sur l'ancienne version recevraient des 404 ; le risque de collision est déjà couvert par un contrôle au démarrage — **à faire (décidé le 2026-12-30), sous une forme plus simple que l'audit** : pas de préfixe par module. Les 4 routes de `timetable_solver` encore sous `/api/timetable/` (`GET …/courses/{course_id}/heatmap`, `GET …/score`, `GET …/status`, `POST …/stop`) passent sous `/api/solver/`, son espace de noms ; `/api/timetable/` reste au seul `timetable_base`. Adapter les appels du front, le client du calcul, les tests et le contrat typé ; le bandeau de nouvelle version couvre les onglets restés ouverts. Les routes génériques (`/api/generic/{ressource}`) ne sont pas concernées | 25 |
 | 13 | Route de l'emploi du temps d'un élève | C'est une lecture, hors du périmètre de GEN-5 | 20 |
 | 14 | Erreurs de validation champ par champ dans la fiche (`details.fields`) | Le serveur les envoie, la fiche ne les affiche pas encore | 20 |
 | 15 | Restauration d'une base PostgreSQL avec plusieurs processus | Il faut une vraie instance PostgreSQL pour la traiter | 29 |
