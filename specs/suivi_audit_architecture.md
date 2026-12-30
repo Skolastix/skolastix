@@ -2534,3 +2534,15 @@ préalable par `ensure_database_ready`, avec sauvegarde) :
   suspect vu au passage (§ 3.C « voir §20.B », pas de CI pour PostgreSQL) laissé tel quel. Le découpage
   rend les sections longues (§ 15 : 3 200 lignes, § 28 : 1 735) plus faciles à ouvrir mais pas plus
   courtes : les découper davantage changerait les lettres, donc non fait.
+
+### Clôture de la vague 2 — 2026-12-30
+
+Suites complètes après l'entrée 27, sur le commit `7a721791` :
+
+- back : `pytest` — 2 759 réussis, 3 ignorés, en 10 min 28 ;
+- front : `vitest run` — 1 000 réussis, 167 fichiers ; `npm run typecheck` sans erreur.
+
+**Décision du 2026-12-30 : BACK-6 écarté.** Le plan multi-base (lots 1 à 4 de
+`plan_montee_en_charge_multi_base.md`), rangé en vague 3 par l'audit, ne sera pas réalisé dans ce
+chantier ; l'utilisateur l'a refusé. La vague 3 se limite à SEC-5 et BACK-8, sous réserve de sa
+décision sur ces deux points.
