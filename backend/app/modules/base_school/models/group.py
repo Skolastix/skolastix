@@ -609,7 +609,9 @@ def ensure_specialty_class_parts(db: Session, partition: Partition, subject, cou
     """Complète (ne réduit jamais) le nombre de ClassPart de `partition` jusqu'à `count`, pour les
     groupes de spécialité (voir find_or_create_specialty_partition ci-dessus). **API publique de
     `base_school`**, comme elle (architecture.md § 28.S)."""
-    parts = sorted(partition.class_parts, key=lambda cp: cp.id)
+    # Requête plutôt que `partition.class_parts` : cette relation, déjà chargée, ne voit pas les
+    # parties créées depuis dans la même session, et en ferait recréer.
+    parts = db.query(ClassPart).filter(ClassPart.partition_id == partition.id).order_by(ClassPart.id).all()
     while len(parts) < count:
         parts.append(ClassPart.create(db, {
             "partition_id": partition.id,

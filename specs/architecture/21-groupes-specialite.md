@@ -53,19 +53,35 @@ génération automatique du gabarit `MefService`.
   pour un MEF est indépendant des professeurs qui la dispensent ensuite, la multiplicité vient
   toujours de `Service` (un par groupe), jamais de `MefService` lui-même.
 
-### C. Wizard `wizards/specialty_group_generation.py`
+### C. Deux assistants : « Créer les groupes » puis « Répartir les élèves dans les groupes »
 
-Même patron que `WizardTeacherAssignment` (§20.E) : trois étapes (sélection du niveau / aperçu /
-résultat), `rpc_preview` en dry-run suivi de `rpc_generate`, deux fois le **même** calcul
-(`_compute_specialty_plan`) pour garantir que l'aperçu et la génération ne peuvent jamais diverger.
+Depuis le 2026-12-30 (proposition_pre_rentree.md, décision 4, lot 4), les groupes de spécialité se
+font en deux temps ; jusque-là, un seul assistant (`specialty_group_generation.py`, « Générer les
+groupes de spécialité ») créait tout d'un coup, après l'affectation des élèves aux classes.
 
-- **Regroupement en parcours** : les `StudentSpecialtyChoice` d'un élève, triées par rang, forment
-  un tuple — les élèves partageant le même tuple sont comptés ensemble à l'aperçu (colonne
-  "Parcours").
-- **Bin-packing par matière** : glouton round-robin (mode « minimisant les liens », voir A) — pour
-  chaque matière choisie, `groups_needed = ceil(effectif / max_students_per_group)`, plafonné par
-  `max_groups_count` si renseigné (avec avertissement explicite en cas de dépassement, jamais une
-  troncature silencieuse).
+**Premier temps, `wizards/specialty_group_creation.py`** (menu Actions de l'écran « 1. Besoins ›
+Groupes de spécialité », sur les lignes de `SpecialtyGroupConfig` sélectionnées) : crée les
+`Group` **vides** d'une spécialité à un niveau, chacun avec son effectif prévu (`student_count`,
+vœux répartis à parts égales) et **un `Service`** (champs miroirs de la ligne de MEF du MEF le plus
+demandé, `Service._MEF_SERVICE_MIRROR_FIELDS`, avec `group_id` au lieu de `mef_division_id`) ;
+cette ligne de MEF passe à « Service par classe » décoché (`MefService.generates_class_services`,
+§4bis) et ses services par classe à 0 h. Relancer remplace les groupes de la spécialité (services,
+puis cours, puis groupes et leurs parties orphelines, dans cet ordre : un cours supprimé déclenche
+`cleanup_orphaned_group`, qui ne doit pas trouver de service encore attaché). **Jamais deux
+`Service` sur le même `Group`**, ce que `_courses_from_group_service` (voir D) ne saurait pas
+dédupliquer.
+
+**Second temps, `wizards/specialty_group_generation.py`** (« Pré-rentrée › 2. Élèves › ▶ Répartir
+les élèves dans les groupes ») : même patron que `WizardTeacherAssignment` (§20.E), trois étapes
+(niveau / aperçu / résultat), `rpc_preview` en dry-run puis `rpc_generate`, deux fois le **même**
+calcul (`_compute_specialty_plan`) pour que l'aperçu et la répartition ne divergent jamais. Il ne
+crée ni groupe ni service.
+
+- **Répartition par spécialité** (`_distribute`) : les élèves (ayant une classe) qui demandent la
+  spécialité sont versés classe par classe, par effectif décroissant, d'abord dans le groupe qui
+  contient déjà leur classe puis dans celui qui a le plus de place, **sans jamais dépasser
+  `Group.student_count`** ; ceux qui restent sans place sont signalés. Garder une classe ensemble
+  réduit le nombre de parties de classe, donc de liens entre parties.
 - **Partition scopée par (division, matière), pas par les deux stratégies existantes de
   `find_or_create_partition`** (§5bis) : ni `subject_ids` (une seule `ClassPart` par matière, alors
   qu'un groupe de spécialité peut nécessiter d'en distribuer plusieurs par division), ni
@@ -74,31 +90,24 @@ résultat), `rpc_preview` en dry-run suivi de `rpc_generate`, deux fois le **mê
   sans ambiguïté la `Partition` propre à cette matière dans cette division — un petit résolveur
   dédié (`find_or_create_specialty_partition`/`ensure_specialty_class_parts`, `group.py`, juste
   après `find_or_create_partition`) plutôt qu'un mésusage des deux stratégies génériques
-  existantes.
-- **`Group` cross-division** : `find_or_create_group` (§6), déjà générique, sans changement.
-- **`MefService` auto-généré, jamais recréé s'il existe** (recherche par `(mef_id, subject_id)`,
-  voir B) : volume par défaut dérivé du référentiel officiel (6h si `specialty_choice_limit == 3`,
-  4h si `== 2`), éditable ensuite comme n'importe quel `MefService`. Si le bin d'un groupe mélange
-  plusieurs MEF (rare), le MEF majoritaire est retenu comme porteur du `Service` — **jamais deux
-  `Service` sur le même `Group`**, ce que `_courses_from_group_service` (voir D) ne saurait pas
-  dédupliquer.
-- **`Service` toujours créé, jamais réutilisé** — un par groupe, en copiant les champs miroirs du
-  `MefService` (`Service._MEF_SERVICE_MIRROR_FIELDS`, même construction que
-  `Service.generate_from_mef_service`, §4bis) avec `group_id` au lieu de `mef_division_id`.
-- **Réexécution** : une passe de nettoyage précède la passe d'affectation (retire d'abord tous les
-  élèves concernés de toutes les `ClassPart` existantes de leur partition de spécialité, avant de
-  les réaffecter à leur nouveau bin) — évite qu'un élève ayant changé de groupe se retrouve
-  transitoirement dans deux `ClassPart` de la même `Partition` (interdit par
-  `Student._check_student_class_parts`, §6ter). Contrairement à `MEFService`/`MefDivision → Service`
-  (§4bis), aucun état `Fait`/`Partiel`/`Reconstruire` n'est construit ici — limite connue de cette
-  première itération.
+  existantes. La partie d'indice *i* de chaque partition va au groupe *i* ; le groupe est composé
+  des parties (une par classe) de ses élèves (`group.update(class_part_ids=…)`).
+- **Inscriptions par `StudentClassPartLink`** (lien daté, début à la date du jour comme l'import
+  SIECLE) : `ClassPart.students` est en lecture seule. L'ancien assistant l'écrivait
+  (`student_ids`), sans effet ni erreur : aucun élève n'entrait réellement dans les parties.
+- **Réexécution** : les inscriptions ouvertes des parties de la partition de la spécialité sont
+  d'abord **supprimées** (pas closes : en pré-rentrée, la répartition n'a pas d'historique, et clore
+  puis rouvrir le même jour heurterait l'unicité partie / élève / date de début) — un élève ne se
+  retrouve ainsi jamais dans deux `ClassPart` de la même `Partition` (§6ter). Option « Supprimer
+  les parties de classe restées vides » (cochée par défaut) : une partie sans élève, sans groupe et
+  sans cours est supprimée.
 
 ### D. Extension de `wizards/course_generation.py`
 
 `_courses_from_service` (§4bis, génération des `Course` depuis un `Service` non aligné) gagne une
 branche pour `service.group_id is not None` (`_courses_from_group_service`) : contrairement au cas
-`Service`→`Division` existant, la population est déjà figée par le `Group` (construit par le wizard
-ci-dessus) — aucune dérivation de partition/sous-groupe supplémentaire, `school_id` est dérivé de
+`Service`→`Division` existant, la population est déjà figée par le `Group` (composé par l'assistant de
+répartition ci-dessus) — aucune dérivation de partition/sous-groupe supplémentaire, `school_id` est dérivé de
 la `Division` de n'importe laquelle des `ClassPart` du groupe. Seul `RepartitionGroupType.FULL_CLASS`
 est accepté sur ce chemin (erreur explicite sinon) : un dédoublement/effectif réduit
 supplémentaire *à l'intérieur* d'un groupe déjà cross-division n'est pas géré (le mécanisme

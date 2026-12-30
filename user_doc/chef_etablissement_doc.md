@@ -549,9 +549,9 @@ entre plusieurs classes (LV2, spécialités, options). Champs principaux : Nom d
 aussi le code utilisé pour la remontée STS-web, 8 caractères maximum), Libellé long, Nombre
 d'élèves, Couleur, Taille variable.
 
-Un groupe peut être créé manuellement ou généré automatiquement par l'application (par exemple
-lors de la génération des groupes de spécialité, §6.6) — un groupe auto-généré qui ne contient
-plus aucune partie de classe est automatiquement supprimé.
+Un groupe peut être créé manuellement ou par un assistant (par exemple « Créer les groupes » des
+groupes de spécialité, §6.5) — un groupe généré par l'application qui ne contient plus aucune
+partie de classe est automatiquement supprimé.
 
 La fiche d'un groupe compte deux onglets : **Général** (les champs ci-dessus et les parties de
 classe qui le composent) et **Cours** (la liste, en consultation, des cours auxquels il
@@ -640,8 +640,8 @@ tableau de contrôle est rangé dans la phase qu'il vérifie :
 
 | Phase | Contenu, dans l'ordre |
 |---|---|
-| 1. Besoins (novembre – mars) | MEF (§6.1), Services par classe, Tous les services (alignements), Heures par discipline / MEF, Répartitions par discipline / division (§6.2), TRMD (§6.3) |
-| 2. Élèves (juin) | Élèves à regrouper / séparer, ▶ Affecter les élèves aux classes, Seuils de spécialité (§6.5), ▶ Générer les groupes de spécialité (§6.6) |
+| 1. Besoins (novembre – mars) | MEF (§6.1), Services par classe, Tous les services (alignements), Heures par discipline / MEF, Répartitions par discipline / division (§6.2), Groupes de spécialité (§6.5), TRMD (§6.3) |
+| 2. Élèves (juin) | Élèves à regrouper / séparer, ▶ Affecter les élèves aux classes, ▶ Répartir les élèves dans les groupes (§6.5) |
 | 3. Équipes (juillet) | ▶ Affecter les professeurs (§6.6), Heures par professeur / division, Professeurs par discipline / division (§6.2) |
 | 4. Cours (juillet) | ▶ Générer les cours (§6.6) |
 
@@ -659,8 +659,8 @@ Le menu vous dit aussi où vous en êtes :
 
 Deux règles d'ordre à retenir : **affectez les professeurs avant de générer les cours** (la
 génération recopie dans chaque cours les enseignants de son service ; une affectation faite après
-coup n'atteint pas les cours déjà générés) ; et **générer les groupes de spécialité crée des
-services** : repassez par les contrôles de « 1. Besoins » avant de générer les cours.
+coup n'atteint pas les cours déjà générés) ; et **les groupes de spécialité se créent avant les
+classes** (« 1. Besoins »), les élèves n'y entrent qu'ensuite (« 2. Élèves »).
 
 **Un enseignement qui n'ouvre pas cette année dans une classe** : mettez ses heures à 0 dans le
 service de la classe (Services par classe). Sa ligne apparaît grisée ; il ne compte plus ni dans
@@ -765,26 +765,37 @@ rang** — chaque vœu doit porter sur une matière marquée « Matière de Spé
 rang ne peut pas dépasser le plafond de vœux configuré pour son niveau (référentiel « Niveaux »,
 [§10.2](#102-référentiels)).
 
-### 6.5 Seuils de spécialité
+### 6.5 Groupes de spécialité
 
-Configure, pour chaque couple **(matière de spécialité, niveau)**, le seuil de constitution des
-groupes utilisé par la génération automatique (§6.6) : effectif maximum par groupe, et
-optionnellement un nombre maximum de groupes. C'est volontairement paramétré par niveau (et non
-par MEF) : un établissement propose en général une seule offre de spécialités par niveau, tous
-MEF confondus. Une configuration doit exister pour chaque matière de spécialité/niveau que vous
-souhaitez traiter — sinon la génération automatique ignore cette matière (avec avertissement).
+Les groupes de spécialité du lycée se font **en deux temps**, comme dans EDT.
+
+**1. En février – mars, avant les classes : « 1. Besoins › Groupes de spécialité ».** Une ligne
+par couple **(matière de spécialité, niveau)**, avec son seuil : effectif maximum par groupe, et
+éventuellement un nombre maximum de groupes. C'est volontairement par niveau (et non par MEF) : un
+établissement propose en général une seule offre de spécialités par niveau, tous MEF confondus.
+L'action « Ajouter les spécialités demandées » crée les lignes qui manquent, d'après les vœux des
+élèves (§6.4). Chaque ligne affiche les vœux, le nombre de groupes nécessaires, les vœux non servis
+(ligne en rouge) et le besoin en heures ; à droite, les groupes déjà créés. Sélectionnez des
+lignes puis lancez **Actions › Créer les groupes** : l'assistant crée les groupes, **vides**,
+chacun avec son effectif prévu et un service (le besoin en heures entre ainsi dans le TRMD). La
+ligne du MEF de la spécialité passe à « Service par classe » décoché, et ses services par classe à
+0 h. Relancer remplace les groupes de la spécialité ; l'aperçu annonce ce qui disparaît (élèves
+répartis, cours générés, dont placés).
+
+**2. En juin, une fois les élèves affectés à leurs classes : « 2. Élèves › ▶ Répartir les élèves
+dans les groupes ».** Choisissez le niveau : l'aperçu signale les élèves sans classe, les
+spécialités sans groupe et les élèves sans place, puis l'assistant met chaque élève dans un groupe
+de chacune de ses spécialités, **sans dépasser l'effectif prévu**, en gardant autant que possible
+ensemble les élèves d'une même classe. Il crée à ce moment les parties de classe (une par classe et
+par groupe) qui composent les groupes ; l'option « Supprimer les parties de classe restées vides »
+(cochée) fait le ménage. Relancer remplace la répartition précédente. Nécessite qu'un plafond de
+vœux soit défini pour le niveau (référentiel « Niveaux »).
 
 ### 6.6 Génération automatique des cours et des groupes
 
-Trois assistants (icône ▶ dans le menu), dans l'ordre où les lancer :
+Deux assistants (icône ▶ dans le menu), dans l'ordre où les lancer — au lycée, après les groupes
+de spécialité (§6.5) :
 
-- **Générer les groupes de spécialité** (à lancer *avant* « Générer les cours » si vous avez des
-  spécialités lycée) — 3 étapes : sélection du niveau, aperçu des groupes qui seraient créés à
-  partir des vœux des élèves (§6.4), puis génération. Nécessite qu'un plafond de vœux soit défini
-  pour le niveau (référentiel « Niveaux ») et qu'une configuration de seuil existe (§6.5). La
-  répartition se fait au fil de l'eau (« glouton »), sans corréler les différents vœux de
-  spécialité d'un même élève entre eux — relancer l'assistant après un changement d'effectif peut
-  faire migrer un élève d'un groupe à un autre.
 - **Affecter les professeurs** (phase « 3. Équipes ») — 3 étapes : simulation (aucune
   écriture), résultat de la simulation sous forme de propositions que vous pouvez cocher/décocher
   individuellement, puis application. Ne porte que sur les Services non verrouillés. À lancer
@@ -845,13 +856,6 @@ que l'on applique aux cases de la grille horaire :
 
 | Couleur | Niveau | Sens |
 |---|---|---|
-**Nom d'un cours** (champ « Nom / Libellé », en tête de l'onglet Ressources de la fiche) : il est
-calculé d'après la matière, les classes, les groupes et les professeurs, et suit leurs
-modifications. Un cours composé sans matière propre (un pôle) est nommé d'après les matières de ses
-cours enfants, par exemple « Composé : Français / Histoire-géographie - 2D1 ». Vous pouvez saisir
-votre propre nom (« Pôle Sciences ») : il n'est alors plus recalculé. Effacez-le pour revenir au nom
-calculé.
-
 | 🔴 Rouge | Indisponible | **Contrainte dure** — le solveur ne peut pas placer de cours sur ce créneau pour cette ressource |
 | 🟠 Orange | Indésirable | Vœu négatif (pénalité) |
 | 🟢 Vert | Préféré | Vœu positif (bonus) |
@@ -1483,9 +1487,9 @@ Points d'attention :
    enseignants, salles, matières.
 3. **Pré-rentrée** (§6), en suivant ses sous-groupes numérotés : MEF → Services et
    **Affecter les professeurs** → contrôle (TRMD, tableaux croisés) → élèves (import SIECLE, qui
-   peut créer des élèves sans classe, puis **Affecter les élèves aux classes**), seuils de spécialité
-   et **Générer les groupes de spécialité** si lycée (puis nouveau contrôle) → **Générer les
-   cours**.
+   peut créer des élèves sans classe, puis **Affecter les élèves aux classes**) ; au lycée, groupes
+   de spécialité créés en « 1. Besoins » et **Répartir les élèves dans les groupes** → **Générer
+   les cours**.
 4. **Vœux et contraintes** (§7) sur les classes, enseignants, salles, matières et cours.
 5. **Placement automatique** (§8.1), puis **Attribuer les salles** (§8.2).
 6. Consultez le score et la liste des cours non placés dans le **Visualiseur** (§9.1) ; ajustez à

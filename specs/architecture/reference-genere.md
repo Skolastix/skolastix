@@ -23,7 +23,7 @@ Ne pas modifier à la main : `backend/.venv/bin/python tools/docs/architecture_r
 
 ### Routes génériques (§ 5.B), communes à chaque ressource
 
-114 ressources (`MODEL_MAP`). Une ressource virtuelle (`TransientModel`) refuse l'écriture (405), une route annexe peut être absente de certaines ressources.
+115 ressources (`MODEL_MAP`). Une ressource virtuelle (`TransientModel`) refuse l'écriture (405), une route annexe peut être absente de certaines ressources.
 
 - `GET /api/generic/{ressource}`
 - `POST /api/generic/{ressource}`
@@ -130,6 +130,7 @@ Lignes calculées à chaque lecture, sans table (§ 5.A et 5.B) : assistants, sy
 | `wizard_grid_settings` | `WizardGridSettings` | `timetable_base` | `backend/app/modules/timetable_base/wizards/grid_settings.py` |
 | `wizard_omogen_settings` | `WizardOmogenSettings` | `base_school_french` | `backend/app/modules/base_school_french/wizards/omogen_settings.py` |
 | `wizard_optimize_timetables` | `WizardOptimizeTimetable` | `timetable_solver` | `backend/app/modules/timetable_solver/wizards/optimize_timetable.py` |
+| `wizard_specialty_group_creations` | `WizardSpecialtyGroupCreation` | `timetable_preparation` | `backend/app/modules/timetable_preparation/wizards/specialty_group_creation.py` |
 | `wizard_specialty_group_generations` | `WizardSpecialtyGroupGeneration` | `timetable_preparation` | `backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py` |
 | `wizard_sts_exports` | `WizardStsExport` | `timetable_french` | `backend/app/modules/timetable_french/wizards/sts_export.py` |
 | `wizard_sts_imports` | `WizardStsImport` | `base_school_french` | `backend/app/modules/base_school_french/wizards/sts_import.py` |
@@ -159,6 +160,7 @@ Déclarés par `declare_setting` (§ 28.I), dans l'ordre de la page **Paramètre
 | `CLASS_EVALUATION_MODE` | select | Demi-pension et sites | `timetable_base` | Mode d'évaluation des classes |
 | `HALF_BOARD_BALANCE` | boolean | Demi-pension et sites | `timetable_base` | Équilibrer automatiquement les services |
 | `MUTUALIZE_REDUCED_GROUPS_WITHOUT_ALIGNMENT` | boolean | Pré-rentrée | `timetable_preparation` | Mutualiser les groupes à effectif réduit même sans alignement formel |
+| `SPECIALTY_GROUP_DEFAULT_MAX_STUDENTS` | number | Pré-rentrée | `timetable_preparation` | Effectif max. d'un groupe de spécialité par défaut |
 | `DATA_IMPORT_MAX_ROWS` | number | Import et export | `socle` | Lignes par fichier importé |
 | `SIECLE_GROUP_EXPORT_SEQ` | text (lecture seule) | Import et export | `base_school_french` | Dernier envoi SIECLE des élèves et groupes |
 | `LLM_ENDPOINT` | text | Assistant IA | `llm_base` | Adresse du fournisseur |

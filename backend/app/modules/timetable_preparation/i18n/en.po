@@ -1280,3 +1280,71 @@ msgstr "Students will join them with “Distribute students into groups” (2. S
 
 msgid "Présentation"
 msgstr "Overview"
+
+msgid "Supprimer les parties de classe restées vides"
+msgstr "Delete class parts left empty"
+
+msgid "Répartition par spécialité"
+msgstr "Distribution by specialty"
+
+msgid "Répartir les élèves dans les groupes"
+msgstr "Distribute students into groups"
+
+msgid ""
+"« {subject} » : aucun groupe — {count} vœu non servi. Créez d'abord les "
+"groupes (1. Besoins › Groupes de spécialité)."
+msgid_plural ""
+"« {subject} » : aucun groupe — {count} vœux non servis. Créez d'abord les "
+"groupes (1. Besoins › Groupes de spécialité)."
+msgstr[0] ""
+"“{subject}”: no group — {count} wish not served. Create the groups first "
+"(1. Needs › Specialty groups)."
+msgstr[1] ""
+"“{subject}”: no group — {count} wishes not served. Create the groups first "
+"(1. Needs › Specialty groups)."
+
+msgid "« {subject} » : {count} élève sans place (effectifs prévus des groupes atteints)."
+msgid_plural ""
+"« {subject} » : {count} élèves sans place (effectifs prévus des groupes "
+"atteints)."
+msgstr[0] "“{subject}”: {count} student without a place (planned group sizes reached)."
+msgstr[1] "“{subject}”: {count} students without a place (planned group sizes reached)."
+
+msgid ""
+"Répartit les élèves du niveau dans les groupes de spécialité déjà créés (1. "
+"Besoins › Groupes de spécialité), selon leurs vœux et sans dépasser "
+"l'effectif prévu de chaque groupe. À lancer une fois les élèves affectés à "
+"leurs classes. Relancer remplace la répartition précédente."
+msgstr ""
+"Distributes the grade's students into the specialty groups already created "
+"(1. Needs › Specialty groups), according to their wishes and without "
+"exceeding each group's planned size. Run it once students are assigned to "
+"their classes. Running it again replaces the previous distribution."
+
+msgid "1. Niveau"
+msgstr "1. Grade"
+
+msgid "Répartir les élèves"
+msgstr "Distribute students"
+
+msgid "Fermer"
+msgstr "Close"
+
+msgid "{count} vœu servi : élève placé dans un groupe."
+msgid_plural "{count} vœux servis : élèves placés dans leurs groupes."
+msgstr[0] "{count} wish served: student placed in a group."
+msgstr[1] "{count} wishes served: students placed in their groups."
+
+msgid "{count} partie de classe restée vide supprimée."
+msgid_plural "{count} parties de classe restées vides supprimées."
+msgstr[0] "{count} class part left empty deleted."
+msgstr[1] "{count} class parts left empty deleted."
+
+msgid "Élèves répartis"
+msgstr "Students distributed"
+
+msgid "Sans place"
+msgstr "Without a place"
+
+msgid "Classes concernées"
+msgstr "Classes involved"
