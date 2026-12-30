@@ -1,8 +1,12 @@
 # Rotation des journaux de Skolastix (paquet Debian/Ubuntu). copytruncate : le fichier reste ouvert
 # par le service (StandardOutput=append:).
+# Durée de conservation : 26 semaines, soit six mois (user_doc/superadmin_doc.md § 10, « Durée de
+# conservation des journaux » ; recommandation de la CNIL pour les journaux de sécurité : six mois à
+# un an). Les journaux ne contiennent ni adresse e-mail ni contenu de l'assistant (audit
+# d'architecture, SEC-5 point 8), mais des adresses IP : à ne pas garder au-delà d'un an.
 /var/log/skolastix/*.log {
     weekly
-    rotate 8
+    rotate 26
     compress
     delaycompress
     missingok

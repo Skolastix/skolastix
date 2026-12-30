@@ -676,6 +676,20 @@ printing:                         # impression PDF, section facultative
   les filtres `skolastix-local-login.conf` et `skolastix-password-reset.conf` dans
   `/etc/fail2ban/filter.d/` puis `sudo systemctl reload fail2ban` : les anciens ne reconnaissent pas
   le nouveau nom, et la protection cesserait sans bruit. Les nouveaux acceptent les deux noms.
+  **Depuis le 30 décembre 2026**, ces lignes ne contiennent plus l'identifiant saisi (une adresse
+  e-mail) mais son **empreinte** de 8 caractères (`empreinte de l'identifiant : 3fa9c21b`, voir
+  « Registre RGPD » ci-dessous) : fail2ban n'en a pas besoin, seule l'adresse IP compte. Les filtres
+  livrés acceptent les deux formats ; un filtre recopié avant cette date ne reconnaît que l'ancien,
+  le recopier de la même façon.
+- **HSTS** (`Strict-Transport-Security: max-age=31536000`, un an) : posé par l'application dès que
+  `server.public_base_url` est en `https`, et par le Caddyfile d'exemple. Un navigateur qui a vu
+  l'instance une fois en HTTPS n'y revient plus jamais en clair. Conséquence : une fois publié, le
+  domaine doit **rester** en HTTPS pendant un an (un certificat expiré bloque l'accès au lieu
+  d'afficher un avertissement contournable). `includeSubDomains` et `preload` ne sont pas posés :
+  ils engagent tous les sous-domaines, à ajouter dans le Caddyfile en connaissance de cause.
+- **Aucune ressource tierce dans l'interface** : la politique de sécurité du contenu (CSP) n'autorise
+  que l'instance elle-même. Les polices (Inter) sont livrées avec l'application ; aucune adresse IP
+  d'utilisateur ne part chez un fournisseur de polices.
 - **HTTPS obligatoire en production**, terminé par un reverse proxy (Caddy ou nginx) qui relaie
   TOUT le trafic vers le backend : c'est le backend qui sert aussi l'IHM compilée, avec son cache
   et sa CSP. Exemple prêt à adapter : `deploy/reverse-proxy/Caddyfile.example`, qui documente en
@@ -710,6 +724,40 @@ printing:                         # impression PDF, section facultative
       (§3, cas PostgreSQL).
 - [ ] Assistant IA et notifications : listes `llm_base.allowed_hosts` et `push.allowed_hosts`
       relues (§11, §13).
+- [ ] Rotation des journaux en place, durée de conservation fixée (§10) ; traitements inscrits au
+      registre RGPD de chaque établissement (ci-dessous).
+
+### Registre RGPD
+
+Chaque établissement tient un **registre des traitements** (article 30 du RGPD), sous la
+responsabilité de son chef d'établissement, avec l'aide de son délégué à la protection des données
+(DPD, souvent celui du rectorat). L'hébergeur de l'instance lui fournit les éléments ci-dessous pour
+les deux traitements que Skolastix ajoute à la gestion de l'emploi du temps elle-même.
+
+**1. Journaux de sécurité des accès.**
+
+| Rubrique | Contenu |
+|---|---|
+| Finalité | Sécurité des accès : détecter et bloquer les tentatives de connexion par force brute et les abus de réinitialisation de mot de passe (fail2ban), diagnostiquer les incidents. |
+| Base légale | Mission d'intérêt public, obligation de sécurité du responsable de traitement (article 32). |
+| Personnes concernées | Utilisateurs de l'instance, et toute personne qui tente de s'y connecter. |
+| Données | Date et heure, adresse IP, base visée, **empreinte** de l'identifiant saisi (8 caractères, HMAC avec la clé secrète de l'instance : on relie les tentatives sur un même compte sans écrire l'adresse e-mail ; seul qui détient la clé peut vérifier si une adresse donnée correspond), identifiant numérique de l'utilisateur pour les échanges avec l'assistant. Jamais un mot de passe, jamais le contenu d'une conversation. |
+| Destinataires | L'hébergeur de l'instance (administrateurs système). |
+| Durée de conservation | Six mois (rotation hebdomadaire, 26 fichiers ; voir §10). |
+| Sous-traitant | L'hébergeur, s'il n'est pas l'établissement lui-même. |
+
+**2. Assistant IA (module `llm_base`), si activé.**
+
+| Rubrique | Contenu |
+|---|---|
+| Finalité | Répondre aux questions des personnels sur l'emploi du temps, l'organisation de l'établissement et l'usage du logiciel. |
+| Base légale | Mission d'intérêt public. |
+| Personnes concernées | Utilisateurs de l'assistant ; élèves, responsables et personnels dont les données sont consultées pour répondre. |
+| Données transmises | La question, le contexte de l'écran (titre, fiche ouverte) et les résultats des outils de lecture (emplois du temps, listes, agrégats). Par défaut, **aucune donnée personnelle** n'est lue (état civil, coordonnées, photo, responsables, projets d'accompagnement, scolarité antérieure) : l'assistant ne les demande que si la question l'exige, champ par champ. |
+| Destinataire, sous-traitant | Le fournisseur du modèle choisi par la base (paramètres système), parmi ceux qu'autorise l'instance (`llm_base.allowed_hosts`, §11). Par défaut **Albert**, opéré par la DINUM, sous-traitant au sens de l'article 28, hébergé sur une infrastructure qualifiée SecNumCloud. |
+| Conservation chez Skolastix | Aucune pour le contenu : la conversation reste dans le navigateur et disparaît à la déconnexion. Le serveur garde des métadonnées (date, nombre de jetons, durée) : table `llm_usage` et journal (six mois). |
+| Conservation chez le fournisseur | Celle de son contrat (Albert : pas de conservation des contenus). À vérifier pour tout autre fournisseur avant de l'autoriser, avec [Choisir un fournisseur conforme](choisir_un_fournisseur_llm.md). |
+| Information des personnes | Le panneau de l'assistant le dit avant la première question, et dans sa dernière ligne ; le guide du chef d'établissement (§13, « Confidentialité ») aussi. |
 
 ## 5. Fournisseurs d'identité
 
@@ -986,6 +1034,24 @@ logs`) ; en production, rediriger les logs du process backend vers un emplacemen
 §4, prérequis des jails fail2ban). Les crashs de la JVM du solveur (rares, réels si Timefold est
 mal configuré) écrivent un fichier `hs_err_pid*.log` dans `logs/log_jvm/`.
 
+### Durée de conservation des journaux
+
+Les journaux contiennent des adresses IP et des empreintes d'identifiants (§4, « Registre RGPD ») :
+des données personnelles, à ne pas garder indéfiniment. **Durée retenue : six mois**, dans la
+fourchette que recommande la CNIL pour les journaux de sécurité (six mois à un an) : assez pour
+reconstituer un incident découvert tard, pas davantage.
+
+- **Paquet `.deb`** : `/etc/logrotate.d/skolastix` le fait (rotation chaque semaine, 26 fichiers
+  gardés, compressés). Une instance installée avant le 30 décembre 2026 garde l'ancien réglage
+  (8 semaines, fichier de configuration modifiable que la mise à jour ne remplace pas) : le
+  remplacer par `rotate 26`, ou garder 8 semaines si l'établissement le préfère.
+- **Installation par `install.sh`** : poser la même règle (voir le commentaire en tête de
+  `deploy/systemd/skolastix.service.example`).
+- **Copies** : une sauvegarde de `/var/log/skolastix/` suit la même durée ; ne pas archiver les
+  journaux au-delà.
+- **fail2ban** garde aussi les adresses bannies dans sa propre base (`dbpurgeage`, un jour par
+  défaut) : rien à changer.
+
 ### Erreurs courantes côté instance
 
 | Symptôme | Code | Cause / résolution |
@@ -998,7 +1064,8 @@ mal configuré) écrivent un fichier `hs_err_pid*.log` dans `logs/log_jvm/`.
 | Redirigé vers `/password-change` de force | 403 `PASSWORD_CHANGE_REQUIRED` | `must_change_password` posé sur ce compte — comportement voulu (ex. après création par un admin), pas une anomalie. |
 | Écriture rejetée juste après une résolution automatique | 409 (jeton d'écriture périmé) | Une autre opération (résolution, import...) a changé l'état de la base entretemps — recharger la page (l'IHM le fait généralement seule) et réessayer l'action. |
 | Le solveur ne démarre jamais / erreur JPype au premier appel | — | Seulement avec `timetable_solver.engine: timefold` : JDK absent, version < 17, ou `JAVA_HOME` mal positionné — voir §2.1 et `./install.sh --with-timefold`. |
-| « Moteur 'timefold' indisponible dans cette installation » | — | `timetable_solver.engine: timefold` alors que Timefold n'est pas installé : repasser à `solverforge`, ou lancer `./install.sh --with-timefold`. |
+| Le backend refuse de démarrer : « Moteur de calcul 'timefold' (timetable_solver.engine) indisponible : … timefold.solver introuvable(s) » | — | `timetable_solver.engine: timefold` alors que Timefold n'est pas installé (le paquet `.deb` ne l'embarque pas) : repasser à `solverforge`, ou lancer `./install.sh --with-timefold`. Contrôlé au démarrage depuis le 30 décembre 2026 (avant : au premier calcul). |
+| Le backend refuse de démarrer : « engine … Input should be 'solverforge' or 'timefold' » | — | Faute de frappe dans `timetable_solver.engine` (instance.yaml) : seules ces deux valeurs existent. |
 | Le backend refuse de démarrer : « server_executor « in_web » n'accepte qu'un seul worker web » | — | Lancé avec `--workers` > 1 (ou deux backends sur la même instance) alors que l'exécuteur des calculs vit dans le site : `--workers 1`, ou `timetable_solver.server_executor: separate` avec son service de calcul (§2.8). |
 | « Exécuteur des calculs injoignable » dans le journal ; calculs serveur bloqués « en file d'attente » | — | `server_executor: separate` sans service de calcul démarré : `systemctl status skolastix-solver` (§2.8). Les demandes restent en file et partent dès qu'il démarre. |
 | « Le service de calcul ne répond pas : le calcul en cours n'a pas pu être arrêté » | 503 | « Arrêter » pendant que le service de calcul est arrêté ou planté : le relancer (`systemctl restart skolastix-solver`) ; à son démarrage, un calcul resté « en cours » est marqué interrompu et la base redevient modifiable. |
@@ -1049,7 +1116,14 @@ fournisseur ne reprend plus sa réponse : elle est dans `backend.log`.
   jetons par défaut, soit de l'ordre de vingt à quarante questions ; 0 = sans plafond). La
   consommation est tenue en base (table `llm_usage`).
 - **Journal.** `backend.log` porte une ligne « Assistant : base=… utilisateur=… jetons=… durée=…
-  statut=… » par échange : des métadonnées seulement, jamais le contenu.
+  statut=… » par échange : des métadonnées seulement (l'utilisateur par son numéro), jamais le
+  contenu.
+- **Données transmises au fournisseur.** La question et les résultats des outils de lecture partent
+  chez le fournisseur, qui rédige la réponse. Les outils n'y mettent **par défaut aucune donnée
+  personnelle** (état civil, coordonnées, photo, responsables, accompagnement, scolarité
+  antérieure) : le modèle ne les obtient qu'en les demandant champ par champ, quand la question
+  l'exige. Les utilisateurs en sont informés dans le panneau. Ce traitement est à inscrire au
+  registre de chaque établissement qui l'active (§4, « Registre RGPD »).
 - **Retirer l'assistant.** Retirer `llm_base` de `modules:` (ou le désactiver pour une base depuis la
   console) : le bouton disparaît ; ses paramètres, le groupe « Assistant » et la table `llm_usage`
   restent en base, sans effet.

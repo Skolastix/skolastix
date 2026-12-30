@@ -61,6 +61,17 @@ temp_video/ et horodatage de chaque segment) permet le mode --assemble-only. Sor
 DEMO_SKOLASTIX_EDGETTS_*.mp4. Le suffixe "_edgetts" date de l'époque où plusieurs variantes
 partageaient ce dossier ; il est conservé pour ne pas invalider l'état et le cache existants.
 
+VIDÉOS HORS DU DÉPÔT (audit d'architecture, TRANS-2 point 2) : la capture brute (temp_video/),
+l'état de la dernière capture (last_meta_edgetts.json) et la vidéo finale (DEMO_*.mp4) sont
+ignorés par git (.gitignore) — ils se régénèrent par ce script, et un binaire versionné reste dans
+l'historique pour toujours. Les segments audio (temp_audio/, quelques dizaines de Ko chacun) restent
+versionnés : c'est le cache qui évite de rappeler edge-tts. La vidéo finale se PUBLIE en pièce
+jointe d'une version GitHub, puis se lie depuis le site public ou le README par l'adresse de la
+pièce jointe :
+    gh release upload <version> DEMO_SKOLASTIX_EDGETTS_<horodatage>.mp4
+(ou, pour une vidéo indépendante des versions, une version dédiée, par exemple `demo-video`,
+dont on remplace la pièce jointe : `gh release upload demo-video <fichier> --clobber`).
+
 
 STRUCTURE DU SCRIPT :
 --------------------

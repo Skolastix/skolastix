@@ -7,7 +7,7 @@ vi.mock('../context', async (importOriginal) => {
   return {
     ...actual,
     loadSchema: async () => ({
-      paths: { '/api/generic/courses': { get: {} }, '/api/generic/divisions': { get: {} }, '/api/generic/users': { get: {} }, '/api/generic/wizard_x': { get: {} } },
+      paths: { '/api/generic/courses': { get: {} }, '/api/generic/divisions': { get: {} }, '/api/generic/students': { get: {} }, '/api/generic/users': { get: {} }, '/api/generic/wizard_x': { get: {} } },
       components: {
         schemas: {
           CourseStatus: { type: 'string', enum: ['UNPLACED', 'PLACED'] },
@@ -23,6 +23,16 @@ vi.mock('../context', async (importOriginal) => {
             },
           },
           divisions_ReadPayload: { properties: { id: { type: 'integer' }, name: { type: 'string', title: 'Nom' } } },
+          students_ReadPayload: {
+            properties: {
+              id: { type: 'integer' },
+              last_name: { type: 'string', title: 'Nom' },
+              division_id: { type: 'integer', title: 'Classe', resource: 'divisions' },
+              birth_date: { type: 'string', title: 'Date de naissance' },
+              email: { type: 'string', title: 'Courriel' },
+              accompaniment_project_ids: { type: 'array', title: 'Accompagnement' },
+            },
+          },
         },
       },
     }),
@@ -40,13 +50,15 @@ const data: Record<string, any[]> = {
   ],
   divisions: [{ id: 10, name: '6eA' }, { id: 11, name: '6eB' }],
   subjects: [{ id: 7, name: 'Mathématiques' }, { id: 8, name: 'EPS' }],
+  students: [{ id: 5, last_name: 'Martin', division_id: 10, birth_date: '2014-03-02', email: 'e@example.fr', accompaniment_project_ids: [1] }],
 };
 const context: LlmToolContext = { host: {} as any, readAll: async (resource) => data[resource] || [], displayName: async () => null, budget: 4000 };
 const tool = (name: string) => genericTools.find((t) => t.name === name)!;
+type ReadResult = { record?: unknown; records?: unknown[]; omitted_personal_fields?: string[] };
 
 describe('outils génériques de l\'assistant', () => {
   it('liste les objets lisibles, sans comptes ni assistants', async () => {
-    expect(await genericResources()).toEqual(['courses', 'divisions']);
+    expect(await genericResources()).toEqual(['courses', 'divisions', 'students']);
     await expect(describeFields('users')).rejects.toThrow('non accessible');
   });
 
@@ -97,6 +109,23 @@ describe('outils génériques de l\'assistant', () => {
     const result: any = await tool('get_record').execute({ resource: 'courses', id: 1, fields: ['name', 'status'] }, context);
     expect(result.record).toEqual({ id: 1, name: 'Maths 6eA', status: 'PLACED' });
     await expect(tool('get_record').execute({ resource: 'courses', id: 99 }, context)).rejects.toThrow('Aucun enregistrement');
+  });
+
+  it('omet par défaut les données personnelles, et le signale (minimisation, SEC-5 point 8)', async () => {
+    const omitted = ['birth_date', 'email', 'accompaniment_project_ids'];
+    const record = await tool('get_record').execute({ resource: 'students', id: 5 }, context) as ReadResult;
+    expect(record.record).toEqual({ id: 5, last_name: 'Martin', division_id: { id: 10, name: '6eA' } });
+    expect(record.omitted_personal_fields).toEqual(omitted);
+    const search = await tool('search_records').execute({ resource: 'students' }, context) as ReadResult;
+    expect(search.records).toEqual([{ id: 5, last_name: 'Martin', division_id: { id: 10, name: '6eA' } }]);
+    expect(search.omitted_personal_fields).toEqual(omitted);
+    // Demandé explicitement : renvoyé, et plus signalé comme omis.
+    const asked = await tool('get_record').execute({ resource: 'students', id: 5, fields: ['birth_date'] }, context) as ReadResult;
+    expect(asked.record).toEqual({ id: 5, birth_date: '2014-03-02' });
+    expect(asked.omitted_personal_fields).toEqual(['email', 'accompaniment_project_ids']);
+    // Rien de personnel dans l'objet : pas de clé.
+    const course = await tool('get_record').execute({ resource: 'courses', id: 1 }, context) as ReadResult;
+    expect(course.omitted_personal_fields).toBeUndefined();
   });
 
   it('présente les durées en heures : description, lecture, filtre et agrégat', async () => {

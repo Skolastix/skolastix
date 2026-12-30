@@ -1095,3 +1095,131 @@ Avant toute modification, sur le commit `d3984d3` :
     le test (hors des trois règles) — l'enveloppe d'erreur de SEP-6 point 4 (vague 2) les reprendra ;
   - **non vérifié dans le navigateur** (machine à ménager : ni serveur ni Vite lancés) ; suite complète
     du back non lancée (consigne), ni PostgreSQL.
+
+### 15. Fin de la vague 1 : SEC-5 points 4 et 8, TRANS-2 points 2 et 3 (dérives), MOD-3, SEP-1 (double réservation des salles) — fait
+
+- **SEC-5 point 4 — HSTS, CSP, police de mesure.** `core/security_headers.py` pose
+  `Strict-Transport-Security: max-age=31536000` sur toutes les réponses (IHM comprise) quand
+  `server.public_base_url` est en `https` (`hsts_enabled`, même source que `cookies_secure`), jamais en
+  développement. `deploy/reverse-proxy/Caddyfile.example` le pose aussi, bloc `header { … defer }`
+  (remplace la valeur du backend au lieu de la doubler ; configuration validée par `caddy validate`,
+  `caddy adapt` montre `deferred: true`) ; variante nginx en commentaire (`proxy_hide_header` +
+  `add_header … always`). `spa.py::UI_CSP` : `fonts.googleapis.com` et `fonts.gstatic.com` retirés.
+  `App.vue` : la mesure des colonnes passe par `utils/measureText.ts`, qui lit la pile de polices dans
+  `--font-sans` (repli Inter) au lieu de nommer « Outfit ».
+- **SEC-5 point 8 — journaux.** `core/log_privacy.py::identifier_fingerprint` : HMAC-SHA256 de
+  l'identifiant normalisé avec `instance_secret_key()`, 8 caractères hexadécimaux. Utilisé dans
+  `auth_endpoints.py` (échec de connexion locale, demande de réinitialisation, échec d'envoi du
+  courriel) et `instance_endpoints.py` (échec d'envoi du courriel à l'administrateur d'une nouvelle
+  base) ; `desktop/…/first_run.py` n'écrit plus l'adresse du compte créé. Aucun autre journal n'écrit
+  d'identifiant (`git grep` des appels `logger.*` : l'assistant journalise l'utilisateur par son numéro).
+  Format : « … (empreinte de l'identifiant : 3fa9c21b) ». Filtres fail2ban
+  `skolastix-local-login.conf` et `skolastix-password-reset.conf` : acceptent le nouveau et l'ancien
+  format ; exemples de ligne mis à jour. **Durée de conservation : six mois** — `deploy/deb/logrotate`
+  passe de `rotate 8` à `rotate 26` (hebdomadaire), même règle dans le commentaire de
+  `deploy/systemd/skolastix.service.example`, fourchette CNIL (six mois à un an) citée.
+- **SEC-5 point 8 — assistant IA.** Minimisation dans `frontend/src/modules/llm_base/tools/generic.ts`
+  (seul endroit qui lit des enregistrements arbitraires ; `get_timetable`, `find_free_rooms`, le score et
+  l'aide au placement ne renvoient déjà que des noms, créneaux et chiffres) : **`get_record` sans
+  `fields` renvoyait tous les champs, données personnelles comprises** — il applique maintenant la même
+  exclusion que `search_records` ; liste `PERSONAL_FIELD` étendue (`mobile`, `parent`, `guardian`,
+  `legal_`, `accompaniment` — projets PAP/PPS/PAI, données de santé —, `exit_`, `last_year_`) ; chaque
+  résultat signale au modèle `omitted_personal_fields`, qu'il peut demander par `fields`. Information
+  des utilisateurs : paragraphe dans le panneau avant la première question (avec le nom du
+  fournisseur) et mention dans la dernière ligne du panneau (« questions et données consultées
+  transmises au fournisseur ») ; catalogue anglais relevé et traduit ; guide du chef d'établissement
+  § 13 « Confidentialité ». **Registre RGPD** : `superadmin_doc.md` § 4, deux tableaux (journaux de
+  sécurité des accès ; assistant IA avec Albert/DINUM comme sous-traitant, article 28) ; § 10 « Durée de
+  conservation des journaux » ; § 11 « Données transmises au fournisseur » ; checklist complétée.
+- **TRANS-2 point 2 — médias.** Vérifié : la capture brute (`temp_video/*.webm`) et la vidéo finale
+  sont produites par `generate_demo_edgetts.py` (mode capture complète ; la sortie s'appelle
+  désormais `DEMO_SKOLASTIX_EDGETTS_*.mp4`). Supprimées de l'arbre de travail **sans toucher à l'index**,
+  avec `last_meta_edgetts.json` (état de la dernière capture, qui pointait vers la vidéo supprimée, chemin
+  absolu compris) ; `.gitignore` : `temp_video/`, `last_meta_edgetts.json`, `DEMO_*.mp4`. Publication de
+  la vidéo finale documentée dans le docstring du script (pièce jointe de version GitHub,
+  `gh release upload`). Ni `oxipng` ni `pngquant` installés : **`tools/media/compress_png.py`**
+  (Pillow) — palette de 256 couleurs, coupe médiane + k-moyennes, sans tramage, gardée seulement si
+  PSNR ≥ 40 dB, ≤ 0,1 % de pixels écartés de plus de 32/255, gain ≥ 20 %. Essais écartés à l'œil
+  (comparaisons côte à côte) : `FASTOCTREE` (37 dB, ombres des cartes effacées), coupe médiane seule
+  (40,7 dB mais pastilles rouges et liens bleus assombris). Passe initiale : les **20 PNG suivis de
+  plus de 500 Ko**, 10,2 Mo de moins (PSNR 42,5 à 49,6 dB) ; les 3 de `specs/proposition_pre_rentree/`
+  laissés de côté (dossier d'une autre session) ; les 3 figures de `specs/audit_architecture/` aussi
+  compressées en essayant l'appel depuis Node (0,3 Mo). Scripts de capture adaptés :
+  `tools/media/compress_png.mjs` (n'échoue jamais : sans `backend/.venv`, avertissement),
+  appelé par `frontend/scripts/doc-screenshots/lib.mjs::capture` et par les 9 `capture.mjs` de
+  `specs/audit_architecture/` et `specs/archive/*/` (pas ceux de `proposition_pre_rentree/` ni de
+  `reflexion_annees_versions_edt_quotidien/`, autres sessions). **Git LFS non ajouté** : une règle sur
+  `*.png` toucherait les 136 images existantes, une règle sur les vidéos ne servirait à rien (ignorées) ;
+  démarche documentée (`architecture.md` § 27.L). Historique **non réécrit**.
+- **TRANS-2 point 3 — dérives.** `architecture.md` § 5.B : les routes réelles (`GET` liste et lecture,
+  `POST`, `PATCH /{id}`, `DELETE /{id}`, routes annexes), plus de `PUT` ; « `trmd_syntheses` est le seul
+  `TransientModel` » remplacé par une formulation sans nombre. § 18.D : vérifié, déjà corrigé (« Historique :
+  la route supprimée », le front l'utilisait depuis le 2026-12-23).
+- **MOD-3 — registre unique des moteurs.** `engine_protocol.py` : `EngineName =
+  Literal["solverforge", "timefold"]`, `register_engine(domain, name, ref, requires=())`,
+  `resolve_engine(domain, engine_name=None)` (lit `solver_config.engine` à chaque appel, charge le module
+  au premier usage), `missing_requirements`, `assert_engine_available`, `EngineUnavailableError`
+  (sous-classe de `NotImplementedError`, appelants inchangés) ; `lazy_engine` et l'ancien
+  `resolve_engine(registry, name)` supprimés. Chaque moteur s'inscrit dans le `__init__.py` de son
+  paquet, pour COURSE_PLACEMENT et CLASSROOM_ASSIGNMENT (`requires` : `klepsydrix_solver_py`,
+  `timefold.solver`) ; `models/__init__.py` importe chaque sous-paquet `*_engine/` trouvé (Timefold,
+  absent du `.deb` et de la distribution Windows, n'y est simplement pas inscrit). Les quatre
+  dictionnaires `_ENGINES` / `_COURSE_PLACEMENT_ENGINES` / `_CLASSROOM_ASSIGNMENT_ENGINES` et la constante
+  `SOLVER_ENGINE` ont disparu. `SolverConfig.engine` : `EngineName` (`str` auparavant) → valeur inconnue
+  refusée à la lecture d'`instance.yaml`. `assert_consistent_solver_configuration` (site et exécuteur
+  séparé) appelle `assert_engine_available` : moteur inscrit pour chaque domaine et installé, cherché par
+  `find_spec` sans rien charger (vérifié dans un processus neuf : ni `timefold` ni `jpype` dans
+  `sys.modules`). Le JDK n'est pas vérifié (il faudrait démarrer la JVM). Java non touché.
+- **SEP-1 — double réservation des salles.** Test écrit d'abord : **le contrôle manquait** pour une
+  salle-feuille ajoutée seule à un cours placé (`POST /api/generic/course_classroom_requirements` →
+  200, double réservation enregistrée ; le commentaire de `test_wasm_score_parity.py` le disait déjà).
+  Par la fiche du cours (`classroom_requirement_ids`), `validate_placement_conflicts` refusait déjà
+  (400 par l'API générique). Ajouté : `CourseClassroomRequirement._check_room_not_double_booked`
+  (`@constrains('course_id', 'classroom_id')`), même requête `_conflict_query_builder` restreinte à la
+  salle, même `PlacementConflictError`. Exclus : groupe de salles, cours non placé, ligne écrite par un
+  calcul — attribut transitoire `_solver_result`, posé par `write_back_classroom_assignment_requirements`
+  (le contrôle à l'enregistrement d'un calcul est **écarté**, SEP-1), jamais accepté de l'API (vérifié).
+  Quatre fixtures de tests qui fabriquaient volontairement une double réservation pour tester le score
+  passent `_solver_result` ; deux autres (semaines A/B, périodes disjointes) passent sans, ce qui
+  vérifie au passage l'orthogonalité.
+- **Tests et résultats.** Nouveaux : `test_security_headers.py::test_hsts_only_when_…`,
+  `test_spa_and_lazy_engines.py` (CSP sans tiers ; registre : résolution paresseuse, inscription des
+  moteurs sans charger Timefold en processus neuf, refus des noms inconnus et des conflits),
+  `test_fail2ban_filter_contracts.py` (`TestNoIdentifierInSecurityLogs` : 3 ; nouveaux et anciens
+  formats acceptés par les filtres), `test_solver_config.py::TestEngineCheckedAtStartup` (4),
+  `test_compress_png_tool.py` (4), `test_api.py::test_room_*` (5), `measureText.test.ts` (3),
+  `generic.test.ts` (minimisation, 1). Pytest ciblé : en-têtes, SPA et moteurs, fail2ban, authentification,
+  réinitialisation, console d'instance, journaux, clé secrète, démarrage, configuration du solveur,
+  exécuteur, `llm_base`, outil PNG : **280 réussis** ; `test_api.py`, fermeture des salles, modes de
+  composition, copie, impact de suppression, budgets de requêtes, noms des relations, parité du score
+  WASM, périmètre de placement, masques de périodes : **286 réussis** (après correction de la fixture de
+  parité) ; `test_solver.py` + sites : 263 réussis, puis les 3 échecs liés aux fixtures corrigés (7
+  réussis en relance ciblée) ; **1 échec préexistant sans rapport** :
+  `test_solverforge_handles_the_real_demo_dataset_without_crashing` lit la vraie `timetable.db`, qui n'a
+  pas la colonne `teachers.photo_128_version` (base de démo antérieure à FRONT-7, à régénérer par
+  `init_demo`) ; textes non traduits, architecture, i18n, mécanisme des modules : réussis ;
+  `desktop/tests/test_first_run.py` : réussi. **Vitest : 873 réussis, 143 fichiers ; typecheck OK.**
+  Cliquet : ruff 1 138, mypy 203, ESLint 1 445, knip 0 (inchangés).
+- **Documentation :** `architecture.md` § 5.B (dérives), § 15 O bis (salle ajoutée seule), § 24.G
+  (nouveau : HSTS, CSP, empreinte, minimisation), § 26.A et § 26.B (registre unique), § 26.C, § 27.L
+  (nouveau : médias) ; `spec.md` BR-001 (saisie manuelle d'une salle) ; `audit_architecture.md` SEP-1
+  (vérification notée) ; `superadmin_doc.md` §§ 4, 10, 11 et tableau des erreurs (moteur refusé au
+  démarrage, faute de frappe) ; `chef_etablissement_doc.md` § 13 ; `instance.example.yaml`
+  (`engine`) ; `requirements.in` (commentaire).
+- **Écarts et restes :**
+  - durée de conservation fixée à six mois (choix dans la fourchette CNIL, à confirmer par
+    l'utilisateur) ; une instance `.deb` déjà installée garde son `logrotate` (fichier de configuration
+    conservé par `dpkg`), noté dans le guide ;
+  - le registre RGPD est une base à adapter par chaque établissement et son DPD, pas une validation
+    juridique ; « Albert : pas de conservation des contenus » reprend ce que disaient déjà les guides ;
+  - liste des champs personnels par **préfixe de nom** (mécanisme existant étendu), pas par une
+    déclaration dans les modèles : un futur champ personnel mal nommé passerait ; une marque
+    `info={"personal": True}` publiée par le schéma serait plus sûre (vague 2, avec GEN-4) ;
+  - les PNG recompressés ajoutent leurs nouvelles versions à l'historique (les anciennes y restent) :
+    le gain porte sur l'arbre et les clones futurs superficiels, pas sur `.git` ;
+  - `last_meta_edgetts.json` supprimé en plus des deux vidéos (état périmé de la capture) ;
+  - le contrôle de salle ne couvre que les salles-feuilles d'un cours placé, comme
+    `validate_placement_conflicts` ; un conflit **déjà en base** (créé avant ce contrôle) n'est pas
+    signalé tant qu'on ne retouche pas la ligne (le score le montre) ;
+  - **non vérifié dans le navigateur** (machine à ménager) : panneau de l'assistant, mesure des colonnes ;
+    suite complète du back non lancée (consigne), ni PostgreSQL ; Caddy validé mais pas servi.

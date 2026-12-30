@@ -51,6 +51,15 @@ class CourseClassroomRequirement(Base):
     # côté ORM, par un CourseClassroomRequirement.create() identique.
     _skip_ancestor_decrement: bool = False
 
+    # Attribut Python transitoire, comme le précédent : ligne écrite par un CALCUL (sortie du moteur
+    # CLASSROOM_ASSIGNMENT, pipeline « Optimiser »), passée explicitement par l'appelant
+    # (classroom_assignment_common.py::write_back_classroom_assignment_requirements). Le contrôle de
+    # double réservation (_check_room_not_double_booked) ne vaut que pour la SAISIE MANUELLE : le
+    # résultat d'un calcul n'est pas revalidé à l'enregistrement (décision du 2026-12-29, audit
+    # d'architecture SEP-1, liste « Écarté »). Un champ commençant par « _ » n'est jamais accepté de
+    # l'API générique : un utilisateur ne peut pas s'en servir pour passer outre.
+    _solver_result: bool = False
+
     __table_args__ = (
         UniqueConstraint("course_id", "classroom_id", name="uq_course_classroom_requirement"),
     )
@@ -84,6 +93,54 @@ class CourseClassroomRequirement(Base):
     def _validate_leaf_quantity(self, db: Session):
         if not self.classroom.children_classrooms and self.quantity != 1:
             raise ValueError(_("Une exigence sur une salle précise (pas un groupe) ne peut porter que sur une seule salle (quantity=1)."))
+
+    @constrains('course_id', 'classroom_id')
+    def _check_room_not_double_booked(self, db: Session):
+        """
+        Double réservation d'une salle en saisie manuelle (audit d'architecture du 2026-12-29,
+        SEP-1, vérifié en vague 1) : une exigence sur une salle-FEUILLE ajoutée SEULE à un cours
+        déjà placé (`POST /api/generic/course_classroom_requirements` : liste intégrée des salles,
+        import) n'était pas contrôlée — `Course.validate_placement_conflicts` ne se déclenche que
+        quand le COURS change (créneau, durée, `classroom_requirement_ids`…). Même règle que lui
+        (`Course._conflict_query_builder` : même jour, heures qui se recouvrent, hiérarchie,
+        alternance A/B, périodes), restreinte à cette salle ; même erreur
+        (`PlacementConflictError`, cours gênants listés).
+
+        Pas de contrôle pour une exigence de GROUPE de salles (sa faisabilité relève du calcul,
+        comme dans validate_placement_conflicts), pour un cours non placé, ni pour une ligne écrite
+        par un calcul (`_solver_result`, voir sa définition).
+        """
+        if self._solver_result:
+            return
+        course = self.course
+        if course is None or course.timeslot_id is None or self.classroom is None:
+            return
+        if self.classroom.children_classrooms:
+            return
+        from backend.app.modules.timetable_base.models.course import Course, PlacementConflictError
+        from backend.app.modules.timetable_base.models.timeslot import Timeslot
+
+        timeslot = db.get(Timeslot, course.timeslot_id)
+        if timeslot is None:
+            return
+        start = timeslot.minutes_from_midnight
+        conflict_query = course._conflict_query_builder(db, timeslot, start, start + course.duration_minutes)
+        blocking = conflict_query(Course.classroom_requirements.any(CourseClassroomRequirement.classroom_id == self.classroom_id)).all()
+        if not blocking:
+            return
+        room = {"type": "classroom", "id": self.classroom_id, "name": self.classroom.display_name}
+        raise PlacementConflictError(
+            _("Conflit : La salle est déjà occupée sur ce créneau (chevauchement)"),
+            [{
+                "course_id": other.id,
+                "name": other.display_name,
+                "pinned": bool(other.is_pinned),
+                "timeslot_id": other.timeslot_id,
+                "week_type": getattr(other.week_type, "value", other.week_type),
+                "duration_minutes": other.duration_minutes,
+                "resources": [room],
+            } for other in blocking],
+        )
 
     @validates('classroom_id')
     def _validate_classroom_id_immutable(self, key, value):

@@ -76,7 +76,8 @@ database:
 # réécrire. Une variable d'environnement TIMETABLE_SOLVER__<RÉGLAGE> l'emporte sur ce fichier.
 timetable_solver:
   # Moteur de résolution, toutes bases confondues : solverforge (défaut) ou timefold (optionnel,
-  # ./install.sh --with-timefold).
+  # ./install.sh --with-timefold). Toute autre valeur, ou timefold sans le paquet timefold, est
+  # refusée au démarrage.
   engine: solverforge
   # Où s'exécutent le placement, l'attribution des salles, l'optimisation et l'aide au placement :
   # client (dans le navigateur, en WebAssembly — défaut) ou server (surtout utile pour diagnostiquer

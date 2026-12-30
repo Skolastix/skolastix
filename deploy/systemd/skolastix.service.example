@@ -20,10 +20,10 @@
 #
 # Journaux : /var/log/skolastix/backend.log, l'emplacement attendu par les jails de
 # deploy/fail2ban/. Rotation à prévoir avec logrotate, en `copytruncate` (le fichier reste ouvert
-# par le process) :
+# par le process), conservation six mois (user_doc/superadmin_doc.md § 10) :
 #   /var/log/skolastix/backend.log {
 #       weekly
-#       rotate 8
+#       rotate 26
 #       compress
 #       missingok
 #       copytruncate

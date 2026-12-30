@@ -224,13 +224,13 @@ Au démarrage du serveur, tous les modèles Python du dossier `backend/app/core/
 ### B. Schémas Pydantic et Endpoints CRUD Déclarés à la Volée
 Pour chaque ressource détectée dans `MODEL_MAP` :
 - Le moteur génère dynamiquement deux schémas Pydantic V2 distincts (`CreatePayload` et `UpdatePayload`) via `pydantic.create_model` en introspectant le type de chaque colonne SQL.
-- Le moteur enregistre automatiquement auprès de FastAPI les 5 routes CRUD standards (`GET /api/generic/{resource_name}`, `GET /{id}`, `POST`, `PUT`, `DELETE`).
+- Le moteur enregistre automatiquement auprès de FastAPI les routes CRUD standards : `GET /api/generic/{resource_name}` (liste), `GET /{id}` (lecture), `POST` (création), `PATCH /{id}` (modification partielle : seuls les champs envoyés changent) et `DELETE /{id}`, plus les routes annexes (`/actions`, `/copy`, import et export) déclarées dans `generic.py`. Il n'y a pas de `PUT` : le code réel fait foi, la liste complète se lit dans `/api/openapi.json`.
 - Les `TransientModel` sont intégrés de manière transparente pour les opérations de lecture (`GET`), mais lèvent automatiquement une exception `405 Method Not Allowed` pour les requêtes d'écriture.
 
 **Polymorphisme plutôt que branchement par type (`if issubclass(model, TransientModel)`)** : les endpoints génériques (`generic.py`) ne testent jamais le type concret du modèle pour décider quoi faire — ils appellent uniformément `model.read()`, `model.count()`, `model.clean_payload()`, `model.create()`/`instance.update()`/`instance.delete()`, et laissent chaque classe fournir sa propre implémentation :
 - `CRUDMixin` (modèles réels) implémente ces méthodes avec de vraies requêtes SQL.
 - `TransientModel` fournit ses propres versions : `count()` retombe sur `len(read(...))`, `clean_payload()` renvoie le payload tel quel (pas de colonne SQL à typer), et `create()`/`update()`/`delete()` lèvent `UnsupportedOperationError` — que `generic.py` traduit en `405` (à distinguer du `400` générique réservé aux erreurs de validation métier `ValueError`).
-- **Limite connue, acceptée** : `update`/`delete` sur un `TransientModel` dont `read()` exige un domaine précis (ex: `TrmdSynthesis`, qui exige `school_id`) renvoient `404` ("introuvable") plutôt que `405` ("non supporté") si l'enregistrement n'est pas trouvable sans ce domaine — l'endpoint cherche l'enregistrement par `id` seul avant d'appeler `update()`/`delete()`, qui ne sont donc jamais atteints pour lever `UnsupportedOperationError`. Non corrigé délibérément : `trmd_syntheses` est le seul `TransientModel` du projet et n'est appelé nulle part dans le frontend (aucun menu, aucun composant) — corriger un code HTTP sur un chemin inatteignable en pratique ne justifiait pas le code supplémentaire (une méthode `supports_write()` sur les deux classes + deux gardes dans `generic.py`, testée puis retirée après discussion).
+- **Limite connue, acceptée** : `update`/`delete` sur un `TransientModel` dont `read()` exige un domaine précis (ex: `TrmdSynthesis`, qui exige `school_id`) renvoient `404` ("introuvable") plutôt que `405` ("non supporté") si l'enregistrement n'est pas trouvable sans ce domaine — l'endpoint cherche l'enregistrement par `id` seul avant d'appeler `update()`/`delete()`, qui ne sont donc jamais atteints pour lever `UnsupportedOperationError`. Non corrigé délibérément : quand cette limite a été relevée, `trmd_syntheses` n'était appelé nulle part dans le frontend pour une écriture, et les autres `TransientModel` (assistants, ressources virtuelles comme `CompositionModeOption`, leur nombre augmente avec les modules : on ne le tient pas ici) ne reçoivent pas d'écriture générique — corriger un code HTTP sur un chemin inatteignable en pratique ne justifiait pas le code supplémentaire (une méthode `supports_write()` sur les deux classes + deux gardes dans `generic.py`, testée puis retirée après discussion).
 - Le filtre `?ids=1,2,3` (section 15.L) est lui aussi devenu générique à ce niveau : une valeur liste sur la clé `"id"` d'un `domain` est reconnue comme un `IN(...)` par `CRUDMixin._apply_domain`, au lieu d'une branche dédiée dans l'endpoint liste.
 
 Seul le point d'entrée `make_pydantic_model` (génération du schéma OpenAPI, section B) garde un test de type explicite : il n'a pas de colonnes SQL à introspecter pour un `TransientModel`, ce qui est une différence structurelle (schéma vs CRUD à l'exécution), pas la même préoccupation.
@@ -2350,6 +2350,16 @@ TanStack Query passe à sa `queryFn`.
   précise, classe, élève détaché — même requête de chevauchement `_conflict_query_builder`), avec les
   ressources partagées, et lève `PlacementConflictError` : une `ValueError` (message du premier
   conflit, comme avant, donc tous les appelants existants sont inchangés) qui porte `conflicts`.
+- **Salle ajoutée seule à un cours placé** (audit d'architecture, SEP-1, vérifié le 2026-12-30) :
+  `validate_placement_conflicts` ne se déclenche que quand le **cours** change ; une exigence de
+  salle-feuille créée seule (`POST /api/generic/course_classroom_requirements`, liste intégrée,
+  import) échappait au contrôle (test écrit, il passait). `CourseClassroomRequirement.
+  _check_room_not_double_booked` applique la même requête `_conflict_query_builder`, restreinte à
+  cette salle, et lève la même `PlacementConflictError`. Ni exigence de groupe, ni cours non placé,
+  ni ligne écrite par un calcul (attribut transitoire `_solver_result`, posé par
+  `write_back_classroom_assignment_requirements` et jamais accepté de l'API) : le résultat d'un
+  calcul n'est pas revalidé à l'enregistrement (décision SEP-1 du 2026-12-29). Tests :
+  `backend/tests/test_api.py::test_room_*`.
 - **Réponse** : `PUT /api/timetable/courses/{id}` la traduit en 409 `{detail, conflicts}` ; le
   frontend (`api.ts::readPlacementResponse`) en fait une `PlacementConflictError`, et
   `timetable.ts::onMoveCourse` ouvre la fenêtre (`PlacementConflictDialog.vue`) au lieu de notifier.
@@ -7081,6 +7091,46 @@ privée), `llm_base/tests/test_llm_relay.py` (mêmes attaques sur `LLM_ENDPOINT`
 hors liste jamais contactée, nom d'Albert résolu en `127.0.0.1` refusé, raison du fournisseur au
 journal et non à l'écran), `test_outbound.py` (règles de la liste et des adresses).
 
+### G. HSTS, CSP sans tiers, données personnelles des journaux et de l'assistant
+
+Audit d'architecture du 2026-12-29, SEC-5 points 4 et 8 (mis en place le 2026-12-30).
+
+- **HSTS** (`Strict-Transport-Security: max-age=31536000`, un an). Posé par
+  `core/security_headers.py` sur **toutes** les réponses (le middleware enveloppe aussi
+  `core/spa.py`), seulement quand `server.public_base_url` est en `https` — même source que le
+  drapeau `Secure` des cookies (`instance_session.cookies_secure`). Jamais en développement : HSTS
+  sur `localhost` gênerait tous les autres projets servis sur la même machine. Le Caddyfile
+  d'exemple le pose aussi, en `defer` (il remplace la valeur reçue du backend au lieu de la
+  doubler). Ni `includeSubDomains` ni `preload` : ils engagent tout le domaine, décision de
+  l'hébergeur. Test : `test_security_headers.py::test_hsts_only_when_the_instance_is_published_in_https`.
+- **CSP de l'IHM sans aucun tiers** (`spa.py::UI_CSP`) : `fonts.googleapis.com` et
+  `fonts.gstatic.com` retirés, l'interface ne chargeant plus aucune police chez Google (Inter est
+  livrée avec elle). Une autorisation inutilisée aurait servi au prochain ajout sans que personne
+  ne le remarque. Test : `test_spa_and_lazy_engines.py::test_ui_csp_allows_no_third_party_origin`.
+  Même occasion : la mesure de largeur des colonnes de liste (`utils/measureText.ts`) lit la police
+  dans le jeton `--font-sans` au lieu de nommer « Outfit », qui n'était plus chargée (le navigateur
+  mesurait avec une police de remplacement).
+- **Empreinte de l'identifiant dans les journaux** (`core/log_privacy.py::identifier_fingerprint`) :
+  HMAC-SHA256 de l'identifiant normalisé (espaces, casse) avec la clé secrète de l'instance
+  (`core/secret_key.py`), 8 caractères hexadécimaux. Remplace l'adresse e-mail dans les échecs de
+  connexion locale, les demandes de réinitialisation et les échecs d'envoi du courriel
+  (`auth_endpoints.py`, `instance_endpoints.py`). On relie les tentatives sur un même compte ; sans
+  la clé, un dictionnaire d'adresses ne sert à rien. Les filtres fail2ban n'en dépendent pas (seule
+  l'IP compte) : ils acceptent le nouveau format et l'ancien (`(?:empreinte de l'identifiant|identifiant)`),
+  vérifié par `test_fail2ban_filter_contracts.py` (classe `TestNoIdentifierInSecurityLogs` en plus).
+  La version de bureau n'écrit plus l'adresse du compte créé au premier lancement. Durée de
+  conservation : six mois (`deploy/deb/logrotate`, `rotate 26` ; `superadmin_doc.md` § 10).
+- **Minimisation des données envoyées au fournisseur de l'assistant**
+  (`frontend/src/modules/llm_base/tools/generic.ts`) : les résultats des outils partent chez le
+  fournisseur du modèle. Sans `fields` explicite, `search_records` ET `get_record` (qui renvoyait
+  jusqu'ici **tous** les champs) omettent les données personnelles (`isPersonalField` : état civil,
+  coordonnées, photo, compte, responsables, projets d'accompagnement, sortie, scolarité
+  antérieure) et le disent au modèle (`omitted_personal_fields`), qui peut les demander champ par
+  champ. La minimisation ne repose plus sur la seule consigne du prompt (`llm_base/prompt.py`).
+  Les utilisateurs en sont informés dans le panneau (avant la première question, et dans la
+  dernière ligne) et dans le guide du chef d'établissement (§ 13). Le registre RGPD (journaux,
+  assistant et son sous-traitant) est rédigé dans `superadmin_doc.md` § 4.
+
 ---
 
 ## 25. Champs d'Audit (`create_user_id`, `write_user_id`, `create_date`, `write_date`)
@@ -7236,7 +7286,7 @@ graph TD
 ```text
 backend/app/modules/timetable_solver/models/     (module timetable_solver, § 28.H)
 ├── config.py                       # réglages : section `timetable_solver:` d'instance.yaml
-├── engine_protocol.py              # contrat SolverEngine, TerminationPolicy, resolve_engine, lazy_engine
+├── engine_protocol.py              # contrat SolverEngine, TerminationPolicy, registre unique des moteurs
 ├── solver_orchestration.py         # SolverState (état par base), file, mode exclusif, _run_job
 ├── course_placement_solver.py      # point d'entrée « Placement automatique » (+ score, heatmap)
 ├── classroom_assignment_solver.py  # point d'entrée « Attribuer les salles »
@@ -7276,11 +7326,31 @@ COURSE_PLACEMENT (placement d'une sélection, § D). Une phase le déclare sous 
 (`build_course_placement_phases`), et l'orchestrateur le passe tel quel aux deux appels sans le
 connaître. Sans lui, les appels restent ceux d'origine.
 
-Chaque point d'entrée tient un registre `{"timefold": …, "solverforge": …}` de références
-**paresseuses** (`lazy_engine("module:ATTR")`) : un moteur n'est importé que s'il est choisi.
-C'est ce qui permet au backend de démarrer sans le paquet `timefold` ni JVM (distribution
-Windows, installation sans `--with-timefold`). Un moteur absent donne une erreur explicite au
-moment du choix, jamais au démarrage.
+**Registre unique des moteurs** (audit d'architecture du 2026-12-29, MOD-3, en place depuis le
+2026-12-30). Chaque moteur s'inscrit lui-même, pour chaque domaine qu'il traite, dans le
+`__init__.py` de son paquet :
+`register_engine(domain, name, ref, requires=…)`, où `ref` vaut « module.chemin:NOM » et
+`requires` liste les modules Python dont il a besoin (`klepsydrix_solver_py`, `timefold.solver`).
+`models/__init__.py` importe chaque sous-paquet `*_engine/` qu'il trouve : un moteur absent de
+l'installation (Timefold, retiré du paquet `.deb` et de la distribution Windows) n'est simplement
+pas inscrit. Les points d'entrée n'ont plus de dictionnaire de moteurs : ils appellent
+`resolve_engine(COURSE_PLACEMENT)` ou `resolve_engine(CLASSROOM_ASSIGNMENT)`, qui lit
+`timetable_solver.engine` et charge le moteur **au premier usage** (chargement paresseux
+conservé : Timefold et sa JVM ne sont jamais chargés si on ne les choisit pas). Ajouter un moteur
+ou un domaine ne touche donc plus aux points d'entrée.
+
+Deux contrôles **au démarrage**, au lieu d'une erreur devant un utilisateur au premier calcul :
+- `engine` est un `Literal["solverforge", "timefold"]` (`engine_protocol.EngineName`) : une faute
+  de frappe est refusée à la lecture d'`instance.yaml`, avec les valeurs possibles ;
+- `assert_engine_available` (appelée par `assert_consistent_solver_configuration`, donc au
+  démarrage du site comme de l'exécuteur séparé) vérifie que le moteur choisi est inscrit pour
+  **chaque** domaine, et que ses modules sont installés, par `importlib.util.find_spec`, sans rien
+  charger. `engine: timefold` sans le paquet `timefold` arrête le démarrage avec ce qui manque. La
+  présence d'un JDK n'est pas vérifiée (il faudrait démarrer la JVM) : elle reste une erreur du
+  premier calcul.
+
+Timefold reste un moteur à part entière, avec la parité complète des règles (décision du
+2026-12-29) ; les règles réglées par les données ne sont pas retenues pour le moment.
 
 ### C. Orchestrateur générique (`solver_orchestration.py`)
 
@@ -7295,7 +7365,8 @@ Partagé par les trois points d'entrée, indépendant du moteur et du domaine :
 - **`_run_job`** exécute une ou plusieurs phases (le pipeline « Optimiser » en a deux, avec une
   mutation intermédiaire des exigences de salle).
 - **`assert_consistent_solver_configuration`** refuse de démarrer avec le mode client et le moteur
-  Timefold, qui ne peut pas tourner dans un navigateur.
+  Timefold, qui ne peut pas tourner dans un navigateur, ou avec un moteur indisponible pour l'un
+  des domaines (§ B, registre unique).
 
 ### D. Collecte et écriture communes aux deux moteurs
 
@@ -8505,6 +8576,39 @@ SHA-256 est écrite dans le workflow et vérifiée avant usage.
 
 **Vérifier un workflow avant de pousser** : `actionlint` (binaire publié, empreinte dans
 `actionlint_<version>_checksums.txt`) lit `.github/workflows/` depuis la racine du dépôt.
+
+### L. Médias du dépôt : vidéos hors du dépôt, captures compressées
+
+Audit d'architecture du 2026-12-29, TRANS-2 point 2 (mis en place le 2026-12-30). Chaque version
+d'un binaire versionné reste dans l'historique pour toujours : tout clone la télécharge, même
+après sa suppression.
+
+- **Vidéos hors du dépôt.** La vidéo de démonstration se régénère par
+  `user_doc/demo_video/generate_demo_edgetts.py` : sa capture brute (`temp_video/`), l'état de la
+  dernière capture (`last_meta_edgetts.json`) et la vidéo finale (`DEMO_*.mp4`) sont ignorés
+  (`.gitignore`). La vidéo finale se publie en pièce jointe d'une version GitHub
+  (`gh release upload`), et se lie par l'adresse de la pièce jointe (docstring du script). Les
+  segments audio (`temp_audio/`, quelques dizaines de Ko) restent versionnés : c'est le cache qui
+  évite de rappeler le service de synthèse vocale.
+- **Captures compressées sans perte visible** (`tools/media/compress_png.py`, Pillow) : palette de
+  256 couleurs par coupe médiane affinée par k-moyennes, sans tramage ; remplacée seulement si le
+  PSNR reste d'au moins 40 dB, si 0,1 % au plus des pixels s'écartent de plus de 32/255, et si le
+  gain dépasse 20 %. Le PSNR seul ne suffit pas : sans k-moyennes, 40,7 dB assombrissaient encore
+  les petites pastilles saturées. Les scripts de capture (`frontend/scripts/doc-screenshots/lib.mjs`,
+  `specs/**/capture.mjs`) l'appellent sur ce qu'ils écrivent (`tools/media/compress_png.mjs`) ; une
+  capture n'échoue jamais pour autant (environnement Python absent : avertissement). Passe
+  initiale : les 20 PNG suivis de plus de 500 Ko, 10,2 Mo de moins dans l'arbre (les anciennes
+  versions restent dans l'historique). Test : `backend/tests/test_compress_png_tool.py`.
+- **Pas de Git LFS pour l'instant.** Le seul gros média restant au dépôt est la capture PNG : une
+  règle LFS sur `*.png` convertirait les 136 images existantes en pointeurs au prochain `git add`,
+  exigerait `git lfs` de chaque contributeur et de la CI (le site public se construit depuis le
+  dépôt), et consommerait le quota de bande passante LFS de GitHub. Une règle sur `*.mp4`/`*.webm`
+  ne servirait à rien : ces fichiers sont ignorés. Démarche si un média lourd devait vraiment
+  entrer au dépôt : `git lfs track "<motif>"` (qui écrit `.gitattributes`) **avant** le premier
+  ajout d'un fichier du motif, `lfs: true` dans les `actions/checkout` de `ci.yml` et du site, et
+  une ligne ici. Mieux encore : un stockage hors du dépôt (pièce jointe de version, site public).
+- **Réécrire l'historique** (`git filter-repo`) pour en sortir les anciennes vidéos reste une
+  décision à part, non planifiée : elle oblige chacun à recloner.
 
 ## 28. Modularité (modules façon Odoo)
 

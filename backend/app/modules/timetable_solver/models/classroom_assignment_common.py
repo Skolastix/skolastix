@@ -271,6 +271,8 @@ def write_back_classroom_assignment_requirements(db: Session, assignments: dict)
             "classroom_id": classroom_id,
             "quantity": 1,
             "_skip_ancestor_decrement": True,
+            # Résultat d'un calcul : pas de revalidation des chevauchements (audit SEP-1, écarté).
+            "_solver_result": True,
         })
         if req.quantity > 1:
             req.update(db, {"quantity": req.quantity - 1})

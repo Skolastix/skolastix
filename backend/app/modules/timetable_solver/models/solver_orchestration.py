@@ -10,14 +10,9 @@ from backend.app.modules.timetable_solver.models.engine_protocol import SolverEn
 
 logger = logging.getLogger(__name__)
 
-# Nom du moteur de résolution actif, toutes bases confondues — lu depuis solver_config.engine
-# (instance.yaml, voir config.py) plutôt que codé en dur ici (ancien état, corrigé) : ce fichier
-# reste 100% générique, il ne connaît ni domaine ni moteur (voir plan_migration_multi_solver.md
-# §0, principe d'injection de dépendance). Chacun des 3 fichiers d'entrée (course_placement_
-# solver.py, classroom_assignment_solver.py, optimize_pipeline_solver.py) lit cette constante et
-# la résout dans SON PROPRE registre via resolve_engine(). Capturée une fois au chargement du
-# module, même moment que `solver_config` lui-même — ni l'un ni l'autre ne change en cours de process.
-SOLVER_ENGINE = solver_config.engine
+# Le moteur de résolution actif (`solver_config.engine`) n'est plus lu ici : chaque point d'entrée
+# le résout dans le registre unique des moteurs (engine_protocol.resolve_engine, audit
+# d'architecture MOD-3). Ce fichier reste 100 % générique : il ne connaît ni domaine ni moteur.
 
 # Mode d'exécution ("server"/"client") pour les actions portables en WASM (plan_migration_multi_
 # solver.md §5.1) — lu depuis solver_config.execution_mode. Consommé par GET /api/solver/mode
@@ -53,6 +48,16 @@ def assert_consistent_solver_configuration() -> None:
             f'"solverforge", ou execution_mode à "server", dans la section timetable_solver '
             f'd\'instance.yaml (anciens noms : SOLVER_ENGINE, SOLVER_EXECUTION_MODE).'
         )
+    # Puis le moteur choisi inscrit pour chaque domaine, et installé (Timefold : paquet `timefold`) —
+    # vérifié sans rien charger (audit d'architecture, MOD-3).
+    from backend.app.modules.timetable_solver.models.engine_protocol import (
+        EngineUnavailableError,
+        assert_engine_available,
+    )
+    try:
+        assert_engine_available(solver_config.engine)
+    except EngineUnavailableError as error:
+        raise SolverConfigurationError(str(error)) from error
     # Instance de démonstration ouverte à tous (specs/architecture.md §27.I) : le calcul tourne dans
     # le navigateur du visiteur. En mode serveur, chaque visiteur occuperait le processeur de la
     # machine pendant toute la durée du calcul, et quelques-uns suffiraient à la saturer.

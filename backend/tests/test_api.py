@@ -2510,3 +2510,90 @@ def test_solver_optimize_classroom_assignment_problem_and_result_round_trip(db_s
     new_reqs = db_session.query(CourseClassroomRequirement).filter_by(course_id=course.id, classroom_id=leaf.id).all()
     assert len(new_reqs) == 1
     assert new_reqs[0].quantity == 1
+
+
+def _room_setup(db_session):
+    """Deux cours placés sur le même créneau, sans ressource commune : 6A en Salle A, 6B sans salle
+    (audit d'architecture, SEP-1 : double réservation d'une salle en saisie manuelle)."""
+    school = db_session.query(School).first()
+    subject = db_session.query(Subject).first()
+    room_a = Classroom(code="SALLE_RA", name="Salle A", capacity=30, school_id=school.id)
+    room_b = Classroom(code="SALLE_RB", name="Salle B", capacity=30, school_id=school.id)
+    d6a = Division(code="DIV_R6A", name="6A", student_count=25, color="#CCCCCC", school_id=school.id)
+    d6b = Division(code="DIV_R6B", name="6B", student_count=25, color="#CCCCCC", school_id=school.id)
+    ts = Timeslot(day_of_week=3, minutes_from_midnight=480)
+    ts_later = Timeslot(day_of_week=3, minutes_from_midnight=720)
+    for obj in (room_a, room_b, d6a, d6b, ts, ts_later):
+        obj._via_crud_mixin_create = True
+    db_session.add_all([room_a, room_b, d6a, d6b, ts, ts_later])
+    db_session.commit()
+    requirement = CourseClassroomRequirement(classroom_id=room_a.id, quantity=1)
+    requirement._via_crud_mixin_create = True
+    in_room_a = Course(subject_id=subject.id, divisions=[d6a], timeslot_id=ts.id, classroom_requirements=[requirement], school_id=school.id)
+    other = Course(subject_id=subject.id, divisions=[d6b], timeslot_id=ts.id, school_id=school.id)
+    for obj in (in_room_a, other):
+        obj._via_crud_mixin_create = True
+    db_session.add_all([in_room_a, other])
+    db_session.commit()
+    return room_a, room_b, ts, ts_later, in_room_a, other
+
+
+def test_room_added_to_a_placed_course_through_the_course_is_checked(db_session: Session):
+    """Salle ajoutée par la fiche du cours (liste des exigences, `classroom_requirement_ids`)."""
+    room_a, room_b, ts, ts_later, in_room_a, other = _room_setup(db_session)
+    response = client.patch(f"/api/generic/courses/{other.id}", json={"classroom_requirement_ids": [{"classroom_id": room_a.id, "quantity": 1}]})
+    # API générique : un refus métier est un 400 avec le message (la liste des cours gênants n'est
+    # renvoyée que par les routes de la grille, /api/timetable/courses/…).
+    assert response.status_code == 400, response.text
+    assert "salle est déjà occupée" in response.json()["detail"]
+
+
+def test_room_requirement_created_on_its_own_is_checked(db_session: Session):
+    """Exigence créée seule (`POST /api/generic/course_classroom_requirements`, liste intégrée ou
+    import) sur un cours déjà placé : même règle que validate_placement_conflicts, refusée sans
+    écriture si la salle-feuille est déjà occupée sur un créneau qui chevauche."""
+    room_a, room_b, ts, ts_later, in_room_a, other = _room_setup(db_session)
+    response = client.post("/api/generic/course_classroom_requirements", json={"course_id": other.id, "classroom_id": room_a.id, "quantity": 1})
+    assert response.status_code == 400, response.text
+    assert "salle est déjà occupée" in response.json()["detail"]
+    db_session.expire_all()
+    assert db_session.query(CourseClassroomRequirement).filter_by(course_id=other.id).count() == 0
+
+    # Une autre salle, libre : acceptée.
+    response = client.post("/api/generic/course_classroom_requirements", json={"course_id": other.id, "classroom_id": room_b.id, "quantity": 1})
+    assert response.status_code == 200, response.text
+
+
+def test_room_requirement_on_an_unplaced_or_non_overlapping_course_is_accepted(db_session: Session):
+    room_a, room_b, ts, ts_later, in_room_a, other = _room_setup(db_session)
+    other._via_crud_mixin_update = True
+    other.timeslot_id = ts_later.id
+    db_session.commit()
+    response = client.post("/api/generic/course_classroom_requirements", json={"course_id": other.id, "classroom_id": room_a.id, "quantity": 1})
+    assert response.status_code == 200, response.text
+
+
+def test_room_conflict_from_the_orm_lists_the_blocking_courses(db_session: Session):
+    """Même erreur que validate_placement_conflicts (`PlacementConflictError`, cours gênants
+    listés) ; une ligne écrite par un calcul (`_solver_result`) n'est pas revalidée (décision
+    SEP-1 : le résultat d'un calcul n'est pas contrôlé à l'enregistrement)."""
+    from backend.app.modules.timetable_base.models.course import PlacementConflictError
+    room_a, room_b, ts, ts_later, in_room_a, other = _room_setup(db_session)
+    with pytest.raises(PlacementConflictError) as error:
+        CourseClassroomRequirement.create(db_session, {"course_id": other.id, "classroom_id": room_a.id, "quantity": 1})
+    assert [c["course_id"] for c in error.value.conflicts] == [in_room_a.id]
+    assert error.value.conflicts[0]["resources"] == [{"type": "classroom", "id": room_a.id, "name": room_a.display_name}]
+    db_session.rollback()
+
+    room_a, other = db_session.merge(room_a), db_session.merge(other)
+    CourseClassroomRequirement.create(db_session, {"course_id": other.id, "classroom_id": room_a.id, "quantity": 1, "_solver_result": True})
+    db_session.commit()
+
+
+def test_room_requirement_cannot_bypass_the_check_through_the_api(db_session: Session):
+    room_a, room_b, ts, ts_later, in_room_a, other = _room_setup(db_session)
+    response = client.post("/api/generic/course_classroom_requirements",
+                           json={"course_id": other.id, "classroom_id": room_a.id, "quantity": 1, "_solver_result": True})
+    assert response.status_code in (400, 422), response.text
+    db_session.expire_all()
+    assert db_session.query(CourseClassroomRequirement).filter_by(course_id=other.id).count() == 0

@@ -61,9 +61,17 @@
 
       <template v-else>
         <div ref="bodyRef" class="assistant-body" aria-live="polite">
-          <p v-if="!assistant.entries.length" class="assistant-empty">
-            {{ $gettext("Posez une question sur les données de l'établissement ou sur le fonctionnement du logiciel.") }}
-          </p>
+          <template v-if="!assistant.entries.length">
+            <p class="assistant-empty">
+              {{ $gettext("Posez une question sur les données de l'établissement ou sur le fonctionnement du logiciel.") }}
+            </p>
+            <!-- Information des utilisateurs (RGPD ; audit d'architecture, SEC-5 point 8) : ce qui
+                 part chez le fournisseur du modèle. Rappelée en bref dans le pied du panneau. -->
+            <p class="assistant-privacy">
+              <BaseIcon name="info" aria-hidden="true" />
+              <span>{{ privacyNotice }}</span>
+            </p>
+          </template>
           <template v-for="(entry, index) in assistant.entries" :key="entry.id">
             <!-- Actions sous les bulles (visibles au survol ou au focus clavier) : modifier une
                  question, réessayer après une erreur, copier une réponse. -->
@@ -156,7 +164,18 @@ const blocked = computed(() => !!assistant.statusError || !assistant.status || !
 
 const footerText = computed(() => {
   const status = assistant.status;
-  return [status?.provider, status?.model, $gettext('les réponses peuvent contenir des erreurs')].filter(Boolean).join(' · ');
+  return [
+    status?.provider, status?.model,
+    $gettext('questions et données consultées transmises au fournisseur'),
+    $gettext('les réponses peuvent contenir des erreurs'),
+  ].filter(Boolean).join(' · ');
+});
+
+const privacyNotice = computed(() => {
+  const provider = assistant.status?.provider;
+  return provider
+    ? $gettext("Vos questions, et les données que l'assistant consulte pour y répondre, sont transmises au fournisseur du modèle (%{provider}), qui rédige la réponse. N'y écrivez que ce qui est utile à la question.", { provider })
+    : $gettext("Vos questions, et les données que l'assistant consulte pour y répondre, sont transmises au fournisseur du modèle, qui rédige la réponse. N'y écrivez que ce qui est utile à la question.");
 });
 
 // L'écran se resserre de la largeur du panneau (AppHost.setSidePanelWidth).
@@ -342,6 +361,8 @@ onBeforeUnmount(() => host.setSidePanelWidth(0));
   line-height: 1.5;
 }
 .assistant-empty { color: var(--color-text-secondary); margin: 0; }
+.assistant-privacy { display: flex; gap: 6px; align-items: flex-start; margin: 0; font-size: var(--text-sm); color: var(--color-text-secondary); }
+.assistant-privacy svg { flex: none; margin-top: 2px; }
 .assistant-msg-user {
   align-self: flex-end;
   max-width: 85%;

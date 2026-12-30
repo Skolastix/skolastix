@@ -3,8 +3,20 @@ Contrat partagé entre les moteurs de résolution (SolverForge par défaut, Time
 voir plan_migration_multi_solver.md §1.E pour le détail des corrections apportées à ce contrat
 pendant sa conception (TerminationPolicy neutre, retrait de get_solver_factory du contrat).
 """
-from dataclasses import dataclass
-from typing import Callable, Any, Optional
+import importlib
+import importlib.util
+from dataclasses import dataclass, field
+from typing import Callable, Any, Literal, Optional, get_args
+
+# Moteurs connus de la configuration (`timetable_solver.engine`, config.py) : une valeur hors de
+# cette liste est refusée AU DÉMARRAGE par la validation de la configuration, avec la liste des
+# valeurs possibles — plus au premier calcul (audit d'architecture, MOD-3).
+EngineName = Literal["solverforge", "timefold"]
+ENGINE_NAMES: tuple[str, ...] = get_args(EngineName)
+
+# Domaines de calcul des moteurs livrés. Un module peut en inscrire d'autres (register_engine).
+COURSE_PLACEMENT = "COURSE_PLACEMENT"
+CLASSROOM_ASSIGNMENT = "CLASSROOM_ASSIGNMENT"
 
 
 class HeatmapUnavailableError(RuntimeError):
@@ -63,37 +75,127 @@ class SolverEngine:
     compute_heatmap: Optional[Callable[..., dict]] = None
 
 
-def resolve_engine(registry: dict, engine_name: str) -> SolverEngine:
-    """Résout `engine_name` dans le registre {"timefold": ..., "solverforge": ...} d'un domaine,
-    avec une erreur explicite plutôt qu'un KeyError brut. Petit helper partagé pour éviter de
-    dupliquer ce garde-fou dans chacun des 3 fichiers d'entrée (course_placement_solver.py,
-    classroom_assignment_solver.py, optimize_pipeline_solver.py), qui construisent chacun leur
-    propre registre plutôt que de passer par un registre central (voir solver_orchestration.py,
-    qui ne connaît ni domaine ni moteur)."""
-    if engine_name not in registry:
-        raise NotImplementedError(f"Moteur '{engine_name}' non disponible pour ce domaine.")
-    entry = registry[engine_name]
-    if isinstance(entry, str):
-        # Entrée paresseuse "module.chemin:NOM" — voir docstring de `lazy_engine`.
-        module_name, _, attr = entry.partition(":")
-        import importlib
+@dataclass(frozen=True)
+class EngineEntry:
+    """Une inscription du registre : où trouver le `SolverEngine` (« module.chemin:NOM », chargé au
+    premier usage seulement) et ce qu'il exige d'installé (`requires`, vérifié au démarrage sans
+    rien charger)."""
+    ref: str
+    requires: tuple[str, ...] = field(default=())
+
+
+class EngineUnavailableError(NotImplementedError):
+    """Le moteur choisi ne traite pas ce domaine, ou n'est pas installé. Sous-classe de
+    `NotImplementedError` (le type levé avant le registre unique) : les appelants existants qui
+    l'attrapent continuent de le faire."""
+
+
+# Registre unique des moteurs : {domaine: {moteur: inscription}}. Rempli par les moteurs
+# eux-mêmes (`register_engine`, appelé à l'import de leur paquet), jamais par les points d'entrée.
+_REGISTRY: dict[str, dict[str, EngineEntry]] = {}
+
+
+def register_engine(domain: str, name: str, ref: str, *, requires: tuple[str, ...] = ()) -> None:
+    """Inscrit le moteur `name` pour le domaine de calcul `domain` (audit d'architecture, MOD-3).
+
+    Appelée par chaque moteur, pour chaque domaine qu'il sait traiter, depuis le `__init__.py` de
+    son paquet (`solverforge_engine/`, `timefold_engine/`) : ajouter un moteur ou un domaine ne
+    touche plus aux points d'entrée (`*_solver.py`). `ref` vaut « module.chemin:NOM » : rien n'est
+    importé ici, le `SolverEngine` est chargé au premier `resolve_engine` qui le choisit — Timefold
+    et sa JVM ne sont jamais chargés si on ne les choisit pas. `requires` : modules Python dont le
+    moteur a besoin (ex. `timefold.solver`), cherchés sans être chargés par
+    `assert_engine_available`. Réinscrire la même chose est sans effet ; inscrire une autre
+    référence sous le même nom est une erreur de programmation."""
+    if name not in ENGINE_NAMES:
+        raise ValueError(f"Moteur inconnu : {name!r} (moteurs possibles : {', '.join(ENGINE_NAMES)}).")
+    module_name, _, attr = ref.partition(":")
+    if not module_name or not attr:
+        raise ValueError(f"Référence de moteur invalide : {ref!r} (attendu « module.chemin:NOM »).")
+    entry = EngineEntry(ref, tuple(requires))
+    existing = _REGISTRY.setdefault(domain, {}).get(name)
+    if existing is not None and existing != entry:
+        raise ValueError(f"Moteur {name!r} déjà inscrit pour {domain} avec une autre référence ({existing.ref}).")
+    _REGISTRY[domain][name] = entry
+
+
+def registered_domains() -> list[str]:
+    return sorted(_REGISTRY)
+
+
+def registered_engines(domain: str) -> dict[str, EngineEntry]:
+    return dict(_REGISTRY.get(domain, {}))
+
+
+def _selected_engine(engine_name: Optional[str]) -> str:
+    if engine_name is not None:
+        return engine_name
+    # Lu à chaque appel (et non figé à l'import) : les tests changent `solver_config.engine`.
+    from backend.app.modules.timetable_solver.models.config import solver_config
+    return solver_config.engine
+
+
+def _entry(domain: str, name: str) -> EngineEntry:
+    engines = _REGISTRY.get(domain)
+    if not engines:
+        raise EngineUnavailableError(f"Domaine de calcul inconnu : {domain}.")
+    if name not in engines:
+        raise EngineUnavailableError(
+            f"Moteur '{name}' non disponible pour le domaine {domain} (moteurs inscrits : "
+            f"{', '.join(sorted(engines))})."
+        )
+    return engines[name]
+
+
+def resolve_engine(domain: str, engine_name: Optional[str] = None) -> SolverEngine:
+    """Le `SolverEngine` du moteur configuré (`timetable_solver.engine`), ou de `engine_name`, pour
+    `domain`. Charge son module au premier appel (chargement paresseux) ; erreur explicite si le
+    moteur ne traite pas ce domaine ou n'est pas installé, plutôt qu'un KeyError brut."""
+    name = _selected_engine(engine_name)
+    entry = _entry(domain, name)
+    module_name, _, attr = entry.ref.partition(":")
+    try:
+        module = importlib.import_module(module_name)
+    except ImportError as exc:
+        raise EngineUnavailableError(
+            f"Moteur '{name}' indisponible dans cette installation ({exc}) — le paquet .deb et la "
+            f"distribution Windows autonome n'embarquent que SolverForge (plan_migration_multi_"
+            f"solver.md §3.3)."
+        ) from exc
+    return getattr(module, attr)
+
+
+def missing_requirements(domain: str, engine_name: Optional[str] = None) -> list[str]:
+    """Ce qui manque à l'installation pour que le moteur traite `domain` : son module, ou un module
+    qu'il exige. Cherché par `importlib.util.find_spec`, SANS charger le moteur (ni la JVM)."""
+    entry = _entry(domain, _selected_engine(engine_name))
+    module_name = entry.ref.partition(":")[0]
+    missing = []
+    for required in (module_name, *entry.requires):
         try:
-            module = importlib.import_module(module_name)
-        except ImportError as exc:
-            raise NotImplementedError(
-                f"Moteur '{engine_name}' indisponible dans cette installation ({exc}) — la "
-                f"distribution Windows autonome n'embarque que SolverForge (plan_migration_multi_"
-                f"solver.md §3.3)."
-            ) from exc
-        return getattr(module, attr)
-    return entry
+            found = importlib.util.find_spec(required) is not None
+        except (ImportError, ValueError):
+            found = False
+        if not found:
+            missing.append(required)
+    return missing
 
 
-def lazy_engine(module_name: str, attr: str) -> str:
-    """Référence paresseuse à un `SolverEngine` (résolue par `resolve_engine` seulement si CE
-    moteur est réellement choisi). Les registres des fichiers d'entrée importaient tous les moteurs
-    au chargement : impossible alors de démarrer sans le paquet `timefold` (JPype/JVM) installé,
-    même avec SOLVER_ENGINE="solverforge" — or la distribution Windows autonome (§3.3) n'embarque
-    délibérément aucune JVM. Une chaîne plutôt qu'un lambda : lisible telle quelle dans un registre,
-    et sans risque de capturer une variable de boucle par erreur."""
-    return f"{module_name}:{attr}"
+def assert_engine_available(engine_name: Optional[str] = None) -> None:
+    """Vérification au démarrage (hooks.on_startup, executor_service) : le moteur choisi est inscrit
+    pour CHAQUE domaine de calcul, et installé. L'erreur apparaît au lancement du service, pas
+    devant un utilisateur au premier calcul (audit d'architecture, MOD-3). Ne charge rien."""
+    name = _selected_engine(engine_name)
+    problems = []
+    for domain in registered_domains():
+        try:
+            missing = missing_requirements(domain, name)
+        except EngineUnavailableError as error:
+            problems.append(str(error))
+            continue
+        if missing:
+            problems.append(f"{domain} : {', '.join(missing)} introuvable(s)")
+    if problems:
+        hint = " Pour Timefold : ./install.sh --with-timefold." if name == "timefold" else ""
+        raise EngineUnavailableError(
+            f"Moteur de calcul '{name}' (timetable_solver.engine) indisponible : " + " ; ".join(problems) + "." + hint
+        )

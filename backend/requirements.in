@@ -54,7 +54,7 @@ cryptography>=50.0
 # timefold : PAS ici — moteur optionnel (comparaisons entre moteurs, tests différentiels), dans
 # requirements-with-timefold.in, installé par `./install.sh --with-timefold` avec le JDK qu'il
 # exige. Le moteur par défaut, SolverForge, n'en a pas besoin : le backend démarre sans
-# (registres de moteurs paresseux, engine_protocol.lazy_engine).
+# (registre des moteurs paresseux, engine_protocol.register_engine).
 # httpx : dépendance d'EXÉCUTION, pas un outil de test — relais de l'assistant IA (llm_base),
 # envoi des notifications Web Push, et client OIDC d'Authlib (authlib.integrations.starlette_client).
 httpx>=0.24.0

@@ -128,15 +128,16 @@ def test_wasm_score_equals_server_score_before_and_after_a_move(db_session: Sess
         "resource_type": "Teacher", "resource_id": t2.id, "timeslot_id": ts3.id,
         "preference_level": "Preferred", "week_type": "W",
     })
-    # Deux cours dans la même salle au même créneau (conflit de salle, que l'enregistrement d'un
-    # cours ne contrôle pas), dont un en semaine A.
+    # Deux cours dans la même salle au même créneau (conflit de salle), dont un en semaine A. La
+    # saisie manuelle le refuse désormais (CourseClassroomRequirement._check_room_not_double_booked,
+    # audit SEP-1) : ce conflit n'existe qu'en sortie de calcul, d'où `_solver_result`.
     placed = []
     for teacher, week_type, division_ids in ((t1, "W", [division.id]), (t2, "A", [])):
         course = Course.create(db_session, {
             "subject_id": subject.id, "school_id": school.id, "duration_minutes": 30, "week_type": week_type,
             "teacher_ids": [teacher.id], "division_ids": division_ids, "timeslot_id": ts1.id,
         })
-        CourseClassroomRequirement.create(db_session, {"course_id": course.id, "classroom_id": room.id, "quantity": 1})
+        CourseClassroomRequirement.create(db_session, {"course_id": course.id, "classroom_id": room.id, "quantity": 1, "_solver_result": True})
         placed.append(course)
     # Un cours non placé.
     Course.create(db_session, {"subject_id": subject.id, "school_id": school.id, "duration_minutes": 30, "teacher_ids": [t1.id]})

@@ -14,6 +14,7 @@ from backend.app.core.config import settings
 from backend.app.core.database import get_db, current_db_user
 from backend.app.core import db_registry
 from backend.app.core.client_ip import client_ip
+from backend.app.core.log_privacy import identifier_fingerprint
 from backend.app.core import rate_limit
 from backend.app.core.instance_session import (
     set_session_cookie, clear_session_cookie, cookies_secure, require_instance_session,
@@ -93,7 +94,11 @@ def login_local(payload: LocalLoginPayload, request: Request, response: Response
     if idp is None:
         for bucket, key, limit in counters:
             rate_limit.record(bucket, key, limit=limit)
-        logger.warning("Échec de connexion locale depuis %s (base : %s, identifiant : %s)", ip, slug, payload.identifier)
+        # Empreinte de l'identifiant, jamais l'adresse elle-même (core/log_privacy.py, SEC-5 point 8).
+        logger.warning(
+            "Échec de connexion locale depuis %s (base : %s, empreinte de l'identifiant : %s)",
+            ip, slug, identifier_fingerprint(payload.identifier),
+        )
         raise HTTPException(status_code=401, detail=_("Identifiant ou mot de passe incorrect."))
 
     # Rejet immédiat, avant même de poser la session — meilleure UX qu'attendre le premier appel
@@ -167,7 +172,11 @@ def password_reset_request(payload: PasswordResetRequestPayload, request: Reques
     # WARNING, au format lu par fail2ban (deploy/fail2ban/skolastix-password-reset.conf, contrat
     # vérifié par tests/test_fail2ban_filter_contracts.py) — même traitement que les échecs de
     # connexion : une demande isolée est banale, une rafale ne l'est pas.
-    logger.warning("Demande de réinitialisation de mot de passe depuis %s (identifiant : %s)", ip, payload.identifier)
+    # Empreinte de l'identifiant, jamais l'adresse elle-même (core/log_privacy.py, SEC-5 point 8).
+    logger.warning(
+        "Demande de réinitialisation de mot de passe depuis %s (empreinte de l'identifiant : %s)",
+        ip, identifier_fingerprint(payload.identifier),
+    )
 
     idp = db.query(UserIdentityProvider).filter(
         UserIdentityProvider.provider_key == "local",
@@ -188,7 +197,10 @@ async def _send_reset_email_after_response(to_email: str, reset_url: str, identi
     try:
         await send_password_reset_email(to_email, reset_url)
     except Exception:
-        logger.exception("Échec d'envoi de l'email de réinitialisation de mot de passe (identifiant : %s)", identifier)
+        logger.exception(
+            "Échec d'envoi de l'email de réinitialisation de mot de passe (empreinte de l'identifiant : %s)",
+            identifier_fingerprint(identifier),
+        )
 
 
 class PasswordResetConfirmPayload(BaseModel):

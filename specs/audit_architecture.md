@@ -521,7 +521,9 @@ l'empreinte a changé à l'arrivée. Elle ne bloque personne, mais elle a quatre
 L'affectation des salles calculée dans le navigateur est couverte de la même façon : même verrou,
 et même choix de confiance pour son contenu (point 5). Reste une question indépendante du calcul :
 `CourseClassroomRequirement` ne semble pas avoir de contrôle de double réservation propre lors
-d'une saisie manuelle (non testé, **à vérifier** en vague 1).
+d'une saisie manuelle (non testé, **à vérifier** en vague 1). *Vérifié le 2026-12-30 :* le
+contrôle manquait bien pour une salle ajoutée seule à un cours déjà placé ; il est ajouté (voir
+`suivi_audit_architecture.md`, entrée 15).
 
 <a id="sep-2"></a>
 #### SEP-2 — Majeure : la CSP de production bloque toutes les expressions de l'interface (revérifié)

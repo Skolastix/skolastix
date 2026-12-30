@@ -5,7 +5,8 @@ core/spa.py (voir test_spa_and_lazy_engines.py).
 """
 from fastapi.testclient import TestClient
 
-from backend.app.core.security_headers import API_CSP
+from backend.app.core.config import settings
+from backend.app.core.security_headers import API_CSP, HSTS_VALUE
 from backend.app.main import app
 
 client = TestClient(app)
@@ -28,3 +29,14 @@ def test_interactive_documentation_keeps_working():
     assert response.status_code == 200
     assert "content-security-policy" not in response.headers
     assert response.headers["x-content-type-options"] == "nosniff"  # les autres restent posés
+
+
+def test_hsts_only_when_the_instance_is_published_in_https(monkeypatch):
+    """HSTS d'un an quand `server.public_base_url` est en https, jamais en développement (audit
+    d'architecture, SEC-5 point 4). Posé aussi sur l'IHM : le middleware enveloppe spa.py."""
+    monkeypatch.setattr(settings.server, "public_base_url", "http://localhost:3000")
+    assert "strict-transport-security" not in client.get("/api/health").headers
+
+    monkeypatch.setattr(settings.server, "public_base_url", "https://skolastix.exemple.fr")
+    assert client.get("/api/health").headers["strict-transport-security"] == HSTS_VALUE == "max-age=31536000"
+    assert client.get("/").headers["strict-transport-security"] == HSTS_VALUE

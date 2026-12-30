@@ -7,6 +7,7 @@ import pytest
 
 from backend.app.core.config import settings
 from backend.app.core.modules.instance_config import module_config
+from backend.app.modules.timetable_solver.models import engine_protocol
 from backend.app.modules.timetable_solver.models.config import LEGACY_NAMES, SolverConfig, solver_config
 from backend.app.modules.timetable_solver.models.solver_orchestration import (
     SolverConfigurationError,
@@ -102,11 +103,45 @@ class TestSolverExecutionModeConsistency:
 
         assert_consistent_solver_configuration()  # ne lève rien
 
-    def test_server_mode_passes_regardless_of_engine(self):
+    def test_server_mode_passes_regardless_of_engine(self, monkeypatch):
+        # Disponibilité du moteur hors sujet ici (testée plus bas) : Timefold n'est pas installé en CI.
+        monkeypatch.setattr(engine_protocol, "missing_requirements", lambda domain, name=None: [])
         solver_config.engine = "timefold"
         solver_config.execution_mode = "server"
 
         assert_consistent_solver_configuration()  # ne lève rien : aucun mode client en jeu
+
+
+class TestEngineCheckedAtStartup:
+    """Registre unique des moteurs (audit d'architecture, MOD-3) : une faute de frappe dans
+    `engine`, ou un moteur choisi mais pas installé, est refusé au démarrage, pas au premier calcul."""
+
+    def test_unknown_engine_is_refused_with_the_possible_values(self, instance_yaml):
+        instance_yaml({"timetable_solver": {"engine": "solverforg"}})
+        with pytest.raises(ValueError, match="'solverforge' or 'timefold'"):
+            module_config("timetable_solver", SolverConfig, LEGACY_NAMES)
+
+    def test_engine_not_installed_is_refused_at_startup(self, monkeypatch):
+        """Timefold choisi sans le paquet `timefold` (paquet .deb, distribution Windows, CI) : le
+        service refuse de démarrer, avec ce qui manque — sans rien charger."""
+        real = engine_protocol.importlib.util.find_spec
+        monkeypatch.setattr(engine_protocol.importlib.util, "find_spec",
+                            lambda name, *a: None if name.startswith("timefold") else real(name, *a))
+        solver_config.engine = "timefold"
+        solver_config.execution_mode = "server"
+        with pytest.raises(SolverConfigurationError, match="timefold.solver introuvable"):
+            assert_consistent_solver_configuration()
+
+    def test_engine_not_registered_for_a_domain_is_refused(self, monkeypatch):
+        """Un domaine que le moteur choisi ne traite pas (inscrit par un autre moteur seulement)."""
+        monkeypatch.setitem(engine_protocol._REGISTRY, "TEST_ONLY_SOLVERFORGE",
+                            {"solverforge": engine_protocol.EngineEntry("a.b:C")})
+        with pytest.raises(engine_protocol.EngineUnavailableError, match="TEST_ONLY_SOLVERFORGE"):
+            engine_protocol.assert_engine_available("timefold")
+
+    def test_default_engine_is_available_for_every_domain(self):
+        assert engine_protocol.registered_domains() == ["CLASSROOM_ASSIGNMENT", "COURSE_PLACEMENT"]
+        engine_protocol.assert_engine_available("solverforge")  # ne lève rien
 
 
 class TestDemoInstanceRequiresClientMode:

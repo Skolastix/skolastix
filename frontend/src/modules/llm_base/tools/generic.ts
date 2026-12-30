@@ -158,15 +158,32 @@ async function project(records: any[], fieldNames: string[], fields: Map<string,
   });
 }
 
-// Données personnelles jamais renvoyées par défaut (minimisation, spec §3) : le modèle doit les
-// demander explicitement (fields) quand la question l'exige.
-const PERSONAL_FIELD = /^(birth_|address|phone|email|photo|gender|user_id|student_|ine\b|nationality|social_)|_diffusion_authorized$/;
+// Données personnelles jamais renvoyées par défaut (minimisation, spec §3 ; audit d'architecture,
+// SEC-5 point 8) : les résultats des outils partent chez le fournisseur du modèle. Le modèle doit
+// les demander explicitement (fields) quand la question l'exige, et chaque résultat lui dit
+// lesquelles ont été omises (`omitted_personal_fields`). Vaut pour search_records ET get_record :
+// la minimisation ne repose pas sur la seule consigne du prompt (llm_base/prompt.py).
+// Liste par préfixe de nom de champ : état civil, coordonnées, photo, compte, responsables légaux,
+// projets d'accompagnement (PAP, PPS, PAI : données de santé), sortie et scolarité antérieure.
+const PERSONAL_FIELD = /^(birth_|address|phone|mobile|email|photo|gender|user_id|student_|ine\b|nationality|social_|parent|guardian|legal_|accompaniment|exit_|last_year_)|_diffusion_authorized$/;
 
-function defaultFields(fieldInfos: FieldInfo[]): string[] {
+export function isPersonalField(name: string): boolean {
+  return PERSONAL_FIELD.test(name);
+}
+
+/** Champs lus par défaut : tous les champs non personnels (au plus `limit`). */
+function defaultFields(fieldInfos: FieldInfo[], limit = DEFAULT_FIELD_COUNT): string[] {
   return fieldInfos
-    .filter((field) => field.type !== 'object' && !PERSONAL_FIELD.test(field.name))
-    .slice(0, DEFAULT_FIELD_COUNT)
+    .filter((field) => field.type !== 'object' && !isPersonalField(field.name))
+    .slice(0, limit)
     .map((field) => field.name);
+}
+
+/** Champs personnels omis d'une lecture : signalés au modèle, qui peut les demander. */
+function omittedPersonal(fieldInfos: FieldInfo[], fieldNames: string[]): Record<string, unknown> {
+  const chosen = new Set(fieldNames);
+  const omitted = fieldInfos.filter((field) => isPersonalField(field.name) && !chosen.has(field.name)).map((field) => field.name);
+  return omitted.length ? { omitted_personal_fields: omitted } : {};
 }
 
 function chooseFields(requested: unknown, fieldInfos: FieldInfo[], fields: Map<string, FieldInfo>): string[] {
@@ -232,7 +249,7 @@ const searchRecords: LlmTool = {
     properties: {
       resource: { type: 'string' },
       domain: domainSchema,
-      fields: { type: 'array', items: { type: 'string' }, description: 'Champs à renvoyer (par défaut : les principaux).' },
+      fields: { type: 'array', items: { type: 'string' }, description: 'Champs à renvoyer (par défaut : les principaux, sans données personnelles).' },
       order_by: { type: 'string', description: 'Champ de tri' },
       descending: { type: 'boolean' },
       limit: { type: 'integer', description: 'Nombre maximal de lignes (100 par défaut)' },
@@ -257,14 +274,14 @@ const searchRecords: LlmTool = {
     const page = records.slice(offset, offset + limit);
     const rows = await project(page, fieldNames, fields, context);
     const durations = durationFields(fieldNames, fields);
-    return fitInBudget({ resource: args.resource, total: records.length, offset, ...(durations.length ? { durations_in_hours: durations, note: HOURS_NOTE } : {}) }, rows, context.budget);
+    return fitInBudget({ resource: args.resource, total: records.length, offset, ...omittedPersonal(fieldInfos, fieldNames), ...(durations.length ? { durations_in_hours: durations, note: HOURS_NOTE } : {}) }, rows, context.budget);
   },
   summarize: (args, result) => `Lu : ${args.resource} (${result?.returned ?? 0}${result?.total > (result?.returned ?? 0) ? ` sur ${result.total}` : ''})`,
 };
 
 const getRecord: LlmTool = {
   name: 'get_record',
-  description: 'Lit un enregistrement par son identifiant, relations rendues par leur nom.',
+  description: 'Lit un enregistrement par son identifiant, relations rendues par leur nom. Sans fields, les données personnelles (état civil, coordonnées, responsables, accompagnement…) sont omises : les demander par fields seulement si la question l\'exige.',
   parameters: {
     type: 'object',
     properties: { resource: { type: 'string' }, id: { type: 'integer' }, fields: { type: 'array', items: { type: 'string' } } },
@@ -273,12 +290,13 @@ const getRecord: LlmTool = {
   async execute(args, context) {
     const fieldInfos = await describeFields(args.resource);
     const fields = new Map(fieldInfos.map((field) => [field.name, field]));
-    const fieldNames = Array.isArray(args.fields) && args.fields.length ? chooseFields(args.fields, fieldInfos, fields) : fieldInfos.map((field) => field.name);
+    // Sans `fields` : tous les champs, sauf les données personnelles (minimisation, voir PERSONAL_FIELD).
+    const fieldNames = Array.isArray(args.fields) && args.fields.length ? chooseFields(args.fields, fieldInfos, fields) : defaultFields(fieldInfos, Infinity);
     const record = (await context.readAll(args.resource)).find((candidate) => candidate.id === args.id);
     if (!record) throw new Error(`Aucun enregistrement ${args.id} dans ${args.resource} (ou il n'est pas visible pour cet utilisateur).`);
     const [projected] = await project([record], fieldNames, fields, context);
     const durations = durationFields(fieldNames, fields);
-    return { resource: args.resource, record: projected, ...(durations.length ? { durations_in_hours: durations, note: HOURS_NOTE } : {}) };
+    return { resource: args.resource, record: projected, ...omittedPersonal(fieldInfos, fieldNames), ...(durations.length ? { durations_in_hours: durations, note: HOURS_NOTE } : {}) };
   },
   summarize: (args, result) => `Lu : ${args.resource} ${result?.record ? '« ' + (labelOf(result.record) || args.id) + ' »' : args.id}`,
 };

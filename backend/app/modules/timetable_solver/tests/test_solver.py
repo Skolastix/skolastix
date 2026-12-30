@@ -2684,7 +2684,9 @@ def test_solverforge_explain_matches_timefold_explain(db_session: Session):
             "subject_id": subject.id, "school_id": school.id, "duration_minutes": 30,
             "teacher_ids": [teacher.id], "timeslot_id": ts1.id, "is_pinned": True,
         })
-        CourseClassroomRequirement.create(db_session, {"course_id": course.id, "classroom_id": room.id, "quantity": 1})
+        # Double réservation voulue : refusée en saisie manuelle (CourseClassroomRequirement.
+        # _check_room_not_double_booked), elle n'existe qu'en sortie de calcul (`_solver_result`).
+        CourseClassroomRequirement.create(db_session, {"course_id": course.id, "classroom_id": room.id, "quantity": 1, "_solver_result": True})
     Course.create(db_session, {
         "subject_id": subject.id, "school_id": school.id, "duration_minutes": 30, "teacher_ids": [t1.id],
     })
@@ -2718,13 +2720,23 @@ def test_explain_facade_follows_solver_engine(db_session: Session, monkeypatch):
 
     school = db_session.query(School).first()
     calls = []
-    monkeypatch.setattr(facade, "SOLVER_ENGINE", "solverforge")
-    monkeypatch.setitem(facade._ENGINES, "timefold", "backend.app.modules.timetable_solver.models.does_not_exist:NOPE")
     import dataclasses
+    import sys
+    import types
+    from backend.app.modules.timetable_solver.models import engine_protocol
+    from backend.app.modules.timetable_solver.models.config import solver_config
     from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT
+    monkeypatch.setattr(solver_config, "engine", "solverforge")
+    # Registre unique (engine_protocol, audit MOD-3) : Timefold pointe vers un module absent, SolverForge
+    # vers un moteur espion — l'appel ne doit jamais toucher le premier.
     real_explain = SOLVERFORGE_COURSE_PLACEMENT.explain
-    monkeypatch.setitem(facade._ENGINES, "solverforge", dataclasses.replace(
-        SOLVERFORGE_COURSE_PLACEMENT, explain=lambda db, sid: calls.append(sid) or real_explain(db, sid)))
+    spy = types.ModuleType("explain_facade_spy")
+    spy.ENGINE = dataclasses.replace(SOLVERFORGE_COURSE_PLACEMENT, explain=lambda db, sid: calls.append(sid) or real_explain(db, sid))
+    monkeypatch.setitem(sys.modules, "explain_facade_spy", spy)
+    registry = dict(engine_protocol._REGISTRY[engine_protocol.COURSE_PLACEMENT])
+    registry["timefold"] = engine_protocol.EngineEntry("backend.app.modules.timetable_solver.models.does_not_exist:NOPE")
+    registry["solverforge"] = engine_protocol.EngineEntry("explain_facade_spy:ENGINE")
+    monkeypatch.setitem(engine_protocol._REGISTRY, engine_protocol.COURSE_PLACEMENT, registry)
 
     result = facade.explain_timetable_score(db_session, school.id)
 
@@ -3027,7 +3039,8 @@ def test_leaf_classroom_conflict_matches_rust_port(db_session: Session):
         "teacher_ids": [t2.id], "timeslot_id": ts1.id, "is_pinned": True,
     })
     CourseClassroomRequirement.create(db_session, {"course_id": c1.id, "classroom_id": room.id, "quantity": 1})
-    CourseClassroomRequirement.create(db_session, {"course_id": c2.id, "classroom_id": room.id, "quantity": 1})
+    # Double réservation voulue : refusée en saisie manuelle, elle n'existe qu'en sortie de calcul.
+    CourseClassroomRequirement.create(db_session, {"course_id": c2.id, "classroom_id": room.id, "quantity": 1, "_solver_result": True})
     db_session.commit()
 
     result = explain_timetable_score(db_session, school.id)
@@ -6037,7 +6050,8 @@ def test_leaf_classroom_conflict_detects_same_room_same_slot(db_session: Session
         "teacher_ids": [t2.id], "timeslot_id": ts1.id, "is_pinned": True,
     })
     CourseClassroomRequirement.create(db_session, {"course_id": c1.id, "classroom_id": room.id, "quantity": 1})
-    CourseClassroomRequirement.create(db_session, {"course_id": c2.id, "classroom_id": room.id, "quantity": 1})
+    # Double réservation voulue : refusée en saisie manuelle, elle n'existe qu'en sortie de calcul.
+    CourseClassroomRequirement.create(db_session, {"course_id": c2.id, "classroom_id": room.id, "quantity": 1, "_solver_result": True})
     db_session.commit()
 
     result = explain_timetable_score(db_session, school.id)

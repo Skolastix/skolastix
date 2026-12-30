@@ -1537,6 +1537,16 @@ de mots échangés), jamais le contenu. Les questions et les données nécessair
 revanche envoyées au fournisseur du modèle de langage : c'est pourquoi celui-ci doit être hébergé
 sur une infrastructure qualifiée SecNumCloud et convenir au traitement de données personnelles
 d'élèves (voir ci-dessous, et [Choisir un fournisseur conforme](choisir_un_fournisseur_llm.md)).
+Le panneau le rappelle avant la première question, et dans sa dernière ligne.
+
+Pour limiter ce qui part chez le fournisseur, l'assistant ne lit **par défaut aucune donnée
+personnelle** : ni date ou lieu de naissance, ni coordonnées, ni photo, ni responsables légaux, ni
+projets d'accompagnement (PAP, PPS, PAI), ni scolarité antérieure. Il ne les consulte que si la
+question l'exige vraiment (« quelle est la date de naissance de… »), et seulement celles-là. Évitez
+d'écrire vous-même dans une question des informations personnelles inutiles à la réponse. Ce
+traitement est à inscrire au **registre des traitements** de l'établissement : l'administrateur de
+l'instance en trouve les éléments dans le [guide du super-administrateur](superadmin_doc.md)
+(« Registre RGPD »).
 
 **Mettre en service l'assistant (administrateur de la base).**
 

@@ -97,7 +97,8 @@ def initialize_empty(account: AdminAccount) -> None:
         raise
     finally:
         db.close()
-    logger.info("Base vide initialisée, compte administrateur %s créé.", email)
+    # Pas d'adresse dans le journal (audit d'architecture, SEC-5 point 8).
+    logger.info("Base vide initialisée, compte administrateur créé.")
 
 
 def initialize_demo() -> None:

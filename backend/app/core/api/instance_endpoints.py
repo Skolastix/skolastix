@@ -28,6 +28,7 @@ from backend.app.core.instance_admin import (
     databases_for_identity,
 )
 from backend.app.core.i18n import _
+from backend.app.core.log_privacy import identifier_fingerprint
 
 logger = logging.getLogger(__name__)
 
@@ -178,7 +179,10 @@ def create_database(payload: CreateDatabasePayload, session: InstanceSession = D
                 # création de la base elle-même, seulement être rapporté distinctement à l'appelant
                 # (voir password_reset_email_sent ci-dessous) pour qu'un admin puisse relancer
                 # l'envoi ou communiquer le lien autrement.
-                logger.exception("Échec d'envoi de l'email de réinitialisation de mot de passe (base %s, %s)", physical_slug, payload.admin_email)
+                logger.exception(
+                    "Échec d'envoi de l'email de réinitialisation de mot de passe (base %s, empreinte de l'identifiant : %s)",
+                    physical_slug, identifier_fingerprint(payload.admin_email),
+                )
     finally:
         db.close()
 

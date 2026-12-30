@@ -53,108 +53,108 @@ msgstr "Success"
 msgid "Fermer"
 msgstr "Close"
 
-#: src/App.vue:375 src/App.vue:1011
+#: src/App.vue:376 src/App.vue:1012
 msgid "Modifier l'élément"
 msgstr "Edit the item"
 
-#: src/App.vue:375 src/App.vue:977
+#: src/App.vue:376 src/App.vue:978
 msgid "Ajouter un élément"
 msgstr "Add an item"
 
-#: src/App.vue:662
+#: src/App.vue:663
 msgid "Erreur lors du chargement des ressources"
 msgstr "Error loading the resources"
 
-#: src/App.vue:1108
+#: src/App.vue:1109
 msgid "Aucun champ modifié n'a été détecté."
 msgstr "No modified field was detected."
 
-#: src/App.vue:1134
+#: src/App.vue:1135
 msgid "Ressources modifiées en masse avec succès !"
 msgstr "Resources successfully modified in bulk!"
 
-#: src/App.vue:1155 src/App.vue:2087
+#: src/App.vue:1156 src/App.vue:2076
 msgid "Ressource modifiée avec succès !"
 msgstr "Resource successfully modified!"
 
-#: src/App.vue:1196 src/App.vue:2087
+#: src/App.vue:1197 src/App.vue:2076
 msgid "Ressource créée avec succès !"
 msgstr "Resource successfully created!"
 
-#: src/App.vue:1228 src/components/SingleRecordForm.vue:95
+#: src/App.vue:1229 src/components/SingleRecordForm.vue:95
 msgid "Impossible d'enregistrer la ressource."
 msgstr "Unable to save the resource."
 
-#: src/App.vue:1253 src/App.vue:1718
+#: src/App.vue:1254 src/App.vue:1707
 msgid "Élément créé directement !"
 msgstr "Item created directly!"
 
-#: src/App.vue:1271 src/App.vue:1730
+#: src/App.vue:1272 src/App.vue:1719
 msgid "Élément mis à jour directement !"
 msgstr "Item updated directly!"
 
-#: src/App.vue:1278 src/App.vue:1736
+#: src/App.vue:1279 src/App.vue:1725
 msgid "Échec de l'enregistrement en ligne."
 msgstr "Inline save failed."
 
-#: src/App.vue:1305
+#: src/App.vue:1306
 msgid "cet élément"
 msgstr "this item"
 
-#: src/App.vue:1354
+#: src/App.vue:1355
 msgid ""
 "Voulez-vous vraiment supprimer ces %{count} éléments ? Cette action est "
 "irréversible."
 msgstr ""
 "Do you really want to delete these %{count} items? This cannot be undone."
 
-#: src/App.vue:1355
+#: src/App.vue:1356
 msgid ""
 "Voulez-vous vraiment supprimer « %{name} » ? Cette action est irréversible."
 msgstr "Do you really want to delete “%{name}”? This action cannot be undone."
 
-#: src/App.vue:1359
+#: src/App.vue:1360
 msgid "%{count} éléments supprimés avec succès !"
 msgstr "%{count} items deleted successfully!"
 
-#: src/App.vue:1360
+#: src/App.vue:1361
 msgid "Ressource supprimée avec succès !"
 msgstr "Resource successfully deleted!"
 
-#: src/App.vue:1415
+#: src/App.vue:1416
 msgid "%{count} éléments dupliqués."
 msgstr "%{count} items duplicated."
 
-#: src/App.vue:1416
+#: src/App.vue:1417
 msgid "Élément dupliqué."
 msgstr "Item duplicated."
 
-#: src/App.vue:1428
+#: src/App.vue:1429
 msgid "Impossible de dupliquer."
 msgstr "Could not duplicate."
 
-#: src/App.vue:1443 src/App.vue:2143
+#: src/App.vue:1444 src/App.vue:2132
 msgid "Échec de l'opération de suppression."
 msgstr "Deletion failed."
 
-#: src/App.vue:1613 src/App.vue:1648
+#: src/App.vue:1602 src/App.vue:1637
 msgid "Erreur lors du chargement de la liste détaillée"
 msgstr "Error loading the detailed list"
 
-#: src/App.vue:2049 src/App.vue:2052
+#: src/App.vue:2038 src/App.vue:2041
 msgid "Élément introuvable."
 msgstr "Item not found."
 
-#: src/App.vue:2063
+#: src/App.vue:2052
 msgid "Créer : %{screen}"
 msgstr "Create: %{screen}"
 
-#: src/App.vue:2092 src/components/GenericListModal.vue:391
+#: src/App.vue:2081 src/components/GenericListModal.vue:391
 #: src/composables/useRelationAutocomplete.ts:145
 msgid "Échec de l'enregistrement."
 msgstr "Failed to save."
 
-#: src/App.vue:2157
+#: src/App.vue:2146
 msgid ""
 "Le module « %{module} » attend des composants absents de cette interface (%"
 "{missing}). Recompiler l'interface avec ces dossiers frontend."
@@ -162,7 +162,7 @@ msgstr ""
 "The module “%{module}” expects components that are missing from this "
 "interface (%{missing}). Rebuild the interface with these frontend folders."
 
-#: src/App.vue:2199
+#: src/App.vue:2188
 msgid ""
 "Les données ont été modifiées entre-temps (ex: une résolution automatique "
 "vient de se terminer). Votre action n'a pas été appliquée — les données à "
@@ -172,7 +172,7 @@ msgstr ""
 "finished). Your action was not applied — the up-to-date data has been "
 "reloaded, please try again."
 
-#: src/App.vue:2201
+#: src/App.vue:2190
 msgid ""
 "Les données ont été mises à jour en arrière-plan (ex: une résolution "
 "automatique vient de se terminer) et ont été rechargées."
@@ -1357,7 +1357,7 @@ msgstr "The period is too short to be split."
 msgid "Calendrier des périodes enregistré."
 msgstr "Period calendar saved."
 
-#: src/components/PeriodTransitionManager.vue:320
+#: src/components/PeriodTransitionManager.vue:321
 msgid "Erreur : %{message}"
 msgstr "Error: %{message}"
 

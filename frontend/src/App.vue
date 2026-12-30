@@ -291,6 +291,7 @@ import { $gettext } from './i18n';
 import UnsavedChangesDialog from './components/UnsavedChangesDialog.vue';
 import SaveConfirmationDialog from './components/SaveConfirmationDialog.vue';
 import { confirmLeave, discardUnsavedChanges, installBeforeUnloadGuard } from './composables/useUnsavedChanges';
+import { measureTextWidth } from './utils/measureText';
 
 // Onglet actif et configuration des Notebooks (T032) : 'admin' pour un écran générique (listes,
 // formulaires), 'page' pour une page de module (ex. : la grille d'emploi du temps, voir
@@ -1455,20 +1456,8 @@ function onCancelPendingDelete() {
   settlePendingDelete(false);
 }
 
-// Mesure réelle (canvas) de la largeur d'un texte, plutôt qu'une estimation par nombre de
-// caractères (ex: longueur * 8.5px) — beaucoup trop imprécise pour une police proportionnelle
-// (largeur très variable d'un caractère à l'autre, accents français compris) : produisait des
-// colonnes visiblement plus larges que nécessaire (ex: colonne Discipline). Même police que le
-// texte réellement affiché en cellule (voir .body-td, 13px, --font-sans).
-let columnWidthMeasureCtx: CanvasRenderingContext2D | null = null;
-function measureTextWidth(text: string): number {
-  if (!columnWidthMeasureCtx) {
-    columnWidthMeasureCtx = document.createElement('canvas').getContext('2d');
-  }
-  if (!columnWidthMeasureCtx) return text.length * 7; // repli si canvas indisponible
-  columnWidthMeasureCtx.font = "13px 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-  return columnWidthMeasureCtx.measureText(text).width;
-}
+// Largeur des colonnes : mesure réelle (canvas) dans la police de l'interface (`--font-sans`, voir
+// utils/measureText.ts), la même que le texte affiché en cellule (.body-td, 13px).
 
 // Configurations dynamiques de colonnes pour GenericList
 // `requestedKeys` : clés explicitement nommées par le panneau (voir TECHNICAL_FIELD_KEYS) — seules

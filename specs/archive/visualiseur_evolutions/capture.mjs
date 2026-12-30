@@ -7,6 +7,7 @@
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
+import { compressPngs } from '../../../tools/media/compress_png.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(path.join(here, '../../../frontend/package.json'));
@@ -32,3 +33,5 @@ for (const file of pages) {
   }
 }
 await browser.close();
+// Captures compressées sans perte visible (tools/media/compress_png.py, audit TRANS-2).
+compressPngs(here);

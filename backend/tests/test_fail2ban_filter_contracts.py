@@ -26,6 +26,7 @@ from sqlalchemy.orm import sessionmaker
 
 from backend.app.core.config import settings
 from backend.app.core.log_context import DbContextFilter
+from backend.app.core.log_privacy import identifier_fingerprint
 from backend.app.core import master_auth
 from backend.app.core.api.auth_endpoints import (
     LocalLoginPayload, PasswordResetRequestPayload, login_local, password_reset_request,
@@ -271,10 +272,54 @@ class TestPasswordResetFilterContract:
         connu, inconnu = self._demandes(capture)
         # Horodatages retirés : seul le CONTENU du message doit être indiscernable.
         message = lambda ligne: ligne.split("WARNING", 1)[1]
-        assert message(connu).replace("connu@example.fr", "X") == message(inconnu).replace("inconnu@example.fr", "X")
+        assert (message(connu).replace(identifier_fingerprint("connu@example.fr"), "X")
+                == message(inconnu).replace(identifier_fingerprint("inconnu@example.fr"), "X"))
+
+
+class TestNoIdentifierInSecurityLogs:
+    """Audit d'architecture, SEC-5 point 8 : l'identifiant saisi (une adresse e-mail) n'est plus
+    écrit dans les journaux, seulement son empreinte courte (core/log_privacy.py)."""
+
+    def test_failed_login_logs_the_fingerprint_not_the_address(self, db_session):
+        with _capture("backend.app.core.api.auth_endpoints") as capture:
+            with pytest.raises(HTTPException):
+                login_local(
+                    LocalLoginPayload(identifier="Personne@Example.fr", password="wrong"),
+                    _FakeRequest("203.0.113.42"), Response(), db_session,
+                )
+        (line,) = _lines(capture)
+        assert "personne@example.fr" not in line.lower() and "@" not in line
+        assert f"empreinte de l'identifiant : {identifier_fingerprint('personne@example.fr')})" in line
+
+    def test_reset_request_logs_the_fingerprint_not_the_address(self, db_session):
+        with _capture("backend.app.core.api.auth_endpoints") as capture:
+            password_reset_request(
+                PasswordResetRequestPayload(identifier="personne@example.fr"),
+                _FakeRequest("203.0.113.42"), BackgroundTasks(), db_session,
+            )
+        (line,) = [l for l in _lines(capture) if "Demande de réinitialisation" in l]
+        assert "@" not in line
+        assert identifier_fingerprint("personne@example.fr") in line
+
+    def test_fingerprint_is_short_stable_normalized_and_keyed(self, monkeypatch):
+        from backend.app.core import secret_key
+
+        first = identifier_fingerprint("  Personne@Example.fr ")
+        assert len(first) == 8 and int(first, 16) >= 0
+        assert first == identifier_fingerprint("personne@example.fr")  # mêmes tentatives reliées
+        assert first != identifier_fingerprint("autre@example.fr")
+        # Clé de l'instance : une autre clé donne une autre empreinte (pas d'inversion par
+        # dictionnaire d'adresses sans la clé).
+        monkeypatch.setattr(secret_key, "instance_secret_key", lambda: "une-autre-cle")
+        assert identifier_fingerprint("personne@example.fr") != first
 
 
 @pytest.mark.parametrize("filename, message", [
+    ("skolastix-local-login.conf",
+     "Échec de connexion locale depuis 203.0.113.42 (base : timetable, empreinte de l'identifiant : 3fa9c21b)"),
+    ("skolastix-password-reset.conf",
+     "Demande de réinitialisation de mot de passe depuis 203.0.113.42 (empreinte de l'identifiant : 3fa9c21b)"),
+    # Ancien format (adresse en clair, avant le 2026-12-30) : les lignes déjà écrites restent lues.
     ("skolastix-local-login.conf",
      "Échec de connexion locale depuis 203.0.113.42 (base : timetable, identifiant : a@example.fr)"),
     ("skolastix-password-reset.conf",
