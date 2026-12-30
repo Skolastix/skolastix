@@ -107,7 +107,24 @@ def _prepare_panel(panel: Any, module: str) -> Any:
         form["fields"] = _normalize_fields(form["fields"])
     if isinstance(panel.get("tiles"), list):
         panel["tiles"] = _prepare_tiles(panel["tiles"], module)
+    # Conteneur (panneaux imbriqués, architecture.md § 15) : ses panneaux sont préparés de même.
+    if isinstance(panel.get("panels"), list):
+        panel["panels"] = [_prepare_panel(child, module) for child in panel["panels"]]
     return panel
+
+
+def iter_panels(panels) -> list:
+    """Panneaux d'un écran **à plat** : les conteneurs (panneaux imbriqués) remplacés par leurs
+    panneaux, dans l'ordre. Les rôles ne dépendent pas de la place d'un panneau."""
+    flat = []
+    for panel in panels or []:
+        if not isinstance(panel, dict):
+            continue
+        if isinstance(panel.get("panels"), list):
+            flat.extend(iter_panels(panel["panels"]))
+        else:
+            flat.append(panel)
+    return flat
 
 
 def _prepare_tiles(items: list, module: str) -> list:
@@ -444,7 +461,7 @@ class UiAssembler:
                 self._record_removed(child, module)
         for panel in node.get("panels", []) or []:
             if isinstance(panel, dict):
-                self._record_removed(panel, module)
+                self._record_removed(panel, module)  # un conteneur descend dans ses panneaux
 
     @staticmethod
     def _position(collection: list, op: dict, module: str) -> int:
@@ -531,8 +548,8 @@ class UiAssembler:
                     continue
                 if isinstance(node.get("children"), list):
                     walk(node["children"], node.get("id"))
-                for panel in node.get("panels") or []:
-                    if isinstance(panel, dict) and isinstance(panel.get("tiles"), list):
+                for panel in iter_panels(node.get("panels")):
+                    if isinstance(panel.get("tiles"), list):
                         self._sort_by_sequence(panel["tiles"], "tuiles", f"dans le panneau « {panel.get('id')} »")
         walk(self.root, "racine")
 
@@ -551,8 +568,8 @@ class UiAssembler:
                 seen[ident] = node.get(MODULE_KEY)
                 if isinstance(node.get("children"), list):
                     walk(node["children"], ident)
-                for panel in node.get("panels") or []:
-                    if isinstance(panel, dict) and isinstance(panel.get("tiles"), list):
+                for panel in iter_panels(node.get("panels")):
+                    if isinstance(panel.get("tiles"), list):
                         check_tiles(panel)
 
         def check_tiles(panel: dict) -> None:

@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from backend.app.core.database import get_db, current_db_user
 from backend.app.core.instance_session import InstanceSession, require_instance_session
 from backend.app.core.i18n import _
+from backend.app.core.modules.ui import iter_panels
 
 router = APIRouter(prefix="/api/ui")
 
@@ -87,13 +88,16 @@ def filter_menu_for_user(nodes: list, db: Session, user, group_names: set) -> li
             continue
 
         panels = node.get("panels", [])
-        resource_keys = {p["resourceKey"] for p in panels if "resourceKey" in p}
+        # Panneaux imbriqués (architecture.md § 15) : les ressources des panneaux d'un conteneur
+        # comptent comme les autres.
+        resource_keys = {p["resourceKey"] for p in iter_panels(panels) if "resourceKey" in p}
         if resource_keys and not all(_has_access(db, rk, user, "read") for rk in resource_keys):
             continue
 
-        new_panels = []
-        for panel in panels:
+        def with_access(panel: dict) -> dict:
             new_panel = dict(panel)
+            if isinstance(panel.get("panels"), list):
+                new_panel["panels"] = [with_access(child) for child in panel["panels"]]
             if "resourceKey" in panel:
                 new_panel["access"] = {
                     "readOnly": not _has_access(db, panel["resourceKey"], user, "write"),
@@ -108,8 +112,9 @@ def filter_menu_for_user(nodes: list, db: Session, user, group_names: set) -> li
                     if not (tile.get("groups") and not (set(tile["groups"]) & group_names))
                     and (not tile.get("resourceKey") or _has_access(db, tile["resourceKey"], user, "read"))
                 ]
-            new_panels.append(new_panel)
-        filtered.append({**node, "panels": new_panels})
+            return new_panel
+
+        filtered.append({**node, "panels": [with_access(panel) for panel in panels]})
 
     return filtered
 

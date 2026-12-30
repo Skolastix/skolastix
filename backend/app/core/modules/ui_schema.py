@@ -33,7 +33,7 @@ import json
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 
-from pydantic import BaseModel, ConfigDict, Discriminator, Field, RootModel, Tag, ValidationError, WithJsonSchema
+from pydantic import BaseModel, ConfigDict, Discriminator, Field, RootModel, Tag, ValidationError, WithJsonSchema, model_validator
 from pydantic.json_schema import GenerateJsonSchema, JsonSchemaValue, models_json_schema
 from typing_extensions import Annotated
 
@@ -418,10 +418,18 @@ class TileConfig(UiModel):
 # ------------------------------------------------------------------------------------------------
 
 class PanelConfig(UiModel):
-    """Panneau d'un écran : un composant du socle (liste, fiche…) ou d'un module."""
+    """
+    Panneau d'un écran : un composant du socle (liste, fiche…) ou d'un module — ou un **conteneur**
+    (architecture.md § 15, « Panneaux imbriqués ») : sans composant, il porte sa propre disposition
+    (`layout`) et ses propres panneaux (`panels`), pour poser par exemple une liste et une fiche côte
+    à côte au-dessus d'un tableau. Les rôles (liste principale, détail, fiche) ne dépendent pas de
+    la place d'un panneau : l'écran lit ses panneaux à plat.
+    """
 
     id: str
-    component: str
+    component: Optional[str] = None
+    layout: Optional[Literal["VERTICAL", "HORIZONTAL"]] = None
+    panels: Optional[List[PanelConfig]] = None
     resourceKey: Optional[str] = None
     width: Optional[str] = None
     height: Optional[str] = None
@@ -438,6 +446,16 @@ class PanelConfig(UiModel):
     # relire après l'enregistrement.
     recordId: Optional[int] = None
     invalidates: Optional[List[str]] = None
+
+    @model_validator(mode="after")
+    def _component_or_panels(self) -> PanelConfig:
+        if (self.component is None) == (self.panels is None):
+            raise ValueError("un panneau porte soit un « component », soit des « panels » (conteneur), jamais les deux ni aucun")
+        if self.panels is not None and (self.resourceKey or self.listConfig or self.formConfig or self.role):
+            raise ValueError("un conteneur (« panels ») ne porte ni ressource ni configuration de liste ou de fiche")
+        if self.layout is not None and self.panels is None:
+            raise ValueError("« layout » ne vaut que pour un conteneur (« panels »)")
+        return self
 
 
 class MenuAction(UiModel):
@@ -520,6 +538,7 @@ ColumnConfig.model_rebuild()
 _TAGS.update(field=FieldRef, layout=LayoutNode, panel=PanelElement)
 WidgetParams.model_rebuild()
 LayoutNode.model_rebuild()
+PanelConfig.model_rebuild()
 MenuNode.model_rebuild()
 UiTree.model_rebuild()
 

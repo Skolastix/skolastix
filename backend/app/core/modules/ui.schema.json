@@ -568,13 +568,26 @@
     },
     "PanelConfig": {
       "additionalProperties": false,
-      "description": "Panneau d'un écran : un composant du socle (liste, fiche…) ou d'un module.",
+      "description": "Panneau d'un écran : un composant du socle (liste, fiche…) ou d'un module — ou un **conteneur**\n(architecture.md § 15, « Panneaux imbriqués ») : sans composant, il porte sa propre disposition\n(`layout`) et ses propres panneaux (`panels`), pour poser par exemple une liste et une fiche côte\nà côte au-dessus d'un tableau. Les rôles (liste principale, détail, fiche) ne dépendent pas de\nla place d'un panneau : l'écran lit ses panneaux à plat.",
       "properties": {
         "id": {
           "type": "string"
         },
         "component": {
           "type": "string"
+        },
+        "layout": {
+          "enum": [
+            "VERTICAL",
+            "HORIZONTAL"
+          ],
+          "type": "string"
+        },
+        "panels": {
+          "items": {
+            "$ref": "#/$defs/PanelConfig"
+          },
+          "type": "array"
         },
         "resourceKey": {
           "type": "string"
@@ -627,8 +640,7 @@
         }
       },
       "required": [
-        "id",
-        "component"
+        "id"
       ],
       "title": "PanelConfig",
       "type": "object"

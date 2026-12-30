@@ -205,3 +205,27 @@ class TestResourceAccess:
         from backend.app.core.api.ui_endpoints import resource_access
         user = _user_with_access(db_session, [("schools", "Lecteur Écoles", True, False)])
         assert list(resource_access(db_session, ["schools", "", "schools"], user)) == ["schools"]
+
+
+class TestNestedPanels:
+    """Panneaux imbriqués (architecture.md § 15) : les ressources d'un conteneur comptent pour
+    l'accès à l'écran, et chacun de ses panneaux reçoit ses droits."""
+
+    _NESTED = [{"id": "nested", "title": "Imbriqué", "panels": [
+        {"id": "top", "layout": "VERTICAL", "panels": [
+            {"id": "p_list", "component": "GenericList", "resourceKey": "schools"},
+            {"id": "p_form", "component": "GenericForm", "resourceKey": "schools"},
+        ]},
+        {"id": "p_detail", "component": "GenericList", "resourceKey": "users", "role": "detail"},
+    ]}]
+
+    def test_hidden_when_a_nested_resource_is_not_readable(self, db_session):
+        user = _user_with_access(db_session, [("users", "Lecteur Comptes", True, False)])
+        assert filter_menu_for_user(self._NESTED, db_session, user, set()) == []
+
+    def test_access_flags_set_inside_the_container(self, db_session):
+        user = _user_with_access(db_session, [("schools", "Écriture Écoles", True, True), ("users", "Lecteur Comptes", True, False)])
+        node = filter_menu_for_user(self._NESTED, db_session, user, set())[0]
+        container = node["panels"][0]
+        assert [p["access"]["readOnly"] for p in container["panels"]] == [False, False]
+        assert node["panels"][1]["access"]["readOnly"] is True

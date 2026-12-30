@@ -94,3 +94,36 @@ def test_no_ui_json_uses_a_removed_synonym():
     for path in MODULE_UI_FILES:
         text = path.read_text(encoding="utf-8")
         assert '"string":' not in text and '"overrideLabel":' not in text, path
+
+
+def _nested_screen(container: dict) -> list:
+    return [{"path": "$", "insert": [{"id": "root", "title": "Racine", "children": [
+        {"id": "screen", "title": "Écran", "layout": "HORIZONTAL", "panels": [
+            container, {"id": "bottom", "component": "GenericList", "resourceKey": "y", "role": "detail"},
+        ]},
+    ]}]}]
+
+
+def test_container_panel_is_accepted_and_reachable_by_id():
+    """Panneaux imbriqués (architecture.md § 15) : un conteneur porte `layout` et `panels`, et un
+    module peut viser un panneau qu'il contient par son id."""
+    tree = _nested_screen({"id": "top", "layout": "VERTICAL", "panels": [
+        {"id": "left", "component": "GenericList", "resourceKey": "x"},
+        {"id": "right", "component": "GenericForm", "resourceKey": "x"},
+    ]})
+    result = assemble([("mon_module", tree)])
+    container = result[0]["children"][0]["panels"][0]
+    assert [p["id"] for p in container["panels"]] == ["left", "right"]
+    from backend.app.core.modules.ui import iter_panels
+    assert [p["id"] for p in iter_panels(result[0]["children"][0]["panels"])] == ["left", "right", "bottom"]
+
+
+@pytest.mark.parametrize("container, message", [
+    ({"id": "top", "component": "GenericList", "panels": [{"id": "a", "component": "GenericForm"}]}, "jamais les deux"),
+    ({"id": "top"}, "jamais les deux ni aucun"),
+    ({"id": "top", "resourceKey": "x", "panels": [{"id": "a", "component": "GenericForm"}]}, "ni ressource"),
+])
+def test_malformed_container_is_refused(container, message):
+    with pytest.raises(UiSchemaError) as error:
+        assemble([("mon_module", _nested_screen(container))])
+    assert message in str(error.value)

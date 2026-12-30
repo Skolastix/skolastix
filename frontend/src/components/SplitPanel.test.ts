@@ -34,4 +34,30 @@ describe('SplitPanel', () => {
     expect(wrapper.find('[role="separator"]').attributes('aria-orientation')).toBe('vertical');
     expect(wrapper.find('.split-panel-title').exists()).toBe(false);
   });
+
+  it('dessine un conteneur avec sa propre disposition et transmet chaque panneau à l\'écran', async () => {
+    // Panneaux imbriqués (architecture.md § 15) : liste et fiche côte à côte en haut, détail en bas.
+    const panels = [
+      { id: 'top', layout: 'VERTICAL', height: '35%', panels: [
+        { id: 'list', component: 'GenericList', width: '30%' },
+        { id: 'form', component: 'GenericForm', width: '70%' },
+      ] },
+      { id: 'detail', component: 'GenericList', role: 'detail' },
+    ];
+    const wrapper = mount(SplitPanel, {
+      props: { panels: panels as any, layout: 'HORIZONTAL' },
+      slots: { default: '<template #default="{ panel }"><span class="leaf">{{ panel.id }}</span></template>' },
+    });
+    await flushPromises();
+    expect(wrapper.findAll('.leaf').map((n) => n.text())).toEqual(['list', 'form', 'detail']);
+    const nested = wrapper.find('.split-panel-container.is-nested');
+    expect(nested.exists()).toBe(true);
+    expect(nested.classes()).not.toContain('is-horizontal');
+    // Le conteneur n'est pas une carte ; ses panneaux le sont.
+    expect(wrapper.find('.split-panel-item.is-container').classes()).not.toContain('is-card');
+    expect(nested.findAll('.split-panel-item.is-card')).toHaveLength(2);
+    // Une poignée dans chaque sens : entre le haut et le bas, entre la liste et la fiche.
+    const orientations = wrapper.findAll('[role="separator"]').map((h) => h.attributes('aria-orientation'));
+    expect(orientations.sort()).toEqual(['horizontal', 'vertical']);
+  });
 });

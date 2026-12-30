@@ -5,6 +5,7 @@
 import { fetchMenus } from './api';
 import { buildUrl } from './urlState';
 import type { DomainNode } from '../utils/domain';
+import { flattenPanels } from '../utils/panels';
 
 export interface Screen {
   /** Identifiant de la feuille de menu (ui.json). */
@@ -29,14 +30,16 @@ function collect(nodes: any[], parents: { id: string; title?: string }[], out: S
     if (!node || typeof node !== 'object' || node.action) continue;
     const chain = [...parents, { id: node.id, title: node.title }];
     if (Array.isArray(node.panels)) {
-      const resources = [...new Set(node.panels.map((panel: any) => panel?.resourceKey).filter(Boolean))] as string[];
+      // Panneaux à plat : un panneau imbriqué dans un conteneur compte comme les autres.
+      const panels = flattenPanels(node.panels as any[]);
+      const resources = [...new Set(panels.map((panel: any) => panel?.resourceKey).filter(Boolean))] as string[];
       out.push({
         id: node.id,
         path: chain.map((entry) => entry.id),
         title: chain.map((entry) => entry.title).filter(Boolean).join(' › '),
         resources,
-        component: node.panels.find((panel: any) => panel?.component)?.component,
-        panels: node.panels,
+        component: panels.find((panel: any) => panel?.component)?.component,
+        panels,
       });
     }
     if (Array.isArray(node.children)) collect(node.children, chain, out);

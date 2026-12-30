@@ -220,11 +220,18 @@ export interface components {
         };
         /**
          * PanelConfig
-         * @description Panneau d'un écran : un composant du socle (liste, fiche…) ou d'un module.
+         * @description Panneau d'un écran : un composant du socle (liste, fiche…) ou d'un module — ou un **conteneur**
+         *     (architecture.md § 15, « Panneaux imbriqués ») : sans composant, il porte sa propre disposition
+         *     (`layout`) et ses propres panneaux (`panels`), pour poser par exemple une liste et une fiche côte
+         *     à côte au-dessus d'un tableau. Les rôles (liste principale, détail, fiche) ne dépendent pas de
+         *     la place d'un panneau : l'écran lit ses panneaux à plat.
          */
         PanelConfig: {
             id: string;
-            component: string;
+            component?: string;
+            /** @enum {string} */
+            layout?: "VERTICAL" | "HORIZONTAL";
+            panels?: components["schemas"]["PanelConfig"][];
             resourceKey?: string;
             width?: string;
             height?: string;

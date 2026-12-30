@@ -8,6 +8,7 @@
 // serveur ne sait pas regrouper : ils restent calculés ici, avec `evaluateDomain`.
 import { evaluateDomain, type DomainNode } from './domain';
 import type { MenuNode, PanelConfig, TileConfig as UiTileConfig } from '../types/ui';
+import { flattenPanels } from './panels';
 
 export type TileType = 'step' | 'counter' | 'donut' | 'stats';
 export type Severity = 'blocking' | 'error' | 'warning';
@@ -302,7 +303,7 @@ export function trailLayout(states: StepState[], maxPerRow: number): TrailLayout
 /** Nœud du menu (`MenuNode`, types/ui.ts), réduit à ce que lit le guidage. */
 export type GuidedMenuNode = Pick<MenuNode, 'id'> & Partial<Pick<MenuNode, 'title' | 'guided' | 'step' | 'action'>> & {
   children?: GuidedMenuNode[];
-  panels?: Partial<Pick<PanelConfig, 'component' | 'tiles'>>[];
+  panels?: Partial<Pick<PanelConfig, 'component' | 'tiles' | 'panels'>>[];
 };
 
 /** Tuiles de tous les panneaux `GenericDashboard` du menu (déjà filtré par les droits), par `id`. */
@@ -310,7 +311,7 @@ export function menuTiles(menu: GuidedMenuNode[]): TileConfig[] {
   const byId = new Map<string, TileConfig>();
   const walk = (nodes: GuidedMenuNode[] | undefined) => {
     for (const node of nodes || []) {
-      for (const panel of node.panels || []) {
+      for (const panel of flattenPanels(node.panels)) {
         if (panel.component !== 'GenericDashboard') continue;
         for (const tile of panel.tiles || []) if (tile?.id && !byId.has(tile.id)) byId.set(tile.id, tile);
       }

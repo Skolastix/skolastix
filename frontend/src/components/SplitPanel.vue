@@ -1,12 +1,12 @@
 <template>
-  <div class="split-panel-container" :class="{ 'has-bare': panels.some(isBare), 'is-stacked': stacked, 'is-horizontal': horizontal }" ref="containerRef">
+  <div class="split-panel-container" :class="{ 'has-bare': shownPanels.some(isBare), 'is-stacked': stacked, 'is-horizontal': horizontal, 'is-nested': nested }" ref="containerRef">
     <!-- Téléphone (usePanelFocus.ts) : un panneau à la fois ; retour au panneau précédent. -->
     <div v-if="stacked && activeIndex > 0" class="split-panel-back">
       <button type="button" class="split-panel-back-btn" @click="shownIndex = activeIndex - 1">
         <BaseIcon name="arrow-left" /> {{ $gettext('Retour à la liste') }}
       </button>
     </div>
-    <template v-for="(panel, index) in panels" :key="panel.id">
+    <template v-for="(panel, index) in shownPanels" :key="panel.id">
       <!-- Panel Content -->
       <!-- Chaque panneau est une carte posée sur le fond de page (audit § 5, piste A), sauf un
            panneau « nu » qui dessine lui-même ses cartes (tableau de bord). Empilés (téléphone), les
@@ -15,20 +15,30 @@
       <div
         v-show="!stacked || index === activeIndex"
         class="split-panel-item"
-        :class="{ 'is-card': !isBare(panel) }"
+        :class="{ 'is-card': !isBare(panel) && !isPanelContainer(panel), 'is-container': isPanelContainer(panel) }"
         :style="itemStyle(panel, index)"
       >
-        <!-- Titre facultatif du panneau (ui.json, `title`) : nomme chaque liste quand un écran en
-             superpose plusieurs (ex. Sites, puis Temps de trajet). -->
-        <h2 v-if="panel.title" class="split-panel-title">{{ panel.title }}</h2>
-        <SplitPanelSlot :reveal="() => { shownIndex = index; }">
-          <slot :panel="panel" :index="index"></slot>
-        </SplitPanelSlot>
+        <!-- Conteneur (panneaux imbriqués, utils/panels.ts) : sa propre disposition, ses propres
+             panneaux, dessinés par ce même composant ; le contenu de chaque panneau reste fourni par
+             l'écran (la fente est retransmise). -->
+        <NestedSplitPanel v-if="isPanelContainer(panel)" :panels="panel.panels || []" :layout="panel.layout" nested>
+          <template #default="{ panel: innerPanel, index: innerIndex }: { panel: Panel; index: number }">
+            <slot :panel="innerPanel" :index="innerIndex"></slot>
+          </template>
+        </NestedSplitPanel>
+        <template v-else>
+          <!-- Titre facultatif du panneau (ui.json, `title`) : nomme chaque liste quand un écran en
+               superpose plusieurs (ex. Sites, puis Temps de trajet). -->
+          <h2 v-if="panel.title" class="split-panel-title">{{ panel.title }}</h2>
+          <SplitPanelSlot :reveal="() => { shownIndex = index; }">
+            <slot :panel="panel" :index="index"></slot>
+          </SplitPanelSlot>
+        </template>
       </div>
       
       <!-- Séparateur de 1 px, portant la poignée unifiée (components/ResizeHandle.vue) : il ne prend
            aucune autre place dans la mise en page. -->
-      <div v-if="!stacked && index < panels.length - 1" class="split-panel-divider">
+      <div v-if="!stacked && index < shownPanels.length - 1" class="split-panel-divider">
         <ResizeHandle edge="center" :orientation="horizontal ? 'horizontal' : 'vertical'" :dragging="activeResizerIndex === index" @start="startDrag($event, index)" />
       </div>
     </template>
@@ -36,13 +46,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onMounted, watch } from 'vue';
+import { computed, ref, onMounted, watch, type Component } from 'vue';
 import type { Panel } from '../types';
 import ResizeHandle from './ResizeHandle.vue';
 import BaseIcon from './BaseIcon.vue';
 import { useDragResize } from '../composables/useDragResize';
 import { useViewport } from '../composables/useViewport';
 import SplitPanelSlot from './SplitPanelSlot.vue';
+import { flattenPanels, isPanelContainer } from '../utils/panels';
+
+import SplitPanelSelf from './SplitPanel.vue';
+
+defineOptions({ name: 'SplitPanel' });
+// Le composant se rend lui-même pour un conteneur ; typé sans inférence, qui serait circulaire.
+const NestedSplitPanel = SplitPanelSelf as unknown as Component;
 
 const props = defineProps<{
   panels: Panel[];
@@ -50,6 +67,9 @@ const props = defineProps<{
   // côte, séparés par des bordures verticales ; `HORIZONTAL` les empile, séparés par des bordures
   // horizontales — chaque panneau prend alors sa `height` (sinon une part égale de la hauteur).
   layout?: 'VERTICAL' | 'HORIZONTAL';
+  // Conteneur dessiné à l'intérieur d'un autre panneau : ni marge ni bascule « téléphone » propres
+  // (l'écran entier s'aplatit déjà sur téléphone).
+  nested?: boolean;
 }>();
 
 const horizontal = computed(() => props.layout === 'HORIZONTAL');
@@ -61,7 +81,7 @@ const containerRef = ref<HTMLElement | null>(null);
 // tout le cadre, comme le visualiseur d'emploi du temps (architecture.md § 15.AL).
 const BARE_COMPONENTS = new Set(['GenericDashboard']);
 function isBare(panel: Panel): boolean {
-  return panel.bare === true || BARE_COMPONENTS.has(panel.component);
+  return panel.bare === true || (!!panel.component && BARE_COMPONENTS.has(panel.component));
 }
 // Taille de chaque panneau le long de l'axe de la disposition : largeur côte à côte, hauteur
 // empilés. Exprimée en pourcentage du conteneur.
@@ -70,7 +90,7 @@ const activeResizerIndex = ref<number | null>(null);
 
 // Initialiser les tailles par défaut depuis les propriétés des panels
 function initWidths() {
-  widths.value = props.panels.map(p => (horizontal.value ? p.height : p.width));
+  widths.value = shownPanels.value.map(p => (horizontal.value ? p.height : p.width));
 }
 
 function itemStyle(panel: Panel, index: number): Record<string, string> {
@@ -79,7 +99,7 @@ function itemStyle(panel: Panel, index: number): Record<string, string> {
   const height = widths.value[index];
   // Le dernier panneau prend toujours le reste (aucun vide sous lui, quelle que soit la marge du
   // conteneur) ; sans hauteur déclarée ni glissée, les panneaux se partagent la place.
-  const isLast = index === props.panels.length - 1;
+  const isLast = index === shownPanels.value.length - 1;
   return height && !isLast ? { width: '100%', height, flex: '0 1 auto' } : { width: '100%', flex: '1 1 0' };
 }
 
@@ -92,11 +112,13 @@ watch([() => props.panels, horizontal], () => {
 }, { deep: true });
 
 // Téléphone : panneaux empilés, un seul affiché — le premier, puis celui qui demande à l'être
-// (usePanelFocus.ts). Un nouvel écran repart du premier.
+// (usePanelFocus.ts). Un nouvel écran repart du premier. Les conteneurs s'aplatissent : un panneau
+// à la fois, dans l'ordre de l'arbre.
 const { isPhone } = useViewport();
-const stacked = computed(() => isPhone.value && props.panels.length > 1);
+const stacked = computed(() => !props.nested && isPhone.value && flattenPanels(props.panels).length > 1);
+const shownPanels = computed<Panel[]>(() => (stacked.value ? flattenPanels(props.panels) : props.panels));
 const shownIndex = ref(0);
-const activeIndex = computed(() => Math.min(shownIndex.value, props.panels.length - 1));
+const activeIndex = computed(() => Math.min(shownIndex.value, shownPanels.value.length - 1));
 watch(() => props.panels.map((p) => p.id).join('|'), () => { shownIndex.value = 0; });
 
 // Taille minimale de chaque panneau, de part et d'autre du séparateur.
@@ -117,7 +139,8 @@ const size = (element: Element) => {
 
 const dragHandlers = {
   onStart: () => {
-    const items = containerRef.value?.querySelectorAll('.split-panel-item');
+    // Les panneaux directs seulement : un conteneur imbriqué a ses propres poignées.
+    const items = containerRef.value?.querySelectorAll(':scope > .split-panel-item');
     if (!items) return false;
     initialLeftWidth = size(items[pendingIndex]);
     initialRightWidth = size(items[pendingIndex + 1]);
@@ -161,6 +184,14 @@ function startDrag(event: MouseEvent, index: number) {
 
 .split-panel-container.has-bare {
   padding: 0;
+}
+
+/* Conteneur imbriqué : il occupe la place de son panneau, sans marge ni carte propres. */
+.split-panel-container.is-nested {
+  padding: 0;
+}
+.split-panel-item.is-container {
+  overflow: visible;
 }
 
 .split-panel-item {

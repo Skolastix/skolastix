@@ -1681,6 +1681,22 @@ avec trois rendus et des couleurs en dur qui ne suivaient pas le thème sombre.
   au moins par panneau). Un panneau peut porter un `title`, affiché en tête de sa carte et traduit
   comme tout `title` : il nomme chaque liste quand l'écran en superpose plusieurs. Sur téléphone, les
   panneaux restent affichés un à la fois, comme côte à côte.
+- **Panneaux imbriqués (2026-12-30, lot 6 de `proposition_pre_rentree.md`, décision 13).** Un
+  panneau peut être un **conteneur** : sans `component`, il porte sa propre disposition (`layout`) et
+  ses propres `panels`, par exemple une liste et une fiche côte à côte au-dessus d'un tableau
+  (`{"id": "top", "layout": "VERTICAL", "height": "34%", "panels": [ {…liste…}, {…fiche…} ]}` dans
+  un écran `layout: "HORIZONTAL"`). Le schéma (`ui_schema.py::PanelConfig`) exige soit `component`,
+  soit `panels`, et refuse sur un conteneur toute ressource ou configuration de liste ou de fiche.
+  *Dessin* : `SplitPanel.vue` se rend lui-même pour un conteneur (`nested` : ni marge ni carte
+  propres, ses poignées ne voient que ses panneaux directs, `:scope >`), et retransmet la fente de
+  contenu à l'écran. *Logique* : tout ce qui cherche un panneau le lit **à plat**, dans l'ordre de
+  l'arbre — `utils/panels.ts::flattenPanels` côté interface (contrôleur d'écran, `screens.ts`,
+  tuiles), `core/modules/ui.py::iter_panels` côté serveur (droits de lecture du menu et drapeaux
+  d'accès de chaque panneau, `ui_endpoints.py` ; titres des ressources ; tuiles) : les rôles liste
+  principale, détail et fiche ne dépendent pas de la place d'un panneau. Un module vise un panneau
+  imbriqué par son id, comme un autre (`$..` de l'assemblage). *Téléphone* : l'écran s'aplatit, un
+  panneau à la fois dans l'ordre de l'arbre. Testé : `SplitPanel.test.ts`,
+  `SplitPanel.phone.test.ts`, `panels.test.ts`, `test_ui_schema.py`, `test_ui_menu_access.py`.
 
 ### AG. Barre d'outils compacte (`useCompactToolbar.ts`)
 

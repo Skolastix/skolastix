@@ -31,13 +31,13 @@ def _resource_title(resource: str) -> str:
     """Libellé lisible d'une ressource : le titre du premier écran qui la montre en liste (arbre des
     écrans assemblé, traduit), « Enseignants » pour `teachers` ; à défaut, son nom technique."""
     from backend.app.core.i18n import translate_detail
-    from backend.app.core.modules.ui import assembled_ui
+    from backend.app.core.modules.ui import assembled_ui, iter_panels
 
     def walk(nodes):
         for node in nodes or []:
             if not isinstance(node, dict):
                 continue
-            if any(isinstance(p, dict) and p.get("resourceKey") == resource for p in node.get("panels") or []):
+            if any(p.get("resourceKey") == resource for p in iter_panels(node.get("panels"))):
                 if node.get("title"):
                     return node["title"]
             found = walk(node.get("children"))

@@ -28,6 +28,7 @@ import type { ServerListSource } from './useServerListData';
 import type { ListRow } from './listData';
 import { useNotificationStore } from '../stores/notifications';
 import { getModuleHooks, isModulePage } from '../modules/registry';
+import { flattenPanels } from '../utils/panels';
 import { parseLocationPath, parseLocationListState, syncUrl, buildUrl, type UrlListState } from '../services/urlState';
 import { confirmLeave, discardUnsavedChanges } from './useUnsavedChanges';
 import type { NotebookNode } from '../components/menuTree';
@@ -94,13 +95,14 @@ function createListFormScreen(options: ListFormScreenOptions) {
 
   function tabOf(leaf: ScreenLeaf | null): ScreenTab {
     if (!leaf || !modulesActivated.value) return 'unknown';
-    return leaf.panels?.some((p) => isModulePage(p.component)) ? 'page' : 'admin';
+    return flattenPanels(leaf.panels).some((p) => isModulePage(p.component)) ? 'page' : 'admin';
   }
   /** Reclasse la feuille affichée (après l'activation des modules). */
   function classifyActiveLeaf() {
     activeTab.value = tabOf(activeLeaf.value);
   }
-  const panelsOf = () => activeLeaf.value?.panels || [];
+  // Panneaux à plat (panneaux imbriqués, utils/panels.ts) : les rôles ne dépendent pas de la place.
+  const panelsOf = () => flattenPanels(activeLeaf.value?.panels);
   const masterListPanel = () => panelsOf().find((p) => p.component === 'GenericList' && p.role !== 'detail');
   const formPanel = () => panelsOf().find((p) => p.component === 'GenericForm');
   // Panneau liste de la feuille affichée : ses droits valent pour la popin de repli de la même ressource.
@@ -190,7 +192,8 @@ function createListFormScreen(options: ListFormScreenOptions) {
     activeTab.value = tabOf(leaf);
 
     if (!leaf.panels) return;
-    const listPanel = leaf.panels.find((p) => p.component === 'GenericList');
+    const leafPanels = flattenPanels(leaf.panels);
+    const listPanel = leafPanels.find((p) => p.component === 'GenericList');
     if (listPanel?.resourceKey) {
       activeAdminModel.value = listPanel.resourceKey;
       formModel.value = {};
@@ -200,7 +203,7 @@ function createListFormScreen(options: ListFormScreenOptions) {
     }
     // Feuille « formulaire singleton » : un panneau GenericForm SANS GenericList sœur (ex. un
     // assistant à enregistrement fixe) — charge et sélectionne directement son unique enregistrement.
-    const singleForm = leaf.panels.find((p) => p.component === 'GenericForm');
+    const singleForm = leafPanels.find((p) => p.component === 'GenericForm');
     if (singleForm?.resourceKey) {
       activeAdminModel.value = singleForm.resourceKey;
       isAddingInline.value = false;
@@ -366,7 +369,7 @@ function createListFormScreen(options: ListFormScreenOptions) {
     return buildFormFields(resourceSchema, resourceKey || activeAdminModel.value, requestedKeys, timeOptionsHook ? timeOptionsHook() : []);
   }
   // Tous les panneaux de l'onglet : la liste et le formulaire partagent ces métadonnées de champ.
-  const formFieldsConfig = computed(() => getFormFieldsConfig(undefined, activeLeaf.value?.panels));
+  const formFieldsConfig = computed(() => getFormFieldsConfig(undefined, panelsOf()));
   const columnsConfig = computed(() => buildColumnsConfig(resourceSchema, activeAdminModel.value, genericItems.value, configuredColumnKeys(masterListPanel())));
   // Filtre d'une liste multiple (architecture.md § 15.AO) : champs d'une autre ressource, pour le
   // sous-filtre « correspond à » (`any`).
