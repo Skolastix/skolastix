@@ -2838,6 +2838,7 @@ Rien n'a changé à l'écran. La question, pour chacun : faut-il l'activer ?
 | 16 | Groupes dépliés d'office | Une requête par groupe (≈ 30 sur Cours › Liste regroupée par matière) ; il faudrait faire évoluer `read_group` | 19 |
 | 17 | Purge de `revoked_sessions` sans déconnexion | Proposée (au démarrage ou par une tâche régulière) ; aujourd'hui, chaque déconnexion purge | 28 |
 | 18 | Contrôle de la paire de sites | Devenu redondant (la paire est toujours rangée dans le même ordre) ; il pourrait être retiré | 26 |
+| 19 | **Régression (entrée 19)** : 5 liens « Ouvrir » du tableau de bord donnent une liste vide avec « Ce filtre ne peut pas être appliqué » — cours placés en attente de salle (`unassigned_classroom_count`), enseignants en sous-service et en sur-service (`hsa_duration_minutes`), services de demi-pension non conformes (`is_conform`), projets d'accompagnement sans accompagnant (`unaccompanied_course_count`), classes sans élève (`student_ids`) | Trouvé le 2026-12-30 en vérifiant la décision n° 2 ; noté sans correction, à la demande de l'utilisateur. Le serveur refuse un filtre sur un champ calculé sans expression SQL, alors que le tableau de bord compte ces lignes dans le navigateur : le chiffre s'affiche, la liste ne s'ouvre pas. Correctif proposé : une expression SQL (`@exposed(sql=…)`) pour ces cinq champs | 19 |
 
 ### À faire ou à vérifier par l'utilisateur
 
