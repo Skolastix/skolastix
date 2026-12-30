@@ -240,8 +240,8 @@ onUnmounted(() => document.removeEventListener('click', handleClickOutside, true
   display: flex;
   flex-direction: column;
   gap: 2px;
-  /* Fond explicite : la classe utilitaire "glass-morphism" est déclarée en CSS non scopé dans
-     GenericForm.vue ; ce menu ne doit pas dépendre d'un fichier tiers pour son seul fond (voir
+  /* Fond explicite : la classe utilitaire "glass-morphism" est déclarée dans main.css ; ce menu
+     ne doit pas dépendre d'un fichier tiers pour son seul fond (voir
      l'historique de ReportPrintMenu.vue). */
   background-color: var(--color-surface);
 }

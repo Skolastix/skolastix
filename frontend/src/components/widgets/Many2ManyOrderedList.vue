@@ -112,6 +112,7 @@ import SearchableSelect from '../SearchableSelect.vue';
 import { useNotificationStore } from '../../stores/notifications';
 import { $gettext } from '../../i18n';
 import { relationNameOf } from '../../utils/relationNames';
+import { formatFieldValue } from './fieldDisplay';
 
 const resourceSchema = useResourceSchema();
 const notificationStore = useNotificationStore();
@@ -234,32 +235,17 @@ function getCellValue(id: any, col: any): string {
   if (val === undefined || val === null || (Array.isArray(val) && val.length === 0)) return col.emptyText || '';
 
   // Définition de la colonne dans le schéma publié du modèle cible (relation, liste de choix…).
-  // Champ calculé (en lecture seule) : publié par le seul schéma de lecture.
+  // Champ calculé (en lecture seule) : publié par le seul schéma de lecture. La valeur en texte vient
+  // de l'afficheur commun des types (widgets/fieldDisplay.ts, audit GEN-3) : nom d'une relation lu
+  // dans la ligne (`relation_names`), libellé d'un choix, Oui/Non, valeurs d'une liste.
   const propConfig = resourceSchema.property(targetResource.value, col.key)
     ?? resourceSchema.property(targetResource.value, col.key, 'ReadPayload');
-  const resourceName = col.resource || relationTarget(propConfig);
-
-  // Relation : le nom porté par la ligne lue (`relation_names`).
-  if (resourceName) {
-    const resolveLabel = (vId: any) => relationNameOf(raw, col.key, vId) ?? String(vId);
-    return Array.isArray(val) ? val.map(resolveLabel).join(', ') : resolveLabel(val);
-  }
-
-  // Champ à liste de choix (`options` du schéma, ex. le type d'une contrainte) : son libellé, pas
-  // sa valeur technique.
   const choices: any[] | undefined = propConfig?.options;
-  if (Array.isArray(choices) && choices.length) {
-    const choiceLabel = (choice: any) => choices.find((option: any) => option.value === choice)?.label ?? String(choice);
-    return Array.isArray(val) ? val.map(choiceLabel).join(', ') : choiceLabel(val);
-  }
-
-  if (Array.isArray(val)) {
-    return val.join(', ');
-  }
-
-  if (typeof val === 'boolean') return val ? $gettext('Oui') : $gettext('Non');
-
-  return String(val);
+  return formatFieldValue({
+    key: col.key,
+    resource: col.resource || relationTarget(propConfig),
+    options: Array.isArray(choices) && choices.length ? choices : undefined,
+  }, val, raw);
 }
 
 /** Libellé d'une ligne, pour nommer ses boutons et annoncer ses déplacements. */

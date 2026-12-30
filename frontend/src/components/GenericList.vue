@@ -487,7 +487,8 @@ import GenericListFilterPicker from './GenericListFilterPicker.vue';
 import GenericListCustomFilterModal from './GenericListCustomFilterModal.vue';
 import { GENERIC_LIST_ROW_CONTEXT, type RowAction } from './genericListRowContext';
 import { GENERIC_LIST_GROUP_CONTEXT } from './genericListGroupContext';
-import { resolveWidget } from './widgets/registry';
+import { resolveWidget, type ResolvedWidget } from './widgets/registry';
+import { renderMarkdown } from '../utils/markdown';
 import { formatDuration, formatNumber } from '../utils/format';
 import { evaluateDomain, isFieldFilterableInDomain, type DomainNode, type ResolveResourceFields } from '../utils/domain';
 import { conditionOf, evaluateCondition, rowDecorationClasses, selectionConditionMet, type UiCondition } from '../utils/fieldExpressions';
@@ -699,53 +700,6 @@ interface ListConfig {
 
 // Granularités de regroupement d'un champ date et niveau de regroupement : composables/listData.ts
 // (« month » par défaut sur un champ date, comme Odoo).
-
-function renderMarkdown(md: string | undefined): string {
-  if (!md) return '';
-  let html = md;
-  html = html.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
-  
-  // Echap HTML pour securite
-  html = html
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-
-  // Inline markdown
-  html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-  html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>');
-  html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
-  
-  // Listes et retours ligne
-  const lines = html.split('\n');
-  let inList = false;
-  const processedLines: string[] = [];
-  
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    const trimmed = line.trim();
-    if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
-      const content = trimmed.substring(2);
-      if (!inList) {
-        inList = true;
-        processedLines.push('<ul><li>' + content + '</li>');
-      } else {
-        processedLines.push('<li>' + content + '</li>');
-      }
-    } else {
-      if (inList) {
-        inList = false;
-        processedLines.push('</ul>');
-      }
-      processedLines.push(trimmed + (i < lines.length - 1 && trimmed ? '<br/>' : ''));
-    }
-  }
-  if (inList) {
-    processedLines.push('</ul>');
-  }
-  
-  return processedLines.join('\n');
-}
 
 const props = defineProps<{
   // Exécution d'une action de ligne par le parent (liste intégrée sans ressource propre, voir
@@ -1062,19 +1016,12 @@ function isDateGroupField(field: FormField | undefined): boolean {
   return field?.type === 'date' || field?.dateTime === true;
 }
 
-// Widget d'une colonne (widgets/registry.ts::resolveWidget) : celui déclaré par le champ, sinon le
-// défaut de sa nature relationnelle ; null pour un champ rendu d'après son type.
-function resolvedCellWidget(key: string) {
+// Widget d'une cellule (widgets/registry.ts::resolveWidget) : celui déclaré par le champ, sinon le
+// défaut de sa nature relationnelle, sinon celui de son type (types simples, audit GEN-3) ; une
+// colonne sans type prend celui que sa valeur indique (registry.ts::listCellType).
+function cellWidget(key: string, item: any): ResolvedWidget {
   const field = getFieldDef(key);
-  return field ? resolveWidget(field.widget, field, 'list') : null;
-}
-
-function getWidgetComponent(key: string): any {
-  return resolvedCellWidget(key)?.component ?? null;
-}
-
-function getWidgetName(key: string): string | undefined {
-  return resolvedCellWidget(key)?.name;
+  return resolveWidget(field?.widget, field, 'list', item?.[key])!;
 }
 
 function getDisplayValue(item: any, key: string): string {
@@ -2852,8 +2799,7 @@ provide(GENERIC_LIST_ROW_CONTEXT, {
   onRowAction,
   isRowActionPending: (action: RowAction, item: any) => rowActionPending.value === `${action.id}:${item.id}`,
   getFieldDef,
-  getWidgetComponent,
-  getWidgetName,
+  cellWidget,
   isColumnReadOnly,
   isColumnRequired,
   columnListConfig,

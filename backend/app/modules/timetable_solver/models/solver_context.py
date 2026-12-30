@@ -9,7 +9,7 @@ paragraphes répétait donc deux fois la même liste d'établissements. Les éta
 partagent un mode et une raison tiennent sur une ligne.
 
 HTML produit pour un champ `type: "html"` : toute valeur interpolée est échappée (`esc`), et la mise
-en forme passe par les classes partagées de GenericForm (`form-callout`, `form-callout-title`,
+en forme passe par les classes partagées du widget `html` de la fiche (HtmlField.vue : `form-callout`, `form-callout-title`,
 `is-warning` — architecture.md, « Encart ») et par `data-icon`, le nom d'une icône du jeu commun
 (frontend, icons.ts) que l'interface pose en tête de ligne : jamais un style ni un dessin écrits ici.
 """

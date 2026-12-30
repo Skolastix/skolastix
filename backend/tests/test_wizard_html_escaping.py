@@ -1,7 +1,7 @@
 """
 Non-régression XSS sur les champs `type: "html"` des assistants (voir core/html_text.py).
 
-Ces champs sont rendus par `innerHTML` côté frontend (components/GenericForm.vue) : le HTML produit
+Ces champs sont rendus par `innerHTML` côté frontend (components/widgets/fields/HtmlField.vue) : le HTML produit
 par un assistant s'EXÉCUTE dans le navigateur de qui le lance. Comme les libellés interpolés
 viennent de la base — et, pour l'import STS-web, du fichier XML fourni par l'utilisateur — un nom
 d'enseignant valant `<img src=x onerror=…>` suffisait à exécuter du JavaScript dans la session d'un
@@ -101,7 +101,8 @@ class TestSharedWarningsAndCallouts:
 
 class TestNoHardcodedColorInWizardHtml:
     """Plus aucun style en ligne dans le HTML des assistants : le serveur dit ce que c'est, le front
-    décide de l'apparence (classes `sk-callout`, `sk-danger-text` de GenericForm.vue)."""
+    décide de l'apparence (classes `sk-callout`, `sk-danger-text` du widget `html` de la fiche,
+    frontend/src/components/widgets/fields/HtmlField.vue)."""
 
     def test_python_sources_write_no_inline_style(self):
         import re
@@ -120,8 +121,7 @@ class TestNoHardcodedColorInWizardHtml:
     def test_semantic_classes_are_styled_once_by_the_frontend(self):
         from pathlib import Path
 
-        vue = (Path(__file__).resolve().parents[2] / "frontend/src/components/GenericForm.vue").read_text(encoding="utf-8")
-        for selector in (".form-html-content .sk-callout.is-info", ".form-html-content .sk-callout.is-warning",
-                         ".form-html-content .sk-callout.is-danger", ".form-html-content .sk-callout.is-success",
-                         ".form-html-content .sk-danger-text"):
-            assert vue.count(selector + " {") == 1, selector
+        vue = (Path(__file__).resolve().parents[2] / "frontend/src/components/widgets/fields/HtmlField.vue").read_text(encoding="utf-8")
+        for selector in (".sk-callout.is-info", ".sk-callout.is-warning", ".sk-callout.is-danger",
+                         ".sk-callout.is-success", ".sk-danger-text"):
+            assert vue.count(f".form-html-content :deep({selector}) {{") == 1, selector

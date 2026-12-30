@@ -1,10 +1,10 @@
 """
 Échappement HTML des valeurs interpolées dans les champs `type: "html"` des assistants (voir
-architecture.md, "champ html" / GenericForm.vue).
+architecture.md, "champ html" / widgets/fields/HtmlField.vue).
 
 **Pourquoi ce module existe.** Un champ `type: "html"` est rendu côté frontend via `innerHTML`
-(components/GenericForm.vue) : le HTML produit ici est donc EXÉCUTÉ dans le navigateur de
-l'utilisateur. Or les assistants y interpolent des libellés qui viennent de la base — et, pour
+(components/widgets/fields/HtmlField.vue, `v-html`) : le HTML produit ici est donc EXÉCUTÉ dans
+le navigateur de l'utilisateur. Or les assistants y interpolent des libellés qui viennent de la base — et, pour
 l'import STS-web, directement du fichier XML fourni par l'utilisateur. Sans échappement, un nom
 d'enseignant, un libellé de MEF ou un code de division valant `<img src=x onerror=…>` suffisait à
 faire exécuter du JavaScript dans la session de qui lance l'assistant (typiquement un
@@ -37,7 +37,7 @@ def esc(value) -> str:
 #
 # Le serveur dit **ce que c'est** (une information, un avertissement, une erreur, un succès) par une
 # classe sémantique ; l'interface décide de l'apparence, avec les jetons de couleur de la charte
-# (thème sombre compris) — `GenericForm.vue`, règles `.form-html-content .sk-callout`. Plus aucune
+# (thème sombre compris) — `HtmlField.vue`, règles `.form-html-content .sk-callout`. Plus aucune
 # couleur ni mise en page n'est écrite dans le Python.
 
 CALLOUT_KINDS = ("info", "warning", "danger", "success")

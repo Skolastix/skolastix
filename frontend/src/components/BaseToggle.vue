@@ -141,6 +141,17 @@ input:focus-visible + .slider {
   border-radius: 50%;
 }
 
+/* Édition groupée (BooleanField.vue) : valeurs différentes, ou valeur changée — anneau autour de
+   l'interrupteur, en plus de la piste. */
+.switch-divergent {
+  opacity: 0.6;
+}
+
+.switch-modified {
+  box-shadow: 0 0 0 3px var(--color-warning-border);
+  border-radius: var(--radius-pill);
+}
+
 .switch-divergent .slider {
   border-style: dashed;
   border-color: var(--color-border);

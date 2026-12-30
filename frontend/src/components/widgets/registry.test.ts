@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
-import { fieldKind, resolveWidget } from './registry';
+import { fieldKind, listCellType, resolveWidget } from './registry';
 
 const many2one = { key: 'subject_id', type: 'select', resource: 'subjects' };
 const many2many = { key: 'teacher_ids', type: 'multiselect', resource: 'teachers' };
@@ -28,8 +28,14 @@ describe('resolveWidget', () => {
     expect(resolveWidget(undefined, one2many, 'list')?.name).toBe('one2many_tags');
   });
 
-  it("ne donne rien pour un champ qui n'est pas une relation et n'a pas de widget", () => {
-    expect(resolveWidget(undefined, fixed, 'form')).toBeNull();
+  it("donne à un champ qui n'est pas une relation le widget de son type (audit GEN-3)", () => {
+    expect(resolveWidget(undefined, fixed, 'form')?.name).toBe('select');
+    expect(resolveWidget(undefined, fixed, 'list')?.name).toBe('select');
+    for (const type of ['text', 'number', 'date', 'boolean', 'multiselect', 'color', 'duration', 'json', 'binary', 'richtext', 'html']) {
+      expect(resolveWidget(undefined, { key: 'f', type }, 'form')?.name).toBe(type);
+    }
+    // Un type inconnu : rien dans la fiche.
+    expect(resolveWidget(undefined, { key: 'f', type: 'inconnu' }, 'form')).toBeNull();
   });
 
   it('garde le widget déclaré qui accepte la nature du champ', () => {
@@ -125,5 +131,48 @@ describe('enveloppe many2one : domain, context, avatar', () => {
   it('inscrit many2many_checkboxes pour les many2many, en fiche seulement', () => {
     expect(resolveWidget('many2many_checkboxes', many2many, 'form')?.name).toBe('many2many_checkboxes');
     expect(resolveWidget('many2many_checkboxes', many2many, 'list')?.name).toBe('many2many_tags');
+  });
+});
+
+describe('types simples en cellule de liste (audit GEN-3)', () => {
+  it('le même éditeur qu\'en fiche, ou sa variante de cellule', () => {
+    const text = { key: 'name', type: 'text' };
+    expect(resolveWidget(undefined, text, 'list')?.component).toBe(resolveWidget(undefined, text, 'form')?.component);
+    expect(resolveWidget(undefined, text, 'list')?.fieldState).toBe(true);
+    // Fichier, texte mis en forme, photo : une variante de cellule, qui reçoit aussi le nom de la ligne.
+    const binary = { key: 'file', type: 'binary' };
+    expect(resolveWidget(undefined, binary, 'list')?.component).not.toBe(resolveWidget(undefined, binary, 'form')?.component);
+    expect(resolveWidget(undefined, binary, 'list')?.cell).toBe(true);
+    expect(resolveWidget(undefined, { key: 'notes', type: 'richtext' }, 'list')?.cell).toBe(true);
+    expect(resolveWidget('image', { key: 'photo', type: 'binary' }, 'list')).toMatchObject({ name: 'image', cell: true });
+    expect(resolveWidget('image', { key: 'photo', type: 'binary' }, 'form')).toMatchObject({ name: 'image', cell: false, fieldState: false });
+    // HTML du serveur : fiche seulement ; un texte en cellule. Type inconnu : un texte en cellule.
+    expect(resolveWidget(undefined, { key: 'msg', type: 'html' }, 'list')?.name).toBe('text');
+    expect(resolveWidget(undefined, { key: 'x', type: 'inconnu' }, 'list')?.name).toBe('text');
+    expect(resolveWidget(undefined, undefined, 'list')?.name).toBe('text');
+  });
+
+  it('une colonne sans type prend le widget que sa valeur indique', () => {
+    expect(listCellType(undefined, true)).toBe('boolean');
+    expect(listCellType(undefined, 3)).toBe('number');
+    expect(listCellType('duration', 90)).toBe('duration');
+    expect(listCellType('text', 'abc')).toBe('text');
+    expect(resolveWidget(undefined, { key: 'active' }, 'list', true)?.name).toBe('boolean');
+    expect(resolveWidget(undefined, undefined, 'list', 12)?.name).toBe('number');
+  });
+
+  it('interrupteur par `boolean_toggle`, en fiche comme en cellule ; refusé hors booléen', () => {
+    const flag = { key: 'active', type: 'boolean' };
+    expect(resolveWidget('boolean_toggle', flag, 'form')?.name).toBe('boolean_toggle');
+    expect(resolveWidget('boolean_toggle', flag, 'list')?.name).toBe('boolean_toggle');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(resolveWidget('boolean_toggle', { key: 'label_x', type: 'text' }, 'form')?.name).toBe('text');
+    warn.mockRestore();
+  });
+
+  it('libellé en haut pour un texte mis en forme et une liste de boutons radio', () => {
+    expect(resolveWidget(undefined, { key: 'notes', type: 'richtext' }, 'form')?.labelAlignTop).toBe(true);
+    expect(resolveWidget('radio', fixed, 'form')?.labelAlignTop).toBe(true);
+    expect(resolveWidget(undefined, fixed, 'form')?.labelAlignTop).toBe(false);
   });
 });

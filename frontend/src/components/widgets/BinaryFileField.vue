@@ -141,16 +141,11 @@ import BaseIcon from '../BaseIcon.vue';
 // architecture.md, champ binaire générique). ImageField.vue (widget="image") réutilise ses
 // briques exportées ci-dessus (lecture, taille, téléchargement, effacement annulable).
 import { computed, ref, useId } from 'vue';
+import type { FieldWidgetProps } from './fields/fieldWidget';
 
-const props = defineProps<{
-  modelValue?: BinaryValue | null;
-  disabled?: boolean;
-  // Contrat d'accessibilité commun aux widgets de formulaire (architecture.md § 31).
-  inputId?: string;
-  labelId?: string;
-  describedBy?: string;
-  invalid?: boolean;
-}>();
+// Éditeur du type `binary` du registre (widgets/fields/fieldWidget.ts) : contrat commun des types
+// simples, dont l'accessibilité (inputId, labelId, describedBy, invalid — architecture.md § 31).
+const props = defineProps<Omit<FieldWidgetProps, 'modelValue'> & { modelValue?: BinaryValue | null }>();
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: BinaryValue | null): void;

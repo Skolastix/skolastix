@@ -1,0 +1,63 @@
+/* Champ natif dans une cellule de liste (édition en ligne façon tableur) : sans cadre au repos, cadre
+   au survol, champ blanc à la saisie. Feuille partagée par les éditeurs de types simples
+   (TextField, NumberField, DateField, RichTextCell), importée par chacun en style « scoped » : la
+   règle ne vaut que pour leurs propres éléments (et la racine d'InlineTextArea, qu'ils rendent). */
+.inline-input:invalid {
+  border-color: var(--color-danger) !important;
+  background-color: var(--color-danger-bg) !important;
+  outline: 2px solid var(--color-danger-border) !important;
+}
+
+.inline-input {
+  width: 100%;
+  background-color: transparent;
+  border: 1px solid transparent;
+  color: var(--color-text);
+  padding: 6px 10px;
+  border-radius: var(--radius-control);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  transition: all var(--transition-fast);
+}
+
+.inline-input:hover {
+  background-color: var(--color-bg-subtle);
+  border-color: var(--color-border);
+}
+
+.inline-input:focus {
+  background-color: var(--color-surface);
+  border-color: var(--color-accent);
+}
+
+/* Anneau plein de 2 px (critère 10.7), tracé à l'intérieur : la cellule (overflow: hidden)
+   rognait l'ancienne ombre extérieure, dont il ne restait que la bordure de 1 px. */
+.inline-input:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -2px;
+}
+
+.inline-input:disabled {
+  background-color: transparent !important;
+  border-color: transparent !important;
+  color: var(--color-text) !important;
+  cursor: default;
+  pointer-events: none;
+}
+
+/* Convention comptable : les valeurs numériques calées à droite de leur colonne. */
+.inline-number {
+  text-align: right;
+}
+
+/* Les flèches +/- natives n'ont de sens que pour une valeur éditable — en lecture seule, elles ne
+   font qu'ajouter du bruit visuel à côté d'une valeur qu'on ne peut de toute façon pas modifier. */
+.inline-number:disabled {
+  -moz-appearance: textfield;
+}
+
+.inline-number:disabled::-webkit-inner-spin-button,
+.inline-number:disabled::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}

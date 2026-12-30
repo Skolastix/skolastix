@@ -1875,3 +1875,100 @@ préalable par `ensure_database_ready`, avec sauvegarde) :
     horaire » non plus (la démo a des créneaux) : couverte par `menuTree.autoOpen.test.ts` ;
   - les déplacements faits par `git mv` sont **indexés** (non commités) ;
   - suite complète du back non lancée (consigne).
+
+### 22. GEN-1, étape 4 (fiche générique découpée), GEN-3 (types simples dans le registre de widgets), GEN-6 point 4 (`renderMarkdown` unique) — vague 2 — fait
+
+- **GEN-1 étape 4 — `GenericForm.vue` : 3 253 → 679 lignes** (462 hors style), orchestrateur sans changement
+  de comportement (props, évènements, DOM et classes inchangés ; architecture.md § 15.AX). Sortis dans
+  `components/form/` : `FormHeader.vue` (en-tête, menu « Actions », Annuler / Enregistrer, Fermer),
+  `FormLayoutGrid.vue` (**vrai composant SFC**, récursif, à la place des ≈ 650 lignes de `h()`),
+  `FormNotebook.vue` (onglets, page active rendue par la grille par l'emplacement `page`),
+  `FormFieldCells.vue` (libellé + widget d'un champ, contrat d'accessibilité, erreur, case en ligne),
+  `useFormState.ts` (brouillon, édition groupée, défauts, état enregistré, `onchange`, champs binaires,
+  validation des requis, contenu envoyé), `useFormActions.ts` (actions du modèle, impression, duplication,
+  suppression, assistant ouvert d'office ; type `ModelAction`), `formLayout.ts` (analyse de la mise en page,
+  ex-`parseLayoutElement` dont les trois branches « champ » identiques sont fusionnées ; fonctions pures),
+  `formContext.ts` (`FORM_CONTEXT` : l'état que l'ancien `FormLayoutGrid` lisait par fermeture ; un widget
+  écrit par `setFieldValue`, plus en modifiant une prop), `formTypes.ts` (`FormField`, `LayoutElement`,
+  `FormConfig`, `FormRecord`).
+- **Styles tous limités (`scoped`)**. Le `.modal-overlay` global de la fiche devient `.generic-form-overlay`
+  (vérifié : seul `BaseModal` utilise `.modal-overlay`, en style limité ; `PreferenceGrid` a sa propre
+  `.legend-modal-overlay` ; aucun test ni e2e ne lit la classe de la fiche). Règles de l'ancienne feuille
+  globale qui servaient ailleurs, relogées : `.form-input:disabled` / `.form-select:disabled` /
+  `.select-custom:disabled`, états de l'édition groupée (`.form-input-divergent`…) et `.glass-morphism`
+  → `main.css` ; `.switch-divergent` / `.switch-modified` → `BaseToggle.vue` ; `.btn-close` (aussi posée par
+  `CoursePopin`, dont les règles plus précises l'emportaient déjà sur tout sauf la transition) → `FormHeader`.
+  Les règles `.form-body:has(…)` de l'onglet occupé par un panneau restent dans `GenericForm.vue`, en style
+  limité (le compilateur place l'attribut avant `:has()`, vérifié avec `compileStyle`).
+  **Deux règles mortes supprimées** : `.form-body :deep(.duration-select, .clock-time-input,
+  .timeslot-picker-select)` et `.form-html-content :deep(p)`, écrites dans la feuille sans portée où `:deep()`
+  reste littéral (vérifié dans le bundle construit : sélecteur invalide, sans effet). Les passer en style
+  limité les aurait activées (durée et créneau bordés dans une fiche, marges des paragraphes du HTML des
+  assistants) : **changement visible écarté, à décider** (l'intention d'origine, audit § 3.7 R3, était le
+  champ bordé).
+- **GEN-3 — types simples dans le registre** (architecture.md § 15.AW ; `widgets/registry.ts`,
+  `widgets/fields/`). Un éditeur par type, pour la fiche ET la cellule (`inline`) : `TextField`,
+  `NumberField`, `DateField`, `BooleanField` (+ widget `boolean_toggle`), `SelectField`, `MultiSelectField`,
+  `ColorField`, `DurationField`, `JsonField`, `HtmlField` ; `binary` → `BinaryFileField`, `richtext` →
+  `RichTextField` (chargé à la demande) ; **variantes de cellule** (`cell`, comme `list.<widget>` d'Odoo) :
+  `BinaryBadge`, `RichTextCell`, `ImageThumbnail` (photo). `resolveWidget` : widget déclaré, sinon nature
+  relationnelle, **sinon type** (`TYPE_DEFAULTS`) ; en cellule, colonne sans type devinée par la valeur
+  (`listCellType`, ordre de l'ancienne cascade). Drapeau `fieldState` (état de saisie : `inline`,
+  `required`, `placeholder`, `divergent`, `modified`, `dynamicSource` ; variantes de cellule : ressource et
+  nom de la ligne) — les autres widgets reçoivent exactement ce qu'ils recevaient. **Plus aucun `if/else`
+  par type** dans `FormFieldCells` ni dans `GenericListRow` (une seule `<component :is>`, contexte
+  `cellWidget(clé, ligne)` à la place de `getWidgetComponent` / `getWidgetName`) ; `GenericListRow.vue` :
+  655 → 369 lignes. Les enveloppes many2one / many2many prennent en charge ce que la fiche faisait à part :
+  fiche exclue de ses propres choix (par `parentResource`, jamais posé en cellule), invite « Valeurs
+  différentes », `itemModeOptions`, titre de la relation (libellé de la colonne en cellule).
+  **`Many2ManyOrderedList.vue`** : l'audit ne dit rien de plus que « dessine sa propre table » ; sa table
+  reste (liste en lecture avec poignée et retrait, ni fiche ni `GenericList` : la remplacer changerait son
+  rendu), mais ses valeurs passent par l'**afficheur commun** `widgets/fieldDisplay.ts::formatFieldValue`
+  (même texte qu'avant), partagé avec le résumé d'un groupe replié de la fiche.
+- **GEN-6 point 4** : `utils/markdown.ts::renderMarkdown` (cache, HTML échappé d'abord), les deux copies
+  (GenericForm, GenericList) supprimées ; `utils/markdown.test.ts` vérifie l'échappement (balises,
+  attributs, HTML glissé dans gras / code / listes, lecture par `innerHTML`).
+- **Écarts de comportement, invisibles en pratique** (alignement fiche = cellule) : un nombre saisi en
+  cellule est arrondi au millième et suit `unitFactor` (aucune colonne de liste n'en déclare : seuls des
+  champs d'assistant) ; une cellule texte, nombre ou liste obligatoire porte `aria-required` ; une durée
+  sans libellé dans la fiche est nommée par `aria-label` ; un JSON en cellule reçoit `unitLabel` ; une fiche
+  de case/interrupteur sans libellé est nommée par `ariaLabel`. Quelques attributs parasites ne sont plus
+  posés sur le DOM (`inputid`, `arialabel` sur des racines de widgets qui ne les déclaraient pas).
+- **Tests** : nouveaux `widgets/fields/fieldWidgets.test.ts` (13 : fiche / cellule pour texte, texte long,
+  nombre et unité, liste de choix, booléen et interrupteur, couleur, fichier, texte mis en forme ;
+  accessibilité ; afficheur), `utils/markdown.test.ts` (4), `GenericForm.modal.test.ts` (1) ;
+  `widgets/registry.test.ts` (« ne donne rien pour un champ simple » remplacé : type par défaut ; +4 :
+  cellule, colonne sans type, interrupteur, libellé en haut). Les onze fichiers `GenericForm.*.test.ts`
+  **inchangés et verts**. **Vitest : 991 réussis, 164 fichiers ; typecheck OK.** `vite build` (dans un
+  dossier à part) puis bout en bout du bundle (`SKOLASTIX_E2E_BUNDLE=1 SKOLASTIX_E2E_DIST=<ce bundle>`) :
+  **1 réussi**. Back : `test_wizard_html_escaping.py` lit désormais les classes `sk-callout` dans
+  `HtmlField.vue` ; avec `test_ui_json.py` : **26 réussis** (le reste du back : commentaires seulement).
+  Catalogue anglais régénéré : mêmes 564 textes, mêmes traductions, 0 retiré (références de lignes
+  seulement). Cliquet : ruff 1 121, mypy 203, knip 0 (inchangés) ; **ESLint 1 245 → 1 153** (référence
+  resserrée ; « hausses » sur `formTypes.ts`, `formLayout.ts`, `fieldWidget.ts` : `any` déplacés de
+  `GenericForm.vue` — nœuds bruts de `ui.json`, valeurs de champ — en attendant les types de GEN-4).
+- **Vérifié dans le navigateur** (copie de la base de démo dans le dossier temporaire de la session,
+  bundle construit à part, uvicorn seul sur la copie, port 8766, administrateur local ajouté à la copie ;
+  serveur arrêté ensuite, celui du port 8000 jamais touché) : Enseignants (vignettes de la colonne photo,
+  fiche à onglets, onglet « Horaires » avec listes intégrées et durées, onglet « Emploi du temps » occupé par
+  un panneau : marge et espace de la fiche à 0, panneau en flex, calculé) ; Matières (texte, couleur, liste
+  native, cases, nombre ; case cochée → Enregistrer / Annuler apparaissent, Annuler rétablit) ; **fiche en
+  fenêtre** (discipline ouverte par la flèche d'un many2one : voile `.generic-form-overlay`, z-index 200,
+  aucun `.modal-overlay`, focus sur le premier champ, Échap ferme) ; Vacances scolaires (**édition en
+  ligne** du libellé et d'une date : PATCH 200, valeurs relues en base puis remises) ; assistant « Optimiser
+  l'emploi du temps » (case en ligne, HTML du serveur avec encart et icônes, **groupe repliable** : résumé
+  « jusqu'à 60 min… », déplié, nombres en minutes avec unité) ; projet d'accompagnement (**texte mis en
+  forme**, dates, many2one avatar) ; **thème sombre** (fiche et liste). Aucune erreur de console liée au
+  changement (seul le service worker échoue, comme avant).
+- **Écarts et restes** :
+  - les deux règles mortes ci-dessus (durée / créneau bordés dans la fiche, marges du HTML) : décision
+    d'apparence non prise ;
+  - en cellule, une durée de 0 sans `durationIncludeZero` n'a pas d'option (liste vide affichée) : constaté
+    sur « Volumes par discipline », **antérieur** (même `includeZero`, même absence de `max` qu'avant) ;
+  - le défaut d'un nouvel enregistrement par type (`useFormState.ts::initializeModel` : booléen, couleur,
+    liste, durée, choix multiple) n'est pas porté par le registre ;
+  - `labelInline` reste une variante de mise en page des booléens dans `FormFieldCells` (case avant le
+    libellé), pas un widget ;
+  - `GenericList.vue` n'est pas découpé (étape suivante), `useSearchableDropdown` et le cache des actions
+    (GEN-6 point 4) non faits, consigne ;
+  - suite complète du back non lancée (consigne).

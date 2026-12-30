@@ -2179,7 +2179,7 @@ formulaire et toute étape d'assistant. Testées dans `GenericForm.foldableGroup
   sûr d'un `<div class="sk-callout is-info | is-warning | is-danger | is-success">` (bordure gauche
   et fond aux jetons `--color-<kind>` et `--color-<kind>-bg`, thème sombre compris) ;
   `sk-danger-text` colore une phrase d'alerte sans cadre. Classes définies **une seule fois**, dans
-  `GenericForm.vue` (`.form-html-content .sk-…`). `warnings_html(messages)` est la liste
+  le widget `html` de la fiche (`widgets/fields/HtmlField.vue`, `.form-html-content :deep(.sk-…)`). `warnings_html(messages)` est la liste
   d'avertissements commune à tous les assistants (« Aucun avertissement. », ou un encadré
   d'avertissement titré par un pluriel traduit, chaque message échappé) : elle remplace les trois
   copies de `_render_warnings_html`. Plus aucun style en ligne ni couleur dans le HTML du serveur
@@ -2201,7 +2201,7 @@ formulaire et toute étape d'assistant. Testées dans `GenericForm.foldableGroup
   (`widgets/RadioGroupField.vue`, groupe `role="radiogroup"` nommé par le libellé du champ), avec
   une aide facultative par option (`help`). Pour 2 à 4 options ; au-delà, la liste déroulante.
   Formulaire seulement (une cellule de liste garde la liste). Le libellé du champ s'aligne sur la
-  première option (`labelAlignTop` de l'entrée du registre, lu par `widgetAlignsLabelTop`), pour se
+  première option (`labelAlignTop` de l'entrée du registre, rendu par `resolveWidget`), pour se
   lire avec elle : « Les autres cours ○ restent à leur place ». Usages : « Attribuer les salles »,
   et le gel souple du placement d'une sélection, un booléen (`soft_freeze`, options `false` / `true`). Testé dans `widgets/RadioGroupField.test.ts`. Les boutons radio écrits à la main de
   `GridSettingsPanel.vue` et `SaveConfirmationDialog.vue` restent tels quels (décidé le 28 décembre).
@@ -2782,7 +2782,7 @@ intermédiaire ; conflit : 409, rien n'est enregistré). Duplication et créatio
 ```
 `parseLayoutElement()` traite `notebook`/`page` avec exactement la même récursion générique que `group` (parse chaque enfant quel que soit son type) — l'imbrication est donc native et non un cas spécial à coder : un `group` dans une `page`, ou un `notebook` dans un `group`, fonctionnent sans code supplémentaire.
 
-**Rendu (`NotebookLayout`, `GenericForm.vue`)** : contrairement à `group`, qui délègue directement à une instance imbriquée de `FormLayoutGrid` (un composant fonctionnel `h()` sans état propre, partagé par tous les éléments d'un même rendu), un notebook a besoin d'un état local réactif — l'onglet actif — impossible à porter dans `FormLayoutGrid` elle-même. D'où un composant dédié avec son propre `setup()`/`ref()` (`activeIndex`), qui rend une barre d'onglets (boutons) puis délègue le rendu de la **seule page active** à une instance imbriquée de `FormLayoutGrid` (même mécanisme de délégation que `group`).
+**Rendu (`form/FormNotebook.vue`, § 15.AX)** : un groupe rend une instance imbriquée de `FormLayoutGrid` ; un notebook a besoin en plus d'un état — l'onglet actif, tenu par la fiche (`FormContext.notebookActiveIndex`, pour que la validation bascule sur l'onglet d'un champ requis resté vide). `FormNotebook` rend la barre d'onglets puis la **seule page active**, par une instance imbriquée de `FormLayoutGrid` (emplacement `page`, même mécanisme que `group`).
 
 **Limite assumée** : seule la page active est présente dans le DOM — les validations `requiredExpr` de champs situés dans un onglet jamais ouvert ne s'exécutent donc pas visuellement avant sa première ouverture. Accepté pour cette itération (aucun formulaire du projet ne cache un champ obligatoire dans un onglet secondaire) plutôt que de construire une validation cross-onglets non demandée.
 
@@ -2866,10 +2866,10 @@ sous la Nature et « Cible et périmètre ». Testé dans `GenericForm.highlight
 **Forme de la valeur** : un objet JSON `{filename, mime_type, data_base64}`, stocké dans une colonne `JSON` (même type déjà utilisé pour `Course.underventilated_resource_ids`, fonctionne nativement sur SQLite comme Postgres) — nécessaire pour porter un vrai nom de fichier et type MIME, pas seulement des octets bruts. `info={"type": "binary"}` sur la colonne suffit : le pipeline générique (`make_pydantic_model`, `generic.py`) propage `type` en `ui_type` exactement comme n'importe quel autre type de champ, sans code spécifique.
 
 **Deux niveaux de widget** :
-- **Par défaut** (`type === 'binary'` sans `widget` déclaré, `BinaryFileField.vue`) : bouton **Parcourir…**, nom de fichier / état, puis boutons Télécharger / Effacer (upload via `<input type="file">` + `FileReader`, remplace la valeur existante). L'ordre n'est pas arbitraire : « Parcourir… » est la seule action toujours disponible, et la seule qui ait un sens sur un champ vide — elle est donc placée en tête et nommée en toutes lettres, là où une icône seule se faisait rejeter à l'extrême droite par le `flex: 1` du nom de fichier. Télécharger reste offert en lecture seule (consulter n'est pas modifier), Parcourir et Effacer non. Câblé comme branche native de `FormLayoutGrid` (au même niveau que `text`/`date`/`color`...), pas via le registre de widgets — c'est le comportement de **tout** champ binaire qui ne demande rien de plus.
-- **Spécialisé** (`info={"widget": "image"}`, `ImageField.vue`) : ajoute un aperçu `<img>` au-dessus des mêmes actions Télécharger/Effacer/Parcourir, en réutilisant `BinaryFileField.vue` tel quel plutôt que de dupliquer sa logique. Enregistré dans `widgets/registry.ts` (`contexts: ['form']` uniquement), donc pris en priorité par le `getWidgetForContext(elem.widget, 'form')` déjà vérifié en premier dans `FormLayoutGrid` — aucune réorganisation du `if/else if` existant.
+- **Par défaut** (`type === 'binary'` sans `widget` déclaré, `BinaryFileField.vue`) : bouton **Parcourir…**, nom de fichier / état, puis boutons Télécharger / Effacer (upload via `<input type="file">` + `FileReader`, remplace la valeur existante). L'ordre n'est pas arbitraire : « Parcourir… » est la seule action toujours disponible, et la seule qui ait un sens sur un champ vide — elle est donc placée en tête et nommée en toutes lettres, là où une icône seule se faisait rejeter à l'extrême droite par le `flex: 1` du nom de fichier. Télécharger reste offert en lecture seule (consulter n'est pas modifier), Parcourir et Effacer non. C'est le widget du type `binary` du registre (§ 15.AW) : le comportement de **tout** champ binaire qui ne demande rien de plus.
+- **Spécialisé** (`info={"widget": "image"}`, `ImageField.vue`) : ajoute un aperçu `<img>` au-dessus des mêmes actions Télécharger/Effacer/Parcourir, en réutilisant `BinaryFileField.vue` tel quel plutôt que de dupliquer sa logique. Enregistré dans `widgets/registry.ts` (`contexts: ['form']`, variante de cellule `ImageThumbnail.vue`, § 15.AW) : le widget déclaré passe avant celui du type.
 
-**`GenericList.vue`** : un champ `type === 'binary'` (avec ou sans `widget: "image"`) n'affiche **jamais** le contenu du fichier dans une cellule de liste — seulement un badge de présence (« 📎 Fichier » / « — »), sur le modèle du résumé compact déjà en place pour `type === 'json'`. Le registre de widgets exclut délibérément `'list'` des `contexts` de l'entrée `image`, pour qu'`ImageField` ne puisse jamais s'y substituer par accident (même précaution que celle déjà documentée pour `many2many_ordered_list`, voir en tête de `registry.ts`).
+**Cellule de liste** : un champ `type === 'binary'` n'affiche **jamais** le contenu du fichier — seulement un badge de présence (« 📎 Fichier » / « — », variante de cellule `BinaryBadge.vue`), une photo (`widget: "image"`) une vignette (`ImageThumbnail.vue`). `ImageField` ne peut pas s'y substituer : l'entrée `image` n'a que `'form'` dans ses `contexts`, la cellule prend sa variante (§ 15.AW).
 
 **Ce que ça garantit** : un futur champ "pièce jointe" quelconque (PDF, tableur...) réutilise `type: "binary"` sans rien écrire de nouveau ; seul un besoin d'aperçu visuel spécifique justifierait un nouveau widget dans le registre, sur le modèle d'`ImageField.vue`.
 
@@ -5035,6 +5035,116 @@ maître/détail, fiche relue puis création, suppression confirmée, brouillon r
 module, duplication, URL et retour navigateur), `composables/screenFields.test.ts`,
 `modules/registry.test.ts` (panneau du socle par le même registre, nom déjà pris refusé),
 `composables/useDurationStep.test.ts`, `components/menuTree.autoOpen.test.ts`, `src/architecture.test.ts`.
+
+
+### AW. Registre de widgets étendu aux types simples, afficheur commun (audit GEN-3, 2026-12-30)
+
+**Le constat.** Trois rendus parallèles des types simples : la fiche (`FormLayoutGrid`, alors écrit
+en fonctions `h()` dans `GenericForm.vue`) et la cellule de liste (`GenericListRow.vue`) avaient chacune
+leur cascade `if/else` par type (texte, nombre, date, booléen, liste, couleur, durée, JSON, fichier,
+texte mis en forme) ; `Many2ManyOrderedList.vue` mettait ses valeurs en texte à sa façon. Seules les
+relations et les widgets déclarés passaient par le registre (§ 31.E).
+
+**1. Un éditeur par type, dans le registre** (`components/widgets/registry.ts`,
+`components/widgets/fields/`). Le registre inscrit aussi les types simples, sous le nom du type ; un
+champ sans widget déclaré prend celui de sa nature relationnelle, **sinon celui de son type**
+(`TYPE_DEFAULTS`). La règle de § 31.E garde ses deux premières étapes ; la troisième (« rendu d'après
+son type ») passe elle aussi par le registre. Plus aucun `if/else` par type dans la fiche
+(`form/FormFieldCells.vue`) ni dans la ligne (`GenericListRow.vue`, qui rend `ctx.cellWidget(clé,
+ligne)` pour toute colonne sauf `id`).
+
+| Widget (= type) | Composant | Fiche | Cellule de liste (`inline`) |
+|---|---|---|---|
+| `text` | `TextField.vue` | champ, ou zone de plusieurs lignes (`multiline`) ; valeur remontée à chaque frappe | champ sans cadre au repos, ou `InlineTextArea` ; valeur remontée à la validation (`change`) |
+| `number` | `NumberField.vue` | `unitFactor` (saisie, min, max convertis), unité `unitLabel` dans le cadre | calé à droite, même conversion |
+| `date` | `DateField.vue` | sélecteur natif | idem, compact |
+| `boolean`, `boolean_toggle` | `BooleanField.vue` (`toggle`) | case, ou interrupteur avec « Oui / Non » ; invite de l'édition groupée | case ou interrupteur seuls |
+| `select` | `SelectField.vue` | liste native (« -- Choisir -- » si le champ est nullable) | `SearchableSelect` compact (`commit`) |
+| `multiselect` | `MultiSelectField.vue` | étiquettes (`SearchableMultiSelect`), `itemModeOptions` | idem, compactes |
+| `color` | `ColorField.vue` | `ColorSwatchPicker` | idem ; couleur par défaut si vide |
+| `duration` | `DurationField.vue` | `DurationInput` (`durationIncludeZero`, `max`) | idem |
+| `json` | `JsonField.vue` | résumé + détail (`JsonSummaryField`) | résumé court |
+| `html` | `HtmlField.vue` | HTML du serveur (`v-html`, classes `sk-callout`, `form-callout`, `data-icon`) | — (affiché comme un texte) |
+| `binary` | `BinaryFileField.vue` | Parcourir, Télécharger, Effacer | variante `BinaryBadge.vue` : badge de présence |
+| `richtext` | `RichTextField.vue` (chargé à la demande) | éditeur à barre fixe, libellé en haut | variante `RichTextCell.vue` : texte brut, lecture seule |
+| `image` (déclaré) | `ImageField.vue` | aperçu, webcam, recadrage | variante `ImageThumbnail.vue` : vignette ronde |
+
+- **Une entrée, deux contextes.** Un éditeur simple reçoit `inline` en cellule : même composant, rendu
+  compact. Quand la cellule n'affiche pas le même contrôle (fichier, texte mis en forme, photo),
+  l'entrée déclare une **variante de cellule** (`cell`, comme les `list.<widget>` d'Odoo) ; un widget
+  qui en a une vaut aussi en liste.
+- **L'état de saisie** (`fieldState`, contrat de `widgets/fields/fieldWidget.ts`) : les éditeurs simples
+  et les listes de choix des relations (`many2one`, `many2many_tags` et leurs variantes avatar)
+  reçoivent, en plus du contrat commun, `inline`, `required`, `placeholder`, l'édition groupée
+  (`divergent`, `modified`), la source filtrée (`dynamicSource`, § 15.R) et, pour une variante de
+  cellule, la ressource de la liste et le nom de la ligne (`parentResource`, `recordLabel`). Les autres
+  widgets reçoivent ce qu'ils recevaient. Les props d'accessibilité (§ 31.B) vont à tous.
+- **Colonne sans type** : en cellule, `resolveWidget(nom, champ, 'list', valeur)` prend le type que la
+  valeur indique (`listCellType` : un booléen, un nombre), dans l'ordre de l'ancienne cascade.
+- Le champ qui désigne la ressource de sa propre fiche (ex. `Course.parent_id`) est exclu de ses choix
+  par l'enveloppe many2one elle-même (`parentResource`), et non plus par la fiche.
+- Classes partagées des champs natifs de la fiche : `.form-input`, `.form-select`, leur état en lecture
+  seule et les états de l'édition groupée (`.form-input-divergent`, `.form-input-modified`…) sont dans
+  `main.css` ; le style des cellules (`.inline-input`…) dans `widgets/fields/inlineField.css`, importé
+  en style limité par chaque éditeur qui s'en sert.
+
+**2. Un afficheur commun** (`components/widgets/fieldDisplay.ts::formatFieldValue(champ, valeur,
+enregistrement)`) : la valeur d'un champ en texte, comme ses éditeurs la montrent — libellé d'une
+option, Oui / Non, nom d'une relation lu dans l'enregistrement (`relation_names`), nombre dans son unité,
+liste séparée par des virgules. Il sert au résumé d'un groupe replié de la fiche
+(`form/formLayout.ts::foldSummary`) et aux cellules de **`Many2ManyOrderedList.vue`**, qui garde sa
+table (c'est une liste en lecture, avec poignée et retrait : ni une fiche, ni une `GenericList`) mais
+ne met plus ses valeurs en texte à sa façon. Module sans composant : le widget, que le registre importe,
+l'importe sans cycle.
+
+**3. L'aide en Markdown réduit** (`utils/markdown.ts::renderMarkdown`, audit GEN-6 point 4) : une seule
+fonction pour la fiche et l'en-tête de liste (deux copies auparavant) — gras, italique, code, listes,
+retours à la ligne ; le HTML de la source est échappé avant toute transformation
+(`utils/markdown.test.ts`).
+
+Tests : `widgets/registry.test.ts` (type par défaut, variante de cellule, colonne sans type,
+interrupteur, libellé en haut), `widgets/fields/fieldWidgets.test.ts` (valeur remontée en fiche et en
+cellule, conversions, accessibilité, afficheur), `utils/markdown.test.ts`.
+
+### AX. Structure de la fiche générique (audit GEN-1, étape 4, 2026-12-30)
+
+`GenericForm.vue` (3 250 lignes, dont un `FormLayoutGrid` d'environ 650 lignes écrit en fonctions
+`h()` et une feuille de style sans portée) est découpé en un orchestrateur et des composants à style
+limité (`scoped`), sans changement de comportement :
+
+| Fichier | Rôle |
+|---|---|
+| `components/GenericForm.vue` (≈ 460 lignes hors style) | orchestrateur : props et évènements (inchangés), fenêtre ou panneau, bandeau de l'édition groupée, légende des champs requis, sommaire des rubriques (§ 28.I), pied de page de l'assistant, garde des modifications non enregistrées (§ 15.AI), Ctrl+S, enregistrement ; fournit le contexte de la fiche |
+| `form/FormHeader.vue` | en-tête (§ 15.AH) : titre, menu « Actions », Annuler, Enregistrer, barre compacte (§ 15.AG), Fermer d'une fenêtre sans actions |
+| `form/FormLayoutGrid.vue` | grille récursive : saut de ligne, séparateur, groupe titré ou repliable, panneau de module (§ 15.P), onglets |
+| `form/FormNotebook.vue` | barre d'onglets (motif WAI-ARIA) et page active, rendue par la grille (emplacement `page`) ; compteur des réglages actifs |
+| `form/FormFieldCells.vue` | un champ : cellule du libellé (aide, astérisque, badge « Modifié ») et widget du registre (§ 15.AW), contrat d'accessibilité (§ 31.B), erreur sous le champ, case en ligne (`labelInline`) |
+| `form/useFormState.ts` | état de saisie : brouillon, valeurs communes de l'édition groupée, défauts d'un nouvel enregistrement, état enregistré et saisie non enregistrée, `onchange`, champs binaires lus à part (§ 15.AR), validation des champs requis, contenu envoyé |
+| `form/useFormActions.ts` | actions du modèle, impression, duplication, suppression ; assistant ouvert ; ouverture d'office (`autoOpenActionId`) |
+| `form/formLayout.ts` | analyse de la mise en page (`buildLayoutTree`) et fonctions pures sur l'arbre (requis, réglages actifs, champs modifiés, résumé d'un pli) |
+| `form/formContext.ts` | contexte de la fiche (`FORM_CONTEXT`) : identifiants du DOM, erreurs, plis ouverts, onglet actif de chaque notebook, écriture d'un champ, enregistrement(s) affiché(s) |
+| `form/formTypes.ts` | `FormField`, `LayoutElement`, `FormConfig` (en attendant les types partagés de GEN-4) |
+
+- **Contexte plutôt que fermeture.** L'ancien `FormLayoutGrid` lisait l'état de la fiche par
+  fermeture (il était défini dans son `<script setup>`). Les composants de la grille le lisent
+  maintenant dans un contexte fourni (`provide(FORM_CONTEXT)`) : chaque fiche fournit le sien, une fiche
+  ouverte dans une autre (fenêtre d'une relation possédée) aussi. Un widget écrit par
+  `setFieldValue`, et non plus en modifiant la prop `localModel`.
+- **Styles.** Plus aucune règle sans portée : le voile de la fiche en fenêtre a sa classe propre
+  (`.generic-form-overlay`) — l'ancien `.modal-overlay` global de la fiche s'appliquait aussi au voile de
+  `BaseModal` (seule sa propre règle, plus précise, l'emportait). Les règles qui servaient ailleurs ont
+  rejoint leur propriétaire : état de lecture seule et d'édition groupée des champs, `.glass-morphism` →
+  `main.css` ; anneau de l'interrupteur en édition groupée → `BaseToggle.vue`. Les règles qui traversent
+  plusieurs composants (onglet occupé par un panneau de module : `.form-body:has(…)`) restent dans
+  `GenericForm.vue`, en style limité (le compilateur place l'attribut avant `:has()`).
+- **Deux règles mortes supprimées sans changer l'affichage** : `.form-body :deep(.duration-select …)`
+  et `.form-html-content :deep(p)` étaient écrites dans la feuille sans portée, où `:deep()` reste tel
+  quel et rend le sélecteur invalide — elles n'avaient jamais d'effet. Passées en style limité, elles en
+  auraient eu un (durée et créneau bordés dans la fiche, marges des paragraphes du HTML d'un assistant) :
+  c'est une décision d'apparence, laissée de côté.
+
+Tests : les onze fichiers `GenericForm.*.test.ts` existants, inchangés, plus `GenericForm.modal.test.ts`
+(voile propre de la fiche en fenêtre).
 
 ## 16. Architecture Multi-Base et Routage HTTP
 
@@ -11503,9 +11613,10 @@ mécanismes réutilisables ; tout nouveau composant s'y conforme.
 
 ### B. Contrat d'accessibilité des widgets de formulaire
 
-`FormLayoutGrid` (dans `GenericForm.vue`) donne à chaque champ un id unique
-(`<formId>-f-<clé>`), un `<label for>` relié et un id de libellé. Il transmet à tout widget, natif
-ou non, le même contrat :
+`form/FormFieldCells.vue` (fiche générique, § 15.AX) donne à chaque champ un id unique
+(`<formId>-f-<clé>`), un `<label for>` relié et un id de libellé. Il transmet à tout widget — les
+éditeurs des types simples compris (§ 15.AW), qui les posent sur leur contrôle natif — le même
+contrat :
 
 | Prop | Rôle |
 |---|---|
@@ -11570,14 +11681,15 @@ Mise en œuvre le 2026-12-23 des lots 5 et 7 de l'audit (§ 3.1 à 3.12, récapi
 
 **Choix du widget d'un champ relationnel** (depuis le 2026-12-28, comme Odoo ; démarche et
 maquettes : archive/proposition_widgets_relationnels.md). Une seule règle,
-`widgets/registry.ts::resolveWidget(nom, champ, contexte)`, appelée par `FormLayoutGrid` (fiche) et
-`GenericList` / `GenericListRow` (cellule) :
+`widgets/registry.ts::resolveWidget(nom, champ, contexte)`, appelée par `form/FormFieldCells.vue`
+(fiche) et `GenericList` / `GenericListRow` (cellule) :
 
 1. le widget déclaré — `widget` de la vue (`ui.json`), sinon celui du modèle (`info`) — s'il existe
    dans ce contexte (`contexts`) et accepte la nature du champ (`types`) ;
 2. sinon le **défaut de sa nature**, lue dans le schéma par `fieldKind` : many2one (`resource`),
    many2many (`resource`, type `multiselect`), one2many (`resource` + `parentField`) ;
-3. sinon aucun : le champ est rendu d'après son type (texte, nombre, liste de valeurs fixes…).
+3. sinon le **widget de son type** (texte, nombre, liste de valeurs fixes… — inscrits au registre
+   depuis l'audit GEN-3, § 15.AW).
 
 Un widget déclaré sur une nature qu'il n'accepte pas cède la place au défaut, avec un avertissement
 en console (une fois par champ). `widgetParams` ne porte que les options du widget choisi, jamais

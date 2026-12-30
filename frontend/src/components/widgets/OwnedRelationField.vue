@@ -95,7 +95,7 @@ import BaseIcon from '../BaseIcon.vue';
 // habillage visuel que SearchableMultiSelect, pour rester cohérent avec l'affichage des autres
 // champs multi-valeurs) + un bouton crayon ouvrant GenericListModal, déjà réutilisé tel quel.
 //
-// Partagé entre GenericList.vue (colonne d'une liste) et GenericForm.vue/FormLayoutGrid (champ
+// Partagé entre GenericList.vue (colonne d'une liste) et GenericForm.vue/form/FormFieldCells.vue (champ
 // d'un formulaire), par les widgets `one2many` et `one2many_tags` du registre
 // (widgets/registry.ts) : défaut de toute relation possédée (field.resource ET field.parentField).
 //
@@ -161,7 +161,7 @@ const props = withDefaults(defineProps<{
   // Le reste du fichier tolérait déjà modelValue=undefined en interne (Array.isArray(...) ? ... :
   // [] aux deux points d'usage, voir plus bas) — mais la prop elle-même restait typée Array sans
   // défaut runtime, d'où l'avertissement Vue "Expected Array, got Undefined" sur un enregistrement
-  // tout juste initialisé côté parent (avant que GenericForm.vue::initializeModel() n'ait fini de
+  // tout juste initialisé côté parent (avant que form/useFormState.ts::initializeModel() n'ait fini de
   // seeder ses propres défauts, ou pour tout futur appelant qui omettrait ce champ). Un vrai
   // défaut ici couvre le cas à la source, sans dépendre de la synchronisation exacte du parent.
   modelValue: () => [],

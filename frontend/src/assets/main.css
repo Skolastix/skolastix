@@ -641,6 +641,40 @@ table, .tabular-nums {
   outline-offset: 1px;
 }
 
+/* Champ en lecture seule (audit § 3.12) : lisible — texte secondaire sur fond atténué, sans
+   opacité réduite qui faisait tomber le contraste sous 4,5:1. Règle globale (anciennement dans
+   GenericForm.vue, sans portée) : elle vaut pour tout champ .form-input / .form-select / .select-custom
+   (listes de choix avec recherche, panneaux de module). */
+.form-input:disabled, .form-select:disabled, .select-custom:disabled {
+  background-color: var(--color-bg-muted) !important;
+  border-color: var(--color-border) !important;
+  color: var(--color-text-secondary) !important;
+  -webkit-text-fill-color: var(--color-text-secondary);
+  cursor: not-allowed;
+  pointer-events: none;
+  opacity: 1;
+  box-shadow: none !important;
+}
+
+/* Édition groupée (widgets/fields/fieldWidget.ts::multiEditClasses) : valeurs différentes selon les
+   enregistrements, ou valeur changée par l'utilisateur. */
+.form-input-divergent, .form-select-divergent {
+  background-color: var(--color-bg-muted) !important;
+  border-style: dashed !important;
+  border-color: var(--color-border) !important;
+  color: var(--color-text-muted) !important;
+}
+.form-input-modified, .form-select-modified {
+  border-color: var(--color-warning) !important;
+  box-shadow: 0 0 0 3px var(--color-warning-border) !important;
+}
+
+/* Fond des fenêtres et listes déroulantes (classe utilitaire, anciennement déclarée sans portée dans
+   GenericForm.vue). */
+.glass-morphism {
+  background: var(--color-surface);
+}
+
 /* ColorSwatchPicker — positionnement géré nativement par Teleport + getBoundingClientRect */
 
 html.demo-instance {

@@ -91,7 +91,7 @@ class TestRealUiJson:
 
     def test_every_form_field_exists_in_its_resource(self):
         # Un champ de formulaire dont la clé n'existe pas dans le schéma de sa ressource est ignoré
-        # SANS AUCUN message par la fiche (GenericForm.vue::parseLayoutElement) : constaté sur
+        # SANS AUCUN message par la fiche (frontend form/formLayout.ts::buildLayoutTree) : constaté sur
         # « Classes concernées » des contraintes 2 à 2, déclaré `divisions` au lieu de
         # `division_ids` et donc absent de l'écran — impossible de limiter une contrainte à
         # certaines classes depuis l'interface.

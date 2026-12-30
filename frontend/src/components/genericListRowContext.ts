@@ -1,5 +1,6 @@
 import type { InjectionKey } from 'vue';
 import type { DomainNode } from '../utils/domain';
+import type { ResolvedWidget } from './widgets/registry';
 
 // Bouton d'action sur chaque ligne d'une liste (listConfig.rowActions, architecture.md « Actions
 // par ligne des listes ») : appelle la méthode `method` du modèle par l'appel générique de méthode
@@ -36,9 +37,8 @@ export interface GenericListRowContext {
   onRowAction: (action: RowAction, item: any) => void;
   isRowActionPending: (action: RowAction, item: any) => boolean;
   getFieldDef: (key: string) => any;
-  getWidgetComponent: (key: string) => any;
-  // Nom du widget résolu d'une colonne (registry.ts::resolveWidget), pour ses réglages de cellule.
-  getWidgetName: (key: string) => string | undefined;
+  // Widget d'une cellule (registry.ts::resolveWidget, types simples compris) : jamais nul en liste.
+  cellWidget: (key: string, item: any) => ResolvedWidget;
   isColumnReadOnly: (key: string, item?: any) => boolean;
   isColumnRequired: (key: string) => boolean;
   columnListConfig: (key: string) => any;
