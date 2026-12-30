@@ -1413,7 +1413,7 @@ propre enveloppe**, dans **son propre module**.
    | Ajout | Composant | Sans lui (les sept usages actuels) |
    |---|---|---|
    | `timeMode: 'annual' \| 'dated'` | `TimetableGrid`, `GridFilterBar`, `GridSettingsPanel` | `'annual'` : semaine A/B et périodes, comme aujourd'hui ; `'dated'` affiche à la place le navigateur de semaine, et dans les réglages les jours relatifs (aujourd'hui, demain…) |
-| `visibleDays` (jours de la semaine affichés) | `GridContainer`, `BaseGrid` | Tous les jours ouverts, comme aujourd'hui. Le visualiseur de l'annuel le tire de ses nouvelles cases à cocher, celui du quotidien de son choix relatif |
+| `hiddenDays` (jours masqués), **fait le 30 décembre 2026** | `TimetableGrid`, `GridContainer` | Aucun jour masqué, comme avant. Le visualiseur de l'annuel le tire de ses cases à cocher ; celui du quotidien passera les jours hors de son choix relatif |
    | `dayHeaders` (libellé daté, aujourd'hui, fermé et motif) | `BaseGrid` | En-têtes actuels (« Lundi ») |
    | `nowMinutes` (ligne de l'heure) | `BaseGrid` | Pas de ligne |
    | `lesson_view` sur une carte | `CourseCard` | Carte actuelle |
@@ -1483,5 +1483,6 @@ de sorties (§10.8).
    traitement des absences, conflits avec le modèle.
 4. Le journal des changements.
 
-Le **choix des jours affichés** sur le visualiseur de l'annuel (cases par jour, `visibleDays`) ne
-dépend pas du quotidien : il peut être fait avant, et sert ensuite tel quel au quotidien.
+Le **choix des jours affichés** sur le visualiseur de l'annuel ne dépend pas du quotidien : il est
+**fait depuis le 30 décembre 2026** (jours masqués `hiddenDays`, `spec.md` « Filtres Cumulatifs »
+§ 5, `architecture.md` § 15.AL) et servira tel quel au quotidien, avec ses valeurs relatives.

@@ -1229,9 +1229,14 @@ bas du panneau, remet tout à zéro.
   éteinte apparaît grisée et barrée. Les cours hebdomadaires restent toujours affichés, et une
   semaine au moins reste allumée.
 - **Période** : choisissez un découpage (trimestres, semestres…), puis cochez les périodes voulues.
+- **Jours** : une case par jour où l'établissement a des créneaux, toutes cochées au départ.
+  Décochez un jour pour retirer sa colonne de la grille (le mercredi après-midi vide, le samedi…) :
+  ses cours ne s'affichent plus mais restent placés. Un jour au moins reste coché. Les onglets
+  « Emploi du temps » des fiches montrent toujours tous les jours.
 
-Quand la semaine ou la période ne sont plus à leur valeur par défaut, une **puce** le rappelle dans
-la barre de filtres (« Semaine B seule × », « T1, T2 × ») : sa croix rétablit l'affichage complet.
+Quand la semaine, la période ou les jours ne sont plus à leur valeur par défaut, une **puce** le
+rappelle dans la barre de filtres (« Semaine B seule × », « T1, T2 × », « Lun., mar., jeu., ven. × ») :
+sa croix rétablit l'affichage complet.
 
 *Présentation*
 - **Mise en page**, en trois vignettes (le survol en donne l'explication) : *Assemblé sur la

@@ -44,6 +44,8 @@
       :hideResourceSelectors="false"
       :hideSchoolSelector="false"
       :hideFilterBar="hideFilterBar"
+      :hiddenDays="hiddenDays"
+      :days="gridDays"
       :activeResources="activeResources"
       :resourceOptions="resourceOptions"
       :resourceNeighbors="resourceNeighbors"
@@ -232,6 +234,9 @@ const props = defineProps<{
   selectedGroupIds?: number[];
   hideFilterBar?: boolean;
   limitPanelToSelection?: boolean;
+  // Jours masqués (réglage du visualiseur, spec.md « Filtres Cumulatifs » § 5) ; une fiche n'en
+  // passe pas et montre tous les jours.
+  hiddenDays?: number[];
 }>();
 
 // Cours composés compact/détaillé et volet des cours à placer : réglages mémorisés du store (le
@@ -268,7 +273,8 @@ const emit = defineEmits<{
   (e: 'update:placementAssistantActive', value: boolean): void;
 }>();
 
-const { currentStandardDuration, getCellKey } = useTimeslotGrid();
+// `days` : tous les jours de la grille, pour le réglage « Jours » du visualiseur (GridContainer).
+const { currentStandardDuration, getCellKey, days: gridDays } = useTimeslotGrid(computed(() => props.timeslots));
 
 const activeResources = computed(() => {
   if (props.layoutMode !== 'resource_columns' && props.layoutMode !== 'resource_grids') return [];

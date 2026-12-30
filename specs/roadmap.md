@@ -17,7 +17,9 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
       dans les réglages de la grille (toutes cochées par défaut, mémorisées par base). Repris tel
       quel par le visualiseur de la gestion quotidienne (lot 4), avec des valeurs relatives
       (aujourd'hui, demain, jusqu'à la fin de la semaine) — voir
-      [reflexion_annees_versions_edt_quotidien.md](reflexion_annees_versions_edt_quotidien.md) §11.2
+      [reflexion_annees_versions_edt_quotidien.md](reflexion_annees_versions_edt_quotidien.md) §11.2.
+      *Fait le 2026-12-30 pour l'annuel* (`spec.md`, « Filtres Cumulatifs » § 5 ;
+      `architecture.md` § 15.AL)
 
 - Modélisation des ressources de l'emploi du temps:
     - Classes / parties de classe / groupes d'élèves

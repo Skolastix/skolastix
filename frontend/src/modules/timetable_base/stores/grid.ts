@@ -28,6 +28,9 @@ export const GRID_PREFERENCE_DEFAULTS = {
   // en dessinant une plage, changer la durée d'un cours en tirant son bord haut ou bas.
   drawToCreate: true,
   resizeGestures: true,
+  // Jours masqués du visualiseur (spec.md, « Filtres Cumulatifs » § 5) : on garde ceux qu'on cache,
+  // pas ceux qu'on montre, pour qu'un jour ajouté à la grille horaire apparaisse d'office.
+  hiddenDays: [] as number[],
 };
 
 /** Clé de mémorisation des réglages de la grille : une par base (une période n'a de sens que dans
@@ -72,8 +75,9 @@ export const useGridStore = defineStore('grid', () => {
   const showSiteOnCards = ref<boolean>(typeof saved.showSiteOnCards === 'boolean' ? saved.showSiteOnCards : GRID_PREFERENCE_DEFAULTS.showSiteOnCards);
   const drawToCreate = ref<boolean>(typeof saved.drawToCreate === 'boolean' ? saved.drawToCreate : GRID_PREFERENCE_DEFAULTS.drawToCreate);
   const resizeGestures = ref<boolean>(typeof saved.resizeGestures === 'boolean' ? saved.resizeGestures : GRID_PREFERENCE_DEFAULTS.resizeGestures);
+  const hiddenDays = ref<number[]>(Array.isArray(saved.hiddenDays) ? saved.hiddenDays.filter((d: unknown) => Number.isInteger(d)) : [...GRID_PREFERENCE_DEFAULTS.hiddenDays]);
 
-  watch([autoTarget, layoutMode, placementAssistantActive, isDetailedView, unplacedPanel, courseColorMode, showSiteOnCards, drawToCreate, resizeGestures], () => {
+  watch([autoTarget, layoutMode, placementAssistantActive, isDetailedView, unplacedPanel, courseColorMode, showSiteOnCards, drawToCreate, resizeGestures, hiddenDays], () => {
     writeGridPreferences({
       autoTarget: autoTarget.value,
       layoutMode: layoutMode.value,
@@ -84,6 +88,7 @@ export const useGridStore = defineStore('grid', () => {
       showSiteOnCards: showSiteOnCards.value,
       drawToCreate: drawToCreate.value,
       resizeGestures: resizeGestures.value,
+      hiddenDays: hiddenDays.value,
     });
   });
 
@@ -97,6 +102,7 @@ export const useGridStore = defineStore('grid', () => {
     showSiteOnCards.value = GRID_PREFERENCE_DEFAULTS.showSiteOnCards;
     drawToCreate.value = GRID_PREFERENCE_DEFAULTS.drawToCreate;
     resizeGestures.value = GRID_PREFERENCE_DEFAULTS.resizeGestures;
+    hiddenDays.value = [...GRID_PREFERENCE_DEFAULTS.hiddenDays];
   }
 
   function toggleCourseSelection(id: number, isMulti: boolean) {
@@ -133,6 +139,7 @@ export const useGridStore = defineStore('grid', () => {
     showSiteOnCards,
     drawToCreate,
     resizeGestures,
+    hiddenDays,
     resetDisplayPreferences,
     toggleCourseSelection,
     clearCourseSelection

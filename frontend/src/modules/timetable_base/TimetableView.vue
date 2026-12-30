@@ -75,7 +75,7 @@ const TimetableGrid = defineAsyncComponent(() => import('./components/TimetableG
 const QuickCourseDialog = defineAsyncComponent(() => import('./components/QuickCourseDialog.vue'));
 
 const host = getAppHost();
-const { autoTarget, layoutMode, placementAssistantActive, selectedCourseIds } = storeToRefs(useGridStore());
+const { autoTarget, layoutMode, placementAssistantActive, selectedCourseIds, hiddenDays } = storeToRefs(useGridStore());
 const showScore = computed(() => scoreAvailable());
 const fetchHeatmap = computed(() => heatmapProvider());
 
@@ -115,6 +115,7 @@ function sharedBindings() {
     'onUpdate:autoTarget': (value: boolean) => { autoTarget.value = value; },
     layoutMode: layoutMode.value,
     'onUpdate:layoutMode': (value: string) => { layoutMode.value = value as GridLayoutMode; },
+    hiddenDays: hiddenDays.value,
   };
 }
 
@@ -145,6 +146,7 @@ function formBindings() {
     periodIds: [],
     autoTarget: false,
     layoutMode: 'merged' as const,
+    hiddenDays: [],
     hideFilterBar: true,
     limitPanelToSelection: true,
   };

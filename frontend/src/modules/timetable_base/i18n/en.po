@@ -1425,3 +1425,11 @@ msgstr "Please generate the time slot grid first (Settings > Periods)"
 
 #~ msgid "Aucune contrainte déclenchée."
 #~ msgstr "No constraint triggered."
+
+#: src/modules/timetable_base/components/GridFilterBar.vue
+msgid "Afficher tous les jours"
+msgstr "Show all days"
+
+#: src/modules/timetable_base/components/GridSettingsPanel.vue
+msgid "Jours"
+msgstr "Days"

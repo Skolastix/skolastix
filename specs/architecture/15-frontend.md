@@ -1985,8 +1985,8 @@ Revue d'ergonomie du 2026-12-23, maquettes dans [`archive/visualiseur_ergonomie/
   visualiseur (`timetable_base.main_grid`) l'utilise : c'est un poste de travail, chaque pixel de
   grille compte. Un autre écran de grille peut l'adopter en une ligne, sans toucher au CSS.
 - **Réglages de la grille mémorisés** (`modules/timetable_base/stores/grid.ts`) : mise en page, cours composés
-  (compact/détaillé), ciblage auto, placement assisté, volet des cours à placer, semaines affichées
-  et période sont lus au démarrage et réécrits à chaque changement dans `localStorage`, sous une
+  (compact/détaillé), ciblage auto, placement assisté, volet des cours à placer, semaines affichées,
+  période et jours masqués (`hiddenDays`) sont lus au démarrage et réécrits à chaque changement dans `localStorage`, sous une
   clé par base (`skolastix.timetableGrid.<base>`) : une période n'a de sens que dans sa base. Une
   valeur illisible ou inconnue retombe sur le défaut ; une période qui n'existe plus dans la base
   est oubliée dès que la liste des périodes est chargée (`timetable.ts`). Les filtres de
@@ -2000,6 +2000,16 @@ Revue d'ergonomie du 2026-12-23, maquettes dans [`archive/visualiseur_ergonomie/
   explication en infobulle. Score et « Réinitialiser » y passent, dans une rubrique « Provisoire »,
   par le créneau `settings-extra` de la barre. En mode vœux (`PreferenceGrid`), la barre garde ses
   sélecteurs de semaine et de période en ligne : ils servent à la saisie.
+- **Jours affichés** (2026-12-30) : le store garde les jours **masqués** (`hiddenDays`), pas les
+  jours montrés, pour qu'un jour ajouté à la grille horaire apparaisse d'office. `TimetableGrid`
+  reçoit `hiddenDays` de son enveloppe (`TimetableView.vue` : le store dans le visualiseur, une
+  liste vide dans un onglet de fiche) et le passe à `GridContainer`, qui retire des créneaux
+  donnés à `BaseGrid` ceux des jours masqués : les jours d'une grille viennent de ses créneaux
+  (`useTimeslotGrid`), donc la colonne et ses cartes disparaissent sans autre changement. Les
+  calculs (heatmap, conflits, volet, score) gardent tous les créneaux. Si tous les jours d'une
+  grille sont masqués, elle les montre tous. `TimetableGrid` calcule la liste complète des jours
+  (`useTimeslotGrid`, qui a besoin du cache des réglages système) et la passe, par
+  `GridContainer`, à la barre et au panneau (case par jour, puce « Lun., mar. × »).
 - **Sélecteur de ressources** (`ResourceFilterPicker.vue`) : bouton qui résume la sélection, popover
   avec recherche au fil de la saisie (casse et accents ignorés, `utils/searchText.ts`), sélection
   épinglée en tête, « Seulement » pour isoler une ressource, compteur de cours à placer par

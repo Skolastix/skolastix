@@ -98,6 +98,10 @@
         {{ $gettext('Ciblage auto') }}
         <button type="button" class="filter-chip-x" :aria-label="$gettext('Désactiver le ciblage auto')" @click="gridStore.autoTarget = false"><BaseIcon name="x" /></button>
       </span>
+      <span v-if="shownDaysLabel" class="filter-chip">
+        {{ shownDaysLabel }}
+        <button type="button" class="filter-chip-x" :aria-label="$gettext('Afficher tous les jours')" @click="gridStore.hiddenDays = []"><BaseIcon name="x" /></button>
+      </span>
       <span v-if="periodTypeId !== null && selectedPeriodNames" class="filter-chip">
         {{ selectedPeriodNames }}
         <button type="button" class="filter-chip-x" :aria-label="$gettext('Afficher toute l\'année')" @click="resetPeriod"><BaseIcon name="x" /></button>
@@ -115,6 +119,7 @@
       :periods="schoolPeriods"
       :showAutoTargetToggle="showAutoTargetToggle"
       :showPlacementAssistantToggle="showPlacementAssistantToggle"
+      :days="days"
       @update:weekType="$emit('update:weekType', $event)"
       @update:periodTypeId="$emit('update:periodTypeId', $event)"
       @update:periodIds="$emit('update:periodIds', $event)"
@@ -167,6 +172,8 @@ const props = withDefaults(defineProps<{
   showPlacementAssistantToggle?: boolean;
   // Cours à placer par ressource, par type (teacher, non_teaching_staff, division, classroom).
   pendingCounts?: Record<string, Record<number, number>>;
+  // Jours de la grille (tous), pour le réglage « Jours » et sa puce.
+  days?: { value: number; label: string }[];
 }>(), {
   mode: 'timetable',
   schools: () => [],
@@ -193,6 +200,7 @@ const props = withDefaults(defineProps<{
   showAutoTargetToggle: true,
   showPlacementAssistantToggle: true,
   pendingCounts: () => ({}),
+  days: () => [],
 });
 
 const emit = defineEmits<{
@@ -276,6 +284,19 @@ const selectedPeriodNames = computed(() => schoolPeriods.value
   .filter(p => p.period_type_id === props.periodTypeId && props.periodIds.includes(p.id))
   .map(p => p.name)
   .join(', '));
+
+// Puce des jours masqués : les jours encore affichés, abrégés (« Lun., mar., jeu., ven. »).
+const shownDaysLabel = computed(() => {
+  if (!props.days.some(d => gridStore.hiddenDays.includes(d.value))) return '';
+  const shown = props.days.filter(d => !gridStore.hiddenDays.includes(d.value));
+  if (!shown.length) return '';
+  return shown
+    .map((d, index) => {
+      const short = `${d.label.slice(0, 3)}.`;
+      return index === 0 ? short : short.toLocaleLowerCase();
+    })
+    .join(', ');
+});
 
 function resetPeriod() {
   emit('update:periodTypeId', null);

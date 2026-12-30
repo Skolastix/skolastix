@@ -88,7 +88,15 @@ describe('TimetableView — onglet « Emploi du temps » d\'une fiche', () => {
     expect(selectedDivisionIds.value).toEqual([1]);
   });
 
-  it('visualiseur (sans contexte) : les filtres partagés, et la barre', async () => {
+  it('jours masqués : le visualiseur les applique, une fiche montre toujours tous les jours', async () => {
+    useGridStore().hiddenDays = [3];
+    const page = await monter();
+    expect((page.grid().vm.$attrs as any).hiddenDays).toEqual([3]);
+    const fiche = await monter({ resourceKey: 'teachers', recordIds: [5] });
+    expect((fiche.grid().vm.$attrs as any).hiddenDays).toEqual([]);
+  });
+
+    it('visualiseur (sans contexte) : les filtres partagés, et la barre', async () => {
     const { grid } = await monter();
     const props = grid().vm.$attrs as any;
     expect(props.selectedDivisionIds).toEqual([1]);

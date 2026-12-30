@@ -51,8 +51,24 @@ describe('réglages mémorisés de la grille', () => {
     const store = useGridStore();
     store.layoutMode = 'resource_grids';
     store.autoTarget = true;
+    store.hiddenDays = [3, 6];
     store.resetDisplayPreferences();
     expect(store.layoutMode).toBe(GRID_PREFERENCE_DEFAULTS.layoutMode);
     expect(store.autoTarget).toBe(GRID_PREFERENCE_DEFAULTS.autoTarget);
+    expect(store.hiddenDays).toEqual([]);
+  });
+
+  it('jours masqués : relus (entiers seulement), réécrits à chaque changement', async () => {
+    localStorage.setItem(gridPreferencesKey(), JSON.stringify({ hiddenDays: [3, 'samedi', 6.5, 6] }));
+    const store = useGridStore();
+    expect(store.hiddenDays).toEqual([3, 6]);
+    store.hiddenDays = [3];
+    await nextTick();
+    expect(readGridPreferences().hiddenDays).toEqual([3]);
+  });
+
+  it('jours masqués : aucun par défaut, une valeur illisible retombe sur le défaut', () => {
+    localStorage.setItem(gridPreferencesKey(), JSON.stringify({ hiddenDays: 'mercredi' }));
+    expect(useGridStore().hiddenDays).toEqual([]);
   });
 });

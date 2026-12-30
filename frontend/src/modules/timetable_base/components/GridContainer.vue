@@ -36,6 +36,7 @@
       :showAutoTargetToggle="showAutoTargetToggle"
       :showPlacementAssistantToggle="showPlacementAssistantToggle"
       :pendingCounts="pendingCounts"
+      :days="days"
     >
       <template v-if="$slots['settings-extra']" #settings-extra><slot name="settings-extra"></slot></template>
       <template #actions>
@@ -110,7 +111,7 @@
               <h3 v-else class="resource-grid-title">{{ res.display_name }}</h3>
               <div v-if="dropKey === keyOf(res)" class="resource-drop-overlay"><span>{{ $gettext('Déposer : afficher cette ressource dans cette grille') }}</span></div>
               <BaseGrid
-                :timeslots="timeslots"
+                :timeslots="displayedTimeslots"
                 :dragOverCells="dragOverCells"
                 :weekType="weekType"
                 :draggedCourseWeekType="draggedCourseWeekType"
@@ -162,7 +163,7 @@
 
           <!-- Mode: Défaut ou Une colonne par ressource -->
           <BaseGrid v-else
-            :timeslots="timeslots"
+            :timeslots="displayedTimeslots"
             :dragOverCells="dragOverCells"
             :weekType="weekType"
             :draggedCourseWeekType="draggedCourseWeekType"
@@ -277,6 +278,11 @@ const props = withDefaults(defineProps<{
   // d'en-tête (« type:id »), et la précédente / suivante du même type. Absent : simple titre.
   resourceOptions?: { value: string; label: string }[];
   resourceNeighbors?: Record<string, { prev?: string; next?: string }>;
+  // Jours masqués (visualiseur, spec.md « Filtres Cumulatifs » § 5) : leurs créneaux ne sont pas
+  // donnés à BaseGrid, dont les jours viennent des créneaux. `days` : tous les jours de la grille,
+  // pour le réglage « Jours » de la barre (calculés par TimetableGrid).
+  hiddenDays?: number[];
+  days?: { value: number; label: string }[];
 }>(), {
   preferenceMode: 'none',
   coursesMode: 'readonly',
@@ -291,6 +297,8 @@ const props = withDefaults(defineProps<{
   periodTypes: () => [],
   periods: () => [],
   timeslots: () => [],
+  hiddenDays: () => [],
+  days: () => [],
   activeResources: () => [],
   selectedTeacherIds: () => [],
   selectedNonTeachingStaffIds: () => [],
@@ -311,6 +319,14 @@ const props = withDefaults(defineProps<{
   showPlacementAssistantToggle: true,
   pendingCounts: () => ({}),
   sidebarTabLabel: null,
+});
+
+// Créneaux affichés : sans ceux des jours masqués, sauf s'ils l'étaient tous (la grille montre alors
+// tous les jours).
+const displayedTimeslots = computed(() => {
+  if (!props.hiddenDays.length) return props.timeslots;
+  const kept = props.timeslots.filter((t: any) => !props.hiddenDays.includes(t.day_of_week));
+  return kept.length ? kept : props.timeslots;
 });
 
 const emit = defineEmits<{
