@@ -1,8 +1,8 @@
 // Appels d'API propres au module timetable_base (audit d'architecture MOD-2) : les gestes de la
-// grille, méthodes de `Course` appelées par le mécanisme générique, et l'emploi du temps effectif d'un
-// élève (`/api/timetable/students/{id}/timetable`, seule route propre au module). Le socle
-// (services/api.ts) ne garde que l'API générique.
-import { apiFetch, callClassMethod, callInstanceMethod } from '../../services/api';
+// grille, méthodes de `Course`, et l'emploi du temps effectif d'un élève, méthode de lecture de
+// `Student` — toutes appelées par le mécanisme générique (`/call/<méthode>`) : le module n'a plus de
+// route propre. Le socle (services/api.ts) ne garde que l'API générique.
+import { callClassMethod, callInstanceMethod } from '../../services/api';
 import type { Course } from './types';
 
 // ==========================================
@@ -84,10 +84,11 @@ export interface StudentTimetable {
   fragments: { course_id: number; timeslot_id: number; duration_minutes: number; week_type: 'W' | 'A' | 'B'; kind: string; partial: boolean }[];
 }
 
-/** Emploi du temps effectif d'un élève (filtre « Élèves » du visualiseur), règles de l'impression. */
+/** Emploi du temps effectif d'un élève (filtre « Élèves » du visualiseur, onglet « Emploi du temps »
+ *  de sa fiche), règles de l'impression : méthode de lecture `timetable` de l'élève
+ *  (backend/app/modules/timetable_base/models/student.py), droits de lecture des élèves et des cours. */
 export async function fetchStudentTimetable(studentId: number): Promise<StudentTimetable> {
-  const response = await apiFetch(`/api/timetable/students/${studentId}/timetable`);
-  return response.json();
+  return callInstanceMethod('students', studentId, 'timetable');
 }
 
 export interface CoursePlace {

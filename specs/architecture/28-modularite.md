@@ -687,7 +687,7 @@ ses dépendances.
 | Module | Contenu | Dépend de |
 |---|---|---|
 | `base_school` (« Établissement ») | Établissements, disciplines, matières et familles, enseignants, personnels, élèves et responsables, classes, partitions, parties de classe (et leurs liens) et groupes, MEF, services, périodes, vacances, nomenclatures générales ; personnes rattachées aux comptes (`user_accounts.py`) ; année scolaire et nommage des parties de classe et des groupes (`settings.py`) | — |
-| `timetable_base` (« Emploi du temps ») | Cours, créneaux et grille horaire (et son assistant, `wizards/grid_settings.py`), salles et sites, matériels, alternances, calendrier des semaines, modalités, vœux, contraintes, composition des cours, placement à la main (`timetable_routes.py`, routes `/api/timetable/*`), rapports « emploi du temps » et « liste des cours » (`reports/`, gabarits compris) | `base_school` |
+| `timetable_base` (« Emploi du temps ») | Cours, créneaux et grille horaire (et son assistant, `wizards/grid_settings.py`), salles et sites, matériels, alternances, calendrier des semaines, modalités, vœux, contraintes, composition des cours, placement à la main (méthodes de `Course`, `models/course_placement_actions.py`, et emploi du temps effectif d'un élève, `Student.timetable` — appelées par `/call/`, le module n'a plus de route propre depuis le 2026-12-30), rapports « emploi du temps » et « liste des cours » (`reports/`, gabarits compris) | `base_school` |
 
 `backend/app/core/models/` ne garde que le socle (`base.py`, comptes, droits, filtres, paramètres système) ;
 `backend/app/core/reports/` ne garde que le moteur et la mise en page commune (`layout.html`, `base.css`).
@@ -1690,14 +1690,16 @@ proposait un préfixe tiré du nom du module (`/api/timetable_solver/…`) ; il 
 quatre routes de `timetable_solver` qui partageaient `/api/timetable` avec `timetable_base` sont
 passées sous `/api/solver`, où vivaient déjà ses routes du calcul dans le navigateur :
 `GET /api/solver/status`, `GET /api/solver/score`, `GET /api/solver/courses/{course_id}/heatmap`,
-`POST /api/solver/stop`. `/api/timetable` reste au seul `timetable_base`. Pas d'alias des anciennes
+`POST /api/solver/stop`. `/api/timetable` est resté au seul `timetable_base`, puis s'est vidé : sa
+dernière route, l'emploi du temps d'un élève, est devenue une méthode de lecture de l'élève appelée
+par `/call/` (décision n° 13, même jour, § 18.F), et `timetable_base` n'a plus de `routes.py`. Pas d'alias des anciennes
 adresses : un onglet resté sur l'ancienne interface reçoit un 404 jusqu'à son rechargement, que le
 bandeau de nouvelle version propose (§ 15). Aucune ne recouvre une route à paramètre du même
 préfixe : celles de `solver_routes.py` ont deux segments (`/{kind}/problem`, `/{kind}/claim`,
 `/{kind}/result`, `/lease/…`) ou un nom fixe (`/mode`), et `{kind}` ne capte donc jamais `status`,
 `score` ni `stop`. `assert_unique_routes` ne voit que les doublons exacts : `test_route_guard.py`
 vérifie, pour ces adresses, la fonction qui les sert vraiment (première route reconnue en entier,
-comme Starlette), et qu'aucune route d'un autre module ne reste sous `/api/timetable`.
+comme Starlette), et qu'aucune route ne reste sous `/api/timetable`.
 
 **3. Ce qui est français et pourtant « socle scolaire ».** Plusieurs notions viennent de
 l'Éducation nationale mais vivent hors des modules `*_french`, par choix

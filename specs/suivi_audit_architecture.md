@@ -2832,7 +2832,7 @@ Rien n'a changé à l'écran. La question, pour chacun : faut-il l'activer ?
 | N° | Sujet | Pourquoi ce n'est pas fait | Entrée |
 |---|---|---|---|
 | 12 | Préfixe des routes par module (`/api/timetable_solver/…`) | Les onglets restés sur l'ancienne version recevraient des 404 ; le risque de collision est déjà couvert par un contrôle au démarrage — **à faire (décidé le 2026-12-30), sous une forme plus simple que l'audit** : pas de préfixe par module. Les 4 routes de `timetable_solver` encore sous `/api/timetable/` (`GET …/courses/{course_id}/heatmap`, `GET …/score`, `GET …/status`, `POST …/stop`) passent sous `/api/solver/`, son espace de noms ; `/api/timetable/` reste au seul `timetable_base`. Adapter les appels du front, le client du calcul, les tests et le contrat typé ; le bandeau de nouvelle version couvre les onglets restés ouverts. Les routes génériques (`/api/generic/{ressource}`) ne sont pas concernées — **fait le 2026-12-30** (entrée 32) : `GET /api/solver/status`, `GET /api/solver/score`, `GET /api/solver/courses/{course_id}/heatmap`, `POST /api/solver/stop` ; aucun recouvrement avec `/{kind}/…` (vérifié par un test de la route qui sert chaque adresse) ; pas d'alias, l'ancienne adresse répond 404 avec l'identifiant de compilation (bandeau) ; seul appelant hors de l'interface : le script de la vidéo de démonstration (`user_doc/demo_video/`) | 25, 32 |
-| 13 | Route de l'emploi du temps d'un élève | C'est une lecture, hors du périmètre de GEN-5 — **à faire (décidé le 2026-12-30)** : `GET /api/timetable/students/{student_id}/timetable` devient une méthode de **lecture** de l'élève, appelée par le mécanisme générique (`/api/generic/students/{id}/call/timetable`, droit de lecture de `students`). Plus aucune route propre à `timetable_base` ; adapter `modules/timetable_base/api.ts` (`fetchStudentTimetable`), les tests et le contrat typé | 20 |
+| 13 | Route de l'emploi du temps d'un élève | C'est une lecture, hors du périmètre de GEN-5 — **à faire (décidé le 2026-12-30)** : `GET /api/timetable/students/{student_id}/timetable` devient une méthode de **lecture** de l'élève, appelée par le mécanisme générique (`/api/generic/students/{id}/call/timetable`, droit de lecture de `students`). Plus aucune route propre à `timetable_base` ; adapter `modules/timetable_base/api.ts` (`fetchStudentTimetable`), les tests et le contrat typé — **fait le 2026-12-30** (entrée 33) : méthode `Student.timetable` (`@requires_access("read")`, extension `StudentTimetable` de `timetable_base`), appelée par `POST /api/generic/students/{id}/call/timetable` ; contenu et droits inchangés (élève lu avec ses droits, 404 `NOT_FOUND` ; droit de lecture des cours) ; `routes.py` et `timetable_routes.py` de `timetable_base` supprimés, `/api/timetable` n'a plus aucune route (test) | 20, 33 |
 | 14 | Erreurs de validation champ par champ dans la fiche (`details.fields`) | Le serveur les envoie, la fiche ne les affiche pas encore — **à faire (décidé le 2026-12-30)** : la fiche lit `details.fields` d'une erreur `VALIDATION_ERROR` et, pour chaque champ, l'entoure de rouge avec son message en dessous ; elle ouvre l'onglet du premier champ en erreur et y place le curseur, comme pour les champs obligatoires qu'elle vérifie elle-même avant l'envoi. Les erreurs métier sans champ (chevauchement, doublon, `@constrains`) restent en notification | 20 |
 | 15 | Restauration d'une base PostgreSQL avec plusieurs processus | Il faut une vraie instance PostgreSQL pour la traiter — **laissé de côté le 2026-12-30**, noté « à tester » dans `roadmap.md` (§ 11) | 29 |
 | 16 | Groupes dépliés d'office | Une requête par groupe (≈ 30 sur Cours › Liste regroupée par matière) ; il faudrait faire évoluer `read_group` — **à faire (décidé le 2026-12-30)**, sur le modèle de `web_read_group(expand=…)` d'Odoo : (1) `listConfig.autoExpandLevel` reste l'option des `ui.json`, sans changement pour les écrans ; (2) `read_group` reçoit un paramètre `expand` et renvoie les groupes du premier niveau **avec leurs premières lignes, en une seule requête SQL** (fonction de fenêtre qui numérote les lignes de chaque groupe) ; le nombre de lignes par groupe est **la taille de page choisie dans la liste déroulante en bas de la liste** (et non une valeur fixe) ; « Voir plus » d'un groupe inchangé ; (3) garde-fou : au-delà d'un nombre de groupes (par exemple 50), pas de dépliage d'office ; plafond réglable dans le `listConfig` ; (4) sous-groupes et arbre : chargés au dépliage, comme aujourd'hui | 19 |
@@ -3152,4 +3152,81 @@ Rien n'a changé à l'écran. La question, pour chacun : faut-il l'activer ?
     rechargement ;
   - les documents d'archive et l'audit (`specs/archive/`, `audit_architecture.md`) gardent les
     anciennes adresses : ils racontent l'état d'alors ;
+  - suite complète du back non lancée (consigne).
+
+### 33. Décision n° 13 — l'emploi du temps d'un élève devient une méthode de lecture de `Student` ; plus aucune route sous `/api/timetable` — suites du bilan — fait
+
+- **Serveur.** `GET /api/timetable/students/{student_id}/timetable` devient la méthode
+  `timetable(self, db)` de l'élève, `@requires_access("read")`, ajoutée à `Student` (module
+  `base_school`) par l'extension `StudentTimetable` de `timetable_base` (`models/student.py`, à côté
+  de `rpc_assign_staff_to_course`). Appel : `POST /api/generic/students/{id}/call/timetable` (le
+  mécanisme générique des méthodes n'a que des `POST`, entrée 20). Contenu renvoyé inchangé (`date`,
+  `student` — id, nom, classe, groupes —, `fragments` de `student_timetable.fragment_rows`).
+- **Droits, identiques à l'ancienne route.** L'appel générique lit l'élève par `Student.read()` (filtre
+  de lecture du moteur de droits) : hors de portée **ou sans droit de lecture des élèves**, 404
+  `NOT_FOUND` (« Instance introuvable »), comme l'ancienne route (`Student.read` vide → 404) ; puis
+  `_check_rpc_access` exige le droit de lecture de `students` ; la méthode vérifie
+  `require_model_access(db, Course, "read")` (403 `ACCESS_DENIED` sans droit de lecture des cours ;
+  domaine de lecture des cours non appliqué, comme avant). La classe de l'élève est lue sous ses
+  propres droits (nom affiché), comme avant. Module `timetable_base` désactivé : la méthode est
+  refusée par `_check_rpc_access` (méthode apportée par un module inactif), là où la route l'était par
+  `module_guard`.
+- **Routeur retiré.** `timetable_base` n'a plus de `routes.py` ni de `timetable_routes.py` (un module
+  sans `routes.py` est simplement ignoré par `include_module_routes`, rien d'autre à changer :
+  manifeste, `assert_all_routes_scoped` et `assert_unique_routes` sont génériques). Entrée
+  `« Élève non trouvé »` retirée à la main du catalogue `timetable_base/i18n/en.po` (texte qui
+  n'existe plus). Docstring de `core/error_handlers.py::_resource_model_for_path` (exemple
+  `/api/solver/courses/<id>/…` au lieu de `/api/timetable/<ressource>/…`).
+- **Test de l'entrée 32 adapté (décision).** « Aucune route d'un autre module que `timetable_base`
+  sous `/api/timetable` » n'a plus d'objet : il devient `test_plus_aucune_route_sous_api_timetable`
+  (`test_route_guard.py`) — **aucune route** sous `/api/timetable` (ni le préfixe seul), quel que soit
+  le module, et sans `requires_modules`. Le préfixe n'appartient plus à personne : une route qui y
+  reviendrait doit être une décision, pas un oubli (et ne recevrait pas, sinon, les vieux onglets qui
+  appelleraient encore les anciennes adresses). `test_modules_activation.py::
+  test_schema_hides_routes_of_an_inactive_module` vérifiait qu'une route de `timetable_base` restait
+  dans le schéma filtré : il vérifie désormais `/api/generic/courses` (ressource de `timetable_base`,
+  actif).
+- **Front.** `fetchStudentTimetable` (`modules/timetable_base/api.ts`) appelle
+  `callInstanceMethod('students', id, 'timetable')` ; `apiFetch` n'y est plus importé ; filtre
+  « Élèves » du visualiseur et onglet « Emploi du temps » de la fiche Élève inchangés
+  (`studentTimetables.ts` n'a pas bougé). Nouveau `modules/timetable_base/api.test.ts`. **Contrat typé
+  régénéré** (`npm run api:types`) : seul le chemin `/api/timetable/students/{student_id}/timetable`
+  et son opération disparaissent (`api.contract.json`, `api.generated.ts`) ; `ui.schema.json`
+  réécrit à l'identique.
+- **Différence de comportement à connaître** : la lecture passe désormais par un `POST`, donc par les
+  garde-fous des écritures, comme toute méthode appelée à distance (`ensure_related_record`
+  aussi) : refusée en 409 `WRITE_TOKEN_STALE` si l'onglet envoie un jeton d'écriture périmé (calcul
+  terminé ailleurs ; l'interface recharge alors ses données, avec la notification « votre action n'a
+  pas été appliquée » propre à ce code), et refusée par `apiFetch` si la base a changé dans un autre
+  onglet. Documenté au § 18.F.
+- **Tests et résultats** : `test_access_control.py` — nouvelle classe `TestStudentTimetableMethod`
+  (+4 : droits de lecture des élèves et des cours suffisent ; sans droit sur les cours 403 ; sans
+  droit sur les élèves 404 ; élève hors du domaine de lecture 404) ; `test_api.py::
+  test_student_timetable_for_the_viewer` (appel de la méthode : clés et contenu de la réponse, date
+  de `timetable_date`, morceau attendu ; élève inconnu 404 `NOT_FOUND` ; ancienne adresse 404).
+  `test_access_control.py`, `test_route_guard.py`, `test_modules_activation.py` **109 réussis** ;
+  `test_api.py` **94 réussis** ; `test_route_guard.py`, `test_api_contract.py`,
+  `test_architecture_docs.py`, `test_modules_activation.py`, `test_i18n.py`, `test_error_codes.py`,
+  `test_spa_and_lazy_engines.py` **100 réussis** ; `test_access_control.py`, `test_query_budgets.py`,
+  `test_generic.py`, `test_student_course_adjustment.py`, `test_student_without_division.py`
+  **158 réussis** ; `test_delete_impact.py`, `test_reports_timetable.py` **62 réussis**. La route
+  n'était pas dans `test_query_budgets.py`. Suite complète non lancée (consigne). Front : **vitest
+  1 017 réussis (170 fichiers)**, typecheck sans erreur. Cliquet : mypy 203 (= référence), knip 0,
+  ESLint : aucune erreur dans les fichiers touchés ici (les nouvelles erreurs relevées,
+  `ListPreviewField.vue` et `ListPreviewField.crossRow.test.ts`, sont celles de l'autre session) ;
+  ruff 1 107 pour 1 106 : les deux `I001` de l'autre session déjà relevés (`course.py`,
+  `test_placement_class_parts.py`) et une erreur de moins ailleurs — référence **non** resserrée, pour
+  ne pas y figer les deux `I001` de l'autre session.
+- **Documentation** : architecture § 18.F (titre de la section, paragraphe « Emploi du temps effectif
+  d'un élève » qui remplace « Ce qui reste dans `timetable_routes.py` »), § 15 (« Filtre « Élèves » »,
+  tests ; ligne `timetable_base/api.ts` du tableau de MOD-2), § 28 (contenu de `timetable_base` dans
+  le tableau des modules ; « Un espace de noms par module… », § 28.S) ; `reference-genere.md`
+  régénéré ; ligne 13 du tableau des décisions. `spec.md` : rien à changer (il ne cite pas l'adresse).
+- **Écarts et restes** :
+  - **les deux suppressions de fichiers sont déjà dans un commit de l'autre session** : faites par
+    `git rm`, donc indexées, elles ont été emportées par le commit `216cd323` (« Proposition
+    pré-rentrée : plan détaillé du lot 4… »), passé pendant ce travail. Le reste (méthode, tests, front,
+    contrat, documentation) n'est pas commité : tant qu'il ne l'est pas, `HEAD` n'a plus la route et le
+    front l'appelle encore ;
+  - les documents d'archive et l'audit gardent l'ancienne adresse (état d'alors) ;
   - suite complète du back non lancée (consigne).

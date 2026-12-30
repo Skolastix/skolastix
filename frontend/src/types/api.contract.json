@@ -1294,31 +1294,6 @@
     }
    }
   },
-  "/api/timetable/students/{student_id}/timetable": {
-   "get": {
-    "operationId": "student_timetable_api_timetable_students__student_id__timetable_get",
-    "parameters": [
-     {
-      "name": "student_id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "integer"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "",
-      "content": {
-       "application/json": {
-        "schema": {}
-       }
-      }
-     }
-    }
-   }
-  },
   "/api/ui/menus": {
    "get": {
     "operationId": "get_menus_api_ui_menus_get",

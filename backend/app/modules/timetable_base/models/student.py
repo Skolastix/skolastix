@@ -82,6 +82,37 @@ class StudentTimetable(ModelExtension):
         assign_staff(db, course, int(row["staff_id"]))
         return {"status": "ok", "mutated": ["courses", "student_accompaniment_projects"]}
 
+    @requires_access("read")
+    def timetable(self, db: Session) -> dict:
+        """
+        Emploi du temps effectif de l'élève pour le filtre « Élèves » du visualiseur et l'onglet
+        « Emploi du temps » de sa fiche, avec les règles de l'emploi du temps imprimé (spec.md) :
+        morceaux réellement suivis, « partiel » pour un cours partiellement remplacé, cours non
+        suivis absents, à la date du jour (ou au premier jour de l'année scolaire).
+
+        Méthode de LECTURE appelée par le mécanisme générique
+        (`POST /api/generic/students/{id}/call/timetable`, décision n° 13 du suivi de l'audit
+        d'architecture) : l'appel générique lit l'élève avec le filtre de lecture du moteur de droits
+        (404 `NOT_FOUND` hors de portée) et exige le droit de lecture de `students` ; le droit de
+        lecture des cours est vérifié ici, comme le faisait l'ancienne route
+        `GET /api/timetable/students/{id}/timetable`.
+        """
+        from backend.app.core.access_control import require_model_access
+        from backend.app.modules.timetable_base.models.course import Course
+        from backend.app.modules.timetable_base.models.student_timetable import fragment_rows, timetable_date
+        require_model_access(db, Course, "read")
+        on_date = timetable_date(db)
+        return {
+            "date": on_date.isoformat(),
+            "student": {
+                "id": self.id,
+                "name": self.display_name,
+                "division": self.division.display_name if self.division else None,
+                "groups": sorted(cp.display_name for cp in self.class_parts),
+            },
+            "fragments": fragment_rows(db, self, on_date),
+        }
+
     # Emploi du temps EFFECTIF de l'élève, aménagements compris (reports/timetable.py).
     __actions__ = [
         {

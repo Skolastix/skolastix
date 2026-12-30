@@ -112,7 +112,7 @@ async def integrity_error_handler(request, exc: IntegrityError):
 
 
 def _resource_model_for_path(path: str):
-    """Modèle visé par une route (`/api/generic/<ressource>[/<id>]`, `/api/timetable/<ressource>/…`) :
+    """Modèle visé par une route (`/api/generic/<ressource>[/<id>]`, `/api/solver/courses/<id>/…`) :
     le premier segment du chemin qui est une ressource connue, sinon None."""
     from backend.app.core.api.generic import MODEL_MAP
     for segment in path.strip("/").split("/"):

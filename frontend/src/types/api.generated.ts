@@ -705,22 +705,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/timetable/students/{student_id}/timetable": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["student_timetable_api_timetable_students__student_id__timetable_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/ui/menus": {
         parameters: {
             query?: never;
@@ -2452,27 +2436,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SolverResultResponse"];
-                };
-            };
-        };
-    };
-    student_timetable_api_timetable_students__student_id__timetable_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                student_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
                 };
             };
         };

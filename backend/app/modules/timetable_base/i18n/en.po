@@ -2392,10 +2392,6 @@ msgstr "Timetable (student)"
 msgid "Emplois du temps des élèves"
 msgstr "Students' timetables"
 
-#: backend/app/modules/timetable_base/timetable_routes.py:40
-msgid "Élève non trouvé"
-msgstr "Student not found"
-
 #: backend/app/modules/timetable_base/ui.json:17
 msgid "Visualiseur"
 msgstr "Viewer"

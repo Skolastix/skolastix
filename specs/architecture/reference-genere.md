@@ -94,10 +94,6 @@ Ne pas modifier à la main : `backend/.venv/bin/python tools/docs/architecture_r
 - `GET /api/llm/skills/{name}`
 - `GET /api/llm/status`
 
-**timetable_base**
-
-- `GET /api/timetable/students/{student_id}/timetable`
-
 **timetable_solver**
 
 - `GET /api/solver/courses/{course_id}/heatmap`

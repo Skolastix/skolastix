@@ -656,8 +656,10 @@ def test_restore_places_refuses_a_conflict_and_keeps_everything(db_session: Sess
 
 
 def test_student_timetable_for_the_viewer(db_session: Session):
-    """Filtre « Élèves » du visualiseur : la route rend l'élève, la date retenue et les morceaux
-    de son emploi du temps effectif posés sur les créneaux ; élève inconnu : 404."""
+    """Filtre « Élèves » du visualiseur : la méthode de lecture `timetable` de l'élève, appelée par le
+    mécanisme générique (décision n° 13 du suivi de l'audit d'architecture), rend l'élève, la date
+    retenue et les morceaux de son emploi du temps effectif posés sur les créneaux ; élève inconnu :
+    404 `NOT_FOUND` ; l'ancienne route `GET /api/timetable/students/{id}/timetable` n'existe plus."""
     from backend.app.modules.base_school.models.student import Student
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -683,14 +685,21 @@ def test_student_timetable_for_the_viewer(db_session: Session):
         obj._via_crud_mixin_create = True
     db_session.add_all([course, student])
     db_session.commit()
-    response = client.get(f"/api/timetable/students/{student.id}/timetable")
+    response = client.post(f"/api/generic/students/{student.id}/call/timetable", json={})
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["student"]["division"] == d5c.display_name
+    from backend.app.modules.timetable_base.models.student_timetable import timetable_date
+    assert set(body) == {"date", "student", "fragments"}
+    assert body["date"] == timetable_date(db_session).isoformat()
+    assert body["student"] == {"id": student.id, "name": student.display_name, "division": d5c.display_name, "groups": []}
     assert [(f["course_id"], f["timeslot_id"], f["duration_minutes"], f["partial"]) for f in body["fragments"]] == [
         (course.id, ts.id, 60, False),
     ]
-    assert client.get("/api/timetable/students/999999/timetable").status_code == 404
+    assert set(body["fragments"][0]) == {"course_id", "timeslot_id", "day_of_week", "start", "duration_minutes", "week_type", "kind", "partial"}
+    missing = client.post("/api/generic/students/999999/call/timetable", json={})
+    assert missing.status_code == 404
+    assert missing.json()["code"] == "NOT_FOUND"
+    assert client.get(f"/api/timetable/students/{student.id}/timetable").status_code == 404
 
 
 def test_swap_weeks_exchanges_a_and_b_in_one_go(db_session: Session):

@@ -209,14 +209,16 @@ def test_routes_du_calcul_servies_par_la_bonne_fonction(method, path, endpoint):
     assert served.endpoint.__module__.startswith("backend.app.modules.timetable_solver.")
 
 
-@pytest.mark.requires_modules("timetable_solver")
-def test_api_timetable_reste_a_timetable_base():
-    """/api/timetable n'est plus partagé : aucune route d'un autre module que `timetable_base`."""
+def test_plus_aucune_route_sous_api_timetable():
+    """/api/timetable n'a plus de route : les quatre du calcul sont passées sous /api/solver
+    (décision n° 12 du suivi de l'audit), la dernière de `timetable_base`, l'emploi du temps d'un
+    élève, est devenue une méthode de lecture de l'élève appelée par le mécanisme générique
+    (`/api/generic/students/{id}/call/timetable`, décision n° 13). Le préfixe n'appartient plus à
+    aucun module : une route qui y reviendrait doit être une décision, pas un oubli."""
     from fastapi.routing import APIRoute
 
     from backend.app.main import app
 
-    foreign = [f"{sorted(route.methods)} {route.path} ({route.endpoint.__module__})" for route in app.routes
-               if isinstance(route, APIRoute) and route.path.startswith("/api/timetable/")
-               and not route.endpoint.__module__.startswith("backend.app.modules.timetable_base.")]
-    assert foreign == []
+    left = [f"{sorted(route.methods)} {route.path} ({route.endpoint.__module__})" for route in app.routes
+            if isinstance(route, APIRoute) and (route.path == "/api/timetable" or route.path.startswith("/api/timetable/"))]
+    assert left == []

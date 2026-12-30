@@ -179,7 +179,7 @@ class TestScreens:
     def test_schema_hides_routes_of_an_inactive_module(self):
         filtered = filter_openapi(app.openapi(), _closure("timetable_solver"))
         assert not any(path.startswith("/api/solver") for path in filtered["paths"])
-        assert any(path.startswith("/api/timetable") for path in filtered["paths"])  # routes de timetable_base
+        assert any(path.startswith("/api/generic/courses") for path in filtered["paths"])  # timetable_base, actif
 
     def test_setting_keys_of_an_inactive_module_are_not_published(self):
         filtered = filter_openapi(app.openapi(), _closure("base_school_french"))

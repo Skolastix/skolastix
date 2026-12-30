@@ -291,6 +291,62 @@ class TestTimetableEndpointsGuard:
         assert reset(db=db_session) == {"status": "success"}
 
 
+class TestStudentTimetableMethod:
+    """
+    Emploi du temps effectif d'un élève (filtre « Élèves » du visualiseur) : méthode de LECTURE
+    `Student.timetable`, appelée par le mécanisme générique (`/api/generic/students/{id}/call/
+    timetable`, décision n° 13 du suivi de l'audit d'architecture). Mêmes droits que l'ancienne route
+    `GET /api/timetable/students/{id}/timetable` : l'élève lu avec le filtre de lecture (404 hors de
+    portée), droit de lecture de `students`, droit de lecture de `courses`.
+    """
+    def _user(self, db, rights: dict):
+        user = User.create(db, {"first_name": "A", "last_name": "A", "email": None})
+        group = ResGroup.create(db, {"name": "Lecture emploi du temps"})
+        group.update(db, {"user_ids": [user.id]})
+        for model, extra in rights.items():
+            IrModelAccess.create(db, {"model": model, "group_id": group.id, "perm_read": True, **extra})
+        _make_user_as(db, user.id)
+        return user
+
+    def _call(self, db, student_id):
+        from backend.app.core.api.generic import CallPayload, make_instance_call_endpoint
+        return make_instance_call_endpoint(Student)(student_id, "timetable", CallPayload(args=[], kwargs={}), db)
+
+    def test_read_rights_on_students_and_courses_suffice(self, db_session):
+        student, _course, _other = _make_student_with_course(db_session)
+        # Classe de l'élève : lue sous ses propres droits (nom affiché), comme avec l'ancienne route.
+        self._user(db_session, {"students": {}, "courses": {}, "divisions": {}})
+        body = self._call(db_session, student.id)
+        assert set(body) == {"date", "student", "fragments"}
+        assert body["student"]["id"] == student.id and body["student"]["division"] == "6ème A"
+        assert body["fragments"] == []  # aucun cours placé
+
+    def test_course_read_right_still_required(self, db_session):
+        student, _course, _other = _make_student_with_course(db_session)
+        self._user(db_session, {"students": {}, "divisions": {}})
+        with pytest.raises(AccessDeniedError) as exc_info:
+            self._call(db_session, student.id)
+        assert exc_info.value.status == 403
+
+    def test_student_read_right_required(self, db_session):
+        """Sans droit de lecture des élèves, l'élève est invisible : 404, comme l'ancienne route
+        (`Student.read` filtré ne le rendait pas)."""
+        from fastapi import HTTPException
+        student, _course, _other = _make_student_with_course(db_session)
+        self._user(db_session, {"courses": {}, "divisions": {}})
+        with pytest.raises(HTTPException) as exc_info:
+            self._call(db_session, student.id)
+        assert exc_info.value.status_code == 404
+
+    def test_student_outside_the_read_domain_is_not_found(self, db_session):
+        from fastapi import HTTPException
+        student, _course, _other = _make_student_with_course(db_session)
+        self._user(db_session, {"students": {"domain": json.dumps([("user_id", "=", "user.id")])}, "courses": {}, "divisions": {}})
+        with pytest.raises(HTTPException) as exc_info:
+            self._call(db_session, student.id)
+        assert exc_info.value.status_code == 404
+
+
 class TestBrowse:
     """
     `CRUDMixin.browse()` — lecture par identifiants DÉSIGNÉS, par opposition à `read()` qui répond

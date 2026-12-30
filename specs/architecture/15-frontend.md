@@ -751,8 +751,12 @@ et `QuickCourseDialog.vue` les fait compléter ; `createAndPlaceCourse` crée le
 (`POST /api/generic/courses`) puis appelle `onMoveCourse`, donc la fenêtre de conflit le cas échéant.
 Tests : `QuickCourseDialog.test.ts`.
 
-**Filtre « Élèves »** : `GET /api/timetable/students/{id}/timetable` (droit de lecture des cours,
-élève lu par l'ORM, donc ses droits) renvoie l'élève (nom, classe, groupes), la date retenue et les
+**Filtre « Élèves »** : la méthode de lecture `timetable` de l'élève
+(`timetable_base/models/student.py`, extension de `Student`), appelée par le mécanisme générique
+(`POST /api/generic/students/{id}/call/timetable`, `fetchStudentTimetable` dans
+`modules/timetable_base/api.ts` ; route `GET /api/timetable/students/{id}/timetable` jusqu'au
+2026-12-30, § 18.F ; élève lu par l'appel générique avec ses droits — 404 `NOT_FOUND` hors de
+portée —, `@requires_access("read")` sur `students`, droit de lecture des cours) renvoie l'élève (nom, classe, groupes), la date retenue et les
 morceaux de `student_timetable.fragment_rows` — créneau de début, durée, semaines, partiel — à la
 date de `timetable_date` (aujourd'hui, ou le début de la plus ancienne période). L'impression
 (`reports/timetable.py::_student_pages_for`) prend la même date et les mêmes morceaux posés sur la
@@ -766,6 +770,7 @@ les chevauchements sont calculés par clé de morceau (deux morceaux d'un même 
 réutilise `ResourceFilterPicker` avec l'option `group` (en-têtes par classe, recherche sur le
 groupe). Le bandeau passe par l'emplacement `banner` de `GridContainer`. Tests :
 `test_student_course_adjustment.py::TestGrilleDeLEleve`, `test_api.py::test_student_timetable_for_the_viewer`,
+`test_access_control.py::TestStudentTimetableMethod`, `modules/timetable_base/api.test.ts`,
 `ResourceFilterPicker.test.ts`, `CourseCard.resize.test.ts`.
 
 **Annuler un geste** : chaque geste de `timetable.ts` note avant l'appel la place des cours touchés
@@ -3013,7 +3018,7 @@ saisie des vœux (`useTimetableLists.ts`).
 
 | Socle | Module |
 |---|---|
-| `services/api.ts` : API générique seulement | `timetable_base/api.ts` : gestes de la grille (méthodes de `Course`) et emploi du temps d'un élève, seule route `/api/timetable/*` |
+| `services/api.ts` : API générique seulement | `timetable_base/api.ts` : gestes de la grille (méthodes de `Course`) et emploi du temps d'un élève (méthode de lecture de `Student`, depuis le 2026-12-30 ; avant, seule route `/api/timetable/*`) |
 | `types/index.ts` : panneau (`PanelConfig` + droits) ; `types/ui.ts` : écrans (§ 28.R) ; `types/api.ts` : API (§ 5.J) | `timetable_base/types.ts` : enseignants, salles, classes, créneaux, cours… (schémas de lecture générés) |
 | — | `timetable_base/stores/data.ts`, `stores/grid.ts`, `composables/useTimeslotGrid.ts`, `components/BaseGrid.vue` |
 | `utils/resourceDrag.ts` : glisser d'une étiquette de ressource | `timetable_base/resourceNames.ts` : noms des ressources de la grille (ex-`utils/resourceFormatters.ts`, qui lisait le magasin de données de la grille et était importé par des widgets génériques) |

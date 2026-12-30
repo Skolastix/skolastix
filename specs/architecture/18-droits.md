@@ -184,7 +184,7 @@ ajouter. Une méthode métier sans écriture interne et sans vérification expli
 protégée non plus dans Odoo — le refus par défaut retenu ici est délibérément **plus strict** que le
 comportement réel d'Odoo, pas un simple alignement dessus.
 
-### F. Audit des contournements du CRUD (`backend/app/modules/timetable_base/timetable_routes.py`)
+### F. Audit des contournements du CRUD (routes du calcul, méthodes appelées par `/call/`)
 
 Les routes du calcul (score, heatmap, solve/stop — sous `/api/timetable/*` jusqu'au 2026-12-30,
 aujourd'hui `/api/solver/*`, § 28.S) et celles de `/api/timetable/*` (`reset` et les routes de placement jusqu'à leur
@@ -242,11 +242,23 @@ par construction — pas de risque nouveau pour ce cas. Une méthode `@exposed`/
 elle-même des données agrégées d'un AUTRE modèle échapperait, elle, au filtrage ligne par ligne —
 hors du périmètre "droits par modèle" retenu ici (pas de droit au niveau champ).
 
-**Ce qui reste dans `timetable_base/timetable_routes.py`** : la seule lecture de l'emploi du temps
-effectif d'un élève (`GET /api/timetable/students/{id}/timetable`), citée par GEN-5 mais sans
-décision : c'est une lecture calculée (morceaux suivis, cours partiellement remplacés) qui n'est pas
-un enregistrement d'une ressource ; elle reste une route (lecture de l'élève par `Student.read()`,
-`require_model_access(db, Course, "read")`).
+**Emploi du temps effectif d'un élève** : dernière route de `timetable_base`
+(`GET /api/timetable/students/{id}/timetable`, fichier `timetable_routes.py`), devenue le
+2026-12-30 (décision n° 13 du suivi de l'audit) une **méthode de lecture** de l'élève,
+`Student.timetable`, ajoutée par l'extension `StudentTimetable` (`timetable_base/models/student.py`)
+et appelée par le mécanisme générique (`POST /api/generic/students/{id}/call/timetable`). Contenu
+inchangé (date, élève, morceaux). Droits inchangés, désormais pris en charge par l'appel
+générique : l'élève est lu par `Student.read()` (filtre de lecture, 404 `NOT_FOUND` hors de portée
+ou sans droit de lecture des élèves), `@requires_access("read")` exige le droit de lecture de
+`students`, et la méthode vérifie `require_model_access(db, Course, "read")` (agrégat sur les cours,
+comme le score : un domaine de lecture des cours n'est pas appliqué). Le module n'a plus de route
+propre (plus de `routes.py`) et `/api/timetable` n'a plus aucune route — vérifié par
+`test_route_guard.py::test_plus_aucune_route_sous_api_timetable`. Effet du `POST` d'une méthode sur
+une lecture : comme toute méthode appelée à distance (`ensure_related_record`, par exemple), l'appel
+est traité en écriture par les garde-fous de la requête — refusé quand le jeton d'écriture envoyé
+est périmé (409 `WRITE_TOKEN_STALE`, `database.py::check_write_token`, § 15.AU) ou que la base a
+changé dans un autre onglet (`apiFetch`, § 16) ; l'interface recharge alors ses données, et
+l'emploi du temps de l'élève est relu au rechargement des cours.
 
 **Routes de changement de structure** (`simulate-change`, `apply-change`) : **supprimées** (audit
 d'architecture du 2026-12-29, SEP-4). La règle qu'elles orchestraient depuis l'interface — retirer de
