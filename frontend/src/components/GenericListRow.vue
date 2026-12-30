@@ -199,17 +199,20 @@
 
         <!-- Photo (champ binaire, widget="image") : une vignette ronde, la photo ou les initiales
              de la ligne (RecordAvatar.vue, comme le widget « image » d'une liste d'Odoo) ; elle
-             s'agrandit et se change dans la fiche. Nommée par la colonne et la ligne. -->
+             s'agrandit et se change dans la fiche. Nommée par la colonne et la ligne. La ligne ne
+             porte jamais la photo, seulement l'empreinte de sa vignette, servie à part
+             (utils/avatarUrl.ts, architecture.md § 15.AR). -->
         <span
           v-else-if="ctx.getFieldDef(col.key)?.type === 'binary' && ctx.getFieldDef(col.key)?.widget === 'image'"
           class="inline-photo"
           role="img"
-          :aria-label="item[col.key]?.data_base64 ? $gettext('%{field} de « %{name} »', { field: col.label, name: ctx.rowLabel(item) }) : $gettext('Aucune photo')"
-        ><RecordAvatar :image="item[col.key]" :name="ctx.rowLabel(item)" :size="32" /></span>
+          :aria-label="item[thumbnailVersionKey(col.key)] ? $gettext('%{field} de « %{name} »', { field: col.label, name: ctx.rowLabel(item) }) : $gettext('Aucune photo')"
+        ><RecordAvatar :src="recordAvatarUrl(ctx.resourceKey?.(), item, col.key)" :name="ctx.rowLabel(item)" :size="32" /></span>
 
         <!-- Autre champ binaire (n'importe quel fichier) : jamais le contenu du fichier dans une
              cellule de liste — juste un badge de présence, le détail/l'édition se fait dans le
-             formulaire (BinaryFileField). -->
+             formulaire (BinaryFileField). Une liste ne renvoie aucune colonne binaire (§ 15.AR) :
+             le badge ne voit le fichier que dans une ligne déjà complétée par la fiche. -->
         <span
           v-else-if="ctx.getFieldDef(col.key)?.type === 'binary'"
           class="inline-binary-badge"
@@ -312,6 +315,7 @@ import BaseToggle from './BaseToggle.vue';
 import BaseCheckbox from './BaseCheckbox.vue';
 import JsonSummaryField from './JsonSummaryField.vue';
 import RecordAvatar from './RecordAvatar.vue';
+import { recordAvatarUrl, thumbnailVersionKey } from '../utils/avatarUrl';
 import InlineTextArea from './InlineTextArea.vue';
 import { richTextToPlain } from '../utils/richText';
 import { GENERIC_LIST_ROW_CONTEXT } from './genericListRowContext';

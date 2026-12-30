@@ -913,3 +913,91 @@ Avant toute modification, sur le commit `d3984d3` :
     tests, par `vite build` et par le bout en bout du bundle (`test_spa_bundle_e2e.py`, Chromium du
     système, bundle neuf, CSP de production : réussi — l'application chargée à la demande s'ouvre) ;
   - suite complète du back non lancée (consigne).
+
+### 13. FRONT-7 — photos hors des listes, vignette, adresse d'avatar allégée — vague 1 — fait
+
+- **Mesures avant / après** (copie de la base de démonstration dans un dossier temporaire, une photo
+  JPEG de 22 361 octets — 29 816 en base64 — posée sur chacun des 89 enseignants et des 957 élèves ;
+  « avant » : le code du commit `abf39a0` ; « après » : la même copie, mise à niveau automatiquement au
+  premier accès ; administrateur connecté par un vrai cookie de session ; la vraie base n'a pas servi) :
+
+  | Mesure | Avant | Après |
+  |---|---|---|
+  | Liste `teachers` (89 lignes) | 2,934 Mo | 0,277 Mo |
+  | Liste `students` (957 lignes) | 29,833 Mo | 1,261 Mo |
+  | Liste `courses` (827 lignes, sans photo) | 3,689 Mo | 3,689 Mo |
+  | Écran Cours › Liste (les trois listes) | 36,5 Mo | 5,2 Mo |
+  | Requêtes des listes `teachers` / `students` | 3 285 / 1 159 | 3 285 / 1 159 |
+  | Un avatar (vignette) | — (la photo voyageait dans les lignes) | 5 228 octets, 8 requêtes, < 10 ms, `immutable` |
+  | Mise à niveau de la copie (vignettes de 1 046 photos, sauvegarde comprise) | — | 1,5 s |
+
+  Les mesures « avant » retrouvent celles de l'audit (2,9 Mo et 29,8 Mo). Photo de synthèse : du
+  bruit, qui se compresse mal — sa vignette (5,2 ko) est le pire cas.
+- **Back :** `core/images.py` (nouveau) : colonne binaire (`info["type"] == "binary"`) chargée à la
+  demande ; colonne image (`widget: "image"`) avec deux colonnes compagnes, `<champ>_128` (vignette
+  128 px, JPEG ou PNG, `LargeBinary` privée et chargée à la demande) et `<champ>_128_version`
+  (empreinte, 12 caractères, champ de support publié `hidden`) — posées par `Base.__init_subclass__`
+  et par `apply_extension` (champ ajouté par un module) ; calcul à l'enregistrement par un écouteur
+  `before_flush`, qui recalcule aussi une valeur envoyée par un client ; `backfill_thumbnails` pour les
+  bases existantes. `api/generic.py` : `serialize_records` sans colonnes binaires (`binaries=True` pour
+  la fiche, `sqla_to_dict`), lecture d'un enregistrement avec `undefer`, schéma de ligne
+  `<ressource>_ListRow` pour la route de liste d'un modèle qui a une colonne binaire (sinon la
+  validation remettait `photo: null` dans chaque ligne, et une ligne renvoyée telle quelle par
+  l'interface aurait effacé la photo) ; `_ListRow` ajouté aux suffixes filtrés par modules inactifs
+  (`activation.py`). `api/avatar_endpoints.py` (nouveau) : `GET /api/avatar/{db_slug}/{ressource}/{id}/{champ}?v=`,
+  `current_db_user` sans `check_write_token`, une seule requête de lecture filtrée par les droits
+  (`load_only`, `undefer`, `lazyload("*")`), `Cache-Control: private, max-age=31536000, immutable` avec
+  l'empreinte courante, `private, no-cache` sinon, `ETag` et 304, 404 sans distinction.
+  `database.py::resolve_database` : base lue dans le paramètre d'adresse `db_slug` quand la route en a
+  un. `data_exchange/fields.py` : colonnes compagnes jamais échangées (marqueur `thumbnail_of`).
+  Migration `base_school` 1.11.0 (`post_photo_thumbnails.py`), manifeste monté après l'écriture du
+  script. Pillow déclarée en dépendance directe (`requirements.in` ; `requirements.txt` : seul le
+  commentaire `# via` change, version et empreintes identiques).
+- **Front :** `utils/avatarUrl.ts` (nouveau : adresse depuis la ligne, base de l'onglet, `null` sans
+  photo) ; `RecordAvatar.vue` : prop `src` au lieu de la valeur binaire, `<img loading="lazy"
+  decoding="async">`, initiales si la vignette ne se charge pas ; `SearchableSelect.vue`
+  (`many2one_avatar`) et `SearchableMultiSelect.vue` (`many2many_tags_avatar`) : vignette par
+  l'adresse, d'après l'empreinte de l'option ; `GenericListRow.vue` : colonne photo d'une liste par
+  l'adresse (ressource de la liste ajoutée au contexte des lignes, `resourceKey`) ; `GenericForm.vue` :
+  une fiche ouverte sur une ligne de liste lit les champs binaires absents sur l'enregistrement, comme
+  état enregistré (ni onchange, ni « Modifié »), et ne les envoie jamais tant qu'elle ne les a pas.
+- **Tests :** back, `test_avatar.py` (31 : vignette — taille, proportions, transparence, images
+  illisibles, empreinte ; calcul à la création, à la modification, à l'effacement, empreinte
+  falsifiée recalculée ; colonnes chargées à la demande ; liste sans photo et fiche avec, photo lue
+  avec la ligne en une requête ; schémas publiés `ReadPayload`/`ListRow`/`ListResponse` ; colonnes
+  jamais échangées ; route : cache `immutable` avec la bonne empreinte, `no-cache` sinon, 304, 404 dans
+  cinq cas, droits d'une lecture ordinaire — sans droit, hors règle, dans la règle —, une seule lecture
+  de la table et sans la photo ; base dans l'adresse ; route authentifiée ; migration et rejeu ;
+  migration qui couvre tous les modèles à photo) ; `test_query_budgets.py` : taille des listes
+  `teachers`, `students`, `non_teaching_staffs` avec des photos (16 octets au plus par ligne, même
+  nombre de requêtes, aucun `data_base64`) et requêtes d'un avatar avec la vraie authentification
+  (8) ; `test_relation_names.py` adapté (la liste diffère de la fiche par la seule photo). Front :
+  `RecordAvatar.test.ts` (réécrit, 4), `utils/avatarUrl.test.ts` (3), `widgets/avatarWidgets.test.ts`
+  (2, composants réels : valeur, options et étiquettes, jamais d'adresse `data:`),
+  `GenericForm.binaryFields.test.ts` (3), `GenericList.subListOptions.test.ts` adapté.
+  Pytest ciblé (avatar, budgets, échange, capacités, plafonds d'envoi, générique, API, enseignants,
+  duplication, modules — montée de version, mécanisme, activation —, schéma, garde des routes, listes
+  restreintes, préchargement, noms des liens, audit, architecture, droits, contexte des journaux,
+  authentification) : **433 réussis, 1 ignoré**, puis `test_relation_names.py` corrigé : 17 réussis ;
+  `base_school_french` + `timetable_preparation` : **329 réussis** ; `test_i18n.py` : 26 réussis
+  (catalogue du socle : « Aucune image. », « Vignette », « Version de la vignette » traduits). **Vitest : 864 réussis, 140
+  fichiers ; typecheck OK.** Cliquet : ruff 1 150, mypy 203, ESLint 1 449 (inchangés).
+- **Documentation :** `architecture.md` § 15.AR (nouveau), § 15.Q (renvoi), § 16.A (base dans
+  l'adresse).
+- **Écarts et restes :**
+  - **route allégée, pas affranchie du contexte de l'utilisateur** : elle ne fait plus que 8 requêtes
+    (12 pour une lecture ordinaire), mais garde la résolution de l'identité et des droits — la
+    contourner reviendrait à réécrire le moteur de droits pour cette seule route ; le cache du
+    navigateur ne fait payer ce coût qu'une fois par photo et par navigateur ;
+  - adresse `/api/avatar/{base}/{ressource}/{id}/{champ}` (le champ dans le chemin, l'audit
+    suggérait `…/{id}?v=`) : une ressource pourrait avoir plusieurs images ;
+  - sans droit de lecture sur la ressource, la route répond 404 et non 403 : `CRUDMixin.read` ne
+    trouve rien (filtre `false()`), comme pour une fiche hors règle ;
+  - un avatar dont la valeur n'est pas parmi les options (hors domaine, liste restreinte) montre les
+    initiales : `relation_names` ne porte que le nom, pas l'empreinte ;
+  - un champ binaire non image n'a pas d'empreinte : son badge « Fichier » de cellule de liste ne voit
+    le fichier que dans une ligne complétée par la fiche — aucun modèle persistant n'en a aujourd'hui ;
+  - `photo_diffusion_authorized` (« Autorisation de diffuser la photo ») n'est pas consulté par la
+    route : la photo s'affiche dans l'application comme avant, à qui peut lire la fiche ;
+  - **non vérifié dans le navigateur** (machine à ménager) : couvert par les tests et la mesure par
+    `TestClient` ; `test_spa_bundle_e2e.py` non lancé ; suite complète du back non lancée (consigne).

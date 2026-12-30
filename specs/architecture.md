@@ -2476,6 +2476,11 @@ sous la Nature et « Cible et périmètre ». Testé dans `GenericForm.highlight
 
 **Ce que ça garantit** : un futur champ "pièce jointe" quelconque (PDF, tableur...) réutilise `type: "binary"` sans rien écrire de nouveau ; seul un besoin d'aperçu visuel spécifique justifierait un nouveau widget dans le registre, sur le modèle d'`ImageField.vue`.
 
+**Jamais dans une liste** (§ 15.AR, audit FRONT-7) : une colonne binaire est chargée à la demande et
+seule la fiche la renvoie ; une image a en plus une vignette de 128 px et son empreinte
+(`<champ>_128_version`), calculées à l'enregistrement. La colonne photo d'une liste et les avatars des
+relations affichent la vignette, servie par `/api/avatar/…`.
+
 **Capture par la webcam (`WebcamCaptureModal.vue`)** — le widget `image` propose, à côté de
 « Parcourir… », un bouton **📷 Photo** qui ouvre la webcam et produit directement une **photo
 d'identité**, pas une capture brute à recadrer ensuite :
@@ -4046,6 +4051,121 @@ importée statiquement par `main.ts`.
 **7. Dépendance inutile retirée ([FRONT-6](audit_architecture.md#front-6), point 4)** : `vue3-swatches`
 (voir § 6.A) ; la référence `knip` du cliquet (§ 9.M) est à zéro.
 
+### AR. Photos hors des listes : colonne chargée à la demande, vignette, adresse d'avatar (audit FRONT-7, 2026-12-30)
+
+[FRONT-7](audit_architecture.md#front-7) de l'audit d'architecture. La photo d'un enseignant, d'un
+élève ou d'un personnel (champ binaire, § 15.Q) partait avec chaque ligne de liste, donc dans chaque
+liste de choix des widgets `many2one_avatar` et `many2many_tags_avatar` : sur une copie de la base de
+démonstration où chaque fiche a reçu une photo de 22 ko, 2,9 Mo pour la liste des enseignants,
+29,8 Mo pour celle des élèves, 36 Mo pour l'écran Cours › Liste. Ce sont en outre des photos de
+mineurs : elles ne circulent plus que là où elles sont affichées.
+
+**1. Règle générique, déduite d'`info`** (`backend/app/core/images.py`) — jamais modèle par modèle :
+
+- toute colonne d'un champ binaire (`info={"type": "binary"}`) est **chargée à la demande**
+  (`deferred`), posé par `Base.__init_subclass__` avant la mise en correspondance déclarative, et
+  par `modules/extension.py::apply_extension` pour un champ ajouté par un module : lire une liste ne
+  lit pas les photos dans la base ;
+- une colonne image (`"widget": "image"` en plus) reçoit deux **colonnes compagnes**, ajoutées au
+  modèle de la même façon (`binary_field_companions`), comme l'`avatar_128` d'Odoo :
+  - `<champ>_128` : la vignette, 128 px au plus de côté, proportions gardées, orientation EXIF
+    appliquée, métadonnées retirées ; JPEG (qualité 85), PNG si l'image a de la transparence ;
+    3 à 6 ko pour une photo d'identité. Colonne `LargeBinary` **privée** (jamais publiée ni acceptée
+    par l'API générique) et chargée à la demande ;
+  - `<champ>_128_version` : l'**empreinte** de la vignette (12 caractères hexadécimaux de SHA-256),
+    vide sans photo. Champ de support publié (`hidden`, `readOnly`) : c'est **la seule trace de la
+    photo dans une ligne de liste**.
+- vignette et empreinte sont **calculées à l'enregistrement**, sur tout chemin d'écriture, par un
+  écouteur `before_flush` (`refresh_thumbnails`, comme les champs d'audit) ; une valeur envoyée par un
+  client pour l'une ou l'autre est recalculée d'après la photo. Une image que Pillow ne sait pas lire
+  (SVG, fichier abîmé) n'a pas de vignette : l'avatar montre les initiales. Pillow, déjà installé par
+  WeasyPrint, est désormais une dépendance directe (`requirements.in`).
+- les colonnes compagnes ne sont ni dupliquées (`copy: False`) ni échangées (`data_exchange/fields.py`
+  les écarte par le marqueur `thumbnail_of` de leur `info`, comme la photo elle-même).
+
+**2. Sérialisation : la fiche seule porte la photo** (`api/generic.py`).
+`serialize_records` (listes, résultats d'appel de méthode qui renvoient une liste, copies, cours de
+la grille) ne lit ni ne renvoie **aucune colonne binaire** ; `sqla_to_dict` (fiche : lecture, création,
+mise à jour d'un enregistrement) les renvoie (`binaries=True`), et la route de lecture d'un
+enregistrement les lit avec la ligne (`undefer`, une seule requête). La route de liste publie son
+propre schéma de ligne, `<ressource>_ListRow` (la fiche sans ses colonnes binaires), pour un modèle qui
+en a : sans lui, la validation de la réponse remettait `photo: null` dans chaque ligne — et une ligne
+renvoyée telle quelle par l'interface (PATCH de la ligne entière, § 15.R bis) aurait **effacé** la
+photo. Ressources virtuelles (`TransientModel`) : inchangées, elles n'ont pas de colonne.
+
+**3. L'adresse de l'avatar** (`api/avatar_endpoints.py`) :
+
+    GET /api/avatar/{db_slug}/{ressource}/{id}/{champ}?v=<empreinte>
+
+- **La base est dans l'adresse** : une balise `<img>` n'envoie pas l'en-tête `X-Skolastix-Database`.
+  `resolve_database` lit le paramètre d'adresse `db_slug` quand la route en a un (§ 16.A), avec les
+  mêmes vérifications que pour l'en-tête. Le cookie de session part avec l'image (même origine ; un
+  site tiers ne l'obtient pas, `SameSite=Lax`).
+- **Droits d'une lecture ordinaire** : `current_db_user`, puis `CRUDMixin.read` filtré par les droits et
+  les règles de l'utilisateur. Fiche illisible ou inexistante, champ qui n'est pas une image, image sans
+  vignette, ressource virtuelle : 404, sans distinction.
+- **Cache sans revalidation** : avec l'empreinte courante, `Cache-Control: private, max-age=31536000,
+  immutable` — quand la photo change, l'adresse change ; sans empreinte ou avec une empreinte périmée,
+  `private, no-cache` ; `ETag` = empreinte, 304 sur `If-None-Match`. `private` : donnée personnelle,
+  aucun cache partagé ne la garde.
+- **Route allégée** (parade 1 de l'audit) : ni jeton d'écriture (`check_write_token`), ni relations
+  chargées ; une seule requête lit l'enregistrement filtré par les droits, sa vignette et son empreinte
+  (`load_only`, `undefer`, `lazyload("*")`). Reste le surcoût fixe de toute requête authentifiée
+  (identité, modules inactifs, compte et groupes vus par la session système, droits) : **8 requêtes
+  SQL**, contre 12 pour une lecture ordinaire (`test_avatar_fixed_overhead_with_real_authentication`).
+  Ne pas résoudre ce contexte reviendrait à réécrire le moteur de droits pour une route ; avec le cache
+  du navigateur, ce coût se paie une fois par photo et par navigateur.
+
+**4. Interface** (`utils/avatarUrl.ts`, `RecordAvatar.vue`).
+`recordAvatarUrl(ressource, ligne, champ)` construit l'adresse à partir de l'identifiant et de
+l'empreinte que porte la ligne (`thumbnailVersionKey`), avec la base de l'onglet ; `null` sans photo.
+`RecordAvatar` reçoit cette adresse (`src`) et affiche `<img loading="lazy" decoding="async">` : seules
+les vignettes visibles sont téléchargées, et une seule fois ; une vignette introuvable laisse place aux
+initiales. Lecteurs : `SearchableSelect` (`many2one_avatar` : la valeur et les options),
+`SearchableMultiSelect` (`many2many_tags_avatar` : étiquettes et options), et la colonne photo d'une
+liste (`GenericListRow.vue`, ressource de la liste fournie par le contexte des lignes,
+`resourceKey`).
+
+**5. La fiche relit ce que la ligne n'a pas** (`GenericForm.vue`). La plupart des fiches s'ouvrent sur
+la ligne de la liste, sans relecture. Quand un champ binaire du formulaire est **absent** du modèle
+(et non `null`, qui veut dire « pas de photo »), la fiche lit l'enregistrement
+(`GET /api/generic/{ressource}/{id}`) et pose la valeur comme état enregistré : ni onchange, ni badge
+« Modifié », ni bouton Enregistrer. Tant qu'elle manque, `buildSubmitPayload` ne l'envoie pas (il ne
+reprend que les clés présentes) : la photo n'est jamais effacée par mégarde. Limite connue : un champ
+binaire non image n'a pas d'empreinte, son badge « Fichier » de cellule de liste (§ 15.Q) ne voit donc
+le fichier que dans une ligne déjà complétée par la fiche — aucun modèle persistant n'en a aujourd'hui.
+
+**6. Bases existantes.** Les colonnes compagnes sont ajoutées par la mise à niveau automatique du
+schéma (§ 28.C) ; le script `base_school/migrations/v1_11_0/post_photo_thumbnails.py` calcule les
+vignettes des photos déjà enregistrées (`images.backfill_thumbnails` : une photo lue à la fois, lignes
+qui ont déjà leur empreinte passées). Sur la copie de démonstration avec 1 046 photos : 1,5 s au
+premier accès, sauvegarde préalable comprise.
+
+**7. Pas de stockage hors base** (décision de l'audit) : une fois la colonne chargée à la demande et la
+vignette servie à part, les listes ne touchent plus aux photos ; 957 photos et leurs vignettes font
+environ 25 Mo par base, ce que SQLite et PostgreSQL (TOAST) portent sans difficulté ; un dossier de
+fichiers compliquerait sauvegarde, duplication, stockage à froid et déplacement d'une base. À
+reconsidérer pour de gros documents (pièces jointes de plusieurs Mo), en stockage objet.
+
+**Mesures** (copie de la base de démonstration, une photo JPEG de 22 ko — 30 ko en base64 — sur chacun
+des 89 enseignants et des 957 élèves, administrateur connecté par un vrai cookie de session) :
+
+| Liste | Lignes | Avant | Après |
+|---|---|---|---|
+| Enseignants | 89 | 2,93 Mo | 0,28 Mo |
+| Élèves | 957 | 29,83 Mo | 1,26 Mo |
+| Cours (sans photo) | 827 | 3,69 Mo | 3,69 Mo |
+| Écran Cours › Liste (les trois) | | 36,5 Mo | 5,2 Mo |
+
+Nombre de requêtes des listes inchangé (la photo n'était déjà lue qu'avec la ligne). Une vignette :
+5,2 ko au plus (photo de bruit, le pire cas ; une vraie photo d'identité en fait moins), 8 requêtes,
+moins de 10 ms. **Tests** : `backend/tests/test_avatar.py` (vignette, calcul à l'enregistrement,
+chargement à la demande, sérialisation, schémas publiés, échange, route : cache, 304, 404, droits,
+base dans l'adresse, migration), `test_query_budgets.py` (taille des listes avec des photos : pas plus
+de 16 octets par ligne, même nombre de requêtes ; requêtes d'un avatar avec la vraie authentification),
+`RecordAvatar.test.ts`, `utils/avatarUrl.test.ts`, `widgets/avatarWidgets.test.ts`,
+`GenericForm.binaryFields.test.ts`.
+
 ## 16. Architecture Multi-Base et Routage HTTP
 
 Une même instance Skolastix peut héberger plusieurs bases indépendantes (une par établissement/
@@ -4059,7 +4179,9 @@ supplémentaire.
 
 ### A. Résolution de la base par requête — dépendances FastAPI, pas de middleware
 
-`resolve_database` (`backend/app/core/database.py`) lit l'en-tête **`X-Skolastix-Database`**,
+`resolve_database` (`backend/app/core/database.py`) lit l'en-tête **`X-Skolastix-Database`** (ou,
+pour une route dont l'adresse porte la base, le paramètre `{db_slug}` : l'avatar d'un enregistrement,
+demandé par une balise `<img>` qui ne sait pas envoyer d'en-tête, § 15.AR),
 valide le slug contre le registre (`db_registry.is_known_slug`, avec un chemin rapide pour un slug
 dont l'existence a déjà été constatée par ce process — évite un `glob`/une requête PostgreSQL à chaque
 requête), échoue en

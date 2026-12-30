@@ -41,6 +41,7 @@ import inspect
 import types
 from typing import Any, Optional
 
+from backend.app.core.images import binary_field_companions
 from backend.app.core.modules.manifest import ModuleError
 
 # Attributs propres à toute classe Python : jamais traités comme des surcharges.
@@ -279,7 +280,13 @@ def apply_extension(target: type, extension: type) -> None:
     after_map = dict(target.__dict__.get("__extension_field_after__", {}))
     for name, value in fields.items():
         delattr(extension, name)
+        # Champ binaire ajouté par un module : chargé à la demande, vignette d'une image (même
+        # préparation qu'à la définition d'un modèle, core/images.py).
+        companions = {} if is_transient else binary_field_companions(name, value)
         setattr(target, name, value)
+        for companion_name, companion in companions.items():
+            setattr(target, companion_name, companion)
+            owners[companion_name] = module
         owners[name] = module
         after_map[name] = field_place(_field_info(value))
         if _is_derived_field(value):

@@ -24,6 +24,7 @@ from sqlalchemy import LargeBinary, inspect as sa_inspect
 from sqlalchemy.orm import RelationshipDirection
 
 from backend.app.core.i18n import gettext
+from backend.app.core.images import THUMBNAIL_OF
 
 AUDIT_COLUMNS = ("create_user_id", "write_user_id", "create_date", "write_date")
 # Colonnes techniques jamais proposées en tant que telles : `id` et `external_id` forment la colonne
@@ -115,8 +116,10 @@ def model_fields(model) -> list[ExchangeField]:
     for name in ordered_names(list(columns), places):
         column = columns[name]
         info = column.info or {}
+        # Colonnes compagnes d'une image (vignette, empreinte : core/images.py) : calculées d'après
+        # la photo, qui n'est elle-même ni exportée ni importée.
         if name in TECHNICAL_COLUMNS or info.get("private") or isinstance(column.type, LargeBinary) \
-                or info.get("type") in BINARY_UI_TYPES:
+                or info.get("type") in BINARY_UI_TYPES or info.get(THUMBNAIL_OF):
             continue
         try:
             python_type = column.type.python_type

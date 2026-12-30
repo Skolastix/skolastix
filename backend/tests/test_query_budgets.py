@@ -337,3 +337,129 @@ def test_simple_read_fixed_overhead_with_real_authentication():
     finally:
         app.dependency_overrides.pop(get_db, None)
         Base.metadata.drop_all(bind=test_engine)
+
+
+# --- Photos hors des listes (FRONT-7) ------------------------------------------------------------
+
+# Ce qu'une photo ajoute au plus à une ligne de liste : l'empreinte de sa vignette (12 caractères à
+# la place de `null`), jamais la photo (30 ko encodée en base64, architecture.md § 15.AR).
+PHOTO_BYTES_PER_ROW = 16
+
+
+def _photo_value() -> dict:
+    """Photo d'identité de synthèse d'environ 22 ko (du bruit, qui se compresse mal)."""
+    import base64
+    import io
+
+    from PIL import Image
+
+    out = io.BytesIO()
+    Image.effect_noise((200, 260), 40).convert("RGB").save(out, "JPEG", quality=70)
+    return {"filename": "photo.jpg", "mime_type": "image/jpeg", "data_base64": base64.b64encode(out.getvalue()).decode()}
+
+
+def _list_size_and_queries(client: TestClient, url: str) -> tuple[int, int, bytes]:
+    queries = _count(client, url)
+    body = client.get(url).content
+    return len(body), queries, body
+
+
+@pytest.mark.parametrize("resource", ["teachers", "students", "non_teaching_staffs"])
+def test_list_response_size_does_not_grow_with_photos(client, resource):
+    """Taille d'une liste avec et sans photos, et nombre de requêtes : la photo n'est ni lue dans la
+    base (colonne chargée à la demande) ni renvoyée ; la ligne ne gagne que l'empreinte."""
+    from backend.app.core.api.generic import MODEL_MAP
+
+    model = MODEL_MAP[resource]
+    url = f"/api/generic/{resource}?skip=0&limit=500"
+    Base.metadata.create_all(bind=test_engine)
+    try:
+        session = TestSessionLocal()
+        try:
+            school_id = _build_school(session, UNITS_SMALL)
+            if not session.query(model).count():  # personnels : absents de l'établissement de test
+                for index in range(3):
+                    model.create(session, {"first_name": "Ada", "last_name": f"Personnel {index}",
+                                           "role": "AESH", "school_id": school_id})
+                session.commit()
+            size_before, queries_before, _ = _list_size_and_queries(client, url)
+            records = session.query(model).all()
+            photo = _photo_value()
+            for record in records:
+                record.update(session, {"photo": photo})
+            session.commit()
+            rows = len(records)
+        finally:
+            session.close()
+        size_after, queries_after, body = _list_size_and_queries(client, url)
+    finally:
+        Base.metadata.drop_all(bind=test_engine)
+    print(f"liste {resource} : {rows} lignes, {size_before} octets sans photos, {size_after} avec")
+    assert b"data_base64" not in body
+    assert queries_after == queries_before, "la liste lit les photos dans la base"
+    assert size_after - size_before <= PHOTO_BYTES_PER_ROW * rows, (
+        f"liste {resource} : {size_after - size_before} octets de plus avec des photos, "
+        f"budget {PHOTO_BYTES_PER_ROW} par ligne ({rows} lignes)")
+
+
+# Requêtes d'un avatar (`GET /api/avatar/...`) avec la VRAIE chaîne d'authentification : la route
+# allégée n'a pas de jeton d'écriture et lit la vignette en une requête, sans relation ; le reste est
+# le surcoût fixe de toute requête authentifiée (identité, modules inactifs, compte et groupes vus
+# par la session système, droits) — 8 mesurées le 2026-12-30, contre 12 pour une lecture simple.
+AVATAR_BUDGET = 8
+
+
+def test_avatar_fixed_overhead_with_real_authentication():
+    from collections import Counter
+    from datetime import datetime, timezone
+
+    from backend.app.core.instance_session import COOKIE_NAME, _serializer
+    from backend.app.core.models.access import ResGroup
+    from backend.app.core.models.user import User, UserIdentityProvider
+    from backend.app.core.modules.security import sync_rights
+    from backend.app.modules.base_school.models.teacher import Teacher
+
+    Base.metadata.create_all(bind=test_engine)
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        session = TestSessionLocal()
+        try:
+            _build_school(session, UNITS_SMALL)
+            sync_rights(session)
+            user = User.create(session, {"first_name": "Ada", "last_name": "Admin", "email": "ada@example.org"})
+            session.query(ResGroup).filter(ResGroup.name == "Admin").one().update(session, {"user_ids": [user.id]})
+            UserIdentityProvider.create(session, {"user_id": user.id, "provider_key": "local", "external_subject": "ada"})
+            teacher = session.query(Teacher).first()
+            teacher.update(session, {"photo": _photo_value()})
+            session.commit()
+            url = f"/api/avatar/timetable/teachers/{teacher.id}/photo?v={teacher.photo_128_version}"
+        finally:
+            session.close()
+
+        client = TestClient(app)
+        client.cookies.set(COOKIE_NAME, _serializer.dumps({
+            "provider_key": "local", "subject": "ada", "db_slug": "timetable",
+            "logged_in_at": datetime(2026, 1, 1, tzinfo=timezone.utc).isoformat(),
+        }))
+        assert client.get(url).status_code == 200, "amorçage (et première connexion : last_login_at)"
+        statements: list[tuple[str, str]] = []
+
+        def record(conn, cursor, statement, parameters, context, executemany):
+            statements.append((statement, repr(parameters)))
+
+        event.listen(test_engine, "before_cursor_execute", record)
+        try:
+            response = client.get(url)
+        finally:
+            event.remove(test_engine, "before_cursor_execute", record)
+        assert response.status_code == 200, response.text
+        assert response.headers["cache-control"] == "private, max-age=31536000, immutable"
+        print(f"avatar : {len(statements)} requêtes")
+        duplicates = [statement for statement, count in Counter(statements).items() if count > 1]
+        assert not duplicates, f"requêtes refaites à l'identique : {duplicates}"
+        assert len(statements) <= AVATAR_BUDGET, (
+            f"avatar : {len(statements)} requêtes ; budget : {AVATAR_BUDGET}\n"
+            + "\n".join(" ".join(statement.split())[:120] for statement, _ in statements))
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+        Base.metadata.drop_all(bind=test_engine)

@@ -12,6 +12,7 @@ from backend.app.core.modules import field_order, load_modules, ordered_names
 from backend.app.core.models.base import AUDIT_COLUMNS, EXTERNAL_ID_COLUMN, Base
 import backend.app.core.models  # noqa: F401
 from backend.app.core.i18n import _
+from backend.app.core.images import binary_columns, is_binary_info
 
 # Modèles, extensions et assistants de tous les modules de l'instance (voir core/modules/) — ce
 # sont les __init__.py des modules qui disent quoi importer : plus aucune découverte automatique.
@@ -47,7 +48,7 @@ def get_model_or_404(resource_name: str):
 from pydantic import create_model, Field
 
 from sqlalchemy import inspect as sa_inspect
-from sqlalchemy.orm import object_session, selectinload
+from sqlalchemy.orm import object_session, selectinload, undefer
 
 
 def sqla_to_dict(obj) -> Dict[str, Any]:
@@ -58,19 +59,24 @@ def sqla_to_dict(obj) -> Dict[str, Any]:
     """
     if obj is None:
         return {}
-    return serialize_records([obj])[0]
+    return serialize_records([obj], binaries=True)[0]
 
 
-def serialize_records(records: list, db: Optional[Session] = None) -> List[Dict[str, Any]]:
+def serialize_records(records: list, db: Optional[Session] = None, *, binaries: bool = False) -> List[Dict[str, Any]]:
     """
     Lignes de plusieurs enregistrements, avec le nom de leurs enregistrements liés lu EN LOT : une
     requête par modèle cible pour toute la liste, jamais une par ligne (architecture.md § 18.D).
     `db` : la session de la requête ; à défaut, celle des enregistrements (sans session, par
     exemple un objet pas encore enregistré, les lignes n'ont pas de `relation_names`).
+
+    Une liste ne porte jamais les colonnes binaires (photo…) : elles ne sont même pas lues dans la
+    base (chargées à la demande), une image n'y laisse que l'empreinte de sa vignette
+    (core/images.py, architecture.md § 15.AR). `binaries=True` : la fiche, lecture d'UN
+    enregistrement (`sqla_to_dict`).
     """
     from backend.app.core.api.relation_names import attach_relation_names
 
-    rows = [_record_to_dict(record) for record in records]
+    rows = [_record_to_dict(record, binaries=binaries) for record in records]
     by_model: Dict[type, List[int]] = {}
     for index, record in enumerate(records):
         if record is not None:
@@ -83,7 +89,7 @@ def serialize_records(records: list, db: Optional[Session] = None) -> List[Dict[
     return rows
 
 
-def _record_to_dict(obj) -> Dict[str, Any]:
+def _record_to_dict(obj, *, binaries: bool = True) -> Dict[str, Any]:
     if obj is None:
         return {}
     
@@ -93,7 +99,12 @@ def _record_to_dict(obj) -> Dict[str, Any]:
         # soit l'appelant — réservé aux colonnes qui ne doivent JAMAIS transiter par une réponse
         # HTTP générique (ex: UserIdentityProvider.password_hash), pas seulement en lecture par
         # défaut comme readOnly.
-        fields = [c.name for c in obj.__table__.columns if not (c.info or {}).get("private")]
+        # Colonne binaire hors de la fiche (`binaries=False`, voir serialize_records) : ni lue ni
+        # renvoyée — la lire déclencherait son chargement, une requête par ligne.
+        fields = [
+            c.name for c in obj.__table__.columns
+            if not (c.info or {}).get("private") and (binaries or not is_binary_info(c.info))
+        ]
 
     extra_fields = list(getattr(obj, "_fields", [])) + list(getattr(obj, "_extra_fields", []))
     if extra_fields:
@@ -246,7 +257,14 @@ def _add_relation_names_field(model, fields: dict) -> None:
         }))
 
 
-def make_pydantic_model(model, all_optional=False, include_id=False):
+def make_pydantic_model(model, all_optional=False, include_id=False, binaries=True):
+    """
+    Schéma d'une ressource : création (`all_optional=False`), mise à jour (`all_optional=True`),
+    lecture (`include_id=True`). `binaries=False` (lecture seulement) : ligne d'une LISTE, sans les
+    colonnes binaires (photo…), qu'une liste ne renvoie jamais (`serialize_records`, core/images.py) —
+    sans quoi la validation de la réponse les remettrait, à `null`, et une ligne renvoyée telle quelle
+    par l'interface effacerait la photo.
+    """
     fields = {}
     if issubclass(model, TransientModel):
         if include_id:
@@ -292,6 +310,8 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
         if (column.info or {}).get("private"):
             # Jamais exposée par l'API générique — ni lue (voir sqla_to_dict) ni acceptée en
             # entrée ici : un champ "private" n'existe tout simplement pas pour /api/generic/*.
+            continue
+        if not binaries and is_binary_info(column.info):
             continue
         try:
             py_type = column.type.python_type
@@ -437,6 +457,8 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
     if include_id:
         _add_relation_names_field(model, fields)
     suffix = "_ReadPayload" if include_id else ("_UpdatePayload" if all_optional else "_CreatePayload")
+    if include_id and not binaries:
+        suffix = "_ListRow"
     base_name = getattr(model, "__tablename__", model.__name__)
     config = None
     if not include_id and not all_optional and not getattr(model, "__copyable__", True):
@@ -524,7 +546,11 @@ def make_list_endpoint(model):
 
 def make_get_endpoint(model):
     def get_endpoint(item_id: int, db: Session = Depends(get_db)):
-        items = model.read(db, domain={"id": item_id})
+        # La fiche est la seule lecture qui renvoie les colonnes binaires (photo…), chargées sinon à
+        # la demande (core/images.py) : lues avec la ligne, dans la même requête.
+        # Une ressource virtuelle (TransientModel) n'a ni colonne ni options de chargement.
+        options = tuple(undefer(getattr(model, name)) for name in binary_columns(model))
+        items = model.read(db, domain={"id": item_id}, **({"options": options} if options else {}))
         item = items[0] if items else None
         if not item:
             raise HTTPException(status_code=404, detail=_("Élément introuvable."))
@@ -982,11 +1008,13 @@ for resource_name, model in MODEL_MAP.items():
     create_schema = make_pydantic_model(model, all_optional=False)
     update_schema = make_pydantic_model(model, all_optional=True)
     read_schema = make_pydantic_model(model, include_id=True)
+    # Ligne de liste : la fiche sans ses colonnes binaires (core/images.py), pour un modèle qui en a.
+    row_schema = make_pydantic_model(model, include_id=True, binaries=False) if binary_columns(model) else read_schema
     base_name = getattr(model, "__tablename__", model.__name__)
     list_schema = create_model(
         f"{base_name}_ListResponse",
         total=(int, ...),
-        items=(List[read_schema], ...)
+        items=(List[row_schema], ...)
     )
     
     # 1. Lister les ressources (GET /api/generic/{resource_name})

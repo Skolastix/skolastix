@@ -2963,6 +2963,7 @@ function rowLabel(item: any): string {
 }
 
 provide(GENERIC_LIST_ROW_CONTEXT, {
+  resourceKey: () => props.title,
   visibleColumns: () => visibleColumns.value,
   isMultiSelectAllowed: () => isMultiSelectAllowed.value,
   isRowSelected,

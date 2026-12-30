@@ -23,6 +23,8 @@ export interface RowAction {
 // commune ne nécessite qu'un seul point de mise à jour (GenericList.vue), jamais chaque composant
 // intermédiaire de la récursion — l'endroit le moins testé, sinon le plus facile à oublier.
 export interface GenericListRowContext {
+  // Ressource de la liste (adresse de l'avatar d'une colonne photo, utils/avatarUrl.ts).
+  resourceKey?: () => string | undefined;
   visibleColumns: () => Array<{ key: string; label: string; width?: number }>;
   isMultiSelectAllowed: () => boolean;
   isRowSelected: (id: number | string) => boolean;

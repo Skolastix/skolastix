@@ -12,6 +12,7 @@ from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.ext.hybrid import hybrid_property
 from datetime import date, datetime, timezone
 from backend.app.core.i18n import _, N_
+from backend.app.core.images import binary_field_companions
 
 logger = logging.getLogger(__name__)
 
@@ -1429,6 +1430,16 @@ class Base(DeclarativeBase, CRUDMixin):
     en entrée (voir generic.py). C'est ce qui en fait une trace fiable plutôt qu'une valeur
     déclarative de plus.
     """
+
+    def __init_subclass__(cls, **kwargs):
+        # Champs binaires (core/images.py, audit FRONT-7) : colonne chargée à la demande, et pour
+        # une image, ses colonnes compagnes (vignette, empreinte) — posées AVANT la mise en
+        # correspondance déclarative (`DeclarativeBase.__init_subclass__`), qui les mappe comme
+        # toute autre colonne du modèle.
+        for name, value in list(cls.__dict__.items()):
+            for companion_name, companion in binary_field_companions(name, value).items():
+                setattr(cls, companion_name, companion)
+        super().__init_subclass__(**kwargs)
 
     @declared_attr
     def create_user_id(cls) -> Mapped[Optional[int]]:

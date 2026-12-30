@@ -13,7 +13,7 @@
       <RecordAvatar
         v-if="avatarField && hasValue"
         class="value-avatar"
-        :image="selectedRecord?.[avatarField]"
+        :src="avatarSrc(selectedRecord)"
         :name="selectedOption?.label"
       />
       <input
@@ -117,7 +117,7 @@
             }"
             @mousedown.prevent="selectOption(option)"
           >
-            <RecordAvatar v-if="avatarField" :image="(option as any).rawData?.[avatarField]" :name="option.label" :size="20" />
+            <RecordAvatar v-if="avatarField" :src="avatarSrc((option as any).rawData)" :name="option.label" :size="20" />
             {{ option.label }}
           </div>
         </div>
@@ -165,6 +165,7 @@ import { useFloatingDropdown } from '../composables/useFloatingDropdown';
 import { MAX_RESULTS, filterRelationOptions, useRelationAutocomplete, type RelationConfig } from '../composables/useRelationAutocomplete';
 import GenericListModal from './GenericListModal.vue';
 import RecordAvatar from './RecordAvatar.vue';
+import { recordAvatarUrl } from '../utils/avatarUrl';
 import { $gettext } from '../i18n';
 import { fallbackRelationLabel } from '../utils/relationNames';
 
@@ -208,7 +209,8 @@ const props = withDefaults(defineProps<{
   // « Rechercher plus… » en sélection multiple : émet `select-many` (ids) au lieu de choisir une
   // seule valeur — champ d'ajout de la liste many2many (Many2ManyOrderedList).
   searchMoreMultiple?: boolean;
-  // Widget « many2one_avatar » : champ image des enregistrements liés (ex. `photo`), montré en
+  // Widget « many2one_avatar » : champ image des enregistrements liés (ex. `photo`), dont la
+  // vignette (servie à part, utils/avatarUrl.ts) est montrée en
   // rond devant le nom de la valeur et de chaque option.
   avatarField?: string;
 }>(), {
@@ -321,8 +323,15 @@ const selectedOption = computed(() => {
   return { value: props.modelValue, label: relationApi.labelOf(props.modelValue) ?? fallbackRelationLabel(props.modelValue) };
 });
 
-// Enregistrement complet de la valeur choisie (photo de l'avatar).
+// Enregistrement de la valeur choisie, tel que la liste de choix l'a lu (empreinte de sa vignette).
 const selectedRecord = computed(() => (activeOptions.value.find(opt => opt.value === props.modelValue) as any)?.rawData);
+
+// Avatar (many2one_avatar) : la vignette servie à part, d'après l'empreinte que porte la ligne —
+// jamais la photo, qu'une liste ne renvoie pas (utils/avatarUrl.ts, architecture.md § 15.AR).
+function avatarSrc(record: Record<string, unknown> | null | undefined): string | null {
+  if (!props.avatarField) return null;
+  return recordAvatarUrl(props.relation?.resource ?? props.dynamicSource?.resource, record, props.avatarField);
+}
 
 const showOpenButton = computed(() => hasValue.value && relationApi.canOpen.value);
 

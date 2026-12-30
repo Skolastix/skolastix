@@ -15,6 +15,7 @@ vi.mock('../services/api', async (importOriginal) => ({
 }));
 
 import GenericList from './GenericList.vue';
+import { clearSelectedDatabase, resetTabDatabaseForTests, setSelectedDatabase } from '../services/dbSession';
 
 const items = [
   { id: 1, name: 'B', hours: 2, state: 'current' },
@@ -81,6 +82,10 @@ describe('options de sous-liste', () => {
 
 describe('photo dans une cellule de liste', () => {
   it('montre la vignette de la ligne (photo, sinon initiales) au lieu du badge « Fichier »', async () => {
+    // La ligne ne porte que l'empreinte de la vignette (architecture.md § 15.AR) : l'image est
+    // demandée à sa propre adresse, base comprise.
+    resetTabDatabaseForTests();
+    setSelectedDatabase('college');
     setActivePinia(createPinia());
     const w = mount(GenericList, {
       props: {
@@ -88,8 +93,8 @@ describe('photo dans une cellule de liste', () => {
         columns: [{ key: 'photo', label: 'Photo' }, { key: 'name', label: 'Nom' }],
         fields: [{ key: 'photo', label: 'Photo', type: 'binary', widget: 'image' }, { key: 'name', label: 'Nom', type: 'text' }] as any,
         items: [
-          { id: 1, display_name: 'Ada Lovelace', name: 'Ada Lovelace', photo: { mime_type: 'image/jpeg', data_base64: 'AAAA' } },
-          { id: 2, display_name: 'Bob Martin', name: 'Bob Martin', photo: null },
+          { id: 1, display_name: 'Ada Lovelace', name: 'Ada Lovelace', photo_128_version: 'abc123abc123' },
+          { id: 2, display_name: 'Bob Martin', name: 'Bob Martin', photo_128_version: null },
         ],
         listConfig: { editableInline: false },
       },
@@ -99,10 +104,13 @@ describe('photo dans une cellule de liste', () => {
     await flushPromises();
     const cells = w.findAll('.inline-photo');
     expect(cells).toHaveLength(2);
-    expect(cells[0].find('img').attributes('src')).toBe('data:image/jpeg;base64,AAAA');
+    expect(cells[0].find('img').attributes('src')).toBe('/api/avatar/college/teachers/1/photo?v=abc123abc123');
+    expect(cells[0].find('img').attributes('loading')).toBe('lazy');
     expect(cells[0].attributes('aria-label')).toBe('Photo de « Ada Lovelace »');
     expect(cells[1].text()).toBe('BM');
     expect(w.find('.inline-binary-badge').exists()).toBe(false);
     w.unmount();
+    clearSelectedDatabase();
+    resetTabDatabaseForTests();
   });
 });

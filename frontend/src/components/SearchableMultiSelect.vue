@@ -16,7 +16,7 @@
         :title="val.outOfList ? $gettext('Valeur hors de la liste proposée') : undefined"
       >
         <!-- Widget « many2many_tags_avatar » : la photo (ou les initiales) devant le nom. -->
-        <RecordAvatar v-if="avatarField" class="tag-avatar" :image="(val as any).rawData?.[avatarField]" :name="val.label" />
+        <RecordAvatar v-if="avatarField" class="tag-avatar" :src="avatarSrc((val as any).rawData)" :name="val.label" />
         <!-- openOnClick (§ 3.1) : l'étiquette ouvre la fiche liée. -->
         <button
           v-if="canOpenTags"
@@ -118,7 +118,7 @@
             @mousedown.prevent="toggleOption(option)"
           >
             <span v-if="!relation" class="checkbox-indicator"><BaseIcon v-if="isSelected(option.value)" name="check" /></span>
-            <RecordAvatar v-if="avatarField" :image="(option as any).rawData?.[avatarField]" :name="option.label" :size="20" />
+            <RecordAvatar v-if="avatarField" :src="avatarSrc((option as any).rawData)" :name="option.label" :size="20" />
             <span class="option-label">{{ option.label }}</span>
           </div>
         </div>
@@ -167,6 +167,7 @@ import { useFloatingDropdown } from '../composables/useFloatingDropdown';
 import { MAX_RESULTS, filterRelationOptions, useRelationAutocomplete, type RelationConfig } from '../composables/useRelationAutocomplete';
 import GenericListModal from './GenericListModal.vue';
 import RecordAvatar from './RecordAvatar.vue';
+import { recordAvatarUrl } from '../utils/avatarUrl';
 import { readableTextOn, HEX_COLOR_PATTERN } from '../utils/recordColors';
 import { $gettext } from '../i18n';
 import { fallbackRelationLabel } from '../utils/relationNames';
@@ -218,6 +219,13 @@ const props = defineProps<{
   // devant le nom de chaque étiquette et de chaque option (RecordAvatar.vue).
   avatarField?: string;
 }>();
+
+// Avatar : la vignette servie à part, d'après l'empreinte que porte la ligne de la liste de choix —
+// jamais la photo, qu'une liste ne renvoie pas (utils/avatarUrl.ts, architecture.md § 15.AR).
+function avatarSrc(record: Record<string, unknown> | null | undefined): string | null {
+  if (!props.avatarField) return null;
+  return recordAvatarUrl(props.relation?.resource, record, props.avatarField);
+}
 
 function onTagDragStart(value: any, event: DragEvent) {
   if (props.dragType) startResourceDrag(event, props.dragType, value);

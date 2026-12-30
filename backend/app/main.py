@@ -193,6 +193,7 @@ from backend.app.core.api.instance_endpoints import router as instance_router
 from backend.app.core.api.auth_endpoints import router as auth_router
 from backend.app.core.api.report import router as report_router
 from backend.app.core.api.push_endpoints import router as push_router
+from backend.app.core.api.avatar_endpoints import router as avatar_router
 
 # current_db_user exige une session instance valide (Depends(require_instance_session)) ET résout/
 # crée le User de la base courante ; check_write_token exige l'en-tête X-Skolastix-Database (via
@@ -210,6 +211,10 @@ app.include_router(auth_router)
 # Notifications Web Push (architecture.md § 32.E) : routes du compte connecté (current_db_user posé
 # par le routeur lui-même), pas de jeton d'écriture — un abonnement n'est pas une donnée de la base.
 app.include_router(push_router)
+# Avatar d'un enregistrement (vignette de sa photo, architecture.md § 15.AR) : `current_db_user`
+# posé par la route elle-même, base lue dans l'adresse (une balise <img> n'envoie pas d'en-tête),
+# pas de jeton d'écriture — route allégée, lue une fois par photo et par navigateur.
+app.include_router(avatar_router)
 # Bail d'un calcul fait dans le navigateur marqué échu à la fermeture de la page (`sendBeacon`, sans
 # en-têtes personnalisés : la base est dans le corps) — voir core/api/exclusive_mode_endpoints.py.
 from backend.app.core.api.exclusive_mode_endpoints import router as exclusive_mode_router

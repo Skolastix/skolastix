@@ -2217,6 +2217,44 @@ watch(localModel, (model) => {
   }
 }, { deep: true });
 
+// ==========================================
+// CHAMPS BINAIRES DE LA FICHE (architecture.md § 15.AR)
+// ==========================================
+// Une ligne de liste ne porte jamais les colonnes binaires (photo…) : ouverte depuis une liste, la
+// fiche les lit sur l'enregistrement (`GET /api/generic/{ressource}/{id}`), et les pose comme état
+// enregistré — ce n'est pas une saisie (ni onchange, ni badge « Modifié », ni bouton Enregistrer).
+// Seulement une clé ABSENTE : `null` est une vraie valeur (pas de photo), et une valeur déjà saisie
+// n'est jamais écrasée. Tant qu'elle manque, elle n'est pas envoyée à l'enregistrement
+// (buildSubmitPayload ne reprend que les clés présentes) : la photo n'est jamais effacée par
+// mégarde.
+const binaryFieldKeys = computed(() => props.fields.filter(field => field.type === 'binary').map(field => field.key));
+watch(
+  [() => props.resourceKey, () => localModel.value?.id, isMultiEdit, () => binaryFieldKeys.value.join(',')],
+  async ([resource, id, multiEdit]) => {
+    if (multiEdit || !resource || typeof id !== 'number') return;
+    const missing = binaryFieldKeys.value.filter(key => !(key in localModel.value));
+    if (!missing.length) return;
+    let record: Record<string, unknown>;
+    try {
+      record = await api.fetchGenericItem(resource, id);
+    } catch {
+      return;
+    }
+    if (!record || localModel.value?.id !== id) return;
+    const loaded = missing.filter(key => !(key in localModel.value) && key in record);
+    if (!loaded.length) return;
+    for (const key of loaded) {
+      localModel.value[key] = record[key];
+      initialModelValue.value[key] = JSON.parse(JSON.stringify(record[key]));
+      pristineModel[key] = JSON.parse(JSON.stringify(record[key]));
+    }
+    oldLocalModelStr = JSON.stringify(localModel.value);
+    pristineValues.value = { ...pristineModel };
+    pristineSnapshot.value = trackedSnapshot(pristineModel);
+  },
+  { immediate: true },
+);
+
 const isDirty = computed(() => isEditableForm.value && trackedSnapshot(localModel.value) !== pristineSnapshot.value);
 const isCreating = computed(() => !isMultiEdit.value && !localModel.value?.id);
 const saving = ref(false);

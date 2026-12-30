@@ -192,7 +192,7 @@ def filter_openapi(schema: dict, inactive: frozenset) -> dict:
     return result
 
 
-_SCHEMA_SUFFIXES = ("_ReadPayload", "_CreatePayload", "_UpdatePayload", "_ListResponse")
+_SCHEMA_SUFFIXES = ("_ReadPayload", "_CreatePayload", "_UpdatePayload", "_ListResponse", "_ListRow")
 
 
 def _schema_resource(schema_name: str) -> Optional[str]:

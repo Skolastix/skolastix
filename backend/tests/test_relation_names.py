@@ -344,6 +344,9 @@ class TestDisplayNameDepends:
 class TestSerializeRecords:
     def test_batch_and_single_serialization_agree(self, db, school):
         teachers = db.query(Teacher).order_by(Teacher.id).all()
-        batch = serialize_records(teachers, db)
+        batch = serialize_records(teachers, db, binaries=True)
         assert batch == [sqla_to_dict(teacher) for teacher in teachers]
+        # Une liste ne porte pas les colonnes binaires (la photo, architecture.md § 15.AR) : c'est
+        # sa seule différence avec la fiche.
+        assert serialize_records(teachers, db) == [{k: v for k, v in row.items() if k != "photo"} for row in batch]
         assert batch[0][RELATION_NAMES_FIELD]["school_id"] == [school["school"], "Collège Test"]

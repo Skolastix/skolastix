@@ -15,6 +15,10 @@ engine = db_registry.engine_for(DEFAULT_DB_NAME, allow_missing=True)
 SessionLocal = db_registry.sessionmaker_for(DEFAULT_DB_NAME, allow_missing=True)
 
 
+# Nom du paramètre d'adresse qui porte la base, à la place de l'en-tête `X-Skolastix-Database`.
+DATABASE_PATH_PARAM = "db_slug"
+
+
 def resolve_database(request: Request, response: Response) -> str:
     """
     Dépendance FastAPI résolvant la base courante depuis l'en-tête `X-Skolastix-Database` — voir
@@ -24,7 +28,10 @@ def resolve_database(request: Request, response: Response) -> str:
     §16.F) — une dépendance FastAPI synchrone comme celle-ci ne s'y prête pas (le `ContextVar` posé
     ici ne se propagerait pas aux dépendances/l'endpoint suivants).
     """
-    slug = request.headers.get("x-skolastix-database")
+    # Base portée par l'adresse (`{db_slug}`), pour les seules routes qu'appelle une balise du
+    # navigateur, qui ne sait pas envoyer d'en-tête : l'avatar d'un enregistrement
+    # (api/avatar_endpoints.py, `<img src>`). Même vérifications ensuite que pour l'en-tête.
+    slug = request.path_params.get(DATABASE_PATH_PARAM) or request.headers.get("x-skolastix-database")
     if not slug:
         raise HTTPException(status_code=428, detail={"code": "DATABASE_REQUIRED"})
     if not db_registry.is_known_slug(slug):

@@ -37,6 +37,9 @@ babel>=2.14
 # WeasyPrint 70 et plus : correctifs de sécurité (chargement de ressources hors `url_fetcher`,
 # images transmises à Pillow sans contrôle), audit des dépendances du 2026-12-29.
 weasyprint>=70.0
+# Pillow : importée directement par les vignettes des photos (core/images.py, architecture.md
+# § 15.AR) — auparavant tirée seulement par WeasyPrint.
+pillow>=10.0
 argon2-cffi>=23.1.0
 # Authlib 1.9.1 et plus : correctifs de sécurité (audit des dépendances du 2026-12-29).
 authlib>=1.9.1
