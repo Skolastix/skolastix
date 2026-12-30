@@ -1,0 +1,915 @@
+# Suivi de la mise en œuvre de l'audit d'architecture
+
+Document de suivi du chantier ouvert par [audit_architecture.md](audit_architecture.md) (audit du
+2026-12-29). Les recommandations y sont mises en œuvre une par une, dans l'ordre du tableau de
+correspondance de la section 10 de l'audit (vague 0, vague 0 bis, puis vagues 1, 2 et 3).
+
+**Méthode.** Pour chaque recommandation :
+
+1. relire le constat et la recommandation dans l'audit, puis le code concerné ;
+2. implémenter, en suivant les principes d'`AGENTS.md` (code typé, mécanismes génériques, tests,
+   documentation dans `architecture.md` ou `spec.md` selon le cas) ;
+3. lancer les tests concernés : `pytest` du back si le back a changé, toute la suite `vitest` du
+   front si le front a changé, et `npm run typecheck` ;
+4. noter ici ce qui a été fait, les fichiers touchés, les tests, et tout écart avec l'audit.
+
+Rien n'est commité pendant le chantier : les changements restent dans l'arbre de travail, pour être
+relus avant d'être commités.
+
+**État de référence avant le chantier** (2026-12-29) : voir « Tests de référence » ci-dessous.
+
+## Tests de référence
+
+Avant toute modification, sur le commit `d3984d3` :
+
+- back : `pytest` — 2 071 réussis, 2 ignorés, en 8 min 51 ;
+- front : `vitest run` — 630 réussis, 112 fichiers.
+
+## Journal
+
+### 1. BACK-1 — score calculé dans le Worker WASM (vague 0) — fait
+
+- **Fait.** Score détaillé dans le cœur Rust commun (`score.rs`, `score_detail`), utilisé à la fois
+  par la liaison Python (`score_course_placement`) et par une nouvelle fonction WASM
+  `course_placement_score(json, overrides_json)`. Message `score` dans le Worker de la heatmap,
+  `getScore()` dans `useLocalHeatmap.ts`, choix de la source dans `fetchScore` (Worker en mode
+  client, serveur sinon, repli sur le serveur si le calcul local échoue). Résumé rédigé côté front
+  (`scoreDetail.ts`), traduisible, dans les deux modes.
+- **Écart de parité trouvé et corrigé :** une place surchargée devient aussi la place d'origine
+  (sinon −1 soft « Minimize timetable disruption » en local, et rien au serveur). La heatmap locale
+  en profite aussi.
+- **Tenue du cache local** vérifiée geste par geste ; ajouts : vidage au changement de durée, au
+  vidage de la grille, à une modification depuis la fiche T, à la création ou duplication d'un
+  cours, à tout rechargement de la grille ; `resource:mutated` émis par `PreferenceGrid.vue`.
+- **Tests :** 17 tests front nouveaux, test de parité `test_wasm_score_parity.py` (binaire WASM
+  réel sous Node, comparé au score serveur avant et après un déplacement). Vitest : 647 réussis ;
+  typecheck OK ; pytest complet : 2 072 réussis, 2 ignorés. Vérifié dans le navigateur : plus aucun
+  `/api/timetable/score` à l'ouverture du visualiseur.
+- **Documentation :** `architecture.md` § 26.I et § 13.B.
+- **Limite constatée, non traitée :** `GET .../problem` ne s'exécute pas en mode système,
+  contrairement à `/score` ; pour un utilisateur à droits restreints, le problème local (donc la
+  heatmap et le score locaux) peut être partiel. À trancher : lire le problème en mode système,
+  comme le score serveur.
+- **Non lancé :** `cargo test` (la fonction partagée est couverte par pytest et par la parité).
+
+### 2. SEC-1 et SEC-2 — console d'instance (vague 0) — fait
+
+- **SEC-1 :** une seule règle, `identity_valid_in(session, slug)` (`instance_session.py`) : identité
+  locale valable seulement dans sa base, identité fédérée partout, mot de passe maître nulle part.
+  Appelée avant d'ouvrir la base par `current_db_user`, `is_db_admin` et `identity_exists_in` ;
+  `administrable_databases`, `databases_for_identity` et `require_admin_of` en héritent.
+- **SEC-2 :** `engine_for` valide le nom (motif `\A…\Z`, au lieu de `^…$` qui laissait passer un
+  saut de ligne) et son existence avant de créer un moteur (`UnknownDatabaseError` → 404) ; cache
+  des bases constatées ; `known_slugs` filtré (et `_` de `LIKE` refiltré sous PostgreSQL) ;
+  `require_admin_of` répond 403 aux non-super-admins sur une base inconnue (pas de sondage des noms)
+  et 404 au super-admin ; liste des bases tolérante à une base illisible ; URL PostgreSQL par
+  `URL.create`. Chemins légitimes conservés (création, duplication, restauration, suppression ;
+  base par défaut `timetable` créée au premier lancement).
+- **Tests :** `test_instance_console_isolation.py` (35 tests, deux vraies bases), test symétrique
+  dans `test_instance_admin.py` ; contre-épreuve faite (6 tests sur 7 échouent sans la garde).
+  pytest complet : 2 108 réussis, 2 ignorés.
+- **Documentation :** `architecture.md` §§ 3.C, 16.A, 16.B, 17.F, 19 (dont le nouveau § 19.E),
+  24.
+- **Restent à décider :** supprimer à la main les bases fantômes créées avant le correctif ;
+  limite de longueur des noms de base (63 octets sous PostgreSQL) ; pas de cache négatif pour un
+  nom inconnu (une découverte complète par requête).
+
+
+### 3. SEC-4 (premier point), FRONT-6 point 1, SEP-5 temps 1 (« noms dans les lignes ») — vague 0 — fait
+
+- **Serveur :** chaque ligne de l'API générique porte `relation_names` — `[id, nom]` pour une
+  valeur simple, la liste des paires pour une valeur multiple, comme Odoo. **Forme choisie :** les
+  champs gardent leur valeur (`teacher_id: 5`, `teacher_ids: [1, 2]`) et la paire va dans une clé
+  voisine, pour ne rien casser du front (grille, domaines, charges utiles lisent des nombres) ;
+  déclarée `hidden` dans le seul schéma de lecture. Champs nommés : ceux que le schéma publie avec
+  une `resource` (clé étrangère, champ lié ou calculé, vrai many2many, champs d'audit), pas une
+  relation possédée. Noms lus en mode système, en lot, pour les seuls identifiants des lignes
+  renvoyées (`core/api/relation_names.py`, `generic.py::serialize_records`), utilisés aussi par la
+  lecture, la création, la modification, la duplication, les résultats de RPC et les cours renvoyés
+  par la grille (`timetable_routes.py`). Pour un utilisateur restreint, les identifiants d'un
+  many2many sont relus en mode système (sans quoi le professeur illisible disparaissait de la
+  relation, point d'attention de l'audit).
+- **Pas de N+1 :** une requête par modèle cible et par page. Le nom d'une cible qui lit des
+  relations (« 6e A - Allemand ») les charge en lot grâce à une déclaration nouvelle,
+  `_display_name_depends` (le `@api.depends` d'Odoo), posée sur 12 modèles ; sans elle, 55 requêtes
+  pour 500 cours, 77 pour 500 élèves ; avec, 12 et 8 (15 à 25 ms et 10 ms sur la base de démo).
+- **Supprimés :** la route `/{ressource}/{id}/display_name`, `make_display_name_endpoint`,
+  `access_control.get_display_name_unchecked`, `services/displayNames.ts` (vérifié par `git grep`).
+- **Front :** `utils/relationNames.ts` ; `widgets/registry.ts` passe les noms de la fiche ou de la
+  ligne aux widgets de relation (`relation.labels`, lus par `useRelationAutocomplete.labelOf` dans
+  `SearchableSelect`, `SearchableMultiSelect`, donc many2one, étiquettes et avatars) ;
+  `Many2ManyOrderedList` ; regroupement de `GenericList` (`rowRelationLabels`) et texte d'une
+  cellule (`getDisplayValue`) ; formulaire de modification groupée. Repli « Élément n° 12 ».
+  « Rechercher plus… » : `GenericListModal` émet aussi les lignes choisies, dont le nom sert de
+  libellé.
+- **Tests :** `backend/tests/test_relation_names.py` (17 : contrat, compte sans groupe, professeur
+  illisible nommé, seuls les identifiants des lignes lisibles nommés, coût constant pour 2 ou 32
+  lignes et pour 2 ou 22 cibles, déclarations valides) ; contre-épreuves faites (sans la relecture
+  système des many2many : 4 échecs ; sans `_display_name_depends` : 24 requêtes au lieu de 4).
+  `TestDisplayNameUnchecked` retiré de `test_access_control.py` ; `TestListSerializationCost` passe
+  par `serialize_records`. Front : `utils/relationNames.test.ts`, `GenericList.groupLabels.test.ts`,
+  `SearchableSelect.relation.test.ts`, `SearchableMultiSelect.relation.test.ts`,
+  `widgets/registry.test.ts`, `GenericListModal.selection.test.ts`. Vitest : 657 réussis ;
+  typecheck OK ; pytest complet : 2 123 réussis, 2 ignorés. Vérifié dans le navigateur (instance de
+  démonstration, compte partagé) : écran Aménagements regroupé par élève, noms affichés, champ
+  « Cours » hors liste nommé, aucune requête `display_name`, route en 404.
+- **Documentation :** `architecture.md` § 18.D réécrit, §§ 18.M, 15.Z, 15.AN et 31.E.
+- **Limite connue, inchangée :** à l'écriture, un many2many ne rattache que des cibles lisibles ; un
+  lien vers une cible illisible n'est ni ajouté ni retiré par le formulaire. Poids : les noms
+  ajoutent environ 8 % à la réponse de la liste des cours (166 ko pour 500 lignes, avant
+  compression).
+
+### 4. SEC-3 et SEC-4 (SSRF, redirection, débit, corps de requête) — vague 0 — fait
+
+- **SEC-3, restauration :** `db_admin_ops.restore_database` restaure **à côté** de la cible (fichier
+  `.<base>.restore.<hasard>.tmp`, base `<base>.restore.<hasard>`, noms hors `SLUG_PATTERN`), contrôle,
+  puis échange (`os.replace` ; double `ALTER DATABASE … RENAME`) ; tout échec laisse la cible intacte.
+  PostgreSQL : rôle `skolastix_db_<base>` (`NOLOGIN`, sans `CREATEDB`/`CREATEROLE`/super-utilisateur,
+  propriétaire de la base, rôle applicatif membre), créé avec la base (création, duplication) et, pour
+  une base existante, à sa première restauration ; supprimé avec la base ; `pg_restore
+  --role=… --no-owner --no-privileges --exit-on-error`, base temporaire depuis `template0`. Contrôle du
+  schéma (`core/restore_check.py`) : code toujours refusé (déclencheurs, vues, règles, fonctions,
+  extensions, schémas, politiques, domaines, index sur expression ou partiels, colonnes générées,
+  tables virtuelles, valeurs par défaut et `CHECK` inconnues en PostgreSQL) ; tables, colonnes et
+  index inconnus (modèles chargés + base remplacée) refusés pour une sauvegarde de la même génération,
+  tolérés et journalisés pour une sauvegarde d'une autre génération (`ir_modules`) ; sauvegarde plus
+  récente que les modules refusée avant écriture. SQLite : `PRAGMA integrity_check`, fichier inspecté
+  en `query_only`, `PRAGMA trusted_schema = OFF` sur toute connexion du processus
+  (`models/base.py`). Annulation d'une mise à niveau ou d'une purge : `trusted=True` (pas de contrôle
+  du schéma, rôle dédié facultatif).
+- **SEC-4, SSRF :** `core/outbound.py` — liste blanche (`host_allowed`, nom exact ou `*.domaine`) et
+  transport `httpx` gardé (`GuardedTransport`, `AsyncGuardedTransport`) : résolution unique, refus si
+  une adresse n'est pas publique, connexion à l'adresse vérifiée (pas de « DNS rebinding »).
+  Assistant : `llm_base.allowed_hosts` (Albert par défaut) et `allow_private_addresses` (faux),
+  `llm_base/config.py` ; vérifiés au réglage de `LLM_ENDPOINT` et à chaque appel ; la raison du
+  fournisseur part au journal, plus dans le message. Web Push : `push.allowed_hosts` (Chrome, Firefox,
+  Safari, Edge), vérifié à l'abonnement et à l'envoi, envoi par le transport gardé.
+- **SEC-4, redirection :** `auth_endpoints.safe_next()` et `utils/safeNext.ts::safeNext()` (même
+  règle : `/` en tête, ni `//` ni `/\`, aucun caractère de contrôle) ; `next` gardé dans la session
+  pendant l'aller-retour OIDC, adresse de retour fixe. Front : appliquée à toutes les pages qui
+  lisent `?next=` (`Login`, `MasterLogin`, `PasswordChange` — où `next` finissait dans un lien —,
+  `SelectDatabase`).
+- **SEC-4, débit :** trois compteurs d'échecs pour la connexion locale (`ip|base|identifiant`, IP
+  seule `auth.rate_limit_attempts_per_ip` = 50, `base|identifiant` `auth.rate_limit_attempts_per_account`
+  = 20) ; Argon2 factice (`models/user.py::_DUMMY_PASSWORD_HASH`) pour un identifiant inconnu ou un
+  compte sans mot de passe ; `core/rate_limit.py` borné (compteur vide retiré, balayage des expirés,
+  `MAX_KEYS` = 100 000, plus de `defaultdict` qui créait une entrée à chaque contrôle, verrou).
+- **SEC-4, corps :** `ContentLengthLimitMiddleware` compte les octets reçus en enveloppant `receive`
+  (`RequestBodyTooLarge`, 413), en plus du refus immédiat sur `Content-Length` ;
+  `request_body { max_size 500MB }` dans `Caddyfile.example` (validé par `caddy validate`, Caddy
+  2.6.2) et `client_max_body_size` dans l'équivalent nginx.
+- **Tests :** `test_restore_safety.py` (23, dont 9 sur un vrai PostgreSQL local : attaques refusées
+  par `pg_restore` — `dblink`, déclencheur d'événement — ou par le contrôle — fonction et déclencheur,
+  `DEFAULT pg_read_file(...)`, table inconnue —, cible intacte, aucune base temporaire restante) ;
+  `test_outbound.py` (31) ; `test_auth_redirect.py` (aller-retour OIDC simulé) ; ajouts à
+  `test_push_notifications.py`, `test_llm_relay.py` (le test « raison affichée » devient « raison au
+  journal »), `test_local_login_security.py::TestRateLimitCounters`,
+  `test_upload_limits.py::TestBytesAreCounted` ; front `utils/safeNext.test.ts`. Contre-épreuve du
+  comptage des octets faite (3 échecs avec l'ancien middleware). `test_modules_upgrade.py` supprime
+  aussi le rôle dédié de ses bases PostgreSQL. Vitest : 675 réussis (117 fichiers) ; typecheck OK ;
+  pytest complet : 2 236 réussis, 2 ignorés, en 9 min 43.
+- **Documentation :** `architecture.md` §§ 17.E (redirection), 17.H (débit), 19.C et nouveau 19.F
+  (restauration), 24.D et 24.E (corps), nouveau 24.F (SSRF), 28.P (assistant), 32.E (notifications) ;
+  `superadmin_doc.md` §§ 3 (PostgreSQL : `CREATEDB` et `CREATEROLE`), 4 (débit, taille, liste de
+  contrôle), 7 (restauration), 11 (`llm_base.allowed_hosts`), 13 (`push.allowed_hosts`) ;
+  `instance.example.yaml` (sections `llm_base:`, `push.allowed_hosts`, nouveaux compteurs `auth:`).
+- **Restes et points à trancher :**
+  - **mise à jour d'une instance** : une base dont l'assistant ne pointe pas vers Albert cesse de
+    fonctionner tant que son hôte n'est pas ajouté à `llm_base.allowed_hosts` ; sous PostgreSQL, le
+    rôle applicatif doit recevoir `CREATEROLE`, sinon la restauration est refusée (création et
+    duplication continuent, sans rôle dédié) ;
+  - les objets d'une base créée par l'application (schéma joué par `init_prod_data`, colonnes
+    ajoutées par une mise à niveau) restent au rôle applicatif ; seuls ceux d'une restauration
+    appartiennent au rôle dédié. Sans effet sur la protection (la restauration se fait dans une base
+    neuve, sous ce rôle) ; prendre le rôle dédié à chaque connexion (`SET ROLE`) serait une défense
+    de plus, non faite ;
+  - derrière un mandataire sortant (`HTTPS_PROXY`), seule la liste blanche s'applique (le mandataire
+    résout et se connecte lui-même) ;
+  - le compteur par compte permet de bloquer un compte 15 minutes en échouant 20 fois depuis
+    plusieurs adresses (revers assumé par l'audit) ;
+  - une base temporaire PostgreSQL (`<base>.restore.…`, `<base>.old.…`) laissée par un arrêt brutal
+    est invisible dans la console et reste à supprimer à la main ;
+  - non vérifié dans le navigateur (changements couverts par les tests ; la page de changement de
+    mot de passe n'affiche son lien qu'après un changement réussi).
+
+### 5. SEC-5 (bombe ZIP, `email_verified`, clé de démonstration), BACK-8 point 2, MOD-4 point 5 — vague 0 — fait
+
+- **SEC-5, bombe ZIP :** `base_school_french/models/zip_xml.py::_read_member` refuse d'emblée un
+  membre dont la taille annoncée (`file_size`) dépasse `server.max_upload_mb`, puis lit le membre
+  par morceaux (`archive.open`, 256 Kio) en comptant les octets décompressés, et s'arrête dès que le
+  compte dépasse la limite (même message que `assert_within_limit`). Taille annoncée trop petite :
+  le `zipfile` de Python tronque, le CRC échoue, le fichier est « illisible » (plus d'exception
+  `BadZipFile` non traduite).
+- **SEC-5, `email_verified` :** `InstanceSession.email_verified` (cookie, reporté à chaque
+  réémission ; faux pour un cookie antérieur) ; `oidc_callback` le calcule : revendication
+  `email_verified` vraie (booléen ou chaîne `"true"`, `oidc.py::claim_is_true`, ou le claim que
+  `claim_mapping` associe à `email_verified`), ou fournisseur `trust_email: true`
+  (`IdentityProviderConfig`, faux par défaut, `oidc.py::provider_trusts_email`) ; sans adresse,
+  jamais garanti. `database.py::current_db_user` ne promeut un compte `pending` que si l'adresse
+  est garantie, comparaison normalisée (`models/user.py::normalize_email`, `lower(trim(...))` côté
+  SQL) ; `create_database` écrit la ligne `pending` normalisée.
+- **SEC-5, clé de démonstration :** `core/secret_key.py::instance_secret_key()`, seule source de la
+  clé (lue par `instance_session.py`, dont le signataire devient paresseux, et la
+  `SessionMiddleware` de `main.py`). `secret_key` absente, vide ou égale à l'ancienne valeur de
+  démonstration → clé tirée au hasard au premier démarrage dans `run/secret_key` (0600, création
+  atomique par `os.link`, droits resserrés si élargis, fichier vide remplacé), réutilisée ensuite.
+  `secret_key` devient `Optional[str] = None` (`DEMO_SECRET_KEY` ne sert plus qu'à reconnaître
+  l'ancienne valeur). `startup_checks.py` : plus de refus sur la valeur de démonstration (elle ne
+  signe plus rien) ; la clé est calculée au démarrage (répertoire non inscriptible →
+  `ConfigurationError`), avertissement si l'ancienne valeur est encore écrite, rappel « même clé sur
+  chaque machine » hors poste local. `install.sh` tire la clé en créant `instance.yaml` (fichier en
+  0600, vérifié par `grep`). `start_services.sh` écoute sur `127.0.0.1` (backend ET Vite), sur le
+  réseau seulement avec `start --network` / `restart --network` ou `SKOLASTIX_LISTEN_HOST=0.0.0.0` ;
+  le proxy de Vite vise `127.0.0.1` (`frontend/vite.config.ts`).
+- **BACK-8 point 2 :** `create_database` passe en `def` (le courriel, asynchrone, part depuis son
+  fil par `asyncio.run`, `password_reset_email_sent` inchangé) ; `password_reset_request` passe en
+  `def` et envoie le courriel **après** la réponse (`BackgroundTasks`,
+  `_send_reset_email_after_response`, qui journalise l'échec) ; `generate_report` lisait les modules
+  inactifs sur la boucle : passé par `run_in_threadpool`. Test d'architecture
+  `tests/test_async_routes.py`, sans liste d'exceptions : dans une route `async def`, la session de
+  `Depends(get_db)` ne sert que d'argument à `run_in_threadpool(...)` (`db.get_bind()` toléré), et
+  aucune session n'est ouverte à la main (`sessionmaker_for`, `Session(...)`) hors de lui ; le test
+  vérifie qu'il voit les routes des rapports et de l'assistant, et qu'il attrape deux routes
+  fautives fabriquées.
+- **MOD-4 point 5 :** l'adaptateur Timefold journalise (`logger.exception`) et lève
+  `HeatmapUnavailableError` (`engine_protocol.py`, `HTTP_EXCEPTIONS = [(…, 500)]` du module
+  `timetable_solver`) : 500 au format habituel (`detail` générique, traduit). Le front l'affichait
+  auparavant comme une aide au placement (réponse 200 `{error, traceback}`) ; il rend maintenant
+  `null` (« aide indisponible »). Java et `java_heatmap_hook/` non touchés (le commentaire de
+  `heatmap_proxy.py` qui parle de `{"error", "traceback"}` est donc resté tel quel).
+- **Tests :** nouveaux `base_school_french/tests/test_zip_xml.py` (7), `tests/test_oidc_email_verified.py`
+  (19), `tests/test_secret_key.py` (11, dont un second processus qui relit la clé),
+  `tests/test_async_routes.py` (4) ; ajouts à `test_instance_admin.py::TestPendingPairingPromotion`
+  (`email_verified` faux ou absent, normalisation), `test_password_reset.py` (courriel après la
+  réponse, réponse qui n'attend pas un serveur lent, route `def`), `test_startup_checks.py`
+  (réécrit : valeur de démonstration ignorée partout, répertoire non inscriptible),
+  `test_solver.py` (erreur journalisée, message sans pile ; 500 au format `detail`) ;
+  `test_fail2ban_filter_contracts.py` adapté à la route `def`. Contre-épreuves : ancien code de
+  `zip_xml` → 3 échecs ; `inactive_modules(db)` remis sur la boucle → le test d'architecture le
+  nomme. pytest complet : 2 285 réussis, 2 ignorés, en 9 min 52 ; vitest : 675 réussis
+  (117 fichiers) ; typecheck OK.
+- **Documentation :** `architecture.md` §§ 9.J (`run/secret_key`), 17.E (adresse garantie,
+  `trust_email`), 17.G (courriel après la réponse), 18.J (`HeatmapUnavailableError`, jamais de pile
+  d'appels), 18.K (routes `async` et session SQL), 24.B (pré-appariement complété, clé de
+  démonstration supprimée), 24.D (bombe ZIP), 23.C (HTTPS : écoute locale), 27.B (écoute locale de
+  `start_services.sh`), 27.J (table des fichiers du paquet) ; `superadmin_doc.md` §§ 2.5, 2.6
+  (`--network`), 3, 4 (clé générée, renouvellement, plusieurs machines, liste de contrôle), 5
+  (`email_verified`, `trust_email`), 7 (admin désigné) ; `instance.example.yaml` (`secret_key`,
+  `trust_email`) ; nouveau texte traduit dans `timetable_solver/i18n/en.po`.
+- **Restes et points d'attention :**
+  - **poste de développement :** au rechargement du serveur, `run/secret_key` a été généré (le
+    `instance.yaml` du dépôt n'a pas de `secret_key`) : les sessions ouvertes sont à rouvrir. Au
+    prochain `./start_services.sh restart`, l'application n'écoute plus que sur `127.0.0.1` :
+    `restart --network` pour la joindre depuis la machine hôte ou une tablette ;
+  - **mise à jour d'une instance OIDC :** un administrateur désigné « en attente » n'est plus
+    rattaché si son fournisseur n'envoie pas `email_verified: true` ; ajouter `trust_email: true`
+    au fournisseur s'il fait autorité (à vérifier pour EduConnect, jamais testé contre un vrai
+    fournisseur) ;
+  - **plusieurs machines** sans `secret_key` commune auraient chacune leur clé générée : documenté,
+    pas détecté ;
+  - `password_reset_request` écrit encore le jeton dans la requête quand le compte existe (quelques
+    millisecondes d'écart, contre quelques centaines avant) ; le faire en tâche de fond demanderait
+    une session à part ;
+  - `lower()` de SQLite ne met en minuscules que l'ASCII : une adresse à majuscules accentuées
+    n'est pas normalisée côté SQL (l'écriture de la ligne `pending`, elle, l'est en Python) ;
+  - non vérifié dans le navigateur (couvert par les tests ; l'aide au placement Timefold n'est
+    joignable qu'avec Timefold comme moteur serveur).
+
+### 6. SEP-1, première partie (points 1 à 4, 6 hors reprise, 8 et 9), avec le bandeau de nouvelle version de SEP-3 — vague 0 — fait
+
+- **Verrou du calcul navigateur (points 1, 3, 4) :** même ligne `exclusive_mode_state`, même `UPDATE`
+  conditionnel que `claim_job`, plus un bail (`core/exclusive_mode.py` : `claim_lease`, `renew_lease`,
+  `settle_lease`, `release_lease`, `mark_lease_stale`, `reclaim_stale_lease`, `lease_status` ;
+  colonnes `lease_id`, `lease_expires_at`, `lease_renewed_at`, `last_lease_id`, `last_lease_outcome`,
+  `last_lease_taken_by`, `last_lease_taken_at`, `job_stop_requested_by`, toutes facultatives et
+  ajoutées aux bases existantes par la détection des ajouts du socle — vérifié sur une copie de la
+  base de démonstration). `job_kind` préfixé `client:`. Routes : `POST /api/solver/{kind}/claim` (423
+  `SOLVE_IN_PROGRESS`), `GET …/problem?lease=` (422 `SOLVE_LEASE_REQUIRED` sans bail, sauf
+  `preview=true` pour l'aide au placement et le score locaux), `POST /api/solver/lease/renew`,
+  `POST /api/solver/lease/release`, `POST …/result` (bail, version du moteur, `keep_lease`,
+  `cancelled`, `step` ; écriture et levée du verrou dans le même commit, `rollback` si le bail n'y est
+  plus ; « déjà enregistré » pour le résultat final et pour une étape intermédiaire déjà enregistrée).
+  Expiration paresseuse : 3 min, renouvellement 60 s par le Worker entre deux paquets et au retour du
+  réseau ; reprise par un autre calcul (`claim_lease`, `request_job`, tentée seulement si la base est
+  occupée : le test « une seule écriture de plus » reste vrai) ou par une écriture confirmée (garde-fou
+  `before_flush` : 409 `SOLVE_LEASE_STALE`, confirmation dans `apiFetch` pour toute l'application,
+  rejeu avec `X-Skolastix-Take-Over-Solve`, reprise dans la transaction de l'écriture). `/status` ne
+  reprend rien. `recover_job` ignore un bail.
+- **Version du moteur (point 2) :** `RULES_VERSION` calculée à la compilation (`klepsydrix_solver_core/build.rs`,
+  empreinte FNV-1a des sources du cœur, du fork `vendor/` et du `Cargo.lock`, fins de ligne
+  normalisées), exposée par `klepsydrix_solver_py.rules_version()` et la fonction WASM
+  `rules_version()` ; vérifiée à la prise du verrou et au résultat (409 `SOLVER_ENGINE_OUTDATED`).
+  Module Python et WASM recompilés (release). **Bandeau de nouvelle version (SEP-3 point 3)** :
+  `dist/build-id.txt` écrit par `vite build`, en-tête `X-Skolastix-Build` (`core/build_id.py`),
+  comparaison dans `apiFetch` (`services/appVersion.ts`), `NewVersionBanner.vue` ; le calcul navigateur
+  attend le rechargement.
+- **Fermeture et échec (point 6, sans la reprise) :** `release` sur échec ; `pagehide` →
+  `sendBeacon` vers `POST /api/exclusive-mode/lease/stale` (route du socle, montée hors des
+  dépendances applicatives, base dans le corps, session d'instance et bail exigés) ; réseau coupé à
+  l'envoi : le résultat est renvoyé au retour du réseau (message dans la fenêtre de calcul).
+- **Voile chez l'auteur, bandeau ailleurs (point 8) :** `/status` ajoute `mode`, `is_mine`,
+  `requested_by_name`, `requested_at`, `lease_stale`, `silent_seconds`, `can_stop` ; `solver.ts` n'ouvre
+  le voile que pour l'auteur (calcul serveur : tous ses onglets ; navigateur : l'onglet qui calcule),
+  sinon `SolverRunningBanner.vue` (nouvelle entrée `banners` du registre des modules), sondé toutes
+  les 45 s ; `/stop` réservé à l'auteur et au groupe « Admin » (403 `SOLVE_STOP_FORBIDDEN`, toujours
+  pour un calcul navigateur), arrêt noté et nommé dans la notification de fin ; bouton « Arrêter le
+  calcul de … » avec confirmation pour l'administrateur. Bilan `interrupted` (« Calcul interrompu »).
+  Les codes suivent le format actuel (`detail: {code, message}`) ; `error_handlers.py` donne cette
+  forme à toute exception qui déclare un `code`.
+- **Tests :** `timetable_solver/tests/test_client_solve_lease.py` (26), `test_wasm_score_parity.py`
+  (+1 : même version des règles pour les deux binaires), `tests/test_build_id.py` (4), aller-retours
+  de `test_api.py` mis à jour ; front : `useClientSolve.lease.test.ts` (7), `solver.author.test.ts` (5),
+  `SolverRunningBanner.test.ts` (6), `services/api.solveLease.test.ts` (5), `solver.selection.test.ts`
+  (+1). Vitest : 699 réussis (121 fichiers) ; typecheck OK ; pytest complet : 2 315 réussis,
+  2 ignorés, 1 échec (`test_system_mode_sessions` : justification « mode système » manquante sur la
+  session de la route `sendBeacon`), corrigé puis relancé seul : réussi. Vérifié dans le navigateur
+  (copie de la base de démonstration, deux comptes) : placement réel dans le navigateur avec prise du
+  verrou, renouvellement observé en base, écriture d'une autre utilisatrice refusée (423), `/stop`
+  refusé (403), « Arrêter » qui enregistre et rend le verrou (issue `stopped`) ; bandeau « Calcul en
+  cours, lancé par … », puis « ne donne plus de nouvelles depuis 4 min » ; boîte « Calcul sans
+  nouvelles » puis écriture qui reprend le bail (`interrupted`, repris par l'utilisatrice) ; bandeau
+  disparu au sondage suivant ; bandeau de nouvelle version avec une interface compilée d'une autre
+  version.
+- **Documentation :** `architecture.md` nouveau § 9.K, §§ 9.J, 15.T, 26.C, 26.H (le paragraphe « ne
+  prend aucun verrou » réécrit), 26.N, 28 (entrée `banners`), 32.D (nouvelle version), 32.E ;
+  `spec.md` (mode client, « Les autres pendant un calcul », arrêt réservé, bilan, notification) ;
+  `user_doc/chef_etablissement_doc.md` (§ 8, lecture seule, bandeau, arrêt), `superadmin_doc.md`
+  (§ 3, les deux binaires du moteur ensemble) ; traductions anglaises (front et back).
+- **Restes et points d'attention :**
+  - **partie B, non faite** (point 7 et fin du point 6) : reprise après fermeture (IndexedDB, Web
+    Locks, `POST …/resume`), confirmation `beforeunload` ; le terrain est prêt (`step`, `job_params`,
+    `last_lease_*`) — faite depuis, voir l'entrée 7 ;
+  - le module Python et le WASM doivent être recompilés ensemble à chaque changement du cœur Rust
+    (sinon tout calcul navigateur est refusé) — `install.sh` le fait ; en développement, penser à
+    `build_solverforge.sh` puis `--wasm` ;
+  - la lecture du problème sans bail (`preview=true`) reste ouverte à qui a le droit de lire les
+    cours : elle n'enregistre rien, mais elle n'est pas « exigée sous bail » au sens strict ;
+  - un « Arrêter » cliqué pendant la prise du verrou, avant que le Worker démarre, est ignoré (comme
+    avant) ;
+  - constaté en vérifiant, sans rapport avec ce chantier : `GET /api/generic/teachers` et `divisions`
+    répondent 500 pour un compte du groupe « Gestionnaire » (`prefetch_for_serialization`,
+    `selectinload` sur une `property`, cf. BACK-5) ; `test_instance_restore.py` laisse un fichier vide
+    `college-a.db` à la racine du dépôt.
+
+### 7. SEP-1, seconde partie (point 7 et fin du point 6 : reprise après fermeture, confirmation à la fermeture), avec FRONT-6 point 5 — vague 0 — fait
+
+- **Confirmation avant de fermer la page (fin du point 6) :** le calcul s'inscrit dans
+  `useUnsavedChanges.ts` comme une source **« page seule »** (`pageOnly`, nouveau) : `isDirty` vrai tant
+  qu'un calcul tourne dans l'onglet ; elle compte pour `beforeunload` (`hasUnsavedChangesOnPage`), pas
+  pour `confirmLeave()` — changer d'écran n'arrête pas le calcul et ne doit rien demander.
+- **Sauvegarde (point 7) :** boucle des paquets sortie du Worker dans `solveLoop.ts` (testable sans
+  moteur), qui accepte un `Schedule` déjà converti et les compteurs (temps écoulé, meilleur score,
+  temps sans amélioration) et ne consomme que le budget restant. Le Worker écrit la sauvegarde dans
+  IndexedDB (`solveCheckpoint.ts` : base `skolastix-solver`, magasin `checkpoints`, clé = base ; bail,
+  utilisateur, version du moteur, lancement `SolveLaunch`, étape, domaine et gel souple de la passe,
+  `id_by_index`, `Schedule`, règles d'arrêt, compteurs) seulement quand le meilleur score progresse et
+  au plus toutes les 30 s ; la page l'efface après chaque résultat enregistré, sur un refus, un échec ou
+  un abandon. Stockage derrière l'interface `CheckpointStore` (IndexedDB dans l'application, mémoire
+  dans les tests : `fake-indexeddb` n'est pas installé, et happy-dom n'a pas d'IndexedDB).
+- **Web Locks :** verrou `skolastix-solve:<base>` tenu par l'onglet qui calcule (du `claim` à la fin) ;
+  à l'ouverture, `probeResume` le tente avec `ifAvailable` — tenu : calcul vivant ailleurs, rien à
+  proposer (le bandeau « Votre calcul tourne dans un autre onglet » existe déjà) ; libre : il est gardé
+  pendant toute la proposition (un second onglet ne propose pas la même reprise).
+- **Serveur :** `exclusive_mode.resume_lease` (`UPDATE` conditionnel sur l'ancien bail, nouvel
+  identifiant, échéance repoussée, jeton inchangé) et `POST /api/solver/lease/resume`
+  `{lease_id, engine_version}` : `resumed` (+ `kind`, `params`), `already_saved`, 409 `SOLVE_LEASE_LOST`
+  (avec `taken_by_name`, `taken_at`), 403 `SOLVE_RESUME_FORBIDDEN` (calcul d'un autre compte), autre
+  moteur → verrou rendu (`interrupted`) puis 409 `SOLVER_ENGINE_OUTDATED`. `release` accepte aussi
+  l'issue `interrupted` (« Abandonner »). Pas de changement de schéma.
+- **Interface :** `solver.ts::offerResume` (branchement `start`, avant le premier sondage de `/status`,
+  qui reste muet pendant la proposition), bandeau `SolverResumeBanner.vue` (entrée `banners` du
+  module) : « Votre calcul a été interrompu à 6 min 40 s (onglet fermé). Personne n'a modifié la grille
+  depuis. [Reprendre le calcul] [Abandonner] » ; reprise impossible : « Claire Martin a modifié la
+  grille à 20:34 : le calcul ne peut pas reprendre » [Relancer] [Fermer], ou nouvelle version
+  [Fermer]. « Reprendre » (`useClientSolve.resume`) renouvelle d'abord le bail, relance le Worker depuis
+  la sauvegarde (message `resume` + `limits`, sans `GET …/problem`), avec le voile, puis enchaîne la
+  suite (passe souple, phase « salles ») sous le même bail. Une sauvegarde d'un autre compte n'est
+  jamais proposée (`whoami`) ; serveur injoignable : rien n'est proposé, la sauvegarde est gardée.
+- **FRONT-6 point 5 :** `wasmModule.ts` compile le moteur une fois par page
+  (`WebAssembly.compileStreaming`, repli sur `WebAssembly.compile`) et `createEngineWorker` transmet le
+  `WebAssembly.Module` en premier message (`init`) aux Workers de calcul et de la heatmap, qui
+  appellent `init({ module_or_path: module })` ; repli sur une compilation propre au Worker si la
+  page n'a pas pu compiler. Chaque Worker de calcul reste créé pour une passe et terminé ensuite.
+- **Tests :** back : `test_client_solve_lease.py` +9 (reprise acceptée sans écriture, nouveau bail et
+  ancien inutilisable, puis résultat enregistré ; refusée après une écriture confirmée ou un autre
+  calcul, avec qui et quand ; une seule de deux reprises simultanées — deux fils, barrière — ;
+  `resume_lease` compare-and-set ; « déjà enregistré » ; calcul d'un autre ; moteur périmé ; abandon
+  `interrupted`), 35 au total. Front : `solveLoop.test.ts` (9 : la boucle reprise consomme le budget
+  restant, garde ses compteurs…), `solveCheckpoint.test.ts` (5 : rythme des sauvegardes, échec
+  d'écriture, effacement conditionnel, Web Locks simulés), `useClientSolve.resume.test.ts` (16 :
+  `beforeunload` pendant un calcul et pas après, `confirmLeave` non bloqué, module compilé transmis,
+  sauvegarde transmise puis effacée, verrou du navigateur, reprise qui enchaîne la passe souple,
+  reprise de la phase « salles », bail repris pendant la proposition, reprise impossible, autre
+  compte, serveur injoignable, abandon, `pagehide` pendant la proposition), `solver.resume.test.ts` (4 :
+  bandeau et boutons), `wasmModule.test.ts` (2) ; mocks de `useClientSolve`, `useLocalHeatmap.test.ts`
+  et `useClientSolve.lease.test.ts` adaptés (message `init`). **Suite complète du back :
+  2 325 réussis, 2 ignorés, 0 échec, en 10 min 26** (première suite complète depuis le dernier
+  correctif de la partie A). **Vitest : 735 réussis, 126 fichiers ; typecheck OK.** `vite build`
+  vérifié (un seul `.wasm` empaqueté, Workers avec leurs imports TypeScript). Traductions anglaises
+  ajoutées (front et back ; le relevé avait pré-rempli des traductions floues fausses, corrigées).
+- **Vérifié dans le navigateur** (copie de la base de démonstration, compte de test à mot de passe
+  généré) : placement lancé dans le navigateur, verrou du navigateur tenu, sauvegardes écrites par le
+  Worker dans IndexedDB (0,8 Mo, à 5 s puis 35 s), `beforeunload` bloqué pendant le calcul ; page
+  quittée → bail marqué échu par `sendBeacon` ; réouverture → bandeau « interrompu à 35 s… », bail
+  échangé en base ; « Reprendre » → voile, reprise à 40 s écoulées, puis « Arrêter » : résultat
+  enregistré sous le nouveau bail (issue `stopped`), sauvegarde et verrou du navigateur rendus. Second
+  essai (« Optimiser ») : page quittée, bail repris par une écriture simulée de Claire Martin →
+  bandeau « Claire Martin a modifié la grille à 20:34… » [Relancer] [Fermer], sauvegarde effacée. Un
+  seul téléchargement du `.wasm` par page (les Workers n'en font plus).
+- **Documentation :** `architecture.md` § 9.K (introduction, point 7 complété par la confirmation à la
+  fermeture, nouveau point 8 « Reprise après la fermeture de l'onglet », tests), § 15.AI (source
+  « page seule »), § 26.H (compilation unique du moteur, « Fermeture et reprise », limites), § 26.I
+  (Worker de la heatmap) ; `spec.md` (mode client : confirmation, sauvegarde, bandeau de reprise,
+  reprise impossible, autre onglet, sans sauvegarde ; correction de « fermer l'onglet libère la base
+  aussitôt ») ; `user_doc/chef_etablissement_doc.md` (§ 8, reprise).
+- **Restes et points d'attention :**
+  - `sendBeacon` n'est pas garanti : dans le navigateur intégré, il est arrivé une fois sur deux. Sans
+    lui, la reprise reste possible (le bail est seulement plus long à échoir pour les autres) ;
+  - Web Locks et IndexedDB ne valent que pour un même navigateur et un même profil : un calcul lancé
+    ailleurs ne se reprend pas (prévu par l'audit) ;
+  - « Reprendre » cliqué sans réseau : le renouvellement échoue, le calcul se termine en échec et la
+    sauvegarde est effacée (on pourrait la garder et proposer de réessayer) ;
+  - la confirmation `beforeunload` n'a été vérifiée que par l'événement (le navigateur intégré n'affiche
+    pas sa boîte) ;
+  - non vérifiés dans le navigateur, couverts par les tests : second onglet pendant le calcul
+    (`elsewhere`), « Abandonner », « Relancer », moteur périmé à la reprise ;
+  - le coût réel de la compilation WASM évitée (FRONT-6) n'a pas été mesuré.
+
+### 8. Fin de la vague 0 : SEP-2, SEP-4, MOD-1, BACK-4, BACK-5, bogues de la section 1.4 — fait
+
+- **SEP-2 — conditions d'écran déclaratives, plus aucun `new Function`.** `'unsafe-eval'` n'est pas
+  ajouté. Une condition (`invisibleExpr`, `requiredExpr`, `readOnlyExpr`, `invisible` / `required` /
+  `readOnly` d'un `ui.json`, décorations, drapeaux `create` / `edit` / `delete`) est un booléen ou un
+  **domaine**, évalué par `utils/domain.ts` via `utils/fieldExpressions.ts::evaluateCondition` ;
+  la `condition` d'une action porte sur la sélection : un domaine (au moins un enregistrement le
+  vérifie) ou `{domain, min_records, max_records}` (`selectionConditionMet`) ; une valeur calculée
+  s'écrit `{"field": "parent.id"}`. Trois ajouts propres à l'interface : `parent.<champ>`,
+  `<champ>.count` (« une seule matière »), `id` faux pour une ligne « new_… » (et texte vide = vide).
+  Les 12 `new Function` ont disparu (`GenericForm` ×6, `GenericList` ×3, `GenericPivot`,
+  `Many2ManyOrderedList`, `fieldExpressions`). **Toutes** les expressions migrées : 10 dans
+  `ui.json` (dont 5 `readOnly` de colonnes ou de mise en page), et dans le Python
+  `system_setting.py` (`_keys_condition`), `student.py` ×2, `constraint.py` ×4, `course.py` ×5,
+  `course_classroom_requirement.py` ×2, `grid_day_settings.py` ×2, `timetable_base/student.py` ×2,
+  `grid_settings.py`, `service_planning.py` ×2, `course_placement.py` ×6. Compatibilité : les clés
+  `*Expr` restent lues ; une chaîne JavaScript (module tiers) n'est jamais évaluée — signalée une
+  fois dans la console, elle vaut « faux », ce qu'elle valait déjà en production ; `{expr}` est encore
+  lu s'il s'agit d'un simple chemin.
+- **Deux évaluateurs d'accord.** Jeu de cas commun `backend/tests/domain_parity_cases.json` (34 cas :
+  comparaisons, valeurs vides, `in` / `not in`, `like` / `ilike`, `&` `|` `!`, many2many), rejoué
+  contre `compile_domain` (`test_domain_parity.py`) et contre le navigateur
+  (`utils/domain.parity.test.ts`, qui rejoue aussi les cas comme conditions d'interface). **Écart
+  trouvé et corrigé côté serveur** : 7 cas divergeaient — `= false` comparait à 0 au lieu de
+  « vide », `!=` et `not in` écartaient les valeurs vides. Le serveur suit désormais la sémantique
+  d'Odoo, celle du navigateur (`access_control._scalar_clause`). La négation `!` reste la négation
+  SQL (logique à trois valeurs), pour ne pas rouvrir les conditions « inconnues » des droits
+  (`_unknown_clause`). Différence restante, documentée : `like` est insensible à la casse sous
+  SQLite seulement.
+- **Bout en bout sur le bundle servi par `spa.py`.** `test_spa_bundle_e2e.py` (+ `spa_bundle_bootstrap.py`,
+  `spa_bundle_harness.mjs`) : instance temporaire, `vite build`, uvicorn, Chromium du système piloté
+  par `playwright-core` ; vérifie l'en-tête exact de `spa.py` (sans `'unsafe-eval'`), qu'il est
+  appliqué (script inline refusé), aucune violation pendant le parcours, et la condition du « Motif
+  de sortie » d'un élève (lecture seule sans date de sortie, modifiable dès qu'on en saisit une).
+  **Contre-épreuve faite** : le bundle construit depuis `HEAD` (avec `new Function`) et l'ancienne
+  expression → quatre violations `script-src eval`, test en échec ; le bundle actuel → réussi.
+  Opt-in (`SKOLASTIX_E2E_BUNDLE=1`, bundle désigné par `SKOLASTIX_E2E_DIST`) : un bundle plus ancien
+  que le code donnerait un faux échec.
+- **Garde-fou** : `test_ui_conditions.py` parcourt tous les `ui.json`, les `info` de champs, les
+  actions et les assistants des modules chargés : aucune chaîne JavaScript, domaines bien formés.
+- **SEP-4 — suppression avec impact en une transaction.** Règle dans le `delete()` des modèles :
+  extensions `timetable_base` de `Teacher`, `NonTeachingStaff`, `Division`, `Group`, et `Classroom`
+  (`placement_impact.py` : `unplace_courses`, en mode système comme une cascade). Impact annoncé par
+  le mécanisme générique : `CRUDMixin.delete_confirmations` (+ `merge_confirmations`),
+  `generic.py::require_delete_confirmation` sur `DELETE /{id}` et `bulk_delete` → 409
+  `confirmation_required` sans `?confirmations=` ; cours lisibles nommés (nom, créneau), les autres
+  comptés. Front : `api.deleteGenericItem(s)` ouvre `SaveConfirmationDialog` (effets sans choix en
+  liste, `danger` → bouton d'alerte), rejoue, renvoie `confirmed: true` ; `App.vue` recharge alors la
+  grille ; `ConfirmationCancelledError` pour un refus. **Supprimés** (inutiles, vérifié par
+  `git grep`) : routes `simulate-change` et `apply-change` (GEN-5 les citait : il ne reste que les
+  6 routes de placement et l'emploi du temps d'un élève), crochet `deleteImpact`, type `DeleteImpact`,
+  `ImpactConfirmDialog.vue`, `api.simulateChange` / `applyChange`, l'ancien test
+  `test_structures_simulate_and_apply_change`. L'écart `NonTeachingStaff` d'`apply-change` et
+  `diagnostic_history_id: 42` disparaissent avec elles. **Choix d'interface** : la confirmation
+  générique reste demandée d'abord ; une suppression à impact demande donc deux validations (la
+  seconde montre les cours touchés). Vérifié dans le navigateur (bundle servi par `spa.py`) :
+  corbeille d'un professeur dont un cours est placé → confirmation → « Cours retirés de la grille »
+  (« Mathématiques - 6e A - LOVELACE, Lundi 08h00 ») → « Supprimer et retirer de la grille » →
+  professeur supprimé, cours non placé.
+- **MOD-1 — module inactif.** `_run_constraints` cherche chaque `@constrains` couche par couche et saute
+  celles d'un module inactif (`base.py::_active_constraint_methods` ; ne regarde plus que les
+  fonctions, sans évaluer propriétés ni relations — même ensemble de 99 contrôles vérifié sur tous
+  les modèles, modules tous actifs). Surcharges `create`, `update`, `delete`, `copy`, `default_get`,
+  `delete_confirmations` d'une extension : enveloppées à l'application de l'extension
+  (`extension.py::_gate_by_activation`), elles passent la main à `super(couche, …)` si le module est
+  inactif dans la base de la session. Docstring d'`activation.py` et § 28.M mis à jour (la limite
+  restante : les autres méthodes d'un module sur un modèle partagé).
+- **BACK-4** : `limit` ≤ 1 000 (`MAX_LIST_LIMIT`, 422 au-delà) ; front compatible (pages de 500, défaut
+  de `fetchGenericList` à 1 000 ; deux tests Playwright de `frontend/e2e/` demandent 1 000).
+- **BACK-5** : `prefetch_for_serialization` ne précharge que `sa_inspect(cls).relationships` ;
+  `constraint_record` (propriété) est lue ligne par ligne. Les deux groupes restreints du socle
+  (« Consultation » et « Gestionnaire », lecture filtrée des filtres enregistrés) avaient l'erreur.
+- **Section 1.4** : dédoublonnage `session.id` / `session_id` — le code fautif a disparu avec
+  l'orchestration front (le serveur dédoublonne par clé `course:<id>`) ; tri des relations par
+  libellé — `GenericList.vue::sortsByLabel` (liste de choix, many2one, et many2many, dont le tri
+  faisait `NaN` sur des tableaux), au clic comme pour `defaultOrder` ; le many2one était déjà trié
+  par nom depuis l'entrée 3 quand les options manquaient, le many2many ne l'était pas.
+- **Hygiène** : `test_instance_restore.py` travaillait sur le dossier des bases de la configuration
+  (la racine du dépôt) — la route vérifie la base après la restauration substituée, ce qui ouvrait
+  `college-a.db` ; le test pointe désormais `settings.database.directory` sur `tmp_path` et oublie
+  l'état de la base avant et après. Le fichier vide `college-a.db` a été retiré de la racine.
+- **Tests :** back — `test_restricted_lists.py` (3 : toutes les listes pour Consultation et
+  Gestionnaire, plafond de `limit` ; contre-épreuve : `teachers` et `divisions` en 500 sans le
+  correctif), `test_modules_activation.py::TestInactiveModuleRules` (5 ; contre-épreuve : 3 échecs
+  sans le correctif), `test_delete_impact.py` (16), `test_domain_parity.py` (34 ; contre-épreuve :
+  7 échecs sans `_scalar_clause`), `test_ui_conditions.py` (7), `test_spa_bundle_e2e.py` (1,
+  opt-in, réussi). Front — `fieldExpressions.test.ts` (réécrit + 10), `domain.parity.test.ts` (68),
+  `GenericList.relationSort.test.ts` (3 ; contre-épreuve : many2many en échec sans le correctif),
+  `api.saveConfirmation.test.ts` (+4), `SaveConfirmationDialog.test.ts` (+1) ; tests existants
+  passés aux domaines (`GenericList.actionsMenu`, `GenericList.subListOptions`,
+  `GenericForm.foldableGroup`, `Many2ManyOrderedList`, `OwnedRelationField`). **Suite complète du
+  back : 2 389 réussis, 3 ignorés (dont le test de bout en bout du bundle, opt-in), en 11 min 54.
+  Vitest : 821 réussis, 128 fichiers ; typecheck OK.** Catalogues : `npm run i18n:extract`
+  (chaînes retirées en obsolètes, « Suppression annulée. » traduite) ; 4 entrées ajoutées au `.po`
+  de `timetable_base`.
+- **Documentation :** `architecture.md` § 5.F (conditions d'interface déclaratives, condition des
+  actions), § 15.X (« Tri sur ce que la colonne affiche »), § 15.AJ (« Suppression avec impact, en
+  une seule transaction »), § 15.AO (valeurs vides côté serveur, jeu de cas commun), § 18.F (routes
+  de changement de structure supprimées), § 18.M (plafond de `limit`, préchargement restreint),
+  § 23.C (test de bout en bout du bundle servi), § 28.M (règles d'un module inactif), § 31.E
+  (`{field}`, domaines), § 33.F (confirmation à la suppression) ; `spec.md` (suppression d'une
+  ressource utilisée par des cours placés, FR-021, modules actifs par base).
+- **Restes et points d'attention :**
+  - **droits écrits à la main** : `!=` et `not in` incluent maintenant les lignes où le champ est vide
+    (sémantique d'Odoo) ; aucune règle livrée n'en utilise, mais une règle d'établissement écrite
+    avec `!=` s'élargit à ces lignes ;
+  - le test de bout en bout du bundle n'est pas lancé par la suite ordinaire : à brancher dans la CI
+    (TRANS-1) après `vite build` ;
+  - une suppression à impact demande deux validations (générique, puis impact) : à fusionner en une
+    seule si l'on préfère, par une route de lecture préalable (non faite, la recommandation
+    demandait le 409) ;
+  - SEP-2 ne couvre que les conditions des écrans : l'audit ne demandait pas de changer
+    `CustomFilter` ni les domaines enregistrés, déjà déclaratifs ;
+  - `[["active_ids", "!=", false]]` diffère de l'ancien `!!model.active_ids` pour une liste vide
+    (`[]` vaut « vide ») — sans cas réel, l'assistant reçoit `null` hors sélection.
+
+### 9. Vague 0 bis — dépendances vulnérables, avec SEC-5 point 7 (dépendances Python verrouillées) — fait
+
+- **Audit initial, avec le réseau** (détail et chiffres : section 12 de l'audit, « Dépendances »).
+  `osv-scanner` 2.8.1 (binaire officiel arm64, empreinte vérifiée contre `SHA256SUMS`, dans le
+  dossier temporaire de la session), `pip-audit` 2.10.1 dans un venv à part, `npm audit` (front et
+  site, avec et sans `--omit=dev`), `cargo audit` 0.23.0 (`cargo install --locked`). Cas manuels :
+  la copie de `solverforge-solver` 0.32.0 (aucun avis RustSec ni OSV pour les crates SolverForge),
+  et le Java, **sans modification** : le `pom.xml` ne déclare que `timefold-solver-core` ; les jars
+  réellement chargés viennent de la wheel `timefold`, lus un par un (`pom.properties`) et interrogés
+  dans OSV (Micrometer, Logback, AssertJ : avis présentés pour décision).
+- **Montées de version.** Python (fichier verrouillé, les autres versions inchangées) : Authlib
+  1.7.2 → 1.9.12, joserfc → 1.7.7, WeasyPrint 69 → 70, Pillow 11.3 → 13.0, cryptography 49 → 50.0.2
+  (d'où fastapi-mail 1.6.5 → 1.6.8, qui bornait cryptography), pydantic-settings → 2.14.2, anyio →
+  4.14.2, dnspython → 2.9.2, brotli → 1.2.1, certifi → 2026.11.20 ; installées dans `backend/.venv`.
+  Front : Vite 5.4.21 → 6.4.6 (faille critique du serveur de développement exposé au réseau, le cas
+  de `start_services.sh --network`), Vue → 3.5.48, Vitest → 4.1.12 (tourne désormais sur le Vite du
+  projet), happy-dom 20 → 21.0.4, et `npm audit fix` pour les dépendances indirectes. Site :
+  `overrides.vite` à `^6.4.6` sous VitePress 1.6.4. Rust : serde 1.0.229 (retirée par son auteur) →
+  1.0.230 (`cargo update -p serde -p serde_core -p serde_derive`, `cargo check --workspace` réussi).
+- **Exceptions** : `security/exceptions.yaml` (11 : Pillow sans correctif, trois avis PyO3, glob et
+  minimatch des outils du front, KaTeX du site, et les trois bibliothèques Java en `pending`),
+  chacune justifiée, réexamen au 2027-03-31. `security/audit_exceptions.py` : `check` (forme et
+  échéances, code 1 sinon), et les options d'exclusion de `pip-audit`, `cargo audit`, osv-scanner
+  (fichier de configuration), plus la liste brute pour comparer `npm audit`. **Résultat final avec
+  ces exceptions : osv-scanner sur les 9 fichiers de verrouillage, 0 faille ; `pip-audit` sur
+  chaque fichier Python verrouillé, 0 ; `cargo audit`, 0 et plus aucune crate retirée.**
+- **Verrouillage Python (SEC-5 point 7).** `backend/requirements.in` (dépendances directes ;
+  `cryptography` ajoutée, importée directement par Web Push ; `pytest` et `maturin` sortis ;
+  `httpx` gardé, avec la raison) → `requirements.txt` universel avec empreintes ;
+  `requirements-dev.in/.txt` (pytest), `requirements-build.in/.txt` (maturin),
+  `requirements-with-timefold.in/.txt`, tous contraints par `requirements.txt` ;
+  `desktop/requirements-windows.in` → `.txt` pour `x86_64-pc-windows-msvc`. `install.sh` installe
+  avec `--require-hashes` (build sauf `--skip-build`, nouvelle option `--dev` pour pytest ; la CI de
+  publication passe à `./install.sh --dev`). Paquets `.deb` et Windows : installation depuis le
+  fichier verrouillé (`--require-hashes --only-binary :all:`), odfpy construit depuis ses sources
+  vérifiées (`--no-binary`, liste dans `backend/tools/sdist_only_packages.sh`, qui remplace
+  `pure_python_wheels.sh` et le `pip freeze` du venv), moteur SolverForge installé à part
+  (`--no-deps`). **Bogue trouvé et corrigé** : `nh3` manquait au paquet Windows alors que
+  `api/generic.py` l'importe au démarrage (depuis l'éditeur de texte mis en forme).
+- **Dependabot** : `.github/dependabot.yml` préparé (pip, npm front et site, cargo sans les crates
+  SolverForge, actions GitHub), sans workflow d'audit (vague 1, TRANS-1).
+- **Tests :** `test_security_exceptions.py` (3 : forme du fichier versionné, échéance, options par
+  outil ; contre-épreuve : un fichier avec un écosystème et des dates mal écrits est refusé). Venv
+  neuf (Python 3.12) installé depuis les fichiers verrouillés avec `--require-hashes` (exécution,
+  dev, build, Timefold) : `pip check` sans erreur ; PDF, rapports, OIDC, Web Push, texte mis en forme,
+  import-export, connexion locale, vérifications de démarrage : 157 réussis, 2 ignorés. Simulation des
+  deux installations des paquets (`--target`, Linux et `x86_64-pc-windows-msvc`) : réussies, odfpy
+  compris. **Suite complète du back après les montées : 2 389 réussis, 3 ignorés** (en 28 min 30,
+  machine saturée par une compilation Rust et le site en parallèle ; `test_security_exceptions.py`,
+  écrit pendant la suite, passé à part : 3 réussis). **Vitest : 821 réussis, 128 fichiers ;
+  typecheck OK ; `vite build` réussi (le moteur WASM inclus, glob et minimatch absents du code
+  livré) ; serveur de développement Vite 6 vérifié.** Site : `vitepress build` et `vitepress dev`
+  réussis avec Vite 6.
+- **Documentation :** `architecture.md` § 27.A (dépendances verrouillées, tableau des fichiers,
+  paquets, audit et exceptions), § 27.G (Vite imposé au site), § 27.J (le paquet installe le fichier
+  verrouillé) ; `audit_architecture.md` section 12 « Dépendances » (et renvoi depuis la section 11) ;
+  `superadmin_doc.md` (option `--dev`, installation verrouillée) ; `desktop/README.md`.
+- **Restes et points d'attention :**
+  - **décision attendue sur le Java** (avis de la wheel `timefold`, `status: pending`) ;
+  - **PyO3 0.22 → 0.29** : chantier à planifier (migration de la liaison Python) pour lever deux
+    exceptions ;
+  - `backend/.venv` contient des outils étrangers à Skolastix (`edge-tts`, `moviepy`, `markitdown`,
+    `playwright`…) qui tirent des paquets vulnérables (aiohttp, urllib3, soupsieve…) ; `moviepy`
+    exige Pillow < 12 et est désormais en conflit (`pip check`) : à sortir dans un venv à part pour
+    `user_doc/demo_video/` ;
+  - le paquet `.deb` et le paquet Windows n'ont pas été reconstruits de bout en bout (compilations
+    Rust et WASM, plusieurs Go) : seules leurs étapes d'installation Python ont été rejouées ;
+  - Dependabot sur des fichiers produits par `uv pip compile` : à vérifier à sa première
+    exécution ; `desktop/requirements-windows.txt` est à régénérer à chaque changement de
+    `backend/requirements.txt` (la CI de la vague 1 peut le vérifier) ;
+  - `desktop/windows/smoke/requirements.txt` (outillage du test de fumée sur la CI Windows) reste
+    sans versions figées ;
+  - npm 11.19 n'exécute plus les scripts d'installation non approuvés (`esbuild`, `vue-demi`) :
+    sans effet constaté (construction, tests et serveur de développement réussis).
+
+### 10. TRANS-1 (CI, passe « sans module », bout en bout du bundle, budgets de requêtes), TRANS-2 point 1 (analyseurs), audit des dépendances en CI (vague 0 bis point 5) — vague 1 — fait
+
+- **CI à chaque poussée** : `.github/workflows/ci.yml`, sur `push` (toutes les branches) et
+  `pull_request` (seulement depuis un fork : une branche du dépôt est déjà vérifiée par sa poussée),
+  avec annulation de la vérification précédente de la même branche. Cinq travaux : `engine` (moteur
+  SolverForge construit une fois par `build_solverforge.sh` — roue du serveur et binaire WASM —, mis
+  en cache par l'empreinte du dossier `rust/` et de `requirements-build.txt`, compilation
+  incrémentale par `Swatinem/rust-cache` sinon, transmis en artefact) ; `backend` en deux passes,
+  `complet` et `socle` (`base_school` et `timetable_base` seulement, la passe « sans module » du
+  § 28.D) ; `bundle-e2e` (`vite build`, Chromium de Playwright, `SKOLASTIX_E2E_BUNDLE=1`) ;
+  `frontend` (`typecheck`, `test:unit`) ; `lint` (cliquet des analyseurs, `actionlint`).
+  Installation commune (action locale `.github/actions/setup-skolastix`) : Python 3.12, Node 24,
+  `./install.sh --dev --skip-build --skip-system` (fichiers verrouillés, `--require-hashes`,
+  `npm ci`), bibliothèques de WeasyPrint par `apt`, roue et binaire de l'artefact. Les binaires
+  téléchargés (osv-scanner, actionlint) ont une version et une empreinte SHA-256 fixées dans le
+  workflow.
+- **Bogue de CI trouvé et corrigé** : importer l'application lit `STANDARD_TIMESLOT_DURATION` dans la
+  base par défaut de l'instance ; sur une machine neuve (sans base), la collecte des tests échoue
+  (36 erreurs `no such table: system_settings`, reproduit avec un dossier de bases vide). La CI crée
+  donc la base (`python -m backend.app.core.init_db`) avant `pytest` ; `release.yml` avait le même
+  défaut (son étape « Tests backend » précédait toute création de base) : même correction.
+- **Passe « sans module » rendue verte.** Elle échouait : 105 tests (11 fichiers) supposaient un
+  module absent — `School(uai=…)` (ajouté par `base_school_french`), événements de notification
+  du module de calcul, routes de l'assistant IA, et un import de `timetable_solver` en tête de
+  `test_spa_and_lazy_engines.py` (refusé par le garde-fou des extensions). Marqueurs
+  `requires_modules` ajoutés : au niveau du fichier pour `test_orm_read_rules`,
+  `test_data_exchange_import/export/rights`, `test_export_templates`, `test_external_ids`,
+  `test_database_summary`, `test_course_constraint_ids` ; au niveau du test pour trois tests de
+  `test_gestionnaire_group`, trois de `test_push_notifications` (et la classe `TestSolverJobEnd`), un
+  de `test_async_routes`, un de `test_spa_and_lazy_engines` (import déplacé dans le test).
+  § 28.D le documente.
+- **Audit des dépendances en CI** : `.github/workflows/dependency-audit.yml`, chaque lundi, et à chaque
+  poussée ou demande de fusion qui touche un fichier de dépendances ou `security/`. Il lance
+  `audit_exceptions.py check` (exception mal formée ou échue : échec), puis osv-scanner 2.8.1 sur les
+  dix fichiers de verrouillage (Python ×6, `package-lock.json` ×2, `Cargo.lock`, `pom.xml`) avec la
+  configuration tirée de `security/exceptions.yaml`. **Choix** : osv-scanner seul (une base pour les
+  cinq familles, une configuration) plutôt que `pip-audit` + `npm audit` + `cargo audit` ; et toute
+  faille non justifiée bloque, quelle que soit sa gravité (osv-scanner n'a pas de seuil ; l'état de
+  référence est à zéro ; une faille faible se justifie par une exception). `audit_exceptions.py`
+  écrit désormais `effectiveUntil` (osv-scanner 2.8 signale `ignoreUntil` comme obsolète ; vérifié :
+  une exclusion échue n'est plus appliquée, code 1). PyYAML du travail : `security/requirements-audit.in`
+  → `.txt` (empreintes). Simulé localement (binaire arm64 de la même version, empreinte vérifiée) :
+  `check` réussi, osv-scanner « No issues found » sur les dix fichiers, 15 failles filtrées par les
+  exceptions, dont aucune venue des nouveaux outils.
+- **Budgets de requêtes SQL** : `backend/tests/test_query_budgets.py` (11 tests), sur le modèle de
+  `test_list_prefetch.py` : un établissement à 2 puis 4 unités, coût fixe et coût par unité de
+  chaque route, bornés aux mesures du 2026-12-29 plus une marge (3 requêtes fixes, ½ par unité).
+  Mesures (fixe + par unité) : score 36 + 45, problème du solveur 41 + 54, `teachers` 28 + 51,
+  `courses` 45 + 42, `divisions` 25 + 15, `course_classroom_requirements` 18 + 2 ; `classrooms`,
+  `non_teaching_staffs`, `timeslots`, `sites`, `students` sans pente (16 à 27 fixes). Comptes
+  identiques d'une exécution à l'autre et quel que soit l'ordre. **Contre-épreuve** : une requête
+  de plus par classe sérialisée → échec « N+1 ? … par unité 16 ; budget 15,5 ». Ignoré sous
+  PostgreSQL (l'établissement de test n'y crée pas toutes les lignes de référence des cours) et dans
+  la passe « sans module ».
+- **Analyseurs (TRANS-2 point 1)** : `pyproject.toml` à la racine (ruff `F`, `I`, `BLE001` ; mypy
+  progressif sur `backend/app/core`), `frontend/eslint.config.js` (recommandées JS, typescript-eslint,
+  eslint-plugin-vue `essential`, `no-explicit-any` en avertissement), knip limité aux dépendances.
+  **Mécanisme « seules les nouvelles erreurs bloquent »** : `tools/quality/ratchet.py`, comptes par
+  (fichier, règle) comparés à `tools/quality/baselines/<outil>.json` (versionnés) ; hausse = échec avec
+  annotations GitHub, baisse = invitation à `--update` ; `BLE001` seulement signalé. Références :
+  ruff 1 150, mypy 204 (33 fichiers), ESLint 1 451 (dont 1 385 `any`), knip 1 (`vue3-swatches`).
+  Vérifié que mypy donne le même résultat dans un venv neuf installé depuis les fichiers verrouillés
+  (comme la CI) que dans `backend/.venv`. Outils : `ruff` 0.17.8 et `mypy` 2.5.0 dans
+  `requirements-dev.in/.txt` (régénéré par `uv pip compile --generate-hashes`, les autres versions
+  inchangées) ; `eslint` 10, `@eslint/js`, `typescript-eslint` 8.79, `eslint-plugin-vue` 10.14,
+  `vue-eslint-parser`, `globals`, `knip` 6.59 en `devDependencies` (`npm run lint`, `npm run lint:deps` ;
+  `package-lock.json` : 160 paquets ajoutés, `picomatch` 4.0.5 → 4.0.7 et `tinyexec` 1.3 → 1.6 par
+  déduplication, aucun retiré).
+- **Corrigé en passant (trivial et sûr)** : cinq `for _ in …` qui masquaient la fonction de traduction
+  `_` (ruff `F402` ; `group.py`, `course_generation.py` ×2, `student_class_assignment.py`,
+  `executor.py` — aucun `_()` dans ces fonctions aujourd'hui, mais un ajout aurait levé
+  `UnboundLocalError`) ; deux f-strings sans paramètre (`test_api.py`) ; le caractère NUL littéral de
+  `GenericList.vue` (`'\u0000__null__'`, même valeur ; c'est lui qui faisait sauter le fichier par
+  `grep`) ; la propriété morte `isDetailedView` de `TimetableGrid.vue`, doublon de celle du store
+  (`vue/no-dupe-keys`) ; `install.sh --help` coupait sa dernière ligne. **Non corrigé** (à trier
+  plus tard, dans la référence) : 241 imports « inutilisés » (un import peut enregistrer un modèle),
+  651 blocs d'imports non triés (réordonner toucherait 400 fichiers en cours de modification),
+  138 `F821` (annotations SQLAlchemy entre guillemets), les 204 erreurs de mypy.
+- **Tests :** `test_query_budgets.py` (11), `test_quality_ratchet.py` (3 : lecture des quatre
+  sorties, seules les nouvelles erreurs bloquent, déplacement de ligne non compté, `BLE001` non
+  bloquant, références bien formées ; contre-épreuve manuelle : un `import os` inutilisé et un `any`
+  ajoutés font échouer `ratchet.py ruff` et `ratchet.py eslint`). `actionlint` 1.7.12 (empreinte
+  vérifiée) : `ci.yml`, `dependency-audit.yml`, l'action locale et les workflows existants sans
+  erreur (avec shellcheck : seulement trois remarques de style déjà présentes dans `release.yml`).
+  Passe « sans module » en local : **671 réussis, 25 ignorés** (avant les marqueurs : 20 échecs,
+  85 erreurs). Bout en bout du bundle (`vite build` neuf, Chromium du système) : réussi.
+  Vitest : **821 réussis, 128 fichiers** ; typecheck OK. Suite complète du back : **2 406 réussis, 3 ignorés** (en 27 min 21, machine chargée par les autres vérifications).
+- **Documentation :** `architecture.md` § 9.L (budgets de requêtes), § 9.M (analyseurs et cliquet),
+  § 27.A (tableau des fichiers verrouillés, audit en CI), § 27.K (CI : travaux, installation, base
+  par défaut, audit des dépendances), § 23.C (bout en bout lancé par la CI), § 28.D (passes de la
+  CI, marqueurs) ; `superadmin_doc.md` (`--dev`) ; en-têtes de `install.sh`, `dependabot.yml`,
+  `security/exceptions.yaml`, `audit_exceptions.py`.
+- **Restes et points d'attention :**
+  - **GitHub Actions n'a pas pu être exécuté ici** : les workflows sont vérifiés par `actionlint` et
+    leurs étapes rejouées à la main (installation des outils depuis les fichiers verrouillés,
+    analyseurs, passe « sans module », bout en bout avec un bundle neuf, osv-scanner), mais pas le
+    travail `engine` sur un runner (compilation Rust, cache, artefact), ni le Chromium installé par
+    Playwright (localement, celui du système), ni `install.sh --skip-system` sur Ubuntu 24.04. À
+    surveiller au premier passage ;
+  - **les étapes suivantes du chantier doivent tenir la CI verte** : relancer
+    `backend/.venv/bin/python tools/quality/ratchet.py all` (une hausse se corrige, ou se justifie par
+    `--update`), et resserrer les budgets de `test_query_budgets.py` quand elles les font baisser ;
+  - les crates retirées par leur auteur (*yanked*) ne sont plus vérifiées en continu (`cargo audit`
+    seul les voit) ;
+  - `.github/dependabot.yml` ne couvre pas `security/requirements-audit.txt` (contraint par
+    `backend/requirements.txt`, à régénérer avec lui) ;
+  - le crochet `pre-commit` (facultatif dans l'audit) n'est pas installé ;
+  - `ruff format` n'est pas imposé ; mypy reste sur `backend/app/core` (étendre module par module).
+
+### 11. BACK-3 (index des clés étrangères), BACK-7 (SQLite), BACK-1 point 2 (collecte du solveur en lot), BACK-8 point 3 (surcoût fixe), problème du calcul en mode système (limite de l'entrée 1) — vague 1 — fait
+
+- **Mesures** (copie de la base de démonstration dans un dossier temporaire, administrateur connecté
+  par un vrai cookie de session, à chaud ; la vraie base n'a pas servi aux mesures) :
+
+  | Opération | Avant | Après |
+  |---|---|---|
+  | Lecture simple (`GET timeslots/1`) | 23 requêtes (7 doublons exacts) | 12, aucun doublon |
+  | Ouverture de la grille (8 listes) | 10 223 requêtes, 19,95 s | 10 124, 3,0 s |
+  | Liste `courses` | 6 244 requêtes, 14,9 s | 6 216, 2,2 s |
+  | Score | 10 115 requêtes, 2,70 s | 99, 0,80 s |
+  | Problème du solveur (`preview`) | 11 114 requêtes, 2,47 s | 112, 0,69 s |
+  | Aide au placement serveur, un cours | 10 115 requêtes, 16,2 s | 99, 9,5 s (calcul Rust) |
+
+  Gain attendu par l'audit pour la grille (20,6 s → 3,8 s) atteint : 19,95 s → 3,0 s.
+- **BACK-3 :** toute colonne `ForeignKey` indexée par défaut (`models/base.py::_index_foreign_key`,
+  écouteurs `after_parent_attach` de `Table` et de `Column`, donc aussi les colonnes ajoutées par une
+  extension), sauf tête de clé primaire, d'index ou d'unicité, et sauf dispense `index=False` —
+  utilisée pour `create_user_id`/`write_user_id` (traces d'audit, deux index de plus par table pour
+  rien). `index=True` retiré des 93 `id` clés primaires. **Le mécanisme des modules n'ajoutait PAS
+  les index aux bases existantes** (vérifié : `missing_schema` ne regardait que tables et colonnes,
+  et `add_missing_schema` ne tournait donc qu'à la montée de version d'un module) ; désormais
+  `missing_schema` signale les index manquants (comparés sous leur nom tronqué, utile sous
+  PostgreSQL) et les `ix_<table>_id` redondants, retirés par `add_missing_schema`. Vérifié sur une
+  copie : mise à niveau automatique au premier accès, index créés, doublons retirés.
+- **BACK-7 :** `busy_timeout = 10000` et `foreign_keys = ON` sur toute connexion SQLite ; `journal_mode
+  = WAL` et `synchronous = NORMAL` sur les bases de l'instance (`use_sqlite_wal`, appelé par
+  `engine_for` ; pas sur un fichier seulement inspecté avant restauration). `delete_database` efface
+  aussi `-wal`/`-shm`. **Ce que `foreign_keys = ON` a révélé :**
+  - **perte de données dans les migrations** : recréer une table SQLite (`rebuild_sqlite_table`,
+    `relax_not_null`, `set_server_default`, `set_foreign_key_ondelete`, `drop_column`, et
+    `drop_columns` de la purge) fait un `DROP TABLE` qui, clés appliquées, vide la table et déclenche
+    les `ON DELETE CASCADE` des tables qui la référencent (vérifié : les enfants disparaissent). Corrigé
+    par `sqlite_foreign_keys_suspended(engine)` (procédure documentée par SQLite), utilisé par
+    `upgrade_database` et la purge ; les fonctions qui recréent une table refusent de tourner sans
+    (`assert_sqlite_foreign_keys_suspended`) ;
+  - **255 tests de `backend/tests` échouent** clés appliquées, tous sur la même cause : leurs jeux de
+    données créent des cours sans les lignes de référence que supposent les défauts
+    `Course.modality_id = 1` et `weighting_coefficient_id = 1`. Avec ces deux lignes posées (essai
+    temporaire, retiré), les 12 fichiers concernés passent : 385 réussis, 1 échec (un test qui insère
+    après le retour arrière de sa propre préparation) — **aucune suppression ni écriture de
+    l'application ne viole une clé**. Décision : le moteur de test en mémoire garde les clés
+    suspendues (`db_test_utils.make_test_engine`, documenté), `SKOLASTIX_TEST_SQLITE_FOREIGN_KEYS=1`
+    les applique ; `init_demo.py` complet passe clés appliquées (aucune violation, base en WAL) ;
+    la base de démonstration n'a aucune violation (`PRAGMA foreign_key_check`).
+- **BACK-1 point 2 :** `course_placement_load_options()` (dix relations du cours et celles des cours
+  enfants, en `selectinload`), classes avec leurs liens MEF, vœux avec leurs périodes, contraintes
+  avec leurs cours ou classes, poids pédagogique de toutes les matières en une requête, salles-
+  feuilles de tous les groupes en une requête (`leaf_classroom_ids_under_many`), élèves des profils
+  avec leurs parties de classe et leur classe en une requête (`student_profiles`), lignes
+  d'aménagement avec leur dispositif (`active_adjustments`), paramètres de la grille en une requête.
+  Budgets resserrés : score 53 + 0,5 par unité (mesuré 50 + 0 ; avant 36 + 45), problème 60 + 0,5
+  (57 + 0 ; avant 41 + 54) ; les listes −4 requêtes fixes. Parité WASM / serveur verte.
+- **BACK-8 point 3 :** `get_write_token` lit le jeton sur la connexion de la session, sans ORM ni
+  commit ; ligne `exclusive_mode_state` créée avec la table (`after_create`) et, pour une base plus
+  ancienne, à la mise à niveau (`row_missing` détecté comme ajout du socle, `ensure_row` dans
+  `apply_plan`) ; `lazy="selectin"` sur `User.groups` et `ResGroup.implied_groups` (`join_depth=4`) ;
+  `current_db_user` lit identité et compte en une jointure, sans les groupes (sinon chargés deux
+  fois : session de la requête et session système) ; `SystemSetting.get_system_setting_values`
+  (`key IN (...)`). Test : `test_simple_read_fixed_overhead_with_real_authentication` (≤ 12, aucun
+  doublon exact).
+- **Problème du calcul en mode système (entrée 1) :** `GET .../problem` lu en mode système sous bail
+  (le verrou exige un droit d'écriture sans domaine, et le résultat s'écrit sur tous les cours :
+  comme un calcul serveur) et en aperçu quand le droit de lecture des cours n'a pas de domaine. Un
+  lecteur restreint par domaine garde, en aperçu, un problème filtré : ce sont des données brutes
+  des cours, pas un agrégat comme le score (§ 18.F) — l'aligner complètement sur `/score` lui
+  donnerait la structure de tous les cours qu'il ne peut pas lire.
+- **Tests :** nouveaux : `test_sqlite_connection.py` (12), `test_simple_read_fixed_overhead_with_real_authentication`,
+  `test_solver_problem_is_read_in_system_mode_unless_course_read_carries_a_domain`,
+  `test_rebuild_sqlite_table_keeps_foreign_keys_of_other_tables` étendu (refus sans suspension,
+  enfants gardés) ; tests des fonctions de migration adaptés (`sqlite_foreign_keys_suspended`).
+  Résultats : `backend/tests` **1 475 réussis, 2 ignorés** (bout en bout du bundle désélectionné) ;
+  `timetable_solver/tests` + `test_llm_relay.py` **554 réussis** ; `base_school_french` +
+  `timetable_french` **244 réussis** ; `timetable_preparation` + `llm_base` **195 réussis** ; après la
+  dernière retouche de la collecte : budgets, parité WASM, demi-pension, qualité, sites… **170
+  réussis**. `backend/tests` clés appliquées : voir plus haut. Cliquet : ruff 1 150 (= référence),
+  mypy 203 (référence resserrée de 204 : `exclusive_mode.py`) ; ESLint et knip en hausse/baisse du
+  fait du travail front en cours, non touchés.
+- **Documentation :** `architecture.md` nouveau § 9.N (réglages SQLite, suspension des clés, index,
+  collecte en lot, surcoût fixe, mesures), § 9.L (bornes resserrées), § 18.M (problème du calcul en
+  mode système) ; `superadmin_doc.md` (fichiers `-wal`/`-shm`, pas de copie à chaud, disque local).
+- **Écarts et restes :**
+  - **connexion à part pour le jeton d'écriture** (audit) remplacée par une lecture sur la connexion de
+    la session, sans commit : sous `StaticPool` (tests), une « seconde » connexion est la même
+    connexion du pilote, et la rendre au pool annulerait la transaction de la requête ; l'effet
+    recherché (aucune expiration) est obtenu ;
+  - **moteur de test sans clés étrangères** : poser les lignes de référence par défaut (modalité 1,
+    pondération 1) dans les données de départ des tests, puis retirer l'exception de
+    `make_test_engine` ;
+  - la **base de développement** `timetable.db` (racine du dépôt) a été ouverte par les tests le
+    2026-12-29 à 23 h 26 avec le nouveau code : elle est passée en WAL et a reçu ses index (mise à
+    niveau automatique, sauvegarde préalable) — c'est ce que fera tout démarrage ;
+  - les tables orphelines d'anciennes versions (`missions`, `election_methods`) gardent leurs
+    `ix_*_id` : seules les tables des modèles chargés sont touchées ;
+  - restent ~100 requêtes fixes au score (paramètres lus un par un dans la demi-pension et les sites,
+    comptes d'élèves par établissement) : sans pente, non traité ;
+  - listes `teachers` et `courses` : toujours N+1 (champs calculés), BACK-2 en vague 2 ;
+  - suite complète non lancée (consigne) ; `test_spa_bundle_e2e.py` non lancé.
+
+### 12. FRONT-3, FRONT-2, FRONT-4 (court terme), FRONT-5, FRONT-6 points 2 à 4 — vague 1 — fait
+
+- **Mesures avant / après.** Taille du chargement initial par `vite build` (fichiers référencés par
+  `index.html`) ; temps de calcul mesurés sous Node 24 avec la réactivité réelle de Vue 3.5 et des
+  cours synthétiques de 3 ko (l'audit mesurait 4,15 ko par cours, dans le navigateur) : ordres de
+  grandeur, pas des mesures du navigateur. Script et sorties : non versionnés.
+
+  | Mesure | Avant | Après |
+  |---|---|---|
+  | Chargement initial (entrée, `vendor`, CSS) | 432 ko, 134 ko compressés | 203 ko, 72 ko compressés |
+  | dont fichier d'entrée | 273 ko (89 ko) | 98 ko (34 ko) ; `App.vue` à part : 124 ko (42 ko) + CSS 33 ko |
+  | Page de connexion | 432 ko | 203 ko + 7 ko (`Login`) |
+  | Dépôt d'un cours, 827 / 4 000 cours (FRONT-3) | 96 / 479 ms de copie | 0,2 / 0,1 ms |
+  | Remplacement de la liste, 827 / 4 000 lignes (FRONT-2, `GenericList`) | 153 / 789 ms | < 0,02 ms |
+  | Options many2one rechargées, 827 options × 30 cellules (FRONT-2) | 4,5 s (150 ms par cellule) | 0,1 ms |
+  | Cours par case, 200 cases, 827 / 4 000 cours (FRONT-5) | 1,3 / 6,9 ms par rendu | 0,13 / 0,9 ms |
+  | Schéma de l'interface (FRONT-6) | 2,2 Mo réencodés à chaque ouverture, téléchargé deux fois avec l'assistant | encodé et compressé une fois par processus, gardé par le navigateur (`immutable`), une seule requête par page |
+
+- **FRONT-3 :** plus aucun `JSON.parse(JSON.stringify(courses))` dans `timetable.ts` (trois gestes :
+  déplacer, retirer, verrouiller). `patchCourseOptimistically` remplace le cours touché par une copie
+  modifiée et renvoie la fonction qui remet l'ancien objet, intact ; réponses du serveur appliquées en
+  lot (`replaceCourses`, une seule table d'index).
+- **FRONT-2 :** `watch` profonds retirés dans `SearchableSelect.vue` (options) et `GenericList.vue`
+  (purge de la sélection : référence et longueur du tableau ; reconstruction des colonnes, dont
+  `fields` porte les options de toutes les relations — ajouté au relevé de l'audit). `shallowRef` pour
+  `genericItems` (et requête TanStack `shallow: true`), `openApiSpec`, `fkOptionsCache` (réécrit avec
+  l'objet entier, et seulement quand les données de la requête changent) et les collections de
+  `stores/data.ts`. La grille n'utilise plus `dataStore.courseMap` (`courseById` local).
+- **FRONT-4 (court terme) :** `fetchAllGenericItems` : première page, puis les suivantes en parallèle,
+  assemblées une fois ; `{ signal }` transmis à `fetch` par toutes les `queryFn` qui l'appellent.
+- **FRONT-5 :** `coursesByTimeslot` (`Map`) dans `TimetableGrid.vue` ; volet virtualisé
+  (`composables/useVirtualList.ts`, générique, hauteurs connues d'avance, `computeVirtualWindow`
+  pure ; `composables/gridCellHeight.ts`, miroir réactif de `--grid-cell-height`) ; mise à jour
+  ciblée : création en dessinant et duplication ajoutent les cours renvoyés (exigences de salle par
+  `?ids=`), leur annulation les retire, `resourceMutated` ne relit que la ressource et les cours
+  (`GRID_RELOAD_ON_MUTATION`) ; score relu après une duplication (le rechargement complet le faisait).
+- **FRONT-6 point 2 :** `ui_endpoints.py::ui_schema` (JSON encodé et compressé une fois par schéma,
+  modules inactifs et langue ; version = SHA-256 du JSON, 16 caractères), `whoami.ui_schema_version`,
+  `GET /api/ui/schema?v=` (`immutable` si `v` est courante, sinon `no-cache` ; `ETag`, 304 ;
+  gzip si accepté). Front : `services/uiSchema.ts` (requête `['uiSchema']`, `staleTime: Infinity`),
+  `AppHost.loadUiSchema`, utilisé par `App.vue` et `llm_base/context.ts::loadSchema`.
+- **FRONT-6 point 3 :** `routes.ts`, toutes les pages en `import()`, `App.vue` comprise.
+- **FRONT-6 point 4 :** `vue3-swatches` retiré (`package.json`, `package-lock.json` — seul ce paquet,
+  sans dépendance —, découpage `vendor` de `vite.config.ts`), commentaire de `GenericListRow.vue`
+  corrigé ; référence `knip` resserrée à 0.
+- **Tests :** front, 34 nouveaux : `timetable.targeted.test.ts` (8 : dépôt refusé remis tel quel sans
+  toucher aux autres objets, retrait et verrou refusés, plus de copie dans le source, duplication sans
+  relecture, annulation, ressource modifiée, rechargement complet avec `signal`),
+  `api.fetchAll.test.ts` (3 : pages parties ensemble, ordre, une seule requête, annulation),
+  `Sidebar.virtual.test.ts` (6), `TimetableGrid.cells.test.ts` (3), `uiSchema.test.ts` (4),
+  `routes.test.ts` (2), `data.shallow.test.ts` (2), `GenericList.itemsWatch.test.ts` (3),
+  `SearchableSelect.optionsWatch.test.ts` (3 ; contre-épreuve : avec `deep` remis, le test du champ
+  modifié sur place échoue). Back : `test_ui_schema_cache.py` (5 : adresse versionnée gardée, gzip,
+  `ETag`/304, `no-cache` sans version ou périmée, encodé une seule fois, version qui suit les modules
+  et la langue) ; `test_instance_admin.py::TestWhoAmI` adapté (`whoami` reçoit la requête).
+  **Vitest : 855 réussis, 137 fichiers ; typecheck OK.** Pytest ciblé (`test_ui_schema_cache`,
+  `test_instance_admin`, `test_modules_activation`, `test_i18n`, `test_auth_endpoints`,
+  `test_data_exchange_rights`, `test_spa_and_lazy_engines`) : 140 réussis. Cliquet : ruff 1 150,
+  mypy 203 (inchangés), ESLint 1 451 → 1 449 et knip 1 → 0 (références resserrées).
+- **Documentation :** `architecture.md` § 15.AQ (nouveau), § 15.N (pages en parallèle, `signal`),
+  § 15.C (volet virtualisé), § 15.AL (renvoi), § 6.A (sélecteur de couleurs maison), § 9.M (knip à 0).
+- **Écarts et restes :**
+  - **`markRaw` sur `rawData` non appliqué** : ces objets sont ceux du cache TanStack, partagés avec la
+    grille qui les rend réactifs et les modifie ; les marquer couperait sa réactivité. Le `shallowRef`
+    de `fkOptionsCache` suffit à ne plus les envelopper ;
+  - **champs calculés lourds retirés des listes : impossible côté front** tant que la route de liste
+    n'accepte pas `fields=` (`student_previews`, 2,5 ko par cours) — reporté à SEP-5 temps 1 (vague 2) ;
+  - `onCoursePopinCourseUpdated` (fiche T) et la fin d'un calcul gardent leur relecture complète des
+    cours (`invalidateResource` forcé, `reloadData`) : l'invalidation forcée relève de FRONT-1 (vague 2),
+    et un calcul réécrit tous les cours ;
+  - `timetable.ts::courses` reste un `ref` profond (réactivité fine voulue : un geste ne redessine que
+    le cours touché) ;
+  - mesures sous Node, pas dans le navigateur ; le gain réel du schéma mis en cache (retéléchargement
+    évité) et de la virtualisation n'a pas été mesuré dans un navigateur ;
+  - **non vérifié dans le navigateur** (machine à ménager) : glisser-déposer, volet virtualisé au
+    défilement, schéma servi en cache (`?v=` et 304), pages chargées à la demande ; couvert par les
+    tests, par `vite build` et par le bout en bout du bundle (`test_spa_bundle_e2e.py`, Chromium du
+    système, bundle neuf, CSP de production : réussi — l'application chargée à la demande s'ouvre) ;
+  - suite complète du back non lancée (consigne).

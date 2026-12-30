@@ -58,7 +58,7 @@
         type="button"
         class="btn btn-primary"
         :disabled="selectedIds.length === 0"
-        @click="$emit('select', [...selectedIds])"
+        @click="emitSelect([...selectedIds])"
       >{{ $gettext('Ajouter (%{n})', { n: String(selectedIds.length) }) }}</button>
     </template>
   </BaseModal>
@@ -133,7 +133,9 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'close'): void;
   (e: 'update:draftItems', value: any[]): void;
-  (e: 'select', ids: any[]): void;
+  // `records` : les lignes choisies, avec leur nom (`display_name`) — le libellé d'une valeur
+  // absente des options du widget qui a ouvert la fenêtre.
+  (e: 'select', ids: any[], records: any[]): void;
   (e: 'create', search: string): void;
 }>();
 
@@ -265,8 +267,13 @@ const displayedItems = computed(() => {
     && (!q || normalizeForSearch(item.display_name ?? item.name ?? '').includes(q)));
 });
 
+function emitSelect(ids: any[]) {
+  const wanted = new Set(ids.map(String));
+  emit('select', ids, items.value.filter((item: any) => wanted.has(String(item.id))));
+}
+
 function onRowClick(item: any) {
-  if (props.selectMode === 'single' && item?.id !== undefined) emit('select', [item.id]);
+  if (props.selectMode === 'single' && item?.id !== undefined) emitSelect([item.id]);
 }
 
 function onSelectionChange(ids: any[]) {
@@ -398,7 +405,9 @@ async function onDelete(item: any) {
     notifyResourceMutated();
   } catch (err: any) {
     // La ligne reste affichée : rien à faire côté état local, l'échec est déjà silencieux là —
-    // mais l'utilisateur doit être prévenu (voir onUpdateItem, même correctif).
+    // mais l'utilisateur doit être prévenu (voir onUpdateItem, même correctif). Une confirmation
+    // d'impact refusée (409 `confirmation_required`, services/api.ts) n'est pas un échec.
+    if (err instanceof api.ConfirmationCancelledError) return;
     notificationStore.showNotification('error', err.message || $gettext('Échec de la suppression.'));
   }
 }

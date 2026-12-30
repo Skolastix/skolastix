@@ -59,7 +59,7 @@ def _courses_from_alignment(db: Session, alignment: Alignment) -> list[dict]:
         # occurrence_count (séances/élève/semaine) x group_count (groupes parallèles) = nombre
         # réel de Course à générer, depuis leur séparation (plan Volet B) — group_count vaut 1
         # pour un Alignment composé de services FULL_CLASS/SPLIT non REDUCED (voir _repartition_signature).
-        for _ in range(repartition.occurrence_count * repartition.group_count):
+        for _index in range(repartition.occurrence_count * repartition.group_count):
             vals_list.append({
                 "school_id": school_id,
                 "subject_id": subject_id,
@@ -156,7 +156,7 @@ def _courses_from_service(db: Session, service: Service) -> list[dict]:
         }
 
         if repartition.group_type == RepartitionGroupType.FULL_CLASS:
-            for _ in range(repartition.occurrence_count):
+            for _index in range(repartition.occurrence_count):
                 vals_list.append({**base_vals, "division_ids": [service.division_id]})
             continue
 

@@ -13,6 +13,7 @@ from backend.app.core.csrf import OriginCheckMiddleware
 from backend.app.core.security_headers import SecurityHeadersMiddleware
 from backend.app.core.upload_limits import ContentLengthLimitMiddleware
 from backend.app.core.instance_session import cookies_secure
+from backend.app.core.secret_key import instance_secret_key
 
 # Logs applicatifs contextualisés par base (voir architecture.md, "Architecture de routage HTTP",
 # core/log_context.py::attach_to_handlers pour le détail du piège évité). Les logs d'accès uvicorn
@@ -123,14 +124,15 @@ app.add_middleware(
     # pas. Listé par précaution pour le jour où l'IHM serait servie depuis une origine distincte de
     # l'API, une forme de déploiement que `allowed_origins` prévoit explicitement : le symptôme
     # serait alors un nom de fichier générique, sans aucune erreur visible.
-    expose_headers=["X-Write-Token", "X-Skolastix-Database", "Content-Disposition"],
+    # X-Skolastix-Build : identifiant de la compilation de l'interface servie (core/build_id.py).
+    expose_headers=["X-Write-Token", "X-Skolastix-Database", "X-Skolastix-Build", "Content-Disposition"],
 )
 
 # Session Starlette dédiée à Authlib (state/nonce OIDC, voir core/oidc.py) — un cookie distinct de
 # skolastix_session (notre propre session instance, voir core/instance_session.py) : celui-ci ne
 # sert qu'à sécuriser l'aller-retour vers le fournisseur d'identité, pas à authentifier l'usager.
 app.add_middleware(
-    SessionMiddleware, secret_key=settings.secret_key, same_site="lax",
+    SessionMiddleware, secret_key=instance_secret_key(), same_site="lax",
     # Même règle que nos propres cookies (voir instance_session.py::cookies_secure) : ce cookie
     # porte le `state`/`nonce` OIDC, dont l'interception permettrait de rejouer l'aller-retour
     # d'authentification.
@@ -140,6 +142,11 @@ app.add_middleware(
 # Plafond de taille des corps de requête (voir core/upload_limits.py) — avant tout le reste : un
 # corps hors gabarit doit être refusé sans être lu.
 app.add_middleware(ContentLengthLimitMiddleware)
+
+# Identifiant de la compilation de l'interface sur chaque réponse d'API (voir core/build_id.py) :
+# l'interface le compare au sien et propose de recharger après une mise à jour.
+from backend.app.core.build_id import BuildIdHeaderMiddleware
+app.add_middleware(BuildIdHeaderMiddleware)
 
 # En-têtes de sécurité sur chaque réponse (voir core/security_headers.py — portée limitée aux
 # réponses d'API, la CSP qui protège l'IHM se configure là où index.html est servi, §20.C).
@@ -203,6 +210,10 @@ app.include_router(auth_router)
 # Notifications Web Push (architecture.md § 32.E) : routes du compte connecté (current_db_user posé
 # par le routeur lui-même), pas de jeton d'écriture — un abonnement n'est pas une donnée de la base.
 app.include_router(push_router)
+# Bail d'un calcul fait dans le navigateur marqué échu à la fermeture de la page (`sendBeacon`, sans
+# en-têtes personnalisés : la base est dans le corps) — voir core/api/exclusive_mode_endpoints.py.
+from backend.app.core.api.exclusive_mode_endpoints import router as exclusive_mode_router
+app.include_router(exclusive_mode_router)
 
 # Routes particulières des modules (routes.py, voir core/modules/) : mêmes dépendances que les
 # routes applicatives ci-dessus. Le garde-fou de portée (route_guard) s'applique aussi à elles.

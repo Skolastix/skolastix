@@ -15,27 +15,30 @@ class CourseClassroomRequirement(Base):
     ou à un cours enfant.
     """
     __tablename__ = "course_classroom_requirements"
+    # Relations lues par display_name, préchargées en lot pour nommer une page (base.py).
+    _display_name_depends = ("classroom",)
     # Jamais dupliqué seul (architecture.md § 15.AM) : l'unicité porte sur le couple cours/salle (recopiée avec son cours).
     __copyable__ = False
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     course_id: Mapped[int] = mapped_column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=False, index=True, info={"label": N_("Cours")})
     # Immuable après création (voir _validate_classroom_id_immutable) : seule quantity peut
     # évoluer sur une ligne existante — "résoudre" une exigence de groupe en une salle précise se
     # fait toujours en créant une NOUVELLE ligne (voir room_solver.py::_write_back_classroom_assignment),
     # jamais en réattribuant classroom_id sur la ligne existante.
-    classroom_id: Mapped[int] = mapped_column(Integer, ForeignKey("classrooms.id", ondelete="CASCADE"), nullable=False, index=True, info={"label": N_("Salle ou groupe de salles"), "readOnlyExpr": "model.id != null && !String(model.id).startsWith('new_')"})
+    classroom_id: Mapped[int] = mapped_column(Integer, ForeignKey("classrooms.id", ondelete="CASCADE"), nullable=False, index=True, info={"label": N_("Salle ou groupe de salles"), "readOnlyExpr": [["id", "!=", False]]})
     # readOnlyExpr référence classroom_is_group (champ calculé ci-dessous, jamais stocké) : sur une
     # salle-feuille précise (pas un groupe), quantity vaut toujours 1 (voir _validate_leaf_quantity)
     # — le champ doit donc être en lecture seule dans ce cas, pas seulement rejeté après coup.
-    # `model.id != null && !String(model.id).startsWith('new_')` en tête (même garde que
-    # classroom_id ci-dessus) : classroom_is_group est calculé côté serveur, donc absent du
+    # `["id", "!=", False]` en tête (même garde que classroom_id ci-dessus ; l'identifiant
+    # provisoire « new_… » d'une ligne pas encore créée vaut « faux » dans une condition, voir
+    # utils/fieldExpressions.ts) : classroom_is_group est calculé côté serveur, donc absent du
     # brouillon local d'une ligne pas encore créée ('new_...') — sans cette garde, quantity
     # resterait bloqué en lecture seule tant que la ligne n'a pas fait un premier aller-retour
     # serveur, empêchant de choisir un groupe de salles ET sa quantité dans le même geste. Le
     # garde-fou métier réel reste _validate_leaf_quantity ci-dessous, qui s'applique quoi qu'il
     # arrive à la création.
-    quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=1, info={"label": N_("Nombre de salles"), "min": 1, "readOnlyExpr": "model.id != null && !String(model.id).startsWith('new_') && !model.classroom_is_group"})
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=1, info={"label": N_("Nombre de salles"), "min": 1, "readOnlyExpr": [["id", "!=", False], ["classroom_is_group", "=", False]]})
 
     # Attribut Python transitoire, PAS une colonne (pas de Mapped[...]/mapped_column) : jamais
     # persisté, jamais présent sur une ligne rechargée depuis la base. Passé explicitement par
@@ -65,13 +68,13 @@ class CourseClassroomRequirement(Base):
         return f"{room_name} x{self.quantity}" if self.quantity > 1 else room_name
 
     # Champ calculé, jamais stocké — exposé uniquement pour que quantity.readOnlyExpr (ci-dessus)
-    # puisse le lire par ligne (`model.classroom_is_group`) côté liste : `model` n'y porte que les
+    # puisse le lire par ligne (condition `["classroom_is_group", "=", False]`) côté liste : `model` n'y porte que les
     # champs de CETTE ligne (classroom_id est un simple id, pas l'objet Classroom complet), donc le
     # fait "est-ce un groupe" doit être embarqué directement sur la ligne pour être disponible à
-    # l'évaluation de l'expression sans aller-retour serveur supplémentaire.
+    # l'évaluation de la condition sans aller-retour serveur supplémentaire.
     # info={"hidden": True} : marqueur générique (pas un nom de champ en dur côté frontend, voir
     # GenericListModal.vue) — jamais sa propre colonne visible, seulement une donnée de support
-    # pour une expression readOnlyExpr d'un AUTRE champ.
+    # pour la condition readOnlyExpr d'un AUTRE champ.
     @exposed(info={"hidden": True})
     @property
     def classroom_is_group(self) -> bool:

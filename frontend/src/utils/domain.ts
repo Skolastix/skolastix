@@ -178,7 +178,7 @@ function evalTerm(item: any, domain: DomainToken[], pos: number, ctx?: DomainCon
 // — un faux positif ponctuel est moins grave qu'une liste qui se vide silencieusement.
 // Même évaluation, sans filet : lève sur un domaine invalide (utilisé pour le sous-filtre d'un
 // `any`, dont l'erreur remonte ainsi jusqu'au filet de evaluateDomain).
-function evaluateDomainStrict(item: any, domain: DomainNode | null | undefined, ctx?: DomainContext): boolean {
+export function evaluateDomainStrict(item: any, domain: DomainNode | null | undefined, ctx?: DomainContext): boolean {
   if (!domain || domain.length === 0) return true;
   let pos = 0;
   let result = true;

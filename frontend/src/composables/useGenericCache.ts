@@ -29,7 +29,8 @@ export function useGenericCache(
   const queryKey = computed(() => genericCacheKey(unref(resourceName), filters?.value));
   const query = useQuery({
     queryKey,
-    queryFn: () => fetchAllGenericItems(unref(resourceName), undefined, filters?.value || undefined),
+    // `signal` : la requête abandonnée (composant démonté, autre ressource) interrompt ses pages.
+    queryFn: ({ signal }) => fetchAllGenericItems(unref(resourceName), undefined, filters?.value || undefined, { signal }),
     ...(enabled !== undefined ? { enabled } : {}),
   });
   const items = computed(() => query.data.value?.items || []);

@@ -44,6 +44,14 @@ class SystemSettingLlm(ModelExtension):
             parsed = urlparse(str(value))
             if parsed.scheme not in ("https", "http") or not parsed.netloc:
                 raise ValueError(_("L'adresse du fournisseur doit être une URL complète (ex : {example}).", example=ALBERT_ENDPOINT))
+            # Liste blanche de l'instance (llm_base.allowed_hosts) : l'établissement choisit parmi
+            # les fournisseurs que le super-administrateur a retenus (SEC-4 « SSRF », config.py).
+            from backend.app.modules.llm_base.provider import endpoint_allowed, allowed_hosts_label
+            if not endpoint_allowed(str(value)):
+                raise ValueError(_(
+                    "Ce fournisseur n'est pas autorisé sur cette instance. Fournisseurs possibles : {hosts}. Pour en ajouter un, adressez-vous au super-administrateur (llm_base.allowed_hosts).",
+                    hosts=allowed_hosts_label(),
+                ))
         if key == LLM_DAILY_TOKEN_QUOTA and str(value or "").strip() not in ("",):
             if not str(value).strip().isdigit():
                 raise ValueError(_("Le quota de l'assistant est un nombre entier de jetons (0 : sans plafond)."))

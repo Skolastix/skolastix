@@ -5,15 +5,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ref } from 'vue';
 
-const { runSolve, takePlacementSnapshot, reportPlacement } = vi.hoisted(() => ({
+const { runSolve, claim, takePlacementSnapshot, reportPlacement } = vi.hoisted(() => ({
   runSolve: vi.fn(async () => ({ cancelled: false })),
+  claim: vi.fn(async () => {}),
   takePlacementSnapshot: vi.fn(async (ids: number[], softFreeze: boolean) => ({ selectedIds: ids, softFreeze, before: new Map() })),
   reportPlacement: vi.fn(async () => {}),
 }));
 vi.mock('./useLocalHeatmap', () => ({
   useLocalHeatmap: () => ({ getHeatmap: vi.fn(), invalidate: vi.fn(), recordOverride: vi.fn() }),
 }));
-vi.mock('./useClientSolve', () => ({ useClientSolve: () => ({ runSolve }) }));
+vi.mock('./useClientSolve', () => ({ useClientSolve: () => ({ runSolve, claim }) }));
 vi.mock('./placementReport', () => ({ takePlacementSnapshot, reportPlacement }));
 vi.mock('./api', () => ({
   fetchSolverMode: vi.fn(async () => ({ execution_mode: 'client' })),
@@ -42,6 +43,20 @@ describe('placement d\'une sélection', () => {
     expect(takePlacementSnapshot).toHaveBeenCalledWith([4, 9], true);
     expect(runSolve).toHaveBeenCalledWith('COURSE_PLACEMENT', undefined, [4, 9], { maxNoProgressSeconds: 20, softFreeze: true });
     await vi.waitFor(() => expect(reportPlacement).toHaveBeenCalledTimes(1));
+  });
+
+  // Mode exclusif (audit d'architecture SEP-1) : le verrou est pris avant de fermer l'assistant ; un
+  // refus (calcul déjà en cours, moteur périmé) s'y affiche, et rien n'est lancé.
+  it('navigateur : prend le verrou avant de fermer l\'assistant, et un refus y remonte', async () => {
+    const hooks = setupSolver(host as any);
+    await hooks.rpcOverride!('rpc_start_course_placement', { course_ids: [4] });
+    expect(claim).toHaveBeenCalledWith('COURSE_PLACEMENT', { course_ids: [4] });
+    expect(claim.mock.invocationCallOrder[0]).toBeLessThan(runSolve.mock.invocationCallOrder[0]);
+
+    vi.clearAllMocks();
+    claim.mockRejectedValueOnce(new Error('Un calcul lancé par Alice Dupont est déjà en cours sur cette base.'));
+    await expect(hooks.rpcOverride!('rpc_start_course_placement', { course_ids: [4] })).rejects.toThrow('Alice Dupont');
+    expect(runSolve).not.toHaveBeenCalled();
   });
 
   it('navigateur, sans sélection : placement complet, ni photo ni bilan', async () => {

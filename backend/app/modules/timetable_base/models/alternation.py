@@ -34,7 +34,7 @@ class Alternation(Base):
     """
     __tablename__ = "alternations"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     code: Mapped[str] = mapped_column(String(10), unique=True, index=True, nullable=False, info={"copy": mark_as_copy, "label": N_("Code de l'alternance"), "placeholder": N_("ex: A-T1")})
     name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Nom de l'alternance"), "placeholder": N_("ex: Semaine A - Trimestre 1")})
     long_name: Mapped[Optional[str]] = mapped_column(String(200), nullable=True, info={"label": N_("Libellé long")})

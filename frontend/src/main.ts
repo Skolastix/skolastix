@@ -2,15 +2,7 @@ import { createApp, h } from 'vue'
 import { createPinia } from 'pinia'
 import { VueQueryPlugin } from '@tanstack/vue-query'
 import { createRouter, createWebHistory, RouterView } from 'vue-router'
-import App from './App.vue'
-import SelectDatabase from './pages/SelectDatabase.vue'
-import Login from './pages/Login.vue'
-import MasterLogin from './pages/MasterLogin.vue'
-import AdminConsole from './pages/AdminConsole.vue'
-import PasswordResetRequest from './pages/PasswordResetRequest.vue'
-import PasswordResetConfirm from './pages/PasswordResetConfirm.vue'
-import PasswordChange from './pages/PasswordChange.vue'
-import NotificationSettings from './pages/NotificationSettings.vue'
+import { routes } from './routes'
 import DemoBanner from './components/DemoBanner.vue'
 import './assets/main.css'
 import { gettext, initI18n } from './i18n'
@@ -27,19 +19,14 @@ applyStoredTheme()
 // d'administration — voir architecture.md, "Architecture de routage HTTP") : App.vue garde sa
 // propre navigation interne (urlState.ts, NotebooksTree.vue), inchangée, montée derrière une route
 // générique qui capture tout le reste.
+//
+// Chaque page, App.vue comprise, est chargée à la demande (audit FRONT-6 point 3) : la page de
+// connexion ne télécharge plus toute l'application, ni l'application la console d'instance. Le
+// fichier d'entrée ne garde que Vue, le routeur, Pinia, TanStack Query, l'internationalisation et le
+// thème (routes.ts, testé).
 const router = createRouter({
   history: createWebHistory(),
-  routes: [
-    { path: '/select-database', component: SelectDatabase },
-    { path: '/login', component: Login },
-    { path: '/login/master', component: MasterLogin },
-    { path: '/password-reset/request', component: PasswordResetRequest },
-    { path: '/password-reset/confirm', component: PasswordResetConfirm },
-    { path: '/password-change', component: PasswordChange },
-    { path: '/notifications', component: NotificationSettings },
-    { path: '/admin', component: AdminConsole },
-    { path: '/:pathMatch(.*)*', component: App },
-  ],
+  routes,
 })
 
 // Racine : le bandeau d'instance de démonstration (vide ailleurs, voir DemoBanner.vue), puis

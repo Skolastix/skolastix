@@ -1,0 +1,199 @@
+# Exceptions de l'audit des dépendances vulnérables (audit d'architecture du 2026-12-29, vague 0 bis ;
+# résultat détaillé dans specs/audit_architecture.md, section « Dépendances »).
+#
+# Une faille connue d'une dépendance est soit CORRIGÉE (montée de version, dans les fichiers
+# verrouillés), soit inscrite ICI : faille sans correctif publié, ou sans effet sur Skolastix
+# (dépendance non livrée, fonction vulnérable jamais appelée). Chaque exception porte sa
+# justification et une date de réexamen. Rien d'autre ne doit être ignoré par les outils d'audit.
+#
+# Lu par security/audit_exceptions.py, qui en tire les options d'exclusion de chaque outil
+# (`pip-audit --ignore-vuln`, `cargo audit --ignore`, fichier de configuration d'osv-scanner) et
+# signale les exceptions dont la date de réexamen est passée. L'audit en CI
+# (.github/workflows/dependency-audit.yml, chaque semaine et à chaque changement d'un fichier de
+# dépendances) lance `check`, puis osv-scanner avec ces exclusions. `npm audit` n'a pas d'option
+# d'exclusion : pour un audit à la main, comparer ses résultats à cette liste (`ids`).
+#
+# Champs de chaque exception :
+#   ids          identifiants de la faille (le premier est la référence ; les alias suivent, pour
+#                que chaque outil retrouve celui qu'il affiche : GHSA, CVE, PYSEC, RUSTSEC…) ;
+#   ecosystem    PyPI | npm | crates.io | Maven ;
+#   package      nom du paquet, et `versions` : versions verrouillées concernées ;
+#   where        fichier de verrouillage (ou d'installation) qui l'amène ;
+#   shipped      livré aux établissements (serveur, paquet .deb, paquet Windows, navigateur) ?
+#   severity     gravité publiée (critical, high, moderate, low) ;
+#   reason       pourquoi la faille n'est pas corrigée, ou pourquoi elle ne concerne pas Skolastix ;
+#   status       accepted (décidé) | pending (présenté pour décision, voir `reason`) ;
+#   decided      date de la décision ; review_by : date de réexamen, au-delà de laquelle
+#                l'exception n'est plus appliquée par la CI.
+
+exceptions:
+  # --- Python (backend/requirements.txt, desktop/requirements-windows.txt) ----------------------
+  - ids: [GHSA-rr9w-vmjp-9cg9, CVE-2026-137940]
+    ecosystem: PyPI
+    package: pillow
+    versions: ["13.0.0"]
+    where: backend/requirements.txt (dépendance de WeasyPrint), desktop/requirements-windows.txt
+    shipped: true
+    severity: moderate
+    reason: >-
+      Aucun correctif publié. La faille est dans ImageMath (division et modulo entiers d'une image
+      de mode « I » par -1) : ni Skolastix ni WeasyPrint n'appellent ImageMath (vérifié dans le code
+      de Skolastix et dans celui de WeasyPrint 70.0). Pillow n'y sert qu'à décoder les images
+      insérées dans les PDF.
+    status: accepted
+    decided: 2026-12-29
+    review_by: 2027-03-31
+
+  # --- Rust (solverforge_engine/rust/Cargo.lock) ------------------------------------------------
+  - ids: [RUSTSEC-2025-0020, GHSA-pph8-gcv7-4qj5]
+    ecosystem: crates.io
+    package: pyo3
+    versions: ["0.22.6"]
+    where: backend/app/modules/timetable_solver/models/solverforge_engine/rust/Cargo.lock
+    shipped: true
+    severity: moderate
+    reason: >-
+      Fonction vulnérable (PyString::from_object) jamais appelée par klepsydrix_solver_py. Le
+      correctif (PyO3 0.24.1 et plus) demande de migrer la liaison Python vers la nouvelle API de
+      PyO3 (IntoPyObject, 0.23) : chantier à part, à mener avec la montée vers PyO3 0.29
+      (RUSTSEC-2026-0177).
+    status: accepted
+    decided: 2026-12-29
+    review_by: 2027-03-31
+  - ids: [RUSTSEC-2026-0177, GHSA-chgr-c6px-7xpp]
+    ecosystem: crates.io
+    package: pyo3
+    versions: ["0.22.6"]
+    where: backend/app/modules/timetable_solver/models/solverforge_engine/rust/Cargo.lock
+    shipped: true
+    severity: moderate
+    reason: >-
+      Fonction vulnérable (PyCFunction::new_closure, borne Sync manquante) jamais appelée par
+      klepsydrix_solver_py. Correctif : PyO3 0.29, même chantier de migration que RUSTSEC-2025-0020.
+    status: accepted
+    decided: 2026-12-29
+    review_by: 2027-03-31
+  - ids: [GHSA-36hh-v3qg-5jq4, RUSTSEC-2026-0176]
+    ecosystem: crates.io
+    package: pyo3
+    versions: ["0.22.6"]
+    where: backend/app/modules/timetable_solver/models/solverforge_engine/rust/Cargo.lock
+    shipped: true
+    severity: moderate
+    reason: >-
+      Signalée par osv-scanner (plage GHSA « toutes versions »), mais RustSec précise que seules
+      les versions 0.24.0 à 0.28.x sont touchées (nth et nth_back optimisés, ajoutés en 0.24.0) :
+      0.22.6 ne l'est pas. Et klepsydrix_solver_py ne parcourt aucune PyList ni PyTuple par nth.
+    status: accepted
+    decided: 2026-12-29
+    review_by: 2027-03-31
+
+  # --- JavaScript de l'application (frontend/package-lock.json) -----------------------------------
+  - ids: [GHSA-qxr8-q827-836c]
+    ecosystem: npm
+    package: glob
+    versions: ["13.0.7"]
+    where: frontend/package-lock.json (dépendance de vue3-gettext)
+    shipped: false
+    severity: moderate
+    reason: >-
+      glob ne sert qu'à l'outil d'extraction en ligne de commande de vue3-gettext, lancé par un
+      développeur sur ses propres sources, avec ses propres motifs : aucune entrée d'un attaquant.
+      Absent du code livré au navigateur (vérifié dans la sortie de `vite build`). Le seul
+      correctif proposé par npm est de revenir à vue3-gettext 2.4.0 (rupture de compatibilité).
+    status: accepted
+    decided: 2026-12-29
+    review_by: 2027-03-31
+  - ids: [GHSA-3g3m-2fjr-6pw4]
+    ecosystem: npm
+    package: glob
+    versions: ["10.5.0"]
+    where: frontend/package-lock.json (@vue/test-utils → js-beautify)
+    shipped: false
+    severity: moderate
+    reason: >-
+      Outil de test seulement (mise en forme du HTML des tests de composants), jamais livré, sans
+      entrée extérieure. Correctif attendu dans une version de js-beautify qui tire glob 13.0.7 et
+      plus.
+    status: accepted
+    decided: 2026-12-29
+    review_by: 2027-03-31
+  - ids: [GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4]
+    ecosystem: npm
+    package: minimatch
+    versions: ["9.0.9", "10.2.6"]
+    where: frontend/package-lock.json (vue3-gettext → glob ; @vue/test-utils → js-beautify, editorconfig)
+    shipped: false
+    severity: moderate
+    reason: >-
+      Mêmes chemins que glob ci-dessus : outil d'extraction des textes et outil de test, sur des
+      motifs écrits par les développeurs. Absent du code livré au navigateur.
+    status: accepted
+    decided: 2026-12-29
+    review_by: 2027-03-31
+
+  # --- JavaScript du site public (site/package-lock.json) -----------------------------------------
+  - ids: [GHSA-238p-pmpm-9mq7]
+    ecosystem: npm
+    package: katex
+    versions: ["0.16.47"]
+    where: site/package-lock.json (dépendance de mermaid 11)
+    shipped: false
+    severity: low
+    reason: >-
+      Le site public charge Mermaid pour ses schémas, et Mermaid KaTeX pour les formules : les
+      schémas et formules sont écrits par l'équipe dans le dépôt, jamais saisis par un visiteur.
+      Faille de gravité faible ; le correctif demande Mermaid 13 (version majeure), à faire avec
+      la prochaine mise à jour du site.
+    status: accepted
+    decided: 2026-12-29
+    review_by: 2027-03-31
+
+  # --- Java : moteur Timefold, OPTIONNEL (requirements-with-timefold.txt, java_heatmap_hook) ------
+  # Audit seulement, sans modification (décision du 2026-12-29 : on ne touche pas au Java). Ces
+  # bibliothèques viennent dans la wheel `timefold` (dernière version publiée : 1.24.0b0) ; le
+  # crochet java_heatmap_hook/pom.xml ne déclare que timefold-solver-core. Timefold n'est installé
+  # que par `./install.sh --with-timefold` (comparaisons entre moteurs, tests différentiels) : ni
+  # le paquet .deb ni le paquet Windows ne l'embarquent. Présentées pour décision.
+  - ids: [GHSA-g3pr-3p32-fp23, CVE-2026-40984]
+    ecosystem: Maven
+    package: io.micrometer:micrometer-core
+    versions: ["1.14.7"]
+    where: backend/requirements-with-timefold.txt (wheel timefold), java_heatmap_hook/pom.xml
+    shipped: false
+    severity: high
+    reason: >-
+      Déni de service des instrumentations de serveur HTTP de Micrometer : Timefold n'expose aucun
+      serveur HTTP (il est appelé en mémoire par le backend Python). Correctif seulement avec une
+      version de Timefold qui embarque Micrometer 1.14.16 et plus.
+    status: pending
+    decided: 2026-12-29
+    review_by: 2027-03-31
+  - ids: [GHSA-25qh-j22f-pwp8, CVE-2025-11226, GHSA-jhq6-gfmj-v8fx, CVE-2026-10532, GHSA-p47f-322f-whfh, CVE-2026-9828, GHSA-qqpg-mvqg-649v, CVE-2026-1225]
+    ecosystem: Maven
+    package: ch.qos.logback:logback-core
+    versions: ["1.5.18"]
+    where: backend/requirements-with-timefold.txt (wheel timefold)
+    shipped: false
+    severity: moderate
+    reason: >-
+      Failles du traitement des fichiers de configuration de Logback et de sa désérialisation
+      d'objets : Skolastix ne fournit à Logback ni configuration venue de l'extérieur ni flux
+      d'objets sérialisés. Correctif seulement avec une version de Timefold qui embarque Logback
+      1.5.34 et plus.
+    status: pending
+    decided: 2026-12-29
+    review_by: 2027-03-31
+  - ids: [GHSA-rqfh-9r24-8c9r, CVE-2026-24400]
+    ecosystem: Maven
+    package: org.assertj:assertj-core
+    versions: ["3.27.3"]
+    where: backend/requirements-with-timefold.txt (wheel timefold)
+    shipped: false
+    severity: high
+    reason: >-
+      Bibliothèque de test embarquée par la wheel timefold (avec timefold-solver-test) : l'assertion
+      vulnérable (isXmlEqualTo, XXE) n'est jamais appelée par Skolastix.
+    status: pending
+    decided: 2026-12-29
+    review_by: 2027-03-31

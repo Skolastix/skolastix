@@ -2079,7 +2079,11 @@ def test_calculate_heatmap_java_propagates_errors_instead_of_swallowing_them(db_
     heatmap légitimement vide, invisible pour l'appelant (seule une trace apparaissait sur
     stderr). Force une panne (indépendante de tout scénario de crash réel, pour ne pas dépendre
     d'un bug qui pourrait être corrigé un jour) et vérifie qu'elle remonte bien jusqu'à
-    calculate_course_heatmap sous la forme {"error": ...}, exploitable par l'appelant.
+    calculate_course_heatmap.
+
+    Elle en sort en `HeatmapUnavailableError` (500, message générique), la cause allant au
+    journal : l'ancien `{"error": ..., "traceback": ...}` envoyait la pile d'appels du serveur au
+    navigateur (audit d'architecture du 2026-12-29, MOD-4).
     """
     import _jpyinterpreter
     from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import calculate_course_heatmap
@@ -2098,11 +2102,52 @@ def test_calculate_heatmap_java_propagates_errors_instead_of_swallowing_them(db_
 
     monkeypatch.setattr(_jpyinterpreter, "convert_to_java_python_like_object", boom)
 
-    result = calculate_course_heatmap(db_session, course.id, school.id)
+    import logging
+    from backend.app.modules.timetable_solver.models.engine_protocol import HeatmapUnavailableError
 
-    assert "error" in result
-    assert "Panne simulée pour le test" in result["error"]
-    assert "traceback" in result
+    records: list[logging.LogRecord] = []
+
+    class _Keep(logging.Handler):
+        def emit(self, record):
+            records.append(record)
+
+    adapter_logger = logging.getLogger("backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter")
+    handler = _Keep()
+    adapter_logger.addHandler(handler)
+    try:
+        with pytest.raises(HeatmapUnavailableError) as raised:
+            calculate_course_heatmap(db_session, course.id, school.id)
+    finally:
+        adapter_logger.removeHandler(handler)
+
+    # Le message ne dit rien de l'intérieur du serveur ; la cause est au journal, pile comprise.
+    assert "Panne simulée" not in str(raised.value)
+    assert "Traceback" not in str(raised.value)
+    assert any(record.exc_info and "Panne simulée pour le test" in str(record.exc_info[1]) for record in records)
+
+
+def test_heatmap_failure_reaches_the_browser_as_a_generic_error():
+    """La route transforme `HeatmapUnavailableError` en 500 au format habituel (`detail`), sans pile
+    d'appels (core/error_handlers.py, `HTTP_EXCEPTIONS` du module timetable_solver)."""
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from backend.app.core.error_handlers import register_exception_handlers
+    from backend.app.modules.timetable_solver.models.engine_protocol import HeatmapUnavailableError
+
+    app = FastAPI()
+    register_exception_handlers(app)
+
+    @app.get("/heatmap")
+    def heatmap():
+        try:
+            raise RuntimeError("détail interne : /srv/skolastix/secret.py ligne 12")
+        except RuntimeError as error:
+            raise HeatmapUnavailableError("L'aide au placement n'a pas pu être calculée pour ce cours. L'erreur est consignée dans le journal du serveur.") from error
+
+    response = TestClient(app, raise_server_exceptions=False).get("/heatmap")
+    assert response.status_code == 500
+    assert set(response.json()) == {"detail"}
+    assert "secret.py" not in response.text and "Traceback" not in response.text
 
 
 def test_solver_leaves_out_unplaced_foreign_school_course(db_session: Session):

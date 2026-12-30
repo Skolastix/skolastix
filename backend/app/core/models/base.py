@@ -1,11 +1,14 @@
 import logging
 import sqlite3
 import threading
+import types
 import unicodedata
-from typing import Optional
+import weakref
+from contextlib import contextmanager
+from typing import Iterator, Optional
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, declared_attr, mapped_column
-from sqlalchemy import DateTime, ForeignKey, String, event, select, func
-from sqlalchemy.engine import Engine
+from sqlalchemy import Column, DateTime, ForeignKey, Index, String, Table, UniqueConstraint, event, select, func
+from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.ext.hybrid import hybrid_property
 from datetime import date, datetime, timezone
 from backend.app.core.i18n import _, N_
@@ -32,10 +35,136 @@ def _unaccented_compare(a: str, b: str) -> int:
     return (key_a > key_b) - (key_a < key_b)
 
 
+# Attente d'un verrou SQLite avant « database is locked » (audit d'architecture, BACK-7) : un import
+# ou l'enregistrement d'un résultat de calcul peut tenir le verrou d'écriture plusieurs secondes.
+SQLITE_BUSY_TIMEOUT_MS = 10_000
+
+
 @event.listens_for(Engine, "connect")
-def _register_sqlite_collation(dbapi_connection, _connection_record):
+def _configure_sqlite_connection(dbapi_connection, _connection_record):
+    """
+    Réglages de TOUTE connexion SQLite du processus (bases de l'instance, tests, fichiers inspectés
+    avant une restauration). Le journal WAL, lui, n'est posé que sur les bases de l'instance
+    (`use_sqlite_wal`, appelé par db_registry.engine_for) : c'est un état du fichier, pas de la
+    connexion, et un fichier seulement inspecté ne doit pas être modifié.
+    """
     if isinstance(dbapi_connection, sqlite3.Connection):
         dbapi_connection.create_collation(UNACCENTED_COLLATION, _unaccented_compare)
+        # Les objets du schéma (déclencheurs, vues, index sur expression, valeurs par défaut) ne
+        # peuvent appeler que des fonctions SQL « inoffensives » : précaution pour l'avenir, une base
+        # restaurée venant de l'utilisateur (audit d'architecture, SEC-3 ; voir core/restore_check.py).
+        # L'application n'enregistre aujourd'hui aucune fonction SQL ; une collation n'en est pas une.
+        dbapi_connection.execute("PRAGMA trusted_schema = OFF")
+        # BACK-7 : attendre un verrou au lieu d'échouer aussitôt (5 s par défaut chez le pilote
+        # Python) ; faire respecter les clés étrangères, que SQLite ignore par défaut — les
+        # `ON DELETE CASCADE` / `SET NULL` du schéma s'appliquent alors comme sous PostgreSQL, et une
+        # référence vers une ligne absente est refusée. Posé hors transaction (à la connexion) : dans
+        # une transaction, SQLite ignore `PRAGMA foreign_keys`. Les opérations qui recréent des
+        # tables les suspendent (`sqlite_foreign_keys_suspended`).
+        dbapi_connection.execute(f"PRAGMA busy_timeout = {SQLITE_BUSY_TIMEOUT_MS}")
+        dbapi_connection.execute("PRAGMA foreign_keys = ON")
+
+
+def use_sqlite_wal(engine: Engine) -> None:
+    """
+    Journal WAL et `synchronous = NORMAL` sur les connexions d'une base de l'instance (audit
+    d'architecture, BACK-7). En WAL, les lecteurs ne sont plus bloqués par une écriture en cours, et
+    une écriture n'attend plus la fin des lectures ; `NORMAL` est le réglage recommandé en WAL
+    (une transaction validée juste avant une coupure de courant peut être perdue, jamais la base
+    corrompue). Le mode WAL est enregistré dans le fichier : le poser à chaque connexion ne coûte
+    rien une fois fait. Il crée deux fichiers à côté de la base (`-wal`, `-shm`), effacés à la
+    fermeture de la dernière connexion ; il exige un disque local (pas de partage réseau).
+    """
+    if engine.dialect.name != "sqlite":
+        return
+
+    @event.listens_for(engine, "connect")
+    def _wal(dbapi_connection, _connection_record):
+        dbapi_connection.execute("PRAGMA journal_mode = WAL").fetchone()
+        dbapi_connection.execute("PRAGMA synchronous = NORMAL")
+
+
+@contextmanager
+def sqlite_foreign_keys_suspended(engine: Engine) -> Iterator[Connection]:
+    """
+    Connexion dont les clés étrangères ne sont PAS appliquées, pour les opérations qui recréent ou
+    suppriment des tables (mise à niveau des modules et ses scripts de migration, purge d'un
+    module). SQLite recrée une table en la copiant, puis en supprimant l'ancienne (`DROP TABLE`) :
+    avec les clés étrangères appliquées, ce `DROP TABLE` vide d'abord la table, et les
+    `ON DELETE CASCADE` des autres tables effaceraient leurs lignes (vérifié). C'est la procédure
+    documentée par SQLite (« Making Other Kinds Of Table Schema Changes ») : clés suspendues hors
+    transaction, puis rétablies avant de rendre la connexion au pool.
+
+    Sans effet sous PostgreSQL (la connexion est rendue telle quelle). L'appelant ouvre sa propre
+    transaction sur la connexion (ou une session liée : `sessionmaker(bind=connection)`).
+    """
+    with engine.connect() as connection:
+        sqlite = connection.dialect.name == "sqlite"
+        if sqlite:
+            connection.exec_driver_sql("PRAGMA foreign_keys = OFF")
+            connection.commit()
+        try:
+            yield connection
+        finally:
+            if sqlite:
+                connection.rollback()
+                connection.exec_driver_sql("PRAGMA foreign_keys = ON")
+                connection.commit()
+
+
+def assert_sqlite_foreign_keys_suspended(connection: Connection) -> None:
+    """Garde-fou des fonctions qui recréent une table SQLite (core/modules/schema.py) : refus net
+    plutôt qu'une perte de données silencieuse (voir `sqlite_foreign_keys_suspended`)."""
+    if connection.dialect.name == "sqlite" and connection.exec_driver_sql("PRAGMA foreign_keys").scalar():
+        raise RuntimeError(
+            "Recréer une table SQLite avec les clés étrangères appliquées effacerait les lignes qui la "
+            "référencent (ON DELETE CASCADE) : passer par models.base.sqlite_foreign_keys_suspended()."
+        )
+
+
+# Index des clés étrangères (audit d'architecture, BACK-3) : toute colonne `ForeignKey` est indexée
+# par défaut. Sans index, chaque lecture « les lignes qui pointent vers X » (relation one2many,
+# composition des élèves d'un cours, cascade d'une suppression) parcourt toute la table : 74 ms par
+# appel sur `student_class_part_links`, 1 ms avec l'index. Une colonne s'en dispense par un
+# `index=False` explicite (ex. les traces d'audit `create_user_id`/`write_user_id`, jamais lues par
+# clé) ; `index=True`, `unique=True`, ou une colonne déjà en tête de la clé primaire ou d'un index,
+# n'en reçoivent pas d'autre. Nom : la convention de SQLAlchemy (`ix_<table>_<colonne>`, tronqué
+# sous PostgreSQL), le même que pour `index=True`. Les bases existantes reçoivent les index manquants
+# à leur mise à niveau (core/modules/schema.py, détectés comme un ajout du socle).
+_tables_with_fk_indexes: "weakref.WeakSet[Table]" = weakref.WeakSet()
+
+
+def _leads(column: Column, columns) -> bool:
+    columns = list(columns)
+    return bool(columns) and columns[0] is column
+
+
+def _index_foreign_key(table: Table, column: Column) -> None:
+    if not column.foreign_keys or column.index is not None or column.unique:
+        return
+    if _leads(column, table.primary_key.columns):
+        return
+    if any(_leads(column, index.columns) for index in table.indexes):
+        return
+    if any(isinstance(constraint, UniqueConstraint) and _leads(column, constraint.columns) for constraint in table.constraints):
+        return
+    Index(None, column)
+
+
+@event.listens_for(Table, "after_parent_attach")
+def _index_table_foreign_keys(table: Table, _metadata) -> None:
+    # Table complète (colonnes, clé primaire, index et contraintes de `__table_args__`).
+    for column in table.columns:
+        _index_foreign_key(table, column)
+    _tables_with_fk_indexes.add(table)
+
+
+@event.listens_for(Column, "after_parent_attach")
+def _index_added_foreign_key(column: Column, table) -> None:
+    # Colonne ajoutée à une table déjà complète (extension d'un modèle par un module) ; pendant la
+    # construction de la table, c'est l'écouteur ci-dessus qui décide, une fois tout connu.
+    if isinstance(table, Table) and table in _tables_with_fk_indexes:
+        _index_foreign_key(table, column)
 
 
 class UnsupportedOperationError(Exception):
@@ -95,6 +224,27 @@ def onchange(*args):
         return func
     return decorator
 
+def _active_constraint_methods(cls: type, inactive: frozenset):
+    """
+    Méthodes `@constrains` de `cls`, chacune prise dans la couche la plus haute de la chaîne des
+    classes qui n'appartient pas à un module inactif (voir `CRUDMixin._run_constraints`). Renvoie
+    les fonctions elles-mêmes, à lier à l'enregistrement : seules les fonctions sont examinées, et
+    jamais les propriétés ni les relations, qu'un `getattr` évaluerait.
+    """
+    from backend.app.core.modules.activation import class_module
+
+    for name in dir(cls):
+        for klass in cls.__mro__:
+            if name not in klass.__dict__:
+                continue
+            if inactive and class_module(klass) in inactive:
+                continue
+            value = klass.__dict__[name]
+            if isinstance(value, types.FunctionType) and hasattr(value, "_constrains"):
+                yield name, value
+            break
+
+
 class CRUDMixin:
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)
@@ -135,6 +285,30 @@ class CRUDMixin:
         if parts:
             return " — ".join(parts)
         return str(getattr(self, "id", "")) if getattr(self, "id", None) is not None else ""
+
+    # Relations que lit `display_name`, en chemins à points (« partition.division ») : le
+    # `@api.depends` du `_compute_display_name` d'Odoo. Elles sont préchargées en lot quand on nomme
+    # plusieurs enregistrements à la fois (noms des liens d'une liste, core/api/relation_names.py),
+    # au lieu d'une requête par enregistrement nommé. À déclarer par un modèle qui redéfinit
+    # `display_name` en suivant des relations ; None : déduit par `display_name_depends`.
+    _display_name_depends: Optional[tuple] = None
+
+    @classmethod
+    def display_name_depends(cls) -> tuple:
+        """
+        Relations lues par `display_name` (voir `_display_name_depends`). Sans déclaration : aucune
+        pour un nom redéfini (il est supposé ne lire que des colonnes) ou pour un modèle qui a un
+        champ `name` ; les relations obligatoires sinon, que lit le nom générique.
+        """
+        declared = getattr(cls, "_display_name_depends", None)
+        if declared is not None:
+            return tuple(declared)
+        if getattr(cls, "display_name", None) is not CRUDMixin.__dict__["display_name"]:
+            return ()
+        table = getattr(cls, "__table__", None)
+        if table is not None and "name" in table.columns:
+            return ()
+        return tuple(cls._required_relation_keys())
 
     # Profondeur de calcul des noms d'usage imbriqués (un nom fait de noms d'autres
     # enregistrements, eux-mêmes faits de noms…) : bornée, pour ne jamais tourner en rond.
@@ -1018,18 +1192,25 @@ class CRUDMixin:
         le droit d'écrire lui-même. Pour un utilisateur restreint, les contrôles tournent sur la
         copie de l'enregistrement dans la seconde session ; sinon sur l'enregistrement lui-même,
         utilisateur suspendu le temps de la boucle.
+
+        Les contrôles d'un module **désactivé dans cette base** ne s'exécutent pas (audit
+        d'architecture, MOD-1) : une méthode est cherchée couche par couche dans la chaîne des
+        classes, et une couche ajoutée par un module inactif est sautée — la définition du dessous,
+        s'il y en a une, reprend sa place, comme pour `activation.active_attribute`. Sans cela,
+        désactiver `base_school_french` interdisait encore de créer un établissement sans code UAI,
+        champ pourtant retiré des écrans.
         """
+        from backend.app.core.modules.activation import inactive_modules
         from backend.app.core.system_mode import sudo, system_copy
 
+        inactive = inactive_modules(db)
         with sudo(db) as sdb:  # mode système délibéré : contrôles d'intégrité et cascades
             target = system_copy(sdb, self)
             target._via_crud_mixin_update = True
-            for attr_name in dir(target):
-                method = getattr(target, attr_name)
-                if callable(method) and hasattr(method, "_constrains"):
-                    constrained_fields = getattr(method, "_constrains")
-                    if not constrained_fields or any(f in changed_keys for f in constrained_fields):
-                        method(sdb)
+            for attr_name, function in _active_constraint_methods(type(target), inactive):
+                constrained_fields = getattr(function, "_constrains")
+                if not constrained_fields or any(f in changed_keys for f in constrained_fields):
+                    function.__get__(target, type(target))(sdb)
 
     def _reload_after_write(self, db: Session):
         """
@@ -1102,6 +1283,19 @@ class CRUDMixin:
                 elif db.query(child_cls).filter(getattr(child_cls, fk_attr) == self.id).first():
                     raise ValueError(_("Impossible de supprimer : au moins un enregistrement dans « {name} » y fait encore référence.", name=other_table.name))
 
+    def delete_confirmations(self, db: Session, **kwargs) -> Optional[dict]:
+        """
+        Confirmation à la suppression (architecture.md, « Confirmation à l'enregistrement ») : un
+        module dont la suppression de cet enregistrement entraîne des effets ailleurs (des cours
+        retirés de la grille, par exemple) les annonce ici, au format de `save_confirmations` —
+        `{"title", "message", "items": [{"key", "label", "detail", "choices"}], "confirmLabel",
+        "danger"}`. L'appel générique de suppression répond alors 409 `confirmation_required`
+        tant que l'utilisateur n'a pas confirmé ; l'effet lui-même est appliqué par `delete()`,
+        dans la même transaction que la suppression (audit d'architecture, SEP-4). Une surcharge
+        complète le résultat de `super()` (`merge_confirmations`). None : rien à confirmer.
+        """
+        return None
+
     def delete(self, db: Session):
         """
         Marque l'objet pour suppression. Le commit est géré par l'endpoint.
@@ -1123,6 +1317,27 @@ class CRUDMixin:
         except Exception as e:
             _rollback_unless_nested(db)
             raise e
+
+def merge_confirmations(*specs: Optional[dict]) -> Optional[dict]:
+    """
+    Fusionne des demandes de confirmation (`save_confirmations`, `delete_confirmations`) : titre,
+    message et bouton de la première qui en a, effets mis bout à bout sans doublon (même `key`).
+    None si aucune n'annonce d'effet.
+    """
+    merged: Optional[dict] = None
+    seen: set = set()
+    for spec in specs:
+        if not spec or not spec.get("items"):
+            continue
+        if merged is None:
+            merged = {key: value for key, value in spec.items() if key != "items"}
+            merged["items"] = []
+        for item in spec["items"]:
+            if item.get("key") not in seen:
+                seen.add(item.get("key"))
+                merged["items"].append(item)
+    return merged
+
 
 def _rollback_unless_nested(db: Session) -> None:
     """
@@ -1224,13 +1439,17 @@ class Base(DeclarativeBase, CRUDMixin):
         # légitimement aucun utilisateur à désigner.
         return mapped_column(
             ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
+            # Pas d'index (exception à BACK-3, voir `_index_foreign_key`) : deux index de plus sur
+            # chaque table, mis à jour à chaque écriture, pour une trace jamais lue par clé ; seule
+            # la suppression d'un compte, rare, parcourt les tables pour les remettre à NULL.
+            index=False,
             info={"label": N_("Créé par"), "readOnly": True},
         )
 
     @declared_attr
     def write_user_id(cls) -> Mapped[Optional[int]]:
         return mapped_column(
-            ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
+            ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=False,
             info={"label": N_("Dernière modification par"), "readOnly": True},
         )
 

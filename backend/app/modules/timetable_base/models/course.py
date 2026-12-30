@@ -150,7 +150,7 @@ class Course(Base):
             "label": N_("Décomposer le cours"),
             "type": "wizard",
             "icon": "fa-sitemap",
-            "condition": "record.status !== 'PLACED'",
+            "condition": [["status", "!=", "PLACED"]],
             "cancelRpc": "rpc_cancel_composition",
             "steps": [
                 {
@@ -176,15 +176,15 @@ class Course(Base):
                                     },
                                     {
                                         "key": "group_ids", "label": N_("Groupes"), "width": 160, "type": "multiselect", "resource": "groups",
-                                        "readOnlyExpr": "(model.class_part_ids && model.class_part_ids.length > 0) || (model.division_targets && model.division_targets.length > 0)",
+                                        "readOnlyExpr": ["|", ["class_part_ids", "!=", False], ["division_targets", "!=", False]],
                                     },
                                     {
                                         "key": "class_part_ids", "label": N_("Parties de classe"), "width": 160, "type": "multiselect", "resource": "class_parts",
-                                        "readOnlyExpr": "(model.group_ids && model.group_ids.length > 0) || (model.division_targets && model.division_targets.length > 0)",
+                                        "readOnlyExpr": ["|", ["group_ids", "!=", False], ["division_targets", "!=", False]],
                                     },
                                     {
                                         "key": "division_targets", "label": N_("Classes"), "width": 260, "type": "multiselect", "resource": "divisions",
-                                        "readOnlyExpr": "(model.group_ids && model.group_ids.length > 0) || (model.class_part_ids && model.class_part_ids.length > 0)",
+                                        "readOnlyExpr": ["|", ["group_ids", "!=", False], ["class_part_ids", "!=", False]],
                                         # Sous-mode par classe ciblée (voir SearchableMultiSelect.vue::itemModeOptions) :
                                         # modelValue de cette colonne devient [{id, mode}] au lieu de [id]. "CLASS_PART"
                                         # reproduit EXACTEMENT le comportement historique (une ClassPart par matière,
@@ -275,7 +275,7 @@ class Course(Base):
         }
     ]
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     parent_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=True, info={"label": N_("Cours parent")})
     
     # Pour les cours simples, un subject_id est requis. Pour les cours complexes (parents), il peut être NULL.
@@ -387,7 +387,7 @@ class Course(Base):
     # utils/fieldExpressions.ts ; le serveur le vérifie aussi, validate_periods_coherence plus bas).
     periods: Mapped[list["Period"]] = relationship("Period", secondary=course_periods, info={
         "label": N_("Périodes"), "widget": "many2many_checkboxes",
-        "widgetParams": {"domain": [["period_type_id", "=", {"expr": "model.period_type_id"}]]},
+        "widgetParams": {"domain": [["period_type_id", "=", {"field": "model.period_type_id"}]]},
     })
     class_parts: Mapped[list["ClassPart"]] = relationship("ClassPart", secondary=course_class_parts, info={"label": N_("Parties de classe")})
     groups: Mapped[list["Group"]] = relationship("Group", secondary=course_groups, back_populates="courses", info={"label": N_("Groupes")})

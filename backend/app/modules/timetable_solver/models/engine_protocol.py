@@ -7,6 +7,14 @@ from dataclasses import dataclass
 from typing import Callable, Any, Optional
 
 
+class HeatmapUnavailableError(RuntimeError):
+    """L'aide au placement (`compute_heatmap`) n'a pas pu être calculée. Le moteur journalise la
+    cause (pile d'appels comprise) ; seul un message générique part au navigateur, traduit en 500
+    par core/error_handlers.py (`HTTP_EXCEPTIONS` du module). Avant, l'adaptateur Timefold renvoyait
+    `{"error": ..., "traceback": ...}` : la pile d'appels du serveur arrivait dans le navigateur
+    (audit d'architecture du 2026-12-29, MOD-4)."""
+
+
 @dataclass(frozen=True)
 class TerminationPolicy:
     """Représentation neutre du budget de résolution — zéro type Timefold. Construite directement

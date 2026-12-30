@@ -81,7 +81,7 @@ def _login(db, identifier):
 
 
 def _subscription(n):
-    return {"endpoint": f"https://push.example.com/send/{n}", "keys": {"p256dh": f"p{n}", "auth": f"a{n}"},
+    return {"endpoint": f"https://fcm.googleapis.com/fcm/send/{n}", "keys": {"p256dh": f"p{n}", "auth": f"a{n}"},
             "label": f"Appareil {n}"}
 
 
@@ -128,6 +128,7 @@ class TestPushRoutes:
         client, _ = _login(db, "a@example.com")
         assert client.get("/api/push/config").json()["enabled"] is False
 
+    @pytest.mark.requires_modules("timetable_solver")
     def test_config_lists_the_declared_events(self, db, push_enabled):
         client, _ = _login(db, "a@example.com")
         config = client.get("/api/push/config").json()
@@ -155,6 +156,7 @@ class TestPushRoutes:
         assert alice.get("/api/push/subscriptions").json() == []
         assert len(bob.get("/api/push/subscriptions").json()) == 1
 
+    @pytest.mark.requires_modules("timetable_solver")
     def test_unknown_events_are_dropped_and_preferences_saved(self, db, push_enabled):
         client, _ = _login(db, "a@example.com")
         saved = client.post("/api/push/subscriptions", json={**_subscription(1), "disabled_events": ["solver_done", "inconnu"]}).json()
@@ -164,6 +166,58 @@ class TestPushRoutes:
         client, _ = _login(db, "a@example.com")
         response = client.post("/api/push/subscriptions", json={**_subscription(1), "endpoint": "http://evil.example/x"})
         assert response.status_code == 400
+
+    @pytest.mark.parametrize("endpoint", [
+        # SSRF (audit d'architecture, SEC-4) : le serveur posterait ensuite à cette adresse.
+        "https://169.254.169.254/latest/meta-data/",
+        "https://localhost:5432/",
+        "https://intranet.lycee.local/admin",
+        "https://push.example.com/send/1",
+        "https://fcm.googleapis.com.evil.example/send/1",
+        "https://fcm.googleapis.com@127.0.0.1/send/1",
+        "https://notify.windows.com/x",
+        "http://fcm.googleapis.com/fcm/send/1",
+    ])
+    def test_only_browser_push_services_are_accepted(self, db, push_enabled, endpoint):
+        client, _ = _login(db, "a@example.com")
+        response = client.post("/api/push/subscriptions", json={**_subscription(1), "endpoint": endpoint})
+        assert response.status_code == 400
+        assert client.get("/api/push/subscriptions").json() == []
+
+    @pytest.mark.parametrize("endpoint", [
+        "https://fcm.googleapis.com/fcm/send/abc",
+        "https://updates.push.services.mozilla.com/wpush/v2/abc",
+        "https://web.push.apple.com/QGx",
+        "https://wns2-par02p.notify.windows.com/w/?token=abc",
+    ])
+    def test_the_browser_push_services_are_accepted(self, db, push_enabled, endpoint):
+        client, _ = _login(db, "a@example.com")
+        assert client.post("/api/push/subscriptions", json={**_subscription(1), "endpoint": endpoint}).status_code == 200
+
+
+class TestSendGuard:
+    """À l'envoi aussi : un abonnement enregistré avant la liste n'est plus servi, et la connexion ne
+    part que vers une adresse publique (core/outbound.py)."""
+
+    def _send(self, endpoint):
+        key = webpush.private_key_from_b64(VAPID_KEY)
+        ua = ec.generate_private_key(ec.SECP256R1())
+        subscription = {"endpoint": endpoint, "p256dh": webpush.b64url_encode(webpush._public_bytes(ua.public_key())),
+                        "auth": webpush.b64url_encode(b"0123456789abcdef")}
+        return webpush.send(subscription, {"title": "t"}, key, "mailto:admin@example.com")
+
+    def test_a_stored_endpoint_outside_the_list_is_not_contacted(self, push_enabled):
+        from backend.app.core.outbound import BlockedDestination
+        with pytest.raises(BlockedDestination):
+            self._send("https://169.254.169.254/latest/meta-data/")
+
+    def test_an_allowed_name_resolving_to_a_private_address_is_not_contacted(self, push_enabled, monkeypatch):
+        import socket
+        from backend.app.core.outbound import BlockedDestination
+        # « DNS rebinding » : le nom autorisé répond soudain par une adresse interne.
+        monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **k: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.0.0.5", 443))])
+        with pytest.raises(BlockedDestination):
+            self._send("https://fcm.googleapis.com/fcm/send/abc")
 
 
 class TestDelivery:
@@ -179,6 +233,7 @@ class TestDelivery:
         monkeypatch.setattr("backend.app.core.db_registry.sessionmaker_for", lambda slug: TestSessionLocal)
         return calls, statuses
 
+    @pytest.mark.requires_modules("timetable_solver")
     def test_sends_to_enabled_devices_and_prunes_expired_ones(self, db, sent):
         calls, statuses = sent
         user = _user(db, "a@example.com")
@@ -220,6 +275,7 @@ class TestDelivery:
         assert db.execute(select(push_subscriptions)).all() == []
 
 
+@pytest.mark.requires_modules("timetable_solver")
 class TestSolverJobEnd:
     """Fin d'un calcul serveur (timetable_solver, executor.py::_notify_job_end) : le demandeur est
     prévenu selon l'issue lue en base ; rien pour un demandeur qui n'est pas un compte."""

@@ -11,7 +11,7 @@ wasm-bindgen target/wasm32-unknown-unknown/release/klepsydrix_solver_wasm.wasm \
 ```
 
 Consommé par les Web Workers du module frontend `timetable_solver` (`workers/solver.worker.js`
-pour les résolutions, `workers/heatmap.worker.js` pour l'aide au placement) — voir `plan_migration_multi_solver.md` §5.x pour l'architecture complète
+pour les résolutions, `workers/heatmap.worker.js` pour l'aide au placement et le score de la grille) — voir `plan_migration_multi_solver.md` §5.x pour l'architecture complète
 (mode client/serveur, endpoints génériques `/api/solver/*`).
 
 Le glue JS généré par `wasm-bindgen --target web` résout lui-même le chemin du `.wasm` via

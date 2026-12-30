@@ -72,7 +72,7 @@ def half_board_balance_enabled(db: Session) -> bool:
 class HalfBoardService(Base):
     __tablename__ = "half_board_services"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Libellé"), "placeholder": N_("ex : 1er service")})
     start_minutes_after_midnight: Mapped[int] = mapped_column(Integer, nullable=False, info={
         "label": N_("Début"), "widget": "timeslot_picker",

@@ -1,0 +1,53 @@
+# Dépendances Python DIRECTES de la distribution Windows autonome (plan_migration_multi_solver.md
+# §3.3) — sous-ensemble de backend/requirements.in, installé par
+# desktop/windows/build_windows_package.sh pour la plateforme x86_64-pc-windows-msvc (wheels
+# binaires uniquement, jamais de compilation sur le poste).
+#
+# Ce fichier n'est PAS installé tel quel : il produit le fichier verrouillé
+# desktop/requirements-windows.txt (versions exactes et empreintes SHA-256, installé avec
+# `--require-hashes` ; audit d'architecture du 2026-12-29, SEC-5 point 7). Les versions sont
+# imposées par backend/requirements.txt (contrainte ci-dessous) : le paquet embarque exactement ce
+# que la suite de tests a validé. Après toute régénération de backend/requirements.txt :
+#
+#   cd desktop && uv pip compile requirements-windows.in --python-platform x86_64-pc-windows-msvc \
+#       --python-version 3.12 --generate-hashes -o requirements-windows.txt
+#
+# Délibérément ABSENTS : timefold (JVM/JPype — seul SolverForge est embarqué), psycopg (pas de
+# PostgreSQL dans ce mode), pytest, maturin (outil de build). Le moteur SolverForge
+# (klepsydrix_solver_py) est ajouté à part : wheel win_amd64 produit par scripts/build_solverforge.sh.
+-c ../backend/requirements.txt
+fastapi
+uvicorn
+sqlalchemy
+pydantic
+pydantic-settings
+pyyaml
+packaging
+python-jsonpath
+jinja2
+# Traductions et formats par langue ; données CLDR réduites au français et à l'anglais par
+# build_windows_package.sh.
+babel
+weasyprint
+argon2-cffi
+authlib
+# Requis par authlib.integrations.starlette_client (core/oidc.py), importé au démarrage.
+httpx
+# Notifications Web Push (core/notifications/webpush.py) : clés VAPID, chiffrement du message.
+cryptography
+itsdangerous
+fastapi-mail
+networkx
+xmlschema
+defusedxml
+# Nettoyage du texte mis en forme (core/richtext.py, importé au démarrage par api/generic.py).
+# Manquait jusqu'au 2026-12-29 : le paquet Windows n'aurait pas démarré.
+nh3
+# Import et export génériques : classeurs .xlsx et .ods (pur Python).
+openpyxl
+odfpy
+# Lanceur (desktop/skolastix_desktop) : icône de la zone de notification.
+pystray
+pillow
+# Base des fuseaux horaires : Windows n'en fournit aucune au module zoneinfo.
+tzdata

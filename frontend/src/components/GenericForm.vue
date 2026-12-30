@@ -232,6 +232,8 @@ import { registerUnsavedChanges } from '../composables/useUnsavedChanges';
 import { useCompactToolbar } from '../composables/useCompactToolbar';
 import { useRevealInPanel } from '../composables/usePanelFocus';
 import { $gettext, $ngettext } from '../i18n';
+import { RELATION_NAMES_KEY } from '../utils/relationNames';
+import { conditionOf, evaluateCondition, selectionConditionMet, type UiCondition } from '../utils/fieldExpressions';
 
 const showWizard = ref(false);
 const modelActions = ref<any[]>([]);
@@ -363,14 +365,10 @@ function resolvePrintIds(): number[] {
 }
 const currentRecordIds = computed<number[]>(() => resolvePrintIds());
 
+// Condition déclarative de l'action (utils/fieldExpressions.ts, audit SEP-2) : sur l'enregistrement
+// affiché, vu comme une sélection d'un seul enregistrement.
 function evaluateActionCondition(action: any, model: any) {
-  if (!action.condition) return true;
-  try {
-    const fn = new Function('record', 'model', `return ${action.condition}`);
-    return !!fn(model, model);
-  } catch (e) {
-    return false;
-  }
+  return selectionConditionMet(action.condition, [model]);
 }
 
 function onWizardSuccess(payload: { startsBackgroundJob: boolean }) {
@@ -400,10 +398,12 @@ interface FormField {
   labelHidden?: boolean;
   type: 'text' | 'number' | 'boolean' | 'date' | 'select' | 'color' | 'duration' | 'multiselect' | 'html' | 'richtext' | 'json' | 'binary';
   required?: boolean;
-  requiredExpr?: string;
+  // Conditions déclaratives (booléen ou domaine, utils/fieldExpressions.ts) ; une chaîne est une
+  // ancienne expression JavaScript, plus évaluée.
+  requiredExpr?: UiCondition;
   readOnly?: boolean;
-  readOnlyExpr?: string;
-  invisibleExpr?: string;
+  readOnlyExpr?: UiCondition;
+  invisibleExpr?: UiCondition;
   widget?: string;
   widgetParams?: any;
   placeholder?: string;
@@ -473,10 +473,10 @@ interface LayoutElement {
   // la soumission).
   notebookId?: string;
   readOnly?: boolean;
-  readOnlyExpr?: string;
+  readOnlyExpr?: UiCondition;
   required?: boolean;
-  requiredExpr?: string;
-  invisibleExpr?: string;
+  requiredExpr?: UiCondition;
+  invisibleExpr?: UiCondition;
   widget?: string;
   widgetParams?: any;
   // Surcharge du libellé déclaré sur le modèle. Trois états, et `undefined` n'est PAS `null` :
@@ -755,14 +755,14 @@ function parseLayoutElement(elem: any): LayoutElement | null {
         key: elem.key,
         label: resolveLabel(elem.overrideLabel !== undefined ? elem.overrideLabel : elem.label, fieldLabel(original)),
         required: elem.required === true || original.required === true,
-        requiredExpr: typeof elem.required === 'string' ? elem.required : (typeof elem.requiredExpr === 'string' ? elem.requiredExpr : original.requiredExpr),
+        requiredExpr: conditionOf(elem.required) ?? conditionOf(elem.requiredExpr) ?? original.requiredExpr,
         // `original.readOnly` : readOnly STATIQUE déclaré côté backend (info={"readOnly": True},
         // ex. les champs d'audit de models/base.py) — jusqu'ici le formulaire ne regardait que le
         // readOnly posé par la vue, alors que la liste, elle, retombait déjà sur celui du champ
         // (voir GenericList.vue::isColumnReadOnly). Les deux vues se comportent désormais pareil.
         disabled: elem.readOnly === true || original.readOnly === true,
-        readOnlyExpr: typeof elem.readOnly === 'string' ? elem.readOnly : (typeof elem.readOnlyExpr === 'string' ? elem.readOnlyExpr : original.readOnlyExpr),
-        invisibleExpr: typeof elem.invisibleExpr === 'string' ? elem.invisibleExpr : original.invisibleExpr,
+        readOnlyExpr: conditionOf(elem.readOnly) ?? conditionOf(elem.readOnlyExpr) ?? original.readOnlyExpr,
+        invisibleExpr: elem.invisible ?? conditionOf(elem.invisibleExpr) ?? original.invisibleExpr,
         widget: elem.widget || original.widget,
         widgetParams: elem.widgetParams || original.widgetParams,
         originalField: original,
@@ -781,14 +781,14 @@ function parseLayoutElement(elem: any): LayoutElement | null {
         key: elem.key,
         label: resolveLabel(elem.overrideLabel !== undefined ? elem.overrideLabel : elem.label, fieldLabel(original)),
         required: elem.required === true || original.required === true,
-        requiredExpr: typeof elem.required === 'string' ? elem.required : (typeof elem.requiredExpr === 'string' ? elem.requiredExpr : original.requiredExpr),
+        requiredExpr: conditionOf(elem.required) ?? conditionOf(elem.requiredExpr) ?? original.requiredExpr,
         // `original.readOnly` : readOnly STATIQUE déclaré côté backend (info={"readOnly": True},
         // ex. les champs d'audit de models/base.py) — jusqu'ici le formulaire ne regardait que le
         // readOnly posé par la vue, alors que la liste, elle, retombait déjà sur celui du champ
         // (voir GenericList.vue::isColumnReadOnly). Les deux vues se comportent désormais pareil.
         disabled: elem.readOnly === true || original.readOnly === true,
-        readOnlyExpr: typeof elem.readOnly === 'string' ? elem.readOnly : (typeof elem.readOnlyExpr === 'string' ? elem.readOnlyExpr : original.readOnlyExpr),
-        invisibleExpr: typeof elem.invisibleExpr === 'string' ? elem.invisibleExpr : original.invisibleExpr,
+        readOnlyExpr: conditionOf(elem.readOnly) ?? conditionOf(elem.readOnlyExpr) ?? original.readOnlyExpr,
+        invisibleExpr: elem.invisible ?? conditionOf(elem.invisibleExpr) ?? original.invisibleExpr,
         widget: elem.widget || original.widget,
         widgetParams: elem.widgetParams || original.widgetParams,
         originalField: original,
@@ -1142,29 +1142,11 @@ const FormLayoutGrid: any = defineComponent({
             const field = elem.originalField;
             const key = elem.key!;
 
-            let evaluatedInvisible = false;
-            if (elem.invisibleExpr) {
-              try {
-                const fn = new Function('model', `return ${elem.invisibleExpr}`);
-                evaluatedInvisible = !!fn(gridProps.localModel);
-              } catch (e) {
-                console.error("Error evaluating invisible expression", e);
-              }
-            }
-            if (evaluatedInvisible) {
+            // Conditions déclaratives (domaines, utils/fieldExpressions.ts — audit SEP-2).
+            if (evaluateCondition(elem.invisibleExpr, { model: gridProps.localModel })) {
               return [];
             }
-
-            let evaluatedRequired = false;
-            if (elem.requiredExpr) {
-              try {
-                const fn = new Function('model', `return ${elem.requiredExpr}`);
-                evaluatedRequired = !!fn(gridProps.localModel);
-              } catch (e) {
-                console.error("Error evaluating required expression", e);
-              }
-            }
-            const required = (elem.required === true) || evaluatedRequired;
+            const required = (elem.required === true) || evaluateCondition(elem.requiredExpr, { model: gridProps.localModel });
 
             // Accessibilité (RGAA 11.1, 11.10, 11.11 — architecture.md § 31) : chaque champ a un id
             // unique, relié à son libellé (for/id), à son message d'erreur et à son aide
@@ -1178,15 +1160,7 @@ const FormLayoutGrid: any = defineComponent({
             const describedBy = [fieldError ? errorId : null, helpId].filter(Boolean).join(' ') || undefined;
             const a11yProps = { inputId: fieldId, labelId, describedBy, invalid: !!fieldError };
 
-            let evaluatedDisabled = false;
-            if (elem.readOnlyExpr) {
-              try {
-                const fn = new Function('model', `return ${elem.readOnlyExpr}`);
-                evaluatedDisabled = !!fn(gridProps.localModel);
-              } catch (e) {
-                console.error("Error evaluating readOnly expression", e);
-              }
-            }
+            const evaluatedDisabled = evaluateCondition(elem.readOnlyExpr, { model: gridProps.localModel });
             const disabled = gridProps.isEditableForm === false || elem.disabled === true || evaluatedDisabled;
             // `elem.label` est déjà résolu par parseLayoutElement (surcharge du layout, sinon
             // libellé du modèle) ; le repli ne sert qu'aux éléments construits en dehors.
@@ -1823,16 +1797,7 @@ function isValueEmpty(value: any): boolean {
 
 function evaluateRequired(elem: LayoutElement, model: Record<string, any>): boolean {
   if (elem.required) return true;
-  if (elem.requiredExpr) {
-    try {
-      const fn = new Function('model', `return ${elem.requiredExpr}`);
-      return !!fn(model);
-    } catch (e) {
-      console.error("Error evaluating required expression", e);
-      return false;
-    }
-  }
-  return false;
+  return evaluateCondition(elem.requiredExpr, { model });
 }
 
 // Conteneur à ouvrir pour montrer un champ : un onglet de notebook, ou un groupe repliable.
@@ -1913,14 +1878,9 @@ function groupTitle(elem: LayoutElement) {
   ]);
 }
 
-/** Évalue `invisibleExpr` d'un élément ; une expression en erreur laisse l'élément visible. */
+/** Évalue la condition `invisibleExpr` d'un élément ; une condition invalide laisse l'élément visible. */
 function isElementInvisible(elem: LayoutElement, model: Record<string, any>): boolean {
-  if (!elem.invisibleExpr) return false;
-  try {
-    return !!new Function('model', `return ${elem.invisibleExpr}`)(model);
-  } catch {
-    return false;
-  }
+  return evaluateCondition(elem.invisibleExpr, { model });
 }
 
 /** Au moins un champ visible sous ces éléments ? (un pli sans champ visible n'est pas rendu) */
@@ -2084,6 +2044,10 @@ function initializeModel() {
         model[key] = undefined;
       }
     });
+    // Nom des valeurs communes (utils/relationNames.ts) : celui de la première fiche, la paire
+    // [id, nom] ne servant que pour la valeur qu'elle désigne.
+    const names = props.selectedRecords?.[0]?.[RELATION_NAMES_KEY];
+    if (names) model[RELATION_NAMES_KEY] = names;
     localModel.value = model;
     initialModelValue.value = JSON.parse(JSON.stringify(model));
   } else {

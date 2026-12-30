@@ -169,6 +169,7 @@ import GenericListModal from './GenericListModal.vue';
 import RecordAvatar from './RecordAvatar.vue';
 import { readableTextOn, HEX_COLOR_PATTERN } from '../utils/recordColors';
 import { $gettext } from '../i18n';
+import { fallbackRelationLabel } from '../utils/relationNames';
 
 interface Option {
   value: any;
@@ -341,10 +342,6 @@ const activeOptions = computed(() => props.dynamicSource ? dynamicOptions.value 
 const relationApi = useRelationAutocomplete(() => props.relation);
 const canOpenTags = computed(() => !!props.relation?.params?.openOnClick && relationApi.canOpen.value);
 
-watch([currentValues, activeOptions], () => {
-  if (props.relation) relationApi.resolveMissingLabels(currentValues.value, activeOptions.value);
-}, { immediate: true });
-
 function recordColor(opt: Option | undefined): string | undefined {
   const color = opt?.rawData?.color;
   return typeof color === 'string' && HEX_COLOR_PATTERN.test(color) ? color : undefined;
@@ -352,15 +349,16 @@ function recordColor(opt: Option | undefined): string | undefined {
 
 // Trouver les options sélectionnées — porte aussi `mode` (chaîne vide si itemModeOptions absent),
 // lu par le select de sous-mode dans le template. Pour une relation, une valeur absente des
-// options reste affichée (§ 3.1, point 8), avec son libellé résolu par le serveur.
+// options reste affichée (§ 3.1, point 8), avec le nom lu dans la ligne (`relation.labels`,
+// utils/relationNames.ts), « Élément n° 12 » à défaut.
 const selectedOptions = computed(() => {
   return currentEntries.value
     .map(entry => {
       const opt = activeOptions.value.find(o => String(o.value) === String(entry.id));
       if (opt) return { ...opt, mode: entry.mode, color: recordColor(opt), outOfList: false };
       if (!props.relation) return null;
-      const known = relationApi.knownLabels.value[String(entry.id)];
-      return { value: entry.id, label: known ?? '…', mode: entry.mode, color: undefined, outOfList: true };
+      const label = relationApi.labelOf(entry.id) ?? fallbackRelationLabel(entry.id);
+      return { value: entry.id, label, mode: entry.mode, color: undefined, outOfList: true };
     })
     .filter((opt): opt is Option & { mode: string; color: string | undefined; outOfList: boolean } => !!opt);
 });
@@ -440,9 +438,10 @@ function closeSearchMore() {
   searchMoreOpen.value = false;
 }
 
-function onSearchMoreSelect(ids: any[]) {
+function onSearchMoreSelect(ids: any[], records: any[] = []) {
   closeSearchMore();
-  addValues(ids.map(id => activeOptions.value.find(o => String(o.value) === String(id)) || { value: id, label: '' }));
+  addValues(ids.map(id => activeOptions.value.find(o => String(o.value) === String(id))
+    || { value: id, label: records.find((r: any) => String(r?.id) === String(id))?.display_name || '' }));
   if (ids.length) emit('commit');
 }
 

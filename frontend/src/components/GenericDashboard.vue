@@ -214,7 +214,7 @@ async function loadResource(key: string, force = false) {
   pending[key] = true;
   try {
     if (force) await queryClient.invalidateQueries({ queryKey: genericCacheKey(key) });
-    const result = await queryClient.fetchQuery({ queryKey: genericCacheKey(key), queryFn: () => fetchAllGenericItems(key) });
+    const result = await queryClient.fetchQuery({ queryKey: genericCacheKey(key), queryFn: ({ signal }) => fetchAllGenericItems(key, undefined, undefined, { signal }) });
     records[key] = result?.items || [];
     delete failed[key];
   } catch (error) {

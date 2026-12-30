@@ -688,19 +688,28 @@ class TestReviewRegressions:
 
     def test_rebuild_sqlite_table_keeps_foreign_keys_of_other_tables(self, tmp_path):
         from sqlalchemy import Column, ForeignKey, Integer, MetaData, String, Table, create_engine, inspect, text
+        from backend.app.core.models.base import sqlite_foreign_keys_suspended
         from backend.app.core.modules.schema import rebuild_sqlite_table
 
         engine = create_engine(f"sqlite:///{tmp_path / 'fk.db'}")
         metadata = MetaData()
         parent = Table("parent", metadata, Column("id", Integer, primary_key=True), Column("name", String(10)))
-        Table("child", metadata, Column("id", Integer, primary_key=True), Column("parent_id", ForeignKey("parent.id")))
+        Table("child", metadata, Column("id", Integer, primary_key=True), Column("parent_id", ForeignKey("parent.id", ondelete="CASCADE")))
         metadata.create_all(engine)
         with engine.begin() as c:
             c.execute(text("INSERT INTO parent (id, name) VALUES (1, 'p')"))
+            c.execute(text("INSERT INTO child (id, parent_id) VALUES (1, 1)"))
+        # Clés étrangères appliquées (audit BACK-7) : recréer la table effacerait les enfants par
+        # leur ON DELETE CASCADE — refusé, plutôt qu'une perte silencieuse.
+        with engine.begin() as c, pytest.raises(RuntimeError, match="sqlite_foreign_keys_suspended"):
+            rebuild_sqlite_table(c, parent)
+        with sqlite_foreign_keys_suspended(engine) as c, c.begin():
             rebuild_sqlite_table(c, parent)
         with engine.connect() as c:
             assert [fk["referred_table"] for fk in inspect(c).get_foreign_keys("child")] == ["parent"]
             assert c.execute(text("SELECT name FROM parent")).scalar() == "p"
+            assert c.execute(text("SELECT parent_id FROM child")).scalar() == 1
+            assert c.exec_driver_sql("PRAGMA foreign_keys").scalar() == 1  # rétablies en rendant la connexion
 
 
 class TestEnsureConfigFormats:

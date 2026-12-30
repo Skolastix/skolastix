@@ -16,6 +16,11 @@ import { reactive, shallowReactive } from 'vue';
  * de ces points : seul l'évènement `beforeunload` le permet, et le navigateur y affiche sa propre
  * boîte, au texte imposé, sans bouton « Enregistrer » (voir installBeforeUnloadGuard).
  *
+ * Une source « page seule » (`pageOnly`) ne compte que pour la fermeture de la page, jamais pour la
+ * navigation dans l'application : c'est le cas d'un calcul fait dans le navigateur (audit
+ * d'architecture SEP-1 point 6, useClientSolve.ts), qui survit à un changement d'écran mais meurt avec
+ * l'onglet. Rien à enregistrer ni à abandonner : seule la boîte du navigateur s'affiche.
+ *
  * État au niveau du module (pas un store Pinia) : un seul registre pour toute l'application, sans
  * dépendance à l'instance Vue — NotebooksTree, GenericList et App.vue l'importent directement.
  */
@@ -24,6 +29,8 @@ export interface UnsavedChangesSource {
   /** Enregistre ; `false` si l'enregistrement n'a pas abouti (validation, erreur serveur). */
   save: () => Promise<boolean>;
   discard: () => void;
+  /** Ne compte que pour la fermeture de la page (`beforeunload`), pas pour `confirmLeave()`. */
+  pageOnly?: boolean;
 }
 
 export type LeaveChoice = 'save' | 'discard' | 'stay';
@@ -45,7 +52,7 @@ export function registerUnsavedChanges(source: UnsavedChangesSource): () => void
 }
 
 function dirtySources(): UnsavedChangesSource[] {
-  return [...sources].filter(source => source.isDirty());
+  return [...sources].filter(source => !source.pageOnly && source.isDirty());
 }
 
 export function hasUnsavedChanges(): boolean {
@@ -95,8 +102,13 @@ export function confirmLeave(): Promise<boolean> {
   return pendingLeave;
 }
 
+/** Quitter la page ferait-il perdre quelque chose (saisie non enregistrée, calcul en cours) ? */
+export function hasUnsavedChangesOnPage(): boolean {
+  return [...sources].some(source => source.isDirty());
+}
+
 function onBeforeUnload(event: BeforeUnloadEvent) {
-  if (!hasUnsavedChanges()) return;
+  if (!hasUnsavedChangesOnPage()) return;
   // Les deux sont nécessaires selon les navigateurs ; le texte affiché reste celui du navigateur.
   event.preventDefault();
   event.returnValue = '';

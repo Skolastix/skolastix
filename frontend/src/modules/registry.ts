@@ -15,6 +15,9 @@
 //   (`getAppHost()`).
 // - `topbarItems` : petits composants ajoutés à la barre du haut, avant le thème (ex. le bouton qui
 //   ouvre l'assistant), sans propriétés, comme les couches.
+// - `banners` : bandeaux affichés sous la barre du haut, à côté de ceux du socle (« nouvelle
+//   version », « autre base ouverte »), sans propriétés — ex. « calcul en cours, lancé par … ». Un
+//   bandeau ne masque rien : l'écran reste consultable.
 // - `setup` : appelé une fois, à l'activation du module, avec l'hôte (`AppHost`) ; renvoie les
 //   branchements (`AppHooks`) que l'application appelle à des moments précis, sans rien savoir du
 //   module. Sans module qui les fournit, l'application fait sans (ex. : pas de score affiché).
@@ -63,6 +66,9 @@ export interface AppHost {
   queryClient: QueryClient;
   /** Marque périmées les listes et options d'une ressource modifiée. */
   invalidateResource: (resourceName: string) => Promise<void> | void;
+  /** Schéma de l'interface (`/api/ui/schema`, traduit, sans les modules inactifs), chargé une seule
+   *  fois par page et partagé avec l'application (services/uiSchema.ts, audit FRONT-6 point 2). */
+  loadUiSchema: () => Promise<Record<string, unknown>>;
   /** Établissements et types de période, chargés par l'application. */
   schools: Readonly<Ref<any[]>>;
   periodTypes: Readonly<Ref<any[]>>;
@@ -81,9 +87,10 @@ export interface AppHost {
    *  `context` est versé dans le brouillon de l'assistant (ex. `active_model` et `active_ids` d'une
    *  action `bulk_wizard`, architecture.md § 15.AK). */
   triggerAction: (action: TriggerActionRequest) => Promise<void>;
-  /** Supprime des enregistrements par le même chemin que les listes : impact annoncé par les
-   *  modules (`deleteImpact`), confirmation, suppression, rechargement. Rend vrai si la suppression
-   *  a eu lieu, faux si l'utilisateur a renoncé ou si elle a échoué (erreur déjà notifiée). */
+  /** Supprime des enregistrements par le même chemin que les listes : confirmation, suppression
+   *  (impact éventuel annoncé et appliqué par le serveur, `delete_confirmations`), rechargement.
+   *  Rend vrai si la suppression a eu lieu, faux si l'utilisateur a renoncé ou si elle a échoué
+   *  (erreur déjà notifiée). */
   deleteRecords: (resource: string, items: Array<{ id: number } & Record<string, any>>) => Promise<boolean>;
 }
 
@@ -130,14 +137,6 @@ export interface LlmTool {
   summarize?: (args: Record<string, any>, result: any) => string;
 }
 
-/** Impact d'une suppression, annoncé par un module avant confirmation (ex. : cours dépositionnés). */
-export interface DeleteImpact {
-  count: number;
-  sessions: any[];
-  /** Applique les conséquences, juste avant la suppression elle-même. */
-  apply: () => Promise<void>;
-}
-
 export interface TimetableScore {
   hard_score: number;
   medium_score: number;
@@ -174,8 +173,6 @@ export interface AppHooks {
   resourceMutated?: (resourceName: string) => void;
   /** L'utilisateur change de feuille de menu. */
   leafChanged?: () => void;
-  /** Impact de la suppression d'un enregistrement, à faire confirmer ; `null` : aucun. */
-  deleteImpact?: (resourceKey: string, id: number) => Promise<DeleteImpact | null>;
   /** Options des champs horaires (`type: time`) des formulaires génériques. */
   formTimeOptions?: () => { value: string; label: string }[];
 }
@@ -190,6 +187,7 @@ export interface FrontendModuleDefinition {
   tiles?: Record<string, () => Promise<any>>;
   overlays?: Record<string, () => Promise<any>>;
   topbarItems?: Record<string, () => Promise<any>>;
+  banners?: Record<string, () => Promise<any>>;
   setup?: (host: AppHost) => AppHooks;
   /** Outils pour l'assistant, chargés à la demande (voir `LlmTool`). */
   llmTools?: () => Promise<{ default: LlmTool[] }>;
@@ -218,6 +216,7 @@ const widgets: Record<string, { component: Component; contexts: WidgetContext[] 
 const overlays = shallowReactive<Record<string, Component>>({});
 const tiles = shallowReactive<Record<string, Component>>({});
 const topbarItems = shallowReactive<Record<string, Component>>({});
+const banners = shallowReactive<Record<string, Component>>({});
 const pages = new Set<string>();
 const hooks = shallowReactive<AppHooks[]>([]);
 const llmToolLoaders: Record<string, () => Promise<{ default: LlmTool[] }>> = {};
@@ -265,6 +264,9 @@ export async function activateModules(names: string[], loaders: Record<string, L
     for (const [itemName, load] of Object.entries(definition.topbarItems || {})) {
       topbarItems[itemName] = defineAsyncComponent(load);
     }
+    for (const [bannerName, load] of Object.entries(definition.banners || {})) {
+      banners[bannerName] = defineAsyncComponent(load);
+    }
     if (definition.llmTools) {
       llmToolLoaders[name] = definition.llmTools;
     }
@@ -282,6 +284,11 @@ export function getModuleOverlays(): Record<string, Component> {
 /** Éléments de la barre du haut fournis par les modules activés. */
 export function getModuleTopbarItems(): Record<string, Component> {
   return topbarItems;
+}
+
+/** Bandeaux fournis par les modules activés, affichés sous la barre du haut. */
+export function getModuleBanners(): Record<string, Component> {
+  return banners;
 }
 
 /** Branchements des modules activés qui fournissent `name`, dans l'ordre d'activation. */
@@ -350,6 +357,7 @@ export function resetModuleRegistry(): void {
   for (const key of Object.keys(overlays)) delete overlays[key];
   for (const key of Object.keys(tiles)) delete tiles[key];
   for (const key of Object.keys(topbarItems)) delete topbarItems[key];
+  for (const key of Object.keys(banners)) delete banners[key];
   pages.clear();
   hooks.splice(0);
   for (const key of Object.keys(llmToolLoaders)) delete llmToolLoaders[key];

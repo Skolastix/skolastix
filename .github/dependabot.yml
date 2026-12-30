@@ -1,0 +1,56 @@
+# Propositions de montées de version (audit d'architecture du 2026-12-29 : vague 0 bis, point 5 ;
+# SEC-5, point 7). Préparé avec l'audit initial des dépendances ; l'audit automatique en CI
+# (osv-scanner, relu contre security/exceptions.yaml) est .github/workflows/dependency-audit.yml,
+# qui tourne aussi sur les demandes de fusion de Dependabot.
+#
+# Python : les fichiers installés sont VERROUILLÉS avec empreintes, produits par `uv pip compile`
+# depuis les `.in` (commande en tête de chacun). Dependabot met à jour la version et les empreintes
+# d'une ligne de requirements.txt ; desktop/requirements-windows.txt, contraint par
+# backend/requirements.txt, est à régénérer dans la même demande de fusion (commande en tête de
+# desktop/requirements-windows.in). Comportement exact de Dependabot sur ces fichiers produits par
+# uv : à vérifier à sa première exécution.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /backend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      python-mineures:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      frontend-mineures:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /site
+    schedule:
+      interval: monthly
+    groups:
+      site-mineures:
+        update-types: [minor, patch]
+
+  - package-ecosystem: cargo
+    directory: /backend/app/modules/timetable_solver/models/solverforge_engine/rust
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    # SolverForge : copie modifiée de solverforge-solver 0.32.0 dans rust/vendor/ ([patch.crates-io]
+    # de Cargo.toml) ; toute montée se fait à la main, avec la copie.
+    ignore:
+      - dependency-name: "solverforge*"
+    groups:
+      rust-mineures:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

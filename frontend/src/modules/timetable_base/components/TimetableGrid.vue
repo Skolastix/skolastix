@@ -215,7 +215,6 @@ const props = defineProps<{
   periods?: any[];
   periodTypeId?: number | null;
   periodIds?: number[];
-  isDetailedView?: boolean;
   autoTarget?: boolean;
   layoutMode?: string;
   placementAssistantActive?: boolean;
@@ -264,7 +263,6 @@ const emit = defineEmits<{
   (e: 'update:periodTypeId', value: number | null): void;
   (e: 'update:periodIds', value: number[]): void;
   (e: 'update:schoolId', value: number | null): void;
-  (e: 'update:isDetailedView', value: boolean): void;
   (e: 'update:autoTarget', value: boolean): void;
   (e: 'update:layoutMode', value: string): void;
   (e: 'update:placementAssistantActive', value: boolean): void;
@@ -889,11 +887,26 @@ function getOverlapInfo(course: Course, resource?: { type: string, id: number })
   return overlapInfoMap.value.get(`${prefix}_${itemKey(course)}`) || { index: 0, count: 1 };
 }
 
+// Cours affichés rangés par créneau (audit FRONT-5) : chaque cellule lit les cours de son créneau
+// au lieu de filtrer tous les cours affichés, soit O(cellules × cours) à chaque rendu — le coût
+// explosait en mode « une grille par ressource ». Recalculé seulement quand les cours affichés
+// changent.
+const coursesByTimeslot = computed(() => {
+  const byTimeslot = new Map<number, Course[]>();
+  for (const course of displayedItems.value) {
+    if (course.timeslot_id === null || course.timeslot_id === undefined) continue;
+    const list = byTimeslot.get(course.timeslot_id);
+    if (list) list.push(course);
+    else byTimeslot.set(course.timeslot_id, [course]);
+  }
+  return byTimeslot;
+});
+
 function getCoursesAt(day: number, hour: number, resource?: { type: string, id: number }): Course[] {
   const ts = getTimeslot(day, hour);
   if (!ts) return [];
-  
-  const result = displayedItems.value.filter(c => c.timeslot_id === ts.id);
+
+  const result = coursesByTimeslot.value.get(ts.id) ?? [];
   return resource ? result.filter(c => belongsTo(c, resource)) : result;
 }
 

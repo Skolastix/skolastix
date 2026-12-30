@@ -131,6 +131,7 @@
 
 <script setup lang="ts">
 import BaseIcon from './BaseIcon.vue';
+import { gridCellHeightPx as sharedGridCellHeightPx } from '../composables/gridCellHeight';
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { useTimeslotGrid } from '../composables/useTimeslotGrid';
 import { $gettext } from '../i18n';
@@ -273,6 +274,7 @@ onMounted(() => {
         const height = entry.borderBoxSize?.[0]?.blockSize || entry.contentRect.height;
         document.documentElement.style.setProperty('--grid-cell-height', `${height}px`);
         gridCellHeightPx.value = height;
+        sharedGridCellHeightPx.value = height;
       }
     });
     resizeObserver.observe(gridCellRef.value);

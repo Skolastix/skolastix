@@ -106,6 +106,7 @@ import GenericListModal from './GenericListModal.vue';
 import { genericCacheKey } from '../composables/useGenericCache';
 import { formatDuration, formatNumber } from '../utils/format';
 import { $gettext, $ngettext } from '../i18n';
+import { selectionConditionMet } from '../utils/fieldExpressions';
 
 const queryClient = useQueryClient();
 
@@ -340,13 +341,8 @@ const selectedRecords = computed(() => selectedServiceIds.value.map(id => record
 
 const availableActions = computed(() => {
   return genericActions.value.filter((a: any) => a.type === 'bulk_api').filter((a: any) => {
-    if (!a.condition) return true;
-    try {
-      const fn = new Function('records', `return ${a.condition}`);
-      return !!fn(selectedRecords.value);
-    } catch {
-      return false;
-    }
+    // Condition déclarative sur la sélection (utils/fieldExpressions.ts — audit SEP-2).
+    return selectionConditionMet(a.condition, selectedRecords.value);
   });
 });
 
@@ -400,7 +396,7 @@ const neededResources = computed(() => {
 // réactivité complète ici (comportement inchangé : un seul chargement, au montage).
 async function loadOptionMaps() {
   const resources = neededResources.value;
-  const results = await Promise.all(resources.map(r => queryClient.fetchQuery({ queryKey: genericCacheKey(r), queryFn: () => api.fetchAllGenericItems(r) })));
+  const results = await Promise.all(resources.map(r => queryClient.fetchQuery({ queryKey: genericCacheKey(r), queryFn: ({ signal }) => api.fetchAllGenericItems(r, undefined, undefined, { signal }) })));
   const maps: Record<string, Record<number, string>> = {};
   resources.forEach((r, i) => {
     maps[r] = Object.fromEntries((results[i].items || []).map((it: any) => [it.id, it.display_name || it.name || String(it.id)]));
@@ -409,7 +405,7 @@ async function loadOptionMaps() {
 }
 
 async function loadRecords() {
-  const res = await queryClient.fetchQuery({ queryKey: genericCacheKey(props.resourceKey), queryFn: () => api.fetchAllGenericItems(props.resourceKey) });
+  const res = await queryClient.fetchQuery({ queryKey: genericCacheKey(props.resourceKey), queryFn: ({ signal }) => api.fetchAllGenericItems(props.resourceKey, undefined, undefined, { signal }) });
   records.value = res.items || [];
 }
 

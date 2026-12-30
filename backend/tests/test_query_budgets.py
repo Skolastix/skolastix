@@ -1,0 +1,339 @@
+"""
+Budgets de requêtes SQL des routes chaudes — audit d'architecture du 2026-12-29, TRANS-1 (voir
+architecture.md § 9.L, « Budgets de requêtes SQL »).
+
+Pourquoi : les lenteurs mesurées par l'audit (score après chaque dépôt, ouverture de la grille,
+listes des grosses ressources, problème du solveur) viennent toutes de requêtes faites ligne par
+ligne (N+1). Elles ne se voient pas dans les tests fonctionnels, qui tournent sur quelques lignes.
+Ce fichier compte les requêtes de chaque route sur un même établissement construit à deux tailles
+(`UNITS_SMALL`, puis `UNITS_LARGE` « unités »), et en tire deux nombres :
+
+- le **coût fixe** (requêtes faites quelle que soit la taille : authentification, droits,
+  paramètres, réglages de la grille…) ;
+- le **coût par unité** (pente entre les deux tailles) : c'est lui qui trahit un N+1.
+
+Une unité, c'est une classe avec ses 8 élèves, 2 parties de classe (et leurs liens élève–partie),
+un groupe, 2 professeurs, une salle et 5 cours (classe entière, partie de classe, groupe ; 3 placés,
+dont un avec une salle demandée).
+
+Les bornes de `BUDGETS` sont celles **mesurées le 2026-12-29**, plus une petite marge : elles
+empêchent toute régression, et les étapes suivantes du plan d'action (BACK-1 collecte en lot, BACK-2
+champs calculés par lot, BACK-8 surcoût fixe, SEP-5 projection) les **resserrent** — une borne
+trop large de plus de `SLACK_REPORT` déclenche un message qui invite à le faire (sans échouer).
+
+Le comptage passe par l'écouteur `before_cursor_execute` du moteur de test (toutes les requêtes,
+SAVEPOINT compris). Chaque route est appelée une première fois pour rien (caches et droits de
+l'administrateur amorcés), puis mesurée.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date
+from typing import Callable
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import event
+from sqlalchemy.orm import Session, sessionmaker
+
+from backend.app.core.database import current_db_user, get_db
+from backend.app.core.models.base import Base
+from backend.app.core.models.system_setting import SystemSetting
+from backend.app.main import app
+from backend.tests.db_test_utils import is_postgres_backend, make_admin_user_override, make_test_engine
+
+# Mesuré dans la configuration complète (tous les modules de instance.example.yaml) : chaque module
+# ajoute des champs aux mêmes ressources, donc des requêtes. Ignoré dans la passe « sans module ».
+# Mesuré sur SQLite, le moteur de la CI : PostgreSQL applique les clés étrangères (l'établissement
+# de test ne crée pas toutes les lignes de référence par défaut des cours) et compte autrement.
+pytestmark = [
+    pytest.mark.requires_modules("base_school_french", "timetable_preparation", "timetable_solver", "timetable_french"),
+    pytest.mark.skipif(is_postgres_backend(), reason="budgets mesurés sur SQLite"),
+]
+
+UNITS_SMALL = 2
+UNITS_LARGE = 4
+STUDENTS_PER_UNIT = 8
+# Au-delà de cet écart entre borne et mesure, le test signale (sans échouer) que la borne peut être
+# resserrée.
+SLACK_REPORT = 10
+
+test_engine = make_test_engine()
+TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
+
+
+def override_get_db():
+    db = TestSessionLocal()
+    try:
+        yield db
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+@dataclass(frozen=True)
+class Budget:
+    """Bornes d'une route : requêtes fixes, et requêtes par unité ajoutée."""
+    fixed: int
+    per_unit: float
+
+
+# Mesures du 2026-12-29 (fixe / par unité), resserrées après BACK-1 point 2 (collecte du solveur en
+# lot) et BACK-8 point 3 (surcoût fixe) ; la marge est de 3 requêtes sur le fixe et d'une
+# demi-requête sur la pente (un N+1 sur une relation de cours, à 5 cours par unité, en ajoute au
+# moins 5 par unité). Score et problème : plus aucune pente (36 + 45 et 41 + 54 avant), le fixe
+# monte d'une requête par relation chargée en lot. `teachers` et `courses` gardent leur pente
+# (champs calculés ligne par ligne : BACK-2, vague 2).
+BUDGETS: dict[str, Budget] = {
+    # Ouverture de la grille et filtre par élève.
+    "liste teachers": Budget(fixed=30, per_unit=51.5),
+    "liste classrooms": Budget(fixed=21, per_unit=0.5),
+    "liste divisions": Budget(fixed=27, per_unit=15.5),
+    "liste non_teaching_staffs": Budget(fixed=18, per_unit=0.5),
+    "liste courses": Budget(fixed=47, per_unit=42.5),
+    "liste timeslots": Budget(fixed=20, per_unit=0.5),
+    "liste course_classroom_requirements": Budget(fixed=20, per_unit=2.5),
+    "liste sites": Budget(fixed=18, per_unit=0.5),
+    "liste students": Budget(fixed=29, per_unit=0.5),
+    # Calcul.
+    "score": Budget(fixed=53, per_unit=0.5),
+    "problème du solveur": Budget(fixed=60, per_unit=0.5),
+}
+
+
+# --- Établissement de test -----------------------------------------------------------------------
+
+def _build_school(db: Session, units: int) -> int:
+    """Crée l'établissement à `units` unités ; renvoie l'identifiant de l'établissement."""
+    from backend.app.modules.base_school.models.discipline import Discipline
+    from backend.app.modules.base_school.models.division import Division
+    from backend.app.modules.base_school.models.group import ClassPart, Group, Partition
+    from backend.app.modules.base_school.models.mef import Mef, MefDivision
+    from backend.app.modules.base_school.models.ref_grade import RefGrade
+    from backend.app.modules.base_school.models.school import School
+    from backend.app.modules.base_school.models.student import Student, StudentClassPartLink
+    from backend.app.modules.base_school.models.subject import Subject
+    from backend.app.modules.base_school.models.teacher import Teacher
+    from backend.app.modules.timetable_base.models.classroom import Classroom
+    from backend.app.modules.timetable_base.models.course import Course
+    from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
+    from backend.app.modules.timetable_base.models.modality import Modality
+    from backend.app.modules.timetable_base.models.timeslot import Timeslot
+
+    SystemSetting.create(db, {"key": "STANDARD_TIMESLOT_DURATION", "value": "60"})
+    # Modalité par défaut des cours (`Course.modality_id`, défaut 1), comme dans une vraie base.
+    Modality.create(db, {"code": "CG", "name": "COURS", "long_name": "COURS GENERAL"})
+    school = School.create(db, {"uai": "1234567A", "name": "Collège Test"})
+    discipline = Discipline.create(db, {"code": "GEN", "name": "Général"})
+    subjects = [
+        Subject.create(db, {"code": code, "code_nomenclature": f"NOM_{code}", "short_name": code,
+                            "name": name, "discipline_id": discipline.id})
+        for code, name in (("MATH", "Mathématiques"), ("FRAN", "Français"), ("LV2", "Langue vivante 2"))
+    ]
+    grade = RefGrade.create(db, {"name": "6EME"})
+    mef = Mef.create(db, {
+        "school_id": school.id, "code_national": "MEF_6", "name": "6e", "ref_grade_id": grade.id,
+        "max_students_per_class": 30, "forecast_student_count": STUDENTS_PER_UNIT * units,
+    })
+    timeslots = [
+        Timeslot.create(db, {"day_of_week": day, "minutes_from_midnight": minutes})
+        for day in (1, 2) for minutes in (480, 540, 600)
+    ]
+    db.commit()
+
+    for unit in range(units):
+        letter = chr(ord("A") + unit)
+        division = Division.create(db, {"code": f"6{letter}", "name": f"6e {letter}", "school_id": school.id,
+                                        "student_count": STUDENTS_PER_UNIT})
+        MefDivision.create(db, {"mef_id": mef.id, "division_id": division.id,
+                                "forecast_student_count": STUDENTS_PER_UNIT})
+        partition = Partition.create(db, {"code": f"6{letter}-LV", "name": "Langues", "division_id": division.id})
+        parts = [ClassPart.create(db, {"partition_id": partition.id, "name": name}) for name in ("Allemand", "Espagnol")]
+        group = Group.create(db, {"name": f"G6{letter}", "student_count": STUDENTS_PER_UNIT // 2,
+                                  "class_part_ids": [parts[0].id]})
+        teachers = [
+            Teacher.create(db, {"code": f"T{letter}{index}", "first_name": "Prof", "last_name": f"{letter}{index}",
+                                "school_id": school.id})
+            for index in range(2)
+        ]
+        room = Classroom.create(db, {"code": f"S{letter}", "name": f"Salle {letter}", "school_id": school.id})
+        for index in range(STUDENTS_PER_UNIT):
+            student = Student.create(db, {"first_name": f"Élève {index}", "last_name": f"{letter}{index}",
+                                          "mef_id": mef.id, "division_id": division.id})
+            StudentClassPartLink.create(db, {"student_id": student.id, "class_part_id": parts[index % 2].id,
+                                             "begin_date": date(2026, 9, 1)})
+        db.commit()
+
+        common = {"school_id": school.id, "duration_minutes": 60}
+        placed = Course.create(db, {**common, "subject_id": subjects[0].id, "teacher_ids": [teachers[0].id],
+                                    "division_ids": [division.id], "timeslot_id": timeslots[0].id})
+        CourseClassroomRequirement.create(db, {"course_id": placed.id, "classroom_id": room.id, "quantity": 1})
+        Course.create(db, {**common, "subject_id": subjects[1].id, "teacher_ids": [teachers[0].id],
+                           "division_ids": [division.id], "timeslot_id": timeslots[1].id})
+        Course.create(db, {**common, "subject_id": subjects[2].id, "teacher_ids": [teachers[1].id],
+                           "class_part_ids": [parts[0].id], "timeslot_id": timeslots[2].id})
+        Course.create(db, {**common, "subject_id": subjects[2].id, "teacher_ids": [teachers[1].id],
+                           "class_part_ids": [parts[1].id]})
+        Course.create(db, {**common, "subject_id": subjects[0].id, "teacher_ids": [teachers[1].id],
+                           "group_ids": [group.id]})
+        db.commit()
+    return school.id
+
+
+@pytest.fixture
+def client():
+    app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[current_db_user] = make_admin_user_override(get_db)
+    try:
+        yield TestClient(app)
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+        app.dependency_overrides.pop(current_db_user, None)
+
+
+def _count(client: TestClient, url: str) -> int:
+    """Nombre de requêtes SQL d'un appel (déjà amorcé par un premier appel)."""
+    assert client.get(url).status_code == 200
+    statements: list[str] = []
+
+    def count(conn, cursor, statement, parameters, context, executemany):
+        statements.append(statement)
+
+    event.listen(test_engine, "before_cursor_execute", count)
+    try:
+        response = client.get(url)
+    finally:
+        event.remove(test_engine, "before_cursor_execute", count)
+    assert response.status_code == 200, response.text
+    return len(statements)
+
+
+def _measure(client: TestClient, url_for: Callable[[int], str]) -> tuple[int, int]:
+    """Requêtes de la route aux deux tailles, sur deux bases reconstruites de zéro."""
+    counts = []
+    for units in (UNITS_SMALL, UNITS_LARGE):
+        Base.metadata.create_all(bind=test_engine)
+        try:
+            session = TestSessionLocal()
+            try:
+                school_id = _build_school(session, units)
+            finally:
+                session.close()
+            counts.append(_count(client, url_for(school_id)))
+        finally:
+            Base.metadata.drop_all(bind=test_engine)
+    return counts[0], counts[1]
+
+
+def _check(name: str, small: int, large: int) -> None:
+    per_unit = (large - small) / (UNITS_LARGE - UNITS_SMALL)
+    fixed = small - per_unit * UNITS_SMALL
+    budget = BUDGETS.get(name)
+    measured = f"{name} : {small} requêtes à {UNITS_SMALL} unités, {large} à {UNITS_LARGE} (fixe {fixed:g}, par unité {per_unit:g})"
+    print(measured)
+    assert budget is not None, f"pas de budget pour {measured}"
+    assert per_unit <= budget.per_unit, f"N+1 ? {measured} ; budget par unité : {budget.per_unit:g}"
+    assert fixed <= budget.fixed, f"surcoût fixe en hausse : {measured} ; budget fixe : {budget.fixed}"
+    if budget.per_unit - per_unit >= 1 or budget.fixed - fixed >= SLACK_REPORT:
+        print(f"  -> budget à resserrer : {budget}")
+
+
+# Ouverture de la grille (timetable.ts::loadData : huit listes, puis les élèves pour le filtre) et
+# listes des grosses ressources, à la taille de page du front (fetchAllGenericItems : 500).
+GRID_LISTS = [
+    "teachers", "classrooms", "divisions", "non_teaching_staffs", "courses", "timeslots?active=true",
+    "course_classroom_requirements", "sites", "students",
+]
+
+
+@pytest.mark.parametrize("resource", GRID_LISTS)
+def test_grid_and_resource_lists_query_budget(client, resource):
+    path, _, query = resource.partition("?")
+    suffix = f"&{query}" if query else ""
+    small, large = _measure(client, lambda school_id: f"/api/generic/{path}?skip=0&limit=500{suffix}")
+    _check(f"liste {path}", small, large)
+
+
+def test_score_query_budget(client):
+    """`GET /api/timetable/score` : appelé après chaque dépôt en mode serveur (BACK-1)."""
+    small, large = _measure(client, lambda school_id: f"/api/timetable/score?school_id={school_id}")
+    _check("score", small, large)
+
+
+def test_solver_problem_query_budget(client):
+    """`GET /api/solver/COURSE_PLACEMENT/problem` : problème du calcul navigateur, de l'aide au
+    placement et du score locaux (lecture sans bail, `preview=true`)."""
+    small, large = _measure(
+        client, lambda school_id: f"/api/solver/COURSE_PLACEMENT/problem?school_id={school_id}&preview=true")
+    _check("problème du solveur", small, large)
+
+
+# --- Surcoût fixe d'une requête (BACK-8 point 3) -------------------------------------------------
+
+# Requêtes d'une lecture minimale (`GET /api/generic/timeslots/{id}`) avec la VRAIE chaîne
+# d'authentification (cookie de session signé, `current_db_user`, `check_write_token`), mesurées le
+# 2026-12-29 après BACK-8 point 3 : identité et compte (1), jeton d'écriture (1), modules inactifs
+# (1), compte et groupes vus par la session système (1 + 1 par niveau de groupes), droits (2),
+# la ligne demandée (1), paramètres et réglages de la grille (2). Avant : 23 sur la base de démo,
+# dont 7 doublons exacts (relus après le commit de `get_write_token`).
+SIMPLE_READ_BUDGET = 12
+
+
+def test_simple_read_fixed_overhead_with_real_authentication():
+    """Chaque requête de l'application paie ce surcoût : borné, et sans aucune requête refaite à
+    l'identique (même texte, mêmes paramètres) — signe d'objets expirés par un commit en cours de
+    requête, ou d'une relation chargée deux fois."""
+    from collections import Counter
+    from datetime import datetime, timezone
+
+    from backend.app.core.instance_session import COOKIE_NAME, _serializer
+    from backend.app.core.models.access import ResGroup
+    from backend.app.core.models.user import User, UserIdentityProvider
+    from backend.app.core.modules.security import sync_rights
+    from backend.app.modules.timetable_base.models.timeslot import Timeslot
+
+    Base.metadata.create_all(bind=test_engine)
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        session = TestSessionLocal()
+        try:
+            _build_school(session, UNITS_SMALL)
+            sync_rights(session)  # tous les groupes, avec leurs groupes impliqués, comme une vraie base
+            user = User.create(session, {"first_name": "Ada", "last_name": "Admin", "email": "ada@example.org"})
+            session.query(ResGroup).filter(ResGroup.name == "Admin").one().update(session, {"user_ids": [user.id]})
+            UserIdentityProvider.create(session, {"user_id": user.id, "provider_key": "local", "external_subject": "ada"})
+            timeslot_id = session.query(Timeslot.id).first()[0]
+            session.commit()
+        finally:
+            session.close()
+
+        client = TestClient(app)
+        client.cookies.set(COOKIE_NAME, _serializer.dumps({
+            "provider_key": "local", "subject": "ada", "db_slug": "timetable",
+            "logged_in_at": datetime(2026, 1, 1, tzinfo=timezone.utc).isoformat(),
+        }))
+        url = f"/api/generic/timeslots/{timeslot_id}"
+        assert client.get(url).status_code == 200, "amorçage (et première connexion : last_login_at)"
+        statements: list[tuple[str, str]] = []
+
+        def record(conn, cursor, statement, parameters, context, executemany):
+            statements.append((statement, repr(parameters)))
+
+        event.listen(test_engine, "before_cursor_execute", record)
+        try:
+            response = client.get(url)
+        finally:
+            event.remove(test_engine, "before_cursor_execute", record)
+        assert response.status_code == 200, response.text
+        print(f"lecture simple : {len(statements)} requêtes")
+        duplicates = [statement for statement, count in Counter(statements).items() if count > 1]
+        assert not duplicates, f"requêtes refaites à l'identique : {duplicates}"
+        assert len(statements) <= SIMPLE_READ_BUDGET, (
+            f"surcoût fixe en hausse : {len(statements)} requêtes ; budget : {SIMPLE_READ_BUDGET}\n"
+            + "\n".join(" ".join(statement.split())[:120] for statement, _ in statements))
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+        Base.metadata.drop_all(bind=test_engine)

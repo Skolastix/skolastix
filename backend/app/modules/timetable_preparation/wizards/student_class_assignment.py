@@ -406,7 +406,7 @@ class WizardStudentClassAssignment(TransientModel):
         self.warnings_html = warnings_html
         self.division_rows = division_rows or []
         self.result_html = result_html
-        for key, _, default in CRITERIA:
+        for key, _label, default in CRITERIA:
             setattr(self, f"{key}_mode", criteria_modes.get(f"{key}_mode", default))
 
     @classmethod

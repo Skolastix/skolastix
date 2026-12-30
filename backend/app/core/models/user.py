@@ -17,6 +17,25 @@ from backend.app.core.i18n import _, N_
 # Argon2id (OWASP, argon2-cffi) : mémoire-difficile, résistant GPU/ASIC, sel et paramètres de coût
 # gérés par la bibliothèque (jamais à gérer soi-même) — voir architecture.md, provider "local".
 _password_hasher = PasswordHasher()
+# Empreinte factice, calculée une fois au chargement : un identifiant inconnu (ou un compte local
+# sans mot de passe) est vérifié contre elle, pour que la réponse prenne le même temps qu'un mauvais
+# mot de passe sur un compte réel. Sans elle, l'absence de calcul Argon2 (des dizaines de
+# millisecondes) trahissait l'existence du compte (audit d'architecture, SEC-4).
+_DUMMY_PASSWORD_HASH = _password_hasher.hash("skolastix-compte-inexistant")
+
+
+def normalize_email(value: str) -> str:
+    """Adresse e-mail comparable : sans espaces autour, en minuscules. Sert au pré-appariement d'un
+    compte « en attente » (database.py::current_db_user), écrit et lu sous cette forme."""
+    return value.strip().lower()
+
+
+def _burn_password_check(password: str) -> None:
+    """Même coût qu'une vérification réelle, résultat ignoré (toujours un échec)."""
+    try:
+        _password_hasher.verify(_DUMMY_PASSWORD_HASH, password or "")
+    except (VerifyMismatchError, InvalidHash):
+        pass
 
 
 def _validate_password_strength(password: str) -> None:
@@ -59,7 +78,7 @@ class User(Base):
     # création/mise à jour de compte ne doit jamais être bloquée par une résolution en cours ailleurs.
     __exclusive_mode_exempt__ = True
 
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(primary_key=True)
     last_name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Nom")})
     first_name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Prénom")})
     email: Mapped[Optional[str]] = mapped_column(String(150), nullable=True, info={"label": N_("Email")})
@@ -97,7 +116,10 @@ class User(Base):
         # hasard.
         info={"label": N_("Fournisseurs d'identité")},
     )
-    groups: Mapped[list["ResGroup"]] = relationship("ResGroup", secondary="res_group_users", back_populates="users", info={"label": N_("Groupes")})
+    # Chargés avec l'utilisateur, en une requête, avec leurs groupes impliqués niveau par niveau
+    # (ResGroup.implied_groups) : la résolution des droits en a besoin à chaque requête (audit
+    # d'architecture, BACK-8 point 3).
+    groups: Mapped[list["ResGroup"]] = relationship("ResGroup", secondary="res_group_users", back_populates="users", lazy="selectin", info={"label": N_("Groupes")})
 
     # teacher, non_teaching_staff, student, parent (objet-personne rattaché au compte) : ajoutés par
     # le module qui définit ces personnes (modules/timetable_base/models/user_accounts.py).
@@ -157,7 +179,7 @@ class UserIdentityProvider(Base):
     # résolution automatique en cours sur cette même base.
     __exclusive_mode_exempt__ = True
 
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Utilisateur")})
     provider_key: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Fournisseur"), "placeholder": N_("ex: educonnect")})
     external_subject: Mapped[str] = mapped_column(String(255), nullable=False, info={"label": N_("Identifiant externe")})
@@ -204,6 +226,7 @@ class UserIdentityProvider(Base):
         à vérifier depuis zéro).
         """
         if not self.password_hash:
+            _burn_password_check(password)
             return False
         try:
             _password_hasher.verify(self.password_hash, password)
@@ -223,7 +246,10 @@ class UserIdentityProvider(Base):
         "mot de passe incorrect" dans le message d'erreur côté appelant (énumération).
         """
         idp = db.query(cls).filter(cls.provider_key == "local", cls.external_subject == external_subject).first()
-        if not idp or not idp.verify_password(db, password):
+        if idp is None:
+            _burn_password_check(password)   # temps constant, voir _DUMMY_PASSWORD_HASH
+            return None
+        if not idp.verify_password(db, password):
             return None
         return idp
 

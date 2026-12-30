@@ -81,16 +81,16 @@ class WizardCoursePlacement(TransientModel):
                 },
                 "fields": [
                     # label None : bloc de texte sur toute la largeur, sans colonne d'étiquette.
-                    {"key": "intro_all_html", "type": "html", "label": None, "invisibleExpr": "!!model.active_ids"},
-                    {"key": "intro_selection_html", "type": "html", "label": None, "invisibleExpr": "!model.active_ids || model.origin === 'unplaced_panel'"},
+                    {"key": "intro_all_html", "type": "html", "label": None, "invisibleExpr": [["active_ids", "!=", False]]},
+                    {"key": "intro_selection_html", "type": "html", "label": None, "invisibleExpr": ["|", ["active_ids", "=", False], ["origin", "=", "unplaced_panel"]]},
                     # Ouvert depuis le volet des cours à placer de la grille (`origin`, branchement
                     # placeCourses de timetable_solver/solver.ts) : les cours du volet, sans sélection.
-                    {"key": "intro_unplaced_html", "type": "html", "label": None, "invisibleExpr": "!model.active_ids || model.origin !== 'unplaced_panel'"},
+                    {"key": "intro_unplaced_html", "type": "html", "label": None, "invisibleExpr": ["|", ["active_ids", "=", False], ["origin", "!=", "unplaced_panel"]]},
                     # La décision de l'assistant (sur une sélection), en deux boutons radio : les deux
                     # comportements écrits, celui par défaut coché — l'introduction n'a plus à
                     # expliquer une case (specs/archive/proposition_assistants_calcul.md § 8, variante B).
                     {"key": "soft_freeze", "label": N_("Les autres cours"), "type": "boolean", "widget": "radio",
-                     "options": SOFT_FREEZE_OPTIONS, "invisibleExpr": "!model.active_ids"},
+                     "options": SOFT_FREEZE_OPTIONS, "invisibleExpr": [["active_ids", "=", False]]},
                     {"key": "info_html", "type": "html", "label": None},
                     # Réglage du moteur, replié (archive/proposition_assistants_calcul.md) ; hors sélection,
                     # son seul champ est invisible et le pli n'est pas affiché du tout.
@@ -99,7 +99,7 @@ class WizardCoursePlacement(TransientModel):
                      "children": [
                          {"key": "max_no_progress_seconds", "label": N_("Arrêt si aucune amélioration pendant"), "type": "number",
                           "unitLabel": N_("s"), "min": 1, "max": solver_config.course_placement_ceiling_seconds,
-                          "invisibleExpr": "!model.active_ids"},
+                          "invisibleExpr": [["active_ids", "=", False]]},
                      ]},
                 ],
             },
@@ -177,6 +177,6 @@ class CourseSolverActions(ModelExtension):
             "resourceKey": "wizard_course_placements",
             "actionId": "start_course_placement",
             # Filtre d'affichage seulement : rpc_start_course_placement refait le contrôle.
-            "condition": "records.some(r => !r.is_pinned)",
+            "condition": [["is_pinned", "=", False]],
         },
     ]

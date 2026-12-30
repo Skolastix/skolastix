@@ -138,7 +138,12 @@ def active_adjustments(db: Session, student_ids: Iterable[int], on_date: date) -
     if not ids:
         return {}
     by_student: dict[int, list] = {}
-    for line in db.query(StudentCourseAdjustment).filter(StudentCourseAdjustment.student_id.in_(ids)).all():
+    from sqlalchemy.orm import selectinload
+
+    # Projet d'accompagnement (dates effectives d'une ligne) chargé pour toutes les lignes à la fois.
+    lines = db.query(StudentCourseAdjustment).filter(StudentCourseAdjustment.student_id.in_(ids)).options(
+        selectinload(StudentCourseAdjustment.accompaniment_project)).all()
+    for line in lines:
         if line.is_active_on(on_date):
             by_student.setdefault(line.student_id, []).append(line)
     return by_student

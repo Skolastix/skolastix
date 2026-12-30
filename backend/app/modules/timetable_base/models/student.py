@@ -22,7 +22,7 @@ def _adjustment_columns(with_project: bool) -> list:
         # Seulement les projets de l'élève de la fiche (`domain` d'Odoo, utils/fieldExpressions.ts).
         columns.append({
             "key": "accompaniment_project_id", "label": N_("Dispositif"), "resource": "student_accompaniment_projects", "editable": True,
-            "domain": [["student_id", "=", {"expr": "parent.id"}]],
+            "domain": [["student_id", "=", {"field": "parent.id"}]],
         })
     columns += [
         {"key": "begin_date", "label": N_("Date de début"), "editable": True},
@@ -35,7 +35,7 @@ def _adjustment_columns(with_project: bool) -> list:
 
 # Lignes passées en grisé (`decoration-muted` d'Odoo), texte du bouton d'ajout.
 _ADJUSTMENT_LIST_OPTIONS = {
-    "decorations": {"muted": "model.state === 'past'"},
+    "decorations": {"muted": [["state", "=", "past"]]},
     "createText": N_("Ajouter un aménagement"),
 }
 

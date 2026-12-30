@@ -102,13 +102,14 @@ import BaseIcon from '../BaseIcon.vue';
 import { ref, computed, watch, inject } from 'vue';
 import { useRowReorder } from '../../composables/useRowReorder';
 import { relationColumns, handleColumn } from '../../utils/relationColumns';
-import { contextDefaults, evalFlag, filterOptionsByDomain, resolveDomain, rowDecorationClasses } from '../../utils/fieldExpressions';
+import { contextDefaults, evalFlag, evaluateCondition, filterOptionsByDomain, resolveDomain, rowDecorationClasses } from '../../utils/fieldExpressions';
 import { fetchAllGenericItems } from '../../services/api';
 import { loadScreens, screenById, screenUrl } from '../../services/screens';
 import { getAppHost } from '../../modules/registry';
 import SearchableSelect from '../SearchableSelect.vue';
 import { useNotificationStore } from '../../stores/notifications';
 import { $gettext } from '../../i18n';
+import { relationNameOf } from '../../utils/relationNames';
 
 const fkOptionsCache = inject<any>('fkOptionsCache', ref({}));
 const openApiSpec = inject<any>('openApiSpec', ref(null));
@@ -158,20 +159,13 @@ async function openRecords(ids: any[]) {
 // Poignée seulement si l'ordre a un sens ET est enregistré : une colonne `widget: "handle"` nomme
 // la colonne de la table d'association qui le porte (pendant côté modèle : `"ordered_by"` dans le
 // dict `info` de la relation, voir architecture.md). Sans elle, réordonner ne ferait que changer
-// l'ordre d'affichage local — trompeur (ex: les cours d'un groupe). `invisibleExpr` (expression sur
-// la fiche, `model`) la masque quand l'ordre ne compte pas : les cours d'une contrainte ne sont
+// l'ordre d'affichage local — trompeur (ex: les cours d'un groupe). `invisibleExpr` (domaine sur
+// la fiche) la masque quand l'ordre ne compte pas : les cours d'une contrainte ne sont
 // ordonnés que pour « Imposer un ordre ».
 const handle = computed(() => handleColumn(props.widgetParams));
 const isOrderable = computed(() => {
   if (!handle.value || props.disabled) return false;
-  const expr = handle.value.invisibleExpr;
-  if (!expr) return true;
-  try {
-    return !new Function('model', `return ${expr}`)(props.parentRecord || {});
-  } catch (e) {
-    console.error('Expression invisibleExpr de la poignée', e);
-    return true;
-  }
+  return !evaluateCondition(handle.value.invisibleExpr, { model: props.parentRecord || {} });
 });
 
 const columns = computed(() => {
@@ -224,7 +218,8 @@ function getCellValue(id: any, col: any): string {
   if (col.key === 'label') {
     const options = props.field?.options || [];
     const opt = options.find((o: any) => o.value === id);
-    return opt?.label || String(id);
+    // Hors des options : le nom lu dans la fiche (`relation_names`, utils/relationNames.ts).
+    return opt?.label || relationNameOf(props.parentRecord, props.field?.key, id) || String(id);
   }
 
   const val = raw[col.key];

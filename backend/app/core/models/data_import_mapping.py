@@ -60,7 +60,7 @@ class DataImportMapping(Base):
     __exclusive_mode_exempt__ = True
     __importable__ = False
 
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(primary_key=True)
     resource: Mapped[str] = mapped_column(String(100), nullable=False, index=True, info={"label": N_("Ressource")})
     signature: Mapped[str] = mapped_column(String(64), nullable=False, info={"label": N_("Empreinte de l'en-tête")})
     # Liste JSON alignée sur les colonnes du fichier : un chemin de champ, ou null (colonne ignorée).

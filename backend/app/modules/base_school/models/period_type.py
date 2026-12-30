@@ -9,7 +9,7 @@ from backend.app.core.i18n import N_
 class PeriodType(Base):
     __tablename__ = "period_types"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(50), nullable=False, unique=True, info={"copy": mark_as_copy, "label": N_("Libellé du type de période"), "placeholder": N_("ex: Trimestre")})
 
     # Relations de navigation

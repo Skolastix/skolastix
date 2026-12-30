@@ -29,13 +29,15 @@ class CourseTeacherWeighting(Base):
     > l'emporte.
     """
     __tablename__ = "course_teacher_weightings"
+    # Relations lues par display_name, préchargées en lot pour nommer une page (base.py).
+    _display_name_depends = ("teacher", "course", "weighting_coefficient_ref")
     # Jamais dupliqué seul (architecture.md § 15.AM) : l'unicité porte sur le couple cours/intervenant (recopiée avec son cours).
     __copyable__ = False
     __table_args__ = (
         UniqueConstraint("course_id", "teacher_id", name="uq_course_teacher_weighting"),
     )
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     course_id: Mapped[int] = mapped_column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Cours")})
     teacher_id: Mapped[int] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Enseignant"), "widget": "many2one_avatar"})
     # Même pointeur que Course.weighting_coefficient_id (voir sa docstring) : défaut id=1 = 1.0,

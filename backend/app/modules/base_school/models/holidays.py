@@ -17,7 +17,7 @@ class Holidays(Base):
     """
     __tablename__ = "holidays"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Libellé"), "placeholder": N_("ex: Vacances de la Toussaint")})
     begin_date: Mapped[date] = mapped_column(Date, nullable=False, info={"label": N_("Date de début")})
     end_date: Mapped[date] = mapped_column(Date, nullable=False, info={"label": N_("Date de fin")})

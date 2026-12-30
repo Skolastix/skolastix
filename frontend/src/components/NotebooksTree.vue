@@ -110,6 +110,10 @@
       </header>
       <!-- Un autre onglet a ouvert une autre base : enregistrements bloqués ici (dbSession.ts). -->
       <DatabaseChangedBanner :database-name="currentDatabaseName" />
+      <!-- Le serveur sert une autre version de l'interface : recharger (services/appVersion.ts). -->
+      <NewVersionBanner />
+      <!-- Bandeaux des modules (ex. « calcul en cours, lancé par … », module timetable_solver). -->
+      <component v-for="(banner, name) in moduleBanners" :key="name" :is="banner" />
       <main id="main-content" class="content" tabindex="-1">
         <!-- Bande à la teinte du module de l'écran (audit § 5, piste D) : seul repère en tête
              d'écran, le menu dit le reste. -->
@@ -149,9 +153,10 @@ import { getSelectedDatabase } from '../services/dbSession';
 import { databaseDetail, schoolsLabel, type DatabaseSummary } from '../services/databases';
 import DatabaseSwitcher from './DatabaseSwitcher.vue';
 import DatabaseChangedBanner from './DatabaseChangedBanner.vue';
+import NewVersionBanner from './NewVersionBanner.vue';
 import HelpMenu from './topbar/HelpMenu.vue';
 import AccountMenu from './topbar/AccountMenu.vue';
-import { getModuleTopbarItems } from '../modules/registry';
+import { getModuleBanners, getModuleTopbarItems } from '../modules/registry';
 import { setPageScreen } from '../composables/usePageTitle';
 import { useMenuGuidance } from '../composables/useMenuGuidance';
 import type { GuidedMenuNode } from '../utils/tiles';
@@ -162,6 +167,7 @@ import { MENU_TREE_KEY, findLocation, firstLeaf, isGroup, pathIds, type Notebook
 import { useViewport } from '../composables/useViewport';
 
 const moduleTopbarItems = getModuleTopbarItems();
+const moduleBanners = getModuleBanners();
 
 
 const config = shallowRef<NotebookNode[]>([]);

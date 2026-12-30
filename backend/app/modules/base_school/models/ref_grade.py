@@ -14,7 +14,7 @@ class RefGrade(Base):
     """
     __tablename__ = "ref_grades"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(50), nullable=False, unique=True, info={"copy": mark_as_copy, "label": N_("Niveau")})
     # Plafond de vœux de spécialité pour ce niveau (voir StudentSpecialtyChoice, student.py) — NULL
     # (défaut) signifie que ce niveau n'est pas concerné par les enseignements de spécialité (ex:

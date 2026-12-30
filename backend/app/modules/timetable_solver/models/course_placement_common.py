@@ -11,14 +11,14 @@ from dataclasses import dataclass, field
 from typing import Iterable, List, Optional
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from backend.app.modules.base_school.models.teacher import Teacher
 from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
 from backend.app.modules.base_school.models.division import Division
 from backend.app.modules.timetable_base.models.timeslot import Timeslot
 from backend.app.modules.timetable_base.models.course import Course
-from backend.app.modules.base_school.models.group import ClassPartLink
+from backend.app.modules.base_school.models.group import ClassPartLink, Group, Partition
 from backend.app.modules.timetable_base.models.preference import ResourcePreference
 from backend.app.modules.timetable_base.models.constraint import ResourceConstraint, CourseToCourseConstraint, SubjectToSubjectConstraint
 from backend.app.modules.base_school.models.period import Period
@@ -459,6 +459,36 @@ class CoursePlacementProblemData:
     site_unknown_course_ids: List[int] = field(default_factory=list)
 
 
+def _course_relations() -> list:
+    """Relations d'un cours que lit la collecte (ici, et dans half_board_collection.py et
+    sites_collection.py)."""
+    from backend.app.modules.timetable_base.models.classroom import Classroom
+    from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
+
+    return [
+        selectinload(Course.teachers),
+        selectinload(Course.non_teaching_staffs),
+        selectinload(Course.divisions).selectinload(Division.partitions).selectinload(Partition.class_parts),
+        selectinload(Course.groups).selectinload(Group.class_parts),
+        selectinload(Course.class_parts),
+        selectinload(Course.periods),
+        selectinload(Course.classroom_requirements)
+        .selectinload(CourseClassroomRequirement.classroom).selectinload(Classroom.children_classrooms),
+    ]
+
+
+def course_placement_load_options() -> list:
+    """
+    Chargement en lot des cours du problème (audit d'architecture, BACK-1 point 2) : chaque relation
+    lue par la collecte l'est en UNE requête pour tous les cours (`selectinload`), au lieu d'une
+    requête par cours et par relation — environ 10 000 requêtes pour la base de démonstration,
+    à chaque score, aide au placement ou lecture du problème. Les cours enfants (cours composés,
+    lus par la collecte des sites) avec les mêmes relations ; un niveau plus bas (rare), à la
+    demande.
+    """
+    return [*_course_relations(), selectinload(Course.children).options(*_course_relations())]
+
+
 def gather_course_placement_data(
     db: Session, school_id: Optional[int] = None, course_ids: Optional[Iterable[int]] = None,
     soft_freeze: bool = False,
@@ -476,7 +506,8 @@ def gather_course_placement_data(
     """
     db_teachers = db.execute(select(Teacher)).scalars().unique().all()
     db_non_teaching_staffs = db.execute(select(NonTeachingStaff)).scalars().unique().all()
-    db_divisions = db.execute(select(Division)).scalars().unique().all()
+    # Effectifs prévus par MEF (demi-pension) chargés avec les classes, en une requête.
+    db_divisions = db.execute(select(Division).options(selectinload(Division.mef_links))).scalars().unique().all()
 
     db_timeslots = Timeslot.get_active_timeslots(db)
 
@@ -484,7 +515,9 @@ def gather_course_placement_data(
     # Les cours simples enfants (qui subdivisent un cours composé) sont uniquement
     # utilisés pour l'affichage et le détail des ressources. Le placement global sur
     # la grille horaire est géré exclusivement au niveau du cours parent.
-    db_courses = db.execute(select(Course).filter(Course.parent_id == None)).scalars().unique().all()
+    db_courses = db.execute(
+        select(Course).filter(Course.parent_id == None).options(*course_placement_load_options())
+    ).scalars().unique().all()
     # Périmètre (PlacementScope) : un cours gelé ET non placé n'occupe aucune ressource, il est
     # laissé hors du problème. L'y garder épinglé « à vide » le ferait compter par la contrainte
     # dure des cours non placés (penalize_unassigned_course, qui ne regarde pas l'épinglage) :
@@ -500,9 +533,11 @@ def gather_course_placement_data(
         db_courses.sort(key=lambda c: not scope.is_movable(c))
     kept_course_ids = {c.id for c in db_courses}
     db_links = db.execute(select(ClassPartLink)).scalars().unique().all()
-    db_preferences = db.execute(select(ResourcePreference)).scalars().unique().all()
+    db_preferences = db.execute(select(ResourcePreference).options(selectinload(ResourcePreference.periods))).scalars().unique().all()
     db_constraints = db.execute(select(ResourceConstraint)).scalars().unique().all()
-    db_course_constraints = db.execute(select(CourseToCourseConstraint)).scalars().unique().all()
+    db_course_constraints = db.execute(
+        select(CourseToCourseConstraint).options(selectinload(CourseToCourseConstraint.courses))
+    ).scalars().unique().all()
     db_periods = db.execute(select(Period)).scalars().unique().all()
     detached_by_course = gather_detached_students(db)
 
@@ -525,14 +560,18 @@ def gather_course_placement_data(
         max_pedagogic_weight_per_afternoon=sch_limits.get("afternoon")
     ) for d in db_divisions}
     from backend.app.core.models.system_setting import SystemSetting
-    val = SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION")
-    std_duration_min = int(val)
+    # Paramètres de la grille lus en une requête (audit d'architecture, BACK-8 point 3).
+    grid_settings = SystemSetting.get_system_setting_values(db, (
+        "STANDARD_TIMESLOT_DURATION", "HOUR_MORNING_BREAK_START_MINUTES_AFTER_MIDNIGHT",
+        "HOUR_AFTERNOON_BREAK_START_MINUTES_AFTER_MIDNIGHT",
+    ))
+    std_duration_min = int(grid_settings["STANDARD_TIMESLOT_DURATION"])
 
     # Récréations (matin/après-midi) : valeur globale à la grille, pas par jour/créneau — repli
     # sur None si le réglage n'a volontairement aucune valeur (voir Course.forbid_break_overlap).
-    morning_break_raw = SystemSetting.get_system_setting_value(db, "HOUR_MORNING_BREAK_START_MINUTES_AFTER_MIDNIGHT")
+    morning_break_raw = grid_settings["HOUR_MORNING_BREAK_START_MINUTES_AFTER_MIDNIGHT"]
     morning_break_minutes = int(morning_break_raw) if morning_break_raw and morning_break_raw.isdigit() else None
-    afternoon_break_raw = SystemSetting.get_system_setting_value(db, "HOUR_AFTERNOON_BREAK_START_MINUTES_AFTER_MIDNIGHT")
+    afternoon_break_raw = grid_settings["HOUR_AFTERNOON_BREAK_START_MINUTES_AFTER_MIDNIGHT"]
     afternoon_break_minutes = int(afternoon_break_raw) if afternoon_break_raw and afternoon_break_raw.isdigit() else None
 
     # Fin de journée par jour : lue sur GridDaySettings (source d'autorité de l'heure de
@@ -651,7 +690,9 @@ def gather_course_placement_data(
             max_worked_pm_per_week=None,
             only_one_half_day_per_day=False,
             max_gap_hours_per_week=2
-        ) for rc in db.execute(select(SubjectToSubjectConstraint)).scalars().unique().all()
+        ) for rc in db.execute(
+            select(SubjectToSubjectConstraint).options(selectinload(SubjectToSubjectConstraint.divisions))
+        ).scalars().unique().all()
     ]
     grid_day_count = len({ts.day_of_week for ts in db_timeslots}) or 5
     for constraint in constraints_list:
@@ -674,7 +715,15 @@ def gather_course_placement_data(
             label=cc.label
         ))
 
-    from backend.app.modules.timetable_base.models.classroom_closure import leaf_classroom_ids_under
+    from backend.app.modules.base_school.models.subject import Subject
+    from backend.app.modules.timetable_base.models.classroom_closure import leaf_classroom_ids_under_many
+
+    # Une requête pour les salles-feuilles de tous les groupes de salles demandés, une pour le poids
+    # pédagogique de toutes les matières (au lieu d'une par cours).
+    leaves_by_group = leaf_classroom_ids_under_many(db, {
+        r.classroom_id for c in db_courses for r in c.classroom_requirements if r.classroom.children_classrooms
+    })
+    pedagogic_weight_by_subject = dict(db.execute(select(Subject.id, Subject.pedagogic_weight)).all())
 
     courses_list = []
     group_demands_list = []
@@ -701,7 +750,7 @@ def gather_course_placement_data(
                 demand_key=f"{c.id}:{r.classroom_id}",
                 group_id=r.classroom_id,
                 needed_count=r.quantity,
-                group_leaf_ids=leaf_classroom_ids_under(db, r.classroom_id),
+                group_leaf_ids=leaves_by_group.get(r.classroom_id, []),
             ))
 
         # Charger week_type et class_part_ids
@@ -765,12 +814,7 @@ def gather_course_placement_data(
 
         class_part_ids = list(set(class_part_ids))
 
-        from backend.app.modules.base_school.models.subject import Subject
-        pedagogic_weight = 0.0
-        if c.subject_id:
-            subj = db.execute(select(Subject).filter(Subject.id == c.subject_id)).scalars().first()
-            if subj and subj.pedagogic_weight:
-                pedagogic_weight = subj.pedagogic_weight
+        pedagogic_weight = (pedagogic_weight_by_subject.get(c.subject_id) or 0.0) if c.subject_id else 0.0
 
         p_ids = (
             [p.id for p in c.periods]

@@ -16,7 +16,8 @@
 #   python/     CPython autonome Windows x86_64 (python-build-standalone, via `uv python install`),
 #               même version MINEURE que le venv de développement (les .pyd en dépendent) ;
 #               dépendances installées dans python/Lib/site-packages (wheels win_amd64 uniquement,
-#               versions contraintes par celles du venv testé), dont klepsydrix_solver_py ;
+#               versions et empreintes verrouillées par desktop/requirements-windows.txt, elles-mêmes
+#               imposées par backend/requirements.txt), dont klepsydrix_solver_py ;
 #               python312._pth : chemins figés (PYTHONPATH et site utilisateur ignorés).
 #   app/        backend/app (SANS timefold_engine/ ni les sources Rust) + skolastix_desktop/
 #   frontend/   sortie de `vite build` (binaire WASM du mode client compris)
@@ -66,6 +67,9 @@ log()  { echo "==> $*"; }
 warn() { echo "⚠️  $*" >&2; }
 die()  { echo "❌ $*" >&2; exit 1; }
 command_exists() { command -v "$1" >/dev/null 2>&1; }
+# Dépendances en pur Python publiées seulement en sources (SDIST_ONLY_ARGS).
+# shellcheck source=../../backend/tools/sdist_only_packages.sh
+. "$BASE_DIR/backend/tools/sdist_only_packages.sh"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -163,14 +167,18 @@ rm -rf "$APP/python/include" "$APP/python/libs" "$APP/python/Scripts" \
 # de tout Python global, de PYTHONPATH et du site utilisateur du poste.
 printf '%s\r\n' "DLLs" "Lib" "Lib\\site-packages" "..\\app" "import site" > "$APP/python/$PTH_NAME"
 
-log "Dépendances Python win_amd64 (contraintes : versions du venv testé)"
-"$VENV_PY" -m pip freeze | grep -viE '^(-e |klepsydrix)|@ file:' > "$WORK_DIR/constraints.txt"
-# Dépendances publiées seulement en sources (pur Python, odfpy) : wheels universelles construites ici.
-rm -rf "$WORK_DIR/wheelhouse"
-"$BASE_DIR/backend/tools/pure_python_wheels.sh" "$VENV_PY" "$WORK_DIR/constraints.txt" "$WORK_DIR/wheelhouse"
+log "Dépendances Python win_amd64 (desktop/requirements-windows.txt : versions verrouillées, empreintes vérifiées)"
+# Fichier VERROUILLÉ (audit d'architecture du 2026-12-29, SEC-5 point 7), produit pour cette
+# plateforme depuis desktop/requirements-windows.in avec les versions de backend/requirements.txt :
+# `--require-hashes` refuse tout fichier téléchargé qui n'est pas celui-là. Wheels seulement, sauf
+# les dépendances en pur Python publiées seulement en sources (backend/tools/sdist_only_packages.sh),
+# construites depuis leurs sources vérifiées.
 uv pip install --quiet --target "$APP/python/Lib/site-packages" \
-  --python-platform "$TARGET" --python-version "$PY_MINOR" --only-binary :all: --find-links "$WORK_DIR/wheelhouse" \
-  -r "$BASE_DIR/desktop/requirements-windows.txt" -c "$WORK_DIR/constraints.txt" "$WHEEL"
+  --python-platform "$TARGET" --python-version "$PY_MINOR" --require-hashes \
+  --only-binary :all: "${SDIST_ONLY_ARGS[@]}" -r "$BASE_DIR/desktop/requirements-windows.txt"
+# Le moteur SolverForge, construit par ce script : sans empreinte connue d'avance, et sans dépendance.
+uv pip install --quiet --target "$APP/python/Lib/site-packages" \
+  --python-platform "$TARGET" --python-version "$PY_MINOR" --no-deps "$WHEEL"
 for forbidden in timefold jpype JPype1 psycopg; do
   if ls "$APP/python/Lib/site-packages" | grep -qi "^$forbidden"; then
     die "$forbidden présent dans le paquet — ce mode de distribution n'embarque ni JVM ni PostgreSQL."

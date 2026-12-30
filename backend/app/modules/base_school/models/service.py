@@ -32,13 +32,15 @@ class Service(Base):
     (propagation à sens unique). is_synced_with_mef_service permet de détecter la dérive.
     """
     __tablename__ = "services"
+    # Relations lues par display_name, préchargées en lot pour nommer une page (base.py).
+    _display_name_depends = ("subject", "group", "mef_division.division", "mef_service.mef")
     # Jamais dupliqué seul (architecture.md § 15.AM) : générés automatiquement par couple service MEF/classe.
     __copyable__ = False
     # Recherche par nom dans un filtre (access_control._name_search_clause, architecture.md § 15.AO),
     # sur les parties du nom calculé : la matière, le groupe, la classe, le MEF.
     _rec_names_search = ["subject.name", "group.name", "mef_division.division.name", "mef_service.mef.name"]
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
 
     # nullable=False + ondelete=CASCADE : un Service n'existe jamais sans son MefService d'origine
     # (ni à la création, ni après coup) — il ne doit jamais survivre à la suppression de son gabarit.

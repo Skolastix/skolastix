@@ -32,7 +32,7 @@ class PasswordResetToken(Base):
     # voir User.__exclusive_mode_exempt__ (models/user.py), core/exclusive_mode.py.
     __exclusive_mode_exempt__ = True
 
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(primary_key=True)
     user_identity_provider_id: Mapped[int] = mapped_column(
         ForeignKey("user_identity_providers.id", ondelete="CASCADE"), nullable=False,
         info={"label": N_("Identité")},

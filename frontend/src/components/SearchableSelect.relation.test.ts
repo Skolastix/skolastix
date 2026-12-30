@@ -20,9 +20,9 @@ const createGenericItem = vi.fn(async (_r: string, payload: any) => ({ id: 99, d
 vi.mock('../services/api', () => ({
   fetchGenericList: vi.fn(),
   createGenericItem: (r: string, p: any) => createGenericItem(r, p),
-  apiFetch: vi.fn(async (url: string) => ({
+  apiFetch: vi.fn(async (_url: string) => ({
     ok: true,
-    json: async () => (url.includes('/display_name') ? { display_name: 'Groupe archivé' } : { groups: { read: true, write: true, create: true, unlink: true } }),
+    json: async () => ({ groups: { read: true, write: true, create: true, unlink: true } }),
   })),
 }));
 
@@ -133,14 +133,36 @@ describe('SearchableSelect — many2one', () => {
     expect(w!.find('button.open-btn').exists()).toBe(false);
   });
 
-  it('affiche une valeur hors liste avec son libellé, signalée', async () => {
-    vi.useFakeTimers();
-    monter({ modelValue: 500 });
-    await vi.advanceTimersByTimeAsync(500);
-    vi.useRealTimers();
+  it('affiche une valeur hors liste avec le nom lu dans la ligne, signalée', async () => {
+    monter({ modelValue: 500, relation: { resource: 'groups', labels: { '500': 'Groupe archivé' } } });
     await flushPromises();
     expect(input().value).toBe('Groupe archivé');
     expect(input().classList.contains('is-out-of-list')).toBe(true);
     expect(input().getAttribute('title')).toBe('Valeur hors de la liste proposée');
+  });
+
+  it('valeur hors liste sans nom connu : « Élément n° … », sans requête au serveur', async () => {
+    const { apiFetch } = await import('../services/api');
+    (apiFetch as any).mockClear();
+    monter({ modelValue: 500 });
+    await flushPromises();
+    expect(input().value).toBe('Élément n° 500');
+    expect((apiFetch as any).mock.calls.filter((c: any[]) => String(c[0]).includes('/500'))).toEqual([]);
+  });
+
+  it('« Rechercher plus… » : une valeur hors des options prend le nom de la ligne choisie', async () => {
+    monter({ modelValue: null });
+    await flushPromises();
+    await w!.find('input').trigger('focus');
+    const entry = Array.from(document.body.querySelectorAll<HTMLElement>('[role="option"]')).find(o => o.textContent?.includes('Rechercher plus'))!;
+    entry.click();
+    await flushPromises();
+    const modal = w!.findComponent({ name: 'GenericListModal' });
+    expect(modal.exists()).toBe(true);
+    modal.vm.$emit('select', [700], [{ id: 700, display_name: 'Groupe lointain' }]);
+    await flushPromises();
+    expect(w!.emitted('update:modelValue')?.at(-1)).toEqual([700]);
+    await w!.setProps({ modelValue: 700 });
+    expect(input().value).toBe('Groupe lointain');
   });
 });

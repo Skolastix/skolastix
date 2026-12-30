@@ -39,25 +39,35 @@ def assert_safe_configuration() -> None:
     local = is_local_deployment()
 
     # `secret_key` signe les cookies de session instance (itsdangerous, core/instance_session.py) :
-    # quiconque connaît la valeur de démonstration — publique, elle est dans le dépôt — peut forger
-    # une session pour n'importe quelle identité, Y COMPRIS `provider_key="__master__"`, donc la
-    # console d'administration d'instance (créer/supprimer/restaurer n'importe quelle base). Le
-    # commentaire de config.py avertissait déjà ; il ne servait à rien tant que le serveur démarrait
-    # quand même.
-    if settings.secret_key == DEMO_SECRET_KEY:
-        if not local:
+    # quiconque la connaît peut forger une session pour n'importe quelle identité, Y COMPRIS
+    # `provider_key="__master__"`, donc la console d'administration d'instance. L'ancienne valeur de
+    # démonstration — publique, elle est dans le dépôt — n'est plus jamais utilisée : absente ou
+    # égale à elle, une clé est tirée au hasard et rangée dans le répertoire d'exécution (voir
+    # core/secret_key.py). Plus rien à refuser, seulement à signaler. La clé est calculée ici, au
+    # démarrage, plutôt qu'à la première connexion : un répertoire d'exécution non inscriptible
+    # arrête le service tout de suite, avec un message clair.
+    from backend.app.core.secret_key import configured_secret_key, generated_key_path, instance_secret_key
+
+    if configured_secret_key() is None:
+        try:
+            instance_secret_key()
+        except OSError as error:
             raise ConfigurationError(
-                "secret_key est resté à la valeur de démonstration, publique (voir "
-                "instance.example.yaml) : n'importe qui peut forger une session, y compris celle "
-                "du mot de passe maître. Renseignez `secret_key` dans instance.yaml (idéalement "
-                "via ${env:SKOLASTIX_SECRET_KEY}) avant de servir sur "
-                f"{settings.server.public_base_url}."
+                f"Aucune secret_key dans instance.yaml, et la clé générée ne peut pas être rangée dans "
+                f"{generated_key_path()} ({error}). Renseignez `secret_key` (idéalement via "
+                "${env:SKOLASTIX_SECRET_KEY}) ou rendez ce répertoire inscriptible par le service."
+            ) from error
+        if settings.secret_key and settings.secret_key.strip() == DEMO_SECRET_KEY:
+            logger.warning(
+                "secret_key vaut l'ancienne valeur de démonstration, publique : elle est ignorée, "
+                "la clé générée dans %s signe les sessions. Retirez cette ligne d'instance.yaml.",
+                generated_key_path(),
             )
-        logger.warning(
-            "secret_key est la valeur de démonstration — accepté ici parce que "
-            "server.public_base_url pointe sur un poste local ; à changer IMPÉRATIVEMENT avant "
-            "tout déploiement réel."
-        )
+        elif not local:
+            logger.info(
+                "Sessions signées par la clé générée dans %s. Si plusieurs machines servent cette "
+                "instance, renseignez la même secret_key sur chacune.", generated_key_path(),
+            )
 
     # Le mot de passe maître est un secret PARTAGÉ au rayon d'action très large (voir
     # core/master_auth.py) : sans restriction d'IP, il est atteignable depuis n'importe où sur

@@ -2898,4 +2898,112 @@ révocables ([SEC-5](#sec-5)).
   à 100 et 1 000 établissements sont **extrapolées** à partir de mesures unitaires. Ce serait le
   complément naturel de la vague 1, pour mesurer l'effet des corrections.
 - **Les dépendances connues vulnérables** (`pip-audit`, `npm audit`, `cargo audit`) : elles demandent le réseau.
-  La vague 0 bis du plan d'action ([section 10](#plan-action)) s'en charge.
+  La vague 0 bis du plan d'action ([section 10](#plan-action)) s'en charge. *Fait le 2026-12-29 :
+  voir la [section 12](#dependances).*
+
+<a id="dependances"></a>
+
+## 12. Dépendances (vague 0 bis, audit initial du 2026-12-29)
+
+Audit fait avec accès au réseau, sur l'arbre de travail du chantier (après la vague 0). Outils :
+`osv-scanner` 2.8.1 (base OSV, tous les fichiers de verrouillage d'un seul passage), `pip-audit`
+2.10.1 (installé dans un environnement à part, jamais dans `backend/.venv`), `npm audit` (npm
+11.19), `cargo audit` 0.23.0 (base RustSec, 1 709 avis). Le crochet Java a été **seulement audité**
+(décision du 2026-12-29).
+
+### Ce qui a été trouvé
+
+| Famille | Avant | Après |
+|---|---|---|
+| Python, environnement installé (`backend/.venv`) | 113 avis sur 15 paquets, dont 5 paquets étrangers à Skolastix (voir plus bas) | — |
+| Python, paquets du fichier verrouillé `backend/requirements.txt` (64 paquets), aux versions installées | 81 avis sur 10 paquets livrés | 1, sans correctif publié : exception |
+| JavaScript de l'application, livré (`npm audit --omit=dev`) | 6 (3 hautes, 3 modérées) | 3 modérées, outil d'extraction des textes : exception |
+| JavaScript de l'application, avec les outils | 17 (2 critiques, 6 hautes, 9 modérées) | 5 modérées, outils seulement : exception |
+| JavaScript du site public | 5 (1 critique, 2 modérées, 2 faibles) ; rien de livré | 2 faibles : exception |
+| Rust (`Cargo.lock`, 83 crates) | 2 avis PyO3 (3 pour osv-scanner), 3 crates retirées par leur auteur (*yanked*) | avis PyO3 : exceptions ; plus de crate retirée |
+| Java (wheel `timefold`, `pom.xml` du crochet) | 6 avis sur 3 bibliothèques embarquées par Timefold | inchangé : présenté pour décision |
+
+**Les fichiers Python ne fixaient que des minimums**, comme l'audit l'avait relevé ([SEC-5](#sec-5),
+point 7) : `osv-scanner` les lit en prenant ces minimums (Pillow 9.5, Authlib 1.3…), ce qui n'a pas
+de sens. L'audit de référence est donc celui du fichier verrouillé créé à cette occasion.
+
+**Paquets étrangers dans `backend/.venv`.** `aiohttp`, `multidict` (par `edge-tts`), `urllib3`
+(par `requests`), `soupsieve` (par `beautifulsoup4`, `markitdown`) et `setuptools` ne sont pas des
+dépendances de Skolastix : ce sont des outils installés à la main dans le venv de développement
+(scripts de `user_doc/demo_video/`, conversion de documents). Ils n'entrent dans aucun paquet livré,
+et le fichier verrouillé ne les contient pas. À sortir du venv (un venv à part pour ces scripts) :
+`moviepy` y exige d'ailleurs Pillow < 12, incompatible avec le Pillow corrigé.
+
+### Montées de version faites
+
+Chaque montée est la plus petite qui corrige **toutes** les failles connues du paquet, sans changer
+de version majeure quand c'était possible ; les autres versions restent celles que la suite de
+tests validait.
+
+| Paquet | Avant → après | Failles corrigées (gravité la plus haute) | Concerne Skolastix ? |
+|---|---|---|---|
+| Authlib | 1.7.2 → 1.9.12 | 9 (dont contournement de vérification de signature JWS) | oui : connexion OIDC |
+| joserfc (par Authlib) | 1.7.4 → 1.7.7 | 2 (déni de service) | oui : jetons OIDC |
+| WeasyPrint | 69.0 → 70.0 | 2 (haute : chargement de ressources hors `url_fetcher`, images passées à Pillow sans contrôle) | oui : impressions PDF |
+| Pillow (par WeasyPrint) | 11.3.0 → 13.0.0 | 59 (décodeurs d'images) | oui : images des PDF, icône du paquet Windows |
+| cryptography | 49.0.0 → 50.0.2 | 1 (PKCS#7, non appelé) | dépendance directe (Web Push) |
+| fastapi-mail | 1.6.5 → 1.6.8 | — (exigeait cryptography < 50) | — |
+| pydantic-settings | 2.14.1 → 2.14.2 | 1 (secrets par lien symbolique, non utilisé) | non |
+| anyio | 4.13.0 → 4.14.2 | 2 | indirectement (Starlette) |
+| dnspython (par email-validator) | 2.8.0 → 2.9.2 | 2 (déni de service) | peu : validation d'adresses |
+| brotli (par fonttools) | 1.2.0 → 1.2.1 | 1 (écriture hors limites au décodage) | peu : polices des PDF |
+| certifi | 2026.4.22 → 2026.11.20 | 1 (autorité de certification compromise retirée) | oui : appels HTTPS sortants |
+| Vite (front) | 5.4.21 → 6.4.6 | 9 (et 7 sur le Vite 8 propre à Vitest, retiré), dont la **critique** « serveur de développement exposé au réseau : exécution de code » | oui en développement (`start_services.sh --network`) ; rien en production |
+| Vue | 3.5.34 → 3.5.48 | 1 haute (`@vue/server-renderer`, non utilisé) | non |
+| Vitest (et `@vitest/mocker`), happy-dom | 4.1.10 → 4.1.12, 20.11.2 → 21.0.4 | 3 et 3 (outils de test) | non |
+| `cross-spawn`, `ws`, `semver`, `brace-expansion`, `source-map-js` (front, indirectes) | `npm audit fix` | 1 critique et 4 hautes (outils de construction et de test) | non |
+| Vite du site public | 5.4.21 → 6.4.6 (`overrides` de `site/package.json`) | 9, dont la critique | non (le site est statique) |
+| serde (Rust) | 1.0.229 → 1.0.230 | version retirée par son auteur | — |
+
+Avec Vitest 4.1.12, les tests du front tournent sur le Vite 6 du projet, au lieu d'un Vite 8
+installé à part pour Vitest : `rolldown` et `lightningcss` sortent de `package-lock.json`.
+
+### Exceptions accordées
+
+Inscrites dans [`security/exceptions.yaml`](../security/exceptions.yaml), avec leur justification
+et une date de réexamen (2027-03-31) ; `security/audit_exceptions.py` en tire les options
+d'exclusion de chaque outil.
+
+| Faille | Paquet | Pourquoi une exception |
+|---|---|---|
+| GHSA-rr9w-vmjp-9cg9 | Pillow 13.0.0 | aucun correctif publié ; `ImageMath`, seul touché, n'est appelé ni par Skolastix ni par WeasyPrint |
+| RUSTSEC-2025-0020, RUSTSEC-2026-0177 | PyO3 0.22.6 | fonctions vulnérables jamais appelées ; le correctif (PyO3 0.29) demande de migrer la liaison Python vers la nouvelle API de PyO3 : **chantier à planifier** |
+| GHSA-36hh-v3qg-5jq4 (RUSTSEC-2026-0176) | PyO3 0.22.6 | seules les versions 0.24 à 0.28 sont touchées (RustSec) |
+| GHSA-qxr8-q827-836c, GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4 | glob, minimatch (front) | outil d'extraction des textes de vue3-gettext et outil de test : motifs écrits par les développeurs ; absents du code livré (vérifié dans `vite build`) ; seul correctif proposé : revenir à vue3-gettext 2.4 |
+| GHSA-238p-pmpm-9mq7 | KaTeX (site, par Mermaid 11) | faible ; schémas écrits par l'équipe ; correctif avec Mermaid 13 (majeure) |
+| GHSA-g3pr-3p32-fp23 ; quatre avis Logback ; GHSA-rqfh-9r24-8c9r | Micrometer 1.14.7, Logback 1.5.18, AssertJ 3.27.3 (Java, dans la wheel `timefold` 1.24.0b0) | **présentées pour décision** (`status: pending`) : moteur optionnel, jamais embarqué par les paquets ; pas de serveur HTTP, pas de configuration Logback venue de l'extérieur, assertion de test jamais appelée ; correctif seulement avec une future version de Timefold |
+
+**Cas manuels.** La copie modifiée de `solverforge-solver` (`rust/vendor/`, version d'origine
+0.32.0) : aucun avis publié, ni dans RustSec ni dans OSV, pour cette crate ni pour les autres crates
+SolverForge 0.32.0. Le `pom.xml` du crochet ne déclare que `timefold-solver-core` 1.24.0 (sans avis) ;
+les bibliothèques Java réellement chargées sont celles de la wheel `timefold`, lues une par une
+(`META-INF/maven/…/pom.properties`) et interrogées dans OSV.
+
+**Fichiers sans verrouillage restant.** `desktop/windows/smoke/requirements.txt` (pywinauto, psutil,
+Pillow) n'est installé que sur la machine Windows de la CI, pour le test de fumée, jamais livré :
+laissé sans versions figées.
+
+### Verrouillage Python (SEC-5, point 7)
+
+Fait en même temps : `backend/requirements.in` (dépendances directes, bornes larges) produit
+`backend/requirements.txt` (versions exactes et empreintes, `uv pip compile --universal
+--generate-hashes`), installé avec `--require-hashes` par `install.sh` et les deux scripts de
+paquetage ; `pytest` est sorti dans `requirements-dev.txt`, `maturin` dans
+`requirements-build.txt` ; `httpx` reste une dépendance d'exécution. Détail : `architecture.md`
+§ 27.A. En passant, le paquet Windows manquait de `nh3` (texte mis en forme, importé au démarrage) :
+ajouté.
+
+### Ce qui reste (vague 1, avec TRANS-1)
+
+- l'audit en CI, chaque semaine et à chaque changement d'un fichier de dépendances, qui échoue sur
+  une faille non justifiée ou une exception échue (`security/audit_exceptions.py check`) ;
+- `.github/dependabot.yml` est prêt (pip, npm du front et du site, cargo, actions GitHub) : son
+  comportement sur des fichiers produits par `uv pip compile` est à vérifier à sa première
+  exécution ;
+- la montée de PyO3 vers 0.29 (chantier à part, voir les exceptions) ;
+- la décision sur les avis Java de la wheel `timefold`.

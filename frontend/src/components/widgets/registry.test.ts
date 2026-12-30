@@ -90,6 +90,25 @@ describe('enveloppe many2one : domain, context, avatar', () => {
     expect(select.props('relation').defaults).toEqual({ student_id: 11 });
   });
 
+  it('passe au widget le nom de la valeur lu dans la fiche (`relation_names`)', () => {
+    const w = monter('many2one', {
+      field,
+      modelValue: 42,
+      parentRecord: { id: 99, project_id: 42, relation_names: { project_id: [42, 'PAP — MARTIN Léa'], other_id: [5, 'Autre'] } },
+    });
+    expect(w.findComponent({ name: 'SearchableSelect' }).props('relation').labels).toEqual({ '42': 'PAP — MARTIN Léa' });
+  });
+
+  it('many2many : le nom de chaque valeur, lu dans la ligne', () => {
+    const m2m = { key: 'teacher_ids', label: 'Enseignants', type: 'multiselect', resource: 'teachers', options: [] };
+    const component = resolveWidget('many2many_tags', m2m, 'list')!.component;
+    const w = mount(component, {
+      attrs: { field: m2m, modelValue: [3, 4], parentRecord: { relation_names: { teacher_ids: [[3, 'DUPONT Jean'], [4, 'MARTIN Léa']] } } },
+      global: { stubs: { SearchableMultiSelect: true } },
+    });
+    expect(w.findComponent({ name: 'SearchableMultiSelect' }).props('relation').labels).toEqual({ '3': 'DUPONT Jean', '4': 'MARTIN Léa' });
+  });
+
   it('many2one_avatar montre la photo du champ `photo` (ou celui de widgetParams.avatarField)', () => {
     expect(monter('many2one_avatar', { field, modelValue: 1 }).findComponent({ name: 'SearchableSelect' }).props('avatarField')).toBe('photo');
     expect(monter('many2one_avatar', { field, widgetParams: { avatarField: 'picture' }, modelValue: 1 }).findComponent({ name: 'SearchableSelect' }).props('avatarField')).toBe('picture');

@@ -46,6 +46,7 @@ import BaseButton from '../components/BaseButton.vue';
 import BaseLogo from '../components/BaseLogo.vue';
 import { $gettext } from '../i18n';
 import { apiFetch } from '../services/api';
+import { nextFromLocation } from '../utils/safeNext';
 
 // Titre de l'onglet du navigateur (RGAA 8.6, voir composables/usePageTitle.ts).
 setPageScreen($gettext('Changer mon mot de passe'));
@@ -91,7 +92,8 @@ async function submit() {
 onMounted(() => {
   const params = new URLSearchParams(window.location.search);
   forced.value = params.get('forced') === '1';
-  next.value = params.get('next') || '/';
+  // Contrôlée : `next` finit dans un lien (`javascript:` y exécuterait du code), voir utils/safeNext.ts.
+  next.value = nextFromLocation('/');
 });
 </script>
 

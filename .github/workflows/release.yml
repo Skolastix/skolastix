@@ -88,8 +88,8 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           df -h /
 
-      - name: Installer Skolastix
-        run: ./install.sh
+      - name: Installer Skolastix (avec les outils de test)
+        run: ./install.sh --dev
 
       - name: Configurer l'instance de test (mot de passe maître)
         run: |
@@ -97,6 +97,11 @@ jobs:
           echo "SKOLASTIX_MASTER_PASSWORD_HASH=$hash" >> "$GITHUB_ENV"
           sed -i '/^master_db_local_auth:/,/^[^ #]/ s/^  enabled: false/  enabled: true/' instance.yaml
           grep -A1 '^master_db_local_auth:' instance.yaml
+
+      # Importer l'application lit des paramètres dans la base par défaut de l'instance, absente
+      # d'une machine neuve : sans elle, la collecte des tests échoue (constaté avec ci.yml).
+      - name: Base par défaut de l'instance
+        run: backend/.venv/bin/python -m backend.app.core.init_db
 
       - name: Tests backend
         run: backend/.venv/bin/python -m pytest -q

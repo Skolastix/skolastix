@@ -27,12 +27,16 @@ export interface ReportPhase {
   metrics: ProgressMetrics | null;
 }
 
-/** Bilan d'un calcul fini : nature (celle de sa 1re phase), issue, durée, mesures par phase. */
+/** Bilan d'un calcul fini : nature (celle de sa 1re phase), issue, durée, mesures par phase.
+ *  `interrupted` : calcul fait dans le navigateur dont le verrou a été repris pendant qu'il ne
+ *  donnait plus de nouvelles (`SOLVE_LEASE_LOST`, audit d'architecture SEP-1), ou refusé parce que
+ *  le moteur a changé (`SOLVER_ENGINE_OUTDATED`) : rien n'est enregistré, `message` dit pourquoi. */
 export interface SolverReport {
   kind: string | null;
-  outcome: 'done' | 'stopped' | 'failed';
+  outcome: 'done' | 'stopped' | 'failed' | 'interrupted';
   elapsed_seconds: number | null;
   phases: ReportPhase[];
+  message?: string;
 }
 
 export const isRoomKind = (kind: string | null | undefined): boolean => !!kind && kind.endsWith('CLASSROOM_ASSIGNMENT');

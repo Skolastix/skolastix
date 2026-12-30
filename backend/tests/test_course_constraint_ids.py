@@ -14,6 +14,10 @@ from backend.app.modules.timetable_base.models.constraint import CourseToCourseC
 from backend.app.modules.timetable_base.models.course import Course
 from backend.tests.db_test_utils import make_test_engine
 
+# Données de départ propres au module français (`School.uai`, ajouté par base_school_french) :
+# fichier ignoré dans la passe « sans module » (architecture.md § 28.D).
+pytestmark = pytest.mark.requires_modules("base_school_french")
+
 test_engine = make_test_engine()
 TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
 

@@ -65,6 +65,7 @@ import { ref, onMounted } from 'vue';
 import BaseButton from '../components/BaseButton.vue';
 import BaseLogo from '../components/BaseLogo.vue';
 import { $gettext } from '../i18n';
+import { nextFromLocation } from '../utils/safeNext';
 import { useDemoInstance } from '../composables/useDemoInstance';
 
 // Titre de l'onglet du navigateur (RGAA 8.6, voir composables/usePageTitle.ts).
@@ -98,8 +99,9 @@ const REASON_MESSAGES: Record<string, string> = {
 };
 const reasonMessage = ref('');
 
+// Destination contrôlée (utils/safeNext.ts, audit d'architecture SEC-4) : jamais un autre site.
 function nextUrl(): string {
-  return new URLSearchParams(window.location.search).get('next') || '/';
+  return nextFromLocation('/');
 }
 
 function loginOidc(providerKey: string) {

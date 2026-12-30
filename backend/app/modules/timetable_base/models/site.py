@@ -8,7 +8,7 @@ from backend.app.core.i18n import _, N_
 class Site(Base):
     __tablename__ = "sites"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     code: Mapped[str] = mapped_column(String(10), unique=True, index=True, nullable=False, info={"copy": mark_as_copy, "label": N_("Code du site"), "placeholder": N_("ex: SITE_A")})
     name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Nom du site"), "placeholder": N_("ex: Site Principal")})
     # Couleur facultative, pour colorer les cours selon leur site sur la grille (spec.md BR-007, lot 5).
@@ -39,7 +39,7 @@ class SiteTravelTime(Base):
     # Jamais dupliqué seul (architecture.md § 15.AM) : l'unicité porte sur le couple de sites.
     __copyable__ = False
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     from_site_id: Mapped[int] = mapped_column(Integer, ForeignKey("sites.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Site A")})
     to_site_id: Mapped[int] = mapped_column(Integer, ForeignKey("sites.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Site B")})
     duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=15, info={"label": N_("Durée (min)"), "min": 0, "max": 180, "help": N_("Temps minimal entre deux cours qui se suivent, l'un sur chaque site, dans un sens comme dans l'autre. 0 : pas de délai.")})

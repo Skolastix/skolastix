@@ -11,6 +11,6 @@ class RefExitReason(Base):
 
     __tablename__ = "ref_exit_reasons"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     code: Mapped[str] = mapped_column(String(20), unique=True, index=True, nullable=False, info={"copy": mark_as_copy, "label": N_("Code")})
     name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Motif de sortie")})

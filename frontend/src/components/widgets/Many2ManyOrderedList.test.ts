@@ -50,7 +50,7 @@ const HANDLE = { columns: [{ key: 'sequence_order', widget: 'handle' }] };
 
 describe('Many2ManyOrderedList — poignées et retrait', () => {
   it("masque la poignée quand invisibleExpr est vrai pour la fiche (contrainte qui n'est pas « Imposer un ordre »)", () => {
-    const params = { columns: [{ key: 'sequence_order', widget: 'handle', invisibleExpr: "model.type !== 'ORDER'" }] };
+    const params = { columns: [{ key: 'sequence_order', widget: 'handle', invisibleExpr: [['type', '!=', 'ORDER']] }] };
     expect(monter({ widgetParams: params, parentRecord: { type: 'FORBID_CONSECUTIVE' } }).findAll('.drag-handle')).toHaveLength(0);
     expect(monter({ widgetParams: params, parentRecord: { type: 'ORDER' } }).findAll('.drag-handle')).toHaveLength(2);
   });
@@ -136,11 +136,11 @@ describe('Many2ManyOrderedList — poignées et retrait', () => {
       field,
       parentRecord: { level: 'A', locked: false },
       widgetParams: {
-        domain: [['level', '=', { expr: 'model.level' }]],
-        context: { default_level: { expr: 'model.level' } },
-        delete: 'model.locked',
+        domain: [['level', '=', { field: 'model.level' }]],
+        context: { default_level: { field: 'model.level' } },
+        delete: [['locked', '=', true]],
         createText: 'Ajouter un cours',
-        decorations: { muted: 'model.closed' },
+        decorations: { muted: [['closed', '=', true]] },
       },
     });
     const add = w.findComponent({ name: 'SearchableSelect' });
@@ -149,7 +149,7 @@ describe('Many2ManyOrderedList — poignées et retrait', () => {
     expect(add.props('placeholder')).toBe('Ajouter un cours');
     expect(w.findAll('.delete-btn')).toHaveLength(0);
     expect(w.find('tbody tr').classes()).toContain('decoration-muted');
-    const locked = monter({ field, parentRecord: { locked: true }, widgetParams: { create: false, delete: 'model.locked' } });
+    const locked = monter({ field, parentRecord: { locked: true }, widgetParams: { create: false, delete: [['locked', '=', true]] } });
     expect(locked.find('.add-container').exists()).toBe(false);
     expect(locked.findAll('.delete-btn')).toHaveLength(2);
   });

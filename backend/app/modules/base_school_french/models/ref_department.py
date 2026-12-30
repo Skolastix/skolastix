@@ -42,7 +42,7 @@ class RefDepartement(Base):
     """
     __tablename__ = "ref_departments"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     code: Mapped[str] = mapped_column(String(3), unique=True, index=True, nullable=False, info={"copy": mark_as_copy, "label": N_("Code"), "placeholder": N_("ex: 75")})
     name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Département"), "placeholder": N_("ex: Paris")})
     academie_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_academies.id", ondelete="RESTRICT"), nullable=False, info={"label": N_("Académie")})

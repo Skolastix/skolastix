@@ -313,6 +313,12 @@ def apply_extension(target: type, extension: type) -> None:
     layer_of_extension = type(extension.__name__, (solid,), {})
     for name, value in namespace.items():
         type.__setattr__(layer_of_extension, name, _rebind_class_cell(value, extension, layer_of_extension))
+    for name in _ACTIVATION_GATED_METHODS & overrides.keys():
+        if callable(getattr(target, name, None)):
+            type.__setattr__(
+                layer_of_extension, name,
+                _gate_by_activation(layer_of_extension, name, layer_of_extension.__dict__[name], module),
+            )
     new_bases = [layer_of_extension]
     if moved:
         layer = type(f"{target.__name__}__before_{module}", (solid,), {"__module__": target.__module__})
@@ -323,6 +329,53 @@ def apply_extension(target: type, extension: type) -> None:
         new_bases.append(layer)
     target.__bases__ = tuple(new_bases) + target.__bases__
     APPLIED.setdefault(target, []).append((module, layer_of_extension))
+
+
+# Points d'entrée d'écriture dont la surcharge par un module se retire quand ce module est désactivé
+# dans la base de la session (audit d'architecture, MOD-1) : la surcharge passe alors directement la
+# main à la couche du dessous. Les contrôles `@constrains` suivent la même règle, dans
+# `CRUDMixin._run_constraints`. Les autres méthodes restent celles du module chargé : une base qui
+# le désactive n'en reçoit ni l'API, ni les écrans, ni les champs (core/modules/activation.py).
+_ACTIVATION_GATED_METHODS = frozenset({"create", "update", "delete", "copy", "default_get", "delete_confirmations"})
+
+
+def _module_inactive_in(module: str, db: Any) -> bool:
+    from sqlalchemy.orm import Session
+
+    from backend.app.core.modules.activation import inactive_modules
+
+    return isinstance(db, Session) and module in inactive_modules(db)
+
+
+def _gate_by_activation(layer: type, name: str, value: Any, module: str) -> Any:
+    """
+    Surcharge `name` de la couche `layer` (module `module`), qui s'efface quand le module est
+    désactivé dans la base de la session reçue en premier argument (`db`) : l'appel passe alors à
+    `super(layer, …)`, c'est-à-dire à la définition du dessous, comme si le module n'était pas là.
+    """
+    import functools
+
+    if isinstance(value, classmethod):
+        function = value.__func__
+
+        @functools.wraps(function)
+        def gated_classmethod(cls, *args, **kwargs):
+            db = args[0] if args else kwargs.get("db")
+            if _module_inactive_in(module, db):
+                return getattr(super(layer, cls), name)(*args, **kwargs)
+            return function(cls, *args, **kwargs)
+
+        return classmethod(gated_classmethod)
+    if isinstance(value, types.FunctionType):
+        @functools.wraps(value)
+        def gated_method(self, *args, **kwargs):
+            db = args[0] if args else kwargs.get("db")
+            if _module_inactive_in(module, db):
+                return getattr(super(layer, self), name)(*args, **kwargs)
+            return value(self, *args, **kwargs)
+
+        return gated_method
+    return value
 
 
 def _solid_parent(target: type) -> type:

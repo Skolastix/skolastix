@@ -62,7 +62,7 @@ class ResourceConstraint(Base):
     # Jamais dupliqué seul (architecture.md § 15.AM) : une ligne de contraintes par ressource.
     __copyable__ = False
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     resource_type: Mapped[str] = mapped_column(String(30), nullable=False) # 'Teacher', 'Division', 'Classroom'
     resource_id: Mapped[int] = mapped_column(Integer, nullable=False, info={"label": N_("ID ressource")})
 
@@ -115,7 +115,7 @@ class SubjectToSubjectConstraint(Base):
     __copyable__ = False
     __table_args__ = (UniqueConstraint('target_subject_a_id', 'target_subject_b_id', name='uix_subject_a_b'),)
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     target_subject_a_id: Mapped[int] = mapped_column(Integer, ForeignKey("subjects.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Matière A")})
     target_subject_b_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("subjects.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Matière B")})
 
@@ -326,7 +326,7 @@ class CourseToCourseConstraint(Base):
         CheckConstraint('custom_half_days > 0', name='check_custom_half_days_positive'),
     )
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     type: Mapped[CourseToCourseConstraintType] = mapped_column(
         Enum(CourseToCourseConstraintType), nullable=False,
         info={"label": N_("Type de contrainte"), "type": "select", "options": [
@@ -338,7 +338,7 @@ class CourseToCourseConstraint(Base):
     )
     scope: Mapped[Optional[CourseToCourseConstraintScope]] = mapped_column(
         Enum(CourseToCourseConstraintScope), nullable=True, default=CourseToCourseConstraintScope.SLOT,
-        info={"label": N_("Périmètre"), "placeholder": N_("Ex: Journée, Demi-journée"), "requiredExpr": "model.type === 'FORCE_SAME_SCOPE' || model.type === 'FORBID_SAME_SCOPE'", "invisibleExpr": "!(model.type === 'FORCE_SAME_SCOPE' || model.type === 'FORBID_SAME_SCOPE')", "type": "select", "options": [
+        info={"label": N_("Périmètre"), "placeholder": N_("Ex: Journée, Demi-journée"), "requiredExpr": [["type", "in", ["FORCE_SAME_SCOPE", "FORBID_SAME_SCOPE"]]], "invisibleExpr": [["type", "not in", ["FORCE_SAME_SCOPE", "FORBID_SAME_SCOPE"]]], "type": "select", "options": [
             {"value": "SLOT", "label": N_("Même créneau")},
             {"value": "DAY", "label": N_("Même journée")},
             {"value": "HALF_DAY", "label": N_("Même demi-journée")},
@@ -348,7 +348,7 @@ class CourseToCourseConstraint(Base):
     )
     custom_half_days: Mapped[Optional[int]] = mapped_column(
         Integer, nullable=True,
-        info={"label": N_("Nombre de demi-journées personnalisées"), "placeholder": N_("Ex: 3"), "min": 1, "requiredExpr": "model.scope === 'CUSTOM_HALF_DAYS'", "invisibleExpr": "model.scope !== 'CUSTOM_HALF_DAYS'"}
+        info={"label": N_("Nombre de demi-journées personnalisées"), "placeholder": N_("Ex: 3"), "min": 1, "requiredExpr": [["scope", "=", "CUSTOM_HALF_DAYS"]], "invisibleExpr": [["scope", "!=", "CUSTOM_HALF_DAYS"]]}
     )
     label: Mapped[Optional[str]] = mapped_column(
         String(100), nullable=True,

@@ -41,6 +41,9 @@ log()  { echo "==> $*"; }
 warn() { echo "⚠️  $*" >&2; }
 die()  { echo "❌ $*" >&2; exit 1; }
 command_exists() { command -v "$1" >/dev/null 2>&1; }
+# Dépendances en pur Python publiées seulement en sources (SDIST_ONLY_ARGS).
+# shellcheck source=../../backend/tools/sdist_only_packages.sh
+. "$BASE_DIR/backend/tools/sdist_only_packages.sh"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -130,14 +133,18 @@ SITE="$PY_LIB/site-packages"
 rm -rf "$APP/python/include" "$APP/python/share" "$PY_LIB/test" "$PY_LIB/idlelib" "$PY_LIB/turtledemo" \
        "$PY_LIB/ensurepip" "$SITE/"pip* "$PY_LIB"/config-*/*.a
 
-log "Dépendances Python (backend/requirements.txt sans les outils de test et de build ; versions du venv testé)"
-grep -vE '^[[:space:]]*(#|$)' "$BASE_DIR/backend/requirements.txt" | grep -viE '^(pytest|maturin)([^a-z0-9_-]|$)' \
-  > "$WORK_DIR/requirements-deb.txt"
-"$VENV_PY" -m pip freeze | grep -viE '^(-e |klepsydrix)|@ file:' > "$WORK_DIR/constraints.txt"
-rm -rf "$WORK_DIR/wheelhouse"
-"$BASE_DIR/backend/tools/pure_python_wheels.sh" "$VENV_PY" "$WORK_DIR/constraints.txt" "$WORK_DIR/wheelhouse"
-uv pip install --quiet --python "$PY_BIN" --target "$SITE" --only-binary :all: --find-links "$WORK_DIR/wheelhouse" \
-  -r "$WORK_DIR/requirements-deb.txt" -c "$WORK_DIR/constraints.txt" "$WHEEL"
+log "Dépendances Python (backend/requirements.txt : versions verrouillées, empreintes vérifiées)"
+# Fichier VERROUILLÉ (audit d'architecture du 2026-12-29, SEC-5 point 7) : versions exactes de
+# toutes les dépendances, chacune avec ses empreintes SHA-256 ; `--require-hashes` refuse tout
+# fichier téléchargé qui n'est pas celui-là. Les outils de test et de build (pytest, maturin) n'y
+# sont pas (requirements-dev.txt, requirements-build.txt). Wheels seulement (jamais de compilation à
+# l'assemblage), sauf les dépendances en pur Python publiées seulement en sources
+# (backend/tools/sdist_only_packages.sh), construites depuis leurs sources vérifiées.
+uv pip install --quiet --python "$PY_BIN" --target "$SITE" --require-hashes \
+  --only-binary :all: "${SDIST_ONLY_ARGS[@]}" -r "$BASE_DIR/backend/requirements.txt"
+# Le moteur SolverForge, construit à l'instant par ce script : sans empreinte connue d'avance, et
+# sans dépendance.
+uv pip install --quiet --python "$PY_BIN" --target "$SITE" --no-deps "$WHEEL"
 for forbidden in timefold jpype JPype1 pytest maturin; do
   if ls "$SITE" | grep -qi "^$forbidden"; then
     die "$forbidden présent dans le paquet — ni JVM ni outils de développement dans ce mode de distribution."

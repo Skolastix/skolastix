@@ -7,9 +7,10 @@ import { ref } from 'vue';
 import type { AppHooks, AppHost, PlaceCoursesOptions, TimetableScore } from '../registry';
 import { callInstanceMethod } from '../../services/api';
 import * as api from './api';
-import { useClientSolve } from './useClientSolve';
+import { useClientSolve, type SolveCheckpoint, type SolveLaunch } from './useClientSolve';
 import { useLocalHeatmap } from './useLocalHeatmap';
 import { compareScore, mostDegradedConstraint, scoreLevels } from './scoreComparison';
+import { scoreSummary } from './scoreDetail';
 import { $gettext, $ngettext } from '../../i18n';
 import { notifyLocally } from '../../services/pwa';
 import { reportPlacement, takePlacementSnapshot, type PlacementSnapshot } from './placementReport';
@@ -42,6 +43,28 @@ export const solverStopRule = ref<StopRule | null>(null);
 export const SERVER_REFRESH_SECONDS = 3;
 export const solverRefreshSeconds = ref<number>(SERVER_REFRESH_SECONDS);
 export const solverReport = ref<SolverReport | null>(null);
+// Message affiché pendant un calcul dans le navigateur (ex. réseau coupé, résultat en attente).
+export const solverNotice = ref<string | null>(null);
+
+// Voile chez l'auteur, bandeau chez les autres (audit d'architecture SEP-1 point 8, décision du
+// 2026-12-29, dans les deux modes) : le voile, la progression et « Arrêter » ne s'affichent que chez
+// l'auteur du calcul — tous ses onglets pour un calcul serveur, le seul onglet qui calcule pour un
+// calcul dans le navigateur. Partout ailleurs, ce bandeau (SolverRunningBanner.vue), sans voile :
+// la lecture reste permise, une écriture reçoit le refus 423 du serveur. Il interroge `/status`
+// toutes les BANNER_REFRESH_SECONDS pour disparaître à la fin du calcul.
+export interface SolverBanner {
+  mode: 'client' | 'server';
+  mine: boolean;
+  queued: boolean;
+  kind: string | null;
+  byName: string | null;
+  at: string | null;
+  stale: boolean;
+  silentSeconds: number | null;
+  canStop: boolean;
+}
+export const solverBanner = ref<SolverBanner | null>(null);
+export const BANNER_REFRESH_SECONDS = 45;
 
 // Mode client (navigateur/WASM, plan_migration_multi_solver.md §5.x) — `clientSolveActive`
 // distingue, pour stopSolve ci-dessous, lequel des deux chemins est actuellement en cours (annuler
@@ -49,6 +72,26 @@ export const solverReport = ref<SolverReport | null>(null);
 // SEULE source de vérité pour SolverProgressOverlay.vue, quel que soit le chemin. Exporté pour le
 // seul bandeau « gardez l'onglet ouvert » de cette couche (architecture.md § 26.H).
 export const clientSolveActive = ref<boolean>(false);
+
+// Reprise d'un calcul fait dans le navigateur après la fermeture de son onglet (audit d'architecture
+// SEP-1 point 7, décision du 2026-12-29) : à l'ouverture, une sauvegarde trouvée dans ce navigateur
+// donne une proposition, affichée par SolverResumeBanner.vue :
+// - `ready` : « Votre calcul a été interrompu à 6 min 40 (onglet fermé). Personne n'a modifié la
+//   grille depuis. [Reprendre le calcul] [Abandonner] » ;
+// - `impossible` : la grille a été modifiée ou un calcul lancé entre-temps (`taken` : par qui, à
+//   quelle heure, avec [Relancer]), ou le moteur a changé (`outdated`).
+export interface SolverResumeOffer {
+  state: 'ready' | 'impossible';
+  reason: 'taken' | 'outdated' | null;
+  kind: string;
+  // Temps de calcul atteint à la dernière sauvegarde, et heure de celle-ci.
+  elapsedSeconds: number;
+  savedAt: number;
+  takenByName: string | null;
+  takenAt: string | null;
+}
+export const solverResumeOffer = ref<SolverResumeOffer | null>(null);
+let pendingCheckpoint: SolveCheckpoint | null = null;
 
 let host: AppHost;
 let clientSolve: ReturnType<typeof useClientSolve>;
@@ -113,18 +156,28 @@ async function rpcOverride(rpc: string, kwargs: Record<string, any>): Promise<an
     return null;
   }
 
-  clientSolveActive.value = true;
-  const mutatedResources = isOptimizePipeline ? OPTIMIZE_PIPELINE_MUTATED_RESOURCES : entry!.mutatedResources;
   const courseIds = Array.isArray(kwargs.course_ids) ? kwargs.course_ids : undefined;
-  const solvePromise = isOptimizePipeline
+  // Prise du verrou AVANT de fermer l'assistant (audit d'architecture SEP-1) : un refus (calcul déjà
+  // en cours, nouvelle version du moteur) s'affiche dans l'assistant, comme une erreur de son étape.
+  await clientSolve.claim(isOptimizePipeline ? 'OPTIMIZE_COURSE_PLACEMENT' : entry!.kind, { ...kwargs });
+  const mutatedResources = isOptimizePipeline ? OPTIMIZE_PIPELINE_MUTATED_RESOURCES : entry!.mutatedResources;
+  followClientSolve(() => (isOptimizePipeline
     ? clientSolve.runOptimizePipeline(kwargs.max_compute_seconds, kwargs.max_no_progress_seconds, kwargs.replace_rooms_with_groups)
     : clientSolve.runSolve(entry!.kind, kwargs.optimize_target, courseIds, {
       maxNoProgressSeconds: kwargs.max_no_progress_seconds, softFreeze: !!kwargs.soft_freeze,
-    });
+    })), snapshot);
 
-  solvePromise
-    // Calcul dans le navigateur : l'onglet prévient lui-même s'il n'est pas au premier plan (le
-    // serveur n'en sait rien) — architecture.md § 32.E.
+  return { status: 'success', mutated_resources: mutatedResources };
+}
+
+// Suit un calcul fait dans ce navigateur, lancé par un assistant, repris ou relancé : le voile est
+// celui de cet onglet ; à la fin, notification (l'onglet prévient lui-même s'il n'est pas au premier
+// plan, le serveur n'en sait rien — architecture.md § 32.E) et rechargement des données.
+function followClientSolve(run: () => Promise<{ cancelled: boolean }>, snapshot: PlacementSnapshot | null) {
+  clientSolveActive.value = true;
+  solverBanner.value = null;
+  stopBannerPolling();
+  run()
     .then(({ cancelled }) => {
       if (snapshot) void reportPlacement(snapshot, host.notify);
       return notifyLocally(
@@ -133,25 +186,177 @@ async function rpcOverride(rpc: string, kwargs: Record<string, any>): Promise<an
       );
     })
     .catch((err: any) => {
-      host.notify('error', err?.message || $gettext('Erreur pendant la résolution.'));
+      // Calcul interrompu (verrou repris pendant une coupure, moteur périmé) : le bilan le dit déjà.
+      if (!(err instanceof api.SolverRequestError && (err.code === 'SOLVE_LEASE_LOST' || err.code === 'SOLVER_ENGINE_OUTDATED'))) {
+        host.notify('error', err?.message || $gettext('Erreur pendant la résolution.'));
+      }
       void notifyLocally('solver_failed', 'Skolastix', $gettext('Le calcul a échoué.'));
     })
     .finally(() => {
       clientSolveActive.value = false;
+      localHeatmap.invalidate();
       host.reloadData();
     });
+}
 
-  return { status: 'success', mutated_resources: mutatedResources };
+// ---------------------------------------------------------------------------------------------
+// Reprise après la fermeture de l'onglet (SEP-1 point 7)
+// ---------------------------------------------------------------------------------------------
+
+// À l'ouverture de l'application, avant le premier sondage de `/status` : une sauvegarde de calcul
+// dans ce navigateur ? Le bail est échangé contre un nouveau si personne n'a écrit (useClientSolve.ts,
+// `probeResume`), et la proposition s'affiche. Tant qu'elle est affichée, le bandeau « calcul en
+// cours » n'a pas lieu d'être : c'est le calcul de cet onglet, en attente de la réponse.
+async function offerResume() {
+  let probe: Awaited<ReturnType<typeof clientSolve.probeResume>>;
+  try {
+    probe = await clientSolve.probeResume();
+  } catch (err) {
+    console.warn('Reprise du calcul impossible à vérifier', err);
+    return;
+  }
+  if (probe.state === 'already_saved') {
+    host.notify('success', $gettext('Le résultat du calcul interrompu avait déjà été enregistré.'));
+    return;
+  }
+  if (probe.state !== 'ready' && probe.state !== 'impossible') return;
+  pendingCheckpoint = probe.checkpoint;
+  solverResumeOffer.value = {
+    state: probe.state,
+    reason: probe.state === 'impossible' ? probe.reason : null,
+    kind: probe.checkpoint.kind,
+    elapsedSeconds: probe.checkpoint.counters.elapsed,
+    savedAt: probe.checkpoint.savedAt,
+    takenByName: probe.state === 'impossible' ? probe.takenByName : null,
+    takenAt: probe.state === 'impossible' ? probe.takenAt : null,
+  };
+}
+
+/** « Reprendre le calcul » : le voile réapparaît, la boucle repart de la sauvegarde avec le budget
+ *  restant, puis la suite du calcul s'enchaîne (passe souple, phase « salles »). */
+export function resumeSolve() {
+  const checkpoint = pendingCheckpoint;
+  solverResumeOffer.value = null;
+  pendingCheckpoint = null;
+  if (!checkpoint) return;
+  followClientSolve(() => clientSolve.resume(checkpoint), null);
+}
+
+/** « Abandonner » : le verrou est rendu, la sauvegarde effacée. */
+export async function abandonResume() {
+  solverResumeOffer.value = null;
+  pendingCheckpoint = null;
+  try {
+    await clientSolve.abandon();
+    host.notify('success', $gettext('Calcul abandonné : la grille est de nouveau modifiable.'));
+  } finally {
+    void checkStatus();
+  }
+}
+
+/** Ferme le message d'une reprise impossible. */
+export function dismissResume() {
+  solverResumeOffer.value = null;
+  pendingCheckpoint = null;
+}
+
+/** « Relancer » (reprise impossible : la grille a changé) : le même calcul, depuis le début, sur les
+ *  données d'aujourd'hui. */
+export async function relaunchSolve() {
+  const launch: SolveLaunch | undefined = pendingCheckpoint?.launch;
+  dismissResume();
+  if (!launch) return;
+  try {
+    if (launch.entry === 'optimize') {
+      await clientSolve.claim('OPTIMIZE_COURSE_PLACEMENT', {
+        max_compute_seconds: launch.maxComputeSeconds, max_no_progress_seconds: launch.maxNoProgressSeconds,
+        replace_rooms_with_groups: launch.replaceRoomsWithGroups,
+      });
+      followClientSolve(() => clientSolve.runOptimizePipeline(launch.maxComputeSeconds, launch.maxNoProgressSeconds, launch.replaceRoomsWithGroups), null);
+      return;
+    }
+    const kwargs = { optimize_target: launch.optimizeTarget, course_ids: launch.courseIds, soft_freeze: !!launch.selection.softFreeze };
+    const snapshot = launch.courseIds ? await snapshotSelection('rpc_start_course_placement', kwargs) : null;
+    await clientSolve.claim(launch.kind, kwargs);
+    followClientSolve(() => clientSolve.runSolve(launch.kind, launch.optimizeTarget, launch.courseIds, launch.selection), snapshot);
+  } catch (err: any) {
+    host.notify('error', err?.message || $gettext('Impossible de lancer le calcul.'));
+  }
+}
+
+async function startUp() {
+  await offerResume();
+  await checkStatus();
 }
 
 let pollingInterval: number | undefined;
+let bannerInterval: number | undefined;
+// Cet onglet affiche le voile d'un calcul serveur (le sien).
+let followingJob = false;
 
-// Sondage d'une résolution serveur : au démarrage (une résolution lancée par un autre onglet ou un
-// autre utilisateur peut être en cours), puis toutes les 3 s tant qu'elle dure.
+function stopBannerPolling() {
+  if (bannerInterval) {
+    window.clearInterval(bannerInterval);
+    bannerInterval = undefined;
+  }
+}
+
+function stopPolling() {
+  if (pollingInterval) {
+    window.clearInterval(pollingInterval);
+    pollingInterval = undefined;
+  }
+}
+
+// Un calcul est en cours, mais cet onglet n'en affiche pas le voile : celui d'un autre utilisateur,
+// ou le calcul de l'utilisateur qui tourne dans un autre onglet de son navigateur.
+function showBanner(res: Awaited<ReturnType<typeof api.fetchTimetableStatus>>) {
+  stopPolling();
+  if (followingJob) {
+    // Cet onglet suivait un calcul (voile ouvert par backgroundJobStarted) qui n'est pas celui en
+    // cours : le sien a été refusé, ou il est fini et un autre a pris la place.
+    followingJob = false;
+    host.loading.value = false;
+  }
+  solverBanner.value = {
+    mode: res.mode === 'client' ? 'client' : 'server',
+    mine: res.is_mine === true,
+    queued: res.status === 'QUEUED',
+    kind: res.kind,
+    byName: res.requested_by_name ?? null,
+    at: res.requested_at ?? null,
+    stale: res.lease_stale === true,
+    silentSeconds: res.silent_seconds ?? null,
+    canStop: res.can_stop === true,
+  };
+  if (!bannerInterval) bannerInterval = window.setInterval(checkStatus, BANNER_REFRESH_SECONDS * 1000);
+}
+
+// Sondage d'une résolution : au démarrage (une résolution lancée par un autre onglet ou un autre
+// utilisateur peut être en cours), puis toutes les 3 s tant qu'elle dure chez son auteur (voile et
+// progression), ou toutes les 45 s ailleurs (bandeau). Le calcul que CET onglet fait dans le
+// navigateur ne passe pas par ici (useClientSolve.ts).
 async function checkStatus() {
+  if (clientSolveActive.value || solverResumeOffer.value?.state === 'ready') return;
   try {
     const res = await api.fetchTimetableStatus();
-    if (res.status === 'SOLVING' || res.status === 'QUEUED') {
+    if (clientSolveActive.value) return;
+    const active = res.status === 'SOLVING' || res.status === 'QUEUED';
+    // Voile : calcul serveur de l'utilisateur courant (`is_mine` absent : serveur d'avant SEP-1).
+    if (active && (res.mode === 'client' || res.is_mine === false)) {
+      showBanner(res);
+      return;
+    }
+    if (solverBanner.value && !active) {
+      // Le calcul vu dans le bandeau est fini : ses résultats sont en base.
+      solverBanner.value = null;
+      stopBannerPolling();
+      host.reloadData();
+    }
+    if (active) {
+      solverBanner.value = null;
+      stopBannerPolling();
+      followingJob = true;
       host.loading.value = true;
       solverIsQueued.value = res.status === 'QUEUED';
       solverProgress.value = res.progress;
@@ -173,6 +378,7 @@ async function checkStatus() {
       }
     } else {
       if (host.loading.value) {
+        followingJob = false;
         host.loading.value = false;
         // Bilan seulement dans l'onglet qui suivait le calcul (c'est lui qui voit la transition).
         solverReport.value = res.report ?? null;
@@ -226,6 +432,7 @@ function backgroundJobStarted() {
   if (!clientSolveActive.value) {
     serverPlacementPending = serverPlacementCandidate;
     serverPlacementCandidate = null;
+    followingJob = true;
     host.loading.value = true;
     checkStatus();
   }
@@ -273,6 +480,19 @@ async function placeCourses(courseIds: number[], options: PlaceCoursesOptions = 
   }
 }
 
+/** « Arrêter le calcul de X » du bandeau, pour un administrateur de la base (recours, calcul
+ *  serveur seulement) : le meilleur résultat trouvé est enregistré, comme pour tout arrêt, et
+ *  l'auteur est prévenu par la notification de fin de calcul. */
+export async function stopOthersSolve() {
+  try {
+    const result = await api.stopTimetable();
+    host.notify('success', result.message || $gettext('Interruption demandée...'));
+    await checkStatus();
+  } catch (err: any) {
+    host.notify('error', err.message || $gettext('Erreur lors de l\'interruption'));
+  }
+}
+
 /** Bouton « Arrêter le calcul » de SolverProgressOverlay.vue. */
 export async function stopSolve() {
   if (clientSolveActive.value) {
@@ -299,6 +519,26 @@ async function fetchHeatmap(courseId: number): Promise<Record<string, any> | nul
   const mode = await api.fetchSolverMode();
   const data = mode.execution_mode !== 'client' ? await api.fetchCourseHeatmap(courseId) : await localHeatmap.getHeatmap(courseId);
   return data ? withConstraintInfo(data) : data;
+}
+
+// Score de l'emploi du temps (badge, alertes après une modification à la main) : calculé par le
+// Worker de la heatmap en mode client — le même code Rust que le serveur, sur le problème déjà en
+// cache, sans requête au serveur à chaque dépôt (audit d'architecture BACK-1) —, route serveur
+// GET /api/timetable/score en mode serveur. Le résumé de l'infobulle est rédigé ici dans les deux
+// modes, dans la langue de l'interface (scoreDetail.ts). Si le calcul local échoue (problème
+// refusé par le serveur — services de demi-pension non conformes à la grille —, Worker en panne),
+// la route serveur prend le relais : le badge reste juste.
+async function fetchScore(): Promise<TimetableScore | null> {
+  const mode = await api.fetchSolverMode();
+  if (mode.execution_mode === 'client') {
+    try {
+      return await localHeatmap.getScore();
+    } catch (err) {
+      console.warn('Score local indisponible, score demandé au serveur', err);
+    }
+  }
+  const score = await api.fetchTimetableScore();
+  return score ? { ...score, summary: scoreSummary(score) } : score;
 }
 
 // Libellé court de chaque contrainte et, pour un conflit de ressource, le type de ressource en cause
@@ -417,18 +657,18 @@ export function setupSolver(appHost: AppHost): AppHooks {
   clientSolve = useClientSolve({
     loading: host.loading, solverProgress, solverElapsedSeconds, solverTimeLimitSeconds, solverKind,
     solverPipelineStep, solverPipelineTotalSteps, solverMetrics, solverInitialMetrics,
-    solverSecondsSinceImprovement, solverStopRule, solverRefreshSeconds, solverReport,
+    solverSecondsSinceImprovement, solverStopRule, solverRefreshSeconds, solverReport, solverNotice,
   });
   return {
-    start: checkStatus,
+    start: startUp,
     rpcOverride,
     backgroundJobStarted,
     placeCourses,
     fetchHeatmap,
-    fetchScore: api.fetchTimetableScore,
+    fetchScore,
     scoreChangeNotification,
-    // Garde le cache de la heatmap locale à jour via le delta DÉJÀ renvoyé par le serveur, jamais
-    // en le reconstruisant — voir useLocalHeatmap.ts.
+    // Garde le cache local (heatmap et score) à jour via le delta DÉJÀ renvoyé par le serveur,
+    // jamais en le reconstruisant — voir useLocalHeatmap.ts.
     courseMoved: (courseId, timeslotId, weekType) => localHeatmap.recordOverride(courseId, timeslotId, weekType),
     // Inconditionnel (voir useLocalHeatmap.ts) — n'importe quelle ressource mutée, ou une écriture
     // concurrente (jeton périmé), invalide le cache local.

@@ -25,8 +25,9 @@ from sqlalchemy.exc import IntegrityError
 
 from backend.app.core.i18n import _, translate_detail
 from backend.app.core.models.base import AccessDeniedError, UnsupportedOperationError
-from backend.app.core.exclusive_mode import ExclusiveModeActiveError
+from backend.app.core.exclusive_mode import ExclusiveModeActiveError, StaleSolveLeaseError
 from backend.app.core.pdf.pool import PrintEngineError, PrintQueueFullError, PrintTimeoutError
+from backend.app.core.db_registry import UnknownDatabaseError
 
 logger = logging.getLogger(__name__)
 
@@ -35,10 +36,12 @@ BUSINESS_EXCEPTIONS = [
     (AccessDeniedError, 403),          # moteur de droits (base.py, browse(), @requires_access)
     (UnsupportedOperationError, 405),  # opération interdite sur ce modèle (ex: création d'un TransientModel)
     (ExclusiveModeActiveError, 423),   # écriture pendant une résolution du solveur
+    (StaleSolveLeaseError, 409),       # écriture pendant un calcul navigateur au bail échu : à confirmer (SOLVE_LEASE_STALE)
     (ValueError, 400),                 # validation métier — convention du projet
     (PrintQueueFullError, 503),        # pool d'impression saturé (core/pdf/pool.py) : réessayer
     (PrintTimeoutError, 504),          # conversion trop longue : réessayer n'y changerait rien
     (PrintEngineError, 500),           # processus d'impression en échec deux fois de suite
+    (UnknownDatabaseError, 404),       # nom de base invalide ou inconnu, refusé avant connexion (db_registry.engine_for)
 ]
 
 
@@ -46,7 +49,12 @@ def _make_handler(status_code: int):
     async def handler(request, exc):
         # Message traduit dans la langue de l'utilisateur s'il figure tel quel au catalogue (un
         # message à trous l'est déjà, par `_()`, au moment où il est levé) — voir core/i18n.
-        return JSONResponse(status_code=status_code, content={"detail": translate_detail(str(exc))})
+        message = translate_detail(str(exc))
+        # Exception qui déclare un code (attribut de classe `code`, ex. SOLVE_LEASE_STALE) : forme
+        # `{"code", "message"}`, que l'interface reconnaît sans lire le texte.
+        code = getattr(exc, "code", None)
+        detail = {"code": code, "message": message} if isinstance(code, str) else message
+        return JSONResponse(status_code=status_code, content={"detail": detail})
     return handler
 
 

@@ -25,8 +25,10 @@ class PartitionSpecialType(str, enum.Enum):
 
 class Partition(Base):
     __tablename__ = "partitions"
+    # Relations lues par display_name, préchargées en lot pour nommer une page (base.py).
+    _display_name_depends = ("division",)
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     # Unique dans toute la base, comme toute colonne `code` du projet : une partition appartient
     # à une division, mais son code reste un identifiant global, pas un libellé local. D'où le
     # préfixe par code de division sur les partitions auto-générées (voir _partition_code).
@@ -74,10 +76,12 @@ class Partition(Base):
 
 class ClassPart(Base):
     __tablename__ = "class_parts"
+    # Relations lues par display_name, préchargées en lot pour nommer une page (base.py).
+    _display_name_depends = ("partition.division",)
 
     # Action « Imprimer l'emploi du temps » : ajoutée par le module timetable_base.
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     partition_id: Mapped[int] = mapped_column(Integer, ForeignKey("partitions.id", ondelete="CASCADE"), nullable=False, info={"readOnly": True})
     division_id = related_field("partition", "division_id", info={"label": N_("Division"), "readOnly": True})
     name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Nom de la partie"), "placeholder": N_("ex: Espagnol")})
@@ -215,7 +219,7 @@ class ClassPartLink(Base):
     # Jamais dupliqué seul (architecture.md § 15.AM) : l'unicité porte sur le couple de parties de classe.
     __copyable__ = False
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     class_part_a_id: Mapped[int] = mapped_column(Integer, ForeignKey("class_parts.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Partie de classe A")})
     class_part_b_id: Mapped[int] = mapped_column(Integer, ForeignKey("class_parts.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Partie de classe B")})
     is_system_generated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, info={"label": N_("Généré par le système")})
@@ -266,7 +270,7 @@ class Group(Base):
 
     # Action « Imprimer l'emploi du temps » : ajoutée par le module timetable_base.
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     # Le nom du groupe EST son identifiant STS : c'est lui qui part dans GROUPE/@CODE, le modèle
     # n'a pas de champ `code` distinct. D'où les contraintes de STS-web appliquées ici — 8
     # caractères, jeu de caractères restreint, et unicité partagée avec Division.code (voir
@@ -561,7 +565,7 @@ def find_or_create_partition(
 
     code = _partition_code(db, division_id, name, str(part_count))
     partition = Partition.create(db, {"code": code, "name": name, "division_id": division_id, "is_system_generated": True})
-    for _ in range(part_count):
+    for _index in range(part_count):
         ClassPart.create(db, {
             "partition_id": partition.id,
             "name": compute_class_part_name(db, division_id, None),

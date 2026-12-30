@@ -1,0 +1,12 @@
+# Outils de CONSTRUCTION, absents des paquets livrés (audit d'architecture du 2026-12-29, SEC-5
+# point 7). maturin compile l'extension Rust du moteur SolverForge
+# (solverforge_engine/rust/klepsydrix_solver_py, voir build_solverforge.sh) : `maturin develop`
+# compile et installe le module dans le venv du backend ; l'application ne l'importe jamais.
+# Fichier verrouillé produit, avec empreintes :
+#
+#   cd backend && uv pip compile requirements-build.in --universal --python-version 3.11 \
+#       --generate-hashes -o requirements-build.txt
+#
+# Installé par install.sh (sauf --skip-build).
+-c requirements.txt
+maturin>=1.0,<2

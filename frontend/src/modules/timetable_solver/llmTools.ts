@@ -1,6 +1,6 @@
 // Outils de l'assistant fournis par le module timetable_solver (point d'extension `llmTools`, voir
 // specs/archive/reflexion_integration_llm.md §6.E) : ils réutilisent ce que l'écran calcule déjà — le score
-// (fetchScore) et l'aide au placement (fetchHeatmap, dans le navigateur en mode client) — sans ouvrir
+// (fetchScore) et l'aide au placement (fetchHeatmap), tous deux dans le navigateur en mode client — sans ouvrir
 // d'autre accès aux données. L'explication d'un placement vient du moteur, jamais d'une déduction du
 // modèle (§8).
 import { getModuleHooks, type LlmTool } from '../registry';
@@ -14,7 +14,9 @@ const getScore: LlmTool = {
   description: 'Score de l\'emploi du temps : contraintes dures (interdites), moyennes et souples (pénalités), et nombre d\'infractions par contrainte.',
   parameters: { type: 'object', properties: {} },
   async execute() {
-    const score = await api.fetchTimetableScore();
+    // Branchement `fetchScore` (solver.ts) : calculé dans le navigateur en mode client.
+    const [fetchScore] = getModuleHooks('fetchScore');
+    const score = fetchScore ? await fetchScore() : await api.fetchTimetableScore();
     if (!score) return { error: 'Score indisponible.' };
     const matches = Object.entries(score.matches || {})
       .map(([constraint, impact]) => ({ constraint, ...impact }))

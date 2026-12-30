@@ -34,9 +34,12 @@
     <div v-if="dropState" class="panel-drop-message" :class="{ 'is-refused': dropState === 'refuse' }" role="status">
       {{ dropState === 'refuse' ? $gettext('Cours verrouillé : déverrouillez-le pour le retirer de la grille') : $gettext('Déposer ici pour retirer de la grille') }}
     </div>
+    <!-- Liste virtualisée au-delà de quelques dizaines de cours (audit FRONT-5) : seules les cartes
+         visibles sont rendues, `padding` de .courses-window tient la place des autres. -->
     <div class="courses-list" ref="listRef">
+      <div class="courses-window" :style="{ paddingTop: `${virtual.range.value.paddingTop}px`, paddingBottom: `${virtual.range.value.paddingBottom}px` }">
       <CourseCard
-        v-for="course in unassignedCourses"
+        v-for="{ item: course } in virtual.visibleItems.value"
         :key="course.id"
         :course="course"
         :isSelected="(selectedCourseIds || []).includes(course.id)"
@@ -50,6 +53,7 @@
         @dragend="$emit('dragend')"
         @click="(id, ev) => $emit('selectCourse', id, ev)"
       />
+      </div>
 
       <div v-if="unassignedCourses.length === 0" style="text-align: center; color: var(--color-text-muted); margin-top: 40px; font-size: 14px;">
         {{ $gettext('Tous les cours ont été planifiés !') }} 🎉
@@ -65,6 +69,8 @@ import CourseCard from './CourseCard.vue';
 import BaseIcon from '../../../components/BaseIcon.vue';
 import { useTimeslotGrid } from '../../../composables/useTimeslotGrid';
 import { useDataStore } from '../../../stores/data';
+import { useVirtualList } from '../../../composables/useVirtualList';
+import { gridCellHeightPx } from '../../../composables/gridCellHeight';
 import { $gettext } from '../../../i18n';
 
 const dataStore = useDataStore();
@@ -84,10 +90,18 @@ const props = defineProps<{
   draggedCourse?: Course | null;
 }>();
 
+// Hauteur d'une carte : la durée du cours à l'échelle de la grille, moins la marge d'une case.
+const CARD_MARGIN_PX = 8;
+const sidebarDuration = (course: Course) => course.duration_minutes || 30;
+
 function getSidebarCourseHeight(course: Course) {
-  const duration = course.duration_minutes || 30;
   // La hauteur s'ajuste de façon 100% dynamique grâce à la variable CSS mise à jour par la grille
-  return `calc(${duration} * (var(--grid-cell-height, 75px) / 60) - 8px)`; 
+  return `calc(${sidebarDuration(course)} * (var(--grid-cell-height, 75px) / 60) - ${CARD_MARGIN_PX}px)`;
+}
+
+// Même hauteur, en pixels, pour la liste virtualisée (gridCellHeight.ts suit la variable CSS).
+function sidebarCourseHeightPx(course: Course): number {
+  return Math.max(0, sidebarDuration(course) * (gridCellHeightPx.value / 60) - CARD_MARGIN_PX);
 }
 
 const emit = defineEmits<{
@@ -153,9 +167,13 @@ const placeTitle = computed(() => selectedUnassignedIds.value.length
 // Un cours qui vient d'arriver dans le volet sélectionné (copie, cours retiré de la grille) peut être
 // hors de vue : la liste défile jusqu'à lui.
 const listRef = ref<HTMLElement | null>(null);
+// `gap` de .courses-list (main.css) : l'espacement entre deux cartes.
+const virtual = useVirtualList({ items: unassignedCourses, container: listRef, itemHeight: sidebarCourseHeightPx, gap: 6 });
 watch(selectedUnassignedIds, async (ids, previous) => {
   const added = ids.filter(id => !(previous || []).includes(id));
   if (!added.length) return;
+  // Carte peut-être pas encore rendue (liste virtualisée) : la liste défile d'abord jusqu'à elle.
+  virtual.scrollToIndex(unassignedCourses.value.findIndex(c => c.id === added[0]));
   await nextTick();
   listRef.value?.querySelector('.is-selected-card')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 });
@@ -182,6 +200,7 @@ function onDragStart(event: DragEvent, courseId: number) {
 </script>
 
 <style scoped>
+.courses-window { display: flex; flex-direction: column; gap: 6px; }
 .app-sidebar.is-drop-target { outline: 2px dashed var(--color-accent); outline-offset: -3px; background: var(--color-accent-subtle); }
 .app-sidebar.is-drop-refused { outline: 2px dashed var(--color-warning); outline-offset: -3px; background: var(--color-warning-bg); }
 .panel-drop-message {

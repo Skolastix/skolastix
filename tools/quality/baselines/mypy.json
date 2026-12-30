@@ -1,0 +1,142 @@
+{
+ "_comment": "Référence du cliquet de tools/quality/ratchet.py (specs/architecture.md § 9.M) : nombre d'erreurs tolérées par fichier et par règle. Ne se réécrit qu'avec `ratchet.py mypy --update`, après avoir CORRIGÉ des erreurs.",
+ "counts": {
+  "backend/app/core/api/generic.py": {
+   "arg-type": 2,
+   "assignment": 4,
+   "attr-defined": 2,
+   "valid-type": 1
+  },
+  "backend/app/core/api/relation_names.py": {
+   "arg-type": 3,
+   "attr-defined": 2,
+   "var-annotated": 2
+  },
+  "backend/app/core/api/report.py": {
+   "arg-type": 1,
+   "attr-defined": 1
+  },
+  "backend/app/core/config.py": {
+   "arg-type": 1,
+   "dict-item": 1,
+   "union-attr": 1
+  },
+  "backend/app/core/data_exchange/export.py": {
+   "arg-type": 7,
+   "union-attr": 15,
+   "var-annotated": 3
+  },
+  "backend/app/core/data_exchange/fields.py": {
+   "union-attr": 2
+  },
+  "backend/app/core/data_exchange/importer.py": {
+   "arg-type": 4,
+   "attr-defined": 1,
+   "union-attr": 12,
+   "var-annotated": 1
+  },
+  "backend/app/core/data_exchange/wizard.py": {
+   "assignment": 4
+  },
+  "backend/app/core/database.py": {
+   "attr-defined": 2
+  },
+  "backend/app/core/db_admin_ops.py": {
+   "union-attr": 1
+  },
+  "backend/app/core/db_registry.py": {
+   "arg-type": 1
+  },
+  "backend/app/core/exclusive_mode.py": {
+   "assignment": 1,
+   "attr-defined": 8
+  },
+  "backend/app/core/i18n/__init__.py": {
+   "arg-type": 1,
+   "assignment": 2
+  },
+  "backend/app/core/i18n/extract.py": {
+   "arg-type": 1,
+   "attr-defined": 3
+  },
+  "backend/app/core/init_db.py": {
+   "assignment": 1
+  },
+  "backend/app/core/mailer.py": {
+   "arg-type": 1,
+   "list-item": 1
+  },
+  "backend/app/core/models/access.py": {
+   "name-defined": 1
+  },
+  "backend/app/core/models/base.py": {
+   "assignment": 8,
+   "attr-defined": 25,
+   "union-attr": 11,
+   "var-annotated": 4
+  },
+  "backend/app/core/models/custom_filter.py": {
+   "name-defined": 1
+  },
+  "backend/app/core/models/export_template.py": {
+   "name-defined": 1
+  },
+  "backend/app/core/models/password_reset_token.py": {
+   "name-defined": 1
+  },
+  "backend/app/core/models/system_setting.py": {
+   "arg-type": 1,
+   "assignment": 4,
+   "return-value": 1,
+   "union-attr": 2,
+   "var-annotated": 1
+  },
+  "backend/app/core/models/user.py": {
+   "attr-defined": 7,
+   "misc": 3,
+   "name-defined": 1,
+   "union-attr": 1
+  },
+  "backend/app/core/modules/__init__.py": {
+   "arg-type": 1
+  },
+  "backend/app/core/modules/data.py": {
+   "var-annotated": 1
+  },
+  "backend/app/core/modules/extension.py": {
+   "attr-defined": 4,
+   "call-arg": 1
+  },
+  "backend/app/core/modules/instance_config.py": {
+   "assignment": 1
+  },
+  "backend/app/core/modules/purge.py": {
+   "arg-type": 1,
+   "assignment": 1,
+   "attr-defined": 3,
+   "union-attr": 1,
+   "var-annotated": 1
+  },
+  "backend/app/core/modules/security.py": {
+   "attr-defined": 6
+  },
+  "backend/app/core/modules/ui.py": {
+   "arg-type": 3,
+   "assignment": 3,
+   "index": 1
+  },
+  "backend/app/core/reports/__init__.py": {
+   "assignment": 1,
+   "attr-defined": 1
+  },
+  "backend/app/core/runtime_files.py": {
+   "assignment": 1
+  },
+  "backend/app/core/system_mode.py": {
+   "assignment": 1,
+   "attr-defined": 5
+  }
+ },
+ "tool": "mypy",
+ "total": 203
+}

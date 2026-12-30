@@ -26,7 +26,7 @@ msgid "Mission"
 msgstr "Assignment"
 
 #: backend/app/modules/timetable_preparation/models/course.py:26
-#: backend/app/modules/timetable_preparation/models/course_teacher.py:43
+#: backend/app/modules/timetable_preparation/models/course_teacher.py:45
 #: backend/app/modules/timetable_preparation/models/inline_columns.py:10
 #: backend/app/modules/timetable_preparation/models/mef.py:19
 #: backend/app/modules/timetable_preparation/models/ref_weighting_coefficient.py:30
@@ -59,22 +59,22 @@ msgstr "Duration counted in the teacher's service: half for a course held every 
 msgid "Pondérations hétérogènes"
 msgstr "Mixed weightings"
 
-#: backend/app/modules/timetable_preparation/models/course_teacher.py:39
+#: backend/app/modules/timetable_preparation/models/course_teacher.py:41
 #: backend/app/modules/timetable_preparation/models/ref_pacte_mission.py:18
 #: backend/app/modules/timetable_preparation/ui.json:38
 msgid "Cours"
 msgstr "Lesson"
 
-#: backend/app/modules/timetable_preparation/models/course_teacher.py:40
+#: backend/app/modules/timetable_preparation/models/course_teacher.py:42
 msgid "Enseignant"
 msgstr "Teacher"
 
-#: backend/app/modules/timetable_preparation/models/course_teacher.py:57
+#: backend/app/modules/timetable_preparation/models/course_teacher.py:59
 #, python-brace-format
 msgid "{name} (pondération {coefficient})"
 msgstr "{name} (weighting {coefficient})"
 
-#: backend/app/modules/timetable_preparation/models/course_teacher.py:72
+#: backend/app/modules/timetable_preparation/models/course_teacher.py:74
 msgid "Impossible de pondérer un enseignant qui n'intervient pas sur ce cours : ajoutez-le d'abord aux enseignants du cours."
 msgstr "A teacher who does not teach this lesson cannot be given a weighting: first add them to the lesson's teachers."
 

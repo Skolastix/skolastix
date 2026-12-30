@@ -27,7 +27,7 @@ export function useMenuGuidance(menu: Ref<GuidedMenuNode[]>, visibleRootIds: Ref
   const queries = useQueries({
     queries: computed(() => resources.value.map((key) => ({
       queryKey: genericCacheKey(key),
-      queryFn: () => fetchAllGenericItems(key),
+      queryFn: ({ signal }: { signal: AbortSignal }) => fetchAllGenericItems(key, undefined, undefined, { signal }),
     }))),
   });
 

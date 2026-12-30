@@ -1,18 +1,22 @@
 import { defineStore } from 'pinia';
-import { ref, computed } from 'vue';
+import { shallowRef, computed } from 'vue';
 import type { Teacher, Classroom, Division, NonTeachingStaff, Timeslot, Course, CourseClassroomRequirement } from '../types';
 import { getTimeslotHour } from '../composables/useTimeslotGrid';
 
+// Collections en `shallowRef` (audit d'architecture FRONT-2, architecture.md § 15.AQ) : un `ref` profond
+// enveloppait chaque enregistrement dans un proxy et suivait chacun de ses champs (des milliers de
+// cours, d'élèves…), pour rien — une collection n'est jamais modifiée sur place : elle est
+// remplacée en entier par son `set…`, ce qui suffit à recalculer les index ci-dessous.
 export const useDataStore = defineStore('data', () => {
-  const teachers = ref<Teacher[]>([]);
-  const classrooms = ref<Classroom[]>([]);
-  const divisions = ref<Division[]>([]);
-  const nonTeachingStaffs = ref<NonTeachingStaff[]>([]);
-  const timeslots = ref<Timeslot[]>([]);
-  const courses = ref<Course[]>([]);
-  const courseClassroomRequirements = ref<CourseClassroomRequirement[]>([]);
+  const teachers = shallowRef<Teacher[]>([]);
+  const classrooms = shallowRef<Classroom[]>([]);
+  const divisions = shallowRef<Division[]>([]);
+  const nonTeachingStaffs = shallowRef<NonTeachingStaff[]>([]);
+  const timeslots = shallowRef<Timeslot[]>([]);
+  const courses = shallowRef<Course[]>([]);
+  const courseClassroomRequirements = shallowRef<CourseClassroomRequirement[]>([]);
   // Sites distants (spec.md BR-007) : id, code, nom, couleur facultative.
-  const sites = ref<{ id: number; code: string; name: string; color?: string | null }[]>([]);
+  const sites = shallowRef<{ id: number; code: string; name: string; color?: string | null }[]>([]);
 
   // Dictionnaires pour un accès en O(1)
   const teacherMap = computed(() => {

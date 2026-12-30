@@ -206,7 +206,7 @@ _DAY_ROWS_WIDGET_PARAMS = {
         # Les heures d'ouverture et de fermeture DÉFINISSENT la plage horaire : elles gardent la
         # journée entière (pas de minField/maxField), contrairement aux récréations ci-dessous.
         {"key": "hour_day_start_minutes_after_midnight", "label": N_("Heure d'ouverture"), "width": 160, "widget": "timeslot_picker", "widgetParams": {"includeEmpty": True}},
-        {"key": "hour_day_end_minutes_after_midnight", "label": N_("Heure de fermeture"), "width": 160, "widget": "timeslot_picker", "widgetParams": {"includeEmpty": True}, "readOnlyExpr": "model.hour_day_start_minutes_after_midnight == null"},
+        {"key": "hour_day_end_minutes_after_midnight", "label": N_("Heure de fermeture"), "width": 160, "widget": "timeslot_picker", "widgetParams": {"includeEmpty": True}, "readOnlyExpr": [["hour_day_start_minutes_after_midnight", "=", False]]},
     ],
     "listConfig": {"editableInline": True, "disableAdd": True, "disableDelete": True, "allowMultiSelect": False},
 }

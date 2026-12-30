@@ -1,0 +1,8 @@
+# Dépendances du travail « Audit des dépendances » de la CI (.github/workflows/ci.yml) :
+# security/audit_exceptions.py ne lit que PyYAML, à la même version que l'application. Fichier
+# verrouillé produit, avec empreintes (specs/architecture.md § 27.A) :
+#
+#   cd security && uv pip compile requirements-audit.in --universal --python-version 3.11 \
+#       --generate-hashes -o requirements-audit.txt
+-c ../backend/requirements.txt
+pyyaml

@@ -54,7 +54,7 @@ describe('GenericForm — groupe repliable', () => {
   });
 
   it('n\'est pas affiché quand aucun de ses champs n\'est visible', () => {
-    const w = monter([ARRET], [pli([{ key: 'arret', invisibleExpr: '!model.selection' }])], { arret: 30 });
+    const w = monter([ARRET], [pli([{ key: 'arret', invisibleExpr: [['selection', '=', false]] }])], { arret: 30 });
     expect(w.find('.form-fold').exists()).toBe(false);
     w.unmount();
   });

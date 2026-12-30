@@ -17,7 +17,7 @@ class Student(HasUserAccount, HasDocumentLanguage, Base):
     # pas de colonne `name`, le nom d'usage est calculé.
     _rec_names_search = ["last_name", "first_name"]
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     first_name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Prénom")})
     last_name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Nom")})
     gender: Mapped[Optional[str]] = mapped_column(Enum(Gender, name="gender_enum"), nullable=True, info=gender_field_info())
@@ -65,7 +65,7 @@ class Student(HasUserAccount, HasDocumentLanguage, Base):
     exit_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": N_("Date de sortie")})
     exit_reason_id: Mapped[Optional[int]] = mapped_column(
         Integer, ForeignKey("ref_exit_reasons.id", ondelete="SET NULL"), nullable=True,
-        info={"label": N_("Motif de sortie"), "readOnlyExpr": "!model.exit_date"},
+        info={"label": N_("Motif de sortie"), "readOnlyExpr": [["exit_date", "=", False]]},
     )
 
     # Scolarité l'an dernier (SCOLARITE_AN_DERNIER) : CODE_STRUCTURE n'a pas de référentiel propre
@@ -161,7 +161,7 @@ class Student(HasUserAccount, HasDocumentLanguage, Base):
                 "columns": [
                     # Un responsable créé depuis la fiche de l'élève (« Créer et modifier… ») prend
                     # son nom de famille (`context` d'Odoo, utils/fieldExpressions.ts).
-                    {"key": "parent_id", "label": N_("Responsable"), "context": {"default_last_name": {"expr": "parent.last_name"}}},
+                    {"key": "parent_id", "label": N_("Responsable"), "context": {"default_last_name": {"field": "parent.last_name"}}},
                     {"key": "relative_link_id", "label": N_("Lien de parenté"), "resource": "ref_relative_links"},
                     {"key": "legal_guardian_id", "label": N_("Responsabilité légale"), "resource": "ref_legal_guardians"},
                     {"key": "is_contact", "label": N_("Contact")},
@@ -240,7 +240,7 @@ class StudentSpecialtyChoice(Base):
     # Jamais dupliqué seul (architecture.md § 15.AM) : un seul vœu par spécialité et par élève.
     __copyable__ = False
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Élève"), "widget": "many2one_avatar"})
     subject_id: Mapped[int] = mapped_column(Integer, ForeignKey("subjects.id", ondelete="RESTRICT"), nullable=False, info={"label": N_("Matière")})
     rank: Mapped[int] = mapped_column(Integer, nullable=False, default=1, info={"label": N_("Rang"), "min": 1, "max": 10})
@@ -285,8 +285,10 @@ class StudentAccompanimentProject(Base):
     même logique que StudentSpecialtyChoice ci-dessus.
     """
     __tablename__ = "student_accompaniment_projects"
+    # Relations lues par display_name, préchargées en lot pour nommer une page (base.py).
+    _display_name_depends = ("project_type", "student")
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Élève"), "widget": "many2one_avatar"})
     project_type_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_accompaniment_project_types.id", ondelete="RESTRICT"), nullable=False, info={"label": N_("Dispositif")})
     start_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": N_("Date de début")})
@@ -401,8 +403,10 @@ class StudentAccompanimentStaffLink(Base):
     StudentClassPartLink, un lien clos est de l'historique.
     """
     __tablename__ = "student_accompaniment_staff_links"
+    # Relations lues par display_name, préchargées en lot pour nommer une page (base.py).
+    _display_name_depends = ("non_teaching_staff", "project.project_type", "project.student")
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     project_id: Mapped[int] = mapped_column(Integer, ForeignKey("student_accompaniment_projects.id", ondelete="CASCADE"), nullable=False, index=True, info={"label": N_("Projet d'accompagnement")})
     non_teaching_staff_id: Mapped[int] = mapped_column(Integer, ForeignKey("non_teaching_staffs.id", ondelete="CASCADE"), nullable=False, index=True, info={"label": N_("Accompagnant")})
     begin_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": N_("Date de début"), "help": N_("Vide : celle du projet.")})
@@ -454,7 +458,7 @@ class StudentParentLink(Base):
     # Jamais dupliqué seul (architecture.md § 15.AM) : un responsable n'est rattaché qu'une fois à un élève (recopié avec son élève).
     __copyable__ = False
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Élève"), "widget": "many2one_avatar"})
     parent_id: Mapped[int] = mapped_column(Integer, ForeignKey("parents.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Responsable")})
     # SIECLE CODE_PARENTE : nomenclature non fermée, complétée dynamiquement à l'import.
@@ -502,7 +506,7 @@ class StudentClassPartLink(Base):
     # Jamais dupliqué seul (architecture.md § 15.AM) : un rattachement par élève, partie de classe et date (recopié avec son élève).
     __copyable__ = False
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     class_part_id: Mapped[int] = mapped_column(Integer, ForeignKey("class_parts.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Partie de classe")})
     student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Élève"), "widget": "many2one_avatar"})
     begin_date: Mapped[date] = mapped_column(Date, nullable=False, info={"label": N_("Date de début")})

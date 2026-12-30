@@ -142,6 +142,97 @@ class TestLocalLoginLogging:
         assert len(caplog.records) == 0
 
 
+def _fail(db, identifier, ip, password="wrong") -> int:
+    try:
+        login_local(LocalLoginPayload(identifier=identifier, password=password), _FakeRequest(ip), Response(), db)
+    except HTTPException as error:
+        return error.status_code
+    return 200
+
+
+class TestRateLimitCounters:
+    """
+    Audit d'architecture du 2026-12-29, SEC-4 « limitation de débit contournable » : trois
+    faiblesses, trois corrections (api/auth_endpoints.py::login_local, core/rate_limit.py,
+    models/user.py::verify_local_password).
+    """
+
+    def test_password_spraying_from_one_address_is_stopped(self, db_session, monkeypatch):
+        """Un mot de passe courant essayé sur des comptes TOUS différents, depuis une adresse : le
+        compteur par triplet ne voyait jamais deux fois la même clé."""
+        monkeypatch.setattr(settings.auth, "rate_limit_attempts_per_ip", 5)
+        statuses = [_fail(db_session, f"compte{n}@example.fr", "198.51.100.7", "Printemps2026!") for n in range(7)]
+        assert statuses[:5] == [401] * 5
+        assert statuses[5:] == [429, 429]
+        # Une autre adresse n'est pas concernée.
+        assert _fail(db_session, "autre@example.fr", "198.51.100.8") == 401
+
+    def test_one_account_attacked_from_many_addresses_is_protected(self, db_session, monkeypatch):
+        monkeypatch.setattr(settings.auth, "rate_limit_attempts_per_account", 4)
+        _make_local_account(db_session)
+        statuses = [_fail(db_session, "a@example.fr", f"203.0.113.{n}") for n in range(6)]
+        assert statuses == [401, 401, 401, 401, 429, 429]
+        # Un autre compte, depuis ces mêmes adresses, reste accessible.
+        assert _fail(db_session, "b@example.fr", "203.0.113.1") == 401
+
+    def test_an_unknown_identifier_costs_an_argon2_verification(self, db_session, monkeypatch):
+        """Même temps de réponse pour un identifiant inconnu et un mauvais mot de passe : sinon,
+        l'absence du calcul Argon2 trahissait l'existence du compte."""
+        from backend.app.core.models import user as user_module
+        _make_local_account(db_session)
+        checked = []
+        real = user_module._password_hasher
+
+        class Spy:
+            def verify(self, hashed, password):
+                checked.append(hashed)
+                return real.verify(hashed, password)
+
+            def __getattr__(self, name):
+                return getattr(real, name)
+
+        monkeypatch.setattr(user_module, "_password_hasher", Spy())
+
+        assert UserIdentityProvider.verify_local_password(db_session, "inconnu@example.fr", "wrong") is None
+        assert checked == [user_module._DUMMY_PASSWORD_HASH]
+        checked.clear()
+        assert UserIdentityProvider.verify_local_password(db_session, "a@example.fr", "wrong") is None
+        assert len(checked) == 1 and checked[0] != user_module._DUMMY_PASSWORD_HASH
+
+    def test_the_dummy_verification_takes_as_long_as_a_real_one(self, db_session):
+        import time
+        _make_local_account(db_session)
+
+        def duration(identifier):
+            started = time.perf_counter()
+            for _ in range(3):
+                UserIdentityProvider.verify_local_password(db_session, identifier, "wrong")
+            return time.perf_counter() - started
+
+        known, unknown = duration("a@example.fr"), duration("inconnu@example.fr")
+        assert unknown > known * 0.5, (known, unknown)
+
+    def test_the_counters_are_bounded(self, monkeypatch):
+        from backend.app.core import rate_limit
+        monkeypatch.setattr(rate_limit, "MAX_KEYS", 50)
+        for n in range(500):
+            rate_limit.record("login_local_account", f"base|inventé{n}")
+        assert rate_limit.counter_count() == 50
+
+    def test_an_expired_counter_is_removed(self, monkeypatch):
+        from backend.app.core import rate_limit
+        clock = [1000.0]
+        monkeypatch.setattr(rate_limit.time, "monotonic", lambda: clock[0])
+        rate_limit.record("login_local", "a", window_seconds=60)
+        rate_limit.record("login_local", "b", window_seconds=60)
+        assert rate_limit.counter_count() == 2
+        clock[0] += 61
+        rate_limit.enforce("login_local", "a", window_seconds=60)   # vidé, donc retiré
+        assert rate_limit.counter_count() == 1
+        rate_limit.record("login_local", "c", window_seconds=60)   # le balayage retire « b »
+        assert rate_limit.counter_count() == 1
+
+
 class _FakeRequestForCurrentDbUser:
     """current_db_user lit request.url.path pour l'exemption PASSWORD_CHANGE_REQUIRED (voir
     database.py) — sans intérêt ici, juste de quoi satisfaire la signature."""

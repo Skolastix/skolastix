@@ -34,10 +34,12 @@ preference_periods = Table(
 
 class ResourcePreference(Base):
     __tablename__ = "resource_preferences"
+    # Relations lues par display_name, préchargées en lot pour nommer une page (base.py).
+    _display_name_depends = ("timeslot",)
     # Jamais dupliqué seul (architecture.md § 15.AM) : grille de vœux d'une ressource, fusionnée à l'écriture.
     __copyable__ = False
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     resource_type: Mapped[str] = mapped_column(String(30), nullable=False) # 'Teacher', 'Classroom', 'Division', 'NonTeachingStaff', 'Course'
     resource_id: Mapped[int] = mapped_column(Integer, nullable=False)
     timeslot_id: Mapped[int] = mapped_column(Integer, ForeignKey("timeslots.id", ondelete="CASCADE"), nullable=False)

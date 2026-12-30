@@ -1,13 +1,13 @@
-// Aide au placement (fetchHeatmap) : route serveur en mode `server`, calcul local (WASM) en mode
-// `client`. Les appels réseau et le Worker sont simulés.
+// Aide au placement (fetchHeatmap) et score (fetchScore) : route serveur en mode `server`, calcul
+// local (WASM) en mode `client`. Les appels réseau et le Worker sont simulés.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ref } from 'vue';
 
-const { getHeatmap } = vi.hoisted(() => ({ getHeatmap: vi.fn() }));
+const { getHeatmap, getScore } = vi.hoisted(() => ({ getHeatmap: vi.fn(), getScore: vi.fn() }));
 vi.mock('./useLocalHeatmap', () => ({
-  useLocalHeatmap: () => ({ getHeatmap, invalidate: vi.fn(), recordOverride: vi.fn() }),
+  useLocalHeatmap: () => ({ getHeatmap, getScore, invalidate: vi.fn(), recordOverride: vi.fn() }),
 }));
-vi.mock('./useClientSolve', () => ({ useClientSolve: () => ({}) }));
+vi.mock('./useClientSolve', () => ({ useClientSolve: () => ({ probeResume: async () => ({ state: 'none' }) }) }));
 vi.mock('./api', () => ({
   fetchSolverMode: vi.fn(),
   fetchCourseHeatmap: vi.fn(),
@@ -77,6 +77,48 @@ describe('fetchHeatmap', () => {
     const hooks = setupSolver(host as any);
     const labels = (await hooks.fetchHeatmap!(42))!['4'].reasons.map((r: any) => r.label);
     expect(labels).toEqual(['Demi-pension : aucun service libre (classe)', 'Demi-pension : aucun service libre (enseignant)']);
+  });
+});
+
+// Score (audit d'architecture BACK-1 ; architecture.md § 26.I) : en mode client, plus aucune
+// requête de score au serveur à chaque dépôt.
+describe('fetchScore', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  const serverScore = {
+    hard_score: -1, medium_score: 0, soft_score: 0,
+    summary: 'Résumé rédigé par le serveur',
+    matches: { 'Teacher conflict': { hard: -1, medium: 0, soft: 0, count: 1 } },
+  };
+
+  it('interroge la route serveur en mode serveur, et rédige le résumé dans la langue de l\'interface', async () => {
+    vi.mocked(api.fetchSolverMode).mockResolvedValue({ execution_mode: 'server' });
+    vi.mocked(api.fetchTimetableScore).mockResolvedValue(serverScore);
+    const hooks = setupSolver(host as any);
+    expect(await hooks.fetchScore!()).toEqual({
+      ...serverScore,
+      summary: 'Score : -1H / 0M / 0S\n  -1H/0M/0S : Teacher conflict (1 occurrence)',
+    });
+    expect(getScore).not.toHaveBeenCalled();
+  });
+
+  it('calcule localement en mode client, sans requête de score au serveur', async () => {
+    vi.mocked(api.fetchSolverMode).mockResolvedValue({ execution_mode: 'client' });
+    const localScore = { ...serverScore, summary: 'local' };
+    getScore.mockResolvedValue(localScore);
+    const hooks = setupSolver(host as any);
+    expect(await hooks.fetchScore!()).toBe(localScore);
+    expect(api.fetchTimetableScore).not.toHaveBeenCalled();
+  });
+
+  it('se replie sur la route serveur si le calcul local échoue', async () => {
+    vi.mocked(api.fetchSolverMode).mockResolvedValue({ execution_mode: 'client' });
+    getScore.mockRejectedValue(new Error('409 demi-pension'));
+    vi.mocked(api.fetchTimetableScore).mockResolvedValue(serverScore);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const hooks = setupSolver(host as any);
+    expect((await hooks.fetchScore!())!.hard_score).toBe(-1);
+    expect(api.fetchTimetableScore).toHaveBeenCalledTimes(1);
   });
 });
 

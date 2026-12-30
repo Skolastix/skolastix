@@ -5,7 +5,7 @@ limites horaires (tirées de ResourceConstraint) et l'impression de son emploi d
 """
 from typing import Optional
 from sqlalchemy import Integer, ForeignKey
-from sqlalchemy.orm import mapped_column, relationship
+from sqlalchemy.orm import Session, mapped_column, relationship
 
 from backend.app.core.modules import ModelExtension
 from backend.app.core.models.base import related_field
@@ -16,6 +16,21 @@ from backend.app.modules.timetable_base.models.constraint import HALF_BOARD_EXEM
 
 class DivisionTimetable(ModelExtension):
     __extends__ = Division
+
+    # Suppression : les cours placés qui utilisent cette classe quittent la grille, dans la même
+    # transaction (audit SEP-4, voir placement_impact.py).
+    def delete_confirmations(self, db: Session, **kwargs):
+        from backend.app.core.models.base import merge_confirmations
+        from backend.app.modules.timetable_base.models.placement_impact import unplace_confirmation
+        from backend.app.modules.timetable_base.models.course import Course
+        return merge_confirmations(super().delete_confirmations(db, **kwargs), unplace_confirmation(db, self, Course.divisions.any(id=self.id)))
+
+    def delete(self, db: Session, **kwargs):
+        from backend.app.modules.timetable_base.models.placement_impact import unplace_courses
+        from backend.app.modules.timetable_base.models.course import Course
+        self._check_instance_access(db, "unlink")
+        unplace_courses(db, Course.divisions.any(id=self.id))
+        return super().delete(db, **kwargs)
 
     # Impression PDF (voir architecture.md §22, reports/timetable.py) — voir Teacher (teacher.py)
     # pour le commentaire complet, même patron mutualisé sur les 7 ressources liées à un cours.

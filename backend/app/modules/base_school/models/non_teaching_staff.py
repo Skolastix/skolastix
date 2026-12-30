@@ -19,7 +19,7 @@ class NonTeachingStaff(HasUserAccount, HasDocumentLanguage, Base):
     # commentaire complet, même patron mutualisé sur les 7 ressources liées à un cours.
     # Action « Imprimer l'emploi du temps » : ajoutée par le module timetable_base.
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     first_name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Prénom"), "placeholder": N_("ex: Jean")})
     last_name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Nom de famille"), "placeholder": N_("ex: Dupont")})
     gender: Mapped[Optional[str]] = mapped_column(Enum(Gender, name="gender_enum"), nullable=True, info=gender_field_info())

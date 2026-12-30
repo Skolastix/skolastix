@@ -15,7 +15,7 @@ lien), `ilike`/`like` cherchent dans les colonnes de nom du modèle lié (`_rec_
 `name`), `any` applique un sous-domaine au modèle lié.
 """
 import json
-from sqlalchemy import Boolean, and_, cast, inspect, not_, null, or_, true
+from sqlalchemy import Boolean, and_, cast, false, inspect, not_, null, or_, true
 from backend.app.core.i18n import _
 from backend.app.core.richtext import RichText, escape_search_term
 
@@ -142,6 +142,30 @@ _OPERATORS = {
 }
 
 
+def _scalar_clause(column, op: str, value):
+    """
+    Condition sur une colonne, avec la sémantique d'Odoo pour les valeurs vides — la même que
+    l'évaluateur du navigateur (frontend/src/utils/domain.ts), tenue par un jeu de cas commun
+    (backend/tests/domain_parity_cases.json ; audit d'architecture du 2026-12-29, SEP-2) :
+    - `= false` (ou `None`) désigne une valeur vide (`IS NULL`), et aussi `false` pour un booléen ;
+      `!= false` une valeur renseignée (`true` pour un booléen) ;
+    - `!=` et `not in` retiennent aussi les valeurs vides, qu'une comparaison SQL écarterait (une
+      ligne sans courriel est bien « différente de a@x.fr »).
+    Une valeur magique vide (`user.teacher.id` d'un non-enseignant) n'arrive jamais ici : elle
+    devient une condition inconnue (`_unknown_clause`), dont la négation ne rouvre rien.
+    """
+    is_boolean = isinstance(getattr(column, "type", None), Boolean)
+    if value is False or value is None:
+        if op == "=":
+            return or_(column.is_(None), column == false()) if is_boolean else column.is_(None)
+        if op == "!=":
+            return column == true() if is_boolean else column.is_not(None)
+    clause = _OPERATORS[op](column, value)
+    if op in ("!=", "not in"):
+        return or_(clause, column.is_(None))
+    return clause
+
+
 def _relationship(model, name: str):
     """Relation désignée par sa clé (`teachers`) ou par le nom publié de sa collection
     (`teacher_ids`, même règle que l'API générique) ; None si `name` n'en désigne aucune."""
@@ -204,7 +228,7 @@ def _compile_path(model, parts: list, op: str, value, user=None):
         if op in ("like", "ilike") and isinstance(value, str) and isinstance(getattr(column, "type", None), RichText):
             # Texte mis en forme : le terme est échappé comme le texte stocké (« A & B » → « A &amp; B »).
             value = escape_search_term(value)
-        return _OPERATORS[op](column, value)
+        return _scalar_clause(column, op, value)
 
     head, *rest = parts
     rel = _relationship(model, head)
@@ -291,23 +315,6 @@ def access_rows_for(db, model, user, operation: str) -> list:
         IrModelAccess.group_id.in_(group_ids),
         perm_attr == True,  # noqa: E712 (comparaison SQLAlchemy, pas Python)
     ).all()
-
-
-def get_display_name_unchecked(db, model, obj_id: int):
-    """
-    Lecture privilégiée du SEUL display_name d'un enregistrement — utilisée pour résoudre le
-    libellé d'une relation que l'utilisateur courant n'a pas forcément le droit de lire dans son
-    intégralité (voir architecture.md, "display_name d'une relation non lisible" : sans elle, tout
-    formulaire/liste/widget relation casse pour un profil non-admin dès qu'un droit restrictif
-    existe). N'ÉLARGIT RIEN d'autre — n'importe quel autre champ de l'objet reste soumis au moteur
-    de droits normal. Retourne None si l'enregistrement n'existe pas, jamais une exception.
-    """
-    from backend.app.core.system_mode import sudo
-
-    # Mode système délibéré : seul le nom de l'enregistrement sort, jamais l'objet lui-même.
-    with sudo(db) as sdb:
-        obj = sdb.get(model, obj_id)
-        return obj.display_name if obj is not None else None
 
 
 def access_domain_clause(db, model, user, operation: str):

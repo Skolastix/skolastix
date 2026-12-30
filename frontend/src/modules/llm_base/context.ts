@@ -3,7 +3,7 @@
 // publié, budget de taille.
 import { getAppHost, type LlmToolContext } from '../registry';
 import { genericCacheKey } from '../../composables/useGenericCache';
-import { apiFetch, fetchAllGenericItems } from '../../services/api';
+import { fetchAllGenericItems } from '../../services/api';
 import { assistant } from './state';
 
 /** Jetons → caractères (français, JSON) : estimation prudente. */
@@ -29,7 +29,7 @@ export async function readAll(resource: string): Promise<any[]> {
   const { queryClient } = getAppHost();
   const data = await queryClient.fetchQuery({
     queryKey: genericCacheKey(resource),
-    queryFn: () => fetchAllGenericItems(resource),
+    queryFn: ({ signal }) => fetchAllGenericItems(resource, undefined, undefined, { signal }),
   });
   return data?.items || [];
 }
@@ -53,18 +53,10 @@ export async function displayName(resource: string, id: number | null | undefine
   }
 }
 
-/** Schéma publié (traduit dans la langue de l'utilisateur), mis en cache comme les données. */
+/** Schéma publié (traduit dans la langue de l'utilisateur) : celui que l'application a déjà chargé,
+ *  partagé par l'hôte (audit FRONT-6 point 2 : plus de second téléchargement pour l'assistant). */
 export async function loadSchema(): Promise<any> {
-  const { queryClient } = getAppHost();
-  return queryClient.fetchQuery({
-    queryKey: ['llm_base', 'uiSchema'],
-    queryFn: async () => {
-      const response = await apiFetch('/api/ui/schema');
-      if (!response.ok) throw new Error('Schéma indisponible.');
-      return response.json();
-    },
-    staleTime: 10 * 60 * 1000,
-  });
+  return getAppHost().loadUiSchema();
 }
 
 export function toolContext(): LlmToolContext {

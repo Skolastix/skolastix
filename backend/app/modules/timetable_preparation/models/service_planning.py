@@ -340,7 +340,7 @@ class ServiceRepartition(Base):
     # Jamais dupliqué seul (architecture.md § 15.AM) : une seule répartition par service, périodicité, regroupement et durée.
     __copyable__ = False
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     service_id: Mapped[int] = mapped_column(Integer, ForeignKey("services.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Service")})
     occurrence_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1, info={"label": N_("Nombre d'occurrences"), "min": 1, "max": 20})
     duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=60, info={"label": N_("Durée"), "type": "duration"})
@@ -494,7 +494,7 @@ class Alignment(Base):
         "#C7CEEA", "#FFDAC1", "#E2F0CB", "#B5B9FF", "#FFCBF2", "#F1FFC4",
     ]
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     code: Mapped[str] = mapped_column(String(30), unique=True, index=True, nullable=False, info={"copy": mark_as_copy, "label": N_("Code"), "placeholder": N_("ex: BARRETTE_LV2_3EME")})
     name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Nom"), "placeholder": N_("ex: Barrette LV2 - Niveau 3ème")})
     # nullable, SANS default SQL : un default de colonne serait repris tel quel par le schéma
@@ -536,14 +536,14 @@ class ServicePlanning(ModelExtension):
             "label": N_("Aligner"),
             "type": "bulk_api",
             "icon": "fa-link",
-            "condition": "records.length >= 2"
+            "condition": {"min_records": 2}
         },
         {
             "id": "unalign_bulk",
             "label": N_("Désaligner"),
             "type": "bulk_api",
             "icon": "fa-unlink",
-            "condition": "records.some(r => r.alignment_id)"
+            "condition": [["alignment_id", "!=", False]]
         }
     ]
     alignment_id = mapped_column(Integer, ForeignKey("alignments.id", ondelete="SET NULL"), nullable=True, info={"after": ["election_method_id", "discipline_id"], "label": N_("Alignement")})

@@ -720,6 +720,10 @@ async function paintCell(day: number, hour: number) {
       )
     );
     await loadPreferences();
+    // Les vœux comptent dans le score et l'aide au placement : les caches qui en sont tirés (heatmap
+    // et score locaux du mode client, useLocalHeatmap.ts) sont vidés, comme après tout
+    // enregistrement d'une ressource.
+    window.dispatchEvent(new CustomEvent('resource:mutated', { detail: { resource_name: 'resource_preferences' } }));
   } catch (err) {
     console.error('[paintCell] Error:', err);
     // Rollback en cas d'erreur

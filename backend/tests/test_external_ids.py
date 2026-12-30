@@ -12,6 +12,10 @@ from backend.app.core.models import School, SystemSetting, Teacher
 from backend.app.core.models.base import AUTO_EXTERNAL_ID_PREFIX, Base
 from backend.tests.db_test_utils import make_test_engine
 
+# Données de départ propres au module français (`School.uai`, ajouté par base_school_french) :
+# fichier ignoré dans la passe « sans module » (architecture.md § 28.D).
+pytestmark = pytest.mark.requires_modules("base_school_french")
+
 test_engine = make_test_engine()
 TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
 

@@ -25,7 +25,7 @@ class GridDaySettings(Base):
     # Jamais dupliqué seul (architecture.md § 15.AM) : un réglage par jour de la semaine.
     __copyable__ = False
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     # Convention day_of_week identique à Timeslot.day_of_week (1=lundi ... 7=dimanche) — voir
     # backend/app/modules/timetable_base/models/time_utils.py, seule source de vérité du libellé et de la rotation d'ordre.
     day_of_week: Mapped[int] = mapped_column(Integer, nullable=False, unique=True, info={
@@ -36,8 +36,8 @@ class GridDaySettings(Base):
     })
     hour_day_end_minutes_after_midnight: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, info={
         "label": N_("Heure de fermeture"), "widget": "timeslot_picker",
-        "requiredExpr": "model.hour_day_start_minutes_after_midnight != null",
-        "readOnlyExpr": "model.hour_day_start_minutes_after_midnight == null",
+        "requiredExpr": [["hour_day_start_minutes_after_midnight", "!=", False]],
+        "readOnlyExpr": [["hour_day_start_minutes_after_midnight", "=", False]],
     })
 
     __table_args__ = (

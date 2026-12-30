@@ -54,8 +54,8 @@ describe('options de sous-liste', () => {
     w.unmount();
   });
 
-  it("ajoute aux lignes les classes des décorations dont l'expression est vraie", async () => {
-    const w = await monter({ decorations: { muted: "model.state === 'past'" } });
+  it("ajoute aux lignes les classes des décorations dont la condition est vraie", async () => {
+    const w = await monter({ decorations: { muted: [['state', '=', 'past']] } });
     const rows = w.findAll('tr.body-tr');
     expect(rows.map(r => r.classes().includes('decoration-muted'))).toEqual([false, true, false]);
     w.unmount();

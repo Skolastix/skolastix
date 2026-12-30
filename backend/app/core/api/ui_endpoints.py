@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from backend.app.core.database import get_db, current_db_user
@@ -156,6 +156,7 @@ def get_access(resources: str = "", db: Session = Depends(get_db), user=Depends(
 
 @router.get("/whoami")
 def whoami(
+    request: Request,
     session: InstanceSession = Depends(require_instance_session),
     db: Session = Depends(get_db),
     user=Depends(current_db_user),
@@ -207,6 +208,9 @@ def whoami(
         # réellement appliquée (core/upload_limits.py). whoami est déjà appelé au démarrage de
         # l'IHM (NotebooksTree.vue) : aucun aller-retour supplémentaire.
         "max_upload_mb": settings.server.max_upload_mb,
+        # Version du schéma de l'interface (audit FRONT-6 point 2) : le front demande
+        # `/api/ui/schema?v=<version>`, gardé par le navigateur tant qu'elle ne change pas.
+        "ui_schema_version": ui_schema(request, db).version,
     }
 
 
@@ -228,9 +232,13 @@ def get_modules(db: Session = Depends(get_db), user=Depends(current_db_user)):
 # du schéma publié.
 # --------------------------------------------------------------------------------------------
 
-from typing import Optional  # noqa: E402
+import gzip  # noqa: E402
+import hashlib  # noqa: E402
+import json  # noqa: E402
+from dataclasses import dataclass  # noqa: E402
+from typing import Dict, FrozenSet, Optional, Tuple  # noqa: E402
 
-from fastapi import Request  # noqa: E402
+from fastapi import Response  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
 from backend.app.core.route_guard import system_scoped  # noqa: E402
@@ -289,21 +297,81 @@ def set_preferences(payload: PreferencesPayload, db: Session = Depends(get_db), 
 _FILTERED_SCHEMAS: dict = {}
 
 
-@router.get("/schema", include_in_schema=False)
-def get_schema(request: Request, db: Session = Depends(get_db), user=Depends(current_db_user)):
+@dataclass(frozen=True)
+class EncodedSchema:
+    """Schéma de l'interface prêt à servir : JSON encodé une fois, sa version compressée, et sa
+    version (empreinte du contenu, donc de l'application, des modules actifs et de la langue)."""
+
+    version: str
+    body: bytes
+    gzipped: bytes
+
+
+# Une entrée par (schéma de l'application, modules inactifs, langue) : quelques-unes par processus.
+_ENCODED_SCHEMAS: Dict[Tuple[int, FrozenSet[str], str], EncodedSchema] = {}
+
+# Adresse versionnée (`?v=` égal à la version courante) : le navigateur garde la réponse sans jamais
+# la redemander ; `private` : propre à l'utilisateur (langue, modules de sa base), aucun cache
+# partagé ne la garde.
+IMMUTABLE_CACHE_CONTROL = "private, max-age=31536000, immutable"
+# Sans version, ou avec une version périmée : revalidation à chaque fois (`ETag`).
+REVALIDATE_CACHE_CONTROL = "private, no-cache"
+
+
+def ui_schema(request: Request, db: Session) -> EncodedSchema:
     """
     Schéma de l'API (libellés des champs, des listes et des formulaires) dans la langue de
     l'utilisateur, sans ce qu'apportent les modules désactivés dans cette base (lot 10). Le schéma
     public (`/api/openapi.json`) est calculé une fois, en français, pour toute l'instance ; il est
     filtré ici (une copie par ensemble de modules actifs) puis traduit (une copie par langue).
+
+    Audit d'architecture FRONT-6 point 2 : le résultat est encodé en JSON et compressé UNE fois
+    (2,2 Mo de JSON réencodés à chaque appel auparavant), avec sa version, que `whoami` annonce.
     """
-    from backend.app.core.i18n import translate_cached
+    from backend.app.core.i18n import get_language, translate_cached
     from backend.app.core.modules.activation import filter_openapi, inactive_modules
 
     inactive = inactive_modules(db)
+    source = request.app.openapi()
+    language = get_language()
+    key = (id(source), frozenset(inactive), language)
+    encoded = _ENCODED_SCHEMAS.get(key)
+    if encoded is not None:
+        return encoded
     if not inactive:
-        return translate_cached("openapi", request.app.openapi())
-    schema = _FILTERED_SCHEMAS.get(inactive)
-    if schema is None:
-        schema = _FILTERED_SCHEMAS[inactive] = filter_openapi(request.app.openapi(), inactive)
-    return translate_cached("openapi:" + ",".join(sorted(inactive)), schema)
+        schema = translate_cached("openapi", source)
+    else:
+        filtered = _FILTERED_SCHEMAS.get(inactive)
+        if filtered is None:
+            filtered = _FILTERED_SCHEMAS[inactive] = filter_openapi(source, inactive)
+        schema = translate_cached("openapi:" + ",".join(sorted(inactive)), filtered)
+    # Même encodage que la réponse JSON de FastAPI (compact, UTF-8 sans échappement).
+    body = json.dumps(schema, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode("utf-8")
+    encoded = EncodedSchema(
+        version=hashlib.sha256(body).hexdigest()[:16],
+        body=body,
+        gzipped=gzip.compress(body, compresslevel=6),
+    )
+    _ENCODED_SCHEMAS[key] = encoded
+    return encoded
+
+
+@router.get("/schema", include_in_schema=False)
+def get_schema(request: Request, v: Optional[str] = None, db: Session = Depends(get_db), user=Depends(current_db_user)):
+    """
+    Schéma de l'interface (voir `ui_schema`). `v` : la version annoncée par `whoami` ; quand elle
+    est la version courante, la réponse se garde un an (`immutable`). Toujours compressée si le
+    navigateur l'accepte (déjà compressée en mémoire : le proxy la laisse telle quelle).
+    """
+    encoded = ui_schema(request, db)
+    etag = f'"{encoded.version}"'
+    headers = {
+        "Cache-Control": IMMUTABLE_CACHE_CONTROL if v == encoded.version else REVALIDATE_CACHE_CONTROL,
+        "ETag": etag,
+        "Vary": "Accept-Encoding",
+    }
+    if etag in request.headers.get("if-none-match", ""):
+        return Response(status_code=304, headers=headers)
+    if "gzip" in request.headers.get("accept-encoding", "").lower():
+        return Response(encoded.gzipped, media_type="application/json", headers={**headers, "Content-Encoding": "gzip"})
+    return Response(encoded.body, media_type="application/json", headers=headers)

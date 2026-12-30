@@ -13,7 +13,7 @@ class RefElectionMethod(StsComplianceMixin, Base):
     """
     __tablename__ = "ref_election_methods"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     code: Mapped[str] = mapped_column(String(10), unique=True, index=True, nullable=False, info={"copy": mark_as_copy, "label": N_("Code de la méthode"), "placeholder": N_("ex: STS")})
     name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Nom de la méthode"), "placeholder": N_("ex: STSWEB")})
     export_code: Mapped[str] = mapped_column(String(20), nullable=False, info={"label": N_("Code d'export")})

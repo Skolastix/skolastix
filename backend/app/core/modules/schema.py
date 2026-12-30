@@ -8,21 +8,32 @@ ne peut pas deviner — renommer, supprimer (`drop_column`) ou changer un type r
 à la main. Un
 second passage ne fait rien.
 
+Il ajoute aussi les **index** déclarés qui manquent — dont ceux que le socle pose par défaut sur
+toute clé étrangère (audit d'architecture BACK-3, `models/base.py::_index_foreign_key`) — et retire
+les index devenus redondants avec la clé primaire (`ix_<table>_id`, posés par l'ancien
+`primary_key=True, index=True`). Ces deux changements sont détectés comme un ajout du socle
+(`missing_schema`) : une base existante les reçoit à sa prochaine mise à niveau.
+
 Deux limites de SQLite, gérées ici :
 
 - une colonne ne peut pas être ajoutée avec une contrainte `UNIQUE` : l'unicité passe par un index
   unique, créé juste après ;
 - une colonne obligatoire ne peut pas devenir facultative (et plus généralement, une table ne se
   modifie pas en place) : `rebuild_sqlite_table()` recrée la table et recopie son contenu, pour les
-  scripts de migration qui en ont besoin.
+  scripts de migration qui en ont besoin. Toujours clés étrangères suspendues
+  (`models.base.sqlite_foreign_keys_suspended`, ce que fait la mise à niveau) : sinon le
+  `DROP TABLE` de l'ancienne table déclencherait les `ON DELETE CASCADE` des tables qui la
+  référencent. Les fonctions qui recréent une table le vérifient et refusent sinon.
 """
 from __future__ import annotations
 
-from typing import Optional
+from typing import Any, Optional, Sequence
 
 from sqlalchemy import Index, inspect, text
 from sqlalchemy.engine import Connection
 from sqlalchemy.schema import CreateColumn, CreateIndex
+
+from backend.app.core.models.base import assert_sqlite_foreign_keys_suspended
 
 
 def _column_ddl(connection: Connection, column) -> str:
@@ -40,12 +51,40 @@ def _column_ddl(connection: Connection, column) -> str:
     return ddl
 
 
+def _index_name(connection: Connection, index: Index) -> str:
+    """Nom d'un index tel que la base l'enregistre : la convention de nommage de SQLAlchemy est
+    tronquée (avec une empreinte) au-delà de la longueur permise, 63 caractères sous PostgreSQL."""
+    return connection.dialect.identifier_preparer.format_index(index).strip('"')
+
+
+def _missing_indexes(connection: Connection, table, present: set[Optional[str]]) -> list[Index]:
+    return [index for index in table.indexes if index.name and _index_name(connection, index) not in present]
+
+
+def _redundant_primary_key_indexes(connection: Connection, table, indexes: Sequence[Any]) -> list[str]:
+    """
+    Index `ix_<table>_id` sur la seule colonne `id`, clé primaire de la table : un doublon de
+    l'index de la clé primaire (ou du `rowid` de SQLite), qui ne sert à aucune lecture et ralentit
+    chaque écriture. Laissés par l'ancien `primary_key=True, index=True` (audit BACK-3) ; seuls ceux
+    que les modèles ne déclarent plus sont retirés.
+    """
+    if [column.name for column in table.primary_key.columns] != ["id"]:
+        return []
+    declared = {_index_name(connection, index) for index in table.indexes}
+    legacy = f"ix_{table.name}_id"  # nom tronqué sous PostgreSQL au-delà de 63 caractères : laissé
+    return [
+        index["name"] for index in indexes
+        if index["name"] == legacy and index["name"] not in declared
+        and index.get("column_names") == ["id"] and not index.get("unique")
+    ]
+
+
 def missing_schema(connection: Connection, metadata) -> list[str]:
     """
-    Ce qu'`add_missing_schema` ajouterait (tables et colonnes), sans rien écrire. Sert à détecter
+    Ce qu'`add_missing_schema` ferait (tables, colonnes, index), sans rien écrire. Sert à détecter
     qu'une base doit être mise à niveau parce que le SOCLE a changé (une colonne déclarée sur `Base`,
-    une nouvelle table du socle), alors qu'aucun module n'a changé de version — voir
-    upgrade.py::detect_core_changes.
+    une nouvelle table du socle, les index des clés étrangères), alors qu'aucun module n'a changé de
+    version — voir upgrade.py::detect_core_changes.
     """
     inspector = inspect(connection)
     existing_tables = set(inspector.get_table_names())
@@ -56,6 +95,9 @@ def missing_schema(connection: Connection, metadata) -> list[str]:
             continue
         present = {column["name"] for column in inspector.get_columns(table.name)}
         missing += [f"colonne {table.name}.{column.name}" for column in table.columns if column.name not in present]
+        indexes = inspector.get_indexes(table.name)
+        missing += [f"index {index.name}" for index in _missing_indexes(connection, table, {i["name"] for i in indexes})]
+        missing += [f"index redondant {name}" for name in _redundant_primary_key_indexes(connection, table, indexes)]
     return missing
 
 
@@ -89,11 +131,13 @@ def add_missing_schema(connection: Connection, metadata) -> list[str]:
                 connection.execute(text(f'CREATE UNIQUE INDEX "{index_name}" ON "{table.name}" ("{column.name}")'))
                 done.append(f"index unique {index_name}")
 
-        indexes = {index["name"] for index in inspect(connection).get_indexes(table.name)}
-        for index in table.indexes:
-            if index.name and index.name not in indexes:
-                connection.execute(CreateIndex(index))
-                done.append(f"index {index.name}")
+        indexes = inspect(connection).get_indexes(table.name)
+        for index in _missing_indexes(connection, table, {i["name"] for i in indexes}):
+            connection.execute(CreateIndex(index))
+            done.append(f"index {index.name}")
+        for name in _redundant_primary_key_indexes(connection, table, indexes):
+            connection.execute(text(f'DROP INDEX "{name}"'))
+            done.append(f"index redondant retiré {name}")
     return done
 
 
@@ -106,6 +150,7 @@ def rebuild_sqlite_table(connection: Connection, table) -> None:
     """
     if connection.dialect.name != "sqlite":
         return
+    assert_sqlite_foreign_keys_suspended(connection)
     old_columns = {column["name"] for column in inspect(connection).get_columns(table.name)}
     common = [column.name for column in table.columns if column.name in old_columns]
     # Ordre sûr : nouvelle table sous un nom temporaire, copie, suppression de l'ancienne, puis
@@ -141,6 +186,7 @@ def relax_not_null(connection: Connection, table_name: str, column_name: str) ->
     if connection.dialect.name != "sqlite":
         connection.execute(text(f'ALTER TABLE "{table_name}" ALTER COLUMN "{column_name}" DROP NOT NULL'))
         return True
+    assert_sqlite_foreign_keys_suspended(connection)
     create_sql = connection.execute(
         text("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = :name"), {"name": table_name}
     ).scalar()
@@ -187,6 +233,7 @@ def _rebuild_sqlite_from_master(connection: Connection, table_name: str, edit, d
     """Recrée une table SQLite à partir de sa définition (sqlite_master) modifiée par `edit` ; la
     colonne `dropped`, retirée par `edit`, n'est pas recopiée, ni ses index recréés."""
     import re
+    assert_sqlite_foreign_keys_suspended(connection)
     create_sql = connection.execute(
         text("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = :name"), {"name": table_name}
     ).scalar()

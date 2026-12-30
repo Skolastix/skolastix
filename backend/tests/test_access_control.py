@@ -206,6 +206,38 @@ class TestTimetableEndpointsGuard:
 
         get_score(school_id=None, db=db_session)  # ne lève pas
 
+    @pytest.mark.requires_modules("timetable_solver")
+    def test_solver_problem_is_read_in_system_mode_unless_course_read_carries_a_domain(self, db_session, monkeypatch):
+        """
+        Problème du calcul (`GET /api/solver/{kind}/problem`, architecture.md §18.F) : lu en mode
+        système, comme le score — sinon le calcul, le score et l'aide au placement du navigateur
+        portaient sur un problème amputé de ce que l'utilisateur ne peut pas lire. Sauf en aperçu
+        pour un lecteur dont le droit sur les cours a un domaine : ce ne sont pas des agrégats, il
+        ne reçoit pas les données brutes des cours qu'il ne voit pas.
+        """
+        from backend.app.core.system_mode import current_user_id
+        from backend.app.modules.timetable_solver import solver_routes
+
+        seen = []
+        monkeypatch.setitem(solver_routes._PROBLEM_BUILDERS, "COURSE_PLACEMENT",
+                            lambda db, *args: seen.append(current_user_id(db)) or {})
+        reader = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
+        restricted = User.create(db_session, {"first_name": "B", "last_name": "B", "email": None})
+        for user, name, domain in ((reader, "Lecture Cours", None),
+                                   (restricted, "Lecture Cours restreinte", [("divisions.students.user_id", "=", "user.id")])):
+            group = ResGroup.create(db_session, {"name": name})
+            group.update(db_session, {"user_ids": [user.id]})
+            IrModelAccess.create(db_session, {"model": "courses", "group_id": group.id, "perm_read": True,
+                                              "domain": json.dumps(domain) if domain else None})
+
+        _make_user_as(db_session, reader.id)
+        solver_routes.get_solver_problem(kind="COURSE_PLACEMENT", preview=True, db=db_session)
+        assert seen == [None], "lecture de tous les cours : mode système"
+
+        _make_user_as(db_session, restricted.id)
+        solver_routes.get_solver_problem(kind="COURSE_PLACEMENT", preview=True, db=db_session)
+        assert seen[-1] == restricted.id, "lecteur restreint, aperçu : problème filtré par ses droits"
+
     def test_endpoint_refuses_when_user_flag_is_absent(self, db_session):
         """
         Fail-closed, contrairement au reste du moteur de droits : `_require_course_access` n'est
@@ -311,38 +343,6 @@ class TestBrowse:
 
     def test_browse_on_empty_list_returns_empty(self, db_session):
         assert Course.browse(db_session, []) == []
-
-
-class TestDisplayNameUnchecked:
-    def test_display_name_endpoint_bypasses_read_restriction(self, db_session):
-        """
-        Voir architecture.md, "display_name d'une relation non lisible" : un utilisateur SANS
-        aucun droit de lecture sur schools doit quand même pouvoir résoudre le libellé d'une école
-        référencée ailleurs (ex: pour l'affichage d'un menu déroulant) — jamais ses autres champs.
-        """
-        from backend.app.core.api.generic import make_display_name_endpoint
-
-        school = School.create(db_session, {"uai": "1234567A", "name": "Collège Test"})  # mode système
-        user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
-        group = ResGroup.create(db_session, {"name": "Sans droit Écoles"})
-        group.update(db_session, {"user_ids": [user.id]})
-        _make_user_as(db_session, user.id)
-
-        # Confirme qu'un accès normal est bien bloqué (aucune ligne ir_model_access).
-        assert School.read(db_session) == []
-
-        endpoint = make_display_name_endpoint(School)
-        result = endpoint(school.id, db_session)
-        assert result == {"id": school.id, "display_name": "Collège Test"}
-
-    def test_display_name_endpoint_404_for_unknown_id(self, db_session):
-        from fastapi import HTTPException
-        from backend.app.core.api.generic import make_display_name_endpoint
-
-        endpoint = make_display_name_endpoint(School)
-        with pytest.raises(HTTPException) as exc_info:
-            endpoint(999, db_session)
-        assert exc_info.value.status_code == 404
 
 
 class TestAdminSeedCoverage:

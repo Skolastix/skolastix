@@ -252,10 +252,10 @@ describe('OwnedRelationField — widget « one2many » (liste éditable dans la 
       modelValue: [{ id: 1, last_name: 'Bernard' }, { id: 2, last_name: 'Martin' }],
       widgetParams: {
         createText: 'Ajouter un élève',
-        create: '!model.closed',
+        create: [['closed', '=', false]],
         delete: false,
-        edit: 'model.closed',
-        decorations: { muted: 'parent.closed' },
+        edit: [['closed', '=', true]],
+        decorations: { muted: [['parent.closed', '=', true]] },
         defaultOrder: 'last_name desc',
         columns: [{ key: 'last_name' }, { key: 'is_boarder', aggregator: 'avg' }],
       },
@@ -264,7 +264,7 @@ describe('OwnedRelationField — widget « one2many » (liste éditable dans la 
     const { listConfig, columns } = liste.props('widgetParams');
     expect(listConfig).toMatchObject({
       addLabel: 'Ajouter un élève', disableAdd: true, disableDelete: true,
-      decorations: { muted: 'parent.closed' }, decorationParent: { id: 9, closed: true }, showColumnTotals: true,
+      decorations: { muted: [['parent.closed', '=', true]] }, decorationParent: { id: 9, closed: true }, showColumnTotals: true,
     });
     expect(listConfig.editableInline).toBe(true);
     // L'ordre est appliqué au chargement du brouillon, pas à chaque ajout.

@@ -17,6 +17,21 @@ from backend.app.modules.timetable_base.models.constraint import HALF_BOARD_EXEM
 class TeacherTimetable(ModelExtension):
     __extends__ = Teacher
 
+    # Suppression : les cours placés qui utilisent ce professeur quittent la grille, dans la même
+    # transaction (audit SEP-4, voir placement_impact.py).
+    def delete_confirmations(self, db: Session, **kwargs):
+        from backend.app.core.models.base import merge_confirmations
+        from backend.app.modules.timetable_base.models.placement_impact import unplace_confirmation
+        from backend.app.modules.timetable_base.models.course import Course
+        return merge_confirmations(super().delete_confirmations(db, **kwargs), unplace_confirmation(db, self, Course.teachers.any(id=self.id)))
+
+    def delete(self, db: Session, **kwargs):
+        from backend.app.modules.timetable_base.models.placement_impact import unplace_courses
+        from backend.app.modules.timetable_base.models.course import Course
+        self._check_instance_access(db, "unlink")
+        unplace_courses(db, Course.teachers.any(id=self.id))
+        return super().delete(db, **kwargs)
+
     # Impression PDF (voir architecture.md §22, reports/timetable.py) — un seul gabarit mutualisé
     # sur les 7 ressources pouvant être liées à un cours, voir aussi NonTeachingStaff, Classroom,
     # Material, Division, Group, ClassPart.

@@ -16,6 +16,20 @@ BACKEND_PORT=${SKOLASTIX_BACKEND_PORT:-${KLEPSYDRIX_BACKEND_PORT:-8000}}
 FRONTEND_PORT=${SKOLASTIX_FRONTEND_PORT:-${KLEPSYDRIX_FRONTEND_PORT:-3000}}
 BACKEND_STOP_TIMEOUT=90  # secondes avant kill -9, voir stop_services
 
+# Adresse d'écoute du backend ET du frontend (Vite relaie /api vers le backend : exposer l'un expose
+# l'autre). Par défaut 127.0.0.1 : seul ce poste joint l'application. Pour l'ouvrir au réseau (VM
+# jointe depuis la machine hôte, poste d'un collègue, tablette de test), le demander explicitement :
+#   ./start_services.sh start --network          (ou restart --network)
+#   SKOLASTIX_LISTEN_HOST=0.0.0.0 ./start_services.sh start
+# Auparavant, uvicorn écoutait toujours sur 0.0.0.0 : un poste de développement joignable sur le
+# réseau servait l'application à tous (audit d'architecture du 2026-12-29, SEC-5).
+LISTEN_HOST=${SKOLASTIX_LISTEN_HOST:-127.0.0.1}
+for arg in "${@:2}"; do
+    case "$arg" in
+        --network) LISTEN_HOST=0.0.0.0 ;;
+    esac
+done
+
 # Marqueurs reconnaissant NOS process dans leur ligne de commande : l'interpréteur du venv de CE
 # dépôt pour le backend (le parent uvicorn comme le worker --reload, lancé par multiprocessing),
 # le Vite de CE dépôt pour le frontend. Un port occupé par un autre programme n'est jamais arrêté
@@ -42,6 +56,8 @@ show_help() {
     echo "  restart : Redémarre tous les services"
     echo ""
     echo "Ports : SKOLASTIX_BACKEND_PORT (défaut 8000), SKOLASTIX_FRONTEND_PORT (défaut 3000)."
+    echo "Écoute : 127.0.0.1 par défaut (ce poste seulement). Sur le réseau : start --network,"
+    echo "         ou SKOLASTIX_LISTEN_HOST=0.0.0.0."
 }
 
 get_pid_on_port() {
@@ -100,7 +116,7 @@ start_frontend() {
     echo "🚀 Démarrage du frontend (Vite, /api relayé vers le port $BACKEND_PORT)..."
     cd "$FRONTEND_DIR" || exit 1
     SKOLASTIX_BACKEND_PORT=$BACKEND_PORT SKOLASTIX_FRONTEND_PORT=$FRONTEND_PORT \
-        npm run dev -- --host 0.0.0.0 --port $FRONTEND_PORT --strictPort > "$FRONTEND_LOG" 2>&1 &
+        npm run dev -- --host "$LISTEN_HOST" --port $FRONTEND_PORT --strictPort > "$FRONTEND_LOG" 2>&1 &
     local frontend_pid=$!
     cd "$BASE_DIR" || exit 1
 
@@ -199,7 +215,7 @@ start_services() {
             exit 1
         fi
 
-        PYTHONPATH="$BASE_DIR" uvicorn backend.app.main:app --host 0.0.0.0 --port $BACKEND_PORT --reload --reload-dir "$BACKEND_DIR/app" > "$BACKEND_LOG" 2>&1 &
+        PYTHONPATH="$BASE_DIR" uvicorn backend.app.main:app --host "$LISTEN_HOST" --port $BACKEND_PORT --reload --reload-dir "$BACKEND_DIR/app" > "$BACKEND_LOG" 2>&1 &
         local backend_pid=$!
         deactivate
 
@@ -243,6 +259,11 @@ start_services() {
     echo "  - Frontend : http://localhost:$FRONTEND_PORT"
     echo "  - Backend (Swagger UI) : http://localhost:$BACKEND_PORT/api/docs"
     echo "  - Backend (ReDoc)      : http://localhost:$BACKEND_PORT/api/redoc"
+    if [ "$LISTEN_HOST" = "127.0.0.1" ]; then
+        echo " Écoute sur 127.0.0.1 : ce poste seulement (réseau : ./start_services.sh restart --network)."
+    else
+        echo " ⚠️  Écoute sur $LISTEN_HOST : joignable depuis le réseau."
+    fi
     echo "=========================================================="
 }
 

@@ -102,8 +102,18 @@ def vapid_authorization(endpoint: str, private_key: ec.EllipticCurvePrivateKey, 
 def send(subscription: dict, payload: dict, private_key: ec.EllipticCurvePrivateKey, subject: str,
          *, ttl: int = DEFAULT_TTL, client=None) -> int:
     """Poste le message à l'adresse de l'abonnement ; rend le code HTTP du service de notification
-    (201 : accepté ; 404 et 410 : abonnement expiré, à supprimer ; 429 : trop de messages)."""
+    (201 : accepté ; 404 et 410 : abonnement expiré, à supprimer ; 429 : trop de messages).
+
+    Refuse (BlockedDestination) une adresse hors de `push.allowed_hosts` — un abonnement enregistré
+    avant cette liste n'est donc plus servi — et ne se connecte qu'à une adresse publique, vérifiée
+    après résolution DNS (core/outbound.py, audit d'architecture SEC-4)."""
     import httpx
+
+    from backend.app.core.notifications import endpoint_allowed
+    from backend.app.core.outbound import BlockedDestination, GuardedTransport
+
+    if not endpoint_allowed(subscription["endpoint"]):
+        raise BlockedDestination("Service de notification hors de push.allowed_hosts.")
 
     body = encrypt(json.dumps(payload, ensure_ascii=False).encode("utf-8"), subscription["p256dh"], subscription["auth"])
     headers = {
@@ -113,6 +123,7 @@ def send(subscription: dict, payload: dict, private_key: ec.EllipticCurvePrivate
         "TTL": str(ttl),
         "Urgency": "normal",
     }
-    http = client or httpx
-    response = http.post(subscription["endpoint"], content=body, headers=headers, timeout=10)
-    return response.status_code
+    if client is not None:
+        return client.post(subscription["endpoint"], content=body, headers=headers, timeout=10).status_code
+    with httpx.Client(transport=GuardedTransport()) as http:
+        return http.post(subscription["endpoint"], content=body, headers=headers, timeout=10).status_code

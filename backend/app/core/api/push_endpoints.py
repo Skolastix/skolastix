@@ -60,8 +60,11 @@ def list_push_subscriptions(db: Session = Depends(get_db), user=Depends(current_
 @router.post("/subscriptions")
 def save_push_subscription(payload: SubscriptionIn, db: Session = Depends(get_db), user=Depends(current_db_user)):
     _require_enabled()
-    if not payload.endpoint.startswith("https://"):
-        raise HTTPException(status_code=400, detail=_("Adresse d'abonnement invalide."))
+    # Seuls les services de notification des navigateurs (push.allowed_hosts) : le serveur enverra
+    # ses requêtes à cette adresse, choisie par le navigateur, donc par n'importe quel utilisateur
+    # connecté (audit d'architecture, SEC-4 « SSRF », voir core/outbound.py).
+    if not notifications.endpoint_allowed(payload.endpoint):
+        raise HTTPException(status_code=400, detail=_("Adresse d'abonnement invalide : ce service de notification n'est pas accepté par l'instance."))
     return notifications.save_subscription(
         db, user.id, payload.endpoint, payload.keys.p256dh, payload.keys.auth, payload.label, payload.disabled_events)
 

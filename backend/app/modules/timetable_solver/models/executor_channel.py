@@ -201,14 +201,20 @@ def call(operation: str, slug: Optional[str] = None):
 _STATUS_FROM_BASE = {"queued": "QUEUED", "running": "SOLVING"}
 
 
-def _status_from_base(slug: str, db) -> dict:
-    """Repli quand l'exécuteur ne répond pas : ce que dit la base, sans progression."""
-    from backend.app.core.exclusive_mode import read_job
-    job = read_job(db) if db is not None else None
+def _status_from_base(slug: str, db, job: Optional[dict] = None) -> dict:
+    """Ce que dit la base, sans progression : repli quand l'exécuteur ne répond pas, et état d'un
+    calcul fait dans le navigateur (sa progression reste dans l'onglet qui calcule). `kind` sans
+    son préfixe `client:`. `job` : la ligne déjà lue, pour ne pas la relire."""
+    from backend.app.core.exclusive_mode import CLIENT_KIND_PREFIX, read_job
+    if job is None:
+        job = read_job(db) if db is not None else None
     status = _STATUS_FROM_BASE.get(job["status"], "NOT_SOLVING") if job else "NOT_SOLVING"
+    kind = job["kind"] if job and status != "NOT_SOLVING" else None
+    if kind and kind.startswith(CLIENT_KIND_PREFIX):
+        kind = kind[len(CLIENT_KIND_PREFIX):]
     return {
         "status": status, "progress": None, "elapsed_seconds": None, "time_limit_seconds": None,
-        "queue_position": None, "queue_length": 0, "kind": job["kind"] if job and status != "NOT_SOLVING" else None,
+        "queue_position": None, "queue_length": 0, "kind": kind,
         "pipeline_step": 1, "pipeline_total_steps": 1,
     }
 

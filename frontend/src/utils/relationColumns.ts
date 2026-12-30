@@ -32,9 +32,9 @@ export interface RelationColumn {
  * attributs d'une sous-liste d'Odoo :
  * - `createText` : texte du bouton d'ajout (`create_text`) ;
  * - `defaultOrder` : ordre des lignes (`default_order`, ex. `"begin_date desc"`) ;
- * - `decorations` : `{ muted: "<expression>" }` (`decoration-*`), `model` étant la ligne et
- *   `parent` la fiche ;
- * - `create`, `edit`, `delete` : booléen ou expression sur la fiche (`model`), qui retire l'ajout,
+ * - `decorations` : `{ muted: <domaine> }` (`decoration-*`), domaine sur la ligne, où
+ *   `parent.<champ>` désigne un champ de la fiche (utils/fieldExpressions.ts) ;
+ * - `create`, `edit`, `delete` : booléen ou domaine sur la fiche, qui retire l'ajout,
  *   la modification ou la suppression ;
  * - colonnes déclarant `aggregator` : pied de liste avec leur seul total ou moyenne.
  * `parentRecord` est la fiche qui porte le champ.

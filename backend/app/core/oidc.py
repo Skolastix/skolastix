@@ -30,3 +30,16 @@ def claim_mapping_for(provider_key: str) -> dict:
                 "family_name": "last_name", "email": "email",
             })
     return {}
+
+
+def provider_trusts_email(provider_key: str) -> bool:
+    """`trust_email: true` déclaré pour ce fournisseur (voir config.py::IdentityProviderConfig)."""
+    return any(provider.key == provider_key and provider.trust_email for provider in settings.identity_providers)
+
+
+def claim_is_true(value) -> bool:
+    """Revendication booléenne : `true` en JSON, ou la chaîne "true" que certains fournisseurs
+    envoient à la place. Toute autre valeur, absence comprise, vaut faux."""
+    if isinstance(value, bool):
+        return value
+    return isinstance(value, str) and value.strip().lower() == "true"

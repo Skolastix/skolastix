@@ -28,11 +28,29 @@ from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 from fastapi import HTTPException, Request, Response
 
 from backend.app.core.config import settings
+from backend.app.core.secret_key import instance_secret_key
 
 COOKIE_NAME = "skolastix_session"
 _REFRESH_THRESHOLD_SECONDS = 5 * 60
 
-_serializer = URLSafeTimedSerializer(settings.secret_key, salt="klepsydrix-instance-session")
+_SALT = "klepsydrix-instance-session"
+
+
+class _LazySerializer:
+    """Le signataire des cookies, construit au premier usage avec la clé de l'instance (voir
+    core/secret_key.py) : importer ce module ne doit ni lire ni créer `run/secret_key`."""
+
+    def _get(self) -> URLSafeTimedSerializer:
+        return URLSafeTimedSerializer(instance_secret_key(), salt=_SALT)
+
+    def dumps(self, obj):
+        return self._get().dumps(obj)
+
+    def loads(self, token, **kwargs):
+        return self._get().loads(token, **kwargs)
+
+
+_serializer = _LazySerializer()
 
 
 def _max_age_seconds() -> int:
@@ -90,12 +108,21 @@ class InstanceSession:
     first_name: str | None = None
     last_name: str | None = None
     email: str | None = None
+    # Le fournisseur se porte-t-il garant de `email` ? Vrai seulement si sa revendication
+    # `email_verified` vaut vrai, ou s'il est déclaré `trust_email: true` dans instance.yaml (voir
+    # config.py::IdentityProviderConfig) ; calculé une fois, au retour du fournisseur
+    # (auth_endpoints.py::oidc_callback). Seule une adresse garantie peut promouvoir un compte « en
+    # attente » (database.py::current_db_user) : chez un fournisseur où l'on déclare son adresse sans
+    # la prouver, quiconque déclarait celle de l'administrateur désigné d'une base prenait sa place
+    # (audit d'architecture du 2026-12-29, SEC-5). Faux pour le provider local et pour un cookie
+    # émis avant ce champ (une reconnexion suffit).
+    email_verified: bool = False
 
 
 def set_session_cookie(
     response: Response, provider_key: str, subject: str,
     first_name: str | None = None, last_name: str | None = None, email: str | None = None,
-    logged_in_at: datetime | None = None, db_slug: str | None = None,
+    logged_in_at: datetime | None = None, db_slug: str | None = None, email_verified: bool = False,
 ) -> None:
     """
     `logged_in_at` : ne le passer QUE pour reporter une valeur déjà existante (réémission par
@@ -111,6 +138,7 @@ def set_session_cookie(
         "provider_key": provider_key, "subject": subject,
         "first_name": first_name, "last_name": last_name, "email": email,
         "logged_in_at": logged_in_at.isoformat(), "db_slug": db_slug,
+        "email_verified": email_verified,
     })
     response.set_cookie(
         COOKIE_NAME, token, max_age=_max_age_seconds(), httponly=True, samesite="lax", path="/",
@@ -140,6 +168,7 @@ def require_instance_session(request: Request, response: Response) -> InstanceSe
         provider_key=data["provider_key"], subject=data["subject"], logged_in_at=logged_in_at,
         db_slug=data.get("db_slug"),
         first_name=data.get("first_name"), last_name=data.get("last_name"), email=data.get("email"),
+        email_verified=data.get("email_verified") is True,
     )
     # Cookie local émis AVANT l'introduction de `db_slug` : impossible de savoir dans quelle base
     # le mot de passe avait été vérifié, donc impossible d'appliquer le contrôle de
@@ -158,5 +187,36 @@ def require_instance_session(request: Request, response: Response) -> InstanceSe
             response, provider_key=session.provider_key, subject=session.subject,
             first_name=session.first_name, last_name=session.last_name, email=session.email,
             logged_in_at=session.logged_in_at, db_slug=session.db_slug,
+            email_verified=session.email_verified,
         )
     return session
+
+
+def identity_valid_in(session: InstanceSession, slug: str) -> bool:
+    """
+    Cette identité peut-elle être recherchée dans la base `slug` ? Règle UNIQUE, appliquée partout
+    où une identité d'instance rencontre une base : données applicatives
+    (database.py::current_db_user) et console d'instance (instance_admin.py::is_db_admin,
+    identity_exists_in, donc administrable_databases, databases_for_identity et require_admin_of).
+
+    - identité locale : seulement dans la base où son mot de passe a été vérifié (`db_slug`). Son
+      identifiant est choisi librement par l'administrateur de n'importe quelle base, il ne prouve
+      rien ailleurs ;
+    - identité fédérée (OIDC) : partout, son `subject` est émis par un tiers, hors de portée d'un
+      administrateur de base ;
+    - mot de passe maître : nulle part. Il ouvre la console en super-administrateur, jamais un
+      compte d'une base.
+
+    Pourquoi une seule fonction : la règle de la liaison locale avait été écrite dans
+    `current_db_user` seulement. La console, qui faisait sa propre recherche, l'ignorait — un
+    administrateur d'une base A qui donnait à son compte local l'identifiant de l'administrateur
+    d'une base B obtenait la sauvegarde, la restauration et la suppression de B (audit
+    d'architecture du 2026-12-29, SEC-1).
+    """
+    from backend.app.core.master_auth import MASTER_PROVIDER_KEY
+
+    if session.provider_key == MASTER_PROVIDER_KEY:
+        return False
+    if session.provider_key == "local":
+        return session.db_slug is not None and session.db_slug == slug
+    return True

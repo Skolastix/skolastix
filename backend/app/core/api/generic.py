@@ -51,6 +51,39 @@ from sqlalchemy.orm import object_session, selectinload
 
 
 def sqla_to_dict(obj) -> Dict[str, Any]:
+    """
+    Ligne renvoyée par l'API générique pour un enregistrement, avec le nom de ses enregistrements
+    liés (`relation_names`, voir core/api/relation_names.py). Pour plusieurs enregistrements, passer
+    par `serialize_records`, qui lit ces noms en lot pour toute la page.
+    """
+    if obj is None:
+        return {}
+    return serialize_records([obj])[0]
+
+
+def serialize_records(records: list, db: Optional[Session] = None) -> List[Dict[str, Any]]:
+    """
+    Lignes de plusieurs enregistrements, avec le nom de leurs enregistrements liés lu EN LOT : une
+    requête par modèle cible pour toute la liste, jamais une par ligne (architecture.md § 18.D).
+    `db` : la session de la requête ; à défaut, celle des enregistrements (sans session, par
+    exemple un objet pas encore enregistré, les lignes n'ont pas de `relation_names`).
+    """
+    from backend.app.core.api.relation_names import attach_relation_names
+
+    rows = [_record_to_dict(record) for record in records]
+    by_model: Dict[type, List[int]] = {}
+    for index, record in enumerate(records):
+        if record is not None:
+            by_model.setdefault(type(record), []).append(index)
+    for indexes in by_model.values():
+        first = records[indexes[0]]
+        session = db if db is not None else (object_session(first) if hasattr(first, "__mapper__") else None)
+        if session is not None:
+            attach_relation_names(session, [records[i] for i in indexes], [rows[i] for i in indexes])
+    return rows
+
+
+def _record_to_dict(obj) -> Dict[str, Any]:
     if obj is None:
         return {}
     
@@ -198,6 +231,21 @@ def _is_blob_info(info) -> bool:
     return (info or {}).get("type") in ("json", "binary")
 
 
+def _add_relation_names_field(model, fields: dict) -> None:
+    """
+    `relation_names` dans le schéma de LECTURE (sans quoi la réponse, validée par ce schéma, la
+    perdrait) : nom des enregistrements liés de la ligne (core/api/relation_names.py). Champ de
+    support, jamais une colonne ni un champ de fiche (`hidden`), jamais accepté en entrée (absent
+    des schémas de création et de mise à jour).
+    """
+    from backend.app.core.api.relation_names import RELATION_NAMES_FIELD, relation_fields
+
+    if relation_fields(model):
+        fields[RELATION_NAMES_FIELD] = (Optional[Dict[str, Any]], Field(None, json_schema_extra={
+            "hidden": True, "readOnly": True, "sortable": False, "filterable": False, "groupable": False,
+        }))
+
+
 def make_pydantic_model(model, all_optional=False, include_id=False):
     fields = {}
     if issubclass(model, TransientModel):
@@ -216,6 +264,8 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
             _publish_capabilities(json_schema_extra, multiple=info.get("type") == "multiselect", blob=_is_blob_info(info))
             field_kwargs["json_schema_extra"] = json_schema_extra
             fields[field] = (Optional[Any], Field(None, **field_kwargs))
+        if include_id:
+            _add_relation_names_field(model, fields)
         suffix = "_ReadPayload" if include_id else ("_UpdatePayload" if all_optional else "_CreatePayload")
         base_name = getattr(model, "__tablename__", model.__name__)
         return create_model(f"{base_name}{suffix}", **fields)
@@ -384,6 +434,8 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
                 item_type = Union[int, Dict[str, Any]] if rel.secondary is None else int
                 fields[field_name] = (Optional[List[item_type]], Field(None, title=title, json_schema_extra=rel_schema_extra))
             
+    if include_id:
+        _add_relation_names_field(model, fields)
     suffix = "_ReadPayload" if include_id else ("_UpdatePayload" if all_optional else "_CreatePayload")
     base_name = getattr(model, "__tablename__", model.__name__)
     config = None
@@ -392,12 +444,18 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
         config = ConfigDict(json_schema_extra={"copyable": False})
     return create_model(f"{base_name}{suffix}", __config__=config, **fields)
 
+# Taille de page maximale de la route de liste (audit BACK-4) : sans borne, un seul
+# `?limit=100000` occupait le worker unique, pour toutes les bases de l'instance, avec le seul droit
+# de lecture. Le front pagine par 500 (`fetchAllGenericItems`) et ne demande jamais plus de 1 000.
+MAX_LIST_LIMIT = 1000
+
+
 def make_list_endpoint(model):
     def list_endpoint(
         request: Request,
         school_id: Optional[int] = None,
         skip: int = Query(0, ge=0),
-        limit: int = Query(100, ge=1),
+        limit: int = Query(100, ge=1, le=MAX_LIST_LIMIT),
         order: Optional[str] = Query(None, description="Ordre de tri à la façon d'Odoo (« name, start_date desc »), à la place de l'ordre du modèle."),
         db: Session = Depends(get_db)
     ):
@@ -460,7 +518,7 @@ def make_list_endpoint(model):
         prefetch_for_serialization(db, items)
         return {
             "total": total,
-            "items": [sqla_to_dict(item) for item in items]
+            "items": serialize_records(items, db),
         }
     return list_endpoint
 
@@ -472,15 +530,6 @@ def make_get_endpoint(model):
             raise HTTPException(status_code=404, detail=_("Élément introuvable."))
         return sqla_to_dict(item)
     return get_endpoint
-
-def make_display_name_endpoint(model):
-    def display_name_endpoint(item_id: int, db: Session = Depends(get_db)):
-        from backend.app.core.access_control import get_display_name_unchecked
-        name = get_display_name_unchecked(db, model, item_id)
-        if name is None:
-            raise HTTPException(status_code=404, detail=_("Élément introuvable."))
-        return {"id": item_id, "display_name": name}
-    return display_name_endpoint
 
 def make_create_endpoint(model, payload_schema):
     def create_endpoint(payload: payload_schema, db: Session = Depends(get_db)):
@@ -591,12 +640,37 @@ def make_defaults_endpoint(model):
 
     return defaults_endpoint
 
+def require_delete_confirmation(db: Session, records: list, confirmations: Optional[str]) -> None:
+    """
+    Confirmation à la suppression (`CRUDMixin.delete_confirmations`, audit d'architecture SEP-4) :
+    si la suppression de l'un des enregistrements a des effets ailleurs, et que l'appel ne porte
+    pas `?confirmations=<json>`, rien n'est supprimé et la réponse est 409 `confirmation_required`
+    avec ces effets (fusionnés pour une sélection). L'interface les montre (useSaveConfirmation.ts)
+    puis rejoue la même suppression, confirmée. Les effets eux-mêmes sont appliqués par `delete()`,
+    dans la même transaction que la suppression, que l'appel soit confirmé ou non : un appel direct
+    à l'API qui confirme d'emblée les subit aussi.
+    """
+    if confirmations is not None:
+        return
+    from backend.app.core.models.base import merge_confirmations
+
+    specs = []
+    for record in records:
+        hook = getattr(record, "delete_confirmations", None)
+        if callable(hook):
+            specs.append(hook(db))
+    spec = merge_confirmations(*specs)
+    if spec:
+        raise HTTPException(status_code=409, detail={"confirmation_required": spec})
+
+
 def make_delete_endpoint(model, resource_name: str):
-    def delete_endpoint(item_id: int, db: Session = Depends(get_db)):
+    def delete_endpoint(item_id: int, confirmations: Optional[str] = None, db: Session = Depends(get_db)):
         items = model.read(db, domain={"id": item_id})
         item = items[0] if items else None
         if not item:
             raise HTTPException(status_code=404, detail=_("Élément introuvable."))
+        require_delete_confirmation(db, [item], confirmations)
         # Traduction des exceptions métier : core/error_handlers.py (voir create_endpoint).
         item.delete(db)
         return {"status": "success", "message": f"Élément {item_id} de {resource_name} supprimé avec succès."}
@@ -608,7 +682,7 @@ class BulkDeletePayload(BaseModel):
 
 
 def make_bulk_delete_endpoint(model, resource_name: str):
-    def bulk_delete_endpoint(payload: BulkDeletePayload, db: Session = Depends(get_db)):
+    def bulk_delete_endpoint(payload: BulkDeletePayload, confirmations: Optional[str] = None, db: Session = Depends(get_db)):
         """
         Supprime toute la sélection, ou rien : une seule transaction (get_db annule tout à la
         première erreur). Boucler côté interface sur DELETE /{id} laisserait, au 7e refus, les 6
@@ -624,6 +698,7 @@ def make_bulk_delete_endpoint(model, resource_name: str):
         from sqlalchemy import select
 
         records = model.browse(db, payload.ids)
+        require_delete_confirmation(db, records, confirmations)
         for record in records:
             still_there = db.execute(select(model.id).where(model.id == record.id)).first()
             if still_there is None:
@@ -637,12 +712,12 @@ class CallPayload(BaseModel):
     args: Optional[List[Any]] = []
     kwargs: Optional[Dict[str, Any]] = {}
 
-def serialize_execution_result(result):
-    if result is None:
-        return None
-    # Garde-fou de sortie (voir core/system_mode.py) : un objet lu par `sudo` ne repart jamais tel
-    # quel vers l'utilisateur. Renvoyer une donnée lue sans filtre doit être une décision écrite —
-    # un dictionnaire construit exprès —, jamais un objet système qui aurait fuité par accident.
+def serialize_execution_result_guard(result) -> None:
+    """
+    Garde-fou de sortie (voir core/system_mode.py) : un objet lu par `sudo` ne repart jamais tel
+    quel vers l'utilisateur. Renvoyer une donnée lue sans filtre doit être une décision écrite —
+    un dictionnaire construit exprès —, jamais un objet système qui aurait fuité par accident.
+    """
     if hasattr(result, "__table__"):
         from backend.app.core.system_mode import is_system_object
         if is_system_object(result):
@@ -650,7 +725,19 @@ def serialize_execution_result(result):
                 f"Un objet {type(result).__name__} lu en mode système (sudo) ne peut pas être renvoyé "
                 "tel quel à l'utilisateur : renvoyer un dictionnaire construit explicitement."
             )
+
+
+def serialize_execution_result(result):
+    if result is None:
+        return None
+    serialize_execution_result_guard(result)
     if isinstance(result, list):
+        if result and all(hasattr(item, "__table__") or isinstance(item, TransientModel) for item in result):
+            # Liste d'enregistrements : noms des liens lus en lot (serialize_records), après le
+            # garde-fou de chaque objet.
+            for item in result:
+                serialize_execution_result_guard(item)
+            return serialize_records(result)
         return [serialize_execution_result(item) for item in result]
     if isinstance(result, dict):
         return {k: serialize_execution_result(v) for k, v in result.items()}
@@ -881,7 +968,7 @@ def make_copy_endpoint(model):
         db.flush()
         for new_item in copies:
             db.refresh(new_item)
-        return {"status": "success", "items": [sqla_to_dict(new_item) for new_item in copies]}
+        return {"status": "success", "items": serialize_records(copies, db)}
     return copy_endpoint
 
 
@@ -971,19 +1058,6 @@ for resource_name, model in MODEL_MAP.items():
         methods=["GET"],
         response_model=read_schema,
         summary=f"Obtenir un(e) {resource_name} par ID",
-        tags=[resource_name],
-        dependencies=guard,
-    )
-
-    # 2bis. Libellé seul d'une ressource, en lecture privilégiée (voir architecture.md,
-    # "display_name d'une relation non lisible" — moteur de droits) — pour résoudre le libellé
-    # d'une relation que l'utilisateur courant ne peut pas lire dans son intégralité.
-    router.add_api_route(
-        path=f"/{resource_name}/{{item_id}}/display_name",
-        endpoint=make_display_name_endpoint(model),
-        methods=["GET"],
-        response_model=Dict[str, Any],
-        summary=f"Obtenir le libellé (display_name) d'un(e) {resource_name} par ID, sans contrôle de droit",
         tags=[resource_name],
         dependencies=guard,
     )

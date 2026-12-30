@@ -27,7 +27,7 @@ class WeekCalendar(Base):
     # Jamais dupliqué seul (architecture.md § 15.AM) : une semaine par date de début.
     __copyable__ = False
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     begin_date: Mapped[date] = mapped_column(Date, unique=True, index=True, nullable=False, info={"label": N_("Lundi de la semaine")})
     week_type: Mapped[Any] = mapped_column(Enum(WeekType, name="week_type_enum"), nullable=False, info={
         "label": N_("Type de semaine"), "type": "select",

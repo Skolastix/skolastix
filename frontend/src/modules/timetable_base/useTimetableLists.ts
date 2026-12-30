@@ -12,7 +12,7 @@ import { periodsList, groupsList, classPartsList, materialsList, subjectsList } 
 function bindGenericListQuery(resourceName: string, target: Ref<any[]>) {
   const query = useQuery({
     queryKey: genericCacheKey(resourceName),
-    queryFn: () => api.fetchAllGenericItems(resourceName),
+    queryFn: ({ signal }) => api.fetchAllGenericItems(resourceName, undefined, undefined, { signal }),
   });
   watch(() => query.data.value, (val) => {
     if (val) target.value = val.items || [];

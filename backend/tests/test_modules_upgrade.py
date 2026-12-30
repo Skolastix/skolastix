@@ -167,6 +167,9 @@ class Instance:
     def drop(self) -> None:
         if self.backend == "postgresql":
             subprocess.run(["dropdb", "-h", "/var/run/postgresql", "--if-exists", self.slug], capture_output=True)
+            # Rôle dédié créé avec la base (db_admin_ops.create_database, SEC-3).
+            from backend.app.core.db_admin_ops import database_role_name
+            subprocess.run(["dropuser", "-h", "/var/run/postgresql", "--if-exists", database_role_name(self.slug)], capture_output=True)
 
 
 BASE = ["timetable_base"]
@@ -387,12 +390,13 @@ class TestRelaxNotNull:
     def _check(self, engine):
         from sqlalchemy import inspect, text
         from backend.app.core.modules.schema import relax_not_null
+        from backend.app.core.models.base import sqlite_foreign_keys_suspended
 
         with engine.begin() as c:
             c.execute(text('CREATE TABLE "demo_relax" (id INTEGER PRIMARY KEY, code VARCHAR(8) NOT NULL, other VARCHAR(5) NOT NULL, UNIQUE (code))'))
             c.execute(text('CREATE INDEX ix_demo_relax_other ON demo_relax (other)'))
             c.execute(text("INSERT INTO demo_relax (id, code, other) VALUES (1, 'A', 'x')"))
-        with engine.begin() as c:
+        with sqlite_foreign_keys_suspended(engine) as c, c.begin():
             assert relax_not_null(c, "demo_relax", "code") is True
             assert relax_not_null(c, "demo_relax", "code") is False
         with engine.begin() as c:
@@ -550,6 +554,7 @@ class TestSetForeignKeyOndelete:
     def _check(self, engine):
         from sqlalchemy import inspect, text
         from backend.app.core.modules.schema import set_foreign_key_ondelete
+        from backend.app.core.models.base import sqlite_foreign_keys_suspended
 
         with engine.begin() as c:
             c.execute(text('CREATE TABLE "parents_demo" (id INTEGER PRIMARY KEY)'))
@@ -561,7 +566,7 @@ class TestSetForeignKeyOndelete:
             c.execute(text("CREATE INDEX ix_children_demo_parent ON children_demo (parent_id)"))
             c.execute(text("INSERT INTO parents_demo (id) VALUES (1)"))
             c.execute(text("INSERT INTO children_demo (id, parent_id, other_id) VALUES (1, 1, 1)"))
-        with engine.begin() as c:
+        with sqlite_foreign_keys_suspended(engine) as c, c.begin():
             assert set_foreign_key_ondelete(c, "children_demo", "parent_id", "SET NULL") is True
             assert set_foreign_key_ondelete(c, "children_demo", "parent_id", "SET NULL") is False
         with engine.begin() as c:
@@ -569,9 +574,7 @@ class TestSetForeignKeyOndelete:
             assert rules == {"parent_id": "SET NULL", "other_id": "CASCADE"}
             assert c.execute(text("SELECT id, parent_id FROM children_demo")).all() == [(1, 1)]
             assert "ix_children_demo_parent" in {i["name"] for i in inspect(c).get_indexes("children_demo")}
-        with engine.begin() as c:
-            if c.dialect.name == "sqlite":
-                c.execute(text("PRAGMA foreign_keys = ON"))
+        with engine.begin() as c:  # clés étrangères appliquées à toute connexion (models/base.py)
             c.execute(text("DELETE FROM parents_demo WHERE id = 1"))
             assert c.execute(text("SELECT count(*) FROM children_demo")).scalar() == 0  # other_id : CASCADE
 
@@ -605,6 +608,7 @@ class TestDropForeignKeyColumn:
     def _check(self, engine):
         from sqlalchemy import inspect, text
         from backend.app.core.modules.schema import drop_column
+        from backend.app.core.models.base import sqlite_foreign_keys_suspended
 
         with engine.begin() as c:
             c.execute(text('CREATE TABLE "parents_demo" (id INTEGER PRIMARY KEY)'))
@@ -617,7 +621,7 @@ class TestDropForeignKeyColumn:
             c.execute(text("CREATE INDEX ix_children_demo_name ON children_demo (name)"))
             c.execute(text("INSERT INTO parents_demo (id) VALUES (1)"))
             c.execute(text("INSERT INTO children_demo (id, parent_id, other_id, name) VALUES (1, 1, 1, 'a')"))
-        with engine.begin() as c:
+        with sqlite_foreign_keys_suspended(engine) as c, c.begin():
             assert drop_column(c, "children_demo", "parent_id") is True
             assert drop_column(c, "children_demo", "parent_id") is False
         with engine.begin() as c:
@@ -684,12 +688,13 @@ class TestSetServerDefault:
     def _check(self, engine):
         from sqlalchemy import inspect, text
         from backend.app.core.modules.schema import set_server_default
+        from backend.app.core.models.base import sqlite_foreign_keys_suspended
 
         with engine.begin() as c:
             c.execute(text('CREATE TABLE "demo_default" (id INTEGER PRIMARY KEY, total INTEGER NOT NULL, label VARCHAR(10))'))
             c.execute(text('CREATE INDEX ix_demo_default_label ON demo_default (label)'))
             c.execute(text("INSERT INTO demo_default (id, total, label) VALUES (1, 5, 'a')"))
-        with engine.begin() as c:
+        with sqlite_foreign_keys_suspended(engine) as c, c.begin():
             assert set_server_default(c, "demo_default", "total", "'0'") is True
             assert set_server_default(c, "demo_default", "total", "'0'") is False
         with engine.begin() as c:

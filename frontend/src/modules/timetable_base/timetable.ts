@@ -3,10 +3,10 @@
 // verrouiller, réinitialiser) et score. Repris d'App.vue (specs/archive/plan_modularite.md, lot 8) sans changement
 // de comportement : l'application ne connaît plus l'emploi du temps, elle appelle les branchements
 // renvoyés par `setupTimetable` (rechargement, ressource modifiée, impact d'une suppression…).
-import { computed, ref, watch } from 'vue';
-import type { AppHooks, AppHost, DeleteImpact, TimetableScore } from '../registry';
+import { computed, ref, toRaw, watch } from 'vue';
+import type { AppHooks, AppHost, TimetableScore } from '../registry';
 import { getAppHost, getModuleHooks } from '../registry';
-import type { Course, Timeslot, Teacher, NonTeachingStaff, Division, Classroom } from '../../types';
+import type { Course, CourseClassroomRequirement, Timeslot, Teacher, NonTeachingStaff, Division, Classroom } from '../../types';
 import * as api from '../../services/api';
 import { useDataStore } from '../../stores/data';
 import { useGridStore, readGridPreferences, writeGridPreferences } from '../../stores/grid';
@@ -22,6 +22,9 @@ const host = (): AppHost => getAppHost();
 
 // Données de la grille, partagées par ses panneaux (TimetableView, PreferenceView) et la Fiche T.
 export const courses = ref<Course[]>([]);
+// Cours de la grille par identifiant : suit les remplacements faits par les gestes (`courses` est
+// la seule vérité ; la copie du store `data`, en `shallowRef`, n'est relue qu'au chargement).
+const courseById = computed(() => new Map(courses.value.map(c => [c.id, c])));
 export const timeslots = ref<Timeslot[]>([]);
 export const teachers = ref<Teacher[]>([]);
 export const nonTeachingStaffs = ref<NonTeachingStaff[]>([]);
@@ -81,8 +84,25 @@ export function heatmapProvider() {
   return provider;
 }
 
+// Caches des modules tirés des données de la grille (heatmap et score locaux du mode client,
+// modules/timetable_solver/useLocalHeatmap.ts) : chaque modification de la grille les tient à jour
+// par son delta (`courseMoved` : créneau et semaine), ou les vide (`dataChanged`) quand elle change
+// autre chose — sinon l'aide au placement et le score affichés seraient faux.
 function notifyCourseMoved(courseId: number, timeslotId: number | null, weekType: string | null) {
   for (const hook of getModuleHooks('courseMoved')) hook(courseId, timeslotId, weekType);
+}
+
+function notifyDataChanged() {
+  for (const hook of getModuleHooks('dataChanged')) hook();
+}
+
+// Cours renvoyé par le serveur après un geste sur la grille. Le delta ne porte que le créneau et la
+// semaine : un changement de durée (bords du cours, fenêtre de conflit, annulation d'un changement
+// de durée) touche aussi des données dérivées du problème (poids pédagogique, présences sur les
+// sites) — le cache est alors vidé, comme pour un cours inconnu.
+function notifyCourseUpdated(previous: Course | undefined, updated: Course) {
+  if (!previous || previous.duration_minutes !== updated.duration_minutes) notifyDataChanged();
+  else notifyCourseMoved(updated.id, updated.timeslot_id, updated.week_type);
 }
 
 // --- Ressources affichées, dans l'ordre (archive/proposition_visualiseur_evolutions.md § 5). Les quatre listes
@@ -204,7 +224,7 @@ export function toggleCourseSelection(id: number, event?: MouseEvent, fromForm =
   // Ciblage automatique : le clic met à jour les filtres sur les ressources du dernier cours cliqué.
   if (gridStore.autoTarget && !fromForm) {
     const targetId = gridStore.selectedCourseIds[gridStore.selectedCourseIds.length - 1];
-    applyAutoTarget(targetId !== undefined ? dataStore.courseMap[targetId] : undefined);
+    applyAutoTarget(targetId !== undefined ? courseById.value.get(targetId) : undefined);
   }
 }
 
@@ -227,7 +247,49 @@ export function clearCourseSelection() {
 // timeslots : filtré ?active=true côté serveur (Timeslot.active, hybrid_property SQL, voir
 // timeslot.py) — remplace Timeslot.get_active_timeslots() qui faisait la même chose à la main
 // dans l'ancien endpoint dédié.
-export async function loadData() {
+// Ressources lues par la grille, chacune sous sa clé de cache, et ce qu'on en fait une fois lues.
+type GridResource = 'teachers' | 'classrooms' | 'divisions' | 'non_teaching_staffs' | 'courses' | 'timeslots' | 'course_classroom_requirements' | 'sites';
+const GRID_RESOURCES: GridResource[] = ['teachers', 'classrooms', 'divisions', 'non_teaching_staffs', 'courses', 'timeslots', 'course_classroom_requirements', 'sites'];
+// timeslots : seulement les créneaux actifs ; la clé de cache porte le filtre.
+const GRID_FILTERS: Partial<Record<GridResource, Record<string, boolean>>> = { timeslots: { active: true } };
+const gridCacheKey = (resource: GridResource) => genericCacheKey(resource, GRID_FILTERS[resource]);
+
+function storeGridResource(resource: GridResource, items: unknown[]) {
+  switch (resource) {
+    case 'teachers': dataStore.setTeachers(items as Teacher[]); teachers.value = items as Teacher[]; break;
+    case 'classrooms': dataStore.setClassrooms(items as Classroom[]); classrooms.value = items as Classroom[]; break;
+    case 'divisions': dataStore.setDivisions(items as Division[]); divisions.value = items as Division[]; break;
+    case 'non_teaching_staffs': dataStore.setNonTeachingStaffs(items as NonTeachingStaff[]); nonTeachingStaffs.value = items as NonTeachingStaff[]; break;
+    case 'courses': dataStore.setCourses(items as Course[]); courses.value = items as Course[]; break;
+    case 'timeslots': dataStore.setTimeslots(items as Timeslot[]); timeslots.value = items as Timeslot[]; break;
+    // course_classroom_requirements : chargé aux côtés de courses (même cycle de vie — toute
+    // résolution qui réécrit l'un réécrit potentiellement l'autre, voir plan salles §1.4/§4) pour
+    // résoudre course.classroom_requirement_ids (ids de ligne) en classroom_id réels côté
+    // affichage/filtrage grille (dataStore.courseClassroomIdsMap).
+    case 'course_classroom_requirements': dataStore.setCourseClassroomRequirements(items as CourseClassroomRequirement[]); break;
+    case 'sites': dataStore.setSites(items as Parameters<typeof dataStore.setSites>[0]); break;
+  }
+}
+
+// Ce qu'une ressource modifiée ailleurs (fiche complète, liste, assistant) oblige la grille à relire
+// (audit FRONT-5, « mise à jour ciblée ») : elle-même, et les cours quand sa modification peut toucher
+// leurs liens (suppression avec impact, cascade) ; pas les huit ressources de la grille.
+export const GRID_RELOAD_ON_MUTATION: Record<string, GridResource[]> = {
+  teachers: ['teachers', 'courses'],
+  divisions: ['divisions', 'courses', 'course_classroom_requirements'],
+  classrooms: ['classrooms', 'courses', 'course_classroom_requirements'],
+  courses: ['courses', 'course_classroom_requirements'],
+  groups: ['courses'],
+};
+
+/** Ressources de la grille marquées périmées, sans les relire tout de suite : la grille vient de
+ *  recevoir le changement (cours renvoyés par le serveur) ; les autres écrans relisent à leur tour. */
+function markGridResourcesStale(resources: GridResource[]) {
+  for (const resource of resources) void host().queryClient.invalidateQueries({ queryKey: genericCacheKey(resource) });
+}
+
+export async function loadData(only?: GridResource[]) {
+  const resources = only ?? GRID_RESOURCES;
   try {
     // Invalider explicitement avant de (re)fetch : loadData() est appelée dans des contextes où
     // le serveur vient de changer sous nos pieds (fin de résolution détectée via le jeton
@@ -238,57 +300,25 @@ export async function loadData() {
     // fin réelle) : loadData() rendrait alors silencieusement les données pré-solve, malgré la
     // notification annonçant un rechargement (bug constaté sur "Optimiser l'emploi du temps").
     // Même geste que refreshFkOptionsForResource ci-dessous, généralisé à toutes les clés lues ici.
-    await Promise.all([
-      host().queryClient.invalidateQueries({ queryKey: genericCacheKey('teachers') }),
-      host().queryClient.invalidateQueries({ queryKey: genericCacheKey('classrooms') }),
-      host().queryClient.invalidateQueries({ queryKey: genericCacheKey('divisions') }),
-      host().queryClient.invalidateQueries({ queryKey: genericCacheKey('non_teaching_staffs') }),
-      host().queryClient.invalidateQueries({ queryKey: genericCacheKey('courses') }),
-      host().queryClient.invalidateQueries({ queryKey: genericCacheKey('timeslots', { active: true }) }),
-      host().queryClient.invalidateQueries({ queryKey: genericCacheKey('course_classroom_requirements') }),
-      host().queryClient.invalidateQueries({ queryKey: genericCacheKey('sites') }),
-    ]);
+    // Même raison pour les caches des modules (heatmap et score locaux) : la grille est relue,
+    // ce qui en est tiré l'est aussi — dont un cours créé ou dupliqué, absent du problème en cache.
+    notifyDataChanged();
+    await Promise.all(resources.map(resource => host().queryClient.invalidateQueries({ queryKey: gridCacheKey(resource) })));
 
-    const [teachersRes, classroomsRes, divisionsRes, nonTeachingRes, coursesRes, timeslotsRes, classroomRequirementsRes] = await Promise.all([
-      host().queryClient.fetchQuery({ queryKey: genericCacheKey('teachers'), queryFn: () => api.fetchAllGenericItems('teachers') }),
-      host().queryClient.fetchQuery({ queryKey: genericCacheKey('classrooms'), queryFn: () => api.fetchAllGenericItems('classrooms') }),
-      host().queryClient.fetchQuery({ queryKey: genericCacheKey('divisions'), queryFn: () => api.fetchAllGenericItems('divisions') }),
-      host().queryClient.fetchQuery({ queryKey: genericCacheKey('non_teaching_staffs'), queryFn: () => api.fetchAllGenericItems('non_teaching_staffs') }),
-      host().queryClient.fetchQuery({ queryKey: genericCacheKey('courses'), queryFn: () => api.fetchAllGenericItems('courses') }),
-      host().queryClient.fetchQuery({ queryKey: genericCacheKey('timeslots', { active: true }), queryFn: () => api.fetchAllGenericItems('timeslots', undefined, { active: true }) }),
-      // course_classroom_requirements : chargé aux côtés de courses (même cycle de vie — toute
-      // résolution qui réécrit l'un réécrit potentiellement l'autre, voir plan salles §1.4/§4) pour
-      // résoudre course.classroom_requirement_ids (ids de ligne) en classroom_id réels côté
-      // affichage/filtrage grille (dataStore.courseClassroomIdsMap).
-      host().queryClient.fetchQuery({ queryKey: genericCacheKey('course_classroom_requirements'), queryFn: () => api.fetchAllGenericItems('course_classroom_requirements') }),
-    ]);
-
-    // Remplir le store pour accès O(1)
-    dataStore.setCourses(coursesRes.items);
-    dataStore.setTimeslots(timeslotsRes.items);
-    dataStore.setTeachers(teachersRes.items);
-    dataStore.setNonTeachingStaffs(nonTeachingRes.items);
-    dataStore.setDivisions(divisionsRes.items);
-    dataStore.setClassrooms(classroomsRes.items);
-    dataStore.setCourseClassroomRequirements(classroomRequirementsRes.items);
     // Sites distants (spec.md BR-007, lot 5) : nom et couleur du site sur les cartes et dans la
     // Fiche T. Facultatif : sans droit de lecture ou en cas d'erreur, la grille s'affiche sans.
-    try {
-      const sitesRes = await host().queryClient.fetchQuery({ queryKey: genericCacheKey('sites'), queryFn: () => api.fetchAllGenericItems('sites') });
-      dataStore.setSites(sitesRes.items);
-    } catch {
-      dataStore.setSites([]);
-    }
+    const fetched = await Promise.all(resources.map(resource => host().queryClient.fetchQuery({
+      queryKey: gridCacheKey(resource),
+      queryFn: ({ signal }) => api.fetchAllGenericItems(resource, undefined, GRID_FILTERS[resource], { signal }),
+    }).catch((err) => {
+      if (resource === 'sites') return { total: 0, items: [] };
+      throw err;
+    })));
+    resources.forEach((resource, i) => storeGridResource(resource, fetched[i].items));
 
-    courses.value = coursesRes.items;
-    timeslots.value = timeslotsRes.items;
-    teachers.value = teachersRes.items;
-    nonTeachingStaffs.value = nonTeachingRes.items;
-    divisions.value = divisionsRes.items;
-    classrooms.value = classroomsRes.items;
-
-    ownTeacherId = await resolveOwnTeacherId();
-    await loadStudents();
+    if (resources.includes('teachers')) ownTeacherId = await resolveOwnTeacherId();
+    // Les élèves sont rangés par classe : relus avec la grille entière ou avec les classes.
+    if (!only || resources.includes('divisions')) await loadStudents();
     updateDefaultSelection();
 
     try {
@@ -301,6 +331,36 @@ export async function loadData() {
   }
 }
 
+/** Cours créés par un geste de la grille (création en dessinant, duplication) : ajoutés à la grille
+ *  avec leurs exigences de salle, sans relire les huit ressources (audit FRONT-5). */
+async function addCoursesToGrid(created: Course[]) {
+  const known = new Set(courses.value.map(c => c.id));
+  const added = created.filter(c => !known.has(c.id));
+  // Nouveau tableau, objets bruts : la copie du store (`shallowRef`) ne reçoit pas de proxys.
+  const next = [...toRaw(courses.value), ...added];
+  courses.value = next;
+  dataStore.setCourses(next);
+  const rowIds = added.flatMap(c => c.classroom_requirement_ids || []);
+  if (rowIds.length) {
+    const rows = await api.fetchAllGenericItems('course_classroom_requirements', undefined, { ids: rowIds.join(',') });
+    dataStore.setCourseClassroomRequirements([...dataStore.courseClassroomRequirements, ...rows.items]);
+  }
+  markGridResourcesStale(['courses', 'course_classroom_requirements']);
+  // Un cours nouveau est absent du problème gardé par les modules (heatmap et score locaux).
+  notifyDataChanged();
+}
+
+/** Cours supprimés par l'annulation d'une création ou d'une duplication : retirés de la grille. */
+function removeCoursesFromGrid(ids: number[]) {
+  const removed = new Set(ids);
+  const next = toRaw(courses.value).filter(c => !removed.has(c.id));
+  courses.value = next;
+  dataStore.setCourses(next);
+  dataStore.setCourseClassroomRequirements(dataStore.courseClassroomRequirements.filter(r => !removed.has(r.course_id)));
+  markGridResourcesStale(['courses', 'course_classroom_requirements']);
+  notifyDataChanged();
+}
+
 
 // --- Filtre « Élèves » (archive/proposition_visualiseur_evolutions.md § 4 ; spec.md, « Filtre par élève »).
 
@@ -310,7 +370,7 @@ async function loadStudents() {
     const access = await fetchResourceAccess('students');
     if (!access.read) { students.value = []; return; }
     await host().queryClient.invalidateQueries({ queryKey: genericCacheKey('students') });
-    const res = await host().queryClient.fetchQuery({ queryKey: genericCacheKey('students'), queryFn: () => api.fetchAllGenericItems('students') });
+    const res = await host().queryClient.fetchQuery({ queryKey: genericCacheKey('students'), queryFn: ({ signal }) => api.fetchAllGenericItems('students', undefined, undefined, { signal }) });
     const divisionById = new Map(divisions.value.map(d => [d.id, d]));
     students.value = res.items.map((st: any) => {
       const division = divisionById.get(st.division_id) as any;
@@ -470,8 +530,7 @@ function deleteCreatedUndo(ids: number[], gesture: 'duplicate' | 'create'): Undo
     run: async () => {
       await api.deleteGenericItems('courses', ids);
       gridStore.clearCourseSelection();
-      await host().invalidateResource('courses');
-      await loadData();
+      removeCoursesFromGrid(ids);
     },
   };
 }
@@ -508,33 +567,17 @@ export async function undoLast(entry: UndoEntry | null = lastUndo.value) {
 
 // Actions de planification
 export async function onMoveCourse(courseId: number, timeslotId: number, weekType?: 'A' | 'B', undo?: UndoEntry) {
-  const previousCoursesState = JSON.parse(JSON.stringify(courses.value));
   const before = snapshotPlaces([courseId]);
   const oldScore = scoreData.value ? { ...scoreData.value } : null;
 
-  const courseIndex = courses.value.findIndex(c => c.id === courseId);
-  const courseObj = courseIndex !== -1 ? courses.value[courseIndex] : null;
-
-  if (courseIndex !== -1) {
-    courses.value[courseIndex].timeslot_id = timeslotId;
-    if (weekType) {
-      courses.value[courseIndex].week_type = weekType;
-    }
-  }
+  const courseObj = courses.value.find(c => c.id === courseId) ?? null;
+  const rollback = patchCourseOptimistically(courseId, weekType ? { timeslot_id: timeslotId, week_type: weekType } : { timeslot_id: timeslotId });
 
   try {
     const response = await api.updateCourse(courseId, timeslotId, undefined, weekType);
-    
+
     // Mettre à jour tous les cours impactés (le parent + les enfants)
-    if (response.courses) {
-      response.courses.forEach(updatedCourse => {
-        const idx = courses.value.findIndex(c => c.id === updatedCourse.id);
-        if (idx !== -1) {
-          courses.value[idx] = updatedCourse;
-        }
-        notifyCourseMoved(updatedCourse.id, updatedCourse.timeslot_id, updatedCourse.week_type);
-      });
-    }
+    if (response.courses) applyServerCourses(response.courses);
     await refreshScoreAndNotify(oldScore, $gettext('Le cours a été planifié avec succès.'), undo ?? restorePlacesUndo(before, 'move'));
     
     // Alerte en cas de placement sur un créneau indisponible (Rouge / Unsuited) - T025b
@@ -561,7 +604,7 @@ export async function onMoveCourse(courseId: number, timeslotId: number, weekTyp
       }
     }
   } catch (err: any) {
-    courses.value = previousCoursesState;
+    rollback();
     // Chevauchement strict : la fenêtre de conflit liste les cours qui gênent et propose de les
     // retirer (PlacementConflictDialog.vue) ; toute autre erreur reste une notification.
     if (err instanceof api.PlacementConflictError) {
@@ -587,12 +630,43 @@ export interface PendingConflict {
 /** Dépôt refusé pour chevauchement, en attente de la décision de l'utilisateur. */
 export const pendingConflict = ref<PendingConflict | null>(null);
 
+/** Cours renvoyés par le serveur après un geste : chacun remplace le sien dans la grille, et les
+ *  caches des modules suivent (delta ou vidage, voir `notifyCourseUpdated`). Une seule recherche
+ *  d'index pour tout le lot (audit FRONT-5 : mise à jour ciblée, sans recharger la grille). */
 function applyServerCourses(updated: Course[]) {
-  for (const course of updated) {
-    const idx = courses.value.findIndex(c => c.id === course.id);
-    if (idx !== -1) courses.value[idx] = course;
-    notifyCourseMoved(course.id, course.timeslot_id, course.week_type);
-  }
+  const previous = replaceCourses(updated);
+  updated.forEach((course, i) => notifyCourseUpdated(previous[i], course));
+}
+
+/** Remplace dans `courses` les cours reçus (par leur id) ; renvoie les anciens, dans le même ordre
+ *  (`undefined` pour un cours que la grille n'avait pas). */
+function replaceCourses(updated: Course[]): (Course | undefined)[] {
+  const indexById = new Map<number, number>();
+  if (updated.length > 0) courses.value.forEach((c, i) => indexById.set(c.id, i));
+  return updated.map(course => {
+    const idx = indexById.get(course.id);
+    if (idx === undefined) return undefined;
+    const previous = courses.value[idx];
+    courses.value[idx] = course;
+    return previous;
+  });
+}
+
+/** Mise à jour optimiste d'un cours avant la réponse du serveur (glisser-déposer, retrait,
+ *  verrou) : le cours est remplacé par une copie modifiée, et l'ancien objet, intact, est gardé
+ *  pour l'annulation. Audit FRONT-3 : on ne copie plus toute la liste des cours à chaque dépôt
+ *  (`JSON.parse(JSON.stringify(courses))`, 80 à 800 ms selon la taille de l'établissement) ; seule
+ *  la référence du cours touché est retenue. Renvoie la fonction qui le remet en place. */
+function patchCourseOptimistically(courseId: number, patch: Partial<Course>): () => void {
+  const idx = courses.value.findIndex(c => c.id === courseId);
+  if (idx === -1) return () => {};
+  const previous = courses.value[idx];
+  courses.value[idx] = { ...previous, ...patch };
+  return () => {
+    // L'index a pu changer entre-temps (rechargement de la grille) : le cours est recherché.
+    const current = courses.value.findIndex(c => c.id === courseId);
+    if (current !== -1) courses.value[current] = previous;
+  };
 }
 
 export function cancelConflict() {
@@ -735,8 +809,7 @@ export async function createAndPlaceCourse(values: PendingCreation['defaults']) 
       week_type: values.week_type, duration_minutes: pending.durationMinutes, school_id: school,
     });
     pendingCreation.value = null;
-    await host().invalidateResource('courses');
-    await loadData();
+    await addCoursesToGrid([created]);
     // Annuler la création supprime le cours (son placement avec lui).
     await onMoveCourse(created.id, pending.timeslotId, undefined, deleteCreatedUndo([created.id], 'create'));
   } catch (err: any) {
@@ -768,28 +841,16 @@ export async function swapCourseWeeks(courseIds: number[]) {
 }
 
 export async function onUnassignCourse(courseId: number) {
-  const previousCoursesState = JSON.parse(JSON.stringify(courses.value));
   const before = snapshotPlaces([courseId]);
-  const courseIndex = courses.value.findIndex(c => c.id === courseId);
-  if (courseIndex !== -1) {
-    courses.value[courseIndex].timeslot_id = null;
-  }
+  const rollback = patchCourseOptimistically(courseId, { timeslot_id: null });
 
   try {
     const response = await api.updateCourse(courseId, null);
-    
-    if (response.courses) {
-      response.courses.forEach(updatedCourse => {
-        const idx = courses.value.findIndex(c => c.id === updatedCourse.id);
-        if (idx !== -1) {
-          courses.value[idx] = updatedCourse;
-        }
-        notifyCourseMoved(updatedCourse.id, updatedCourse.timeslot_id, updatedCourse.week_type);
-      });
-    }
+
+    if (response.courses) applyServerCourses(response.courses);
     notifyWithUndo('success', $gettext('Le cours a été retiré de la grille.'), restorePlacesUndo(before, 'unassign'));
   } catch (err: any) {
-    courses.value = previousCoursesState;
+    rollback();
     host().notify('error', err.message || $gettext('Impossible de retirer le cours.'));
   }
 }
@@ -805,35 +866,28 @@ export function onCoursePopinCourseUpdated(updatedCourse: Course) {
   if (idx !== -1) {
     courses.value[idx] = updatedCourse;
   }
+  // Enseignants, classes, salles… du cours : hors du delta des caches des modules.
+  notifyDataChanged();
   host().invalidateResource('courses');
 }
 
 export async function onTogglePinCourse(courseId: number) {
-  const previousCoursesState = JSON.parse(JSON.stringify(courses.value));
   const oldScore = scoreData.value ? { ...scoreData.value } : null;
-  const courseIndex = courses.value.findIndex(c => c.id === courseId);
-  if (courseIndex === -1) return;
+  const course = courses.value.find(c => c.id === courseId);
+  if (!course) return;
 
-  const currentPinState = courses.value[courseIndex].is_pinned;
-  const newPinState = !currentPinState;
-
-  courses.value[courseIndex].is_pinned = newPinState;
+  const newPinState = !course.is_pinned;
+  const rollback = patchCourseOptimistically(courseId, { is_pinned: newPinState });
 
   try {
-    const course = courses.value[courseIndex];
     const response = await api.updateCourse(courseId, course.timeslot_id, newPinState);
-    
-    if (response.courses) {
-      response.courses.forEach(updatedCourse => {
-        const idx = courses.value.findIndex(c => c.id === updatedCourse.id);
-        if (idx !== -1) {
-          courses.value[idx] = updatedCourse;
-        }
-      });
-    }
+
+    if (response.courses) replaceCourses(response.courses);
+    // Ni delta ni vidage des caches des modules : le verrou ne change pas le score (il ne fige le
+    // cours que pour le calcul automatique), seuls le créneau et la semaine comptent.
     await refreshScoreAndNotify(oldScore, newPinState ? $gettext('Le cours a été verrouillé.') : $gettext('Le cours a été déverrouillé.'));
   } catch (err: any) {
-    courses.value = previousCoursesState;
+    rollback();
     host().notify('error', err.message || $gettext('Impossible de modifier le verrouillage du cours.'));
   }
 }
@@ -865,8 +919,13 @@ export async function duplicateCourses(ids: number[]) {
   if (!ids.length) return;
   try {
     const copies = await api.copyGenericItems('courses', ids);
-    await host().invalidateResource('courses');
-    await loadData();
+    await addCoursesToGrid(copies);
+    try {
+      // Un cours de plus à placer change le score (cours non placés).
+      scoreData.value = await fetchModuleScore();
+    } catch (e) {
+      console.error("Score could not be fetched", e);
+    }
     gridStore.clearCourseSelection();
     copies.forEach((copy: any, index: number) => gridStore.toggleCourseSelection(copy.id, index > 0));
     notifyWithUndo('success', $ngettext(
@@ -912,6 +971,9 @@ export async function onReset() {
   const oldScore = scoreData.value ? { ...scoreData.value } : null;
   try {
     await api.resetTimetable();
+    // Tous les cours quittent la grille : les caches des modules sont vidés plutôt que de déclarer
+    // un delta par cours (le vidage peut porter sur des cours que la grille n'a pas chargés).
+    notifyDataChanged();
     courses.value.forEach(c => {
       c.timeslot_id = null;
       // Pas de c.classroom_requirement_ids = [] ici : POST /reset (endpoints.py) ne touche que
@@ -924,39 +986,6 @@ export async function onReset() {
   } finally {
     host().loading.value = false;
   }
-}
-
-// Impact de la suppression d'une ressource sur les cours placés (simulation côté serveur, route
-// /api/timetable/structures/*) : demandé par l'application avant de confirmer une suppression.
-const modelToResourceType: Record<string, string> = {
-  teachers: 'Teacher',
-  non_teaching_staffs: 'NonTeachingStaff',
-  classrooms: 'Classroom',
-  divisions: 'Division',
-  schools: 'School',
-  resource_constraints: 'ResourceConstraint',
-  subject_to_subject_constraints: 'SubjectToSubjectConstraint',
-  courses: 'Course',
-};
-
-async function deleteImpact(resourceKey: string, id: number): Promise<DeleteImpact | null> {
-  const resourceType = modelToResourceType[resourceKey];
-  if (!resourceType) return null;
-  try {
-    const sim = await api.simulateChange("DELETE_RESOURCE", resourceType, id);
-    if (sim.impacted_sessions_count > 0) {
-      return {
-        count: sim.impacted_sessions_count,
-        sessions: sim.impacted_sessions,
-        apply: async () => {
-          await api.applyChange("DELETE_RESOURCE", resourceType, id);
-        },
-      };
-    }
-  } catch (err: any) {
-    console.error("Simulation error", err);
-  }
-  return null;
 }
 
 // Options des champs horaires des formulaires génériques : heures de début de la vraie grille de
@@ -1031,22 +1060,22 @@ export function setupTimetable(_appHost: AppHost): AppHooks {
     if (newVal && gridStore.selectedCourseIds.length > 0) {
       // Si activé, on applique immédiatement les filtres du cours actuellement sélectionné
       const id = gridStore.selectedCourseIds[gridStore.selectedCourseIds.length - 1];
-      const course = dataStore.courseMap[id];
+      const course = courseById.value.get(id);
       if (course) applyAutoTarget(course);
     }
   });
 
   return {
-    reloadData: loadData,
+    reloadData: () => loadData(),
     // Ressources qui alimentent la grille : rechargée quand l'une d'elles est modifiée.
     resourceMutated: (resource: string) => {
-      if (['teachers', 'classrooms', 'divisions', 'courses', 'groups'].includes(resource)) loadData();
+      const resources = GRID_RELOAD_ON_MUTATION[resource];
+      if (resources) loadData(resources);
     },
     // La Fiche T (CoursePopin) reste affichée tant que selectedCourseIds n'est pas vide, sans
     // rapport avec le panel actif : la vider garantit qu'elle disparaît dès qu'on quitte le
     // Visualiseur, plutôt que de rester affichée avec une sélection obsolète derrière un autre menu.
     leafChanged: () => gridStore.clearCourseSelection(),
-    deleteImpact,
     formTimeOptions,
   };
 }

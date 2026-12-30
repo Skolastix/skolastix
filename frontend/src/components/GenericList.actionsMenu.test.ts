@@ -20,10 +20,10 @@ vi.mock('../services/api', async (importOriginal) => ({
   ...(await importOriginal<any>()),
   fetchWhoAmICached: async () => ({ id: 7, capabilities: { export: true, import: false } }),
   fetchGenericActions: async () => [
-    { id: 'align_bulk', type: 'bulk_api', label: 'Aligner', condition: 'records.length >= 2' },
+    { id: 'align_bulk', type: 'bulk_api', label: 'Aligner', condition: { min_records: 2 } },
     { id: 'archive_bulk', type: 'bulk_api', label: 'Archiver' },
     {
-      id: 'plan_rooms', type: 'bulk_wizard', label: 'Planifier', condition: 'records.every(r => r.id !== 2)',
+      id: 'plan_rooms', type: 'bulk_wizard', label: 'Planifier', condition: { domain: [['id', '!=', 2]], min_records: 1 },
       resourceKey: 'wizard_room_plannings', actionId: 'start_room_planning',
     },
     { id: 'roster', type: 'report', report: 'room_roster', label: 'Fiche de salle' },
@@ -108,7 +108,7 @@ describe('GenericList — menu « Actions »', () => {
     w.unmount();
     document.body.innerHTML = '';
 
-    // Une seule ligne : la condition de « Aligner » (records.length >= 2) l'écarte.
+    // Une seule ligne : la condition de « Aligner » (min_records: 2) l'écarte.
     const seule = await monter();
     await selectionner(seule, [1]);
     const lignesSeule = await ouvrir(seule);

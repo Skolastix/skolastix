@@ -54,7 +54,11 @@ def student_profiles(db: Session) -> list[dict]:
 
     # Un élève sans classe (pré-rentrée, spec.md §6ter) n'a pas encore d'emploi du temps : il
     # n'entre dans aucun profil, ni donc dans les moyennes du tableau de bord.
-    students = db.query(Student).filter(Student.division_id.isnot(None)).all()
+    # Parties de classe de tous les élèves en une requête (audit d'architecture, BACK-1 point 2) :
+    # une par élève sinon, à chaque score et chaque lecture du problème en mode « par élèves ».
+    from sqlalchemy.orm import selectinload
+    students = db.query(Student).filter(Student.division_id.isnot(None)).options(
+        selectinload(Student.class_parts), selectinload(Student.division)).all()
     lines_by_student = active_adjustments(db, [s.id for s in students], date.today())
     parent_of = dict(db.query(Course.id, Course.parent_id).all())
 

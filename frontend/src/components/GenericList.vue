@@ -476,9 +476,9 @@ import { resolveWidget } from './widgets/registry';
 import { formatDuration, formatNumber } from '../utils/format';
 import { isoWeekOf, localDateOfTimestamp, mondayOfWeek } from '../utils/date';
 import { evaluateDomain, isFieldFilterableInDomain, type DomainNode } from '../utils/domain';
-import { rowDecorationClasses, sortByOrder } from '../utils/fieldExpressions';
+import { conditionOf, evaluateCondition, rowDecorationClasses, selectionConditionMet, sortByOrder, type UiCondition } from '../utils/fieldExpressions';
 import { richTextToPlain } from '../utils/richText';
-import { fetchDisplayName } from '../services/displayNames';
+import { fallbackRelationLabel, relationNameOf, relationNamesOf } from '../utils/relationNames';
 import { buildDomainContext, type ResolveResourceFields } from '../utils/domainContext';
 import * as api from '../services/api';
 import { getAppHost } from '../modules/registry';
@@ -501,7 +501,8 @@ interface FormField {
   type: 'text' | 'number' | 'boolean' | 'date' | 'select' | 'color' | 'duration' | 'multiselect' | 'richtext' | 'json' | 'binary';
   required?: boolean;
   readOnly?: boolean;
-  readOnlyExpr?: string;
+  // Condition déclarative (booléen ou domaine sur la ligne, utils/fieldExpressions.ts).
+  readOnlyExpr?: UiCondition;
   placeholder?: string;
   min?: number;
   max?: number;
@@ -541,7 +542,8 @@ interface ColumnConfig {
   // toutes les autres colonnes (architecture.md § 15.J, « Colonnes retirées »).
   hidden?: boolean;
   overrideLabel?: string;
-  readOnly?: boolean;
+  // Booléen, ou condition déclarative (domaine sur la ligne, utils/fieldExpressions.ts).
+  readOnly?: UiCondition;
   required?: boolean;
   help?: string;
   // Largeur (px) qui prime sur celle de la colonne d'origine (voir defaultColumnWidth) — même
@@ -583,10 +585,11 @@ interface ListConfig {
   // Ordre des lignes tant que l'utilisateur n'a pas trié par une colonne (`default_order` d'Odoo) :
   // `"begin_date desc, id"`, valeurs vides en dernier.
   defaultOrder?: string;
-  // Décorations de ligne (`decoration-*` d'Odoo) : `{ muted: "model.state === 'past'" }` ; chaque
-  // expression vraie ajoute sa classe (muted, danger, warning, success, info, bf, it). `model` est
-  // la ligne, `parent` l'enregistrement `decorationParent` (fiche d'une liste intégrée).
-  decorations?: Record<string, string>;
+  // Décorations de ligne (`decoration-*` d'Odoo) : `{ muted: [["state", "=", "past"]] }` ; chaque
+  // condition vraie (domaine sur la ligne, utils/fieldExpressions.ts) ajoute sa classe (muted,
+  // danger, warning, success, info, bf, it). `parent.<champ>` y désigne un champ de
+  // `decorationParent` (fiche d'une liste intégrée).
+  decorations?: Record<string, UiCondition>;
   decorationParent?: any;
   // Masque « Dupliquer » pour cet écran (architecture.md § 15.AM), même si le modèle est duplicable.
   disableDuplicate?: boolean;
@@ -857,14 +860,10 @@ function isColumnReadOnly(key: string, item?: any): boolean {
   if (!isEditableInline.value) return true;
   const colConf = props.listConfig?.columns?.[key];
   if (colConf?.readOnly === true) return true;
-  if (typeof colConf?.readOnly === 'string' && item) {
-    try {
-      const fn = new Function('model', `return ${colConf.readOnly}`);
-      return !!fn(item);
-    } catch (e) {
-      console.error("Error evaluating readOnly expression in list", e);
-    }
-  }
+  // Condition déclarative de la colonne (domaine sur la ligne, utils/fieldExpressions.ts — audit
+  // SEP-2), `parent` étant la fiche qui contient la liste.
+  const scope = { model: item, parent: props.listConfig?.decorationParent };
+  if (conditionOf(colConf?.readOnly) && item && evaluateCondition(colConf?.readOnly, scope)) return true;
   // Repli sur le readOnly déclaré côté backend (ex: related_field readOnly=True) — statique, ou
   // une expression PAR LIGNE (`model` = la ligne courante), même convention que GenericForm.vue
   // (voir ui.json, ex. Teacher.preferred_subject_id) : déclarée une seule fois sur le modèle
@@ -872,15 +871,7 @@ function isColumnReadOnly(key: string, item?: any): boolean {
   // liste cette ressource, formulaire ou liste, sans rien à redéclarer côté appelant.
   const fieldDef = getFieldDef(key);
   if (fieldDef?.readOnly === true) return true;
-  if (fieldDef?.readOnlyExpr && item) {
-    try {
-      const fn = new Function('model', `return ${fieldDef.readOnlyExpr}`);
-      return !!fn(item);
-    } catch (e) {
-      console.error("Error evaluating backend readOnlyExpr in list", e);
-    }
-  }
-  return false;
+  return !!item && evaluateCondition(fieldDef?.readOnlyExpr, scope);
 }
 
 // Capacité publiée par le modèle pour chaque champ (generic.py::_publish_capabilities : jamais une
@@ -1051,21 +1042,24 @@ function getWidgetName(key: string): string | undefined {
   return resolvedCellWidget(key)?.name;
 }
 
+// Colonne triée sur ce qu'elle affiche et non sur sa valeur : une liste de choix (libellé de
+// l'option) ou une relation (nom de l'enregistrement lié, lu dans `relation_names`) — trier une
+// colonne « Professeur » par identifiant donnait un ordre sans rapport avec les noms affichés.
+function sortsByLabel(fieldDef: FormField | undefined): boolean {
+  return Boolean(fieldDef && (fieldDef.type === 'select' || fieldDef.options || fieldDef.resource));
+}
+
 function getDisplayValue(item: any, key: string): string {
   const val = item[key];
   if (val === undefined || val === null) return '';
   const fieldDef = getFieldDef(key);
-  if (fieldDef && fieldDef.options) {
-    if (Array.isArray(val)) {
-      return val
-        .map(v => {
-          const opt = fieldDef.options?.find(o => String(o.value) === String(v));
-          return opt ? opt.label : String(v);
-        })
-        .join(', ');
-    }
-    const option = fieldDef.options.find(o => String(o.value) === String(val));
-    if (option) return option.label;
+  if (fieldDef && (fieldDef.options || fieldDef.resource)) {
+    // Libellé d'une option, sinon, pour une relation, le nom lu dans la ligne (`relation_names`).
+    const labelOf = (v: any): string | undefined => fieldDef.options?.find(o => String(o.value) === String(v))?.label
+      ?? (fieldDef.resource ? relationNameOf(item, key, v) : undefined);
+    if (Array.isArray(val)) return val.map(v => labelOf(v) ?? String(v)).join(', ');
+    const label = labelOf(val);
+    if (label !== undefined) return label;
   }
   // Texte mis en forme : son texte brut (copie, tri, filtre local), jamais ses balises.
   if (fieldDef?.type === 'richtext') return richTextToPlain(String(val));
@@ -1171,6 +1165,10 @@ function defaultColumnWidth(key: string): number | undefined {
 // Gestion des colonnes internes (pour réordonner/redimensionner localement)
 const internalColumns = ref<ColumnDef[]>([]);
 
+// Sans `deep` (audit FRONT-2) : `fields` porte les options des relations, donc l'enregistrement complet
+// de chaque ressource liée (`rawData`) ; un `watch` profond les parcourait tous à chaque rendu. Les
+// trois sources ne sont jamais modifiées sur place (configuration des écrans, champs recalculés par
+// App.vue à chaque rendu) : un changement de référence suffit.
 watch([() => props.columns, () => props.listConfig, () => props.fields], () => {
   const columnsConfig = props.listConfig?.columns || {};
   // Colonnes retirées par le panneau (`hidden: true`) : jamais affichées ni proposées.
@@ -1214,7 +1212,7 @@ watch([() => props.columns, () => props.listConfig, () => props.fields], () => {
       };
     });
   }
-}, { immediate: true, deep: true });
+}, { immediate: true });
 
 const visibleColumns = computed(() => {
   return internalColumns.value.filter(c => c.visible);
@@ -1629,12 +1627,8 @@ const BULK_ACTION_TYPES = new Set(['bulk_api', 'bulk_wizard']);
 const bulkActions = computed(() => {
   if (!selectedRecords.value.length) return [];
   return modelActions.value.filter((action: any) => BULK_ACTION_TYPES.has(action.type)).filter((action: any) => {
-    if (!action.condition) return true;
-    try {
-      return !!new Function('records', `return ${action.condition}`)(selectedRecords.value);
-    } catch {
-      return false;
-    }
+    // Condition déclarative sur la sélection (utils/fieldExpressions.ts — audit SEP-2).
+    return selectionConditionMet(action.condition, selectedRecords.value);
   });
 });
 
@@ -2011,13 +2005,12 @@ const filteredItems = computed(() => {
   // 2. Tri — sans tri choisi, l'ordre par défaut de la liste (listConfig.defaultOrder).
   if (!sortBy.value && props.listConfig?.defaultOrder) {
     result = sortByOrder(result, props.listConfig.defaultOrder, (item, key) => (
-      getFieldDef(key)?.type === 'select' ? getDisplayValue(item, key) : item[key]
+      sortsByLabel(getFieldDef(key)) ? getDisplayValue(item, key) : item[key]
     ));
   }
   if (sortBy.value) {
     const key = sortBy.value;
-    const fieldDef = getFieldDef(key);
-    const isSelect = fieldDef && fieldDef.type === 'select';
+    const isSelect = sortsByLabel(getFieldDef(key));
 
     result.sort((a, b) => {
       let valA = a[key];
@@ -2070,7 +2063,7 @@ interface GroupNode {
   subtotals: Record<string, number>;
 }
 
-const NULL_GROUP_BUCKET_KEY = ' __null__';
+const NULL_GROUP_BUCKET_KEY = '\u0000__null__';
 
 function truncateDateForGrouping(iso: string, granularity: DateGroupGranularity): string {
   const d = new Date(iso + 'T00:00:00');
@@ -2118,38 +2111,26 @@ function formatDateGroupLabel(truncated: string, granularity: DateGroupGranulari
 // de la valeur brute stockée sur la ligne — null/undefined devient toujours un bucket dédié
 // "Aucune valeur", dépliable comme n'importe quel autre (jamais exclu du regroupement).
 // Libellés de groupe d'une relation (many2one, many2many) dont les options ne sont pas encore
-// chargées : une grande ressource (les élèves d'une cité scolaire) met parfois plusieurs secondes à
-// arriver en entier, alors que la cellule affiche déjà son nom (services/displayNames.ts). Le
-// regroupement demande donc lui aussi le nom des seules valeurs présentes, sans attendre la liste
-// complète ; clé `ressource/id`. Réassigné, jamais muté (le computed groupTree en dépend).
-const resolvedGroupLabels = ref<Record<string, string>>({});
+// chargées (une grande ressource, les élèves d'une cité scolaire, met parfois plusieurs secondes à
+// arriver en entier) ou ne contiennent pas la valeur (droit de lecture restreint) : le nom lu dans
+// les lignes elles-mêmes (`relation_names`, utils/relationNames.ts), comme la cellule. Aucune
+// requête : clé `champ/id`, calculée seulement pour les niveaux de regroupement sur une relation.
+const rowRelationLabels = computed<Record<string, string>>(() => {
+  const labels: Record<string, string> = {};
+  if (!isGrouped.value) return labels;
+  const keys = internalGroupBy.value.map(level => level.key).filter(key => !!getFieldDef(key)?.resource);
+  if (!keys.length) return labels;
+  for (const row of filteredItems.value) {
+    for (const key of keys) {
+      for (const [id, name] of Object.entries(relationNamesOf(row, key))) labels[`${key}/${id}`] = name;
+    }
+  }
+  return labels;
+});
 
 function hasOptionFor(field: FormField | undefined, value: any): boolean {
   return !!field?.options?.some(o => String(o.value) === String(value));
 }
-
-watch([isGrouped, internalGroupBy, filteredItems, () => props.fields], () => {
-  if (!isGrouped.value) return;
-  for (const level of internalGroupBy.value) {
-    const field = getFieldDef(level.key);
-    const resource = field?.resource;
-    if (!resource) continue;
-    const missing = new Set<string>();
-    for (const row of filteredItems.value) {
-      const raw = row[level.key];
-      for (const value of Array.isArray(raw) ? raw : [raw]) {
-        if (value === null || value === undefined || value === '') continue;
-        const key = `${resource}/${value}`;
-        if (!hasOptionFor(field, value) && !(key in resolvedGroupLabels.value)) missing.add(String(value));
-      }
-    }
-    for (const id of missing) {
-      fetchDisplayName(resource, id).then((label) => {
-        resolvedGroupLabels.value = { ...resolvedGroupLabels.value, [`${resource}/${id}`]: label };
-      });
-    }
-  }
-}, { immediate: true });
 
 function resolveGroupBucket(level: GroupByLevel, rawValue: any): { bucketKey: string; label: string; value: any } {
   if (rawValue === null || rawValue === undefined) {
@@ -2163,9 +2144,9 @@ function resolveGroupBucket(level: GroupByLevel, rawValue: any): { bucketKey: st
     return { bucketKey: truncated, label: formatDateGroupLabel(truncated, level.granularity), value: truncated };
   }
   if (field?.resource && !hasOptionFor(field, rawValue)) {
-    // Relation dont les options ne sont pas encore là : le nom demandé au serveur, « … » en attendant
-    // (jamais l'identifiant brut, qui ne dit rien à l'utilisateur).
-    const label = resolvedGroupLabels.value[`${field.resource}/${rawValue}`] ?? '…';
+    // Relation dont les options n'ont pas la valeur : le nom lu dans les lignes, « Élément n° 12 »
+    // à défaut (jamais l'identifiant brut, qui ne dit rien à l'utilisateur).
+    const label = rowRelationLabels.value[`${level.key}/${rawValue}`] ?? fallbackRelationLabel(rawValue);
     return { bucketKey: String(rawValue), label, value: rawValue };
   }
   const label = getDisplayValue({ [level.key]: rawValue }, level.key) || String(rawValue);
@@ -2682,7 +2663,10 @@ watch(() => props.title, () => {
   hasAppliedInitialSelection.value = false;
 });
 
-watch(() => props.items, (newItems) => {
+// Sélection purgée des lignes disparues. Sans `deep` (audit FRONT-2 : 363 à 436 ms à chaque
+// remplacement de la liste des cours) : seuls les identifiants comptent, et le tableau est remplacé
+// à chaque rechargement ; sa longueur est suivie en plus, pour une ligne retirée sur place.
+watch([() => props.items, () => props.items.length], ([newItems]) => {
   const validIds = new Set(newItems.map(item => item.id));
   const toDelete: any[] = [];
   selectedIds.value.forEach(id => {
@@ -2694,7 +2678,7 @@ watch(() => props.items, (newItems) => {
   if (lastClickedItem.value && !validIds.has(lastClickedItem.value.id)) {
     lastClickedItem.value = null;
   }
-}, { deep: true });
+});
 
 // Filet de sécurité supplémentaire (voir onUnmounted/flushAllPendingUpdates ci-dessous, même
 // raison d'être) : un clic qui commence EN DEHORS de ce panneau entier signale sans ambiguïté que

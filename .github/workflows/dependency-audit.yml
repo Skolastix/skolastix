@@ -1,0 +1,87 @@
+# Audit des dépendances vulnérables (audit d'architecture du 2026-12-29, vague 0 bis point 5, avec
+# TRANS-1 ; specs/architecture.md § 27.A et § 27.K). Chaque semaine (de nouvelles failles sont
+# publiées sans que le dépôt change, et une exception arrive à échéance), et à chaque changement
+# d'un fichier de dépendances ou des exceptions.
+#
+# Échoue :
+#   - si security/exceptions.yaml est mal formé, ou si une exception a passé sa date de réexamen
+#     (security/audit_exceptions.py check) : elle doit être réexaminée, prolongée par écrit ou levée ;
+#   - si osv-scanner trouve une faille connue, quelle que soit sa gravité, qui n'est ni corrigée ni
+#     inscrite dans security/exceptions.yaml. osv-scanner n'a pas de seuil de gravité : l'état de
+#     référence (audit initial, section 12 d'audit_architecture.md) est à zéro faille non justifiée,
+#     et une faille faible sans effet se justifie par une exception, comme les autres.
+#
+# Un seul outil pour les cinq familles : osv-scanner lit d'un passage tous les fichiers de
+# verrouillage (PyPI, npm, crates.io, Maven) contre la base OSV, qui reprend les avis GitHub, PyPA,
+# RustSec et ceux de Maven. Les exceptions lui sont passées par un fichier de configuration produit
+# depuis security/exceptions.yaml, chaque exclusion valable jusqu'à sa date de réexamen.
+name: Audit des dépendances
+
+on:
+  schedule:
+    # Le lundi à 6 h 17 (UTC).
+    - cron: "17 6 * * 1"
+  push:
+    paths: &dependency-files
+      - "backend/requirements*.txt"
+      - "desktop/requirements-windows.txt"
+      - "frontend/package-lock.json"
+      - "site/package-lock.json"
+      - "backend/app/modules/timetable_solver/models/solverforge_engine/rust/Cargo.lock"
+      - "backend/app/modules/timetable_solver/models/timefold_engine/java_heatmap_hook/pom.xml"
+      - "security/**"
+      - ".github/workflows/dependency-audit.yml"
+  pull_request:
+    paths: *dependency-files
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Version d'osv-scanner et empreinte SHA-256 du binaire (osv-scanner_SHA256SUMS de la version).
+  OSV_SCANNER_VERSION: 2.8.1
+  OSV_SCANNER_SHA256: 57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f
+
+jobs:
+  audit:
+    name: Failles connues des dépendances
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      # PyYAML seulement (lecture de security/exceptions.yaml), depuis son fichier verrouillé.
+      - name: Outil des exceptions
+        run: python -m pip install --require-hashes -r security/requirements-audit.txt
+
+      - name: Exceptions bien formées et non échues
+        run: python security/audit_exceptions.py check
+
+      - name: osv-scanner
+        run: |
+          binary="$RUNNER_TEMP/osv-scanner"
+          curl -sSfL -o "$binary" "https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}/osv-scanner_linux_amd64"
+          echo "$OSV_SCANNER_SHA256  $binary" | sha256sum --check --strict
+          chmod +x "$binary"
+          python security/audit_exceptions.py osv-scanner > "$RUNNER_TEMP/osv-scanner.toml"
+          rust=backend/app/modules/timetable_solver/models/solverforge_engine/rust
+          java=backend/app/modules/timetable_solver/models/timefold_engine/java_heatmap_hook
+          # Les fichiers Python verrouillés n'ont pas tous le nom « requirements.txt » : le préfixe
+          # indique leur format à osv-scanner. Le pom.xml est résolu avec ses dépendances
+          # transitives (réseau).
+          "$binary" scan source --config "$RUNNER_TEMP/osv-scanner.toml" \
+            -L requirements.txt:backend/requirements.txt \
+            -L requirements.txt:backend/requirements-dev.txt \
+            -L requirements.txt:backend/requirements-build.txt \
+            -L requirements.txt:backend/requirements-with-timefold.txt \
+            -L requirements.txt:desktop/requirements-windows.txt \
+            -L requirements.txt:security/requirements-audit.txt \
+            -L frontend/package-lock.json \
+            -L site/package-lock.json \
+            -L "$rust/Cargo.lock" \
+            -L "$java/pom.xml"

@@ -281,3 +281,106 @@ class TestApi:
         assert "timetable_teacher" not in names
         assert client.get("/api/report/timetable_teacher?format=html").status_code == 403
         assert client.get("/api/generic/teachers/actions").json() == []
+
+
+class TestInactiveModuleRules:
+    """
+    Un module désactivé dans une base n'y applique plus ses règles (audit d'architecture du
+    2026-12-29, MOD-1) : ni ses contrôles `@constrains` (`CRUDMixin._run_constraints`), ni ses
+    surcharges de `create`/`update`/`delete`/`copy`/`default_get` (extension.py, qui passent la
+    main à la couche du dessous). Les autres bases, où il est actif, gardent ses règles.
+    """
+
+    def _deactivate(self, db, name: str) -> None:
+        closure = _closure(name)
+        while closure:
+            # Les dépendants d'abord (set_module_active refuse l'inverse).
+            leaves = {m for m in closure if not any(
+                m in other.depends for other in loaded_modules() if other.name in closure and other.name != m
+            )}
+            for module in sorted(leaves):
+                set_module_active(db, module, False)
+            closure -= leaves
+        db.commit()
+
+    def _fresh(self):
+        """Nouvelle session : l'état des modules est lu une fois par session."""
+        return TestSessionLocal()
+
+    def test_controls_of_an_active_module_apply(self, db_session):
+        from backend.app.core.models import School
+
+        with pytest.raises(ValueError, match="UAI"):
+            School.create(db_session, {"name": "Collège sans UAI"})
+
+    def test_controls_of_an_inactive_module_are_ignored(self, db_session):
+        from backend.app.core.models import Discipline, Mef, RefGrade, School, Subject
+
+        self._deactivate(db_session, "base_school_french")
+        db = self._fresh()
+        try:
+            school = School.create(db, {"name": "Collège sans UAI"})
+            discipline = Discipline.create(db, {"code": "SCI", "name": "Sciences"})
+            Subject.create(db, {"code": "MATHS", "short_name": "MATHS", "name": "Mathématiques", "discipline_id": discipline.id})
+            grade = RefGrade.create(db, {"name": "6EME"})
+            Mef.create(db, {"school_id": school.id, "name": "6e", "ref_grade_id": grade.id})
+            school.update(db, {"name": "Collège renommé"})
+            db.commit()
+        finally:
+            db.close()
+
+    def test_constraints_of_core_layers_still_apply(self, db_session):
+        """Seules les couches du module inactif sont sautées : les contrôles des autres restent."""
+        from backend.app.core.models import RefCountry
+        from backend.app.modules.base_school.models.ref_city import RefCity
+
+        self._deactivate(db_session, "base_school_french")
+        db = self._fresh()
+        try:
+            country = RefCountry.create(db, {"code": "XX", "name": "Pays test"})
+            RefCity.create(db, {"name": "Ville", "zip_code": "00000", "country_id": country.id})
+            db.commit()
+        finally:
+            db.close()
+
+    def test_write_overrides_of_an_inactive_module_hand_over_to_super(self, db_session):
+        from backend.app.core.models import RefCountry
+        from backend.app.modules.base_school.models.ref_city import RefCity
+
+        france = RefCountry.create(db_session, {"code": "FR", "name": "France"})
+        db_session.commit()
+        # Actif : `RefCityFrench.create` (et `default_get`) placent la ville en France.
+        assert RefCity.create(db_session, {"name": "Lyon", "zip_code": "69001"}).country_id == france.id
+        assert RefCity.default_get(db_session, {}).get("country_id") == france.id
+        db_session.commit()
+
+        self._deactivate(db_session, "base_school_french")
+        db = self._fresh()
+        try:
+            assert RefCity.create(db, {"name": "Genève", "zip_code": "1200"}).country_id is None
+            assert RefCity.default_get(db, {}).get("country_id") is None
+            db.commit()
+        finally:
+            db.close()
+
+    def test_inactive_sts_protection_lets_delete_through(self, db_session):
+        """Surcharges `delete` d'une extension (timetable_french/models/sts_compliance.py)."""
+        from sqlalchemy import update
+
+        from backend.app.modules.timetable_base.models.modality import Modality
+
+        modality = Modality.create(db_session, {"code": "CG", "name": "Cours", "long_name": "Cours général"})
+        db_session.execute(update(Modality).where(Modality.id == modality.id).values(is_sts_compliant=True))
+        db_session.commit()
+        db_session.expire_all()
+        with pytest.raises(ValueError, match="STS-web"):
+            db_session.get(Modality, modality.id).delete(db_session)
+        db_session.rollback()
+
+        self._deactivate(db_session, "timetable_french")
+        db = self._fresh()
+        try:
+            db.get(Modality, modality.id).delete(db)
+            db.commit()
+        finally:
+            db.close()

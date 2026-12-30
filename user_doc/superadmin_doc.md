@@ -195,9 +195,15 @@ Timefold/JVM. Construction, publication et fonctionnement : voir `desktop/README
 3. dépendances npm (`npm ci` : versions exactes de `package-lock.json`, jamais réécrit) ;
 4. moteur SolverForge compilé : module Python du serveur et binaire WASM du navigateur
    (`backend/app/modules/timetable_solver/models/solverforge_engine/rust/build_solverforge.sh`, compilation release, plusieurs Go dans
-   `backend/app/modules/timetable_solver/models/solverforge_engine/rust/target/`) ;
+   `backend/app/modules/timetable_solver/models/solverforge_engine/rust/target/`). Les deux
+   doivent venir des mêmes sources : ils annoncent une version des règles, et le serveur refuse un
+   calcul fait dans le navigateur par un autre moteur que le sien (les utilisateurs voient alors
+   « Une nouvelle version de Skolastix est disponible » ; recharger la page suffit après une mise à
+   jour complète) ;
 5. IHM compilée (`npm run build` → `frontend/dist`, servie par le backend) ;
-6. `instance.yaml` créé depuis `instance.example.yaml` s'il n'existe pas.
+6. `instance.yaml` créé depuis `instance.example.yaml` s'il n'existe pas, avec une `secret_key`
+   tirée au hasard pour cette installation (fichier lisible par votre seul compte, puisqu'il la
+   contient), comme le fait le paquet `.deb`.
 
 Idempotent : c'est aussi la **procédure de mise à jour** après un `git pull` (venv et
 `instance.yaml` jamais recréés, compilations incrémentales) :
@@ -212,6 +218,12 @@ git pull
 | `--skip-system` | pas de paquets système, donc pas de sudo (mise à jour courante) |
 | `--with-timefold` | installe aussi le moteur Timefold (`backend/requirements-with-timefold.txt`) et le JDK qu'il exige |
 | `--skip-build` | dépendances seules, sans compilation Rust, WASM ni IHM |
+| `--dev` | installe aussi les outils de développement (`backend/requirements-dev.txt` : `pytest`, et les analyseurs `ruff` et `mypy`), pour lancer la suite de tests du backend |
+
+Les dépendances Python sont installées depuis des fichiers **verrouillés** (`backend/requirements.txt`
+et ses voisins) : versions exactes de toutes les bibliothèques, et empreinte de chaque fichier
+téléchargé, vérifiée à l'installation. Deux installations du même commit ont donc exactement les
+mêmes versions, et un fichier altéré sur le dépôt de paquets est refusé.
 
 Sous Windows, le lancer **depuis un terminal WSL2** (voir §2.4).
 
@@ -242,6 +254,18 @@ Démarrage des services :
 ./start_services.sh start
 ./start_services.sh status
 ```
+
+**Adresse d'écoute** : `127.0.0.1` par défaut, c'est-à-dire **ce poste seulement**. Pour ouvrir
+l'application au réseau (machine virtuelle jointe depuis la machine hôte, tablette de test, poste
+d'un collègue), le demander explicitement :
+
+```bash
+./start_services.sh start --network          # ou : ./start_services.sh restart --network
+# équivalent : SKOLASTIX_LISTEN_HOST=0.0.0.0 ./start_services.sh start
+```
+
+Backend et frontend suivent le même réglage (le frontend relaie `/api` vers le backend : ouvrir
+l'un ouvrait l'autre). `start` rappelle l'adresse retenue à la fin de son affichage.
 
 **Ports** : 8000 pour le backend et 3000 pour le frontend, par défaut. Si un autre programme les
 occupe déjà sur la machine, en choisir d'autres. Il faut alors utiliser les mêmes valeurs pour
@@ -410,7 +434,7 @@ démarre aussitôt :
 | Emplacement | Contenu |
 |---|---|
 | `/etc/skolastix/instance.yaml` | configuration (§3), avec une clé `secret_key` tirée au hasard pour cette machine. Lisible seulement par root et le service. La référence complète des réglages est dans `/opt/skolastix/share/instance.example.yaml` |
-| `/var/lib/skolastix/data/` | bases SQLite et leurs sauvegardes |
+| `/var/lib/skolastix/data/` | bases SQLite et leurs sauvegardes. Chaque base est en journal WAL : pendant que le service tourne, deux fichiers `<base>.db-wal` et `<base>.db-shm` l'accompagnent (normaux, effacés à l'arrêt). Ne copiez pas un `.db` à chaud : arrêtez le service, ou utilisez le bouton « Sauvegarder » de la console. Le dossier doit être sur un disque local, pas sur un partage réseau |
 | `/var/log/skolastix/` | `backend.log` (et `solver.log`), avec rotation hebdomadaire |
 | `/opt/skolastix/` | l'application, remplacée à chaque mise à jour : ne rien y modifier |
 
@@ -503,7 +527,7 @@ server:
   #   - 127.0.0.1
   public_base_url: http://localhost:3000   # URL publique de CETTE instance (liens d'emails)
 
-# Signe les cookies de session — voir §4, à changer impérativement en production.
+# Signe les cookies de session — voir §4. Absente : clé tirée au hasard au premier démarrage.
 secret_key: ${env:SKOLASTIX_SECRET_KEY}
 
 identity_providers:
@@ -553,7 +577,14 @@ printing:                         # impression PDF, section facultative
   pour tout secret (mot de passe SMTP, `secret_key`...) sans l'écrire en clair dans le fichier.
 - **Cas PostgreSQL** : renseigner `database.host` (chemin de socket local commençant par `/`, ou
   hôte/IP distant), `port`, `user`, `password`, `database_prefix` (préfixé à chaque nom de base —
-  ex. `skolastix_timetable`). **Instance antérieure au changement de nom** : le préfixe par défaut
+  ex. `skolastix_timetable`). Le rôle PostgreSQL de l'application doit avoir les droits
+  **`CREATEDB` et `CREATEROLE`** (et ne pas être super-utilisateur en production) :
+  `CREATE ROLE skolastix LOGIN CREATEDB CREATEROLE;` (ou, pour un rôle existant,
+  `ALTER ROLE skolastix CREATEROLE;`). `CREATEROLE` sert à créer, pour chaque base, son **rôle
+  dédié** `skolastix_db_<base>` (sans connexion ni aucun droit, propriétaire de cette seule base),
+  sous lequel une restauration s'exécute (voir §7 « Sauvegarder / Restaurer »). Depuis
+  PostgreSQL 16, ce droit ne vaut que pour les rôles que l'application a créés elle-même. Sans lui,
+  les bases se créent comme avant, mais la restauration est refusée. **Instance antérieure au changement de nom** : le préfixe par défaut
   était `klepsydrix_` ; pour garder les bases existantes, écrire `database_prefix: klepsydrix_`.
   L'authentification "peer" (socket Unix, sans mot de passe) convient
   pour un PostgreSQL local. Chaque base logique Skolastix devient alors une base PostgreSQL
@@ -596,10 +627,24 @@ printing:                         # impression PDF, section facultative
 
 ## 4. Sécurité
 
-- **`secret_key`** : signe les cookies de session (instance et OIDC) — la valeur de démonstration
-  du dépôt est **publique**. `core/startup_checks.py` refuse de démarrer avec elle dès que
-  `server.public_base_url` désigne autre chose qu'un hôte local : en pratique, impossible d'oublier
-  de la changer en production.
+- **`secret_key`** : signe les cookies de session (instance et OIDC). La connaître suffit à se
+  faire passer pour n'importe qui, y compris le super-administrateur. **Il n'existe plus de clé de
+  démonstration** :
+  - `install.sh` et le paquet `.deb` la tirent au hasard à l'installation et l'écrivent dans
+    `instance.yaml` ;
+  - si elle est absente (ou `${env:SKOLASTIX_SECRET_KEY}` sans variable définie), l'application en
+    tire une au **premier démarrage** et la range dans `run/secret_key`, à côté d'`instance.yaml`
+    (paquet `.deb` : `/var/lib/skolastix/run/secret_key`), lisible par le seul compte du service
+    (droits 0600, resserrés au démarrage si quelqu'un les a élargis). Elle est réutilisée ensuite ;
+  - l'ancienne valeur de démonstration (`klepsydrix-dev-secret-change-me`), si un vieux
+    `instance.yaml` la porte encore, est **ignorée** (un avertissement au démarrage demande de
+    retirer la ligne) : c'est la clé générée qui signe ;
+  - **plusieurs machines** servent la même instance : renseigner la **même** `secret_key` sur
+    chacune, sinon une session ouverte sur l'une est refusée par l'autre ;
+  - **renouveler la clé** (fuite, départ d'un administrateur) : changer `secret_key`, ou effacer
+    `run/secret_key` si elle est générée, puis redémarrer. Tout le monde est déconnecté ;
+  - le répertoire `run/` doit être inscriptible par le service : sinon le démarrage s'arrête avec
+    un message qui le dit.
 - **`server.trusted_proxies`** : à renseigner dès qu'un reverse proxy (nginx, Caddy...) est placé
   devant l'application pour terminer le HTTPS — sinon `master_db_local_auth.ip_allowlist` filtrerait
   sur l'IP du proxy plutôt que celle du client réel (toujours accepté ou toujours refusé selon les
@@ -608,6 +653,17 @@ printing:                         # impression PDF, section facultative
   vide par défaut (aucune restriction).
 - **`auth.session_idle_timeout_minutes`** : durée d'inactivité avant expiration d'une session
   instance (30 jours par défaut) — chaque requête authentifiée fait glisser cette fenêtre.
+- **Limitation de débit de la connexion locale** (`auth:`) : trois compteurs d'échecs sur une
+  fenêtre de `rate_limit_window_minutes` (15 min) — `rate_limit_attempts` (10) pour un compte depuis
+  une adresse, `rate_limit_attempts_per_ip` (50) pour une adresse tous comptes confondus (contre la
+  « pulvérisation » d'un mot de passe courant sur de nombreux comptes), `rate_limit_attempts_per_account`
+  (20) pour un compte toutes adresses confondues. Au-delà du dernier, le compte est bloqué pour tout
+  le monde le temps de la fenêtre, titulaire compris : relever la valeur si cela gêne. Un identifiant
+  inconnu prend le même temps de réponse qu'un mauvais mot de passe.
+- **Taille des requêtes** : `server.max_upload_mb` (25 Mo) et `server.max_restore_upload_mb`
+  (500 Mo, restauration) sont comptés sur les octets réellement reçus, quelle que soit la façon
+  d'envoyer le corps. Le reverse proxy d'exemple pose en plus `request_body { max_size 500MB }`
+  (nginx : `client_max_body_size 500m;`) : à aligner si `max_restore_upload_mb` change.
 - **`deploy/fail2ban/`** : filtres et exemples de jails fail2ban pour la connexion locale
   (`skolastix-local-login.conf`) et le mot de passe maître (`skolastix-master-auth.conf`).
   **Non optionnel en production** : Skolastix ne verrouille jamais un compte applicativement après
@@ -630,8 +686,10 @@ printing:                         # impression PDF, section facultative
 
 ### Checklist avant mise en production
 
-- [ ] `secret_key` remplacé par une valeur générée aléatoirement (ex.
-      `python -c "import secrets; print(secrets.token_hex(32))"`), fournie via `${env:...}`.
+- [ ] `secret_key` tirée au hasard (`install.sh` et le paquet `.deb` le font ; sinon, la clé
+      générée au premier démarrage dans `run/secret_key` convient pour une machine seule). Même
+      valeur sur chaque machine si plusieurs servent l'instance (ex.
+      `python -c "import secrets; print(secrets.token_urlsafe(48))"`, fournie via `${env:...}`).
 - [ ] `server.public_base_url` pointe vers le vrai nom de domaine public (pas `localhost`).
 - [ ] `server.trusted_proxies` renseigné si un reverse proxy est utilisé.
 - [ ] Backend lancé par le service systemd (§2.7), pas par `start_services.sh`.
@@ -648,6 +706,10 @@ printing:                         # impression PDF, section facultative
 - [ ] SMTP configuré (§8) — sans lui, aucune réinitialisation de mot de passe self-service n'est
       possible pour les comptes locaux.
 - [ ] Sauvegardes testées (§9), pas seulement programmées.
+- [ ] PostgreSQL : rôle applicatif avec `CREATEDB` et `CREATEROLE`, **non** super-utilisateur
+      (§3, cas PostgreSQL).
+- [ ] Assistant IA et notifications : listes `llm_base.allowed_hosts` et `push.allowed_hosts`
+      relues (§11, §13).
 
 ## 5. Fournisseurs d'identité
 
@@ -685,8 +747,28 @@ production.
    internes (`external_subject` est le seul obligatoire — c'est l'identifiant utilisé pour
    apparier ou créer le compte). Deux fournisseurs OIDC différents peuvent nommer différemment le
    même concept (ex. `sub` vs `id`) : `claim_mapping` absorbe cette différence sans code
-   supplémentaire.
-5. Un seul fournisseur actif et non-local redirige automatiquement l'utilisateur dessus (aucun
+   supplémentaire. La revendication standard `email_verified` est lue d'office ; un fournisseur
+   qui la nomme autrement l'associe au champ `email_verified`.
+5. **Adresse e-mail vérifiée, et `trust_email`.** L'administrateur désigné à la création d'une
+   base (§7) attend « en attente », repéré par son adresse e-mail. Il n'est rattaché à une
+   connexion OIDC que si le fournisseur **garantit** cette adresse : sa revendication
+   `email_verified` vaut vrai. Sans cela, chez un fournisseur où chacun déclare l'adresse de son
+   choix, n'importe qui pourrait déclarer celle de l'administrateur désigné et prendre sa place.
+   Certains annuaires font autorité sans envoyer cette revendication (un annuaire académique, qui
+   n'émet que des adresses qu'il gère lui-même) : pour eux seulement, ajouter `trust_email: true`
+   à l'entrée du fournisseur (au même niveau que `active`) :
+   ```yaml
+     - key: annuaire-academique
+       label: Annuaire académique
+       protocol: oidc
+       trust_email: true        # désactivé par défaut ; JAMAIS pour un fournisseur ouvert à tous
+       params: { ... }
+   ```
+   Les adresses sont comparées sans tenir compte de la casse ni des espaces. Symptôme d'une
+   adresse non garantie : l'administrateur désigné se connecte, mais la base le refuse (« compte
+   inconnu de cette base ») ; vérifier alors que le fournisseur envoie `email_verified`, ou que
+   `trust_email` est justifié pour lui.
+6. Un seul fournisseur actif et non-local redirige automatiquement l'utilisateur dessus (aucun
    écran de choix affiché) ; avec plusieurs fournisseurs actifs, `/login` affiche un bouton par
    fournisseur.
 
@@ -767,8 +849,10 @@ Réservé au super-administrateur. Renseigner :
   le sélecteur affiche le nom technique. Il se change ensuite par **Renommer**.
 - **Email de l'admin désigné** : un compte est créé pour cette adresse, membre du groupe "Admin"
   de la nouvelle base. Par défaut il reste "en attente" (`provider_key: pending`) et se rattache
-  automatiquement au premier fournisseur d'identité (local ou OIDC) avec lequel cette personne se
-  connecte réellement.
+  automatiquement à la première connexion par un fournisseur OIDC fédéré qui **garantit** cette
+  adresse (revendication `email_verified`, ou `trust_email: true`, voir §5) ; casse et espaces ne
+  comptent pas. Un compte local ne le rattache jamais : pour une instance sans OIDC, cocher la case
+  suivante.
 - **Envoyer un lien de réinitialisation** (case à cocher) : uniquement pertinent si le provider
   `local` est actif sur l'instance. Si coché, crée directement un compte local (sans mot de passe)
   pour cet email et lui envoie un lien de réinitialisation par SMTP (§8) — nécessaire si `local`
@@ -837,7 +921,16 @@ apparaît aussi, en lecture seule, dans « Paramètres système » de la base (`
   À stocker hors du serveur (voir §9).
 - **Restaurer** : ré-importe un fichier de sauvegarde sur une base existante — **remplace
   entièrement** son contenu actuel. Demande de confirmer explicitement le nom de la base cible
-  (garde-fou contre un clic sur la mauvaise ligne).
+  (garde-fou contre un clic sur la mauvaise ligne). Le fichier est d'abord restauré **à côté** de la
+  base, contrôlé, puis seulement il prend sa place : en cas d'échec, la base reste telle quelle.
+  Sous PostgreSQL, la restauration s'exécute sous le rôle dédié de la base (`skolastix_db_<base>`,
+  créé à la première restauration pour une base existante) : un fichier forgé ne peut agir que sur
+  cette base. Sont refusés, avec la liste des objets en cause : un fichier qui contient du code
+  (déclencheur, vue, fonction, extension…), un fichier de la même version que l'instance qui
+  contient des tables ou colonnes inconnues, une sauvegarde plus récente que les modules de
+  l'instance, un fichier SQLite endommagé. Une sauvegarde plus ancienne passe, et la base est mise à
+  niveau dans la foulée. Sous PostgreSQL, il faut que plus aucun autre processus ne soit connecté à la
+  base (comme avant) ; le message de PostgreSQL le dit sinon.
 
 ### Supprimer
 
@@ -922,8 +1015,25 @@ mal configuré) écrivent un fichier `hs_err_pid*.log` dans `logs/log_jvm/`.
 Le module **Assistant** (`llm_base`) ajoute un chat qui répond aux questions sur les données et sur le
 logiciel (voir le guide du chef d'établissement, §13). Il est chargé comme les autres modules
 (`modules:` d'`instance.yaml`) et se règle **base par base**, par l'administrateur de chaque base,
-dans ses paramètres système : adresse du fournisseur, clé, modèle, quota. L'instance n'a rien à
-configurer.
+dans ses paramètres système : adresse du fournisseur, clé, modèle, quota. L'instance, elle, dit
+**quels fournisseurs** les bases peuvent choisir :
+
+```yaml
+llm_base:
+  allowed_hosts:                    # défaut : Albert seul
+    - albert.api.etalab.gouv.fr
+    # - openrouter.ai               # nom exact, ou *.domaine pour ses sous-domaines
+  allow_private_addresses: false    # vrai seulement pour un fournisseur du réseau interne
+```
+
+C'est le serveur de l'instance qui appelle le fournisseur : sans cette liste, l'administrateur d'un
+établissement pouvait lui faire interroger le réseau interne de l'hébergement. Une base dont
+l'adresse n'est pas (ou plus) dans la liste reçoit « Ce fournisseur n'est pas autorisé sur cette
+instance » ; **après une mise à jour**, ajouter ici le fournisseur de chaque base qui n'utilisait pas
+Albert. Le serveur refuse en outre de se connecter à une adresse non publique (boucle locale, réseau
+privé, métadonnées d'hébergeur), vérifiée au moment de la connexion ; `allow_private_addresses: true`
+lève ce refus pour un modèle hébergé sur le réseau interne. Le message affiché après une erreur du
+fournisseur ne reprend plus sa réponse : elle est dans `backend.log`.
 
 - **Fournisseur.** La première version prend en charge **Albert** (DINUM), compatible OpenAI, hébergé
   sur des infrastructures qualifiées SecNumCloud, sans conservation des contenus. Chaque
@@ -1126,7 +1236,12 @@ utilisateur.
 - **HTTPS obligatoire** (§4) : un navigateur ne propose ni l'installation ni les notifications sur une
   adresse non sécurisée (sauf `localhost`).
 - **Le serveur doit joindre internet** en HTTPS sortant (services de notification de Google,
-  Mozilla, Apple).
+  Mozilla, Apple, Microsoft).
+- **Services acceptés** : le serveur n'envoie qu'aux services de notification des navigateurs,
+  listés dans `push.allowed_hosts` (défaut : `fcm.googleapis.com`, `updates.push.services.mozilla.com`,
+  `web.push.apple.com`, `*.notify.windows.com`). Un abonnement vers un autre hôte est refusé, et la
+  connexion ne part jamais vers une adresse non publique. À compléter seulement si un navigateur
+  utilise un autre service.
 - Toujours coupées sur une **instance de démonstration** (§12), et non proposées par la version
   Windows autonome.
 - Les abonnements sont rangés dans chaque base (table `push_subscriptions`), supprimés avec le compte

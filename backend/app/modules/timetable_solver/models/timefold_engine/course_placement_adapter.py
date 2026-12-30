@@ -1,3 +1,4 @@
+import logging
 import threading
 from dataclasses import asdict
 from typing import Optional
@@ -7,7 +8,8 @@ from timefold.solver import SolverFactory, SolutionManager
 from timefold.solver.config import SolverConfig, SolverConfigOverride, ScoreDirectorFactoryConfig, EnvironmentMode
 
 from backend.app.modules.timetable_solver.models.course_placement_common import gather_course_placement_data, write_back_course_placement_assignments
-from backend.app.modules.timetable_solver.models.engine_protocol import SolverEngine, TerminationPolicy
+from backend.app.core.i18n import _
+from backend.app.modules.timetable_solver.models.engine_protocol import HeatmapUnavailableError, SolverEngine, TerminationPolicy
 from backend.app.modules.timetable_solver.models.sites_collection import site_engine_view
 from backend.app.modules.timetable_solver.models.timefold_engine._termination import to_timefold_termination_config
 from backend.app.modules.timetable_solver.models.timefold_engine.constraints import (
@@ -28,6 +30,8 @@ from backend.app.modules.timetable_solver.models.timefold_engine.constraints imp
     PlanningTimetable,
     define_constraints,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def _half_board_days(data) -> list:
@@ -325,9 +329,14 @@ def calculate_course_heatmap(db: Session, course_id: int, school_id: Optional[in
     try:
         from backend.app.modules.timetable_solver.models.timefold_engine.java_heatmap_hook.heatmap_proxy import calculate_heatmap_java
         return calculate_heatmap_java(problem, solver_factory, course_id)
-    except Exception as e:
-        import traceback
-        return {"error": str(e), "traceback": traceback.format_exc()}
+    except Exception as error:
+        # La cause et sa pile d'appels vont au journal du serveur, jamais au navigateur (audit
+        # d'architecture du 2026-12-29, MOD-4 : l'ancien `{"error", "traceback"}` y exposait le
+        # détail interne du serveur). Le code Java, lui, n'est pas touché (décision du même jour).
+        logger.exception("Aide au placement Timefold impossible pour le cours %s", course_id)
+        raise HeatmapUnavailableError(
+            _("L'aide au placement n'a pas pu être calculée pour ce cours. L'erreur est consignée dans le journal du serveur.")
+        ) from error
     # ------------------------------
 
 

@@ -6,7 +6,7 @@ import { ref } from 'vue';
 vi.mock('./useLocalHeatmap', () => ({
   useLocalHeatmap: () => ({ getHeatmap: vi.fn(), invalidate: vi.fn(), recordOverride: vi.fn() }),
 }));
-vi.mock('./useClientSolve', () => ({ useClientSolve: () => ({}) }));
+vi.mock('./useClientSolve', () => ({ useClientSolve: () => ({ probeResume: async () => ({ state: 'none' }) }) }));
 vi.mock('./api', () => ({
   fetchSolverMode: vi.fn(),
   fetchCourseHeatmap: vi.fn(),

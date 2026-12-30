@@ -924,10 +924,27 @@ l'inverse). Une fenêtre de suivi s'affiche au centre de l'écran, sur un voile 
 - **le temps** : temps écoulé, durée maximale, dernière amélioration et ce qui arrêtera le calcul ;
   l'affichage est actualisé toutes les 5 secondes (toutes les 3 secondes pour un calcul sur le
   serveur) ;
-- **gardez l'onglet ouvert** jusqu'à la fin : le fermer interrompt le calcul ;
+- **gardez l'onglet ouvert** jusqu'à la fin : le fermer interrompt le calcul (le navigateur
+  demande d'abord confirmation). Si cela arrive quand même, rouvrez Skolastix **dans le même
+  navigateur** : un bandeau « Votre calcul a été interrompu à … (onglet fermé) » propose
+  **Reprendre le calcul**, qui repart de là où il en était (au plus 30 secondes perdues), ou
+  **Abandonner**. La reprise n'est possible que si personne n'a modifié la grille entre-temps ;
+  sinon le bandeau le dit, avec un bouton **Relancer** ;
 - le bouton **« Arrêter et garder le résultat »** interrompt la recherche et **enregistre la
   meilleure solution trouvée jusque-là** ;
 - la durée dépend de la puissance de votre ordinateur.
+
+Pendant le calcul, **la base est en lecture seule pour tout le monde** : personne ne peut modifier
+les données sur lesquelles il travaille. Vos collègues — et vos autres onglets — ne voient pas la
+fenêtre de suivi, mais un bandeau en haut de l'écran (« Calcul en cours, lancé par … à 14 h 02 : la
+grille est en lecture seule jusqu'à la fin ») ; ils peuvent consulter, imprimer et exporter. Seul
+l'auteur d'un calcul peut l'arrêter ; un administrateur de la base peut aussi arrêter un calcul fait
+sur le serveur (bouton « Arrêter le calcul de … » du bandeau), son auteur en est prévenu. Si l'onglet
+qui calcule ne donne plus de nouvelles depuis plus de 3 minutes (réseau coupé, onglet fermé, poste
+en veille), le bandeau le signale, et la première modification demande une confirmation : elle
+annule ce calcul, dont rien n'est enregistré (son auteur voit « Calcul interrompu »). Après une mise
+à jour de Skolastix, un bandeau « Une nouvelle version est disponible » invite à recharger la page
+avant de lancer un calcul.
 
 À la fin, la même fenêtre fait le **bilan** : durée, cours placés sur le total, trous, et un lien
 **« Voir les cours non placés »** s'il en reste. Le résultat est déjà enregistré : il n'y a rien à

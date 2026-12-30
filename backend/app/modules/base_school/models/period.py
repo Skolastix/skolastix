@@ -9,7 +9,7 @@ from backend.app.core.i18n import N_
 class Period(Base):
     __tablename__ = "periods"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     period_type_id: Mapped[int] = mapped_column(Integer, ForeignKey("period_types.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Type de Période")})
     school_id: Mapped[int] = mapped_column(Integer, ForeignKey("schools.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Établissement")})
     code: Mapped[str] = mapped_column(String(10), unique=True, index=True, nullable=False, info={"copy": mark_as_copy, "label": N_("Code de la période"), "placeholder": N_("ex: S1")})

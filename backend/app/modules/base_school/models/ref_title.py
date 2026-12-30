@@ -8,7 +8,7 @@ from backend.app.core.i18n import N_
 class RefTitle(Base):
     __tablename__ = "ref_titles"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(50), nullable=False, unique=True, info={"copy": mark_as_copy, "label": N_("Civilité")})
     # Code SIECLE (PERSONNE/LC_CIVILITE, ex: "M.", "MME") : ce champ n'a AUCUNE énumération fermée
     # côté SIECLE (voir FORMATS_JUSTIFICATION.md, ResponsablesAvecAdresses §5.2 : « LC_CIVILITE n'a

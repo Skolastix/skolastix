@@ -40,6 +40,17 @@ def _run(coro):
     return asyncio.run(coro)
 
 
+def _request_reset(identifier: str, db):
+    """Appelle la route comme FastAPI : réponse d'abord, puis les tâches de fond (le courriel).
+    Renvoie (réponse, tâches) — les tâches ne sont pas encore exécutées."""
+    from fastapi import BackgroundTasks
+    from backend.app.core.api import auth_endpoints
+
+    tasks = BackgroundTasks()
+    payload = auth_endpoints.PasswordResetRequestPayload(identifier=identifier)
+    return auth_endpoints.password_reset_request(payload, _FakeRequest(), tasks, db=db), tasks
+
+
 class TestPasswordResetToken:
     def test_issue_then_consume_returns_the_identity_provider(self, db_session):
         user = User.create(db_session, {"first_name": "A", "last_name": "Local", "email": "a@example.fr"})
@@ -124,10 +135,12 @@ class TestPasswordResetRequestEndpoint:
             sent.append((to_email, reset_url))
         monkeypatch.setattr(auth_endpoints, "send_password_reset_email", fake_send)
 
-        payload = auth_endpoints.PasswordResetRequestPayload(identifier="a@example.fr")
-        result = _run(auth_endpoints.password_reset_request(payload, _FakeRequest(), db=db_session))
+        result, tasks = _request_reset("a@example.fr", db_session)
 
         assert result == {"status": "success"}
+        # Le courriel part APRÈS la réponse (fuite par le temps, BACK-8 de l'audit).
+        assert sent == []
+        _run(tasks())
         assert len(sent) == 1
         assert sent[0][0] == "a@example.fr"
         assert db_session.query(PasswordResetToken).count() == 1
@@ -141,8 +154,8 @@ class TestPasswordResetRequestEndpoint:
             sent.append((to_email, reset_url))
         monkeypatch.setattr(auth_endpoints, "send_password_reset_email", fake_send)
 
-        payload = auth_endpoints.PasswordResetRequestPayload(identifier="personne@example.fr")
-        result = _run(auth_endpoints.password_reset_request(payload, _FakeRequest(), db=db_session))
+        result, tasks = _request_reset("personne@example.fr", db_session)
+        _run(tasks())
 
         assert result == {"status": "success"}
         assert len(sent) == 0
@@ -162,11 +175,41 @@ class TestPasswordResetRequestEndpoint:
             raise RuntimeError("Connexion SMTP refusée (config fictive de dev)")
         monkeypatch.setattr(auth_endpoints, "send_password_reset_email", failing_send)
 
-        payload = auth_endpoints.PasswordResetRequestPayload(identifier="a@example.fr")
-        result = _run(auth_endpoints.password_reset_request(payload, _FakeRequest(), db=db_session))
+        result, tasks = _request_reset("a@example.fr", db_session)
+        _run(tasks())  # l'échec finit au journal, il ne remonte pas
 
         assert result == {"status": "success"}
         assert db_session.query(PasswordResetToken).count() == 1
+
+    def test_the_response_does_not_wait_for_the_mail_server(self, db_session, monkeypatch):
+        """Le temps de réponse ne doit pas dire si le compte existe : un serveur de messagerie lent
+        ne retarde que la tâche de fond, jamais la réponse (BACK-8 de l'audit d'architecture)."""
+        from backend.app.core.api import auth_endpoints
+
+        user = User.create(db_session, {"first_name": "A", "last_name": "Local", "email": "a@example.fr"})
+        UserIdentityProvider.create(db_session, {"user_id": user.id, "provider_key": "local", "external_subject": "a@example.fr"})
+        db_session.commit()
+
+        called = []
+        async def slow_send(to_email, reset_url):
+            called.append(to_email)
+            await asyncio.sleep(10)
+        monkeypatch.setattr(auth_endpoints, "send_password_reset_email", slow_send)
+
+        import time
+        started = time.monotonic()
+        result, tasks = _request_reset("a@example.fr", db_session)
+        assert time.monotonic() - started < 2
+        assert result == {"status": "success"}
+        assert called == []          # pas encore appelé : la réponse part d'abord
+        assert len(tasks.tasks) == 1
+
+    def test_the_route_runs_off_the_event_loop(self):
+        """Route `def` : FastAPI l'exécute dans un fil à part, son SQL ne fige pas le worker."""
+        import inspect
+        from backend.app.core.api import auth_endpoints
+
+        assert not inspect.iscoroutinefunction(inspect.unwrap(auth_endpoints.password_reset_request))
 
 
 class TestPasswordResetConfirmEndpoint:

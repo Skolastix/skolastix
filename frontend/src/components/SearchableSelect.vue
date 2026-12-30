@@ -166,6 +166,7 @@ import { MAX_RESULTS, filterRelationOptions, useRelationAutocomplete, type Relat
 import GenericListModal from './GenericListModal.vue';
 import RecordAvatar from './RecordAvatar.vue';
 import { $gettext } from '../i18n';
+import { fallbackRelationLabel } from '../utils/relationNames';
 
 interface Option {
   value: any;
@@ -308,20 +309,16 @@ const relationApi = useRelationAutocomplete(() => props.relation);
 
 const hasValue = computed(() => props.modelValue !== null && props.modelValue !== undefined && props.modelValue !== '');
 
-// Valeur enregistrée absente des options (§ 3.1, point 8) : jamais masquée, son libellé est
-// demandé au serveur (« Élément n° 12 » à défaut).
+// Valeur enregistrée absente des options (§ 3.1, point 8) : jamais masquée, son libellé est le
+// nom lu dans la ligne (`relation.labels`, utils/relationNames.ts), « Élément n° 12 » à défaut.
 const isOutOfList = computed(() => hasValue.value && !!props.relation
   && !activeOptions.value.some(opt => opt.value === props.modelValue));
-
-watch([() => props.modelValue, activeOptions], () => {
-  if (props.relation && hasValue.value) relationApi.resolveMissingLabels([props.modelValue], activeOptions.value);
-}, { immediate: true });
 
 const selectedOption = computed(() => {
   const found = activeOptions.value.find(opt => opt.value === props.modelValue);
   if (found) return found;
-  const known = hasValue.value ? relationApi.knownLabels.value[String(props.modelValue)] : undefined;
-  return known ? { value: props.modelValue, label: known } : null;
+  if (!hasValue.value || !props.relation) return null;
+  return { value: props.modelValue, label: relationApi.labelOf(props.modelValue) ?? fallbackRelationLabel(props.modelValue) };
 });
 
 // Enregistrement complet de la valeur choisie (photo de l'avatar).
@@ -342,15 +339,18 @@ watch(
   { immediate: true }
 );
 
-// Mettre à jour la recherche quand les options (ou un libellé hors liste) arrivent
+// Mettre à jour la recherche quand les options (ou un libellé hors liste) arrivent. Sans `deep`
+// (audit FRONT-2) : chaque option porte l'enregistrement lié complet (`rawData`), et un `watch`
+// profond parcourait tous les champs de tous les enregistrements, dans chaque cellule (281 ms par
+// cellule mesurés avec 827 cours). Le tableau d'options est remplacé à chaque rechargement, et le
+// libellé choisi est suivi à part : cela suffit.
 watch(
-  [activeOptions, () => relationApi.knownLabels.value],
+  [activeOptions, () => selectedOption.value?.label],
   () => {
     if (selectedOption.value) {
       searchQuery.value = selectedOption.value.label;
     }
   },
-  { deep: true }
 );
 
 // Saisie de recherche effective : vide tant que le champ affiche simplement la valeur choisie.
@@ -417,7 +417,7 @@ function closeSearchMore() {
   searchMoreOpen.value = false;
 }
 
-function onSearchMoreSelect(ids: any[]) {
+function onSearchMoreSelect(ids: any[], records: any[] = []) {
   closeSearchMore();
   if (!ids.length) return;
   if (props.searchMoreMultiple) {
@@ -425,7 +425,9 @@ function onSearchMoreSelect(ids: any[]) {
     return;
   }
   const option = activeOptions.value.find(opt => opt.value === ids[0]);
-  commitOption(option || { value: ids[0], label: relationApi.knownLabels.value[String(ids[0])] || String(ids[0]) });
+  const record = records.find((r: any) => String(r?.id) === String(ids[0]));
+  const label = record?.display_name || relationApi.labelOf(ids[0]) || fallbackRelationLabel(ids[0]);
+  commitOption(option || { value: ids[0], label });
 }
 
 async function onSearchMoreCreate(search: string) {

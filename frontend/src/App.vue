@@ -186,19 +186,9 @@
     <UnsavedChangesDialog />
     <SaveConfirmationDialog />
 
-    <!-- Boîte de dialogue de confirmation d'impact de dépositionnement (T018b) -->
-    <ImpactConfirmDialog
-      :show="showImpactModal"
-      :title="impactModalTitle"
-      :impactedCount="impactedSessionsCount"
-      :impactedSessions="impactedSessions"
-      @confirm="onConfirmPendingDelete"
-      @cancel="onCancelPendingDelete"
-    />
-
-    <!-- Confirmation de suppression générique (voir onDeleteGeneric) — remplace window.confirm(),
-         seule cette dialogue-ci et ImpactConfirmDialog ci-dessus alimentent pendingDeleteCallback,
-         d'où le même gestionnaire de confirmation partagé (onConfirmPendingDelete). -->
+    <!-- Confirmation de suppression générique (voir deleteRecords) — remplace window.confirm().
+         L'impact d'une suppression sur d'autres données (cours retirés de la grille…) est annoncé
+         ensuite par le serveur (409 `confirmation_required`), dans SaveConfirmationDialog. -->
     <ConfirmModal
       :show="showDeleteConfirmModal"
       :title="$gettext('Confirmer la suppression')"
@@ -240,7 +230,7 @@
 
 <script setup lang="ts">
 import BaseIcon from './components/BaseIcon.vue';
-import { ref, onMounted, watch, computed, provide, defineAsyncComponent } from 'vue';
+import { ref, shallowRef, onMounted, watch, computed, provide, defineAsyncComponent } from 'vue';
 import type { Component, Ref } from 'vue';
 import NotebooksTree from './components/NotebooksTree.vue';
 import ModulePanel from './components/ModulePanel.vue';
@@ -250,6 +240,7 @@ import * as api from './services/api';
 import { isDraftRecord } from './utils/draftRecords';
 import { loadScreens, screenForResource } from './services/screens';
 import { genericCacheKey } from './composables/useGenericCache';
+import { loadUiSchema } from './services/uiSchema';
 import { useNotificationStore } from './stores/notifications';
 import { getSelectedDatabase } from './services/dbSession';
 import { useQueryClient, useQuery } from '@tanstack/vue-query';
@@ -264,7 +255,6 @@ const PeriodTransitionManager = defineAsyncComponent(() => import('./components/
 const GenericPivot = defineAsyncComponent(() => import('./components/GenericPivot.vue'));
 const GenericDashboard = defineAsyncComponent(() => import('./components/GenericDashboard.vue'));
 const SingleRecordForm = defineAsyncComponent(() => import('./components/SingleRecordForm.vue'));
-const ImpactConfirmDialog = defineAsyncComponent(() => import('./components/ImpactConfirmDialog.vue'));
 const ConfirmModal = defineAsyncComponent(() => import('./components/ConfirmModal.vue'));
 
 // Indicateur de chargement prêté aux modules (calcul, réinitialisation de la grille…).
@@ -487,7 +477,10 @@ async function onTriggerAction(action: TriggerActionRequest) {
 }
 
 const activeAdminModel = ref('schools');
-const genericItems = ref<any[]>([]);
+// `shallowRef`, et requête TanStack `shallow` plus bas (audit FRONT-2) : les lignes de la liste ne
+// sont jamais modifiées sur place (le tableau est remplacé, voir setGenericItemAt) ; un `ref`
+// profond suivait chaque champ de chaque ligne (des milliers de cours) pour rien.
+const genericItems = shallowRef<any[]>([]);
 const genericLoading = ref(false);
 
 // genericItems.value pointe vers le tableau réactif de la query TanStack (voir genericListQuery
@@ -526,12 +519,17 @@ const genericListQuery = useQuery({
   // genericCacheKey renvoie QueryKey (readonly unknown[], voir useGenericCache.ts) pour satisfaire
   // le typage de useQuery — l'indexation ci-dessous s'appuie sur la forme documentée et garantie
   // par cette fonction (['genericList', resource] ou ['genericList', resource, filters]).
-  queryFn: () => api.fetchAllGenericItems(
+  // `signal` (audit FRONT-4) : quitter l'écran ou changer de ressource annule les pages en vol.
+  queryFn: ({ signal }) => api.fetchAllGenericItems(
     genericListQueryKey.value[1] as string,
     undefined,
     genericListQueryKey.value[2] as Record<string, any> | undefined,
+    { signal },
   ),
   enabled: computed(() => activeTab.value === 'admin'),
+  // Résultat non enveloppé dans des proxys profonds (voir genericItems) : TanStack Query le rendait
+  // `readonly(reactive(…))`, suivi champ par champ à chaque lecture.
+  shallow: true,
 });
 
 // genericItems reste une ref "à plat" mutable : des dizaines de sites existants la lisent/mutent
@@ -566,17 +564,12 @@ watch(() => activeTab.value === 'admin' && genericListQuery.isPending.value, (va
 
 const schoolsList = ref<any[]>([]);
 const periodTypesList = ref<any[]>([]);
-const openApiSpec = ref<any>(null);
+// Schéma de l'interface : un gros objet (2,2 Mo de JSON) jamais modifié, remplacé en entier ; en
+// `shallowRef` (audit FRONT-2), aucun proxy n'est posé sur ses milliers de nœuds.
+const openApiSpec = shallowRef<any>(null);
 provide('openApiSpec', openApiSpec);
 
-// États pour la boîte de dialogue de confirmation d'impact
-const showImpactModal = ref(false);
-const impactModalTitle = ref('');
-const impactedSessionsCount = ref(0);
-const impactedSessions = ref<any[]>([]);
-// Callback exécuté par onConfirmPendingDelete, quelle que soit la dialogue de confirmation qui l'a
-// posé (ImpactConfirmDialog pour une suppression à impact structurel, ConfirmModal pour le cas
-// simple — voir onDeleteGeneric) : un seul point d'exécution, deux présentations visuelles.
+// Callback exécuté par onConfirmPendingDelete, posé par deleteRecords avant d'ouvrir ConfirmModal.
 const pendingDeleteCallback = ref<(() => Promise<void>) | null>(null);
 const showDeleteConfirmModal = ref(false);
 // Suppression demandée par un module (AppHost.deleteRecords) : la promesse rendue au module se
@@ -603,9 +596,10 @@ function showNotification(type: 'success' | 'error' | 'info', message: string) {
 
 async function loadOpenApiSpec() {
   try {
-    // Schéma traduit dans la langue de l'utilisateur (le schéma public, /api/openapi.json, est en français).
-    const res = await api.apiFetch('/api/ui/schema').then(r => r.json());
-    openApiSpec.value = res;
+    // Schéma traduit dans la langue de l'utilisateur (le schéma public, /api/openapi.json, est en
+    // français), chargé une fois par page, partagé avec les modules et mis en cache par le
+    // navigateur sous une adresse versionnée (services/uiSchema.ts, audit FRONT-6 point 2).
+    openApiSpec.value = await loadUiSchema(queryClient);
   } catch (err: any) {
     console.error("Échec du chargement de la spécification OpenAPI", err);
   }
@@ -630,7 +624,7 @@ async function loadOpenApiSpec() {
 function bindGenericListQuery(resourceName: string, target: Ref<any[]>, enabled?: Ref<boolean> | (() => boolean)) {
   const query = useQuery({
     queryKey: genericCacheKey(resourceName),
-    queryFn: () => api.fetchAllGenericItems(resourceName),
+    queryFn: ({ signal }) => api.fetchAllGenericItems(resourceName, undefined, undefined, { signal }),
     ...(enabled !== undefined ? { enabled } : {}),
   });
   watch(() => query.data.value, (val) => {
@@ -669,7 +663,13 @@ async function loadGenericItems() {
   }
 }
 
-const fkOptionsCache = ref<Record<string, { items: Array<{ value: any; label: string; rawData?: any }> }>>({});
+// `shallowRef` (audit FRONT-2) : chaque entrée garde l'enregistrement complet (`rawData`) de toute
+// la ressource liée ; un `ref` profond y posait un proxy par enregistrement et par champ lu. Une
+// entrée est donc toujours remplacée avec l'objet entier (voir l'abonnement au cache plus bas),
+// jamais modifiée sur place. Pas de `markRaw` sur `rawData` : ces objets sont ceux du cache TanStack,
+// partagés avec la grille (`timetable.ts`, qui les rend réactifs) — les marquer couperait sa
+// réactivité.
+const fkOptionsCache = shallowRef<Record<string, { items: Array<{ value: any; label: string; rawData?: any }> }>>({});
 
 provide('fkOptionsCache', fkOptionsCache);
 
@@ -713,12 +713,16 @@ function toFkOptions(items: any[]) {
 // jour, pas seulement un appel explicite à cette fonction précise — la duplication qu'on cherchait
 // à éliminer n'était pas seulement réseau, mais aussi structurelle (deux ownership distincts pour
 // une même collection).
+// Le cache émet un événement à chaque changement d'état d'une requête (observateur ajouté, début de
+// chargement…) : l'entrée n'est reconstruite que si les données ont changé.
+const fkOptionsSource = new Map<string, unknown>();
 queryClient.getQueryCache().subscribe((event: any) => {
   const key = event.query?.queryKey;
   if (!Array.isArray(key) || key[0] !== 'genericList' || key.length !== 2) return;
   const data = event.query.state.data;
-  if (!data) return;
-  fkOptionsCache.value[key[1]] = { items: toFkOptions(data.items) };
+  if (!data || fkOptionsSource.get(key[1]) === data) return;
+  fkOptionsSource.set(key[1], data);
+  fkOptionsCache.value = { ...fkOptionsCache.value, [key[1]]: { items: toFkOptions(data.items) } };
 });
 
 // S'assure que fkOptionsCache[resourceName] est frais, sans jamais le vider entre-temps (voir
@@ -735,7 +739,7 @@ async function refreshFkOptionsForResource(resourceName: string) {
     await queryClient.invalidateQueries({ queryKey: genericCacheKey(resourceName) });
     await queryClient.fetchQuery({
       queryKey: genericCacheKey(resourceName),
-      queryFn: () => api.fetchAllGenericItems(resourceName)
+      queryFn: ({ signal }) => api.fetchAllGenericItems(resourceName, undefined, undefined, { signal }),
     });
   } catch (e) {
     console.error(`Failed to fetch options for resource ${resourceName}`, e);
@@ -1280,7 +1284,7 @@ async function onUpdateGenericInline(item: any) {
 }
 
 // Panneau détail : même chemin que la liste principale (annulation d'une ligne provisoire,
-// confirmation, impacts annoncés par les modules), sur la ressource du panneau détail.
+// confirmation, impact annoncé par le serveur), sur la ressource du panneau détail.
 async function onDeleteDetailGeneric(item: any) {
   const detailPanel = getDetailPanel();
   if (!detailPanel?.resourceKey) return;
@@ -1302,8 +1306,8 @@ function recordLabel(item: any): string {
 }
 
 // Un seul chemin pour supprimer un ou plusieurs enregistrements de la ressource affichée :
-// confirmation (avec l'impact annoncé par les modules, cumulé sur tous les enregistrements), puis
-// suppression — DELETE /{id} pour un seul, une requête unique tout-ou-rien pour plusieurs.
+// confirmation, puis suppression — DELETE /{id} pour un seul, une requête unique tout-ou-rien pour
+// plusieurs ; l'impact éventuel est annoncé et appliqué par le serveur (voir performDelete).
 // Liste visée par une suppression : la liste principale (ressource affichée, fiche associée), ou
 // celle du panneau détail (`isMain` faux : ni la fiche ni la liste principale ne sont touchées).
 interface DeleteTarget { resource: string; list: Ref<any[]>; isMain: boolean }
@@ -1319,25 +1323,17 @@ async function deleteRecords(items: any[], target: DeleteTarget = { resource: ac
   if (!ids.length) return;
   const many = ids.length > 1;
 
-  // Impact de la suppression annoncé par un module (ex. : cours dépositionnés, module
-  // timetable_base) : simulé pour chaque enregistrement, cumulé, confirmé dans une boîte dédiée,
-  // puis appliqué juste avant la suppression.
-  const hooks = getModuleHooks('deleteImpact');
-  const impacts = (await Promise.all(ids.map(async (id) => {
-    for (const deleteImpact of hooks) {
-      const impact = await deleteImpact(resource, id);
-      if (impact) return impact;
-    }
-    return null;
-  }))).filter(Boolean) as Array<{ count: number; sessions: any[]; apply: () => Promise<void> }>;
-
-  const performDelete = async () => {
-    if (many) await api.deleteGenericItems(resource, ids);
-    else await api.deleteGenericItem(resource, ids[0]);
+  // La suppression est une seule requête, une seule transaction : si elle a des effets ailleurs
+  // (cours retirés de la grille par la suppression d'un professeur, d'une salle…), le serveur les
+  // applique dans la même transaction, après les avoir fait confirmer (409 `confirmation_required`,
+  // boîte SaveConfirmationDialog ouverte par services/api.ts) — audit d'architecture, SEP-4.
+  const performDelete = async (): Promise<boolean> => {
+    const result = many ? await api.deleteGenericItems(resource, ids) : await api.deleteGenericItem(resource, ids[0]);
     // La saisie en cours portait sur un enregistrement supprimé : plus rien à enregistrer (sans
     // quoi la sélection qui change ensuite dans la liste demanderait confirmation). Pas pour le
     // panneau détail : la fiche ouverte est celle de la liste principale.
     if (target.isMain) discardUnsavedChanges();
+    return Boolean(result?.confirmed);
   };
   // Après la suppression : la liste principale et sa fiche se rechargent ; le panneau détail retire
   // simplement les lignes supprimées (le maître et sa sélection restent tels quels).
@@ -1352,49 +1348,29 @@ async function deleteRecords(items: any[], target: DeleteTarget = { resource: ac
     }
   };
 
-  if (impacts.length) {
-    impactModalTitle.value = many
-      ? $gettext('Suppression de %{count} éléments', { count: ids.length })
-      : $gettext('Suppression de %{name}', { name: items[0].name || items[0].code || $gettext('la ressource') });
-    const sessions = new Map<any, any>();
-    impacts.forEach(impact => impact.sessions.forEach((session: any) => sessions.set(session?.id ?? session, session)));
-    // Une même séance peut être touchée par deux enregistrements supprimés (un cours et sa salle) :
-    // comptée une fois — sauf si une simulation n'a pas listé toutes ses séances, où l'on additionne.
-    const fullyListed = impacts.every(impact => impact.sessions.length === impact.count);
-    impactedSessionsCount.value = fullyListed ? sessions.size : impacts.reduce((total, impact) => total + impact.count, 0);
-    impactedSessions.value = [...sessions.values()];
-    showImpactModal.value = true;
-
-    pendingDeleteCallback.value = async () => {
-      for (const impact of impacts) await impact.apply();
-      await performDelete();
-      // Séquentiel, pas fire-and-forget : invalidateFkCache(resource) et le rechargement des
-      // modules peuvent cibler la MÊME clé de cache (ex: resource === 'teachers', aussi rechargée
-      // par la grille) — lancés en parallèle, TanStack Query annule l'un des deux fetchQuery en
-      // vol (CancelledError visible à l'utilisateur — voir architecture.md §15.T sur cette même
-      // classe de course au montage).
-      await invalidateFkCache(resource);
-      showNotification('success', many
-        ? $gettext('%{count} éléments supprimés et séances dépositionnées avec succès !', { count: ids.length })
-        : $gettext('Ressource supprimée et séances dépositionnées avec succès !'));
-      await refreshAfterDelete();
-      await reloadModuleData();
-    };
-    return;
-  }
-
-  // Cas sans impact structurel : confirmation générique (ConfirmModal.vue) plutôt que
-  // window.confirm() — voir onConfirmPendingDelete pour l'exécution réelle.
+  // Confirmation générique (ConfirmModal.vue) plutôt que window.confirm() — voir
+  // onConfirmPendingDelete pour l'exécution réelle.
   deleteConfirmMessage.value = many
     ? $gettext('Voulez-vous vraiment supprimer ces %{count} éléments ? Cette action est irréversible.', { count: ids.length })
     : $gettext('Voulez-vous vraiment supprimer « %{name} » ? Cette action est irréversible.', { name: recordLabel(items[0]) });
   pendingDeleteCallback.value = async () => {
-    await performDelete();
-    // Pas d'invalidateFkCache direct ici : le dispatch resource:mutated juste en dessous s'en
-    // charge déjà (voir la même remarque dans onSubmitGeneric plus haut).
+    const withImpact = await performDelete();
     showNotification('success', many
       ? $gettext('%{count} éléments supprimés avec succès !', { count: ids.length })
       : $gettext('Ressource supprimée avec succès !'));
+    if (withImpact) {
+      // Des données d'autres écrans ont changé (cours retirés de la grille). Séquentiel, pas
+      // fire-and-forget : invalidateFkCache(resource) et le rechargement des modules peuvent cibler
+      // la MÊME clé de cache (ex: resource === 'teachers', aussi rechargée par la grille) — lancés
+      // en parallèle, TanStack Query annule l'un des deux fetchQuery en vol (voir architecture.md
+      // §15.T sur cette même classe de course au montage).
+      await invalidateFkCache(resource);
+      await refreshAfterDelete();
+      await reloadModuleData();
+      return;
+    }
+    // Pas d'invalidateFkCache direct ici : le dispatch resource:mutated juste en dessous s'en
+    // charge déjà (voir la même remarque dans onSubmitGeneric plus haut).
     refreshAfterDelete();
     window.dispatchEvent(new CustomEvent('resource:mutated', {
       detail: { resource_name: resource }
@@ -1453,11 +1429,9 @@ async function duplicateRecords(items: any[]) {
   }
 }
 
-// Partagé par ImpactConfirmDialog ET ConfirmModal (voir onDeleteGeneric ci-dessus) : les deux ne
-// font que poser pendingDeleteCallback et ouvrir leur propre modal, jamais les deux à la fois —
-// fermer les deux ici sans condition reste sans effet sur celle qui n'était pas ouverte.
+// Confirmation de ConfirmModal (voir deleteRecords) : exécute pendingDeleteCallback. Une
+// confirmation d'impact refusée ensuite (api.ConfirmationCancelledError) n'est pas une erreur.
 async function onConfirmPendingDelete() {
-  showImpactModal.value = false;
   showDeleteConfirmModal.value = false;
   let deleted = false;
   if (pendingDeleteCallback.value) {
@@ -1465,7 +1439,9 @@ async function onConfirmPendingDelete() {
       await pendingDeleteCallback.value();
       deleted = true;
     } catch (err: any) {
-      showNotification('error', err.message || $gettext('Échec de l\'opération de suppression.'));
+      if (!(err instanceof api.ConfirmationCancelledError)) {
+        showNotification('error', err.message || $gettext('Échec de l\'opération de suppression.'));
+      }
     } finally {
       pendingDeleteCallback.value = null;
     }
@@ -1474,7 +1450,6 @@ async function onConfirmPendingDelete() {
 }
 
 function onCancelPendingDelete() {
-  showImpactModal.value = false;
   showDeleteConfirmModal.value = false;
   pendingDeleteCallback.value = null;
   settlePendingDelete(false);
@@ -2131,6 +2106,7 @@ setAppHost({
   dismissNotification: (id) => notificationStore.removeNotification(id),
   queryClient,
   invalidateResource: (resourceName) => invalidateFkCache(resourceName),
+  loadUiSchema: () => loadUiSchema(queryClient),
   schools: schoolsList,
   periodTypes: periodTypesList,
   selection: {
@@ -2161,7 +2137,7 @@ setAppHost({
     deleteRecords(items, { resource, list: ref<any[]>([...items]), isMain: false })
       .then(() => {
         // Rien à confirmer (aucun identifiant enregistré) : la promesse ne resterait jamais tranchée.
-        if (!showImpactModal.value && !showDeleteConfirmModal.value) settlePendingDelete(false);
+        if (!showDeleteConfirmModal.value) settlePendingDelete(false);
       })
       .catch((err: any) => {
         showNotification('error', err?.message || $gettext('Échec de l\'opération de suppression.'));

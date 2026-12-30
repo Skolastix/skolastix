@@ -66,19 +66,28 @@ pub struct HeatmapEntry {
 }
 
 /// Applique les `overrides` sur une COPIE de `schedule` — jamais le `Schedule` d'origine, qui
-/// reste la base stable réutilisée par chaque candidat ci-dessous. `week_type` résolu dans
-/// l'espace propre au cours (`week_type_range`), même règle que `domain.rs::impl From<CourseInput>
-/// for Course`.
-fn apply_overrides(schedule: &Schedule, overrides: &[CourseOverride]) -> Schedule {
+/// reste la base stable réutilisée par chaque candidat de la heatmap et par le score
+/// (`klepsydrix_solver_wasm::course_placement_score`). `week_type` résolu dans l'espace propre au
+/// cours (`week_type_range`), même règle que `domain.rs::impl From<CourseInput> for Course`.
+///
+/// La place surchargée devient aussi la place « d'origine » (`original_timeslot_idx`,
+/// `original_week_type_choice_idx`), comme pour le serveur, qui reconstruit le `Schedule` depuis la
+/// base à chaque appel : la place enregistrée y est la place d'origine
+/// (`course_placement_common.py`, `original_timeslot_id=c.timeslot_id`). Sans cela, un cours
+/// déplacé compterait localement comme « dérangé » (`stability_penalty`, −1 soft) alors que le
+/// serveur ne le compte pas : le score local divergerait de celui du serveur.
+pub fn apply_overrides(schedule: &Schedule, overrides: &[CourseOverride]) -> Schedule {
     let mut patched = schedule.clone();
     for ov in overrides {
         if let Some(course) = patched.courses.iter_mut().find(|c| c.id == ov.course_id) {
             course.timeslot_idx = ov.timeslot_idx;
+            course.original_timeslot_idx = ov.timeslot_idx;
             if let Some(week_type) = &ov.week_type {
                 // Même règle que `impl From<CourseInput> for Course` : un cours à semaine unique
                 // n'a pas de choix, sa variable reste `None`.
                 if course.week_type_choices.len() > 1 {
                     course.week_type_choice_idx = course.week_type_range.iter().position(|r| r == week_type);
+                    course.original_week_type_choice_idx = course.week_type_choice_idx;
                 }
             }
         }

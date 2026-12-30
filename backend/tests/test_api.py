@@ -637,62 +637,6 @@ def test_course_placement_respects_pin(db_session: Session):
     assert course2.timeslot_id == ts2.id
 
 
-def test_structures_simulate_and_apply_change(db_session: Session):
-    school = db_session.query(School).first()
-    subject = db_session.query(Subject).first()
-    
-    t = Teacher(code="PROF_A", first_name="Prof", last_name="A", school_id=school.id)
-    c = Classroom(code="SALLE_A", name="Salle A", capacity=30, school_id=school.id)
-    d = Division(code="DIV_6A", name="6A", student_count=25, color="#CCCCCC", school_id=school.id)
-    ts = Timeslot(day_of_week=1, minutes_from_midnight=480)
-    
-    t._via_crud_mixin_create = True
-    c._via_crud_mixin_create = True
-    d._via_crud_mixin_create = True
-    ts._via_crud_mixin_create = True
-    db_session.add_all([t, c, d, ts])
-    db_session.commit()
-
-    req = CourseClassroomRequirement(classroom_id=c.id, quantity=1)
-    req._via_crud_mixin_create = True
-    course = Course(subject_id=subject.id, teachers=[t], divisions=[d], timeslot_id=ts.id, classroom_requirements=[req], school_id=school.id)
-    course._via_crud_mixin_create = True
-    db_session.add(course)
-    db_session.commit()
-
-    # 1. Simuler la suppression de l'enseignant
-    sim_payload = {
-        "action": "DELETE_RESOURCE",
-        "resource_type": "Teacher",
-        "resource_id": t.id,
-        "payload": {}
-    }
-    response = client.post("/api/timetable/structures/simulate-change", json=sim_payload)
-    assert response.status_code == 200
-    sim_data = response.json()
-    assert sim_data["can_proceed"] is True
-    assert sim_data["impacted_sessions_count"] == 1
-    assert sim_data["impacted_sessions"][0]["session_id"] == course.id
-
-    # 2. Confirmer et appliquer la suppression
-    apply_payload = {
-        "action": "DELETE_RESOURCE",
-        "resource_type": "Teacher",
-        "resource_id": t.id,
-        "payload": {}
-    }
-    response = client.post("/api/timetable/structures/apply-change", json=apply_payload)
-    assert response.status_code == 200
-    apply_data = response.json()
-    assert apply_data["success"] is True
-    assert apply_data["deplaced_sessions_count"] == 1
-
-    # 3. Vérifier que la séance a bien été dépositionnée (timeslot_id et classroom_id à None)
-    db_session.refresh(course)
-    assert course.timeslot_id is None
-    assert (course.classroom_requirements[0].classroom_id if course.classroom_requirements else None) is None
-
-
 def test_preferences_crud(db_session: Session):
     ts = Timeslot(day_of_week=1, minutes_from_midnight=480)
     ts._via_crud_mixin_create = True
@@ -713,7 +657,7 @@ def test_preferences_crud(db_session: Session):
     pref_id = data["id"]
 
     # 2. Lire les préférences
-    response = client.get(f"/api/generic/resource_preferences?resource_type=Teacher&resource_id=999")
+    response = client.get("/api/generic/resource_preferences?resource_type=Teacher&resource_id=999")
     assert response.status_code == 200
     res_data = response.json()
     prefs = res_data["items"]
@@ -729,7 +673,7 @@ def test_preferences_crud(db_session: Session):
     assert data_neutral["status"] == "purged"
 
     # 4. Vérifier la suppression
-    response = client.get(f"/api/generic/resource_preferences?resource_type=Teacher&resource_id=999")
+    response = client.get("/api/generic/resource_preferences?resource_type=Teacher&resource_id=999")
     assert response.status_code == 200
     assert len(response.json()["items"]) == 0
 
@@ -2276,6 +2220,20 @@ def test_solver_mode_endpoint(db_session: Session):
         solver_config.execution_mode = original
 
 
+def _solver_lease(kind: str) -> str:
+    """Prise du verrou par le « navigateur » avant de lire le problème (audit SEP-1) : le bail est
+    ensuite présenté au `GET .../problem` et au `POST .../result`."""
+    from backend.app.modules.timetable_solver.solver_routes import server_engine_version
+    response = client.post(f"/api/solver/{kind}/claim", json={"engine_version": server_engine_version(), "params": {}})
+    assert response.status_code == 200, response.text
+    return response.json()["lease_id"]
+
+
+def _engine_version():
+    from backend.app.modules.timetable_solver.solver_routes import server_engine_version
+    return server_engine_version()
+
+
 def test_solver_problem_endpoint_rejects_unknown_kind(db_session: Session):
     response = client.get("/api/solver/NOT_A_DOMAIN/problem")
     assert response.status_code == 404
@@ -2308,7 +2266,8 @@ def test_solver_course_placement_problem_and_result_round_trip(db_session: Sessi
     course = Course.create(db_session, {"school_id": school.id, "subject_id": subject.id, "duration_minutes": 30, "teacher_ids": [teacher.id]})
     db_session.commit()
 
-    response = client.get("/api/solver/COURSE_PLACEMENT/problem")
+    lease = _solver_lease("COURSE_PLACEMENT")
+    response = client.get("/api/solver/COURSE_PLACEMENT/problem", params={"lease": lease})
     assert response.status_code == 200
     body = response.json()
     schedule, id_by_index = body["schedule"], body["id_by_index"]
@@ -2330,7 +2289,9 @@ def test_solver_course_placement_problem_and_result_round_trip(db_session: Sessi
             found = True
     assert found
 
-    response = client.post("/api/solver/COURSE_PLACEMENT/result", json={"schedule": schedule, "id_by_index": id_by_index})
+    from backend.app.modules.timetable_solver.solver_routes import server_engine_version
+    response = client.post("/api/solver/COURSE_PLACEMENT/result", json={
+        "schedule": schedule, "id_by_index": id_by_index, "lease_id": lease, "engine_version": server_engine_version()})
     assert response.status_code == 200
     assert response.json()["status"] == "success"
 
@@ -2356,7 +2317,8 @@ def test_solver_classroom_assignment_problem_and_result_round_trip(db_session: S
     req_id = req.id
     db_session.commit()
 
-    response = client.get("/api/solver/CLASSROOM_ASSIGNMENT/problem")
+    lease = _solver_lease("CLASSROOM_ASSIGNMENT")
+    response = client.get("/api/solver/CLASSROOM_ASSIGNMENT/problem", params={"lease": lease})
     assert response.status_code == 200
     body = response.json()
     schedule, id_by_index = body["schedule"], body["id_by_index"]
@@ -2372,7 +2334,9 @@ def test_solver_classroom_assignment_problem_and_result_round_trip(db_session: S
             found = True
     assert found
 
-    response = client.post("/api/solver/CLASSROOM_ASSIGNMENT/result", json={"schedule": schedule, "id_by_index": id_by_index})
+    from backend.app.modules.timetable_solver.solver_routes import server_engine_version
+    response = client.post("/api/solver/CLASSROOM_ASSIGNMENT/result", json={
+        "schedule": schedule, "id_by_index": id_by_index, "lease_id": lease, "engine_version": server_engine_version()})
     assert response.status_code == 200
 
     db_session.expire_all()
@@ -2401,7 +2365,8 @@ def test_solver_optimize_course_placement_problem_requires_params(db_session: Se
     """Contrairement à COURSE_PLACEMENT seul, OPTIMIZE_COURSE_PLACEMENT n'a aucune valeur par
     défaut serveur pour la durée du budget — c'est l'utilisateur qui la choisit dans le wizard
     (wizard_optimize_timetable.py)."""
-    response = client.get("/api/solver/OPTIMIZE_COURSE_PLACEMENT/problem")
+    lease = _solver_lease("OPTIMIZE_COURSE_PLACEMENT")
+    response = client.get("/api/solver/OPTIMIZE_COURSE_PLACEMENT/problem", params={"lease": lease})
     assert response.status_code == 422
 
 
@@ -2416,9 +2381,10 @@ def test_solver_optimize_course_placement_without_replace_rooms_has_no_next(db_s
     course = Course.create(db_session, {"school_id": school.id, "subject_id": subject.id, "duration_minutes": 30, "teacher_ids": [teacher.id]})
     db_session.commit()
 
+    lease = _solver_lease("OPTIMIZE_COURSE_PLACEMENT")
     response = client.get(
         "/api/solver/OPTIMIZE_COURSE_PLACEMENT/problem",
-        params={"max_compute_seconds": 5, "max_no_progress_seconds": 2},
+        params={"max_compute_seconds": 5, "max_no_progress_seconds": 2, "lease": lease},
     )
     assert response.status_code == 200
     body = response.json()
@@ -2434,7 +2400,8 @@ def test_solver_optimize_course_placement_without_replace_rooms_has_no_next(db_s
 
     response = client.post(
         "/api/solver/OPTIMIZE_COURSE_PLACEMENT/result",
-        json={"schedule": schedule, "id_by_index": id_by_index, "replace_rooms_with_groups": False},
+        json={"schedule": schedule, "id_by_index": id_by_index, "replace_rooms_with_groups": False,
+              "lease_id": lease, "engine_version": _engine_version()},
     )
     assert response.status_code == 200
     assert "next" not in response.json()
@@ -2460,9 +2427,10 @@ def test_solver_optimize_course_placement_with_replace_rooms_chains_to_classroom
     req_id = req.id
     db_session.commit()
 
+    lease = _solver_lease("OPTIMIZE_COURSE_PLACEMENT")
     response = client.get(
         "/api/solver/OPTIMIZE_COURSE_PLACEMENT/problem",
-        params={"max_compute_seconds": 5, "max_no_progress_seconds": 2},
+        params={"max_compute_seconds": 5, "max_no_progress_seconds": 2, "lease": lease},
     )
     assert response.status_code == 200
     body = response.json()
@@ -2477,7 +2445,8 @@ def test_solver_optimize_course_placement_with_replace_rooms_chains_to_classroom
 
     response = client.post(
         "/api/solver/OPTIMIZE_COURSE_PLACEMENT/result",
-        json={"schedule": schedule, "id_by_index": id_by_index, "replace_rooms_with_groups": True},
+        json={"schedule": schedule, "id_by_index": id_by_index, "replace_rooms_with_groups": True,
+              "lease_id": lease, "engine_version": _engine_version()},
     )
     assert response.status_code == 200
     assert response.json()["next"] == {"kind": "OPTIMIZE_CLASSROOM_ASSIGNMENT"}
@@ -2515,7 +2484,8 @@ def test_solver_optimize_classroom_assignment_problem_and_result_round_trip(db_s
     req_id = req.id
     db_session.commit()
 
-    response = client.get("/api/solver/OPTIMIZE_CLASSROOM_ASSIGNMENT/problem")
+    lease = _solver_lease("OPTIMIZE_CLASSROOM_ASSIGNMENT")
+    response = client.get("/api/solver/OPTIMIZE_CLASSROOM_ASSIGNMENT/problem", params={"lease": lease})
     assert response.status_code == 200
     body = response.json()
     schedule, id_by_index = body["schedule"], body["id_by_index"]
@@ -2531,7 +2501,7 @@ def test_solver_optimize_classroom_assignment_problem_and_result_round_trip(db_s
 
     response = client.post(
         "/api/solver/OPTIMIZE_CLASSROOM_ASSIGNMENT/result",
-        json={"schedule": schedule, "id_by_index": id_by_index},
+        json={"schedule": schedule, "id_by_index": id_by_index, "lease_id": lease, "engine_version": _engine_version()},
     )
     assert response.status_code == 200
     assert "next" not in response.json()

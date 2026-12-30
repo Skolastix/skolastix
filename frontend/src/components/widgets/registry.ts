@@ -33,6 +33,7 @@ import SearchableMultiSelect from '../SearchableMultiSelect.vue';
 import Many2ManyCheckboxes from './Many2ManyCheckboxes.vue';
 import { getModuleWidget } from '../../modules/registry';
 import { contextDefaults, filterOptionsByDomain, resolveDomain } from '../../utils/fieldExpressions';
+import { relationNamesOf } from '../../utils/relationNames';
 import { h, type Component, type FunctionalComponent } from 'vue';
 
 export type WidgetContext = 'list' | 'form';
@@ -89,11 +90,16 @@ function relationSelectWidget(multiple: boolean, avatar = false): FunctionalComp
     const baseRelation = relation !== undefined
       ? relation
       : (field?.resource ? { resource: field.resource, params, label: field.label } : undefined);
-    const fullRelation = baseRelation && (domain || Object.keys(defaults).length)
+    // Nom des valeurs enregistrées, lu dans la fiche ou la ligne (`relation_names`, voir
+    // utils/relationNames.ts) : le libellé d'une valeur absente des options.
+    const labels = relationNamesOf(parentRecord, field?.key);
+    const hasLabels = Object.keys(labels).length > 0;
+    const fullRelation = baseRelation && (domain || Object.keys(defaults).length || hasLabels)
       ? {
         ...baseRelation,
         ...(Object.keys(defaults).length ? { defaults: { ...(baseRelation.defaults || {}), ...defaults } } : {}),
         ...(domain ? { allowedIds: filterOptionsByDomain(allOptions, domain).map((o: any) => o.value) } : {}),
+        ...(hasLabels ? { labels: { ...labels, ...(baseRelation.labels || {}) } } : {}),
       }
       : baseRelation;
     return h((multiple ? SearchableMultiSelect : SearchableSelect) as Component, {

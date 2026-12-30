@@ -640,7 +640,7 @@
                                   {
                                     "key": "sequence_order",
                                     "widget": "handle",
-                                    "invisibleExpr": "model.type !== 'ORDER'"
+                                    "invisibleExpr": [["type", "!=", "ORDER"]]
                                   },
                                   {
                                     "key": "subject_id",
@@ -769,17 +769,17 @@
                         {
                           "key": "effective_begin_date",
                           "readOnly": true,
-                          "invisibleExpr": "!!model.begin_date || !model.accompaniment_project_id"
+                          "invisibleExpr": ["|", ["begin_date", "!=", false], ["accompaniment_project_id", "=", false]]
                         },
                         {
                           "key": "effective_end_date",
                           "readOnly": true,
-                          "invisibleExpr": "!!model.end_date || !model.accompaniment_project_id"
+                          "invisibleExpr": ["|", ["end_date", "!=", false], ["accompaniment_project_id", "=", false]]
                         },
                         {
                           "key": "state",
                           "readOnly": true,
-                          "invisibleExpr": "!model.id"
+                          "invisibleExpr": [["id", "=", false]]
                         }
                       ]
                     },
@@ -890,11 +890,11 @@
                   "children": [
                     {
                       "key": "target_subject_a_id",
-                      "readOnly": "model.id != null"
+                      "readOnly": [["id", "!=", false]]
                     },
                     {
                       "key": "target_subject_b_id",
-                      "readOnly": "model.id != null"
+                      "readOnly": [["id", "!=", false]]
                     },
                     {
                       "key": "division_ids",
@@ -1001,15 +1001,15 @@
                           "children": [
                             {
                               "key": "weekly_order",
-                              "readOnly": "model.target_subject_a_id && model.target_subject_b_id && model.target_subject_a_id === model.target_subject_b_id"
+                              "readOnly": [["target_subject_a_id", "!=", false], ["target_subject_b_id", "!=", false], ["target_subject_a_id", "=", {"field": "model.target_subject_b_id"}]]
                             },
                             {
                               "key": "group_course_order",
-                              "readOnly": "model.target_subject_a_id && model.target_subject_b_id && model.target_subject_a_id !== model.target_subject_b_id"
+                              "readOnly": [["target_subject_a_id", "!=", false], ["target_subject_b_id", "!=", false], ["target_subject_a_id", "!=", {"field": "model.target_subject_b_id"}]]
                             },
                             {
                               "key": "max_separation",
-                              "readOnly": "model.target_subject_a_id && model.target_subject_b_id && model.target_subject_a_id !== model.target_subject_b_id"
+                              "readOnly": [["target_subject_a_id", "!=", false], ["target_subject_b_id", "!=", false], ["target_subject_a_id", "!=", {"field": "model.target_subject_b_id"}]]
                             }
                           ],
                           "type": "group",
@@ -1086,7 +1086,7 @@
       {
         "key": "preferred_subject_id",
         "readOnly": false,
-        "readOnlyExpr": "model.subject_ids && model.subject_ids.length === 1",
+        "readOnlyExpr": [["subject_ids.count", "=", 1]],
         "help": "Calculée automatiquement s'il n'y a qu'une seule matière enseignée ; librement modifiable sinon."
       }
     ]

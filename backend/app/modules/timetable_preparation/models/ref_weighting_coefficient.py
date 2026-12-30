@@ -26,7 +26,7 @@ class RefWeightingCoefficient(Base):
     # Jamais dupliqué seul (architecture.md § 15.AM) : la valeur du coefficient est elle-même l'identifiant.
     __copyable__ = False
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     weighting_coefficient: Mapped[float] = mapped_column(Float, unique=True, nullable=False, info={"label": N_("Pondération"), "min": 0.0, "max": 5.0, "step": "0.05"})
     # is_sts_compliant (conformité à la nomenclature STS-web, et sa protection) : ajouté par le
     # module timetable_french.

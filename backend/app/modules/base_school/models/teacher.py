@@ -25,7 +25,7 @@ class Teacher(HasUserAccount, HasDocumentLanguage, Base):
 
     # Action « Imprimer l'emploi du temps » : ajoutée par le module timetable_base.
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, unique=True, info={"copy": False, "label": N_("Compte utilisateur")})
     code: Mapped[str] = mapped_column(String(30), unique=True, index=True, nullable=False, info={"copy": mark_as_copy, "label": N_("Code Enseignant"), "placeholder": N_("ex: T1")})
     first_name: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, info={"label": N_("Prénom"), "placeholder": N_("ex: Marc")})
@@ -148,7 +148,7 @@ class Teacher(HasUserAccount, HasDocumentLanguage, Base):
 class TeacherDiscipline(Base):
     __tablename__ = "teacher_disciplines"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     teacher_id: Mapped[int] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False)
     discipline_id: Mapped[int] = mapped_column(Integer, ForeignKey("disciplines.id", ondelete="RESTRICT"), nullable=False, info={"label": N_("Discipline")})
 

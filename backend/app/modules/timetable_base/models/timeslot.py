@@ -31,7 +31,7 @@ class Timeslot(Base):
     # Jamais dupliqué seul (architecture.md § 15.AM) : créneaux générés par l'assistant de grille horaire, uniques par jour et heure.
     __copyable__ = False
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     day_of_week: Mapped[int] = mapped_column(Integer, nullable=False, info={"label": N_("Jour de la semaine"), "min": 1, "max": 7}) # 1 = Lundi, 6 = Samedi
     minutes_from_midnight: Mapped[int] = mapped_column(Integer, nullable=False, info={"label": N_("Heure de début (minutes)"), "min": 0, "max": 1440, "step": get_dynamic_step})          # ex: 480 = 8h00, 510 = 8h30
 
@@ -238,11 +238,13 @@ class Timeslot(Base):
         if getattr(db, "_grid_context_cache", None) is None:
             from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
             from backend.app.core.models.system_setting import SystemSetting
-            duration = int(SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION"))
+            settings = SystemSetting.get_system_setting_values(
+                db, ("STANDARD_TIMESLOT_DURATION", "PUBLIC_DISPLAY_HOURS_BY_SEQUENCE"))
+            duration = int(settings["STANDARD_TIMESLOT_DURATION"])
             min_start = db.query(func.min(GridDaySettings.hour_day_start_minutes_after_midnight)).filter(
                 GridDaySettings.hour_day_start_minutes_after_midnight.isnot(None)
             ).scalar()
-            raw_display = SystemSetting.get_system_setting_value(db, "PUBLIC_DISPLAY_HOURS_BY_SEQUENCE")
+            raw_display = settings["PUBLIC_DISPLAY_HOURS_BY_SEQUENCE"]
             display_by_sequence = json.loads(raw_display) if raw_display else {}
             db._grid_context_cache = (duration, min_start, display_by_sequence)
         return db._grid_context_cache

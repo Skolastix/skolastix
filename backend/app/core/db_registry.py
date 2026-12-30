@@ -18,10 +18,11 @@ from sqlalchemy.orm import sessionmaker
 
 from backend.app.core.config import settings, build_database_url, DatabaseBackend, REPO_ROOT
 
-# Un slug doit rester un identifiant simple : il finit dans un chemin de fichier (SQLite) ou une
-# URL de connexion construite par concaténation (PostgreSQL, voir build_database_url) — jamais de
-# séparateur de chemin, jamais de caractère qui aurait un sens dans une DSN.
-SLUG_PATTERN = re.compile(r"^[A-Za-z0-9_-]+$")
+# Un slug doit rester un identifiant simple : il finit dans un chemin de fichier (SQLite) et dans
+# le nom de base d'une URL de connexion (PostgreSQL, voir build_database_url) — jamais de séparateur
+# de chemin, jamais de caractère qui aurait un sens dans une DSN. `\A…\Z` plutôt que `^…$` : `$`
+# accepte un saut de ligne final (« base\n »), et ce motif sert avec `.match()` un peu partout.
+SLUG_PATTERN = re.compile(r"\A[A-Za-z0-9_-]+\Z")
 
 # Nom de la base par défaut pour les usages mono-base restants (voir database.py, solver.py) —
 # reproduit le comportement d'avant l'introduction du registre : le fichier s'appelait déjà
@@ -29,6 +30,23 @@ SLUG_PATTERN = re.compile(r"^[A-Za-z0-9_-]+$")
 DEFAULT_DB_NAME = "timetable"
 
 _engines: dict[str, tuple] = {}
+# Slugs dont l'existence a été constatée par la découverte (known_slugs) — distinct de `_engines` :
+# le moteur de la base par défaut est créé à l'import de database.py, que sa base existe ou non
+# (voir engine_for, `allow_missing`). Un moteur en cache ne prouve donc pas qu'une base existe.
+_verified: set[str] = set()
+
+
+class UnknownDatabaseError(LookupError):
+    """
+    Nom de base invalide (hors SLUG_PATTERN) ou absent de l'instance, refusé AVANT toute connexion
+    (voir engine_for). Traduite en 404 par core/error_handlers.py. Une route qui la laisse remonter
+    a oublié son propre contrôle (`is_known_slug`) : le refus tient quand même, c'est le dernier
+    rempart, mais le message ne cite jamais le nom reçu.
+    """
+
+    def __init__(self, slug: str):
+        super().__init__("Base introuvable.")
+        self.slug = slug
 
 
 def _sqlite_directory() -> Path:
@@ -38,10 +56,21 @@ def _sqlite_directory() -> Path:
     return directory.resolve()
 
 
+def is_valid_slug(slug) -> bool:
+    """Forme seulement (SLUG_PATTERN) — ne dit rien de l'existence de la base, voir is_known_slug."""
+    return isinstance(slug, str) and SLUG_PATTERN.match(slug) is not None
+
+
 def known_slugs() -> set[str]:
+    """
+    Bases de l'instance. Un nom hors SLUG_PATTERN n'en fait jamais partie, même si un fichier
+    (SQLite) ou une base (PostgreSQL) de ce nom existe : déposé à la main ou créé avant que ce
+    contrôle n'existe, il serait ensuite refusé par engine_for, et une seule base inaccessible
+    dans la liste faisait échouer toute la console (audit d'architecture, SEC-2).
+    """
     cfg = settings.database
     if cfg.backend == DatabaseBackend.SQLITE:
-        return {p.stem for p in _sqlite_directory().glob("*.db")}
+        return {p.stem for p in _sqlite_directory().glob("*.db") if is_valid_slug(p.stem)}
 
     # PostgreSQL : connexion de maintenance dédiée (base "postgres"), jamais mise en cache dans
     # _engines — ce n'est pas une base applicative.
@@ -52,35 +81,66 @@ def known_slugs() -> set[str]:
                 text("SELECT datname FROM pg_database WHERE datname LIKE :pattern"),
                 {"pattern": f"{cfg.database_prefix}%"},
             )
-            return {row[0] for row in rows}
+            # Filtre refait en Python : dans LIKE, le `_` du préfixe (« skolastix_ ») est un joker.
+            return {
+                row[0] for row in rows
+                if row[0].startswith(cfg.database_prefix) and is_valid_slug(row[0])
+            }
     finally:
         maintenance_engine.dispose()
 
 
 def is_known_slug(slug: str) -> bool:
     """
-    Chemin rapide : un slug déjà résolu dans le cache est accepté sans re-vérifier la liste
-    (évite une requête PostgreSQL ou un `glob` du système de fichiers à chaque requête HTTP) — la
-    découverte complète (known_slugs()) n'est appelée que pour un slug encore jamais vu par ce
-    process.
+    Chemin rapide : un slug dont l'existence a déjà été constatée est accepté sans re-vérifier la
+    liste (évite une requête PostgreSQL ou un `glob` du système de fichiers à chaque requête HTTP)
+    — la découverte complète (known_slugs()) n'est appelée que pour un slug encore jamais vu par ce
+    process. Le cache est `_verified`, pas `_engines` : voir la remarque sur `_verified`.
     """
-    if not SLUG_PATTERN.match(slug):
+    if not is_valid_slug(slug):
         return False
-    if slug in _engines:
+    if slug in _verified:
         return True
-    return slug in known_slugs()
+    if slug in known_slugs():
+        _verified.add(slug)
+        return True
+    return False
 
 
-def engine_for(slug: str):
+def engine_for(slug: str, *, allow_missing: bool = False):
+    """
+    Moteur SQLAlchemy de la base `slug`, créé au premier appel puis mis en cache.
+
+    Dernier rempart de SEC-2 (audit d'architecture du 2026-12-29) : le nom est validé AVANT de créer
+    un moteur — forme (SLUG_PATTERN) puis existence (is_known_slug). Sans ce contrôle, un nom reçu
+    d'une route créait un moteur, donc en SQLite un fichier `<nom>.db` dès la première connexion :
+    n'importe quelle session authentifiée fabriquait des bases fantômes, et un nom hors motif
+    faisait ensuite échouer la liste des bases. Les routes vérifient elles-mêmes le nom avant
+    (réponse propre, sans connexion), mais un oubli ne rouvre plus rien.
+
+    `allow_missing=True` : la forme reste vérifiée, pas l'existence. Réservé à un nom CONSTANT dont
+    la base peut ne pas encore exister — la base par défaut (database.py), que `init_db`, `init_demo`
+    et le premier lancement de l'application de bureau créent justement en s'y connectant. Les
+    chemins de la console qui créent une base (création, duplication, restauration) n'en ont pas
+    besoin : db_admin_ops crée d'abord le fichier ou la base, qui est alors connue.
+    """
+    if not is_valid_slug(slug):
+        raise UnknownDatabaseError(slug)
+    if not allow_missing and not is_known_slug(slug):
+        raise UnknownDatabaseError(slug)
     if slug not in _engines:
         connect_args = {"check_same_thread": False} if settings.database.backend == DatabaseBackend.SQLITE else {}
         engine = create_engine(build_database_url(slug), connect_args=connect_args, pool_size=5)
+        # SQLite : journal WAL (audit d'architecture, BACK-7) ; les autres réglages de connexion
+        # (clés étrangères, attente d'un verrou) valent pour toute connexion, voir models/base.py.
+        from backend.app.core.models.base import use_sqlite_wal
+        use_sqlite_wal(engine)
         _engines[slug] = (engine, sessionmaker(autocommit=False, autoflush=False, bind=engine))
     return _engines[slug][0]
 
 
-def sessionmaker_for(slug: str):
-    engine_for(slug)  # garantit la création du couple (engine, sessionmaker) si absent
+def sessionmaker_for(slug: str, *, allow_missing: bool = False):
+    engine_for(slug, allow_missing=allow_missing)  # valide le nom, crée le couple (engine, sessionmaker) si absent
     return _engines[slug][1]
 
 
@@ -104,6 +164,8 @@ def slug_for_session(db) -> str:
 
 
 def dispose(slug: str):
+    # Existence à reconstater ensuite : la base vient peut-être d'être supprimée (delete_database).
+    _verified.discard(slug)
     if slug in _engines:
         _engines[slug][0].dispose()
         del _engines[slug]

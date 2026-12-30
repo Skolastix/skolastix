@@ -13,6 +13,13 @@
 pub mod classroom_assignment;
 pub mod course_placement;
 
+/// Version des règles du moteur : une empreinte, calculée à la compilation (`build.rs`), des sources
+/// de ce crate, du fork local de `solverforge-solver` et du `Cargo.lock`. Exposée à l'identique par
+/// la liaison Python (`rules_version()`) et par le module WASM (`rules_version()`) : le serveur
+/// refuse un calcul fait dans le navigateur par un autre moteur que le sien (409
+/// `SOLVER_ENGINE_OUTDATED`, audit d'architecture SEP-1 point 2 ; architecture.md § 9.J).
+pub const RULES_VERSION: &str = env!("KLEPSYDRIX_RULES_VERSION");
+
 /// Pré-initialise le pool `rayon` GLOBAL avec une pile nettement plus grande que la pile par
 /// défaut (plan_migration_multi_solver.md §2.1.b) — `SolverManager::submit` (crate `solverforge`)
 /// lance chaque résolution via `rayon::spawn(...)` SANS jamais configurer sa propre pile,

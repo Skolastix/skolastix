@@ -46,14 +46,15 @@ describe('GenericListModal — mode sélection', () => {
     await flushPromises();
     const add = w.findAll('button').find(b => b.text() === 'Ajouter (2)')!;
     await add.trigger('click');
-    expect(w.emitted('select')?.[0]).toEqual([[1, 2]]);
+    // Les identifiants, et les lignes choisies avec leur nom (libellé d'une valeur hors options).
+    expect(w.emitted('select')?.[0]).toEqual([[1, 2], [{ id: 1, display_name: 'Élèves de 6A' }, { id: 2, display_name: 'Latin' }]]);
   });
 
   it('single : un clic sur une ligne la choisit ; « Créer… » seulement si permis', async () => {
     const w = monter({ selectMode: 'single', allowCreate: false });
     await flushPromises();
     w.findComponent({ name: 'GenericList' }).vm.$emit('row-click', { id: 2 });
-    expect(w.emitted('select')?.[0]).toEqual([[2]]);
+    expect(w.emitted('select')?.[0]).toEqual([[2], [{ id: 2, display_name: 'Latin' }]]);
     expect(w.findAll('button').some(b => b.text() === 'Créer…')).toBe(false);
   });
 });

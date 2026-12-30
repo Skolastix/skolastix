@@ -1,0 +1,1159 @@
+{
+ "_comment": "Référence du cliquet de tools/quality/ratchet.py (specs/architecture.md § 9.M) : nombre d'erreurs tolérées par fichier et par règle. Ne se réécrit qu'avec `ratchet.py ruff --update`, après avoir CORRIGÉ des erreurs.",
+ "counts": {
+  "backend/app/core/access_control.py": {
+   "I001": 3
+  },
+  "backend/app/core/api/auth_endpoints.py": {
+   "I001": 2
+  },
+  "backend/app/core/api/generic.py": {
+   "BLE001": 5,
+   "I001": 3
+  },
+  "backend/app/core/api/instance_endpoints.py": {
+   "I001": 3
+  },
+  "backend/app/core/api/report.py": {
+   "I001": 1
+  },
+  "backend/app/core/api/ui_endpoints.py": {
+   "I001": 2
+  },
+  "backend/app/core/client_ip.py": {
+   "I001": 1
+  },
+  "backend/app/core/config.py": {
+   "I001": 1
+  },
+  "backend/app/core/data_exchange/fields.py": {
+   "I001": 1
+  },
+  "backend/app/core/data_exchange/formats/ods_format.py": {
+   "BLE001": 1,
+   "I001": 2
+  },
+  "backend/app/core/data_exchange/formats/xlsx_format.py": {
+   "BLE001": 1,
+   "I001": 1
+  },
+  "backend/app/core/data_exchange/importer.py": {
+   "I001": 1
+  },
+  "backend/app/core/data_exchange/wizard.py": {
+   "I001": 2
+  },
+  "backend/app/core/database.py": {
+   "F401": 1,
+   "I001": 2
+  },
+  "backend/app/core/db_admin_ops.py": {
+   "I001": 1
+  },
+  "backend/app/core/db_registry.py": {
+   "I001": 1
+  },
+  "backend/app/core/error_handlers.py": {
+   "BLE001": 1,
+   "I001": 1
+  },
+  "backend/app/core/exclusive_mode.py": {
+   "I001": 1
+  },
+  "backend/app/core/i18n/__init__.py": {
+   "BLE001": 3,
+   "I001": 1
+  },
+  "backend/app/core/init_db.py": {
+   "F401": 3,
+   "I001": 3
+  },
+  "backend/app/core/instance_admin.py": {
+   "I001": 2
+  },
+  "backend/app/core/instance_session.py": {
+   "I001": 1
+  },
+  "backend/app/core/log_context.py": {
+   "I001": 1
+  },
+  "backend/app/core/master_auth.py": {
+   "I001": 1
+  },
+  "backend/app/core/models/__init__.py": {
+   "F401": 10,
+   "F811": 1,
+   "I001": 1
+  },
+  "backend/app/core/models/access.py": {
+   "F821": 1,
+   "I001": 1
+  },
+  "backend/app/core/models/base.py": {
+   "BLE001": 2,
+   "F401": 1,
+   "I001": 6
+  },
+  "backend/app/core/models/custom_filter.py": {
+   "BLE001": 1,
+   "F821": 1,
+   "I001": 3
+  },
+  "backend/app/core/models/data_import_mapping.py": {
+   "BLE001": 1
+  },
+  "backend/app/core/models/export_template.py": {
+   "F821": 1,
+   "I001": 1
+  },
+  "backend/app/core/models/password_reset_token.py": {
+   "F821": 1,
+   "I001": 1
+  },
+  "backend/app/core/models/system_setting.py": {
+   "I001": 1
+  },
+  "backend/app/core/models/user.py": {
+   "F821": 1,
+   "I001": 1
+  },
+  "backend/app/core/modules/__init__.py": {
+   "I001": 2
+  },
+  "backend/app/core/modules/__main__.py": {
+   "I001": 1
+  },
+  "backend/app/core/modules/purge.py": {
+   "I001": 2
+  },
+  "backend/app/core/modules/schema.py": {
+   "I001": 1
+  },
+  "backend/app/core/modules/security.py": {
+   "I001": 1
+  },
+  "backend/app/core/modules/upgrade.py": {
+   "I001": 2
+  },
+  "backend/app/core/oidc.py": {
+   "I001": 1
+  },
+  "backend/app/core/pdf/pool.py": {
+   "I001": 1
+  },
+  "backend/app/core/reports/base.py": {
+   "I001": 1
+  },
+  "backend/app/core/richtext.py": {
+   "I001": 1
+  },
+  "backend/app/core/runtime_files.py": {
+   "I001": 1
+  },
+  "backend/app/core/startup_checks.py": {
+   "I001": 1
+  },
+  "backend/app/core/system_mode.py": {
+   "I001": 1
+  },
+  "backend/app/demo/init_demo.py": {
+   "I001": 3
+  },
+  "backend/app/main.py": {
+   "I001": 7
+  },
+  "backend/app/modules/base_school/models/__init__.py": {
+   "I001": 1
+  },
+  "backend/app/modules/base_school/models/discipline.py": {
+   "F401": 6,
+   "F821": 1,
+   "I001": 1
+  },
+  "backend/app/modules/base_school/models/division.py": {
+   "F401": 10,
+   "F821": 7,
+   "I001": 1
+  },
+  "backend/app/modules/base_school/models/family.py": {
+   "F401": 6,
+   "F821": 1,
+   "I001": 1
+  },
+  "backend/app/modules/base_school/models/gender.py": {
+   "I001": 1
+  },
+  "backend/app/modules/base_school/models/group.py": {
+   "F401": 4,
+   "F821": 4,
+   "I001": 3
+  },
+  "backend/app/modules/base_school/models/holidays.py": {
+   "F401": 1,
+   "I001": 1
+  },
+  "backend/app/modules/base_school/models/mef.py": {
+   "F401": 7,
+   "F821": 6,
+   "I001": 2
+  },
+  "backend/app/modules/base_school/models/non_teaching_staff.py": {
+   "F401": 5,
+   "F821": 1,
+   "I001": 1
+  },
+  "backend/app/modules/base_school/models/parent.py": {
+   "F821": 6,
+   "I001": 1
+  },
+  "backend/app/modules/base_school/models/period.py": {
+   "F401": 4,
+   "F821": 2,
+   "I001": 1
+  },
+  "backend/app/modules/base_school/models/period_type.py": {
+   "F401": 6,
+   "F821": 1,
+   "I001": 1
+  },
+  "backend/app/modules/base_school/models/ref_accompaniment_project_type.py": {
+   "I001": 1
+  },
+  "backend/app/modules/base_school/models/ref_city.py": {
+   "F821": 1,
+   "I001": 1
+  },
+  "backend/app/modules/base_school/models/ref_country.py": {
+   "I001": 1
+  },
+  "backend/app/modules/base_school/models/ref_exit_reason.py": {
+   "I001": 1
+  },
+  "backend/app/modules/base_school/models/ref_external_school.py": {
+   "F821": 1,
+   "I001": 1
+  },
+  "backend/app/modules/base_school/models/ref_grade.py": {
+   "F401": 1,
+   "I001": 1
+  },
+  "backend/app/modules/base_school/models/ref_job.py": {
+   "I001": 1
+  },
+  "backend/app/modules/base_school/models/ref_legal_guardian.py": {
+   "I001": 1
+  },
+  "backend/app/modules/base_school/models/ref_regime.py": {
+   "I001": 1
+  },
+  "backend/app/modules/base_school/models/ref_relative_link.py": {
+   "I001": 1
+  },
+  "backend/app/modules/base_school/models/ref_title.py": {
+   "I001": 1
+  },
+  "backend/app/modules/base_school/models/school.py": {
+   "F401": 5,
+   "F821": 1,
+   "I001": 1
+  },
+  "backend/app/modules/base_school/models/service.py": {
+   "F401": 8,
+   "F821": 8,
+   "I001": 1
+  },
+  "backend/app/modules/base_school/models/settings.py": {
+   "I001": 1
+  },
+  "backend/app/modules/base_school/models/student.py": {
+   "F401": 1,
+   "F821": 16,
+   "I001": 3
+  },
+  "backend/app/modules/base_school/models/subject.py": {
+   "F401": 7,
+   "F821": 3,
+   "I001": 1
+  },
+  "backend/app/modules/base_school/models/teacher.py": {
+   "F401": 6,
+   "F821": 8,
+   "I001": 1
+  },
+  "backend/app/modules/base_school/models/user_accounts.py": {
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/hooks.py": {
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/models/__init__.py": {
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/models/eleves_export.py": {
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/models/eleves_flux.py": {
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/models/inline_columns.py": {
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/models/mef.py": {
+   "F401": 1,
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/models/naming.py": {
+   "I001": 2
+  },
+  "backend/app/modules/base_school_french/models/parent.py": {
+   "F401": 1,
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/models/ref_academie.py": {
+   "F401": 1,
+   "F821": 1,
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/models/ref_administrative_group.py": {
+   "F401": 1,
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/models/ref_affectation_mode.py": {
+   "F401": 1,
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/models/ref_city.py": {
+   "I001": 2
+  },
+  "backend/app/modules/base_school_french/models/ref_degree.py": {
+   "F401": 1,
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/models/ref_department.py": {
+   "F821": 1
+  },
+  "backend/app/modules/base_school_french/models/ref_election_method.py": {
+   "F401": 1,
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/models/ref_external_school.py": {
+   "F401": 1,
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/models/ref_function.py": {
+   "F401": 1,
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/models/ref_inspector.py": {
+   "F401": 1,
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/models/ref_service_mode.py": {
+   "F401": 1,
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/models/ref_support.py": {
+   "F401": 1,
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/models/ref_support_type.py": {
+   "F401": 1,
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/models/ref_teacher_rank.py": {
+   "F401": 1,
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/models/school.py": {
+   "F401": 1,
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/models/service.py": {
+   "F401": 1,
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/models/settings.py": {
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/models/sts_compliance.py": {
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/models/sts_flux.py": {
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/models/sts_naming.py": {
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/models/student.py": {
+   "F401": 1,
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/models/subject.py": {
+   "F401": 1,
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/models/teacher.py": {
+   "F401": 1,
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/tests/test_eleves_export.py": {
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/tests/test_eleves_flux.py": {
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/tests/test_ref_departments.py": {
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/tests/test_rename_ref_levels.py": {
+   "BLE001": 1
+  },
+  "backend/app/modules/base_school_french/tests/test_sts_flux.py": {
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/tests/test_sts_flux_hardening.py": {
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/tests/test_sts_import_html_escaping.py": {
+   "I001": 2
+  },
+  "backend/app/modules/base_school_french/tests/test_wizard_eleves_import.py": {
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/tests/test_wizard_sts_import.py": {
+   "F401": 1,
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/wizards/__init__.py": {
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/wizards/eleves_export.py": {
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/wizards/eleves_import.py": {
+   "F841": 1,
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/wizards/omogen_settings.py": {
+   "I001": 1
+  },
+  "backend/app/modules/base_school_french/wizards/sts_import.py": {
+   "I001": 1
+  },
+  "backend/app/modules/llm_base/hooks.py": {
+   "I001": 1
+  },
+  "backend/app/modules/llm_base/models/settings.py": {
+   "I001": 2
+  },
+  "backend/app/modules/llm_base/models/user.py": {
+   "I001": 1
+  },
+  "backend/app/modules/llm_base/provider.py": {
+   "I001": 1
+  },
+  "backend/app/modules/llm_base/tests/test_llm_relay.py": {
+   "I001": 3
+  },
+  "backend/app/modules/timetable_base/__init__.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_base/hooks.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_base/models/__init__.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_base/models/accompaniment.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_base/models/alternation.py": {
+   "F821": 2,
+   "I001": 1
+  },
+  "backend/app/modules/timetable_base/models/classroom.py": {
+   "F401": 5,
+   "F821": 4,
+   "I001": 1
+  },
+  "backend/app/modules/timetable_base/models/classroom_closure.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_base/models/composition_mode.py": {
+   "F821": 4,
+   "I001": 3
+  },
+  "backend/app/modules/timetable_base/models/constraint.py": {
+   "F401": 6,
+   "F821": 4,
+   "I001": 2
+  },
+  "backend/app/modules/timetable_base/models/course.py": {
+   "F401": 11,
+   "F821": 17,
+   "I001": 11
+  },
+  "backend/app/modules/timetable_base/models/course_classroom_requirement.py": {
+   "F401": 2,
+   "F821": 2,
+   "I001": 1
+  },
+  "backend/app/modules/timetable_base/models/division.py": {
+   "F821": 1,
+   "I001": 4
+  },
+  "backend/app/modules/timetable_base/models/family.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_base/models/grid_day_settings.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_base/models/group.py": {
+   "F401": 1,
+   "I001": 3
+  },
+  "backend/app/modules/timetable_base/models/half_board.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_base/models/material.py": {
+   "F401": 6,
+   "I001": 1
+  },
+  "backend/app/modules/timetable_base/models/modality.py": {
+   "F401": 3,
+   "F821": 1,
+   "I001": 1
+  },
+  "backend/app/modules/timetable_base/models/non_teaching_staff.py": {
+   "I001": 3
+  },
+  "backend/app/modules/timetable_base/models/preference.py": {
+   "F401": 5,
+   "F821": 4,
+   "I001": 2
+  },
+  "backend/app/modules/timetable_base/models/ref_classroom_type.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_base/models/school.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_base/models/site.py": {
+   "F821": 1,
+   "I001": 1
+  },
+  "backend/app/modules/timetable_base/models/student.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_base/models/student_course_adjustment.py": {
+   "F821": 3,
+   "I001": 1
+  },
+  "backend/app/modules/timetable_base/models/student_timetable.py": {
+   "I001": 3
+  },
+  "backend/app/modules/timetable_base/models/subject.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_base/models/system_settings.py": {
+   "F401": 1,
+   "I001": 4
+  },
+  "backend/app/modules/timetable_base/models/teacher.py": {
+   "F821": 1,
+   "I001": 4
+  },
+  "backend/app/modules/timetable_base/models/timeslot.py": {
+   "F401": 7,
+   "I001": 5
+  },
+  "backend/app/modules/timetable_base/models/week_calendar.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_base/reports/course_list.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_base/reports/timetable.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_base/timetable_routes.py": {
+   "F401": 6,
+   "I001": 1
+  },
+  "backend/app/modules/timetable_base/wizards/grid_settings.py": {
+   "I001": 3
+  },
+  "backend/app/modules/timetable_french/models/__init__.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_french/models/course.py": {
+   "F401": 1,
+   "I001": 1
+  },
+  "backend/app/modules/timetable_french/models/division.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_french/models/mef.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_french/models/service.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_french/models/sts_audit.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_french/models/sts_compliance.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_french/models/sts_export.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_french/models/sts_import.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_french/models/subject.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_french/tests/test_custom_filter_sts.py": {
+   "F811": 1
+  },
+  "backend/app/modules/timetable_french/tests/test_sts_export.py": {
+   "F401": 1,
+   "I001": 1
+  },
+  "backend/app/modules/timetable_french/wizards/sts_export.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_preparation/models/__init__.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_preparation/models/course.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_preparation/models/course_teacher.py": {
+   "F821": 3,
+   "I001": 1
+  },
+  "backend/app/modules/timetable_preparation/models/inline_columns.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_preparation/models/mef.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_preparation/models/ref_ara.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_preparation/models/ref_are.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_preparation/models/ref_pacte_mission.py": {
+   "F821": 1,
+   "I001": 1
+  },
+  "backend/app/modules/timetable_preparation/models/ref_particular_mission.py": {
+   "F401": 1,
+   "I001": 1
+  },
+  "backend/app/modules/timetable_preparation/models/ref_weighting_coefficient.py": {
+   "F401": 3,
+   "I001": 1
+  },
+  "backend/app/modules/timetable_preparation/models/service_planning.py": {
+   "F821": 1,
+   "I001": 1
+  },
+  "backend/app/modules/timetable_preparation/models/settings.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_preparation/models/specialty_group_config.py": {
+   "F821": 2,
+   "I001": 1
+  },
+  "backend/app/modules/timetable_preparation/models/student.py": {
+   "F821": 1,
+   "I001": 1
+  },
+  "backend/app/modules/timetable_preparation/models/student_grouping_constraint.py": {
+   "F821": 1,
+   "I001": 1
+  },
+  "backend/app/modules/timetable_preparation/models/subject.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_preparation/models/teacher.py": {
+   "F401": 14,
+   "F821": 5,
+   "I001": 2
+  },
+  "backend/app/modules/timetable_preparation/models/teacher_assignment_solver.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_preparation/models/teacher_grade_preference.py": {
+   "F821": 4,
+   "I001": 1
+  },
+  "backend/app/modules/timetable_preparation/models/trmd_budget.py": {
+   "F401": 5,
+   "F821": 2,
+   "I001": 1
+  },
+  "backend/app/modules/timetable_preparation/models/trmd_synthesis.py": {
+   "F401": 1,
+   "I001": 2
+  },
+  "backend/app/modules/timetable_preparation/tests/test_service.py": {
+   "F841": 2,
+   "I001": 1
+  },
+  "backend/app/modules/timetable_preparation/tests/test_student_class_assignment.py": {
+   "F401": 3,
+   "I001": 1
+  },
+  "backend/app/modules/timetable_preparation/tests/test_teacher_assignment.py": {
+   "F841": 1,
+   "I001": 2
+  },
+  "backend/app/modules/timetable_preparation/tests/test_trmd_synthesis.py": {
+   "F401": 1,
+   "I001": 1
+  },
+  "backend/app/modules/timetable_preparation/tests/test_wizard_course_generation.py": {
+   "F401": 2,
+   "I001": 1
+  },
+  "backend/app/modules/timetable_preparation/tests/test_wizard_specialty_group_generation.py": {
+   "I001": 2
+  },
+  "backend/app/modules/timetable_preparation/wizards/__init__.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_preparation/wizards/course_generation.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py": {
+   "F401": 1,
+   "I001": 1
+  },
+  "backend/app/modules/timetable_preparation/wizards/student_class_assignment.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_preparation/wizards/teacher_assignment.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_solver/__init__.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_solver/hooks.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_solver/models/__init__.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_solver/models/classroom_assignment_common.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_solver/models/classroom_assignment_solver.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_solver/models/compare_solver_engines.py": {
+   "F841": 1,
+   "I001": 1
+  },
+  "backend/app/modules/timetable_solver/models/course_placement_common.py": {
+   "F401": 1,
+   "I001": 2
+  },
+  "backend/app/modules/timetable_solver/models/course_placement_solver.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_solver/models/engine_protocol.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_solver/models/executor.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_solver/models/executor_processes.py": {
+   "BLE001": 2
+  },
+  "backend/app/modules/timetable_solver/models/executor_service.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_solver/models/half_board_collection.py": {
+   "I001": 2
+  },
+  "backend/app/modules/timetable_solver/models/optimize_pipeline_solver.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_solver/models/solver_context.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_solver/models/solver_orchestration.py": {
+   "BLE001": 3,
+   "F401": 2,
+   "I001": 1
+  },
+  "backend/app/modules/timetable_solver/models/solverforge_engine/classroom_assignment_adapter.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_solver/models/solverforge_engine/course_placement_adapter.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_solver/models/timefold_engine/_termination.py": {
+   "F401": 1,
+   "I001": 1
+  },
+  "backend/app/modules/timetable_solver/models/timefold_engine/classroom_assignment_adapter.py": {
+   "I001": 2
+  },
+  "backend/app/modules/timetable_solver/models/timefold_engine/constraints.py": {
+   "F401": 1,
+   "F811": 5,
+   "I001": 6
+  },
+  "backend/app/modules/timetable_solver/models/timefold_engine/course_placement_adapter.py": {
+   "I001": 3
+  },
+  "backend/app/modules/timetable_solver/models/timefold_engine/java_heatmap_hook/heatmap_proxy.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_solver/models/timefold_engine/java_heatmap_hook/test_compare.py": {
+   "F401": 3,
+   "F841": 1,
+   "I001": 3
+  },
+  "backend/app/modules/timetable_solver/models/timefold_engine/java_heatmap_hook/test_java_heatmap.py": {
+   "F401": 2,
+   "I001": 1
+  },
+  "backend/app/modules/timetable_solver/models/timefold_engine/java_heatmap_hook/test_python_incremental.py": {
+   "BLE001": 1,
+   "F401": 2,
+   "I001": 2
+  },
+  "backend/app/modules/timetable_solver/models/timefold_engine/room_constraints.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_solver/models/timetable_quality.py": {
+   "I001": 3
+  },
+  "backend/app/modules/timetable_solver/solver_routes.py": {
+   "I001": 2
+  },
+  "backend/app/modules/timetable_solver/tests/test_client_solve_lease.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_solver/tests/test_construction_order.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_solver/tests/test_executor.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_solver/tests/test_half_board_collection.py": {
+   "F841": 2,
+   "I001": 2
+  },
+  "backend/app/modules/timetable_solver/tests/test_half_board_engines.py": {
+   "I001": 3
+  },
+  "backend/app/modules/timetable_solver/tests/test_period_masks.py": {
+   "I001": 3
+  },
+  "backend/app/modules/timetable_solver/tests/test_placement_scope.py": {
+   "I001": 4
+  },
+  "backend/app/modules/timetable_solver/tests/test_rules_enforced_by_both_engines.py": {
+   "I001": 3
+  },
+  "backend/app/modules/timetable_solver/tests/test_sites_collection.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_solver/tests/test_sites_engines.py": {
+   "I001": 3
+  },
+  "backend/app/modules/timetable_solver/tests/test_solver.py": {
+   "F401": 8,
+   "F841": 26,
+   "I001": 155
+  },
+  "backend/app/modules/timetable_solver/tests/test_timetable_quality.py": {
+   "I001": 2
+  },
+  "backend/app/modules/timetable_solver/tests/test_wasm_score_parity.py": {
+   "F841": 1
+  },
+  "backend/app/modules/timetable_solver/timetable_routes.py": {
+   "I001": 3
+  },
+  "backend/app/modules/timetable_solver/wizards/__init__.py": {
+   "I001": 1
+  },
+  "backend/app/modules/timetable_solver/wizards/classroom_assignment.py": {
+   "I001": 2
+  },
+  "backend/app/modules/timetable_solver/wizards/course_placement.py": {
+   "I001": 2
+  },
+  "backend/app/modules/timetable_solver/wizards/optimize_timetable.py": {
+   "I001": 1
+  },
+  "backend/conftest.py": {
+   "I001": 2
+  },
+  "backend/tests/db_test_utils.py": {
+   "I001": 2
+  },
+  "backend/tests/module_fixtures/demo_extension/models/material.py": {
+   "I001": 1
+  },
+  "backend/tests/module_fixtures/demo_upgrade/models/gadget.py": {
+   "I001": 1
+  },
+  "backend/tests/test_access_control.py": {
+   "F841": 1,
+   "I001": 11
+  },
+  "backend/tests/test_alternation.py": {
+   "I001": 1
+  },
+  "backend/tests/test_api.py": {
+   "F401": 3,
+   "F841": 2,
+   "I001": 5
+  },
+  "backend/tests/test_audit_fields.py": {
+   "I001": 1
+  },
+  "backend/tests/test_auth_endpoints.py": {
+   "I001": 1
+  },
+  "backend/tests/test_classroom_closure.py": {
+   "F841": 1,
+   "I001": 2
+  },
+  "backend/tests/test_composition_mode.py": {
+   "I001": 15
+  },
+  "backend/tests/test_custom_filter.py": {
+   "F401": 1,
+   "I001": 1
+  },
+  "backend/tests/test_data_exchange_export.py": {
+   "I001": 1
+  },
+  "backend/tests/test_data_exchange_import.py": {
+   "F841": 1,
+   "I001": 1
+  },
+  "backend/tests/test_data_exchange_rights.py": {
+   "F401": 1
+  },
+  "backend/tests/test_database_summary.py": {
+   "I001": 2
+  },
+  "backend/tests/test_db_slug_context_middleware.py": {
+   "I001": 1
+  },
+  "backend/tests/test_delete_impact.py": {
+   "I001": 1
+  },
+  "backend/tests/test_display_names.py": {
+   "I001": 1
+  },
+  "backend/tests/test_domain_relations.py": {
+   "I001": 1
+  },
+  "backend/tests/test_export_templates.py": {
+   "F401": 2,
+   "I001": 1
+  },
+  "backend/tests/test_external_ids.py": {
+   "I001": 1
+  },
+  "backend/tests/test_fail2ban_filter_contracts.py": {
+   "I001": 1
+  },
+  "backend/tests/test_field_capabilities.py": {
+   "I001": 1
+  },
+  "backend/tests/test_generic.py": {
+   "I001": 1
+  },
+  "backend/tests/test_gestionnaire_group.py": {
+   "I001": 1
+  },
+  "backend/tests/test_grid_settings.py": {
+   "F841": 1,
+   "I001": 1
+  },
+  "backend/tests/test_half_board.py": {
+   "I001": 6
+  },
+  "backend/tests/test_i18n.py": {
+   "I001": 6
+  },
+  "backend/tests/test_instance_admin.py": {
+   "F401": 1,
+   "F841": 1,
+   "I001": 1
+  },
+  "backend/tests/test_instance_restore.py": {
+   "I001": 1
+  },
+  "backend/tests/test_local_login_security.py": {
+   "I001": 1
+  },
+  "backend/tests/test_modules_activation.py": {
+   "I001": 1
+  },
+  "backend/tests/test_modules_mechanism.py": {
+   "F401": 1,
+   "I001": 5
+  },
+  "backend/tests/test_modules_upgrade.py": {
+   "BLE001": 1,
+   "I001": 8
+  },
+  "backend/tests/test_oidc_email_verified.py": {
+   "I001": 1
+  },
+  "backend/tests/test_orm_read_rules.py": {
+   "I001": 1
+  },
+  "backend/tests/test_outbound.py": {
+   "I001": 1
+  },
+  "backend/tests/test_password_reset.py": {
+   "F401": 1,
+   "I001": 3
+  },
+  "backend/tests/test_pdf_pool.py": {
+   "I001": 1
+  },
+  "backend/tests/test_push_notifications.py": {
+   "I001": 1
+  },
+  "backend/tests/test_ref_countries.py": {
+   "I001": 1
+  },
+  "backend/tests/test_relation_names.py": {
+   "F401": 1,
+   "I001": 1
+  },
+  "backend/tests/test_reports.py": {
+   "I001": 1
+  },
+  "backend/tests/test_reports_recipient_language.py": {
+   "F401": 1,
+   "I001": 1
+  },
+  "backend/tests/test_reports_timetable.py": {
+   "F841": 1,
+   "I001": 2
+  },
+  "backend/tests/test_restore_safety.py": {
+   "BLE001": 1,
+   "F401": 1
+  },
+  "backend/tests/test_restricted_lists.py": {
+   "I001": 1
+  },
+  "backend/tests/test_richtext.py": {
+   "I001": 1
+  },
+  "backend/tests/test_route_guard.py": {
+   "I001": 2
+  },
+  "backend/tests/test_save_confirmations_api.py": {
+   "I001": 2
+  },
+  "backend/tests/test_secret_key.py": {
+   "I001": 1
+  },
+  "backend/tests/test_secret_settings.py": {
+   "I001": 1
+  },
+  "backend/tests/test_settings_form.py": {
+   "I001": 1
+  },
+  "backend/tests/test_sites.py": {
+   "I001": 3
+  },
+  "backend/tests/test_startup_checks.py": {
+   "I001": 1
+  },
+  "backend/tests/test_student_class_part_link.py": {
+   "F401": 3,
+   "I001": 1
+  },
+  "backend/tests/test_student_course_adjustment.py": {
+   "I001": 1
+  },
+  "backend/tests/test_student_without_division.py": {
+   "I001": 1
+  },
+  "backend/tests/test_subject_constraint_summary.py": {
+   "I001": 1
+  },
+  "backend/tests/test_teacher.py": {
+   "I001": 1
+  },
+  "backend/tests/test_ui_json.py": {
+   "F401": 2,
+   "I001": 1
+  },
+  "backend/tests/test_ui_menu_access.py": {
+   "F401": 4,
+   "I001": 1
+  },
+  "backend/tests/test_user.py": {
+   "I001": 1
+  },
+  "backend/tests/test_validation_errors.py": {
+   "I001": 1
+  },
+  "backend/tools/bench_construction_order.py": {
+   "I001": 1
+  },
+  "backend/tools/llm_reference.py": {
+   "BLE001": 1,
+   "F401": 1
+  },
+  "desktop/skolastix_desktop/__main__.py": {
+   "I001": 1
+  },
+  "desktop/skolastix_desktop/autostart.py": {
+   "I001": 1
+  },
+  "desktop/skolastix_desktop/first_run.py": {
+   "I001": 2
+  },
+  "desktop/skolastix_desktop/server.py": {
+   "BLE001": 2,
+   "I001": 1
+  },
+  "desktop/skolastix_desktop/tray.py": {
+   "BLE001": 2
+  },
+  "desktop/tests/test_launcher_support.py": {
+   "I001": 1
+  },
+  "desktop/tests/test_updater.py": {
+   "I001": 1
+  },
+  "desktop/tests/test_versions.py": {
+   "I001": 1
+  },
+  "desktop/windows/smoke/smoke_test.py": {
+   "BLE001": 4
+  },
+  "desktop/windows/smoke/virustotal_scan.py": {
+   "BLE001": 1
+  },
+  "user_doc/demo_video/generate_demo_edgetts.py": {
+   "BLE001": 36,
+   "I001": 1
+  }
+ },
+ "tool": "ruff",
+ "total": 1150
+}

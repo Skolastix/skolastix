@@ -19,7 +19,7 @@ class TeacherGradePreference(Base):
     # Jamais dupliqué seul (architecture.md § 15.AM) : l'unicité porte sur le couple enseignant/niveau (recopiée avec son enseignant).
     __copyable__ = False
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     teacher_id: Mapped[int] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False)
     ref_grade_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_grades.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Niveau")})
     priority: Mapped[int] = mapped_column(Integer, nullable=False, default=2, info={

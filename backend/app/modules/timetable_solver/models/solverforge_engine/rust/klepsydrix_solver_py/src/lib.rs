@@ -63,8 +63,16 @@ fn metrics_dict(m: &ProgressMetrics) -> HashMap<&'static str, Option<i64>> {
     ])
 }
 
+/// Version des règles du moteur (`klepsydrix_solver_core::RULES_VERSION`) : comparée à celle du
+/// module WASM à la prise du verrou d'un calcul fait dans le navigateur.
+#[pyfunction]
+fn rules_version() -> &'static str {
+    klepsydrix_solver_core::RULES_VERSION
+}
+
 #[pymodule]
 fn klepsydrix_solver_py(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_function(wrap_pyfunction!(rules_version, m)?)?;
     course_placement::register(m)?;
     classroom_assignment::register(m)?;
     Ok(())

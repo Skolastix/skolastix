@@ -10,7 +10,6 @@ from starlette.routing import Mount, Route
 from starlette.testclient import TestClient
 
 from backend.app.core.spa import UI_CSP, SpaStaticFiles
-from backend.app.modules.timetable_solver.models.engine_protocol import lazy_engine, resolve_engine
 
 
 @pytest.fixture
@@ -108,7 +107,12 @@ def test_the_real_application_serves_the_ui_and_keeps_api_404s_as_json():
     assert client.get("/api/health").json()["status"] == "online"
 
 
+@pytest.mark.requires_modules("timetable_solver")
 def test_lazy_engine_resolves_only_when_selected():
+    # Import dans le test : sans le module (passe « sans module », architecture.md § 28.D), le
+    # reste du fichier tourne.
+    from backend.app.modules.timetable_solver.models.engine_protocol import lazy_engine, resolve_engine
+
     registry = {
         "solverforge": lazy_engine("backend.app.modules.timetable_solver.models.engine_protocol", "TerminationPolicy"),
         "absent": lazy_engine("module_qui_n_existe_pas.adapter", "ENGINE"),

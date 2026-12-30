@@ -37,7 +37,7 @@ class ResGroup(Base):
     # exclusif protège — voir User.__exclusive_mode_exempt__ (models/user.py), core/exclusive_mode.py.
     __exclusive_mode_exempt__ = True
 
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, info={"label": N_("Nom du groupe")})
     # Groupe créé par le seed (Admin, Consultation — voir init_db.py::seed_admin_access/
     # seed_readonly_access) : ni renommable ni supprimable (voir update/delete ci-dessous), même
@@ -56,6 +56,11 @@ class ResGroup(Base):
         "ResGroup", secondary=res_group_implied,
         primaryjoin="ResGroup.id==res_group_implied.c.group_id",
         secondaryjoin="ResGroup.id==res_group_implied.c.implied_group_id",
+        # Chargés par niveau (une requête pour tous les groupes d'un niveau), et non groupe par
+        # groupe : la résolution des droits parcourt toute la hiérarchie à chaque requête (audit
+        # d'architecture, BACK-8 point 3). `join_depth` : niveaux chargés d'avance ; au-delà
+        # (hiérarchie plus profonde, rare), chargement à la demande, toujours juste.
+        lazy="selectin", join_depth=4,
         info={"label": N_("Groupes impliqués")},
     )
     users: Mapped[list["User"]] = relationship("User", secondary=res_group_users, back_populates="groups", info={"label": N_("Utilisateurs")})
@@ -110,12 +115,14 @@ def _admin_group(db: Session) -> Optional["ResGroup"]:
 
 class IrModelAccess(Base):
     __tablename__ = "ir_model_access"
+    # Relations lues par display_name, préchargées en lot pour nommer une page (base.py).
+    _display_name_depends = ("group",)
     # Jamais dupliqué seul (architecture.md § 15.AM) : droit d'accès : configuration de sécurité, jamais recopiée par mégarde.
     __copyable__ = False
     # Voir ResGroup.__exclusive_mode_exempt__ ci-dessus.
     __exclusive_mode_exempt__ = True
 
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(primary_key=True)
     model: Mapped[str] = mapped_column(String(100), nullable=False, index=True, info={"label": N_("Modèle (nom de table)")})
     group_id: Mapped[int] = mapped_column(ForeignKey("res_groups.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Groupe")})
     perm_read: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, info={"label": N_("Lecture")})

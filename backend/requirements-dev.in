@@ -1,0 +1,16 @@
+# Outils de DÉVELOPPEMENT et de test, absents des paquets livrés (audit d'architecture du
+# 2026-12-29, SEC-5 point 7). Mêmes versions que le fichier verrouillé de l'exécution (contrainte
+# ci-dessous). Fichier verrouillé produit, avec empreintes :
+#
+#   cd backend && uv pip compile requirements-dev.in --universal --python-version 3.11 \
+#       --generate-hashes -o requirements-dev.txt
+#
+# Installé par `./install.sh --dev` (tests de la CI et de la CI de publication), ou à la main :
+#   backend/.venv/bin/pip install --require-hashes -r backend/requirements.txt -r backend/requirements-dev.txt
+-c requirements.txt
+pytest>=7.0.0
+# Analyseurs statiques (audit d'architecture du 2026-12-29, TRANS-2 point 1) : configuration dans
+# pyproject.toml (racine), lancés par la CI à travers tools/quality/ratchet.py, qui ne bloque que
+# les NOUVELLES erreurs (specs/architecture.md § 9.M).
+ruff>=0.14
+mypy>=1.18

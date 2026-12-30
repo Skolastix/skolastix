@@ -7,7 +7,6 @@
 import { computed, inject, ref, watch, type Ref } from 'vue';
 import { createGenericItem } from '../services/api';
 import { FULL_ACCESS, fetchResourceAccess, type ResourceAccess } from '../services/access';
-import { fetchDisplayName } from '../services/displayNames';
 import { loadScreens, screenForResource, screenUrl } from '../services/screens';
 import { getAppHost } from '../modules/registry';
 import { normalizeForSearch } from '../utils/searchText';
@@ -41,6 +40,9 @@ export interface RelationConfig {
   /** Enregistrements permis par le `domain` du champ : « Rechercher plus… » n'en montre pas
    *  d'autres. Absent : pas de domaine. */
   allowedIds?: any[];
+  /** Nom des valeurs de la fiche ou de la ligne, lu dans `relation_names`
+   *  (utils/relationNames.ts), par identifiant : le libellé d'une valeur absente des options. */
+  labels?: Record<string, string>;
 }
 
 export interface RelationOption {
@@ -113,9 +115,16 @@ export function useRelationAutocomplete(relation: () => RelationConfig | undefin
     return canCreate.value && !params.value.noQuickCreate && !!quickCreateField.value && query.trim() !== '';
   }
 
-  // Libellés connus hors des options : créations de la session (avant que le cache ne se
-  // rafraîchisse) et valeurs hors liste résolues par le serveur.
+  // Libellés connus hors des options : créations et choix de la session (avant que le cache ne
+  // se rafraîchisse). Les valeurs déjà enregistrées ont leur nom dans la ligne (`labels`).
   const knownLabels = ref<Record<string, string>>({});
+
+  /** Libellé d'une valeur absente des options : choisie pendant la session, sinon le nom lu dans
+   *  la ligne ; undefined si aucun des deux ne le connaît. */
+  function labelOf(id: any): string | undefined {
+    if (id === null || id === undefined || id === '') return undefined;
+    return knownLabels.value[String(id)] ?? relation()?.labels?.[String(id)];
+  }
 
   function notifyMutated(resource: string) {
     window.dispatchEvent(new CustomEvent('resource:mutated', { detail: { resource_name: resource } }));
@@ -191,25 +200,6 @@ export function useRelationAutocomplete(relation: () => RelationConfig | undefin
     }
   }
 
-  // Valeurs hors liste : leur libellé est demandé au serveur, après un court délai pour laisser
-  // aux options le temps d'arriver (sans quoi chaque ouverture de fiche interrogerait le serveur
-  // pour toutes ses relations).
-  let resolveTimer: ReturnType<typeof setTimeout> | null = null;
-  function resolveMissingLabels(ids: any[], options: { value: any }[]) {
-    const resource = relation()?.resource;
-    if (resolveTimer) clearTimeout(resolveTimer);
-    if (!resource) return;
-    const known = new Set(options.map((o) => String(o.value)));
-    const missing = ids.filter((id) => id !== null && id !== undefined && id !== '' && !known.has(String(id)) && !(String(id) in knownLabels.value));
-    if (!missing.length) return;
-    resolveTimer = setTimeout(async () => {
-      const labels = await Promise.all(missing.map((id) => fetchDisplayName(resource, id)));
-      const next = { ...knownLabels.value };
-      missing.forEach((id, i) => { next[String(id)] = labels[i]; });
-      knownLabels.value = next;
-    }, 400);
-  }
-
   return {
     access,
     params,
@@ -223,6 +213,6 @@ export function useRelationAutocomplete(relation: () => RelationConfig | undefin
     openRecord,
     screenListConfig,
     knownLabels,
-    resolveMissingLabels,
+    labelOf,
   };
 }

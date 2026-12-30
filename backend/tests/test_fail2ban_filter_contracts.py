@@ -21,7 +21,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
-from fastapi import HTTPException, Response
+from fastapi import BackgroundTasks, HTTPException, Response
 from sqlalchemy.orm import sessionmaker
 
 from backend.app.core.config import settings
@@ -239,11 +239,12 @@ class TestPasswordResetFilterContract:
         failregex, _ = _parse_filter("skolastix-password-reset.conf")
 
         with _capture("backend.app.core.api.auth_endpoints") as capture:
-            asyncio.run(password_reset_request(
+            password_reset_request(
                 PasswordResetRequestPayload(identifier="inconnu@example.fr"),
                 _FakeRequest("203.0.113.42"),
+                BackgroundTasks(),
                 db_session,
-            ))
+            )
 
         lignes = self._demandes(capture)
         assert len(lignes) == 1
@@ -262,8 +263,10 @@ class TestPasswordResetFilterContract:
         monkeypatch.setattr("backend.app.core.api.auth_endpoints.send_password_reset_email", _noop)
 
         with _capture("backend.app.core.api.auth_endpoints") as capture:
-            asyncio.run(password_reset_request(PasswordResetRequestPayload(identifier="connu@example.fr"), _FakeRequest("203.0.113.42"), db_session))
-            asyncio.run(password_reset_request(PasswordResetRequestPayload(identifier="inconnu@example.fr"), _FakeRequest("203.0.113.42"), db_session))
+            for identifier in ("connu@example.fr", "inconnu@example.fr"):
+                tasks = BackgroundTasks()
+                password_reset_request(PasswordResetRequestPayload(identifier=identifier), _FakeRequest("203.0.113.42"), tasks, db_session)
+                asyncio.run(tasks())
 
         connu, inconnu = self._demandes(capture)
         # Horodatages retirés : seul le CONTENU du message doit être indiscernable.

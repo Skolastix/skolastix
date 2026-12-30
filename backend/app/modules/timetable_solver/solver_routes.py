@@ -17,15 +17,29 @@ Le pipeline "Optimiser" (`OPTIMIZE_COURSE_PLACEMENT`/`OPTIMIZE_CLASSROOM_ASSIGNM
 chaînés via le champ `next` de la réponse `/result` plutôt qu'un 3ème jeu d'endpoints (voir
 `_reset_classroom_requirements_to_groups`, réutilisée telle quelle depuis
 `optimize_pipeline_solver.py` — même mutation intermédiaire que le chemin serveur).
+
+**Mode exclusif avec bail** (audit d'architecture SEP-1, architecture.md §9.J) : le calcul fait dans
+le navigateur prend le MÊME verrou que le calcul serveur, avant de lire le problème
+(`POST /{kind}/claim`, après vérification de la version du moteur), et rend un identifiant de bail
+présenté ensuite partout : `GET /{kind}/problem?lease=…`, `POST /lease/renew` (toutes les 60 s,
+depuis le Worker du calcul), `POST /{kind}/result` (enregistrement et levée du verrou dans le même
+commit), `POST /lease/release` (échec, abandon), `POST /lease/resume` (reprise après la fermeture
+de l'onglet, nouvel identifiant de bail). La fermeture de la page marque le bail échu
+(`POST /api/exclusive-mode/lease/stale`, route du socle, `navigator.sendBeacon`). Le contenu du
+résultat n'est pas revérifié (décision du 2026-12-29, SEP-1 point 5).
 """
 from typing import Any, Callable, Dict, List, Optional
 
+import logging
+
 from fastapi import APIRouter, Body, Depends, HTTPException
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from backend.app.modules.timetable_base.timetable_routes import _require_course_access
 from backend.app.modules.timetable_solver.models.config import solver_config
 from backend.app.core.database import get_db
+from backend.app.core.system_mode import sudo
 from backend.app.modules.timetable_solver.models.optimize_pipeline_solver import _reset_classroom_requirements_to_groups
 from backend.app.modules.timetable_solver.models.solverforge_engine.classroom_assignment_adapter import (
     SOLVERFORGE_CLASSROOM_ASSIGNMENT,
@@ -37,9 +51,167 @@ from backend.app.modules.timetable_solver.models.solverforge_engine.course_place
     course_placement_problem_to_json,
     parse_course_placement_solution,
 )
+from backend.app.core.exclusive_mode import (
+    CLIENT_KIND_PREFIX, LEASE_RENEW_SECONDS, LEASE_SECONDS, claim_lease, lease_status, read_job, release_lease,
+    renew_lease, resume_lease, settle_lease, user_display_name,
+)
 from backend.app.core.i18n import _
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter(prefix="/api/solver")
+
+
+# ---------------------------------------------------------------------------------------------
+# Version du moteur et bail (audit d'architecture SEP-1, points 1 à 4)
+# ---------------------------------------------------------------------------------------------
+
+def server_engine_version() -> Optional[str]:
+    """Version des règles du moteur du serveur (`klepsydrix_solver_core::RULES_VERSION`, exposée par
+    la liaison Python) ; None si le module compilé est absent ou antérieur à cette version."""
+    try:
+        import klepsydrix_solver_py
+    except ImportError:
+        return None
+    rules_version = getattr(klepsydrix_solver_py, "rules_version", None)
+    return rules_version() if rules_version is not None else None
+
+
+def _assert_same_engine(engine_version: Optional[str]) -> None:
+    """Le navigateur calcule avec le MÊME cœur Rust que le serveur, compilé en WASM ; un onglet
+    resté sur un ancien moteur (mise à jour du serveur, service worker) est refusé avant de
+    calculer, et l'interface propose de recharger la page."""
+    server_version = server_engine_version()
+    if server_version is None:
+        logger.warning("Version du moteur du serveur inconnue (klepsydrix_solver_py absent ou ancien) : "
+                       "calcul dans le navigateur refusé. Recompiler le moteur (build_solverforge.sh).")
+    if server_version is None or engine_version != server_version:
+        raise HTTPException(status_code=409, detail={"code": "SOLVER_ENGINE_OUTDATED", "message": _(
+            "Une nouvelle version du moteur de calcul est disponible : rechargez la page, puis relancez le calcul.")})
+
+
+def _lease_lost(db: Session, lease_id: str) -> HTTPException:
+    """409 `SOLVE_LEASE_LOST` : le bail a été repris (une écriture ou un autre calcul pendant que
+    l'onglet ne donnait plus de nouvelles), ou n'existe plus. Rien n'est écrit. Nomme celui qui l'a
+    repris, et quand (`taken_at`, UTC), si c'est ce qui s'est passé."""
+    job = read_job(db)
+    taken_by = taken_at = None
+    if job and job["last_lease_id"] == lease_id and job["last_lease_outcome"] == "interrupted":
+        taken_by = user_display_name(db, job["last_lease_taken_by"])
+        taken_at = job["last_lease_taken_at"]
+    if taken_by:
+        message = _("Le calcul a été interrompu : {name} a repris la main sur la grille pendant qu'il ne donnait plus "
+                    "de nouvelles. Le résultat n'est pas enregistré.", name=taken_by)
+    else:
+        message = _("Le calcul a été interrompu : le verrou de la grille a été repris pendant qu'il ne donnait plus "
+                    "de nouvelles. Le résultat n'est pas enregistré.")
+    return HTTPException(status_code=409, detail={
+        "code": "SOLVE_LEASE_LOST", "message": message, "taken_by_name": taken_by,
+        "taken_at": taken_at.isoformat() + "Z" if taken_at is not None else None,
+    })
+
+
+def _requester(db: Session) -> Optional[str]:
+    user_id = getattr(db, "skolastix_user_id", None)
+    return str(user_id) if user_id is not None else None
+
+
+class ClaimBody(BaseModel):
+    # Version des règles du moteur WASM de l'onglet (`rules_version()` du module WASM).
+    engine_version: str = Field(..., max_length=100)
+    # Réglages du calcul (sélection, budget…), gardés dans la ligne du verrou pour information.
+    params: Dict[str, Any] = Field(default_factory=dict)
+
+
+class LeaseBody(BaseModel):
+    lease_id: str = Field(..., max_length=36)
+
+
+class ReleaseBody(LeaseBody):
+    # `failed` (échec du calcul ou de l'envoi), `stopped` (abandon avant tout résultat),
+    # `interrupted` (calcul interrompu par la fermeture de son onglet, que son auteur abandonne au
+    # lieu de le reprendre).
+    outcome: str = Field("failed", pattern="^(failed|stopped|interrupted)$")
+
+
+class ResumeBody(LeaseBody):
+    # Version des règles du moteur WASM de l'onglet qui reprend le calcul.
+    engine_version: str = Field(..., max_length=100)
+
+
+@router.post("/{kind}/claim")
+def claim_client_solve(kind: str, body: ClaimBody, db: Session = Depends(get_db)):
+    """Prise du verrou par le navigateur, AVANT de lire le problème (SEP-1 point 1). 409
+    `SOLVER_ENGINE_OUTDATED` si le moteur de l'onglet n'est pas celui du serveur, 423
+    `SOLVE_IN_PROGRESS` si un calcul (serveur ou navigateur) est déjà demandé ou en cours. Un bail
+    échu est repris au passage (expiration paresseuse)."""
+    _require_course_access(db, "write")
+    if kind not in _PROBLEM_BUILDERS:
+        raise HTTPException(status_code=404, detail=_("Domaine solveur inconnu ou non WASM-portable : {kind!r}.", kind=kind))
+    _assert_same_engine(body.engine_version)
+    lease_id = claim_lease(db, kind, body.params, user=_requester(db))
+    if lease_id is None:
+        job = read_job(db)
+        name = user_display_name(db, job["requested_by"]) if job else None
+        message = (_("Un calcul lancé par {name} est déjà en cours sur cette base : réessayez quand il sera terminé.", name=name)
+                   if name else _("Un calcul est déjà en cours sur cette base : réessayez quand il sera terminé."))
+        raise HTTPException(status_code=423, detail={"code": "SOLVE_IN_PROGRESS", "message": message})
+    return {"lease_id": lease_id, "lease_seconds": LEASE_SECONDS, "renew_seconds": LEASE_RENEW_SECONDS}
+
+
+@router.post("/lease/renew")
+def renew_client_solve_lease(body: LeaseBody, db: Session = Depends(get_db)):
+    """Renouvellement du bail (toutes les 60 s, depuis le Worker du calcul, entre deux paquets).
+    409 `SOLVE_LEASE_LOST` s'il a été repris : l'onglet arrête aussitôt le calcul."""
+    if not renew_lease(db, body.lease_id):
+        raise _lease_lost(db, body.lease_id)
+    return {"status": "renewed", "lease_seconds": LEASE_SECONDS}
+
+
+@router.post("/lease/resume")
+def resume_client_solve(body: ResumeBody, db: Session = Depends(get_db)):
+    """Reprise d'un calcul après la fermeture de son onglet (SEP-1 point 7) : le navigateur qui a
+    gardé la sauvegarde du calcul (IndexedDB) présente l'ancien bail et la version de son moteur.
+
+    - Bail toujours là (personne n'a écrit ni lancé de calcul entre-temps) et même moteur : il est
+      remplacé par un NOUVEL identifiant (`resume_lease`, `UPDATE` conditionnel : de deux reprises
+      simultanées, une seule réussit). Réponse `resumed`, avec le travail en cours (`kind`,
+      `params`).
+    - Résultat déjà enregistré sous ce bail (l'onglet s'est fermé juste après l'envoi) :
+      `already_saved`.
+    - Bail repris ou rendu : 409 `SOLVE_LEASE_LOST`, avec qui l'a repris et quand.
+    - Calcul d'un autre utilisateur (navigateur partagé) : 403 `SOLVE_RESUME_FORBIDDEN`, rien ne change.
+    - Autre version du moteur : le verrou est rendu (issue `interrupted`), puis 409
+      `SOLVER_ENGINE_OUTDATED` : l'onglet propose de recharger la page et de relancer le calcul."""
+    _require_course_access(db, "write")
+    job = read_job(db)
+    state = lease_status(db, body.lease_id, job)
+    if state == "saved":
+        return {"status": "already_saved"}
+    if state != "current":
+        raise _lease_lost(db, body.lease_id)
+    if (job["requested_by"] or None) != _requester(db):
+        raise HTTPException(status_code=403, detail={"code": "SOLVE_RESUME_FORBIDDEN", "message": _(
+            "Ce calcul a été lancé par un autre utilisateur : seul son auteur peut le reprendre.")})
+    if body.engine_version != server_engine_version():
+        release_lease(db, body.lease_id, outcome="interrupted")
+        _assert_same_engine(body.engine_version)
+    new_lease_id = resume_lease(db, body.lease_id)
+    if new_lease_id is None:
+        raise _lease_lost(db, body.lease_id)
+    kind = job["kind"] or ""
+    return {
+        "status": "resumed", "lease_id": new_lease_id, "lease_seconds": LEASE_SECONDS, "renew_seconds": LEASE_RENEW_SECONDS,
+        "kind": kind[len(CLIENT_KIND_PREFIX):] if kind.startswith(CLIENT_KIND_PREFIX) else kind,
+        "params": job["params"] or {},
+    }
+
+
+@router.post("/lease/release")
+def release_client_solve_lease(body: ReleaseBody, db: Session = Depends(get_db)):
+    """Rend le verrou sans résultat (échec, abandon). Sans effet si le bail n'est plus là."""
+    released = release_lease(db, body.lease_id, outcome=body.outcome)
+    return {"status": "released" if released else "gone"}
 
 
 @router.get("/mode")
@@ -160,13 +332,50 @@ def get_solver_problem(
     kind: str, school_id: Optional[int] = None, optimize_target: str = "TEACHER",
     max_compute_seconds: Optional[int] = None, max_no_progress_seconds: Optional[int] = None,
     course_ids: Optional[str] = None, soft_freeze: bool = False,
+    lease: Optional[str] = None, preview: bool = False,
     db: Session = Depends(get_db),
 ):
+    """Le problème d'un calcul se lit sous bail (`lease`), verrou posé : personne ne peut modifier
+    les données entre cette lecture et l'enregistrement du résultat. `preview=true` : lecture sans
+    bail, pour l'aide au placement et le score calculés dans le navigateur (useLocalHeatmap.ts) —
+    ils n'enregistrent rien.
+
+    Lu en MODE SYSTÈME (architecture.md § 18.F, « Le problème du calcul »), comme le score et la
+    carte de chaleur du serveur : filtré par les droits de l'utilisateur, le problème était partiel
+    (élèves, enseignants ou contraintes illisibles pour lui), et le calcul, le score et l'aide au
+    placement du navigateur différaient de ceux du serveur. Deux cas :
+    - sous bail : le verrou n'a été accordé qu'à un droit d'écriture sans domaine sur les cours
+      (`claim`), et le résultat est écrit sur tous les cours — exactement un calcul serveur, qui lit
+      tout ;
+    - en aperçu : seulement si le droit de lecture des cours n'a pas de domaine. Un lecteur
+      restreint à une partie des cours garde le problème filtré (il ne reçoit pas les données
+      brutes des cours qu'il ne voit pas : ce n'est pas un agrégat comme le score)."""
     _require_course_access(db, "read")
     builder = _PROBLEM_BUILDERS.get(kind)
     if builder is None:
         raise HTTPException(status_code=404, detail=_("Domaine solveur inconnu ou non WASM-portable : {kind!r}.", kind=kind))
-    return builder(db, school_id, optimize_target, max_compute_seconds, max_no_progress_seconds, _parse_course_ids(course_ids), soft_freeze)
+    if lease:
+        if lease_status(db, lease) != "current":
+            raise _lease_lost(db, lease)
+    elif not preview:
+        raise HTTPException(status_code=422, detail={"code": "SOLVE_LEASE_REQUIRED", "message": _(
+            "Le problème d'un calcul se lit après la prise du verrou (identifiant de bail manquant).")})
+    args = (school_id, optimize_target, max_compute_seconds, max_no_progress_seconds, _parse_course_ids(course_ids), soft_freeze)
+    if lease or _reads_all_courses(db):
+        # Mode système délibéré (voir la docstring et architecture.md § 18.F) : calcul sous bail
+        # (droit d'écriture total), ou lecteur de tous les cours.
+        with sudo(db) as sdb:
+            return builder(sdb, *args)
+    return builder(db, *args)
+
+
+def _reads_all_courses(db: Session) -> bool:
+    """Le droit de lecture des cours de l'utilisateur est-il sans domaine ?"""
+    from backend.app.core.access_control import access_domain_clause, current_user
+    from backend.app.modules.timetable_base.models.course import Course
+
+    has_access, clause = access_domain_clause(db, Course, current_user(db), "read")
+    return has_access and clause is None
 
 
 # (write_back, parse_solution) par domaine — `write_back` est la fonction DÉJÀ mutualisée avec le
@@ -200,7 +409,14 @@ def post_solver_result(
     phase suivante via `next` plutôt qu'un 3ème jeu d'endpoints — le navigateur enchaîne alors sur
     `GET/POST .../OPTIMIZE_CLASSROOM_ASSIGNMENT/...` de lui-même. Sans cette case cochée (ou pour
     OPTIMIZE_CLASSROOM_ASSIGNMENT lui-même), `next` est absent : le pipeline s'arrête là, comme
-    côté serveur."""
+    côté serveur.
+
+    Bail (SEP-1 point 4) : `lease_id` obligatoire ; `engine_version` comparée à celle du serveur ;
+    `keep_lease` (passe souple d'un placement de sélection à suivre) ou `next` gardent le verrou
+    pour le calcul suivant ; sinon il est levé, avec nouveau jeton, dans le commit du résultat.
+    `cancelled` : arrêté par l'utilisateur (issue `stopped`, meilleur résultat enregistré). `step` :
+    rang du calcul sous ce bail (1, puis 2) — un renvoi d'une étape déjà enregistrée reçoit
+    « déjà enregistré », sans rien réécrire."""
     _require_course_access(db, "write")
     handlers = _RESULT_HANDLERS.get(kind)
     if handlers is None:
@@ -211,7 +427,35 @@ def post_solver_result(
         id_by_index = body["id_by_index"]
     except KeyError as error:
         raise HTTPException(status_code=422, detail=_("Champ manquant dans le corps de la requête : {error}.", error=error))
+    lease_id = body.get("lease_id")
+    if not isinstance(lease_id, str) or not lease_id:
+        raise HTTPException(status_code=422, detail={"code": "SOLVE_LEASE_REQUIRED", "message": _(
+            "Le résultat d'un calcul s'enregistre avec son identifiant de bail.")})
+    # Bail (SEP-1 point 4) : toujours à cet onglet, déjà enregistré (renvoi après une réponse
+    # perdue), ou repris entre-temps — dans ce dernier cas, rien n'est écrit. Lu avant toute
+    # écriture : `read_job` termine sa transaction.
+    job = read_job(db)
+    state = lease_status(db, lease_id, job)
+    if state == "saved":
+        return {"status": "already_saved"}
+    if state != "current":
+        raise _lease_lost(db, lease_id)
+    # Étape d'un calcul en plusieurs temps (`step`, 1 puis 2) déjà enregistrée sous ce bail : un
+    # renvoi (réponse perdue) n'est pas rejoué — la mutation « salles → groupes » du pipeline n'est
+    # pas idempotente. La réponse d'alors est redonnée (`next`).
+    step = int(body.get("step") or 1)
+    params = dict(job["params"] or {})
+    if step <= int(params.get("settled_step") or 0):
+        return {"status": "already_saved", **({"next": params["settled_next"]} if params.get("settled_next") else {})}
+    # Déploiement pendant le calcul : le résultat d'un ancien moteur n'est pas enregistré, et le
+    # verrou est rendu tout de suite (l'onglet propose de recharger).
+    if body.get("engine_version") != server_engine_version():
+        release_lease(db, lease_id, outcome="failed")
+        _assert_same_engine(body.get("engine_version"))
     solution = parse_solution(schedule, id_by_index)
+    # Même fin que `_run_job_phases` : écriture sous la session qui tient le verrou, levée du
+    # verrou et nouveau jeton dans LE MÊME commit que le résultat.
+    db.info["bypass_exclusive_mode"] = True
     # `course_ids` : renvoyé par le navigateur avec le résultat, comme `id_by_index` — même
     # périmètre qu'au `GET .../problem`, filet de sécurité de `write_back` (PlacementScope).
     course_ids = body.get("course_ids")
@@ -220,7 +464,6 @@ def post_solver_result(
                    soft_freeze=bool(body.get("soft_freeze")))
     else:
         write_back(db, school_id, solution)
-    db.commit()
     response = {"status": "success", "hard_score": solution.hard_score, "soft_score": solution.soft_score}
     # COURSE_PLACEMENT/OPTIMIZE_COURSE_PLACEMENT seuls portent `medium_score` (HardMediumSoftScore,
     # plan_migration_multi_solver.md, annexe "stabilité comme pur départage") — CLASSROOM_
@@ -230,6 +473,15 @@ def post_solver_result(
         response["medium_score"] = medium_score
     if kind == "OPTIMIZE_COURSE_PLACEMENT" and body.get("replace_rooms_with_groups"):
         _reset_classroom_requirements_to_groups(db)
-        db.commit()
         response["next"] = {"kind": "OPTIMIZE_CLASSROOM_ASSIGNMENT"}
+    # Un calcul suit (phase « salles » du pipeline « Optimiser », passe souple d'un placement de
+    # sélection) : le même bail est gardé jusqu'au dernier calcul.
+    keep_lease = "next" in response or bool(body.get("keep_lease"))
+    outcome = "stopped" if body.get("cancelled") else "done"
+    if keep_lease:
+        params.update(settled_step=step, settled_next=response.get("next"))
+    if not settle_lease(db, lease_id, final=not keep_lease, outcome=outcome, params=params if keep_lease else None):
+        db.rollback()
+        raise _lease_lost(db, lease_id)
+    db.commit()
     return response

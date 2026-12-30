@@ -8,5 +8,5 @@ from backend.app.core.i18n import N_
 class RefSupportType(Base):
     __tablename__ = "ref_support_types"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, info={"copy": mark_as_copy, "label": N_("Type de support")})

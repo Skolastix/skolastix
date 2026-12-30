@@ -25,6 +25,7 @@ from backend.app.core import db_registry
 from backend.app.core.database import DEFAULT_DB_NAME
 from backend.app.core.exclusive_mode import (
     JOB_QUEUED, cancel_queued_job, claim_job, clear_exclusive_mode, read_job, recover_job, request_job,
+    user_display_name,
 )
 from backend.app.core.runtime_files import FileLock, runtime_directory
 from backend.app.core.i18n import N_, _
@@ -38,8 +39,9 @@ from backend.app.modules.timetable_solver.models.solver_orchestration import (
 logger = logging.getLogger(__name__)
 
 # Notifications de fin de calcul (architecture.md § 32.E) : à celui qui l'a demandé, sur ses appareils
-# abonnés. Le calcul dans le navigateur (mode client) n'en passe pas par ici : l'onglet qui calcule
-# prévient lui-même (frontend, services/pwa.ts).
+# abonnés, avec le nom de celui qui l'a arrêté s'il s'agit d'un autre (un administrateur de la base).
+# Le calcul dans le navigateur (mode client) n'en passe pas par ici : l'onglet qui calcule prévient
+# lui-même (frontend, services/pwa.ts).
 notifications.register_event("solver_done", N_("Calcul terminé"))
 notifications.register_event("solver_failed", N_("Calcul en échec"))
 notifications.register_event("solver_stopped", N_("Calcul arrêté"))
@@ -71,7 +73,19 @@ def _notify_job_end(session_for: Callable, slug: str) -> None:
             return
         event, message = _OUTCOME_EVENTS[job["outcome"]]
         kind = _(_KIND_LABELS.get(job["kind"], N_("Calcul automatique")))
-        notifications.notify(slug, int(requested_by), event, "Skolastix", _(message, kind=kind),
+        text = _(message, kind=kind)
+        # Arrêté par quelqu'un d'autre que l'auteur (un administrateur de la base, en recours) :
+        # l'auteur apprend qui (audit d'architecture SEP-1 point 8).
+        stopped_by = str(job.get("stop_requested_by") or "")
+        if job["outcome"] == "stopped" and stopped_by and stopped_by != requested_by:
+            db = session_for(slug)
+            try:
+                name = user_display_name(db, stopped_by)
+            finally:
+                db.close()
+            if name:
+                text = _("{kind} : calcul arrêté par {name}.", kind=kind, name=name)
+        notifications.notify(slug, int(requested_by), event, "Skolastix", text,
                              "/timetable_root/timetable_viewer")
     except Exception:
         logger.exception("Notification de fin de calcul de « %s » impossible.", slug)
@@ -179,7 +193,7 @@ class SolveExecutor:
             elif job is not None:
                 found.append((job["requested_at"], slug, job))
         with self._lock:
-            for _, slug, job in sorted(found, key=lambda item: (item[0] is None, item[0] or 0, item[1])):
+            for _order, slug, job in sorted(found, key=lambda item: (item[0] is None, item[0] or 0, item[1])):
                 self._enqueue(slug, job)
         if found:
             logger.warning("Reprise de %d demande(s) de calcul restée(s) en file : %s.",

@@ -11,7 +11,7 @@ class School(Base):
     # Jamais dupliqué seul (architecture.md § 15.AM) : un établissement par base, et son code UAI est obligatoire.
     __copyable__ = False
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Nom de l'établissement"), "placeholder": N_("ex: Collège Jean Jaurès")})
     student_start_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": N_("Date de rentrée des élèves")})
     student_end_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": N_("Date de sortie des élèves")})

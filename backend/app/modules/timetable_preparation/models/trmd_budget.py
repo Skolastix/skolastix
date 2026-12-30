@@ -11,7 +11,7 @@ class TrmdBudget(Base):
     # Jamais dupliqué seul (architecture.md § 15.AM) : l'unicité porte sur le couple établissement/discipline.
     __copyable__ = False
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     school_id: Mapped[int] = mapped_column(Integer, ForeignKey("schools.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Établissement")})
     discipline_id: Mapped[int] = mapped_column(Integer, ForeignKey("disciplines.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Discipline")})
     allocated_hp: Mapped[float] = mapped_column(Float, nullable=False, default=0.0, info={"label": N_("Heures Postes (HP)"), "min": 0.0, "max": 1000.0, "step": "0.5"}) # Heures Postes

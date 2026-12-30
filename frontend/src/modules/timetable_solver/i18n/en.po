@@ -12,27 +12,40 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/modules/timetable_solver/api.ts:37
+#: src/modules/timetable_solver/api.ts:75
 msgid "Erreur lors de la récupération du statut"
 msgstr "Error while retrieving the status"
 
-#: src/modules/timetable_solver/api.ts:45
+#: src/modules/timetable_solver/api.ts:83
 msgid "Erreur lors de la récupération du score"
 msgstr "Error while retrieving the score"
 
-#: src/modules/timetable_solver/api.ts:64
+#: src/modules/timetable_solver/api.ts:104
 msgid "Erreur lors de l'interruption du solveur"
 msgstr "Error while interrupting the solver"
 
-#: src/modules/timetable_solver/api.ts:85
+#: src/modules/timetable_solver/api.ts:125
 msgid "Erreur lors de la lecture du mode solveur"
 msgstr "Error while reading the solver mode"
 
-#: src/modules/timetable_solver/api.ts:129
+#: src/modules/timetable_solver/api.ts:173
 msgid "Erreur lors de la récupération du problème solveur"
 msgstr "Error while retrieving the solver problem"
 
-#: src/modules/timetable_solver/api.ts:154
+#: src/modules/timetable_solver/api.ts:191
+#: src/modules/timetable_solver/solver.ts:283
+msgid "Impossible de lancer le calcul."
+msgstr "Unable to start the calculation."
+
+#: src/modules/timetable_solver/api.ts:211
+msgid "Le verrou de la grille a été repris."
+msgstr "The timetable lock was taken over."
+
+#: src/modules/timetable_solver/api.ts:229
+msgid "Impossible de reprendre le calcul."
+msgstr "Unable to resume the calculation."
+
+#: src/modules/timetable_solver/api.ts:280
 msgid "Erreur lors de la soumission du résultat solveur"
 msgstr "Error while submitting the solver result"
 
@@ -64,250 +77,270 @@ msgid_plural ""
 msgstr[0] "%{moved} unselected course was moved to make room."
 msgstr[1] "%{moved} unselected courses were moved to make room."
 
-#: src/modules/timetable_solver/progress.ts:46
-#: src/modules/timetable_solver/progress.ts:58
+#: src/modules/timetable_solver/progress.ts:50
+#: src/modules/timetable_solver/progress.ts:62
 msgid "%{minutes} min"
 msgstr "%{minutes} min"
 
-#: src/modules/timetable_solver/progress.ts:47
-#: src/modules/timetable_solver/progress.ts:57
+#: src/modules/timetable_solver/progress.ts:51
+#: src/modules/timetable_solver/progress.ts:61
 msgid "%{hours} h"
 msgstr "%{hours} h"
 
-#: src/modules/timetable_solver/progress.ts:48
+#: src/modules/timetable_solver/progress.ts:52
 msgid "%{hours} h %{minutes}"
 msgstr "%{hours} h %{minutes}"
 
-#: src/modules/timetable_solver/progress.ts:57
+#: src/modules/timetable_solver/progress.ts:61
 msgid "%{hours} h %{minutes} min"
 msgstr "%{hours} h %{minutes} min"
 
-#: src/modules/timetable_solver/progress.ts:58
+#: src/modules/timetable_solver/progress.ts:62
 msgid "%{minutes} min %{seconds} s"
 msgstr "%{minutes} min %{seconds} s"
 
-#: src/modules/timetable_solver/progress.ts:59
+#: src/modules/timetable_solver/progress.ts:63
 msgid "%{seconds} s"
 msgstr "%{seconds} s"
 
-#: src/modules/timetable_solver/progress.ts:93
+#: src/modules/timetable_solver/progress.ts:97
 msgid "Trous moyens par élève, par semaine"
 msgstr "Average gaps per student, per week"
 
-#: src/modules/timetable_solver/progress.ts:94
+#: src/modules/timetable_solver/progress.ts:98
 msgid "Trous moyens par enseignant, par semaine"
 msgstr "Average gaps per teacher, per week"
 
-#: src/modules/timetable_solver/progress.ts:95
+#: src/modules/timetable_solver/progress.ts:99
 msgid "Cours sur un créneau à éviter"
 msgstr "Lessons on a slot to avoid"
 
-#: src/modules/timetable_solver/progress.ts:105
+#: src/modules/timetable_solver/progress.ts:109
 msgid "S'arrête dès que toutes les salles sont attribuées sans conflit."
 msgstr "Stops as soon as every room is assigned without conflict."
 
-#: src/modules/timetable_solver/progress.ts:106
+#: src/modules/timetable_solver/progress.ts:110
 msgid "S'arrête dès que tous les cours sont placés sans conflit."
 msgstr "Stops as soon as every lesson is placed without conflict."
 
-#: src/modules/timetable_solver/progress.ts:109
+#: src/modules/timetable_solver/progress.ts:113
 msgid "S'arrête après %{duration} sans amélioration."
 msgstr "Stops after %{duration} without improvement."
 
-#: src/modules/timetable_solver/solver.ts:132
+#: src/modules/timetable_solver/scoreDetail.ts:36
+msgid "Score : %{hard}H / %{medium}M / %{soft}S"
+msgstr "Score: %{hard}H / %{medium}M / %{soft}S"
+
+#: src/modules/timetable_solver/scoreDetail.ts:42
+msgid "%{hard}H/%{medium}M/%{soft}S : %{name} (%{count} occurrence)"
+msgid_plural "%{hard}H/%{medium}M/%{soft}S : %{name} (%{count} occurrences)"
+msgstr[0] "%{hard}H/%{medium}M/%{soft}S: %{name} (%{count} occurrence)"
+msgstr[1] "%{hard}H/%{medium}M/%{soft}S: %{name} (%{count} occurrences)"
+
+#: src/modules/timetable_solver/solver.ts:185
 msgid "Calcul arrêté."
 msgstr "Calculation stopped."
 
-#: src/modules/timetable_solver/solver.ts:132
+#: src/modules/timetable_solver/solver.ts:185
 msgid "Calcul terminé."
 msgstr "Calculation finished."
 
-#: src/modules/timetable_solver/solver.ts:136
+#: src/modules/timetable_solver/solver.ts:191
 msgid "Erreur pendant la résolution."
 msgstr "Error during solving."
 
-#: src/modules/timetable_solver/solver.ts:137
+#: src/modules/timetable_solver/solver.ts:193
 msgid "Le calcul a échoué."
 msgstr "The calculation failed."
 
-#: src/modules/timetable_solver/solver.ts:258
+#: src/modules/timetable_solver/solver.ts:219
+msgid "Le résultat du calcul interrompu avait déjà été enregistré."
+msgstr "The result of the interrupted calculation had already been saved."
+
+#: src/modules/timetable_solver/solver.ts:251
+msgid "Calcul abandonné : la grille est de nouveau modifiable."
+msgstr "Calculation abandoned: the timetable can be edited again."
+
+#: src/modules/timetable_solver/solver.ts:465
 msgid "Porte sur le cours à placer."
 msgid_plural "Porte sur les %{count} cours à placer."
 msgstr[0] "Applies to the lesson to place."
 msgstr[1] "Applies to the %{count} lessons to place."
 
-#: src/modules/timetable_solver/solver.ts:272
+#: src/modules/timetable_solver/solver.ts:479
 msgid "Impossible de lancer le placement automatique."
 msgstr "Unable to start the automatic placement."
 
-#: src/modules/timetable_solver/solver.ts:285
-#: src/modules/timetable_solver/solver.ts:290
+#: src/modules/timetable_solver/solver.ts:489
+#: src/modules/timetable_solver/solver.ts:505
+#: src/modules/timetable_solver/solver.ts:510
 msgid "Interruption demandée..."
 msgstr "Interruption requested..."
 
-#: src/modules/timetable_solver/solver.ts:292
+#: src/modules/timetable_solver/solver.ts:492
+#: src/modules/timetable_solver/solver.ts:512
 msgid "Erreur lors de l'interruption"
 msgstr "Error while interrupting"
 
-#: src/modules/timetable_solver/solver.ts:311
+#: src/modules/timetable_solver/solver.ts:551
 msgid "Conflit d'enseignant"
 msgstr "Teacher conflict"
 
-#: src/modules/timetable_solver/solver.ts:312
+#: src/modules/timetable_solver/solver.ts:552
 msgid "Conflit de classe"
 msgstr "Class conflict"
 
-#: src/modules/timetable_solver/solver.ts:313
+#: src/modules/timetable_solver/solver.ts:553
 msgid "Conflit entre groupes d'élèves"
 msgstr "Student group conflict"
 
-#: src/modules/timetable_solver/solver.ts:314
+#: src/modules/timetable_solver/solver.ts:554
 msgid "Conflit de partie de classe"
 msgstr "Class part conflict"
 
-#: src/modules/timetable_solver/solver.ts:315
+#: src/modules/timetable_solver/solver.ts:555
 msgid "Conflit de personnel"
 msgstr "Staff conflict"
 
-#: src/modules/timetable_solver/solver.ts:316
+#: src/modules/timetable_solver/solver.ts:556
 msgid "Conflit d'élève détaché"
 msgstr "Detached student conflict"
 
-#: src/modules/timetable_solver/solver.ts:317
+#: src/modules/timetable_solver/solver.ts:557
 msgid "Salle réservée deux fois"
 msgstr "Room booked twice"
 
-#: src/modules/timetable_solver/solver.ts:318
+#: src/modules/timetable_solver/solver.ts:558
 msgid "Salle inadaptée"
 msgstr "Unsuitable room"
 
-#: src/modules/timetable_solver/solver.ts:319
+#: src/modules/timetable_solver/solver.ts:559
 msgid "Pas assez de salles du type demandé"
 msgstr "Not enough rooms of the requested type"
 
-#: src/modules/timetable_solver/solver.ts:320
+#: src/modules/timetable_solver/solver.ts:560
 msgid "Indisponibilité stricte"
 msgstr "Strict unavailability"
 
-#: src/modules/timetable_solver/solver.ts:321
+#: src/modules/timetable_solver/solver.ts:561
 msgid "Chevauche une récréation"
 msgstr "Overlaps a break"
 
-#: src/modules/timetable_solver/solver.ts:322
+#: src/modules/timetable_solver/solver.ts:562
 msgid "Déborde de la journée"
 msgstr "Runs past the end of the day"
 
-#: src/modules/timetable_solver/solver.ts:323
+#: src/modules/timetable_solver/solver.ts:563
 msgid "Demi-pension : aucun service libre (classe)"
 msgstr "Half board: no free service (class)"
 
-#: src/modules/timetable_solver/solver.ts:324
+#: src/modules/timetable_solver/solver.ts:564
 msgid "Demi-pension : aucun service libre (enseignant)"
 msgstr "Half board: no free service (teacher)"
 
-#: src/modules/timetable_solver/solver.ts:325
+#: src/modules/timetable_solver/solver.ts:565
 msgid "Demi-pension : élèves sans place au réfectoire"
 msgstr "Half board: students without a seat in the canteen"
 
-#: src/modules/timetable_solver/solver.ts:326
+#: src/modules/timetable_solver/solver.ts:566
 msgid "Demi-pension : services déséquilibrés"
 msgstr "Half board: unbalanced services"
 
-#: src/modules/timetable_solver/solver.ts:327
+#: src/modules/timetable_solver/solver.ts:567
 msgid "Sites : temps de trajet insuffisant"
 msgstr "Sites: travel time too short"
 
-#: src/modules/timetable_solver/solver.ts:328
+#: src/modules/timetable_solver/solver.ts:568
 msgid "Sites : changement de site hors pause"
 msgstr "Sites: site change outside a break"
 
-#: src/modules/timetable_solver/solver.ts:329
+#: src/modules/timetable_solver/solver.ts:569
 msgid "Sites : trop de changements de site"
 msgstr "Sites: too many site changes"
 
-#: src/modules/timetable_solver/solver.ts:330
+#: src/modules/timetable_solver/solver.ts:570
 msgid "Créneau à éviter pour une ressource"
 msgstr "Slot to avoid for a resource"
 
-#: src/modules/timetable_solver/solver.ts:331
+#: src/modules/timetable_solver/solver.ts:571
 msgid "Créneau souhaité par une ressource"
 msgstr "Slot wished by a resource"
 
-#: src/modules/timetable_solver/solver.ts:332
-#: src/modules/timetable_solver/solver.ts:334
+#: src/modules/timetable_solver/solver.ts:572
+#: src/modules/timetable_solver/solver.ts:574
 msgid "Trou dans la journée de l'enseignant"
 msgstr "Gap in the teacher's day"
 
-#: src/modules/timetable_solver/solver.ts:333
+#: src/modules/timetable_solver/solver.ts:573
 msgid "Trous de l'enseignant au-delà de sa tolérance"
 msgstr "Teacher's gaps beyond their tolerance"
 
-#: src/modules/timetable_solver/solver.ts:335
-#: src/modules/timetable_solver/solver.ts:337
+#: src/modules/timetable_solver/solver.ts:575
+#: src/modules/timetable_solver/solver.ts:577
 msgid "Trou dans la journée de la classe"
 msgstr "Gap in the class's day"
 
-#: src/modules/timetable_solver/solver.ts:336
+#: src/modules/timetable_solver/solver.ts:576
 msgid "Trous de la classe au-delà de la tolérance"
 msgstr "Class's gaps beyond the tolerance"
 
-#: src/modules/timetable_solver/solver.ts:338
+#: src/modules/timetable_solver/solver.ts:578
 msgid "Journée de l'enseignant trop longue"
 msgstr "Teacher's day too long"
 
-#: src/modules/timetable_solver/solver.ts:339
+#: src/modules/timetable_solver/solver.ts:579
 msgid "Demi-journée libre de l'enseignant perdue"
 msgstr "Teacher's free half-day lost"
 
-#: src/modules/timetable_solver/solver.ts:340
+#: src/modules/timetable_solver/solver.ts:580
 msgid "Trop d'heures dans la journée de l'enseignant"
 msgstr "Too many hours in the teacher's day"
 
-#: src/modules/timetable_solver/solver.ts:341
+#: src/modules/timetable_solver/solver.ts:581
 msgid "Trop d'heures dans la journée de la classe"
 msgstr "Too many hours in the class's day"
 
-#: src/modules/timetable_solver/solver.ts:342
+#: src/modules/timetable_solver/solver.ts:582
 msgid "Même matière deux fois de suite"
 msgstr "Same subject twice in a row"
 
-#: src/modules/timetable_solver/solver.ts:343
-#: src/modules/timetable_solver/solver.ts:344
+#: src/modules/timetable_solver/solver.ts:583
+#: src/modules/timetable_solver/solver.ts:584
 msgid "Trop d'heures de la matière dans la journée"
 msgstr "Too many hours of the subject in the day"
 
-#: src/modules/timetable_solver/solver.ts:345
-#: src/modules/timetable_solver/solver.ts:346
+#: src/modules/timetable_solver/solver.ts:585
+#: src/modules/timetable_solver/solver.ts:586
 msgid "Trop d'heures de la matière dans la demi-journée"
 msgstr "Too many hours of the subject in the half-day"
 
-#: src/modules/timetable_solver/solver.ts:347
-#: src/modules/timetable_solver/solver.ts:348
+#: src/modules/timetable_solver/solver.ts:587
+#: src/modules/timetable_solver/solver.ts:588
 msgid "Matières trop rapprochées"
 msgstr "Subjects too close together"
 
-#: src/modules/timetable_solver/solver.ts:349
+#: src/modules/timetable_solver/solver.ts:589
 msgid "Éloigne le cours de son créneau d'origine"
 msgstr "Moves the lesson away from its original slot"
 
-#: src/modules/timetable_solver/solver.ts:372
+#: src/modules/timetable_solver/solver.ts:612
 msgid "Ce déplacement crée un conflit d'emploi du temps pour le professeur."
 msgstr "This move creates a timetable conflict for the teacher."
 
-#: src/modules/timetable_solver/solver.ts:373
+#: src/modules/timetable_solver/solver.ts:613
 msgid "Ce déplacement crée une double réservation pour cette salle."
 msgstr "This move creates a double booking for this room."
 
-#: src/modules/timetable_solver/solver.ts:374
+#: src/modules/timetable_solver/solver.ts:614
 msgid "Ce déplacement crée un conflit pour cette classe (ils ont déjà cours)."
 msgstr ""
 "This move creates a conflict for this class (they already have a lesson)."
 
-#: src/modules/timetable_solver/solver.ts:375
+#: src/modules/timetable_solver/solver.ts:615
 msgid "Vous avez éloigné le cours de son créneau d'origine."
 msgstr "You have moved the lesson away from its original time slot."
 
-#: src/modules/timetable_solver/solver.ts:376
+#: src/modules/timetable_solver/solver.ts:616
 msgid ""
 "Ce déplacement force les élèves à suivre deux cours de suite de la même "
 "matière."
@@ -315,43 +348,43 @@ msgstr ""
 "This move forces students to attend two consecutive lessons of the same "
 "subject."
 
-#: src/modules/timetable_solver/solver.ts:377
+#: src/modules/timetable_solver/solver.ts:617
 msgid "Ce déplacement crée un 'trou' dans l'emploi du temps du professeur."
 msgstr "This move creates a gap in the teacher's timetable."
 
-#: src/modules/timetable_solver/solver.ts:378
+#: src/modules/timetable_solver/solver.ts:618
 msgid "Ce déplacement crée un 'trou' dans l'emploi du temps des élèves."
 msgstr "This move creates a gap in the students' timetable."
 
-#: src/modules/timetable_solver/solver.ts:379
+#: src/modules/timetable_solver/solver.ts:619
 msgid ""
 "Ce déplacement allonge la journée du professeur au-delà de l'amplitude "
 "permise."
 msgstr "This move extends the teacher's day beyond the permitted span."
 
-#: src/modules/timetable_solver/solver.ts:380
+#: src/modules/timetable_solver/solver.ts:620
 msgid "Ce déplacement prive le professeur d'une demi-journée libre garantie."
 msgstr "This move deprives the teacher of a guaranteed free half-day."
 
-#: src/modules/timetable_solver/solver.ts:381
+#: src/modules/timetable_solver/solver.ts:621
 msgid "Ce déplacement rapproche trop deux matières qui doivent être espacées."
 msgstr ""
 "This move brings two subjects too close together when they must be spaced "
 "apart."
 
-#: src/modules/timetable_solver/solver.ts:382
+#: src/modules/timetable_solver/solver.ts:622
 msgid ""
 "Ce déplacement dépasse le volume horaire journalier permis pour cette "
 "matière."
 msgstr "This move exceeds the permitted daily hours for this subject."
 
-#: src/modules/timetable_solver/solver.ts:383
+#: src/modules/timetable_solver/solver.ts:623
 msgid ""
 "Ce déplacement dépasse le volume horaire par demi-journée permis pour cette "
 "matière."
 msgstr "This move exceeds the permitted hours per half-day for this subject."
 
-#: src/modules/timetable_solver/solver.ts:384
+#: src/modules/timetable_solver/solver.ts:624
 msgid ""
 "Ce déplacement prive une classe ou un groupe d'élèves de tout service de "
 "demi-pension libre ce jour-là."
@@ -359,44 +392,44 @@ msgstr ""
 "This move leaves a class or group of students without any free half-board "
 "service that day."
 
-#: src/modules/timetable_solver/solver.ts:385
+#: src/modules/timetable_solver/solver.ts:625
 msgid ""
 "Ce déplacement prive le professeur de tout service de demi-pension libre ce "
 "jour-là."
 msgstr ""
 "This move leaves the teacher without any free half-board service that day."
 
-#: src/modules/timetable_solver/solver.ts:386
+#: src/modules/timetable_solver/solver.ts:626
 msgid ""
 "Ce déplacement laisse des élèves sans place dans les services de demi-"
 "pension ce jour-là."
 msgstr ""
 "This move leaves students without a seat in the half-board services that day."
 
-#: src/modules/timetable_solver/solver.ts:387
+#: src/modules/timetable_solver/solver.ts:627
 msgid ""
 "Ce déplacement déséquilibre la fréquentation des services de demi-pension ce "
 "jour-là."
 msgstr ""
 "This move unbalances attendance across the half-board services that day."
 
-#: src/modules/timetable_solver/solver.ts:402
+#: src/modules/timetable_solver/solver.ts:642
 msgid "Règle enfreinte : %{name}"
 msgstr "Rule broken: %{name}"
 
-#: src/modules/timetable_solver/solver.ts:403
+#: src/modules/timetable_solver/solver.ts:643
 msgid "Le planning a été dégradé."
 msgstr "The timetable has been degraded."
 
-#: src/modules/timetable_solver/solver.ts:405
+#: src/modules/timetable_solver/solver.ts:645
 msgid "Attention : %{message}"
 msgstr "Warning: %{message}"
 
-#: src/modules/timetable_solver/solver.ts:407
+#: src/modules/timetable_solver/solver.ts:647
 msgid "Info : %{message}"
 msgstr "Info: %{message}"
 
-#: src/modules/timetable_solver/solver.ts:410
+#: src/modules/timetable_solver/solver.ts:650
 msgid ""
 "Amélioration du planning ! Nouveau score : %{hard}H / %{medium}M / %{soft}S."
 msgstr "Timetable improved! New score: %{hard}H / %{medium}M / %{soft}S."
@@ -430,6 +463,7 @@ msgid "Voir les cours non placés"
 msgstr "See the lessons not placed"
 
 #: src/modules/timetable_solver/SolverProgressOverlay.vue:39
+#: src/modules/timetable_solver/SolverResumeBanner.vue:21
 msgid "Fermer"
 msgstr "Close"
 
@@ -465,7 +499,7 @@ msgstr "%{elapsed} elapsed · refreshed every %{seconds} s"
 msgid "au plus tard à %{limit}"
 msgstr "at the latest at %{limit}"
 
-#: src/modules/timetable_solver/SolverProgressOverlay.vue:95
+#: src/modules/timetable_solver/SolverProgressOverlay.vue:97
 msgid ""
 "Calcul en cours sur cet appareil : ne quittez pas l'application et gardez "
 "l'écran allumé."
@@ -473,93 +507,101 @@ msgstr ""
 "Calculation running on this device: do not leave the app and keep the screen "
 "on."
 
-#: src/modules/timetable_solver/SolverProgressOverlay.vue:96
+#: src/modules/timetable_solver/SolverProgressOverlay.vue:98
 msgid ""
 "Calcul en cours dans ce navigateur : gardez cet onglet ouvert et "
 "l'ordinateur allumé."
 msgstr ""
 "Calculation running in this browser: keep this tab open and the computer on."
 
-#: src/modules/timetable_solver/SolverProgressOverlay.vue:99
+#: src/modules/timetable_solver/SolverProgressOverlay.vue:101
 msgid "Arrêter et garder le résultat"
 msgstr "Stop and keep the result"
 
-#: src/modules/timetable_solver/SolverProgressOverlay.vue:149
+#: src/modules/timetable_solver/SolverProgressOverlay.vue:151
 msgid "Placement automatique en cours..."
 msgstr "Automatic placement in progress..."
 
-#: src/modules/timetable_solver/SolverProgressOverlay.vue:150
+#: src/modules/timetable_solver/SolverProgressOverlay.vue:152
 msgid "Attribution des salles en cours..."
 msgstr "Room assignment in progress..."
 
-#: src/modules/timetable_solver/SolverProgressOverlay.vue:151
-#: src/modules/timetable_solver/SolverProgressOverlay.vue:152
+#: src/modules/timetable_solver/SolverProgressOverlay.vue:153
+#: src/modules/timetable_solver/SolverProgressOverlay.vue:154
 msgid "Optimisation en cours..."
 msgstr "Optimisation in progress..."
 
-#: src/modules/timetable_solver/SolverProgressOverlay.vue:155
+#: src/modules/timetable_solver/SolverProgressOverlay.vue:157
 msgid "Calcul de l'emploi du temps optimal..."
 msgstr "Calculating the optimal timetable..."
 
-#: src/modules/timetable_solver/SolverProgressOverlay.vue:166
+#: src/modules/timetable_solver/SolverProgressOverlay.vue:168
 msgid "%{count} salle à attribuer"
 msgid_plural "%{count} salles à attribuer"
 msgstr[0] "%{count} room to assign"
 msgstr[1] "%{count} rooms to assign"
 
-#: src/modules/timetable_solver/SolverProgressOverlay.vue:167
+#: src/modules/timetable_solver/SolverProgressOverlay.vue:169
 msgid "%{count} cours à placer"
 msgid_plural "%{count} cours à placer"
 msgstr[0] "%{count} lesson to place"
 msgstr[1] "%{count} lessons to place"
 
-#: src/modules/timetable_solver/SolverProgressOverlay.vue:169
+#: src/modules/timetable_solver/SolverProgressOverlay.vue:171
 msgid "%{count} cours figé reste à sa place"
 msgid_plural "%{count} cours figés restent à leur place"
 msgstr[0] "%{count} fixed lesson stays in place"
 msgstr[1] "%{count} fixed lessons stay in place"
 
-#: src/modules/timetable_solver/SolverProgressOverlay.vue:182
+#: src/modules/timetable_solver/SolverProgressOverlay.vue:184
 msgid "Dernière amélioration il y a %{duration}."
 msgstr "Last improvement %{duration} ago."
 
-#: src/modules/timetable_solver/SolverProgressOverlay.vue:196
+#: src/modules/timetable_solver/SolverProgressOverlay.vue:202
 msgid "Le calcul a échoué"
 msgstr "The calculation failed"
 
-#: src/modules/timetable_solver/SolverProgressOverlay.vue:197
+#: src/modules/timetable_solver/SolverProgressOverlay.vue:203
+msgid "Calcul interrompu"
+msgstr "Calculation interrupted"
+
+#: src/modules/timetable_solver/SolverProgressOverlay.vue:204
 msgid "Calcul arrêté"
 msgstr "Calculation stopped"
 
-#: src/modules/timetable_solver/SolverProgressOverlay.vue:198
+#: src/modules/timetable_solver/SolverProgressOverlay.vue:205
 msgid "Optimisation terminée"
 msgstr "Optimisation finished"
 
-#: src/modules/timetable_solver/SolverProgressOverlay.vue:199
+#: src/modules/timetable_solver/SolverProgressOverlay.vue:206
 msgid "Attribution des salles terminée"
 msgstr "Room assignment finished"
 
-#: src/modules/timetable_solver/SolverProgressOverlay.vue:200
+#: src/modules/timetable_solver/SolverProgressOverlay.vue:207
 msgid "Placement terminé"
 msgstr "Placement finished"
 
-#: src/modules/timetable_solver/SolverProgressOverlay.vue:205
+#: src/modules/timetable_solver/SolverProgressOverlay.vue:212
 msgid "Le calcul n'a pas pu aller au bout."
 msgstr "The calculation could not finish."
 
-#: src/modules/timetable_solver/SolverProgressOverlay.vue:207
+#: src/modules/timetable_solver/SolverProgressOverlay.vue:213
+msgid "Le résultat n'est pas enregistré."
+msgstr "The result is not saved."
+
+#: src/modules/timetable_solver/SolverProgressOverlay.vue:215
 msgid "En %{duration} · le résultat est enregistré"
 msgstr "In %{duration} · the result is saved"
 
-#: src/modules/timetable_solver/SolverProgressOverlay.vue:208
+#: src/modules/timetable_solver/SolverProgressOverlay.vue:216
 msgid "Le résultat est enregistré"
 msgstr "The result is saved"
 
-#: src/modules/timetable_solver/SolverProgressOverlay.vue:213
+#: src/modules/timetable_solver/SolverProgressOverlay.vue:221
 msgid "Salles"
 msgstr "Rooms"
 
-#: src/modules/timetable_solver/SolverProgressOverlay.vue:213
+#: src/modules/timetable_solver/SolverProgressOverlay.vue:221
 msgid "Emplois du temps"
 msgstr "Timetables"
 
@@ -571,9 +613,127 @@ msgstr "At the start"
 msgid "Maintenant"
 msgstr "Now"
 
-#: src/modules/timetable_solver/useClientSolve.ts:119
+#: src/modules/timetable_solver/SolverResumeBanner.vue:16
+msgid "Reprendre le calcul"
+msgstr "Resume the calculation"
+
+#: src/modules/timetable_solver/SolverResumeBanner.vue:17
+msgid "Abandonner"
+msgstr "Abandon"
+
+#: src/modules/timetable_solver/SolverResumeBanner.vue:20
+msgid "Relancer"
+msgstr "Start again"
+
+#: src/modules/timetable_solver/SolverResumeBanner.vue:46
+msgid ""
+"Votre calcul a été interrompu à %{elapsed} (onglet fermé). Personne n'a "
+"modifié la grille depuis."
+msgstr "Your calculation was interrupted at %{elapsed} (tab closed). Nobody has changed the timetable since."
+
+#: src/modules/timetable_solver/SolverResumeBanner.vue:51
+msgid ""
+"Votre calcul a été interrompu (onglet fermé), et une nouvelle version est "
+"disponible : rechargez la page, puis relancez le calcul."
+msgstr "Your calculation was interrupted (tab closed), and a new version is available: reload the page, then start the calculation again."
+
+#: src/modules/timetable_solver/SolverResumeBanner.vue:55
+msgid ""
+"Votre calcul a été interrompu (onglet fermé). %{name} a modifié la grille à %"
+"{time} : le calcul ne peut pas reprendre."
+msgstr "Your calculation was interrupted (tab closed). %{name} changed the timetable at %{time}: the calculation cannot resume."
+
+#: src/modules/timetable_solver/SolverResumeBanner.vue:57
+msgid ""
+"Votre calcul a été interrompu (onglet fermé). La grille a été modifiée "
+"depuis : le calcul ne peut pas reprendre."
+msgstr "Your calculation was interrupted (tab closed). The timetable has been changed since: the calculation cannot resume."
+
+#: src/modules/timetable_solver/SolverRunningBanner.vue:15
+#: src/modules/timetable_solver/SolverRunningBanner.vue:61
+msgid "Arrêter le calcul de %{name}"
+msgstr "Stop %{name}'s calculation"
+
+#: src/modules/timetable_solver/SolverRunningBanner.vue:30
+msgid "un autre utilisateur"
+msgstr "another user"
+
+#: src/modules/timetable_solver/SolverRunningBanner.vue:43
+msgid ""
+"Le calcul de %{name} ne donne plus de nouvelles depuis %{minutes} min. Une "
+"modification l'annulera, après confirmation."
+msgstr ""
+"%{name}'s calculation has not responded for %{minutes} min. A change will "
+"cancel it, after confirmation."
+
+#: src/modules/timetable_solver/SolverRunningBanner.vue:46
+msgid ""
+"Votre calcul tourne dans un autre onglet : la grille est en lecture seule "
+"jusqu'à la fin."
+msgstr ""
+"Your calculation is running in another tab: the timetable is read-only until "
+"it ends."
+
+#: src/modules/timetable_solver/SolverRunningBanner.vue:51
+msgid "Calcul demandé par %{name} à %{time}, en file d'attente."
+msgstr "Calculation requested by %{name} at %{time}, queued."
+
+#: src/modules/timetable_solver/SolverRunningBanner.vue:52
+msgid "Calcul demandé par %{name}, en file d'attente."
+msgstr "Calculation requested by %{name}, queued."
+
+#: src/modules/timetable_solver/SolverRunningBanner.vue:55
+msgid ""
+"Calcul en cours, lancé par %{name} à %{time} : la grille est en lecture "
+"seule jusqu'à la fin."
+msgstr ""
+"Calculation in progress, started by %{name} at %{time}: the timetable is "
+"read-only until it ends."
+
+#: src/modules/timetable_solver/SolverRunningBanner.vue:56
+msgid ""
+"Calcul en cours, lancé par %{name} : la grille est en lecture seule jusqu'à "
+"la fin."
+msgstr ""
+"Calculation in progress, started by %{name}: the timetable is read-only "
+"until it ends."
+
+#: src/modules/timetable_solver/SolverRunningBanner.vue:62
+msgid ""
+"Le meilleur résultat trouvé jusqu'ici sera enregistré, comme pour tout "
+"arrêt. %{name} sera prévenu par la notification de fin de calcul."
+msgstr ""
+"The best result found so far will be saved, as with any stop. %{name} will "
+"be told by the end-of-calculation notification."
+
+#: src/modules/timetable_solver/SolverRunningBanner.vue:64
+msgid "Arrêter le calcul"
+msgstr "Stop the calculation"
+
+#: src/modules/timetable_solver/useClientSolve.ts:210
+#: src/modules/timetable_solver/useClientSolve.ts:346
 msgid "Erreur du Worker solveur"
 msgstr "Solver worker error"
+
+#: src/modules/timetable_solver/useClientSolve.ts:273
+msgid ""
+"Une nouvelle version de Skolastix est disponible : rechargez la page avant "
+"de lancer le calcul."
+msgstr ""
+"A new version of Skolastix is available: reload the page before starting the "
+"calculation."
+
+#: src/modules/timetable_solver/useClientSolve.ts:333
+msgid "Le calcul a été interrompu : le verrou de la grille a été repris."
+msgstr "The calculation was interrupted: the timetable lock was taken over."
+
+#: src/modules/timetable_solver/useClientSolve.ts:366
+msgid ""
+"Connexion perdue : le résultat sera envoyé dès le retour du réseau. Gardez "
+"cet onglet ouvert."
+msgstr ""
+"Connection lost: the result will be sent as soon as the network is back. "
+"Keep this tab open."
 
 #~ msgid "Score :"
 #~ msgstr "Score:"

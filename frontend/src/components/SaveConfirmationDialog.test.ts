@@ -44,4 +44,23 @@ describe('SaveConfirmationDialog', () => {
     await expect(answer).resolves.toBeNull();
     w.unmount();
   });
+
+  it('effets seulement annoncés (sans choix) : une liste, et bouton d\'alerte pour une suppression', async () => {
+    const w = monter();
+    const answer = askSaveConfirmation({
+      title: 'Cours retirés de la grille',
+      items: [{ key: 'course:7', label: 'Maths - 6e A', detail: 'Lundi 08h00', choices: [] }],
+      confirmLabel: 'Supprimer et retirer de la grille',
+      danger: true,
+    });
+    await flushPromises();
+    expect(w.find('ul.save-confirmation-list').text()).toContain('Maths - 6e A');
+    expect(w.find('ul.save-confirmation-list').text()).toContain('Lundi 08h00');
+    expect(w.findAll('fieldset')).toHaveLength(0);
+    const confirm = w.findAll('button').find(b => b.text() === 'Supprimer et retirer de la grille')!;
+    expect(confirm.classes().join(' ')).toContain('danger');
+    await confirm.trigger('click');
+    await expect(answer).resolves.toEqual({});
+    w.unmount();
+  });
 });

@@ -108,8 +108,7 @@
           />
         </div>
 
-        <!-- Couleur (Sélecteur premium en ligne avec palette finie et input hex) -->
-        <!-- Couleur : composant standard vue3-swatches -->
+        <!-- Couleur : sélecteur maison en ligne (ColorSwatchPicker.vue), palette finie et saisie hexadécimale -->
         <div v-else-if="ctx.getFieldDef(col.key)?.type === 'color'" class="inline-color-swatch-wrapper" :class="{ 'readonly-swatch': ctx.isColumnReadOnly(col.key, ctx.rowSource(item)) }">
           <color-swatch-picker
             :model-value="ctx.rowSource(item)[col.key] || DEFAULT_RECORD_COLOR"

@@ -1216,22 +1216,23 @@ msgstr "Date of last inspection"
 msgid "Note de la dernière inspection"
 msgstr "Last inspection mark"
 
-#: backend/app/modules/base_school_french/models/zip_xml.py:38
+#: backend/app/modules/base_school_french/models/zip_xml.py:47
+#: backend/app/modules/base_school_french/models/zip_xml.py:90
 #, python-brace-format
 msgid "{label} : le fichier .zip est illisible."
 msgstr "{label}: the .zip file is unreadable."
 
-#: backend/app/modules/base_school_french/models/zip_xml.py:42
+#: backend/app/modules/base_school_french/models/zip_xml.py:51
 #, python-brace-format
 msgid "{label} : le fichier .zip ne contient aucun fichier .xml."
 msgstr "{label}: the .zip file contains no .xml file."
 
-#: backend/app/modules/base_school_french/models/zip_xml.py:44
+#: backend/app/modules/base_school_french/models/zip_xml.py:53
 #, python-brace-format
 msgid "{label} : le fichier .zip contient trop de membres ({count})."
 msgstr "{label}: the .zip file contains too many members ({count})."
 
-#: backend/app/modules/base_school_french/models/zip_xml.py:51
+#: backend/app/modules/base_school_french/models/zip_xml.py:60
 #, python-brace-format
 msgid "{label} : ce .zip contient plusieurs fichiers XML ({noms}) et aucun ne correspond à « {filename_hint} ». Déposez-le seul dans son propre .zip, ou déposez directement le fichier XML."
 msgstr "{label}: this .zip contains several XML files ({noms}) and none matches “{filename_hint}”. Upload it alone in its own .zip, or upload the XML file directly."

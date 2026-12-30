@@ -119,6 +119,26 @@ def is_descendant_or_equal(db: Session, ancestor_id: int, node_id: int) -> bool:
     return row is not None
 
 
+def leaf_classroom_ids_under_many(db: Session, group_ids) -> dict[int, list[int]]:
+    """`leaf_classroom_ids_under` pour plusieurs groupes en UNE requête (collecte du solveur, audit
+    d'architecture BACK-1) : `{groupe: salles-feuilles triées}` ; un id sans salle-feuille sous lui
+    est absent du résultat."""
+    group_ids = list(group_ids)
+    if not group_ids:
+        return {}
+    has_child_subq = select(classroom_closure.c.ancestor_id).where(classroom_closure.c.depth == 1)
+    rows = db.execute(
+        select(classroom_closure.c.ancestor_id, classroom_closure.c.descendant_id).where(
+            classroom_closure.c.ancestor_id.in_(group_ids),
+            classroom_closure.c.descendant_id.notin_(has_child_subq),
+        ).distinct()
+    ).all()
+    leaves: dict[int, set[int]] = {}
+    for row in rows:
+        leaves.setdefault(row.ancestor_id, set()).add(row.descendant_id)
+    return {group_id: sorted(ids) for group_id, ids in leaves.items()}
+
+
 def leaf_classroom_ids_under(db: Session, group_id: int) -> list[int]:
     """Toutes les salles-feuilles (sans enfant) descendantes de group_id, group_id lui-même
     inclus s'il est déjà une feuille — descend récursivement à travers les sous-groupes imbriqués

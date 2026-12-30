@@ -27,7 +27,7 @@ class ExportTemplate(Base):
     # Un modèle d'export n'a pas de sens à importer d'un tableur.
     __importable__ = False
 
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(150), nullable=False, info={"copy": mark_as_copy, "label": N_("Nom du modèle d'export")})
     resource: Mapped[str] = mapped_column(String(100), nullable=False, index=True, info={"label": N_("Ressource")})
     # Liste JSON des chemins exportés, dans l'ordre des colonnes (ex. ["last_name", "school_id/name"]).

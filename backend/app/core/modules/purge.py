@@ -238,6 +238,9 @@ def drop_columns(connection: Connection, table_name: str, columns: list[str]) ->
         for column in columns:
             connection.execute(text(f'ALTER TABLE "{table_name}" DROP COLUMN "{column}"'))
         return
+    from backend.app.core.models.base import assert_sqlite_foreign_keys_suspended
+
+    assert_sqlite_foreign_keys_suspended(connection)
     create_sql = connection.execute(
         text("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = :name"), {"name": table_name}
     ).scalar()
@@ -335,7 +338,12 @@ def purge(name: str, slug: str, *, apply: bool) -> list[str]:
 
     backup_path = _keep_backup(db_admin_ops.backup_database(slug), slug, name)
     try:
-        with engine.begin() as connection:
+        # Clés étrangères suspendues (SQLite) : `DROP TABLE` et les tables recréées par
+        # `drop_columns` déclencheraient sinon les `ON DELETE CASCADE` des autres tables. Le contrôle
+        # des références orphelines, avant et après, reste le garde-fou de la purge.
+        from backend.app.core.models.base import sqlite_foreign_keys_suspended
+
+        with sqlite_foreign_keys_suspended(engine) as connection, connection.begin():
             violations_before = _foreign_key_violations(connection)
             apply_purge(connection, plan)
             new_violations = _foreign_key_violations(connection) - violations_before
@@ -343,7 +351,7 @@ def purge(name: str, slug: str, *, apply: bool) -> list[str]:
                 raise ModuleError(f"Clés étrangères incohérentes après la purge : {sorted(new_violations)[:5]}")
     except Exception:
         logger.exception("Base %s : échec de la purge du module %s, restauration de la sauvegarde", slug, name)
-        db_admin_ops.restore_database(slug, backup_path.read_bytes())
+        db_admin_ops.restore_database(slug, backup_path.read_bytes(), trusted=True)
         raise
     logger.info("Base %s : module %s purgé (sauvegarde : %s)", slug, name, backup_path)
     return report + [f"Purge faite. Sauvegarde préalable : {backup_path}"]

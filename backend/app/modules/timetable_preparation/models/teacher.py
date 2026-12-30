@@ -37,7 +37,7 @@ teacher_incompatibilities = Table(
 class TeacherAra(Base):
     __tablename__ = "teacher_aras"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     teacher_id: Mapped[int] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False)
     ref_ara_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_aras.id", ondelete="RESTRICT"), nullable=False, info={"label": N_("ARA")})
     duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": N_("Durée"), "type": "duration"})
@@ -54,7 +54,7 @@ class TeacherAra(Base):
 class TeacherAre(Base):
     __tablename__ = "teacher_ares"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     teacher_id: Mapped[int] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False)
     ref_are_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_ares.id", ondelete="RESTRICT"), nullable=False, info={"label": N_("ARE")})
     duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": N_("Durée"), "type": "duration"})
@@ -71,7 +71,7 @@ class TeacherAre(Base):
 class TeacherParticularMission(Base):
     __tablename__ = "teacher_particular_missions"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     teacher_id: Mapped[int] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False)
     ref_particular_mission_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_particular_missions.id", ondelete="RESTRICT"), nullable=False, info={"label": N_("Mission particulière")})
     duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": N_("Durée"), "type": "duration"})
@@ -88,7 +88,7 @@ class TeacherParticularMission(Base):
 class TeacherPacteMission(Base):
     __tablename__ = "teacher_pacte_missions"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     teacher_id: Mapped[int] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False)
     ref_pacte_mission_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_pacte_missions.id", ondelete="RESTRICT"), nullable=False, info={"label": N_("Mission Pacte")})
     duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": N_("Durée"), "type": "duration"})
@@ -105,7 +105,7 @@ class TeacherPacteMission(Base):
 class TeacherOtherSchool(Base):
     __tablename__ = "teacher_other_schools"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     teacher_id: Mapped[int] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False)
     ref_external_school_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_external_schools.id", ondelete="RESTRICT"), nullable=False, info={"label": N_("Autre établissement")})
     duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": N_("Durée"), "type": "duration"})

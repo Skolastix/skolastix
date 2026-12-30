@@ -12,7 +12,7 @@ class RefTeacherRank(Base):
     """
     __tablename__ = "ref_teacher_ranks"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     # Code du flux STS (INDIVIDU/FONCTION, INDIVIDU/GRADE) : c'est LA clé d'appariement à
     # l'import, qui crée la ligne si le code est inconnu plutôt que de perdre l'information.
     code: Mapped[str] = mapped_column(String(20), unique=True, index=True, nullable=False, info={"copy": mark_as_copy, "label": N_("Code")})

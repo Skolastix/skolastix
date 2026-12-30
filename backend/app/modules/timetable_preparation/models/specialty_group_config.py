@@ -16,7 +16,7 @@ class SpecialtyGroupConfig(Base):
     # Jamais dupliqué seul (architecture.md § 15.AM) : un seul seuil par couple spécialité/niveau.
     __copyable__ = False
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     subject_id: Mapped[int] = mapped_column(Integer, ForeignKey("subjects.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Spécialité")})
     ref_grade_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_grades.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Niveau")})
     max_students_per_group: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": N_("Seuil groupe (effectif max)"), "min": 1, "max": 50})

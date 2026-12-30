@@ -132,8 +132,10 @@ Ce que le script garantit :
 - **aucun `timefold`/`jpype`/`psycopg`** dans le paquet : la présence d'un de ces modules fait
   échouer le build ;
 - `backend/app/modules/timetable_solver/models/timefold_engine/` et les sources Rust sont exclus ;
-- les dépendances sont contraintes aux versions exactes du venv de développement, celles que la
-  suite de tests a validées ;
+- les dépendances sont installées depuis le fichier verrouillé `desktop/requirements-windows.txt`
+  (versions exactes, empreintes SHA-256 vérifiées par `--require-hashes`), lui-même produit avec
+  les versions de `backend/requirements.txt`, celles que la suite de tests a validées (voir
+  `desktop/requirements-windows.in` pour le régénérer) ;
 - tous les `.pyc` sont précompilés, ce qui laisse le dossier de version en lecture seule ;
 - l'archive est déterministe (ordre et dates fixes).
 

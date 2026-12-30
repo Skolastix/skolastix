@@ -2,6 +2,7 @@ import { $gettext } from '../i18n';
 import { askSaveConfirmation } from '../composables/useSaveConfirmation';
 import { Course } from '../types';
 import { getSelectedDatabase, clearSelectedDatabase, databaseChangedElsewhere } from './dbSession';
+import { BUILD_HEADER, checkServerBuild } from './appVersion';
 
 // ==========================================
 // JETON D'ÉCRITURE (voir architecture.md, "mode exclusif") — apiFetch()
@@ -83,6 +84,35 @@ function refuseWriteInChangedDatabase(): Response {
   return new Response(JSON.stringify({ detail }), { status: 409, headers: { 'Content-Type': 'application/json' } });
 }
 
+// ==========================================
+// CALCUL SANS NOUVELLES (voir architecture.md § 9.J, « Calcul dans le navigateur ») — apiFetch()
+// ==========================================
+// Une écriture tentée pendant un calcul fait dans le navigateur dont l'onglet ne donne plus de
+// nouvelles (bail échu) reçoit 409 `SOLVE_LEASE_STALE` : elle peut passer, mais elle annulera ce
+// calcul. La confirmation est demandée ici, une fois pour toutes les écritures de l'application
+// (formulaire, liste, grille, assistant), puis la même requête est rejouée avec l'en-tête qui
+// autorise la reprise du bail. Refuser rend la réponse 409 telle quelle à l'appelant.
+export const TAKE_OVER_SOLVE_HEADER = 'X-Skolastix-Take-Over-Solve';
+
+async function staleSolveMessage(response: Response): Promise<string | null> {
+  try {
+    const data = await response.clone().json();
+    return data?.detail?.code === 'SOLVE_LEASE_STALE' ? String(data.detail.message || '') : null;
+  } catch {
+    return null;
+  }
+}
+
+async function confirmTakeOverSolve(message: string): Promise<boolean> {
+  const answer = await askSaveConfirmation({
+    title: $gettext('Calcul sans nouvelles'),
+    message,
+    items: [],
+    confirmLabel: $gettext('Continuer et annuler ce calcul'),
+  });
+  return answer !== null;
+}
+
 export async function apiFetch(input: string, init: RequestInit = {}): Promise<Response> {
   if (WRITE_METHODS.has((init.method || 'GET').toUpperCase()) && databaseChangedElsewhere()) {
     return refuseWriteInChangedDatabase();
@@ -158,6 +188,17 @@ export async function apiFetch(input: string, init: RequestInit = {}): Promise<R
     return response;
   }
 
+  checkServerBuild(response.headers.get(BUILD_HEADER));
+
+  if (response.status === 409 && !headers.has(TAKE_OVER_SOLVE_HEADER)) {
+    const message = await staleSolveMessage(response);
+    if (message !== null && await confirmTakeOverSolve(message)) {
+      const retryHeaders = new Headers(init.headers || {});
+      retryHeaders.set(TAKE_OVER_SOLVE_HEADER, '1');
+      return apiFetch(input, { ...init, headers: retryHeaders });
+    }
+  }
+
   const serverToken = response.headers.get('X-Write-Token');
   if (serverToken && serverToken !== currentWriteToken) {
     const wasKnown = currentWriteToken !== null;
@@ -198,7 +239,7 @@ export async function saveLanguage(language: string | null): Promise<void> {
   }
 }
 
-export async function fetchWhoAmI(): Promise<{ id: number; display_name: string; email: string | null; is_admin: boolean; must_change_password: boolean; max_upload_mb: number; capabilities?: { export: boolean; import: boolean } }> {
+export async function fetchWhoAmI(): Promise<{ id: number; display_name: string; email: string | null; is_admin: boolean; must_change_password: boolean; max_upload_mb: number; capabilities?: { export: boolean; import: boolean }; ui_schema_version?: string }> {
   const response = await apiFetch('/api/ui/whoami');
   if (!response.ok) {
     throw new Error($gettext("Erreur lors de la récupération de l'identité connectée"));
@@ -383,7 +424,8 @@ export async function fetchGenericList(
   skip: number = 0,
   limit: number = 1000,
   schoolId?: number,
-  filters?: Record<string, any>
+  filters?: Record<string, any>,
+  options: { signal?: AbortSignal } = {},
 ): Promise<{ total: number; items: any[] }> {
   let url = `/api/generic/${resourceName}?skip=${skip}&limit=${limit}`;
   if (schoolId !== undefined && schoolId !== null) {
@@ -403,37 +445,41 @@ export async function fetchGenericList(
       }
     }
   }
-  const response = await apiFetch(url);
+  const response = await apiFetch(url, { signal: options.signal });
   if (!response.ok) {
     throw new Error($gettext('Erreur lors du chargement de la ressource %{name}', { name: resourceName }));
   }
   return response.json();
 }
 
-// Récupère TOUS les enregistrements d'une ressource, en paginant par appels successifs de
-// fetchGenericList plutôt qu'un unique appel avec une limite arbitraire (1000, 2000, 5000...)
-// codée en dur à chaque site d'appel — ce plafond tronquait silencieusement toute ressource qui
-// le dépasserait un jour (aucune erreur, aucun avertissement, juste des lignes manquantes). Ne
-// fait PAS de pagination serveur réelle (voir le mode `lazy` d'une bibliothèque de type
-// DataTable pour ça, hors périmètre ici) : charge tout en mémoire, comme le faisaient déjà tous
-// les appelants existants, juste sans plafond arbitraire et de façon homogène.
+// Récupère TOUS les enregistrements d'une ressource, en paginant par appels de fetchGenericList
+// plutôt qu'un unique appel avec une limite arbitraire (1000, 2000, 5000...) codée en dur à chaque
+// site d'appel — ce plafond tronquait silencieusement toute ressource qui le dépasserait un jour
+// (aucune erreur, aucun avertissement, juste des lignes manquantes). Ne fait PAS de pagination
+// serveur réelle (audit SEP-5, vague 2) : charge tout en mémoire, comme le faisaient déjà tous les
+// appelants existants, juste sans plafond arbitraire et de façon homogène.
+//
+// Audit FRONT-4 (court terme) :
+// - **pages en parallèle** : la première donne le total, les suivantes partent ensemble (elles
+//   attendaient chacune la précédente) ; le tableau est assemblé une fois, sans `concat` répété ;
+// - **annulation** : `signal` (celui que TanStack Query passe à sa `queryFn`) est transmis à chaque
+//   `fetch` : quitter un écran ou changer de ressource interrompt les téléchargements en vol.
+export const GENERIC_PAGE_SIZE = 500;
+
 export async function fetchAllGenericItems(
   resourceName: string,
   schoolId?: number,
-  filters?: Record<string, any>
+  filters?: Record<string, any>,
+  options: { signal?: AbortSignal } = {},
 ): Promise<{ total: number; items: any[] }> {
-  const pageSize = 500;
-  let skip = 0;
-  let items: any[] = [];
-  let total = Infinity;
-  while (skip < total) {
-    const res = await fetchGenericList(resourceName, skip, pageSize, schoolId, filters);
-    items = items.concat(res.items);
-    total = res.total;
-    skip += pageSize;
-    if (res.items.length === 0) break; // Garde-fou anti-boucle infinie si total est incohérent.
-  }
-  return { total, items };
+  const first = await fetchGenericList(resourceName, 0, GENERIC_PAGE_SIZE, schoolId, filters, options);
+  const total = first.total;
+  // Garde-fou : une première page vide ou courte, ou un total incohérent, arrête là.
+  if (first.items.length === 0 || first.items.length >= total) return { total, items: first.items };
+  const skips: number[] = [];
+  for (let skip = GENERIC_PAGE_SIZE; skip < total; skip += GENERIC_PAGE_SIZE) skips.push(skip);
+  const pages = await Promise.all(skips.map(skip => fetchGenericList(resourceName, skip, GENERIC_PAGE_SIZE, schoolId, filters, options)));
+  return { total, items: [first.items, ...pages.map(page => page.items)].flat() };
 }
 
 /** Un enregistrement par son id (GET /api/generic/{ressource}/{id}), ex. la page de réglages. */
@@ -520,23 +566,50 @@ export async function updateGenericItem(resourceName: string, id: number, payloa
   return response.json();
 }
 
-export async function deleteGenericItem(resourceName: string, id: number): Promise<any> {
-  const response = await apiFetch(`/api/generic/${resourceName}/${id}`, {
-    method: 'DELETE',
-  });
+// Une confirmation demandée par le serveur (409 `confirmation_required`) a été refusée : rien n'a
+// été écrit. L'appelant ne la présente pas comme une erreur.
+export class ConfirmationCancelledError extends Error {}
+
+function deleteErrorMessage(resourceName: string, errorData: any): string {
+  let msg = $gettext('Erreur de suppression de la ressource %{name}', { name: resourceName });
+  if (errorData.detail) {
+    msg = Array.isArray(errorData.detail)
+      ? errorData.detail.map((e: any) => `${e.loc?.join('.')} : ${e.msg}`).join('\n')
+      : errorData.detail;
+  }
+  return msg;
+}
+
+// Suppression, unitaire ou groupée : une seule requête, une seule transaction côté serveur. Si la
+// suppression a des effets ailleurs (cours retirés de la grille…), le serveur répond d'abord 409
+// `confirmation_required` sans rien écrire : la boîte de confirmation (useSaveConfirmation.ts)
+// s'ouvre, puis la même suppression est rejouée, confirmée — audit d'architecture, SEP-4. Le
+// résultat porte alors `confirmed: true`, pour que l'appelant recharge les données touchées.
+async function deleteWithConfirmation(
+  resourceName: string,
+  send: (query: string) => Promise<Response>,
+  confirmations?: Record<string, string>,
+): Promise<any> {
+  const query = confirmations ? `?confirmations=${encodeURIComponent(JSON.stringify(confirmations))}` : '';
+  const response = await send(query);
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    let msg = $gettext('Erreur de suppression de la ressource %{name}', { name: resourceName });
-    if (errorData.detail) {
-      if (Array.isArray(errorData.detail)) {
-        msg = errorData.detail.map((e: any) => `${e.loc?.join('.')} : ${e.msg}`).join('\n');
-      } else {
-        msg = errorData.detail;
-      }
+    const spec = response.status === 409 && !confirmations ? errorData?.detail?.confirmation_required : null;
+    if (spec) {
+      const answers = await askSaveConfirmation(spec);
+      if (!answers) throw new ConfirmationCancelledError($gettext('Suppression annulée.'));
+      return deleteWithConfirmation(resourceName, send, answers);
     }
-    throw new Error(msg);
+    throw new Error(deleteErrorMessage(resourceName, errorData));
   }
-  return response.json();
+  const result = await response.json();
+  return confirmations ? { ...result, confirmed: true } : result;
+}
+
+export async function deleteGenericItem(resourceName: string, id: number): Promise<any> {
+  return deleteWithConfirmation(resourceName, (query) => apiFetch(`/api/generic/${resourceName}/${id}${query}`, {
+    method: 'DELETE',
+  }));
 }
 
 // Duplication d'une sélection, tout ou rien (voir architecture.md § 15.AM) : une seule requête,
@@ -563,68 +636,12 @@ export async function copyGenericItems(resourceName: string, ids: number[], defa
 // Suppression d'une sélection, tout ou rien (voir architecture.md § 15.AJ) : une seule requête,
 // une seule transaction côté serveur — jamais une boucle sur deleteGenericItem, qui laisserait une
 // suppression partielle au premier refus.
-export async function deleteGenericItems(resourceName: string, ids: number[]): Promise<{ status: string; deleted: number }> {
-  const response = await apiFetch(`/api/generic/${resourceName}/bulk_delete`, {
+export async function deleteGenericItems(resourceName: string, ids: number[]): Promise<{ status: string; deleted: number; confirmed?: boolean }> {
+  return deleteWithConfirmation(resourceName, (query) => apiFetch(`/api/generic/${resourceName}/bulk_delete${query}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ids }),
-  });
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    let msg = $gettext('Erreur de suppression de la ressource %{name}', { name: resourceName });
-    if (errorData.detail) {
-      msg = Array.isArray(errorData.detail)
-        ? errorData.detail.map((e: any) => `${e.loc?.join('.')} : ${e.msg}`).join('\n')
-        : errorData.detail;
-    }
-    throw new Error(msg);
-  }
-  return response.json();
-}
-
-// ==========================================
-// CLIENTS D'API STRUCTURES
-// ==========================================
-
-export async function simulateChange(action: string, resourceType: string, resourceId: number, payload: any = {}): Promise<{
-  can_proceed: boolean;
-  impacted_sessions_count: number;
-  impacted_sessions: Array<{
-    session_id: number;
-    course_label: string;
-    timeslot: string;
-    reason: string;
-  }>;
-}> {
-  const response = await apiFetch('/api/timetable/structures/simulate-change', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ action, resource_type: resourceType, resource_id: resourceId, payload }),
-  });
-  if (!response.ok) {
-    throw new Error($gettext('Erreur lors de la simulation de changement de structure'));
-  }
-  return response.json();
-}
-
-export async function applyChange(action: string, resourceType: string, resourceId: number, payload: any = {}): Promise<{
-  success: boolean;
-  deplaced_sessions_count: number;
-  diagnostic_history_id: number;
-}> {
-  const response = await apiFetch('/api/timetable/structures/apply-change', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ action, resource_type: resourceType, resource_id: resourceId, payload }),
-  });
-  if (!response.ok) {
-    throw new Error($gettext('Erreur lors de l\'application de changement de structure'));
-  }
-  return response.json();
+  }));
 }
 
 export async function callInstanceMethod(

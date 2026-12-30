@@ -26,7 +26,7 @@ class CustomFilter(Base):
     # même raisonnement que ResGroup/IrModelAccess (voir access.py).
     __exclusive_mode_exempt__ = True
 
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(150), nullable=False, info={"copy": mark_as_copy, "label": N_("Nom du filtre")})
     # Clé de ressource = tablename (même valeur que ui.json::resourceKey et generic.py::MODEL_MAP).
     resource: Mapped[str] = mapped_column(String(100), nullable=False, index=True, info={"label": N_("Ressource")})

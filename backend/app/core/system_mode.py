@@ -40,7 +40,7 @@ from collections import defaultdict
 from contextlib import contextmanager
 from typing import Iterator, Optional
 
-from sqlalchemy import event, false, or_
+from sqlalchemy import event, false, inspect as sa_inspect, or_
 from sqlalchemy.orm import Session, with_loader_criteria
 from sqlalchemy.orm.interfaces import MANYTOONE
 
@@ -332,7 +332,12 @@ def prefetch_for_serialization(db: Session, records: list) -> None:
         getattr(cls, name).relation_name for name in getattr(cls, "_fields", [])
         if hasattr(getattr(cls, name, None), "relation_name")
     }
-    options = [selectinload(getattr(cls, relation)) for relation in sorted(relations) if hasattr(cls, relation)]
+    # Seules les vraies relations de l'ORM se préchargent : un champ lié peut passer par une
+    # propriété Python (`constraint_record` de Teacher ou Division), que `selectinload` refuse
+    # (ArgumentError, donc erreur 500 de la liste pour un utilisateur restreint, audit BACK-5).
+    # Une telle propriété est simplement lue ligne par ligne à la sérialisation.
+    orm_relations = set(sa_inspect(cls).relationships.keys())
+    options = [selectinload(getattr(cls, relation)) for relation in sorted(relations & orm_relations)]
     ids = [record.id for record in records if getattr(record, "id", None) is not None]
     # Mode système délibéré : préchargement des lectures système que la sérialisation fera de
     # toute façon (champs liés, noms affichés) ; rien n'est renvoyé d'ici.

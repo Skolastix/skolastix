@@ -14,7 +14,7 @@
       <template v-if="report">
         <div class="solver-card-head">
           <h2 :id="titleId" class="solver-card-title">
-            <BaseIcon :name="report.outcome === 'failed' ? 'x' : 'check'" :class="report.outcome === 'failed' ? 'icon-failed' : 'icon-done'" />
+            <BaseIcon :name="reportFailed ? 'x' : 'check'" :class="reportFailed ? 'icon-failed' : 'icon-done'" />
             {{ reportTitle }}
           </h2>
         </div>
@@ -90,7 +90,9 @@
         <!-- Calcul dans le navigateur (mode client) : une fermeture de l'onglet ou une mise en veille
              l'arrête (architecture.md § 26.H). L'écran est gardé allumé (useScreenWakeLock.ts) ; ce
              bandeau dit le reste, y compris quand le navigateur ne sait pas garder l'écran allumé. -->
-        <p v-if="clientSolveActive" class="solver-client-warning" role="status">
+        <!-- Réseau coupé pendant l'envoi du résultat : il part dès le retour du réseau. -->
+        <p v-if="solverNotice" class="solver-client-warning" role="status">{{ solverNotice }}</p>
+        <p v-else-if="clientSolveActive" class="solver-client-warning" role="status">
           {{ coarsePointer
             ? $gettext('Calcul en cours sur cet appareil : ne quittez pas l\'application et gardez l\'écran allumé.')
             : $gettext('Calcul en cours dans ce navigateur : gardez cet onglet ouvert et l\'ordinateur allumé.') }}
@@ -123,7 +125,7 @@ import {
   solverElapsedSeconds, solverTimeLimitSeconds, solverIsQueued, solverQueuePosition,
   solverQueueLength, solverKind, solverPipelineStep, solverPipelineTotalSteps, stopSolve,
   clientSolveActive, solverMetrics, solverInitialMetrics, solverSecondsSinceImprovement,
-  solverStopRule, solverRefreshSeconds, solverReport,
+  solverStopRule, solverRefreshSeconds, solverReport, solverNotice,
 } from './solver';
 import {
   formatDuration, isOptimizeKind, isRoomKind, qualityRows, stopRuleText,
@@ -187,13 +189,18 @@ const stopText = computed(() => stopRuleText(solverStopRule.value, roomKind.valu
 // Une ligne par nature de phase : les deux passes d'un placement de sélection en gel souple sont
 // toutes deux un placement des cours, la seconde reprenant le résultat de la première.
 const reportPhases = computed(() => {
+  // Calcul interrompu : ses chiffres ne sont pas ceux de la base (rien n'a été enregistré).
+  if (report.value?.outcome === 'interrupted') return [];
   const phases = report.value?.phases || [];
   return phases.filter((phase, index) => !phases.slice(index + 1).some((later) => isRoomKind(later.kind) === isRoomKind(phase.kind)));
 });
+// Échec, ou calcul interrompu (verrou repris pendant une coupure, moteur périmé) : rien d'enregistré.
+const reportFailed = computed(() => report.value?.outcome === 'failed' || report.value?.outcome === 'interrupted');
 const reportTitle = computed(() => {
   const r = report.value;
   if (!r) return '';
   if (r.outcome === 'failed') return $gettext('Le calcul a échoué');
+  if (r.outcome === 'interrupted') return $gettext('Calcul interrompu');
   if (r.outcome === 'stopped') return $gettext('Calcul arrêté');
   if (isOptimizeKind(r.kind)) return $gettext('Optimisation terminée');
   if (isRoomKind(r.kind)) return $gettext('Attribution des salles terminée');
@@ -203,6 +210,7 @@ const reportSubtitle = computed(() => {
   const r = report.value;
   if (!r) return '';
   if (r.outcome === 'failed') return $gettext('Le calcul n\'a pas pu aller au bout.');
+  if (r.outcome === 'interrupted') return r.message || $gettext('Le résultat n\'est pas enregistré.');
   return r.elapsed_seconds != null
     ? $gettext('En %{duration} · le résultat est enregistré', { duration: formatDuration(r.elapsed_seconds) })
     : $gettext('Le résultat est enregistré');

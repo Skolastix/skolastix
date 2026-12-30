@@ -36,7 +36,7 @@ class StudentGroupingConstraint(Base):
     """
     __tablename__ = "student_grouping_constraints"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Nom")})
     constraint_type: Mapped[StudentGroupingConstraintType] = mapped_column(
         Enum(StudentGroupingConstraintType, name="student_grouping_constraint_type_enum"), nullable=False,

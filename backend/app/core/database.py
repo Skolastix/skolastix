@@ -7,8 +7,12 @@ from backend.app.core.db_registry import DEFAULT_DB_NAME
 from backend.app.core.instance_session import require_instance_session, InstanceSession
 from backend.app.core.i18n import _
 
-engine = db_registry.engine_for(DEFAULT_DB_NAME)
-SessionLocal = db_registry.sessionmaker_for(DEFAULT_DB_NAME)
+# Base par défaut des usages mono-base (scripts init_db/init_demo, application de bureau) : nom
+# constant, et base qui peut ne pas exister encore — ces scripts la créent en s'y connectant. Seul
+# appel légitime à `allow_missing` (voir db_registry.engine_for) ; une requête HTTP qui vise
+# `timetable` passe par resolve_database, qui exige que la base existe.
+engine = db_registry.engine_for(DEFAULT_DB_NAME, allow_missing=True)
+SessionLocal = db_registry.sessionmaker_for(DEFAULT_DB_NAME, allow_missing=True)
 
 
 def resolve_database(request: Request, response: Response) -> str:
@@ -38,8 +42,15 @@ def resolve_database(request: Request, response: Response) -> str:
     return slug
 
 
-def get_db(slug: str = Depends(resolve_database)):
+# Confirmation de l'utilisateur : son écriture peut reprendre le bail échu d'un calcul fait dans
+# le navigateur, ce qui annule ce calcul (core/exclusive_mode.py, 409 `SOLVE_LEASE_STALE`).
+TAKE_OVER_SOLVE_HEADER = "x-skolastix-take-over-solve"
+
+
+def get_db(request: Request, slug: str = Depends(resolve_database)):
     db = db_registry.sessionmaker_for(slug)()
+    if request.headers.get(TAKE_OVER_SOLVE_HEADER) == "1":
+        db.info["take_over_stale_solve"] = True
     try:
         yield db
         db.commit()
@@ -148,16 +159,25 @@ def current_db_user(
     # second `Depends(resolve_database)` : c'est exactement la fonction qu'emploie `login_local`
     # pour sceller `db_slug` dans le cookie (auth_endpoints.py), donc les deux côtés de la
     # comparaison sont produits par le même mécanisme, et la vérification tient aussi quand
-    # `get_db` est surchargé (tests via dependency_overrides).
-    if session.provider_key == "local":
-        from backend.app.core import db_registry
-        if session.db_slug != db_registry.slug_for_session(db):
-            raise HTTPException(status_code=403, detail={"code": "WRONG_DATABASE_FOR_LOCAL_IDENTITY"})
+    # `get_db` est surchargé (tests via dependency_overrides). La règle elle-même est celle de la
+    # console d'instance : une seule fonction, `identity_valid_in` (SEC-1 de l'audit d'architecture).
+    from backend.app.core import db_registry
+    from backend.app.core.instance_session import identity_valid_in
+    if not identity_valid_in(session, db_registry.slug_for_session(db)):
+        raise HTTPException(status_code=403, detail={"code": "WRONG_DATABASE_FOR_LOCAL_IDENTITY"})
 
-    from backend.app.core.models.user import User, UserIdentityProvider
+    from backend.app.core.models.user import User, UserIdentityProvider, normalize_email
     from datetime import datetime, timezone
+    from sqlalchemy import func
+    from sqlalchemy.orm import joinedload
 
-    idp = db.query(UserIdentityProvider).filter(
+    # L'identité et son compte en une requête ; les groupes du compte ne sont pas chargés ici : la
+    # résolution des droits les lit sur la session système (access_control.py::current_user), qui
+    # les charge niveau par niveau — les charger aussi dans cette session doublerait ces requêtes
+    # (audit d'architecture, BACK-8 point 3).
+    idp = db.query(UserIdentityProvider).options(
+        joinedload(UserIdentityProvider.user).lazyload(User.groups),
+    ).filter(
         UserIdentityProvider.provider_key == session.provider_key,
         UserIdentityProvider.external_subject == session.subject,
     ).first()
@@ -181,11 +201,17 @@ def current_db_user(
         # Cas d'une instance 100 % locale : le chemin prévu reste la case "Envoyer un lien de
         # réinitialisation" à la création de la base (voir instance_endpoints.py::create_database),
         # où c'est le jeton à usage unique reçu par email qui prouve l'identité, pas une saisie.
+        # ⚠️ Et seulement une adresse que le fournisseur GARANTIT (`session.email_verified` :
+        # revendication `email_verified: true`, ou `trust_email: true` déclaré pour lui dans
+        # instance.yaml). Chez un fournisseur où l'on déclare son adresse sans la prouver,
+        # quiconque déclarait celle de l'administrateur désigné prenait sa place (audit
+        # d'architecture du 2026-12-29, SEC-5). Adresses comparées après normalisation (casse,
+        # espaces) : « Admin@Lycee.fr » saisi à la création reste la même personne.
         pending = None
-        if session.email and session.provider_key != "local":
+        if session.email and session.provider_key != "local" and session.email_verified:
             pending = db.query(UserIdentityProvider).filter(
                 UserIdentityProvider.provider_key == "pending",
-                UserIdentityProvider.external_subject == session.email,
+                func.lower(func.trim(UserIdentityProvider.external_subject)) == normalize_email(session.email),
             ).first()
 
         if pending:

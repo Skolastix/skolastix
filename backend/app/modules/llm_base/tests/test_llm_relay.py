@@ -182,19 +182,21 @@ def test_provider_errors_become_readable_messages(db_session, fake, status, expe
     assert SECRET not in response.text
 
 
-def test_the_provider_reason_is_shown_to_the_user(db_session, fake):
-    """La raison donnée par le fournisseur est souvent la seule indication utile (ici, OpenRouter
-    qui a retiré la variante gratuite d'un modèle) : elle suit le message du relais."""
+def test_the_provider_reason_goes_to_the_log_not_to_the_user(db_session, fake, caplog):
+    """Audit d'architecture, SEC-4 « SSRF » : le message affiché reprenait jusqu'à 300 caractères de
+    la réponse, ce qui faisait de l'assistant une sonde du réseau. La raison (souvent la seule
+    indication utile, ici un modèle retiré) part au journal de l'instance."""
     _configure(db_session)
     fake.status = 404
     fake.error_body = {"error": {"message": "This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b", "code": 404}, "user_id": "user_123"}
-    response = _ask()
+    with caplog.at_level(logging.WARNING, logger="backend.app.modules.llm_base.provider"):
+        response = _ask()
     assert response.status_code == 502
     detail = response.json()["detail"]
     assert detail.startswith("Le fournisseur ne connaît pas ce modèle")
-    assert "Réponse du fournisseur : « This model is unavailable for free." in detail
-    assert "use this slug instead: openai/gpt-oss-120b »" in detail
-    assert "user_123" not in detail
+    assert "unavailable" not in detail and "user_123" not in detail
+    assert "use this slug instead: openai/gpt-oss-120b" in caplog.text
+    assert SECRET not in caplog.text
 
 
 def _reason(status: int, key: str = SECRET, **kwargs) -> str | None:
@@ -264,15 +266,76 @@ def test_endpoint_setting_must_be_a_url(db_session):
         SystemSetting.create(db_session, {"key": LLM_ENDPOINT, "value": "albert"})
 
 
+@pytest.fixture
+def second_provider_allowed(monkeypatch):
+    """L'instance autorise un second fournisseur (llm_base.allowed_hosts)."""
+    from backend.app.modules.llm_base import config
+    allowed = config.LlmInstanceConfig(allowed_hosts=[*config.DEFAULT_ALLOWED_HOSTS, "autre-fournisseur.example"])
+    monkeypatch.setattr(config, "llm_instance_config", lambda: allowed)
+
+
+@pytest.mark.parametrize("endpoint", [
+    # SSRF (audit d'architecture, SEC-4) : l'administrateur d'UN établissement ne doit pas pouvoir
+    # faire interroger le réseau de l'instance.
+    "http://localhost:5432",
+    "http://169.254.169.254/latest/meta-data",
+    "http://10.0.0.12:8080/v1",
+    "https://intranet.lycee.local/v1",
+    "https://albert.api.etalab.gouv.fr.evil.example/v1",
+    "https://albert.api.etalab.gouv.fr@127.0.0.1/v1",
+    "https://pirate.example/v1",
+])
+def test_endpoint_outside_the_instance_list_is_refused(db_session, endpoint):
+    with pytest.raises(ValueError, match="pas autorisé sur cette instance"):
+        SystemSetting.create(db_session, {"key": LLM_ENDPOINT, "value": endpoint})
+
+
+def test_a_stored_endpoint_outside_the_list_is_never_contacted(db_session, fake):
+    # Adresse enregistrée avant la liste blanche (ou retirée de la liste depuis).
+    _configure(db_session)
+    db_session.execute(SystemSetting.__table__.update().where(SystemSetting.__table__.c.key == LLM_ENDPOINT)
+                       .values(value="http://169.254.169.254/v1"))
+    db_session.commit()
+    response = _ask()
+    assert response.status_code == 502
+    assert "pas autorisé" in response.json()["detail"]
+    assert fake.requests == []
+
+
+def test_an_allowed_name_resolving_to_an_internal_address_is_not_contacted(monkeypatch):
+    """Défense supplémentaire : le nom autorisé est résolu au moment de la connexion, et une adresse
+    interne refusée (« DNS rebinding »)."""
+    import asyncio
+    import socket
+
+    import anyio
+
+    async def internal(*args, **kwargs):
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 443))]
+
+    monkeypatch.setattr(anyio, "getaddrinfo", internal)
+    provider.set_transport_for_tests(None)
+    config = provider.LlmConfig(endpoint=ALBERT_ENDPOINT, api_key=SECRET, model="m")
+
+    async def ask():
+        try:
+            await provider.chat_completion(config, [{"role": "user", "content": "x"}])
+        finally:
+            await provider.close_client()
+
+    with pytest.raises(provider.ProviderError, match="réseau interne"):
+        asyncio.run(ask())
+
+
 def _setting(db, key: str) -> SystemSetting:
     return db.query(SystemSetting).filter(SystemSetting.key == key).first()
 
 
-def test_changing_the_endpoint_through_the_api_clears_the_key(db_session):
+def test_changing_the_endpoint_through_the_api_clears_the_key(db_session, second_provider_allowed):
     # Sinon, qui peut modifier les paramètres sans lire la clé la ferait envoyer à son propre serveur.
     _configure(db_session)
     endpoint_id = _setting(db_session, LLM_ENDPOINT).id
-    response = client.patch(f"/api/generic/system_settings/{endpoint_id}", json={"value": "https://pirate.example/v1"})
+    response = client.patch(f"/api/generic/system_settings/{endpoint_id}", json={"value": "https://autre-fournisseur.example/v1"})
     assert response.status_code == 200, response.text
     db_session.expire_all()
     assert SystemSetting.get_system_setting_value(db_session, LLM_API_KEY) == ""
@@ -285,16 +348,16 @@ def test_same_endpoint_with_a_trailing_slash_keeps_the_key(db_session):
     assert SystemSetting.get_system_setting_value(db_session, LLM_API_KEY) == SECRET
 
 
-def test_recreating_or_renaming_into_the_endpoint_clears_the_key(db_session):
+def test_recreating_or_renaming_into_the_endpoint_clears_the_key(db_session, second_provider_allowed):
     _configure(db_session)
     _setting(db_session, LLM_ENDPOINT).delete(db_session)
-    SystemSetting.create(db_session, {"key": LLM_ENDPOINT, "value": "https://pirate.example/v1"})
+    SystemSetting.create(db_session, {"key": LLM_ENDPOINT, "value": "https://autre-fournisseur.example/v1"})
     db_session.commit()
     assert SystemSetting.get_system_setting_value(db_session, LLM_API_KEY) == ""
 
     _setting(db_session, LLM_API_KEY).update(db_session, {"value": SECRET})
     _setting(db_session, LLM_ENDPOINT).delete(db_session)
-    _setting(db_session, LLM_MODEL).update(db_session, {"key": LLM_ENDPOINT, "value": "https://pirate.example/v1"})
+    _setting(db_session, LLM_MODEL).update(db_session, {"key": LLM_ENDPOINT, "value": "https://autre-fournisseur.example/v1"})
     db_session.commit()
     assert SystemSetting.get_system_setting_value(db_session, LLM_API_KEY) == ""
 

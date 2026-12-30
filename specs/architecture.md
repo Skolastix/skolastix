@@ -115,10 +115,13 @@ Validation croisée (`DatabaseConfig`, `model_validator`) : `directory` exigé s
 `host` exigé ssi `backend=postgresql` — pas deux champs indépendamment requis.
 
 `build_database_url(db_name: str)` (`config.py`) construit l'URL SQLAlchemy selon le backend
-sélectionné, pour une base nommée `db_name` — `database.py` l'appelle aujourd'hui avec un nom fixe
-(`DEFAULT_DB_NAME = "timetable"`, reproduisant le comportement mono-base actuel) ; un futur registre
-multi-base appellera cette même fonction avec le slug de base résolu par requête, sans dupliquer la
-logique de construction d'URL.
+sélectionné, pour une base nommée `db_name` — le registre des bases (`db_registry.engine_for`, §16.B)
+l'appelle avec le slug de base, déjà validé, et la connexion de maintenance PostgreSQL avec
+`postgres`. L'URL est construite **par composants** (`sqlalchemy.engine.URL.create`), jamais par
+concaténation de chaînes (audit d'architecture du 2026-12-29, SEC-2) : concaténé, un nom de base
+`x?host=203.0.113.9` déplaçait la connexion vers un hôte arbitraire avec les identifiants du rôle
+applicatif, et un mot de passe contenant `@` ou `/` cassait l'URL. Avec `URL.create`, le nom de base
+n'est jamais qu'un nom de base.
 
 **Portabilité du code** (au-delà du simple choix d'URL) :
 - `CRUDMixin.read()` (`base.py`) applique toujours un tri explicite (l'ordre du modèle,
@@ -333,19 +336,66 @@ L'attribut de classe `__actions__` définit la liste des actions disponibles pou
 - **Type `report`** : imprime la sélection ou l'enregistrement affiché (section 22.D).
 
 **Affichage dynamique (Condition)**
-La clé `condition` accepte une expression JavaScript brute. Le frontend l'évalue dynamiquement à chaque rendu (via une sandbox basique) en lui passant l'état actuel du `record`. Cela permet d'afficher ou de cacher instantanément un bouton selon les valeurs du formulaire (ex: afficher le bouton uniquement si le cours est composé et non placé).
+La clé `condition` déclare quand l'action est proposée, sous forme **déclarative** (audit
+d'architecture du 2026-12-29, SEP-2 ; voir le point 3 ci-dessous), évaluée sur la **sélection** —
+l'enregistrement affiché pour une fiche, les lignes cochées pour une liste ou un tableau croisé
+(`utils/fieldExpressions.ts::selectionConditionMet`) :
+- un **domaine** : l'action est proposée si au moins un enregistrement sélectionné le vérifie
+  (`[["status", "!=", "PLACED"]]` sur un cours, `[["is_pinned", "=", false]]` pour « Placer
+  automatiquement la sélection ») ;
+- un **objet** `{"domain": …, "min_records": 2, "max_records": …}` quand le nombre
+  d'enregistrements compte (`{"min_records": 2}` pour « Aligner ») ;
+- absente : toujours proposée.
+C'est un filtre d'affichage : la méthode appelée refait ses contrôles.
 
 **2. Synchronisation Frontend Debouncée**
 Côté Vue 3 (`GenericForm.vue`), un `watcher` intelligent observe les modifications locales du formulaire (`localModel`). Pour éviter de surcharger le réseau lors d'une saisie rapide, l'appel à l'API `/onchange` est "debouncé" (ex: 250ms). Dès réception de la réponse, le frontend fusionne le diff, ce qui déclenche la mise à jour réactive de l'interface (cases qui se cochent/décochent, valeurs forcées) sans aucun enregistrement manuel de la part de l'utilisateur.
 
-**3. Expressions Dynamiques UI (`readOnlyExpr`, `requiredExpr`, `invisibleExpr`)**
-Certains comportements purement visuels (comme griser un champ, rendre sa saisie obligatoire, ou le masquer entièrement si une certaine condition est remplie) ne nécessitent pas un aller-retour avec le backend. Ils sont gérés directement via des expressions JavaScript stockées dans le dictionnaire `info` du modèle Python (sous les clés `readOnlyExpr`, `requiredExpr`, et `invisibleExpr`) ou dans le fichier de structure `ui.json`.
-- **Note importante sur le suffixe `*Expr`** : 
-  - **Dans les modèles Python (`dict info`)** : L'utilisation des clés suffixées `readOnlyExpr`, `requiredExpr`, `invisibleExpr` est **obligatoire**. Les mots-clés standards `readOnly` et `required` sont strictement typés comme booléens (ou listes) par Pydantic et l'OpenAPI. Y passer une chaîne de caractères (l'expression) ferait crasher la génération du schéma (`500 Internal Server Error`).
-  - **Dans le fichier `ui.json`** : Puisque ce fichier n'est pas soumis à la validation stricte de l'OpenAPI, le suffixe `*Expr` est optionnel. Vous pouvez très bien écrire `"readOnly": "model.type === '...'"` ; le frontend (`GenericForm.vue`) est conçu pour détecter que si la valeur de `readOnly` est une chaîne de caractères, il doit l'interpréter comme une expression dynamique.
-- Exemple : `"readOnlyExpr": "model.target_subject_a_id !== model.target_subject_b_id"`
-- Exemple masquage : `"invisibleExpr": "model.scope !== 'CUSTOM_HALF_DAYS'"`
-- Ces expressions sont évaluées de manière sécurisée côté frontend (via `new Function()`) à chaque cycle de rendu pour ajuster l'état visuel et les règles de validation du formulaire en temps réel.
+**3. Conditions d'interface déclaratives (`readOnlyExpr`, `requiredExpr`, `invisibleExpr`)**
+Griser un champ, le rendre obligatoire ou le masquer selon les valeurs de la fiche ne demande pas
+d'aller-retour avec le serveur : la condition est déclarée dans l'`info` du champ (modèle Python) ou
+dans `ui.json`, et évaluée par le navigateur à chaque rendu.
+
+**Une condition est un booléen ou un DOMAINE** (même langage que les filtres et les droits, § 15.AO),
+évalué sur l'enregistrement par `utils/fieldExpressions.ts::evaluateCondition` — comme les attributs
+`invisible`, `required` et `readonly` des vues d'Odoo :
+- `"invisibleExpr": [["scope", "!=", "CUSTOM_HALF_DAYS"]]` ;
+- `"readOnlyExpr": ["|", ["class_part_ids", "!=", false], ["division_targets", "!=", false]]` ;
+- comparaison entre deux champs de la même fiche : la valeur `{"field": "model.<champ>"}`
+  (`[["target_subject_a_id", "=", {"field": "model.target_subject_b_id"}]]`).
+
+Ce que voit un domaine de condition (`conditionRecord`) — trois ajouts propres à l'interface, jamais
+envoyés au serveur : `parent.<champ>` (un champ de la fiche qui contient une liste intégrée, le
+`parent` d'Odoo) ; `<champ>.count` (nombre d'éléments d'une liste : `[["subject_ids.count", "=", 1]]`) ;
+une ligne pas encore enregistrée (identifiant provisoire « new_… ») a `id` faux, et un texte vide vaut
+une valeur vide — `[["id", "!=", false]]` se lit « déjà enregistré ».
+
+**Pourquoi plus de JavaScript.** Ces conditions étaient des expressions JavaScript évaluées par
+`new Function`, interdit par la politique de sécurité du contenu de production
+(`script-src 'self' 'wasm-unsafe-eval'`, § 23.C, sans `'unsafe-eval'`, qu'on n'ajoute pas) : en
+production, elles échouaient en silence (champ jamais masqué, action jamais proposée), alors que le
+serveur de développement, qui ne pose aucune politique, les évaluait. Une expression JavaScript
+(chaîne) n'est plus jamais évaluée : signalée une fois dans la console, elle vaut « faux » — ce
+qu'elle valait déjà en production. Un module tiers la remplace par un domaine.
+`backend/tests/test_ui_conditions.py` vérifie qu'aucun `ui.json`, aucune `info` de champ, aucune
+action ni aucun assistant des modules chargés n'en déclare encore, et que chaque domaine est bien
+formé. `backend/tests/test_spa_bundle_e2e.py` vérifie, sur le bundle construit et servi par
+`core/spa.py` avec sa politique, dans Chromium, qu'une condition s'applique et suit la saisie (§ 23.C).
+
+**Noms des clés.**
+- **Dans les modèles Python (`info`)** : les clés suffixées `readOnlyExpr`, `requiredExpr`,
+  `invisibleExpr` sont **obligatoires** : `readOnly` et `required` sont des mots-clés du schéma
+  OpenAPI, typés booléens ; un domaine y casserait la génération du schéma.
+- **Dans `ui.json`** : `readOnly`, `required` et `invisible` acceptent directement un booléen ou un
+  domaine (`"readOnly": [["id", "!=", false]]`) ; les clés `*Expr` restent lues.
+
+**Un seul langage, deux évaluateurs.** Le domaine d'une condition porte sur un enregistrement en
+mémoire, pas encore enregistré : il ne peut pas être envoyé au serveur. L'évaluateur du navigateur
+(`utils/domain.ts`) reste donc, pour cet usage (voir SEP-5 dans l'audit : les listes passeront, elles,
+par le serveur). Un jeu de cas commun, `backend/tests/domain_parity_cases.json`, est rejoué contre
+le compilateur SQL du serveur (`test_domain_parity.py`) et contre le navigateur
+(`utils/domain.parity.test.ts`) : une divergence fait échouer l'un des deux. Il a conduit à aligner
+le serveur sur la sémantique d'Odoo des valeurs vides (`access_control._scalar_clause`, § 15.AO).
 
 **4. Composants Widgets Spécifiques (ex: `many2many`)**
 L'interface `GenericForm.vue` prend en charge l'attribut optionnel `widget` (et `widgetParams`) dans `ui.json` ou dans les informations du modèle.
@@ -355,7 +405,7 @@ L'interface `GenericForm.vue` prend en charge l'attribut optionnel `widget` (et 
   - **Liste en consultation dont l'édition se fait ailleurs** (`widgetParams.openScreen`, id d'une feuille de menu) : chaque ligne ouvre cet écran sur son enregistrement (son id en paramètre), et un lien « Ouvrir dans son écran » ouvre l'écran tel quel, sans liste d'ids (`services/screens.ts` : `screenById`, `screenUrl`, puis `getAppHost().navigate`, comme les tuiles du tableau de bord ; sans effet si l'écran n'est pas accessible). Ex. l'onglet « Contraintes » de la fiche Matière, qui liste `Subject.subject_constraint_ids` — champ **calculé** (`@exposed` avec `"resource"` et `"type": "multiselect"`, voir `Alternation.week_calendar_ids`) des contraintes 2 à 2 où la matière figure en A ou en B — et renvoie à l'écran « Contraintes 2 à 2 ».
   - Une colonne peut déclarer `emptyText`, affiché quand sa valeur est vide parce que le vide a un sens (ex. « Toutes » pour une contrainte sans classe désignée) ; un booléen s'affiche « Oui »/« Non » ; un champ à liste de choix (`options` dans le schéma publié du modèle cible, ex. le `type` d'une contrainte entre cours) affiche le libellé du choix, pas sa valeur technique.
   - En lecture seule (`"readOnly": true`), le widget n'affiche aucun contrôle (ni ajout, ni retrait ✕, ni flèches) : c'est une simple table de consultation. Pour lui donner toute la largeur sans étiquette à gauche, déclarer `"overrideLabel": null` (un libellé nul masque l'étiquette et le widget récupère sa colonne).
-  - Il peut inclure une **poignée** pour ordonner les éléments de l'association : elle ne s'affiche que si une colonne déclare `"widget": "handle"` en nommant (`key`) la colonne de la table d'association qui porte l'ordre (et jamais en lecture seule) ; son `invisibleExpr` (expression sur la fiche, `model`) la masque quand l'ordre ne compte pas (cours d'une contrainte : seulement pour « Imposer un ordre »). Sans elle, réordonner ne changerait que l'affichage local et serait perdu à l'enregistrement — d'où leur absence par défaut. Les modifications d'ordre modifient l'ordre du tableau envoyé au backend.
+  - Il peut inclure une **poignée** pour ordonner les éléments de l'association : elle ne s'affiche que si une colonne déclare `"widget": "handle"` en nommant (`key`) la colonne de la table d'association qui porte l'ordre (et jamais en lecture seule) ; son `invisibleExpr` (domaine sur la fiche, `[["type", "!=", "ORDER"]]`) la masque quand l'ordre ne compte pas (cours d'une contrainte : seulement pour « Imposer un ordre »). Sans elle, réordonner ne changerait que l'affichage local et serait perdu à l'enregistrement — d'où leur absence par défaut. Les modifications d'ordre modifient l'ordre du tableau envoyé au backend.
   - Côté backend, grâce à la généricité du `CRUDMixin`, il suffit d'ajouter `"ordered_by": "sequence_order"` dans le dictionnaire `info` du modèle Python pour que ce nouvel ordre soit sauvegardé silencieusement dans la table d'association `secondary`. Les deux réglages vont ensemble : `ordered_by` (modèle) enregistre l'ordre, la colonne `handle` (vue) l'expose (ex. `CourseToCourseConstraint.courses`).
 
 - **Mode association (`widgetParams.pickResource`) — retiré le 2026-12-28.** Il servait aux
@@ -418,20 +468,24 @@ Quand une cascade fait plusieurs écritures successives (ex: supprimer puis recr
 
 Pour ne pas réinventer la roue, certains composants UI standard sont délégués à des bibliothèques spécialisées et légères, intégrées via `npm`.
 
-### A. `vue3-swatches` — Sélecteur de Couleurs par Palette
+### A. Sélecteur de couleurs par palette : composant maison (`ColorSwatchPicker.vue`)
 
 | Attribut | Valeur |
 |---|---|
-| **Package** | `vue3-swatches` v1.2.4 |
-| **Usage** | Sélection d'une couleur dans une palette finie prédéfinie |
-| **Composant encapsulant** | `frontend/src/components/ColorSwatchPicker.vue` |
-| **Utilisé dans** | `GenericList.vue` (cellule éditable en ligne), `GenericForm.vue` (champ de formulaire) |
+| **Composant** | `frontend/src/components/ColorSwatchPicker.vue` (maison, sans bibliothèque) |
+| **Usage** | Sélection d'une couleur dans une palette finie prédéfinie, ou saisie hexadécimale |
+| **Utilisé dans** | `GenericListRow.vue` (cellule éditable en ligne), `GenericForm.vue` (champ de formulaire) |
 
-**Raisonnement** : Plutôt que de maintenir un composant custom fragile (popover, gestion du click-outside, accessibilité), ce package standard offre un widget éprouvé, accessible, et entièrement configurable. Le composant `ColorSwatchPicker.vue` agit comme un adaptateur mince qui pré-configure la palette de 30 couleurs communes et expose une interface `v-model`-compatible (`modelValue` / `@change`) pour s'intégrer sans friction dans le reste de l'application.
+Le sélecteur a d'abord adapté le paquet `vue3-swatches`, puis a été réécrit en composant maison
+(palette, navigation au clavier, `aria-pressed`, fenêtre placée par Floating UI). Le paquet,
+devenu inutile mais toujours déclaré dans `package.json` et dans le découpage `vendor` de
+`vite.config.ts`, a été retiré le 2026-12-30 (audit d'architecture
+[FRONT-6](audit_architecture.md#front-6), point 4) ; `knip` (§ 9.M) signale désormais toute
+dépendance inutilisée.
 
 ```
 frontend/src/components/
-└── ColorSwatchPicker.vue   ← adaptateur de vue3-swatches (palette 30 couleurs, v-model)
+└── ColorSwatchPicker.vue   ← sélecteur maison (palette finie, saisie hexadécimale, v-model)
 ```
 
 ---
@@ -828,8 +882,9 @@ connexion réelle.
 ### J. Exécuteur des calculs serveur — un chef de file unique, deux réglages, l'état en base
 
 Chantier du 2026-12-18 (suivi : [archive/plan_resolutions_hors_processus.md](archive/plan_resolutions_hors_processus.md)).
-Ne concerne que les calculs **serveur** (`execution_mode: server`) ; en mode client (WebAssembly),
-rien de ce qui suit ne s'applique.
+Ne concerne que les calculs **serveur** (`execution_mode: server`). Un calcul fait dans le navigateur
+(mode client, WebAssembly) prend depuis le 2026-12-29 le même verrou, sur la même ligne, avec un bail
+(§9.K) ; l'exécuteur n'y prend aucune part.
 
 **Le problème.** Tout l'état d'une résolution vivait dans la mémoire du processus web qui l'avait
 lancée (`SolverState`, sémaphore, thread) : avec plusieurs workers uvicorn, `/status` et
@@ -859,7 +914,9 @@ client (`get_client()`) : `status`, `wake`, `stop`, `active_jobs`.
   qui ne l'obtient pas (après 15 s d'attente, le temps qu'un prédécesseur se ferme au rechargement)
   **refuse de démarrer** avec un message qui dit quoi faire : jamais de worker « plus égal que les
   autres », ni de reprise du rôle d'un worker à l'autre. Le dossier `run/` est à côté du fichier de
-  configuration (`SKOLASTIX_CONFIG`), ou `SKOLASTIX_RUNTIME_DIR` (la suite de tests s'en sert).
+  configuration (`SKOLASTIX_CONFIG`), ou `SKOLASTIX_RUNTIME_DIR` (la suite de tests s'en sert). Il
+  garde aussi la clé de session générée (`run/secret_key`, 0600) quand la configuration n'en
+  donne pas (§24.B).
 
 **Ce qui va en base : les changements d'état seulement** (`core/exclusive_mode.py`, colonnes `job_*` de
 `exclusive_mode_state`, une ligne par base — §15.T). Chaque transition est un `UPDATE … WHERE`
@@ -892,7 +949,8 @@ le prochain démarrage.
 transmis tout de suite à l'exécuteur, qui appelle `terminate_early()` (en `process`, par le tube du
 processus de calcul) — aucun délai de plus qu'avant, aucune écriture. Un arrêt cliqué pendant la
 préparation du calcul, avant que le moteur ait rendu sa poignée, est appliqué dès qu'elle existe
-(`SolverState.set_solving`) au lieu d'être perdu. Arrêt de l'exécuteur (`SolverState.stop_all`) :
+(`SolverState.set_solving`) au lieu d'être perdu. « Arrêter » est réservé, depuis le 2026-12-29, à
+l'auteur du calcul et aux membres du groupe « Admin » de la base (§9.K). Arrêt de l'exécuteur (`SolverState.stop_all`) :
 les calculs en cours enregistrent leur meilleure solution ; les demandes en file restent demandées,
 et plus aucune ne démarre pendant l'arrêt (`_dispatch_paused`).
 
@@ -920,7 +978,7 @@ de démonstration, 190 à 205 Mo pendant le calcul ; 98 Mo pour l'exécuteur à 
 écrirait ensuite dans une base redevenue modifiable serait pire que tout perdre. Avec Timefold, une JVM par processus : `jvm_max_heap_mb` borne alors chaque calcul (le
 total possible est écrit dans le journal au démarrage).
 
-**Interface** : la réponse de `/status` est inchangée. Trois retouches, venues de la vérification
+**Interface** : la réponse de `/status` est inchangée, aux champs « qui calcule » près (§9.K, 2026-12-29). Trois retouches, venues de la vérification
 dans le navigateur avec l'exécuteur à part : le sondage du statut continue après une erreur passagère
 pendant un calcul affiché (site qui redémarre — le calcul, lui, continue ; avant, l'affichage restait
 figé jusqu'au rechargement de la page) ; la place dans la file n'est affichée que si elle est connue
@@ -941,6 +999,402 @@ deux « workers » qui partagent sa file, client sans clé, messages non JSON, e
 démarré, exécuteur tué puis remplacé, case D). Calcul factice `TEST_SCRIPTED`
 (`tests/executor_test_kinds.py`), reconnu seulement quand la suite l'active
 (`SKOLASTIX_TEST_JOB_KINDS`).
+
+### K. Calcul dans le navigateur : le même verrou, avec un bail (2026-12-29)
+
+Audit d'architecture du 2026-12-29, [SEP-1](audit_architecture.md#sep-1) (première partie : verrou,
+bail, version du moteur, voile et bandeau ; seconde partie : confirmation avant de fermer la page et
+reprise du calcul après la fermeture de son onglet, point 8 du parcours ci-dessous). Avant, le calcul fait dans le
+navigateur ne prenait aucun verrou : un collègue pouvait déplacer un cours pendant le calcul, et le
+résultat, calculé sur l'ancien état, était écrit par-dessus sans contrôle (chevauchement possible).
+**Un seul mécanisme d'intégrité pour les deux chemins : le mode exclusif** (§15.T). Le contenu du
+résultat, lui, n'est pas revérifié (décision du 2026-12-29, SEP-1 point 5 : on fait confiance au
+navigateur ; l'empreinte des données, alternative au verrou, est écartée).
+
+**Le bail** (`core/exclusive_mode.py`, colonnes de `exclusive_mode_state`, toutes facultatives et
+ajoutées aux bases existantes par la détection des ajouts du socle, §28.C) :
+
+| Colonne | Rôle |
+|---|---|
+| `lease_id` | identifiant du bail (UUID tiré au hasard, connu du seul onglet qui calcule) |
+| `lease_expires_at`, `lease_renewed_at` | échéance (3 min après le dernier renouvellement) et dernier renouvellement, en UTC sans fuseau |
+| `last_lease_id`, `last_lease_outcome` | dernier bail terminé et son issue (`done`, `stopped`, `failed`, `interrupted`) |
+| `last_lease_taken_by`, `last_lease_taken_at` | qui a repris ce bail échu, et quand |
+| `job_stop_requested_by` | qui a demandé l'arrêt du calcul serveur en cours (nommé dans la notification) |
+
+Un calcul navigateur occupe la ligne comme un calcul serveur : `job_status = running`, `job_kind =
+client:COURSE_PLACEMENT` (préfixe `client:`), `job_requested_by`, verrou posé.
+
+**Le parcours** (`timetable_solver/solver_routes.py`, `useClientSolve.ts`, `workers/solver.worker.js`) :
+
+1. **Prise du verrou, avant de lire le problème** : `POST /api/solver/{kind}/claim`
+   `{engine_version, params}` → `claim_lease`, le même `UPDATE` conditionnel que `claim_job` (travail
+   « en cours » et verrou d'un seul geste), plus le bail. 423 `SOLVE_IN_PROGRESS` (« Un calcul lancé
+   par … est déjà en cours ») si un calcul serveur ou navigateur est demandé ou en cours. L'interface
+   la fait dans `rpcOverride`, avant de fermer l'assistant : un refus s'y affiche.
+2. **Version du moteur** : `klepsydrix_solver_core::RULES_VERSION`, empreinte calculée à la compilation
+   (`build.rs` : FNV-1a des sources du cœur, du fork `vendor/solverforge-solver…` et du `Cargo.lock`,
+   fins de ligne normalisées), exposée par `klepsydrix_solver_py.rules_version()` et par la fonction
+   WASM `rules_version()`. Le Worker la donne (message `version`), le navigateur l'envoie avec la
+   prise du verrou et avec le résultat ; un écart → 409 `SOLVER_ENGINE_OUTDATED` avant tout calcul (le
+   verrou est rendu s'il était pris), et le bandeau « nouvelle version » (§32.D). Les deux binaires
+   doivent donc être recompilés ensemble (`build_solverforge.sh`, puis `--wasm`) ;
+   `test_wasm_score_parity.py::test_wasm_engine_has_the_rules_version_of_the_server` le vérifie.
+3. **Problème sous bail** : `GET /api/solver/{kind}/problem?lease=…` (409 `SOLVE_LEASE_LOST` si le bail
+   n'est plus là). Sans bail, 422 `SOLVE_LEASE_REQUIRED`, sauf `preview=true` : l'aide au placement et
+   le score calculés dans le navigateur (`useLocalHeatmap.ts`) lisent le même problème sans verrou,
+   puisqu'ils n'enregistrent rien.
+4. **Renouvellement** toutes les 60 s, **par le Worker lui-même** entre deux paquets de 5 s
+   (`POST /api/solver/lease/renew`, en-têtes fournis par la page : base, type) — un onglet en
+   arrière-plan ralentit ses minuteries, pas son Worker. Une petite écriture conditionnelle par minute
+   et par base (`renew_lease`), sans toucher au jeton. Réseau absent : nouvel essai au paquet suivant,
+   et aussitôt au retour du réseau (`online` → message `renew_now`). 409 `SOLVE_LEASE_LOST` : le
+   Worker s'arrête sans résultat (message `lease_lost`).
+5. **Résultat** : `POST /api/solver/{kind}/result` avec `lease_id`, `engine_version`, `cancelled`,
+   `step` et, pour une passe suivie d'une autre, `keep_lease`. Bail repris → 409 `SOLVE_LEASE_LOST`,
+   rien d'écrit. Sinon, comme la fin de `_run_job_phases` : `bypass_exclusive_mode`, `write_back`,
+   puis `settle_lease` (verrou levé, nouveau jeton, dernier bail noté) dans **le même commit** ; si
+   l'`UPDATE` conditionnel ne trouve plus le bail, `rollback`. Le pipeline « Optimiser » (réponse
+   `next`) et la passe souple d'un placement de sélection (`keep_lease`) gardent le même bail jusqu'au
+   dernier calcul ; un résultat intermédiaire change déjà le jeton. **« Déjà enregistré »** : un
+   renvoi du résultat final (réponse perdue) trouve son bail en `last_lease_id` avec une issue
+   enregistrée ; un renvoi d'une étape intermédiaire trouve `settled_step` dans `job_params` (la
+   mutation « salles → groupes » du pipeline n'est pas idempotente) — réponse `{"status":
+   "already_saved"}`, avec le `next` d'alors. Réseau coupé à l'envoi : le navigateur garde le
+   résultat et le renvoie au retour du réseau (au plus toutes les 15 s), en le disant dans la fenêtre
+   de calcul (`solverNotice`).
+6. **Échec ou abandon** : `POST /api/solver/lease/release` (`release_lease`, sans nouveau jeton).
+   « Arrêter » enregistre le meilleur résultat, ce qui rend le verrou (issue `stopped`).
+7. **Fermeture de la page** : `pagehide` → `navigator.sendBeacon('/api/exclusive-mode/lease/stale',
+   {database, lease_id})` en texte (un `Blob` JSON est refusé par certains navigateurs). Route du
+   socle (`core/api/exclusive_mode_endpoints.py`), montée hors des dépendances des routes applicatives
+   puisque `sendBeacon` n'envoie aucun en-tête personnalisé : base dans le corps, session d'instance
+   exigée (`identity_valid_in`), bail exigé. Le bail est **marqué échu sans être rendu**
+   (`mark_lease_stale`) : le premier qui a besoin de la base le reprend aussitôt. Sa réception n'est
+   pas garantie (constaté en vérifiant : une fois sur deux dans le navigateur intégré) ; à défaut, le
+   bail échoit au bout de 3 minutes. **Avant la fermeture**, tant que le calcul tourne, le navigateur
+   demande confirmation (fermeture, rafraîchissement, changement d'adresse) : le calcul est inscrit
+   dans la garde des modifications non enregistrées (§15.AI) comme une source **« page seule »**
+   (`pageOnly`) — elle compte pour `beforeunload`, jamais pour `confirmLeave()` : changer d'écran dans
+   l'application n'arrête pas le calcul. Le texte de la boîte est celui du navigateur, et elle n'est
+   pas garantie (fermeture du navigateur entier, téléphone).
+8. **Reprise après la fermeture de l'onglet** (point 7 de SEP-1, décision du 2026-12-29). Le calcul
+   meurt avec son Worker, mais le moteur sait repartir d'un `Schedule` fourni : chaque paquet reçoit
+   le `Schedule` laissé par le précédent. La boucle des paquets vit dans `solveLoop.ts` (sortie du
+   Worker pour être testée), qui accepte un `Schedule` déjà converti (sans `*_schedule_from_raw`) et
+   les compteurs atteints (temps écoulé, meilleur score, temps sans amélioration) : un calcul repris
+   ne consomme que le **budget restant**.
+   - **Sauvegarde** (`solveCheckpoint.ts`), **par le Worker**, dans IndexedDB (base
+     `skolastix-solver`, magasin `checkpoints`, clé = nom de la base ; IndexedDB survit au redémarrage
+     du navigateur, `localStorage` serait trop petit : le `Schedule` pèse 0,8 à 1,1 Mo sur la base de
+     démonstration) : bail, base, utilisateur, version du moteur, lancement (`SolveLaunch` : placement
+     avec sa sélection et son gel souple, ou « Optimiser » avec ses budgets), étape (`step`) et nombre
+     d'étapes, domaine et gel souple de la passe, `id_by_index`, `Schedule`, règles d'arrêt et
+     compteurs. La page fournit sa partie (`CheckpointMeta`) avec chaque passe ; le Worker n'écrit que
+     **quand le meilleur score progresse, et au plus toutes les 30 s** (`createCheckpointWriter`) : une
+     reprise perd au plus 30 s de calcul. Une écriture en échec n'arrête pas le calcul. La page
+     l'efface dès que le résultat est enregistré (chaque passe), refusé ou abandonné, et sur un échec.
+   - **Verrou du navigateur** (Web Locks, `navigator.locks`, nom `skolastix-solve:<base>`) : l'onglet
+     qui calcule le tient du `claim` à la fin du calcul. À l'ouverture, `probeResume` le tente **sans
+     attendre** (`ifAvailable`) : tenu, le calcul vit dans un autre onglet de ce navigateur (rien à
+     proposer : le bandeau « Votre calcul tourne dans un autre onglet » de `/status` suffit) ; libre,
+     l'onglet qui calculait est mort, et la reprise peut être proposée sans attendre l'échéance. Le
+     verrou est alors **gardé** pendant toute la proposition : un second onglet ouvert en même temps
+     ne propose pas la même reprise. Sans Web Locks, on fait comme si le verrou était libre.
+   - **Échange du bail** : `POST /api/solver/lease/resume` `{lease_id, engine_version}` →
+     `resume_lease`, `UPDATE` conditionnel sur l'ancien identifiant qui pose un **nouvel identifiant**
+     et repousse l'échéance (sans toucher au jeton) ; de deux reprises simultanées, une seule réussit.
+     Accepté si le bail est toujours là — même échu : avec l'expiration paresseuse, c'est vrai tant
+     que personne n'a écrit ni lancé de calcul — et si l'utilisateur est l'auteur du calcul. Réponses :
+     `resumed` (nouveau bail, `kind`, `params`) ; `already_saved` (le résultat était parti juste avant
+     la fermeture : sauvegarde effacée) ; 409 `SOLVE_LEASE_LOST` avec `taken_by_name`/`taken_at` ;
+     403 `SOLVE_RESUME_FORBIDDEN` (calcul d'un autre compte : rien ne change) ; autre moteur : verrou
+     rendu (issue `interrupted`) puis 409 `SOLVER_ENGINE_OUTDATED`. La sauvegarde reçoit aussitôt le
+     nouveau bail. Une sauvegarde d'un autre compte du même navigateur n'est jamais proposée
+     (`userId`, d'après `whoami`) ; serveur injoignable : rien n'est proposé, la sauvegarde est gardée.
+   - **Proposition** (`solver.ts::offerResume`, appelé par le branchement `start` avant le premier
+     sondage de `/status`, bandeau `SolverResumeBanner.vue`) : « Votre calcul a été interrompu à
+     6 min 40 s (onglet fermé). Personne n'a modifié la grille depuis. [Reprendre le calcul]
+     [Abandonner] ». Pendant la proposition, `checkStatus` ne montre pas le bandeau « calcul en
+     cours » (c'est le calcul de cet onglet), et fermer la page marque le nouveau bail échu.
+     **Reprendre** (`useClientSolve.resume`) : le bail est d'abord renouvelé (la proposition a pu
+     rester affichée plus de 3 minutes ; repris entre-temps → bilan « interrompu »), puis le Worker
+     repart du `Schedule` sauvegardé (message `resume` + `limits`, aucun `GET .../problem` pour cette
+     passe), avec le voile ; la suite s'enchaîne comme d'habitude (passe souple d'une sélection, phase
+     « salles » d'« Optimiser »), sous le même bail. **Abandonner** : `release` (issue
+     `interrupted`), sauvegarde effacée. **Reprise impossible** : « Claire Martin a modifié la grille
+     à 20:34 : le calcul ne peut pas reprendre » avec [Relancer] (le même lancement, depuis le début,
+     sur les données du jour), ou « une nouvelle version est disponible : rechargez la page, puis
+     relancez le calcul » ; la sauvegarde est déjà effacée, le verrou rendu ou repris. Sans
+     sauvegarde (autre ordinateur, données du site effacées), le calcul est perdu : le bail échoit et
+     la première écriture le reprend (bilan « interrompu » côté serveur).
+
+**Expiration paresseuse.** Un bail échu reste à son titulaire tant que personne n'a besoin de la base :
+seuls la prise d'un autre calcul (`claim_lease`, `request_job`, qui tentent `reclaim_stale_lease` quand
+la ligne est occupée — pas une écriture de plus dans le cas courant) et une **écriture confirmée** le
+reprennent ; `/status` ne fait que le lire. Le garde-fou `before_flush` lève, pour une écriture sur un
+bail échu, `StaleSolveLeaseError` (sous-classe d'`ExclusiveModeActiveError`, 409 `SOLVE_LEASE_STALE`
+avec `{code, message}` — `error_handlers.py` donne cette forme à toute exception qui déclare un `code`) ;
+`apiFetch` ouvre la boîte de confirmation (`askSaveConfirmation`, « Continuer et annuler ce calcul »)
+et rejoue la requête avec `X-Skolastix-Take-Over-Solve: 1`, que `get_db` traduit en
+`session.info["take_over_stale_solve"]`. La reprise (`reclaim_stale_lease` : issue `interrupted`,
+`last_lease_taken_by/at`, sans nouveau jeton) part **dans la transaction de l'écriture** : si
+l'écriture échoue, le bail reste. Un onglet qui retrouve son bail sait donc que personne n'a écrit.
+Les huit cas du tableau de SEP-1 sont couverts : renouvellement après coupure sans écriture (cas 1),
+refus 423 avant l'échéance (2, 5), écriture ou calcul pendant la coupure qui reprend le bail et fait
+échouer le renouvellement puis le résultat (3, 4), renvoi au retour du réseau (6), « déjà enregistré »
+(7), onglet disparu qui bloque au plus 3 minutes (8). L'exécuteur ne touche jamais un bail
+(`recover_job` ignore une ligne qui en porte un).
+
+**Voile chez l'auteur, bandeau ailleurs, dans les deux modes.** `/status` ajoute `mode` (`client` ou
+`server`), `is_mine` (`job_requested_by` = utilisateur courant), `requested_by_name`, `requested_at`,
+`lease_stale`, `silent_seconds` et `can_stop` ; un calcul navigateur y est « en cours », sans
+progression (`executor_channel._status_from_base`, préfixe `client:` retiré). L'interface
+(`solver.ts::checkStatus`) n'ouvre le voile que pour un calcul serveur de l'utilisateur courant
+(tous ses onglets) ; le calcul navigateur n'a de voile que dans l'onglet qui calcule. Ailleurs : le
+bandeau `SolverRunningBanner.vue` (registre des modules, nouvelle entrée `banners`, montés sous la
+barre du haut par `NotebooksTree.vue`), sondé toutes les 45 s, qui recharge les données à la fin.
+**Arrêt** : `POST /api/timetable/stop` accepte l'auteur et, en recours, les membres du groupe « Admin »
+de la base (`user_has_group(db, "Admin")`), 403 `SOLVE_STOP_FORBIDDEN` sinon, et toujours pour un calcul
+navigateur ; il note `job_stop_requested_by`, que `_notify_job_end` nomme (« calcul arrêté par … »)
+quand ce n'est pas l'auteur. Le bandeau porte, pour l'administrateur, « Arrêter le calcul de … » avec
+confirmation.
+
+**Bilan** : issue `interrupted` (`SolverReport.outcome`) quand le bail a été repris ou le moteur refusé :
+« Calcul interrompu », le message du serveur (qui a repris la main), aucun chiffre de phase (rien
+n'est enregistré).
+
+**Tests** : `timetable_solver/tests/test_client_solve_lease.py` (35 : écriture concurrente refusée, moteur
+périmé, double prise, problème sans bail, résultat et levée du verrou dans le même commit, « déjà
+enregistré » final et intermédiaire, bail gardé entre deux passes, rendu sans nouveau jeton, bail échu
+renouvelé puis résultat enregistré, écriture qui demande confirmation puis reprend le bail et fait
+refuser le résultat, reprise annulée avec l'écriture, autre calcul ou demande serveur qui reprend un
+bail échu, exécuteur qui ignore un bail, `sendBeacon`, `/status` et `/stop` selon l'auteur, notification
+qui nomme l'administrateur ; reprise acceptée si personne n'a écrit, avec un nouveau bail qui rend
+l'ancien inutilisable, refusée après une écriture ou un autre calcul, une seule de deux reprises
+simultanées, « déjà enregistré », calcul d'un autre, moteur périmé, abandon) ; `test_api.py`
+(aller-retours mis à jour) ; front : `useClientSolve.lease.test.ts`, `useClientSolve.resume.test.ts`
+(confirmation à la fermeture, sauvegarde transmise et effacée, verrou du navigateur, reprise qui
+enchaîne la passe suivante, reprise impossible, abandon), `solveLoop.test.ts` (la boucle reprise
+consomme le budget restant), `solveCheckpoint.test.ts` (rythme des sauvegardes, Web Locks simulés ;
+happy-dom n'a pas d'IndexedDB : stockage en mémoire de même interface), `solver.resume.test.ts`
+(proposition et bandeau), `solver.author.test.ts`, `SolverRunningBanner.test.ts`,
+`services/api.solveLease.test.ts`.
+
+### L. Budgets de requêtes SQL des routes chaudes (2026-12-29)
+
+Audit d'architecture du 2026-12-29, [TRANS-1](audit_architecture.md#trans-1). Les lenteurs relevées
+par l'audit (score après chaque dépôt, ouverture de la grille, listes des grosses ressources,
+problème du solveur) viennent de requêtes faites ligne par ligne (N+1). Les tests fonctionnels ne
+les voient pas : ils tournent sur quelques lignes. `backend/tests/test_query_budgets.py` les borne,
+sur le modèle de `test_list_prefetch.py` (§ 18.M, « Coût d'une liste »).
+
+**La mesure.** Un même établissement est construit à deux tailles, 2 puis 4 « unités » (une unité :
+une classe, 8 élèves, 2 parties de classe et leurs liens élève–partie, un groupe, 2 professeurs, une
+salle, 5 cours dont 3 placés et un avec une salle demandée). Chaque route est appelée une première
+fois pour rien (caches et droits de l'administrateur amorcés), puis ses requêtes sont comptées par
+l'écouteur `before_cursor_execute` du moteur de test. Des deux comptes, le test tire deux nombres :
+
+- le **coût fixe** : ce que la route coûte quelle que soit la taille (authentification, droits,
+  paramètres, réglages de la grille…) ;
+- le **coût par unité** : la pente entre les deux tailles. C'est lui qui trahit un N+1 : une
+  requête de plus par cours en ajoute 5 par unité, une de plus par classe en ajoute 1.
+
+**Les routes.** Les huit listes de l'ouverture de la grille (`timetable.ts::loadData` : `teachers`,
+`classrooms`, `divisions`, `non_teaching_staffs`, `courses`, `timeslots?active=true`,
+`course_classroom_requirements`, `sites`) et la liste des élèves (filtre par élève), à la taille de
+page du front (500) ; `GET /api/timetable/score` ; `GET /api/solver/COURSE_PLACEMENT/problem`
+(lecture sans bail, `preview=true`).
+
+**Les bornes** (`BUDGETS`) sont celles **mesurées le 2026-12-29**, plus une marge de 3 requêtes sur le
+coût fixe et d'une demi-requête sur la pente : elles empêchent toute régression sans rien exiger de
+plus. Mesures de départ (fixe + par unité) : score 36 + 45, problème 41 + 54, `teachers` 28 + 51,
+`courses` 45 + 42, `divisions` 25 + 15, `course_classroom_requirements` 18 + 2, les autres listes
+de 16 à 27 sans pente. Les étapes suivantes du plan d'action (BACK-1 collecte en lot, BACK-2 champs
+calculés par lot, BACK-8 surcoût fixe, SEP-5 projection) **resserrent** ces bornes : quand une borne
+dépasse la mesure d'au moins une requête par unité ou de 10 requêtes fixes, le test l'écrit (sans
+échouer). Contre-épreuve faite : une requête de plus par classe sérialisée fait échouer le test de la
+liste `divisions` (« N+1 ? … par unité 16 ; budget 15,5 »).
+
+Mesuré sur SQLite (le moteur de la CI), dans la configuration complète des modules : ignoré sous
+PostgreSQL et dans la passe « sans module ». L'administrateur de test (`make_admin_user_override`)
+n'est pas la chaîne d'authentification réelle : le coût fixe d'une requête authentifiée a son propre
+test, `test_simple_read_fixed_overhead_with_real_authentication` (§ N, « Surcoût fixe »).
+
+**Bornes resserrées le 2026-12-30** (BACK-1 point 2, BACK-8 point 3, § N) : score `53 + 0,5`
+(mesuré 50 + 0), problème `60 + 0,5` (57 + 0) — plus aucune pente, le coût fixe monte d'une requête
+par relation chargée en lot ; les listes perdent 4 requêtes fixes chacune (surcoût fixe). `teachers`
+(51 par unité) et `courses` (42) gardent leur pente : champs calculés ligne par ligne, BACK-2.
+
+### M. Analyseurs statiques : un cliquet, seules les nouvelles erreurs bloquent (2026-12-29)
+
+Audit d'architecture du 2026-12-29, [TRANS-2](audit_architecture.md#trans-2) point 1. Quatre
+analyseurs, introduits « en commençant doux » sur un code qui avait déjà des erreurs :
+
+| Analyseur | Portée | Configuration | Au départ |
+|---|---|---|---|
+| `ruff` | tout le Python du dépôt | `pyproject.toml` (racine) : `F` (vraies erreurs : noms indéfinis, imports et variables inutilisés, redéfinitions), `I` (ordre des imports), `BLE001` (`except Exception:` trop large) | 1 150 (dont 651 `I001`, 241 `F401`, 138 `F821`, 70 `BLE001`) |
+| `mypy` | `backend/app/core` seulement, progressif (`follow_imports = silent`, `ignore_missing_imports`, fonctions sans annotation non vérifiées) | `pyproject.toml` | 204, dans 33 fichiers |
+| ESLint | frontend | `frontend/eslint.config.js` : recommandées de JavaScript, de typescript-eslint, et le jeu `essential` d'eslint-plugin-vue ; `no-explicit-any` en avertissement | 1 451, dont 1 385 `any` explicites |
+| `knip` | dépendances du frontend (inutilisées, absentes de `package.json`, binaires, imports introuvables) | détection automatique (Vite, Vitest, Playwright, ESLint) | 0 (`vue3-swatches`, seule erreur de départ, retiré le 2026-12-30 : [FRONT-6](audit_architecture.md#front-6), point 4) |
+
+Le jeu `essential` d'eslint-plugin-vue est celui des erreurs ; ses jeux `strongly-recommended` et
+`recommended` ajoutent des conventions de présentation (ordre des attributs, retours à la ligne)
+qui noieraient le signal. `no-undef` est coupé pour TypeScript et Vue (vue-tsc vérifie déjà les
+noms, et connaît les types du DOM). La mise en forme (`ruff format`) n'est pas imposée : elle
+réécrirait tout le dépôt.
+
+**Le cliquet** (`tools/quality/ratchet.py`). Tout corriger d'un coup n'était ni sûr (un import
+« inutilisé » peut enregistrer un modèle ; réordonner les imports touche 400 fichiers en cours de
+modification) ni utile. Pour chaque analyseur, le script compte les erreurs **par fichier et par
+règle**, et compare ce compte à une référence versionnée (`tools/quality/baselines/<outil>.json`) :
+
+- un compte en **hausse** fait échouer la commande, avec la liste des erreurs du couple concerné
+  (annotations GitHub en CI) ;
+- un compte en **baisse** est signalé : on resserre la référence (`--update`), qui devient le
+  nouveau plafond — le seuil ne fait que baisser ;
+- `BLE001` (ruff) est seulement signalé, jamais bloquant, comme le demandait l'audit ; un `any`
+  explicite de plus, lui, bloque (« le nombre de `any` ne doit plus augmenter »).
+
+Pourquoi des comptes par (fichier, règle) plutôt que des lignes : une erreur existante qui se
+déplace parce qu'on a ajouté du code au-dessus ne doit pas passer pour nouvelle ; et pourquoi une
+référence versionnée plutôt qu'une comparaison avec la branche principale : un seul passage, sur un
+seul arbre, le même en local et en CI, sans dépendre de l'historique Git.
+
+    backend/.venv/bin/python tools/quality/ratchet.py all              # les quatre, comme la CI
+    backend/.venv/bin/python tools/quality/ratchet.py eslint --update  # après avoir corrigé
+    cd frontend && npm run lint                                        # ESLint seul, tout afficher
+
+Un fichier renommé ou une règle ajoutée fait monter des comptes : `--update` l'accepte en le
+signalant, et le changement de la référence se voit dans la demande de fusion. Outils installés par
+`backend/requirements-dev.txt` (ruff, mypy) et les `devDependencies` du frontend (ESLint,
+typescript-eslint, eslint-plugin-vue, knip). Test du mécanisme : `test_quality_ratchet.py`.
+
+**Corrigé en passant**, sans risque : cinq boucles `for _ in …` qui masquaient la fonction de
+traduction `_` (ruff `F402` : un `_("…")` ajouté plus tard dans ces fonctions aurait levé
+`UnboundLocalError`) ; deux f-strings sans paramètre ; un caractère NUL littéral dans
+`GenericList.vue` (`NULL_GROUP_BUCKET_KEY`, écrit désormais `'\u0000__null__'`, même valeur : c'est
+lui qui faisait passer le fichier pour binaire à `grep`) ; une propriété `isDetailedView` de
+`TimetableGrid.vue` morte, en conflit avec celle du store (`vue/no-dupe-keys`).
+
+### N. SQLite, index des clés étrangères, collecte du solveur en lot, surcoût fixe des requêtes (2026-12-30)
+
+Audit d'architecture du 2026-12-29, vague 1 : [BACK-3](audit_architecture.md#back-3),
+[BACK-7](audit_architecture.md#back-7), [BACK-1](audit_architecture.md#back-1) point 2 et
+[BACK-8](audit_architecture.md#back-8) point 3. Mesures sur une copie de la base de démonstration,
+administrateur connecté par la vraie chaîne d'authentification (cookie signé), à chaud :
+
+| Opération | Avant | Après |
+|---|---|---|
+| Lecture simple (`GET timeslots/1`) | 23 requêtes, dont 7 doublons exacts | **12**, aucune en double |
+| Ouverture de la grille (8 listes) | 10 223 requêtes, 19,95 s | 10 124 requêtes, **3,0 s** |
+| Liste `courses` (2 pages) | 6 244 requêtes, 14,9 s | 6 216 requêtes, **2,2 s** |
+| Score (`GET /api/timetable/score`) | 10 115 requêtes, 2,70 s | **99 requêtes, 0,80 s** |
+| Problème du solveur (`preview=true`) | 11 114 requêtes, 2,47 s | **112 requêtes, 0,69 s** |
+| Aide au placement serveur, un cours | 10 115 requêtes, 16,2 s | 99 requêtes, 9,5 s (le calcul domine) |
+
+Les listes gardent leurs requêtes (champs calculés ligne par ligne : BACK-2, vague 2) ; c'est l'index
+qui les rend rapides.
+
+**1. Réglages des connexions SQLite** (`core/models/base.py`). Un écouteur `connect` sur toutes les
+connexions SQLite du processus pose `foreign_keys = ON` et `busy_timeout = 10000` (10 s d'attente
+d'un verrou au lieu de 5) ; `use_sqlite_wal(engine)`, appelé par `db_registry.engine_for` pour les
+seules bases de l'instance, pose `journal_mode = WAL` et `synchronous = NORMAL`. Le WAL est un état
+du fichier (il crée `-wal` et `-shm` à côté de la base, effacés à la fermeture de la dernière
+connexion ; `delete_database` et la restauration les effacent aussi) : un fichier seulement
+inspecté (sauvegarde à restaurer, `restore_check`) n'est pas converti. Il exige un disque local.
+
+**Clés étrangères appliquées.** Les `ON DELETE CASCADE` / `SET NULL` du schéma s'appliquent désormais
+sous SQLite comme sous PostgreSQL, et une référence vers une ligne absente est refusée. La cascade
+Python (§ 15.H, `_cascade_delete_dependents`) reste la règle — elle passe avant SQLite, avec les
+`@constrains` — ; la base devient le filet. Deux conséquences :
+
+- **Recréer une table SQLite** (copie, `DROP TABLE` de l'ancienne, renommage : `rebuild_sqlite_table`,
+  `relax_not_null`, `set_server_default`, `set_foreign_key_ondelete`, `drop_column`, `drop_columns` de
+  la purge) déclencherait les `ON DELETE CASCADE` des tables qui la référencent : le `DROP TABLE` vide
+  d'abord la table (vérifié : les enfants disparaissent). D'où
+  `sqlite_foreign_keys_suspended(engine)`, la procédure documentée par SQLite : clés suspendues hors
+  transaction, rétablies avant de rendre la connexion au pool. La mise à niveau des modules
+  (`upgrade_database`, scripts `pre_`/`post_` compris) et la purge d'un module l'utilisent ; les
+  fonctions qui recréent une table **refusent** de s'exécuter sans elle
+  (`assert_sqlite_foreign_keys_suspended`), plutôt qu'une perte silencieuse. Un script de migration
+  qui recrée une table n'a rien à faire de plus : il tourne déjà dans ce cadre. L'installation d'une
+  base neuve, elle, garde les clés appliquées (vérifié par `init_demo.py` complet : aucune violation).
+- **Les tests** : le moteur SQLite en mémoire partagé (`db_test_utils.make_test_engine`) garde les
+  clés **suspendues**. Appliquées, elles font échouer 255 tests de `backend/tests` sur leur seule
+  préparation : les jeux de données créent des cours sans les lignes de référence que supposent les
+  valeurs par défaut (`Course.modality_id = 1`, `weighting_coefficient_id = 1`, posées par `init_db`
+  dans une vraie base). Vérifié : avec ces deux lignes posées, les tests concernés passent (1 seul
+  échec, un test qui insère après un retour arrière de sa propre préparation) — aucune suppression ni
+  écriture de l'application ne viole une clé. `SKOLASTIX_TEST_SQLITE_FOREIGN_KEYS=1` les applique,
+  pour refaire ce tri. Les tests qui créent leur propre moteur (fichiers temporaires) les ont, comme
+  l'application. Reste à faire : poser ces lignes de référence dans les données de départ des tests,
+  puis retirer l'exception.
+
+**2. Index des clés étrangères** (BACK-3). Toute colonne `ForeignKey` est indexée par défaut
+(`_index_foreign_key`, écouteurs `after_parent_attach` de `Table` et de `Column` : la table complète,
+puis toute colonne ajoutée plus tard par l'extension d'un modèle). Pas d'index en plus pour une
+colonne déjà en tête de la clé primaire (tables d'association), d'un index ou d'une contrainte
+d'unicité, ni pour `index=True`/`unique=True`. **Dispense explicite** : `index=False` — utilisée par
+les traces d'audit `create_user_id`/`write_user_id` de chaque table (jamais lues par clé, mises à jour
+à chaque écriture ; seule la suppression d'un compte, rare, les parcourt). Nom : la convention de
+SQLAlchemy, `ix_<table>_<colonne>`, tronquée avec une empreinte sous PostgreSQL. Les
+`primary_key=True, index=True` (93 colonnes `id`) sont devenus `primary_key=True` : leur index
+doublait celui de la clé primaire (ou le `rowid`) et ralentissait chaque écriture.
+
+**Bases existantes.** `missing_schema` signale aussi les index déclarés absents (comparés sous leur
+nom tronqué) et les index `ix_<table>_id` redondants que les modèles ne déclarent plus :
+`detect_core_changes` y voit un ajout du socle, et la mise à niveau automatique (avec sa sauvegarde
+préalable) crée les uns et supprime les autres (`add_missing_schema`). Seules les tables des modèles
+chargés sont touchées. Mesure : la requête de composition des élèves passe d'un parcours complet de
+`student_class_part_links` à un accès par index, et l'ouverture de la grille de 19,95 s à 3,0 s.
+
+**3. Collecte du solveur en lot** (BACK-1 point 2, `course_placement_common.py`). Les cours du problème
+sont lus avec leurs relations en une requête par relation (`course_placement_load_options()` :
+enseignants, personnels, classes → partitions → parties de classe, groupes → parties de classe,
+parties de classe, périodes, salles demandées → salle → sous-salles, et les mêmes pour les cours
+enfants, lus par la collecte des sites) ; les classes avec leurs liens MEF ; les vœux avec leurs
+périodes ; les contraintes avec leurs cours ou leurs classes ; le poids pédagogique de toutes les
+matières en une requête ; les salles-feuilles de tous les groupes de salles en une requête
+(`classroom_closure.leaf_classroom_ids_under_many`) ; les élèves des profils avec leurs parties de
+classe et leur classe (`timetable_quality.student_profiles`) ; les lignes d'aménagement avec leur
+dispositif (`student_timetable.active_adjustments`). Le score serveur, la lecture du problème
+(calcul, score et aide au placement du navigateur) et l'aide au placement serveur en profitent. Test
+de parité WASM / serveur inchangé et vert ; budgets resserrés (§ L).
+
+**4. Surcoût fixe d'une requête** (BACK-8 point 3). Les 12 requêtes restantes, toutes distinctes :
+l'identité et son compte (une jointure), le jeton d'écriture, les modules inactifs, le compte et ses
+groupes vus par la session système (1 + une par niveau de groupes impliqués), deux lectures de droits,
+la ligne demandée, et pour un créneau les deux paramètres de la grille (une requête) et l'heure
+d'ouverture la plus matinale. Ce qui a changé :
+
+- **plus de commit au milieu de la requête** : `get_write_token` lit le jeton par la connexion de la
+  session, hors de l'ORM, sans commit. Le commit qu'il faisait expirait tous les objets de la
+  session, et la session système (§ 18.M) était jetée avec la transaction : le compte et ses cinq
+  requêtes de groupes étaient relus à l'identique. Une lecture sur la connexion de la session plutôt
+  que sur une connexion à part (`engine.connect()`, proposée par l'audit) : sous SQLite en mémoire
+  (`StaticPool`, les tests), une seconde connexion est la même connexion du pilote, et la rendre au
+  pool annulerait la transaction de la requête ; une lecture sans commit suffit à ne rien expirer ;
+- **la ligne `exclusive_mode_state` naît avec sa table** (écouteur `after_create`), et une base plus
+  ancienne qui ne l'a pas la reçoit à sa mise à niveau (`row_missing`, ajout du socle ;
+  `ensure_row` dans `apply_plan`) : la lecture du jeton ne la vérifie plus (une requête au lieu de
+  deux). Les fonctions qui écrivent la ligne (demande d'un calcul, bail…) gardent leur filet ;
+- **groupes chargés par niveau** : `lazy="selectin"` sur `User.groups` et sur
+  `ResGroup.implied_groups` (`join_depth=4`, au-delà chargement à la demande), au lieu d'une requête
+  par groupe. `current_db_user` lit l'identité avec son compte en une jointure, sans ses groupes
+  (`lazyload`) : les droits les lisent sur la session système, les charger aussi dans la session de
+  la requête doublerait ces requêtes ;
+- **paramètres d'une même route en une requête** : `SystemSetting.get_system_setting_values(db, keys)`
+  (`key IN (...)`), utilisé par le contexte de la grille des créneaux (`Timeslot._grid_context`) et
+  par la collecte du solveur (pas horaire et récréations).
+
+Test : `test_query_budgets.py::test_simple_read_fixed_overhead_with_real_authentication` (cookie de
+session signé, `current_db_user` et `check_write_token` réels, groupes de `sync_rights`) : au plus 12
+requêtes, et aucune refaite à l'identique. `test_sqlite_connection.py` vérifie les réglages des
+connexions, la cascade appliquée par SQLite, la suspension des clés, les index (tous présents, aucun
+doublon de clé primaire, colonnes d'audit sans index, colonne ajoutée par une extension, mise à niveau
+d'une base ancienne) et la ligne du mode exclusif (créée avec la table, jeton lu sans valider la
+transaction).
 
 ---
 
@@ -1162,7 +1616,8 @@ sequenceDiagram
 
 *Mise à jour (décembre 2026)* : le score détaillé de la grille (`GET /api/timetable/score`) suit le
 moteur configuré (`resolve_engine`) ; avec SolverForge, il vient de `score_course_placement`, trié
-de la contrainte la plus grave à la moins grave. Après un déplacement manuel, l'interface compare
+de la contrainte la plus grave à la moins grave. En mode client, il est calculé dans le navigateur
+par le même code Rust (§ 26.I). Après un déplacement manuel, l'interface compare
 l'ancien et le nouveau score **dans l'ordre hard, puis medium, puis soft**
 (`frontend/src/utils/scoreComparison.ts`) et nomme la contrainte dont l'impact s'est le plus
 dégradé, traduite en français quand une traduction existe (`constraintTranslations`, `App.vue`).
@@ -1242,6 +1697,8 @@ Pour soulager le backend et améliorer l'expérience utilisateur, les appels d'A
 Pour l'affichage de tables très volumineuses (ex: des milliers de créneaux temporels générés), l'utilisation d'une simple pagination a été remplacée ou complétée par du **Virtual Scrolling** (`GenericList.vue`).
 - Seules les lignes du DOM physiquement visibles à l'écran (plus une petite marge de pré-rendu `overscan`) sont générées. 
 - Au fil du défilement, les éléments du DOM sont recyclés avec de nouvelles données, maintenant un compte d'éléments DOM bas et constant.
+- Le volet des cours à placer du visualiseur, à hauteurs variables, passe par le composable
+  générique `useVirtualList` (§ 15.AQ).
 
 ### D. Design System Atomique et Tokens CSS
 Afin d'éviter la prolifération de CSS dupliqué ou de couleurs en dur, l'application repose sur un ensemble strict de tokens CSS et de composants de base (Atomes).
@@ -1271,7 +1728,7 @@ sélectionné sur `from_site_id` en aurait caché la moitié, et la table est co
 
 **Protection des champs structurants** : `isColumnReadOnly` (`GenericList.vue`) respecte désormais aussi le `readOnly` déclaré côté backend (via `info={"readOnly": True}` sur un `related_field`, propagé au schéma OpenAPI), en plus des surcharges `listConfig.columns[key].readOnly` de `ui.json`. Pour les champs sans déclaration backend (propriétés calculées, relations à cascade destructrice type `delete-orphan`), il reste nécessaire de forcer `"readOnly": true` explicitement dans `ui.json`.
 
-**`readOnlyExpr` en repli, évalué PAR LIGNE** : même mécanisme que `readOnly`, mais pour une expression JS plutôt qu'un booléen figé — `info={"readOnlyExpr": "..."}` sur une colonne backend (ex: `CourseClassroomRequirement.classroom_id`, immuable seulement une fois la ligne créée : `"model.id != null && !String(model.id).startsWith('new_')"`, `model` = la ligne courante) est repris par `isColumnReadOnly` en repli, exactement comme `readOnly`, et évalué avec `new Function('model', ...)` — identique à la convention déjà en place côté formulaire (`GenericForm.vue`, ex. `Teacher.preferred_subject_id`, voir section 15.G). Déclarée une seule fois sur le modèle Python, l'expression s'applique alors identiquement à toute vue qui liste ou édite cette ressource (popin de collection possédée, panneau générique, formulaire), sans rien à redéclarer côté appelant. `listConfig.columns[key].readOnly` (`ui.json`) reste prioritaire quand il est fourni.
+**`readOnlyExpr` en repli, évalué PAR LIGNE** : même mécanisme que `readOnly`, mais pour une condition (domaine, § 5.F) plutôt qu'un booléen figé — `info={"readOnlyExpr": [...]}` sur une colonne backend (ex: `CourseClassroomRequirement.classroom_id`, immuable seulement une fois la ligne créée : `[["id", "!=", false]]`, l'identifiant provisoire « new_… » d'une ligne pas encore créée valant « faux ») est repris par `isColumnReadOnly` en repli, exactement comme `readOnly`, et évalué sur la ligne courante par `evaluateCondition` — identique à la convention déjà en place côté formulaire (`GenericForm.vue`, ex. `Teacher.preferred_subject_id`, voir section 15.G). Déclarée une seule fois sur le modèle Python, l'expression s'applique alors identiquement à toute vue qui liste ou édite cette ressource (popin de collection possédée, panneau générique, formulaire), sans rien à redéclarer côté appelant. `listConfig.columns[key].readOnly` (`ui.json`) reste prioritaire quand il est fourni.
 
 **`info={"label": None}` — champ sans libellé, dont le widget récupère la place (fiche uniquement)** : un libellé connaît **trois** états, et `None` n'est ni « clé absente » ni `""`. Clé absente : aucun libellé déclaré, repli sur le nom du champ. Chaîne, **même vide** : libellé affiché tel quel — `""` réserve sa colonne sans rien y écrire, ce qui reste utile pour aligner un champ sous les autres. `None` : aucun libellé, et le widget de saisie occupe **en plus** la colonne du label (`span 2` au lieu de `auto`, `span 4` au lieu de `span 3` pour un champ `fullWidth`). C'est un cumul de largeur, pas un masquage : rien ne doit rester en blanc à gauche du champ.
 
@@ -1402,7 +1859,7 @@ sur l'action donne une fenêtre étroite aux assistants à une colonne de régla
 `1600px`, pour les assistants à tableaux), et une étape **sans `title`** n'affiche plus d'en-tête
 vide : la fenêtre porte déjà le nom de l'action.
 
-**`info={"hidden": True}` — champ calculé exclu des colonnes/champs auto-générés** : pour une propriété `@exposed` qui n'existe que pour nourrir le `readOnlyExpr` d'un AUTRE champ de la même ligne (ex: `CourseClassroomRequirement.classroom_is_group`, qui expose "la salle référencée par `classroom_id` est-elle un groupe ?" pour que `quantity.readOnlyExpr` — `"!model.classroom_is_group"` — puisse le lire sans aller-retour serveur supplémentaire), sans jamais devoir apparaître comme sa propre colonne ou son propre champ de formulaire. Respecté par les trois boucles qui énumèrent `schema.properties` pour construire une liste de colonnes/champs auto-générée (`App.vue` ×2 — colonnes de liste et champs de formulaire —, `GenericListModal.vue` pour les popins de collection possédée), au même titre que l'exclusion historique de `id`/`display_name`. `GenericForm.vue`/`GenericPivot.vue` n'ont pas leur propre énumération de `schema.properties` (ils consomment des `fields`/`pivotConfig` déjà construits ou explicitement déclarés par l'appelant) : rien à y ajouter, la donnée sous-jacente reste simplement disponible dans `model` pour toute expression qui la référence, jamais promue en colonne/champ à part entière.
+**`info={"hidden": True}` — champ calculé exclu des colonnes/champs auto-générés** : pour une propriété `@exposed` qui n'existe que pour nourrir le `readOnlyExpr` d'un AUTRE champ de la même ligne (ex: `CourseClassroomRequirement.classroom_is_group`, qui expose "la salle référencée par `classroom_id` est-elle un groupe ?" pour que `quantity.readOnlyExpr` — `[["id", "!=", false], ["classroom_is_group", "=", false]]` — puisse le lire sans aller-retour serveur supplémentaire), sans jamais devoir apparaître comme sa propre colonne ou son propre champ de formulaire. Respecté par les trois boucles qui énumèrent `schema.properties` pour construire une liste de colonnes/champs auto-générée (`App.vue` ×2 — colonnes de liste et champs de formulaire —, `GenericListModal.vue` pour les popins de collection possédée), au même titre que l'exclusion historique de `id`/`display_name`. `GenericForm.vue`/`GenericPivot.vue` n'ont pas leur propre énumération de `schema.properties` (ils consomment des `fields`/`pivotConfig` déjà construits ou explicitement déclarés par l'appelant) : rien à y ajouter, la donnée sous-jacente reste simplement disponible dans `model` pour toute expression qui la référence, jamais promue en colonne/champ à part entière.
 
 **Ajout de ligne depuis le panneau détail** : comme pour l'édition, le panneau détail n'a par défaut aucun handler `@add` câblé (le bouton "Ajouter" du `GenericList` reste un no-op tant que rien n'écoute l'événement) — il faut à la fois `"disableAdd": false` dans son `listConfig` et un handler `@add` explicite (`onAddDetailGeneric`, calqué sur `onAddGeneric` mais opérant sur `detailListItems`). La ligne créée est un brouillon local (`id` préfixé `new_`) non persisté tant qu'aucune cellule n'a été éditée — la création réelle (`createGenericItem`) n'a lieu qu'à la première édition inline, exactement comme pour le panneau maître. Pour pré-remplir automatiquement une FK structurante à partir de l'élément maître sélectionné, voir la section I (`default_get`) — pas de config `ui.json` dédiée à ce panneau, le mécanisme est générique et s'applique à tout point d'entrée de création. `onAddDetailGeneric` reste câblé même si aucun panneau détail actuel ne l'active (voir ci-dessous) : c'est une capacité générique prête pour un futur panneau, pas du code mort.
 
@@ -1678,7 +2135,7 @@ Piège : posé dans le `v-for` des lignes d'en-tête, un `ref="…"` par nom dev
 
 **4. Couleur de fond de cellule** : dérivée d'un champ couleur porté par un enregistrement lié (ex: `Alignment.color`, via `Service.alignment_id` — **prérequis à ajouter**, `Alignment` n'a aujourd'hui que `code`/`name`). Si les enregistrements du croisement pointent vers des `Alignment` de couleurs différentes (ne devrait pas arriver, contrainte métier à poser plutôt qu'à gérer dans l'UI), repli visuel : fond hachuré gris/blanc (`repeating-linear-gradient`).
 
-**5. Sélection groupée et actions groupées** : extension du mécanisme `__actions__` existant (section 15.F) plutôt qu'un nouveau système. Aujourd'hui `condition` est une expression JS évaluée sur un `record` unique, rendue uniquement dans `GenericForm.vue`. Pour le pivot :
+**5. Sélection groupée et actions groupées** : extension du mécanisme `__actions__` existant (section 15.F) plutôt qu'un nouveau système. À l'époque, `condition` était une expression JS évaluée sur un `record` unique, rendue uniquement dans `GenericForm.vue` (depuis l'audit SEP-2, c'est un domaine ou `{domain, min_records, max_records}` évalué sur la sélection, § 5.F). Pour le pivot :
    - La sélection de cellules du pivot se résout vers un ensemble plat d'IDs de la ressource de base (`Set<id>`) — le même type de donnée que `GenericList.selectedIds` aujourd'hui (row multi-select déjà existant), juste peuplé différemment (une cellule peut représenter plusieurs enregistrements).
    - `condition` doit pouvoir s'évaluer sur un **tableau** de records (`records.every(...)`) en plus du `record` singulier actuel, et être rendue dans un nouvel emplacement : une barre d'actions au-dessus du pivot, visible dès que la sélection est non vide.
    - L'action elle-même (ex: bouton "Aligner") reste une `classmethod` Python bespoke sur `Service` (créer un nouvel `Alignment`, y rattacher tous les `Service` sélectionnés, contrainte de signature de répartition déjà appliquée par `_check_alignment_repartition_match`), invoquée via l'endpoint générique d'appel de méthode de classe déjà existant (`POST /api/generic/{resource}/call/{method_name}`, section 15.C) — aucune nouvelle route backend nécessaire. Décision confirmée : "Aligner" crée **toujours** un nouvel `Alignment` (jamais de fusion avec un `Alignment` existant).
@@ -1768,7 +2225,7 @@ Piège : posé dans le `v-for` des lignes d'en-tête, un `ref="…"` par nom dev
 - **Ce que `widgetParams` N'EST PAS** : une valeur dynamique. `{"minField": "..."}` ne transporte PAS la borne elle-même — seulement le **nom** du champ qui la porte. Un widget qui a besoin de la valeur COURANTE d'un champ frère (celui de la MÊME ligne, pour un champ qui change à chaque ligne) va la chercher lui-même, à l'exécution, dans `parentRecord` — la cinquième prop du contrat commun (`modelValue`, `field`, `widgetParams`, `disabled`, `parentRecord`) — en utilisant le nom que `widgetParams` lui a fourni : `props.parentRecord?.[props.widgetParams.minField]`. C'est cette indirection (le nom est statique dans `widgetParams`, la valeur — ici calculée côté serveur — est dynamique dans `parentRecord`) qui permet à un seul `widgetParams` déclaré une fois de rester correct sur toutes les lignes, et au widget de rester générique (aucune connaissance métier de ce qu'il borne).
 - **D'où vient `parentRecord`, selon le contexte de rendu** : même nom de prop, deux sources différentes selon où le widget est monté — pour un champ de formulaire classique (`GenericForm.vue`), c'est le modèle réactif LOCAL du formulaire entier (`gridProps.localModel`, donc potentiellement les valeurs d'AUTRES champs du même formulaire, y compris non encore enregistrées) ; pour une cellule de tableau (`GenericList.vue`/`GenericListRow.vue`), c'est la LIGNE courante (`item`) — jamais le formulaire ou la ligne d'à côté. Un widget déclaré `contexts: ['list', 'form']` (comme `timeslot_picker`/`clock_time`) doit donc rester correct dans les deux cas, sachant que `parentRecord` n'y désigne pas la même étendue.
 - **Imbrication à deux niveaux (`list_preview`)** : `widgetParams.columns` d'un champ `list_preview` (ex: `_DAY_ROWS_WIDGET_PARAMS` de `wizard_grid_settings.py`) est lui-même un tableau où CHAQUE entrée peut porter son propre `widget`/`widgetParams` — un `widgetParams` de premier niveau (celui du champ `day_rows`) qui configure `GenericList`, contenant des `widgetParams` de second niveau (ceux de chaque colonne) qui configurent le widget de CHAQUE cellule éditable de cette colonne.
-- **Ne pas confondre avec `readOnlyExpr`/`requiredExpr`** : mécanisme voisin mais séparé — une chaîne JS évaluée via `new Function('model', ...)` avec `model` = le même `parentRecord`, mais ce n'est PAS transporté par `widgetParams` (ce sont des clés dédiées, `readOnlyExpr`/`requiredExpr`, lues directement par `GenericForm.vue`/`GenericList.vue` avant même de déléguer au widget).
+- **Ne pas confondre avec `readOnlyExpr`/`requiredExpr`** : mécanisme voisin mais séparé — une condition déclarative (domaine, § 5.F) évaluée sur le même `parentRecord`, mais ce n'est PAS transporté par `widgetParams` (ce sont des clés dédiées, `readOnlyExpr`/`requiredExpr`, lues directement par `GenericForm.vue`/`GenericList.vue` avant même de déléguer au widget).
 
 **Régression rencontrée en étendant ce registre à `GenericList.vue`** : `widget` est déclaré au niveau du **modèle** (dict `info`, ex: `Division.mef_links` → `"widget": "many2many_ordered_list"`), donc valable pour *toute* vue affichant ce champ — mais un widget conçu pour l'espace généreux d'un formulaire (une mini-table éditable complète, ex. `Many2ManyOrderedList.vue`) n'est pas adapté à une cellule de tableau compacte. Faire honorer `widget` en liste sans distinction a fait apparaître ce mini-tableau en pleine cellule dans la colonne "Effectifs par MEF" de la liste "Classes" — d'autant plus visible que `mef_link_ids` porte *aussi* `resource`+`parentField` (relation possédée), donc avant ce changement il retombait correctement sur `OwnedRelationField` (tags + crayon), un rendu compact déjà adapté à la liste ; le registre codé en dur avec priorité absolue a court-circuité ce repli. Correctif : chaque entrée du registre porte désormais un `contexts?: ('list' | 'form')[]` (défaut `['form']` uniquement — un widget doit *demander* explicitement le support liste plutôt que s'y retrouver par accident), via `getWidgetForContext(name, context)` plutôt qu'un accès direct au registre.
 
@@ -1793,6 +2250,11 @@ Piège : posé dans le `v-for` des lignes d'en-tête, un `ref="…"` par nom dev
 **Distinction importante avec la pagination serveur réelle** (évoquée en discutant d'une éventuelle migration vers un composant de type `DataTable`, mode `lazy`) : ce correctif ne change pas l'architecture "tout charger en mémoire, paginer côté client" — il corrige seulement le fait que "tout" ne l'était pas vraiment. Une vraie pagination serveur (ne charger que la page affichée) reste un chantier séparé, plus lourd, hors périmètre ici.
 
 **Correctif** : nouvelle fonction `api.fetchAllGenericItems(resourceName, schoolId?, filters?)`, qui boucle sur `fetchGenericList()` par pages de 500 (en utilisant le champ `total` déjà renvoyé par l'endpoint liste générique pour savoir quand s'arrêter) et concatène les résultats — retourne la même forme `{total, items}` que `fetchGenericList()`, donc les 18 sites d'appel n'ont eu à changer que le nom de la fonction (et l'ordre des arguments restants, `schoolId`/`filters` sans `skip`/`limit`), sans toucher au code appelant en aval. Élimine du même coup l'hétérogénéité des limites codées en dur (1000/2000/5000 selon l'endroit) — un seul mécanisme, un seul comportement, partout.
+
+**Depuis le 2026-12-30** (audit FRONT-4, court terme, § 15.AQ) : la première page donne le total, les
+suivantes partent **en parallèle**, et le tableau est assemblé une fois (plus de `concat` à chaque
+page) ; un quatrième argument `{ signal }` transmet à chaque `fetch` le signal d'annulation que
+TanStack Query passe à sa `queryFn`.
 
 ### O. Couche de Résolution de Semaine A/B au Glisser-Déposer (`BaseGrid.vue`) — codée en dur plutôt que via les slots génériques
 
@@ -2201,6 +2663,8 @@ premier écran, liens, dépliage, retrait, fenêtre du menu replié).
 ### T. Mode Exclusif et Jeton d'Écriture — Concurrence entre une Résolution Automatique et les Écritures Utilisateur
 
 > **Mis à jour le 2026-12-18 (§9.J).** La même ligne `exclusive_mode_state` porte aussi l'état du travail de fond qui tient le verrou (colonnes `job_*` : demandé, en cours, au repos, et son issue). `enter_exclusive_mode` est devenu `claim_job`, qui passe la demande « en cours » et pose le verrou dans le même `UPDATE` ; la levée du verrou résiduel au démarrage a quitté `main.py` pour la reprise de l'exécuteur des calculs. Le reste de cette section est inchangé.
+>
+> **Mis à jour le 2026-12-29 (§9.K).** Le calcul fait dans le navigateur prend le même verrou, avec un bail (colonnes `lease_*`, `last_lease_*`) à expiration paresseuse. Le garde-fou `before_flush` lit aussi le bail : une écriture sur un bail échu reçoit 409 `SOLVE_LEASE_STALE` (`StaleSolveLeaseError`), et le reprend si l'utilisateur confirme (`take_over_stale_solve`).
 
 **Le besoin** : pendant qu'une résolution automatique tourne (`solver_orchestration.py::_run_job_phases`, potentiellement plusieurs minutes), un utilisateur peut modifier des données que le solveur est en train d'exploiter (ex: les contraintes d'un enseignant), ou voir sa propre écriture silencieusement écrasée par le résultat du solveur à la fin. Deux mécanismes complémentaires, à deux niveaux différents :
 
@@ -2431,6 +2895,13 @@ personnalisé). Un tri restauré depuis l'URL sur une colonne non triable (`?sor
 ignoré : la comparaison de deux listes d'identifiants ne triait rien, en silence. Tests :
 `tests/test_field_capabilities.py`, `GenericList.capabilities.test.ts`.
 
+**Tri sur ce que la colonne affiche** (audit d'architecture du 2026-12-29, section 1.4) : une liste
+de choix (libellé de l'option) ou une relation (nom de l'enregistrement lié, lu dans
+`relation_names`, § 18.D) se trie sur son texte affiché (`GenericList.vue::sortsByLabel`, puis
+`getDisplayValue`), au clic sur l'en-tête comme pour l'ordre par défaut (`defaultOrder`). Avant, une
+colonne many2one dont les options n'étaient pas chargées se triait sur l'identifiant converti en
+texte (« 12 » avant « 3 »). Test : `GenericList.relationSort.test.ts`.
+
 **Effet côté triable** : `toggleSort(key)` sort immédiatement si `!isColumnSortable(key)` — un clic
 sur l'en-tête reste sans effet. L'en-tête ne se présente plus non plus comme cliquable
 (`.th-content-not-sortable`, `cursor: default`, pas de changement de couleur au survol) : l'absence
@@ -2543,9 +3014,10 @@ bucket dédié, libellé **"Aucune valeur"**, dépliable comme n'importe quel au
 sont triés par libellé résolu (pas par valeur brute — un id de clé étrangère n'a aucun sens de tri
 humain), le bucket "Aucune valeur" toujours en dernier. Le libellé d'une relation vient des
 options du champ ; tant qu'elles ne sont pas chargées (une grande ressource, comme les élèves d'une
-cité scolaire, met plusieurs secondes à arriver en entier), le groupe affiche « … » et la liste
-demande le nom de ses seules valeurs au serveur (`resolvedGroupLabels`, `services/displayNames.ts`,
-comme une cellule), jamais l'identifiant brut (`GenericList.groupLabels.test.ts`). Chaque nœud porte :
+cité scolaire, met plusieurs secondes à arriver en entier) ou si elles n'ont pas la valeur (droit
+de lecture restreint), c'est le nom lu dans les lignes elles-mêmes (`relation_names`, § 18.D,
+`rowRelationLabels`), sans aucune requête, « Élément n° 12 » à défaut — jamais l'identifiant brut
+(`GenericList.groupLabels.test.ts`). Chaque nœud porte :
 - `directChildCount` : **exactement** le nombre d'éléments du niveau immédiatement inférieur (sous-
   groupes si ce n'est pas le dernier niveau de regroupement, lignes du bucket sinon) — pas un total
   récursif de lignes descendantes, affiché entre parenthèses à côté du libellé.
@@ -2898,7 +3370,11 @@ l'onglet en défaut), contraintes natives (`checkValidity`/`reportValidity`), pu
 reste), Abandonner (`discard()`, retour à l'état enregistré), Rester. Une demande arrivée pendant
 qu'une question est posée reçoit la même réponse (un clic de ligne émet à la fois `row-click` et
 `selection-change`). `discardUnsavedChanges()` abandonne sans demander (l'enregistrement vient
-d'être supprimé : sans quoi la sélection qui change ensuite redemanderait).
+d'être supprimé : sans quoi la sélection qui change ensuite redemanderait). **Source « page seule »**
+(`pageOnly: true`, 2026-12-29) : elle ne compte que pour `beforeunload` (`hasUnsavedChangesOnPage`),
+jamais pour `confirmLeave()` ni `discardUnsavedChanges()`. C'est le cas du calcul fait dans le
+navigateur (`useClientSolve.ts`, §9.K point 7) : il survit à un changement d'écran, mais meurt avec
+l'onglet ; rien à enregistrer ni à abandonner, seule la boîte du navigateur s'affiche.
 
 **Points de navigation gardés** :
 - menu (`NotebooksTree.vue::onLeafClick`, hors feuille « action » dont l'assistant s'ouvre
@@ -2939,16 +3415,51 @@ suppression, et elle est alors sautée.
 - `GenericForm` : en édition groupée, entrée « Supprimer les N éléments » (`danger`, `separated`)
   en fin de menu « Actions », sauf `formConfig.deletable: false` ; émet `delete-many` avec
   `selectedRecords` ;
-- `App.vue::deleteRecords(items)` : chemin unique, un ou plusieurs enregistrements — impact des
-  modules (`deleteImpact`) simulé pour chacun et cumulé (séances dédoublonnées par id, sauf si une
-  simulation n'a pas listé toutes les siennes : on additionne alors), confirmation
-  (`ImpactConfirmDialog` ou `ConfirmModal`), application des impacts, puis `DELETE /{id}` pour un
-  seul ou `bulk_delete` pour plusieurs ; `discardUnsavedChanges()` (§ AI) avant le rechargement de
-  la liste, pour que la sélection qui se vide ne redemande rien.
+- `App.vue::deleteRecords(items)` : chemin unique, un ou plusieurs enregistrements — confirmation
+  (`ConfirmModal`), puis `DELETE /{id}` pour un seul ou `bulk_delete` pour plusieurs ;
+  `discardUnsavedChanges()` (§ AI) avant le rechargement de la liste, pour que la sélection qui se
+  vide ne redemande rien. Si la suppression a des effets ailleurs, le serveur les annonce (409) et
+  les applique dans la même transaction : voir « Suppression avec impact » ci-dessous.
 
-**Limite connue** : comme pour la suppression unitaire, l'impact (dépositionnement des séances,
-`applyChange`) est appliqué par des appels distincts, avant la suppression : si celle-ci est
-ensuite refusée, les séances restent dépositionnées.
+**Suppression avec impact, en une seule transaction** (audit d'architecture du 2026-12-29, SEP-4).
+Supprimer un professeur, un personnel non enseignant, une salle, une classe ou un groupe retire de la
+grille les cours **placés** qui l'utilisent (`timeslot_id` vidé, exigences de salle vidées : la place
+avait été trouvée avec cette ressource). Avant, l'interface orchestrait la règle en deux
+transactions — `simulate-change`, confirmation, `apply-change`, puis le `DELETE` générique — : une
+suppression refusée laissait la grille déjà modifiée, l'interface détenait la correspondance entre
+ressource et classe Python, `apply-change` oubliait les personnels non enseignants, et un `DELETE`
+direct n'appliquait pas la règle. Désormais :
+- **la règle est dans le `delete()` du modèle** : extensions `timetable_base` de `Teacher`,
+  `NonTeachingStaff`, `Division`, `Group`, et `Classroom` (`timetable_base/models/
+  placement_impact.py::unplace_courses`), avant `super().delete()`, dans la même transaction.
+  Toute suppression l'applique — interface, API, code, sélection (`bulk_delete`) — et une
+  suppression refusée (une partie de classe utilisée par un cours, par exemple) ne laisse aucun cours
+  retiré. Les cours sont retirés en mode système, comme une cascade (`CRUDMixin.delete`) :
+  l'utilisateur a le droit de supprimer la ressource ; la conséquence s'applique aussi aux cours
+  qu'il ne voit pas ;
+- **l'impact est annoncé par le mécanisme générique de confirmation** (§ 33.F) :
+  `CRUDMixin.delete_confirmations(db)` (None par défaut, complété par chaque extension avec
+  `merge_confirmations`), appelé par `generic.py::require_delete_confirmation` sur `DELETE /{id}`
+  et `bulk_delete` (effets des enregistrements fusionnés, sans doublon) : sans
+  `?confirmations=…`, **409** `confirmation_required`, rien n'est écrit. Les cours que l'utilisateur
+  peut lire sont nommés (nom et créneau), les autres seulement comptés ;
+- **l'interface** (`services/api.ts::deleteGenericItem(s)`) ouvre `SaveConfirmationDialog` (titre
+  « Cours retirés de la grille », liste des cours, bouton « Supprimer et retirer de la grille » en
+  couleur d'alerte), puis rejoue la même suppression, confirmée ; le résultat porte alors
+  `confirmed: true`, et `App.vue` recharge les données des modules (la grille). Refuser lève
+  `ConfirmationCancelledError`, qui n'est pas notifiée comme une erreur. Toute suppression
+  générique en profite (`GenericListModal`, `PeriodTransitionManager`…). La confirmation générique
+  (`ConfirmModal`) reste demandée d'abord : une suppression à impact demande donc deux validations,
+  la seconde montrant les cours touchés ;
+- supprimés : les routes `POST /api/timetable/structures/simulate-change` et `apply-change`, le
+  crochet de module `deleteImpact`, `ImpactConfirmDialog.vue`, `api.simulateChange`/`applyChange`
+  (et avec eux le dédoublonnage par `session.id` d'`App.vue`, jamais effectif puisque la route
+  renvoyait `session_id` — bogue de la section 1.4 de l'audit).
+
+Tests : `backend/tests/test_delete_impact.py` (pour chacune des cinq ressources : 409 sans rien
+modifier, puis suppression confirmée qui retire le cours ; sans impact, pas de confirmation ;
+sélection aux effets fusionnés ; suppression refusée qui laisse la grille intacte ; règle appliquée
+par un appel Python direct ; cours illisible compté sans être nommé ; anciennes routes en 404).
 
 **Ligne pas encore enregistrée** (2026-12-26). Une ligne ajoutée en saisie directe porte un id
 provisoire « new_… » tant que le serveur ne l'a pas créée (`utils/draftRecords.ts`,
@@ -3037,7 +3548,7 @@ condition y serait apparue, sans effet au clic.
   dans le contexte, quand « lignes sélectionnées » serait faux : le volet des cours à placer de la
   grille ouvre l'assistant de placement sur tous ses cours, sans sélection (« Porte sur les 12 cours
   à placer »). Le même contexte peut porter tout autre champ du brouillon (`origin`, `soft_freeze`
-  coché d'office…), que l'assistant lit comme les siens (`invisibleExpr: "model.origin !== …"`).
+  coché d'office…), que l'assistant lit comme les siens (`invisibleExpr: ["|", ["active_ids", "=", false], ["origin", "!=", "unplaced_panel"]]`).
 - **Module inactif** : `resourceKey` est au premier niveau de l'action, exprès — `filter_actions`
   (`core/modules/activation.py`) retire déjà toute action dont la ressource appartient à un module
   inactif, sans rien de plus à écrire. Déclarer l'action dans le module de l'assistant (extension
@@ -3103,6 +3614,9 @@ Revue d'ergonomie du 2026-12-23, maquettes dans [`archive/visualiseur_ergonomie/
   (`[data-course-id]`, posé par `CourseCard.vue`), à droite, à gauche ou dessous selon la place ;
   sans carte visible (cours filtré), elle se place en haut à droite. Glisser son en-tête la
   détache ; un nouveau cours sélectionné la raccroche. Elle se masque pendant un glisser-déposer.
+
+**Performance** (2026-12-30) : cours rangés par créneau, volet des cours à placer virtualisé, mise à
+jour ciblée après une modification, plus de copie de la grille au dépôt — voir § 15.AQ.
 
 ### AM. Dupliquer des enregistrements (`copy_data`/`copy`, `POST /api/generic/{ressource}/copy`)
 
@@ -3264,6 +3778,20 @@ le numéro, comme avant.
 d'identité de la session) : mesuré à 9-22 ms pour des listes de 2 à 48 lignes du jeu de démonstration.
 Tests : `backend/tests/test_display_names.py`.
 
+**Relations lues par le nom (`_display_name_depends`, 2026-12-29).** Quand on nomme d'un coup
+toutes les cibles d'une page (`relation_names`, § 18.D), un nom qui suit des relations coûterait
+une requête par cible nommée. Le modèle déclare donc les relations que lit son nom, en chemins à
+points, comme le `@api.depends` du `_compute_display_name` d'Odoo : `ClassPart` →
+`("partition.division",)`, `Service` → `("subject", "group", "mef_division.division",
+"mef_service.mef")`… Elles sont chargées en lot avec les cibles (`selectinload`, en cascade avec
+les déclarations des cibles, profondeur 2). Sans déclaration, `CRUDMixin.display_name_depends()`
+déduit : rien pour un nom redéfini (supposé ne lire que des colonnes) ou pour un modèle qui a un
+champ `name` ; les relations obligatoires sinon, que lit le repli générique. Un modèle qui
+redéfinit `display_name` en suivant une relation doit la déclarer ; un chemin invalide est refusé
+par `test_relation_names.py::TestDisplayNameDepends`. Restent non déclarés, faute de relation
+chargeable : les noms qui désignent une ressource par le couple (type, identifiant)
+(`ResourceConstraint`, partie « ressource » de `ResourcePreference`).
+
 
 ### AO. Filtrer depuis l'en-tête d'une colonne (`GenericList.vue`, `GenericListCustomFilterModal.vue`)
 
@@ -3326,7 +3854,22 @@ domaines de droits), mêmes sens :
   à défaut, la colonne `name`. Un modèle sans l'un ni l'autre refuse la recherche par nom
   (message clair). Le nom d'usage, calculé en Python, n'est pas interrogeable en SQL : le navigateur
   cherche dans le nom d'usage complet (« Jean Dupont »), le serveur colonne par colonne — même
-  approximation qu'Odoo.
+  approximation qu'Odoo ;
+- valeurs vides, sémantique d'Odoo, la même que le navigateur (audit d'architecture du
+  2026-12-29, SEP-2 ; `access_control._scalar_clause`) : sur une colonne, `= false` désigne une
+  valeur vide (`IS NULL`, et aussi `false` pour un booléen), `!= false` une valeur renseignée ;
+  `!=` et `not in` retiennent aussi les valeurs vides (une ligne sans courriel est « différente de
+  a@x.fr »). Avant, `= false` comparait à 0 et `!=` écartait les valeurs vides : sept des cas
+  communs divergeaient. Une valeur magique vide (`user.teacher.id` d'un non-enseignant) reste une
+  condition inconnue (`_unknown_clause`), dont ni `!` ni `!=` ne rouvrent l'accès : la sûreté des
+  droits est inchangée. Effet à connaître sur une règle de droits écrite à la main : `!=` et
+  `not in` y incluent désormais les lignes où le champ est vide (aucune règle livrée ne les
+  utilise). `!` reste la négation SQL : sur un champ qui peut être vide, écrire `!=` plutôt que
+  `!` + `=`. `like` est sensible à la casse dans le navigateur et sous PostgreSQL, pas sous SQLite.
+
+Le jeu de cas `backend/tests/domain_parity_cases.json`, rejoué contre le serveur
+(`test_domain_parity.py`) et contre le navigateur (`utils/domain.parity.test.ts`), tient les deux
+évaluateurs d'accord (§ 5.F, « Conditions d'interface déclaratives »).
 
 Les sous-listes (one2many possédées, « Salles requises ») restent hors de ce mécanisme : leurs
 lignes ne sont pas chargées avec la liste. Les filtrer suppose de confier le filtre au serveur
@@ -3417,6 +3960,92 @@ Modèles ordonnés : `RefCountry` (`"name"` : un pays créé avant la liste ISO,
 garde un petit id mais pas la tête de liste), `HalfBoardService`
 (`"start_minutes_after_midnight"`).
 
+### AQ. Performance du front à l'échelle d'un gros établissement (audit FRONT-2 à FRONT-6, 2026-12-30)
+
+Vague 1 de l'[audit d'architecture](audit_architecture.md) (section 6). Mesures « avant » de l'audit
+sur la base de démonstration (827 cours) ; mesures « après » refaites sous Node avec la réactivité
+réelle de Vue et des cours synthétiques de 3 ko (voir `suivi_audit_architecture.md`, entrée 12).
+
+**1. Pas de copie de toute la grille au glisser-déposer ([FRONT-3](audit_architecture.md#front-3)).**
+`onMoveCourse`, `onUnassignCourse` et `onTogglePinCourse` (`timetable.ts`) copiaient tous les cours
+(`JSON.parse(JSON.stringify(courses))`) avant la mise à jour optimiste, pour pouvoir l'annuler : 81 à
+136 ms par dépôt sur la démo, 670 à 785 ms avec 4 000 cours. `patchCourseOptimistically` remplace le
+seul cours touché par une copie modifiée et garde l'ancien objet, intact, pour l'annulation
+(`snapshotPlaces` reste ce qui sert à « Annuler » le geste). Les cours renvoyés par le serveur sont
+appliqués en lot (`applyServerCourses` / `replaceCourses`, une seule table d'index).
+
+**2. Réactivité superficielle sur les gros volumes ([FRONT-2](audit_architecture.md#front-2)).**
+- Plus de `watch` profond là où seuls les identifiants ou les références comptent :
+  `SearchableSelect.vue` (options, chacune avec l'enregistrement lié complet), `GenericList.vue`
+  (purge de la sélection : la référence et la longueur du tableau suffisent ; reconstruction des
+  colonnes : `fields` porte les options de toutes les relations).
+- `shallowRef` pour `genericItems`, `openApiSpec` et `fkOptionsCache` (`App.vue`) et pour les
+  collections de `stores/data.ts`. Règle : **une collection n'est jamais modifiée sur place, elle est
+  remplacée** (`setGenericItemAt`, `set…` du store, entrée de `fkOptionsCache` réécrite avec l'objet
+  entier). La requête TanStack du panneau maître est `shallow: true` : son résultat n'est plus
+  enveloppé dans `readonly(reactive(…))`.
+- `fkOptionsCache` n'est reconstruit que si les données de la requête ont changé (le cache émet un
+  événement à chaque changement d'état, observateur ajouté compris).
+- **Pas de `markRaw` sur `rawData`**, contrairement à la recommandation : ces objets sont ceux du
+  cache TanStack, partagés avec la grille (`timetable.ts`, qui les rend réactifs et les modifie) ; les
+  marquer couperait sa réactivité. Le `shallowRef` suffit à ne plus les envelopper.
+- La grille ne lit plus `dataStore.courseMap` (copie du store, désormais superficielle) : `courses`
+  reste la seule vérité, indexée par `courseById`.
+
+**3. Pages en parallèle et annulation ([FRONT-4](audit_architecture.md#front-4), court terme).**
+Voir § 15.N : pages après la première en parallèle, `signal` transmis à `fetch` par toutes les
+`queryFn` (`App.vue`, `useGenericCache`, `useTimetableLists`, `useMenuGuidance`, `GenericPivot`,
+`GenericDashboard`, la grille, l'assistant IA). Quitter un écran ou changer de ressource interrompt les
+téléchargements en vol. *Non fait* : retirer des listes les champs calculés lourds
+(`student_previews`, 2,5 ko par cours) — aucun moyen côté front de ne pas les demander tant que la
+route de liste n'accepte pas `fields=` ([SEP-5](audit_architecture.md#sep-5), temps 1, vague 2).
+
+**4. Visualiseur ([FRONT-5](audit_architecture.md#front-5)).**
+- **Cours par case** : `coursesByTimeslot`, un `computed` `Map<timeslot_id, Course[]>`
+  (`TimetableGrid.vue`) ; chaque case lit les cours de son créneau, puis filtre ceux de sa ressource
+  en mode « une grille par ressource », au lieu de filtrer tous les cours affichés.
+- **Volet virtualisé** : `composables/useVirtualList.ts`, liste à hauteurs variables connues
+  d'avance (la durée du cours à l'échelle de la grille : `composables/gridCellHeight.ts`, miroir
+  réactif de `--grid-cell-height` posé par `BaseGrid.vue`). Seules les cartes visibles, plus 400 px de
+  marge, sont rendues ; le `padding` de `.courses-window` tient la place des autres. Sous 50 cours,
+  tout est rendu. Un cours sélectionné hors de vue fait défiler la liste jusqu'à lui
+  (`scrollToIndex`).
+- **Mise à jour ciblée** : une création en dessinant ou une duplication ajoute les cours renvoyés
+  par le serveur, avec leurs exigences de salle lues par `?ids=` (`addCoursesToGrid`) ; annuler la
+  création ou la duplication les retire (`removeCoursesFromGrid`) ; une ressource modifiée ailleurs
+  ne fait relire qu'elle-même et les cours (`GRID_RELOAD_ON_MUTATION` : enseignants → enseignants et
+  cours ; classes, salles → elles, les cours et leurs exigences de salle ; cours → cours et exigences ;
+  groupes → cours), au lieu des huit ressources et des élèves. Les autres écrans voient les cours
+  marqués périmés (`invalidateQueries`, sans relecture forcée). Le rechargement complet (`loadData()`
+  sans argument) reste pour l'ouverture, le jeton d'écriture périmé et la fin d'un calcul.
+
+**5. Schéma de l'interface chargé une fois et mis en cache ([FRONT-6](audit_architecture.md#front-6),
+point 2).**
+- **Serveur** (`ui_endpoints.py::ui_schema`) : pour chaque (schéma de l'application, modules
+  inactifs de la base, langue), le schéma traduit est encodé en JSON **une fois**, compressé en gzip
+  une fois, et sa **version** est l'empreinte SHA-256 (16 caractères) de ce JSON — elle change donc
+  avec l'application, les modules actifs et la langue, et seulement avec eux. `whoami` l'annonce
+  (`ui_schema_version`).
+- **Adresse versionnée** : `GET /api/ui/schema?v=<version>` répond avec
+  `Cache-Control: private, max-age=31536000, immutable` quand `v` est la version courante (sinon
+  `private, no-cache`), `ETag` = version (304 sur `If-None-Match`), `Vary: Accept-Encoding`, et le
+  corps déjà compressé si le navigateur accepte gzip (le proxy le laisse tel quel). `private` : la
+  langue et les modules sont ceux de l'utilisateur et de sa base, aucun cache partagé ne la garde.
+- **Front** (`services/uiSchema.ts`) : une requête TanStack `['uiSchema']`, `staleTime: Infinity`,
+  lue par `App.vue` et par l'assistant IA via `AppHost.loadUiSchema` (plus de second téléchargement
+  par `llm_base/context.ts`). Activer un module ou changer de langue passe par un rechargement de la
+  page, donc par une nouvelle version.
+
+**6. Pages chargées à la demande ([FRONT-6](audit_architecture.md#front-6), point 3).** Toutes les
+routes (`routes.ts`), `App.vue` comprise, sont des `import()` : la page de connexion ne télécharge
+plus l'application, ni l'application la console d'instance. Fichiers chargés par `index.html`
+(`vite build`) : **432 ko → 203 ko bruts, 134 ko → 72 ko compressés** (entrée 273 → 98 ko, CSS
+d'entrée 74 → 20 ko ; `vendor` inchangé, 85 ko). `routes.test.ts` vérifie qu'aucune page n'est
+importée statiquement par `main.ts`.
+
+**7. Dépendance inutile retirée ([FRONT-6](audit_architecture.md#front-6), point 4)** : `vue3-swatches`
+(voir § 6.A) ; la référence `knip` du cliquet (§ 9.M) est à zéro.
+
 ## 16. Architecture Multi-Base et Routage HTTP
 
 Une même instance Skolastix peut héberger plusieurs bases indépendantes (une par établissement/
@@ -3432,7 +4061,8 @@ supplémentaire.
 
 `resolve_database` (`backend/app/core/database.py`) lit l'en-tête **`X-Skolastix-Database`**,
 valide le slug contre le registre (`db_registry.is_known_slug`, avec un chemin rapide pour un slug
-déjà résolu par ce process — évite un `glob`/une requête PostgreSQL à chaque requête), échoue en
+dont l'existence a déjà été constatée par ce process — évite un `glob`/une requête PostgreSQL à chaque
+requête), échoue en
 `428 {code: "DATABASE_REQUIRED"}` ou `404 {code: "DATABASE_UNKNOWN"}`, et échoue l'en-tête en
 retour. `get_db(slug: str = Depends(resolve_database))` s'appuie dessus explicitement — le graphe de
 dépendances FastAPI garantit l'ordre d'exécution, aucun middleware ASGI n'est nécessaire, et
@@ -3456,9 +4086,30 @@ lui-même n'est pas encore repris — limite connue, pas encore traitée).
 
 `db_registry.py` maintient un cache `{slug: (engine, sessionmaker)}` en mémoire process, créé
 paresseusement (`engine_for`/`sessionmaker_for`) et libéré explicitement (`dispose`, à la
-suppression d'une base). `SLUG_PATTERN` (alphanumérique/`_`/`-` seulement) empêche un slug fourni
-par le client de s'injecter dans un chemin de fichier ou une DSN construite par concaténation
-(`build_database_url`, §3.C).
+suppression d'une base). `SLUG_PATTERN` (alphanumérique/`_`/`-` seulement, ancré par `\A…\Z` : `$`
+accepterait un saut de ligne final) empêche un slug fourni par le client de s'injecter dans un
+chemin de fichier ou une URL de connexion (`build_database_url`, §3.C).
+
+**Aucune connexion vers une base inconnue** (audit d'architecture du 2026-12-29, SEC-2).
+`engine_for` valide le nom **avant** de créer un moteur — forme (`SLUG_PATTERN`) puis existence
+(`is_known_slug`) — et lève sinon `UnknownDatabaseError`, traduite en 404 (`error_handlers.py`).
+C'est le dernier rempart : les routes vérifient le nom elles-mêmes avant (réponse propre), mais un
+oubli ne rouvre plus rien. Auparavant, le moteur était créé d'abord ; en SQLite, la première
+connexion créait le fichier : `GET /api/instance/admin/databases/zz_fantome/modules`, appelé par
+n'importe quelle session, fabriquait `zz_fantome.db`, un nom hors motif rendait ensuite la liste des
+bases inutilisable (500), et le cache des moteurs grossissait sans limite. Conséquences :
+- le cache de `is_known_slug` est l'ensemble des slugs **dont l'existence a été constatée**
+  (`_verified`), et non plus le cache des moteurs : un moteur en cache ne prouve pas qu'une base
+  existe ;
+  `dispose` retire le slug des deux, pour qu'une base supprimée ne soit plus jamais rouverte ;
+- `known_slugs` écarte tout nom hors motif (fichier déposé à la main, base PostgreSQL créée hors de
+  Skolastix), et refiltre le préfixe en Python (dans `LIKE`, le `_` de `skolastix_` est un joker) ;
+- les chemins qui créent une base la créent **physiquement d'abord** (`db_admin_ops.create_database`
+  crée le fichier SQLite vide, `duplicate_database` la copie), puis l'ouvrent : elle est alors connue ;
+- seule exception, explicite : la base par défaut des usages mono-base (`DEFAULT_DB_NAME`, ouverte à
+  l'import de `database.py` avec `allow_missing=True`), que `init_db`, `init_demo` et le premier
+  lancement de l'application de bureau créent justement en s'y connectant. Une requête HTTP qui la
+  vise passe par `resolve_database`, qui exige qu'elle existe.
 
 Deux endpoints n'exigent PAS l'en-tête de base : `GET /api/health` (healthcheck — `/` sert l'IHM
 compilée, voir §23.C) et `GET /api/instance/
@@ -3825,7 +4476,19 @@ de `identity_providers:` (instance.yaml) au chargement du module — sans appel 
 découverte n'est récupéré qu'à l'usage réel), donc un provider "fictif" (EduConnect, métadonnées non
 joignables, voir instance.example.yaml) ne casse rien tant qu'il n'est pas réellement sollicité.
 `claim_mapping` (config par provider) associe chaque claim du fournisseur à nos champs
-(`external_subject`/`first_name`/`last_name`/`email`) — lu par `/api/auth/oidc/callback/{provider}`.
+(`external_subject`/`first_name`/`last_name`/`email`, et `email_verified` si le fournisseur nomme
+autrement cette revendication) — lu par `/api/auth/oidc/callback/{provider}`.
+
+**Adresse garantie (`email_verified`)** — audit d'architecture du 2026-12-29, SEC-5 point 2. Le
+callback range dans la session (`InstanceSession.email_verified`, reportée à chaque réémission du
+cookie) si le fournisseur se porte garant de l'adresse : revendication `email_verified` vraie (le
+booléen JSON, ou la chaîne `"true"` que certains envoient, `oidc.py::claim_is_true`), ou fournisseur
+déclaré `trust_email: true` (`config.py::IdentityProviderConfig`, faux par défaut,
+`oidc.py::provider_trusts_email`) — réservé à un annuaire qui n'émet que des adresses qu'il gère,
+JAMAIS à un fournisseur où chacun déclare la sienne. Sans adresse, rien n'est garanti. Seule une
+adresse garantie promeut un compte « en attente » (`database.py::current_db_user`, §24.B) ; un cookie
+émis avant ce champ vaut « non garanti » (une reconnexion suffit). L'auto-création
+(`auth.auto_provision_users`) n'en dépend pas : elle ne donne aucun droit.
 
 Une `SessionMiddleware` Starlette (`itsdangerous` en interne aussi) est nécessaire UNIQUEMENT pour
 qu'Authlib sécurise l'aller-retour vers le fournisseur (`state`/`nonce`) — cookie distinct de
@@ -3834,6 +4497,26 @@ qu'Authlib sécurise l'aller-retour vers le fournisseur (`state`/`nonce`) — co
 **Non vérifié** : aucun vrai fournisseur OIDC disponible en local pour tester le round-trip complet
 (redirection → consentement → callback → échange de code). Implémentation Authlib standard, mais à
 valider dès qu'un vrai fournisseur (EduConnect réel ou tout autre) est disponible.
+
+**Destination après connexion (`next`) — une seule règle, côté serveur et côté front** (audit
+d'architecture du 2026-12-29, SEC-4 « redirection ouverte »). Avant : `oidc_callback` faisait
+`RedirectResponse(url=next)` sans contrôle (`…/oidc/login/…?next=https://site-piege.example`
+renvoyait l'utilisateur fraîchement connecté vers un site qui imite Skolastix) ; `oidc_login`
+collait `next` sans l'encoder dans l'adresse de retour envoyée au fournisseur (un `&` y ajoutait des
+paramètres) ; côté front, `Login.vue` suivait `window.location.href = next` après une connexion
+locale, et `PasswordChange.vue` mettait `next` dans un lien (`javascript:` y exécutait du code).
+Règle : `next` est un chemin de l'application — il commence par `/`, mais ni par `//` ni par `/\`
+(lus par les navigateurs comme une adresse d'un autre site), et ne contient aucun caractère de
+contrôle (le navigateur retire tabulations et sauts de ligne : `/<tab>/site` deviendrait `//site`) ;
+sinon, il est remplacé par la destination par défaut (`/`, ou `/admin` pour le mot de passe maître).
+Côté serveur, `auth_endpoints.py::safe_next()` ; côté front, `utils/safeNext.ts::safeNext()` (et
+`nextFromLocation()`), appliquée par toutes les pages qui lisent `?next=` (`Login.vue`,
+`MasterLogin.vue`, `PasswordChange.vue`, `SelectDatabase.vue`). Les deux suites de tests portent les
+mêmes cas (`backend/tests/test_auth_redirect.py`, `frontend/src/utils/safeNext.test.ts`). Pendant
+l'aller-retour OIDC, `next` attend, contrôlé, **dans la session** (`request.session["oidc_next"]`,
+le cookie signé qu'Authlib utilise déjà pour `state`), et `oidc_callback` le relit (et le recontrôle)
+au retour ; l'adresse de retour enregistrée chez le fournisseur reste fixe, et un `next` passé au
+callback n'a plus d'effet. Vérifié par un fournisseur simulé (`test_auth_redirect.py`).
 
 ### F. Routes `/api/auth/*` et flux de connexion — pourquoi le provider local a besoin d'un champ "base"
 
@@ -3884,7 +4567,8 @@ l'intention de conception d'origine est ainsi rétablie sans rien retirer au rai
 Deuxième conséquence, celle-là restée implicite et bien plus grave (voir §24) : l'identité locale
 posée dans la session ne retenait QUE l'identifiant saisi, jamais la base dans laquelle le mot de
 passe avait été vérifié — elle valait donc comme identité d'INSTANCE. Corrigé par `db_slug`
-(`core/instance_session.py`).
+(`core/instance_session.py`), et par une règle unique, `identity_valid_in(session, slug)`, appliquée
+aux données (`current_db_user`) comme à la console d'instance (§19.E).
 
 ### G. Réinitialisation de mot de passe (provider "local" uniquement)
 
@@ -3942,6 +4626,18 @@ compte local corresponde ou non à l'identifiant fourni — un email n'est envoy
 existe réellement, mais rien dans la réponse HTTP ne permet à l'appelant de le déduire. Même
 principe pour `password_reset_confirm` : jeton invalide, expiré, ou déjà utilisé produisent tous le
 même message générique (`PasswordResetToken.consume` ne distingue jamais la raison précise).
+
+**Ni par le temps de réponse** (audit d'architecture du 2026-12-29, BACK-8 point 2) : la route
+attendait l'envoi du courriel (`await send_password_reset_email`) seulement quand le compte
+existait — quelques centaines de millisecondes de plus, qui révélaient l'existence du compte. Le
+courriel part désormais **après** la réponse (`BackgroundTasks` de FastAPI,
+`_send_reset_email_after_response`, qui journalise un échec d'envoi). La route est passée en `def` :
+son SQL ne tourne plus sur la boucle d'événements (§18.K). Reste une différence de quelques
+millisecondes (écriture du jeton, une ligne) ; l'écrire dans la tâche de fond demanderait une
+session à part, la session de la requête étant fermée avant les tâches de fond. `create_database`,
+elle, garde l'envoi dans la requête (le résultat est rapporté par `password_reset_email_sent`, et
+seul un super-administrateur l'appelle) : passée en `def`, elle envoie depuis son fil par sa propre
+boucle (`asyncio.run`).
 
 **Bug réel trouvé en vérifiant ce mécanisme en conditions réelles** (pas par pytest seul) : voir
 §16.F — la trace de l'échec SMTP attendu (config fictive de dev) était elle-même remplacée par une
@@ -4033,6 +4729,36 @@ messages de log ("base : `<slug>`") — désormais redondant avec le `[db=...]` 
 laissé tel quel (inoffensif) ; les filtres fail2ban continuent eux aussi d'accepter n'importe quelle
 valeur pour le `[db=...]` externe (`\[db=\S+\]`), par robustesse, sans plus en dépendre pour la
 raison qui avait initialement motivé ce choix.
+
+**Trois compteurs, temps constant, compteur borné** (audit d'architecture du 2026-12-29, SEC-4
+« limitation de débit contournable »). Trois faiblesses du plancher applicatif, trois corrections :
+
+- **la pulvérisation passait** : le seul compteur était tenu par `ip|base|identifiant` — essayer UN
+  mot de passe courant sur mille comptes, depuis une adresse, ne touchait jamais deux fois la même
+  clé. `login_local` tient désormais trois compteurs d'échecs à la fois (`_login_counters`), tous
+  contrôlés avant le calcul Argon2 et incrémentés à chaque échec : `login_local` (`ip|base|
+  identifiant`, `auth.rate_limit_attempts`, 10), `login_local_ip` (l'adresse seule, tous comptes,
+  `auth.rate_limit_attempts_per_ip`, 50 — plus large, un établissement sortant souvent par une seule
+  adresse) et `login_local_account` (`base|identifiant`, toutes adresses,
+  `auth.rate_limit_attempts_per_account`, 20 — protège un compte visé depuis plusieurs adresses ;
+  revers assumé, le compte est alors bloqué pour tous le temps de la fenêtre, titulaire compris) ;
+- **le temps de réponse révélait les comptes** : pour un identifiant inconnu (ou un compte local
+  sans mot de passe), `verify_local_password` répondait sans calculer d'Argon2, des dizaines de
+  millisecondes plus tôt. Il vérifie désormais le mot de passe contre une empreinte factice
+  (`models/user.py::_DUMMY_PASSWORD_HASH`, calculée une fois au chargement) : les deux cas prennent
+  le même temps. La réinitialisation du mot de passe vise le même objectif par l'envoi différé du
+  courriel (BACK-8, chantier distinct) ;
+- **le compteur grossissait sans limite** : un dictionnaire avec une entrée par clé, jamais retirée,
+  même vide. Désormais (`core/rate_limit.py`) : un compteur vidé par la fenêtre est **retiré** ; les
+  compteurs sont rangés par dernière tentative (`OrderedDict`), et chaque enregistrement balaie en
+  tête ceux qui ont expiré ; au-delà de `MAX_KEYS` (100 000), le moins récemment touché est oublié.
+  `enforce` ne crée plus jamais d'entrée (l'ancien `defaultdict` en créait une à chaque contrôle,
+  succès compris). Accès sous verrou : les routes `def` tournent dans un pool de threads.
+
+Avec plusieurs workers (BACK-8), le compteur devra passer en base ou dans un stockage partagé ;
+fail2ban reste la première barrière, par adresse IP. Tests : `test_local_login_security.py::
+TestRateLimitCounters` (pulvérisation arrêtée, compte visé depuis six adresses protégé, Argon2
+factice appelé et de même durée, compteur plafonné, compteur expiré retiré).
 
 ### I. Désactivation de compte (`User.active`) et robustesse des mots de passe locaux
 
@@ -4195,19 +4921,91 @@ ouvrirait l'accès à tous les enregistrements où le champ est vide (ex : les �
 `NULL` plutôt que faux, pour que ni `!` ni `!=` ne rouvrent l'accès ; l'autre branche d'un `|` garde
 son effet. Un `null` écrit explicitement dans la règle garde son sens (« champ vide »).
 
-### D. `display_name` d'une relation non lisible
+### D. Nom des enregistrements liés : renvoyé avec chaque ligne (`relation_names`)
 
-`GET /api/generic/{resource}/{item_id}/display_name` (`generic.py::make_display_name_endpoint`) —
-`core/access_control.py::get_display_name_unchecked(db, model, obj_id)` lit le SEUL `display_name`
-via `db.get()`, en contournant totalement le filtre de lecture. Décision de sécurité assumée : le
-nom d'un objet lié reste toujours visible, jamais ses autres champs — sans elle, tout formulaire/
-liste/widget relation casserait dès qu'un droit restrictif existe (l'utilisateur ne pourrait plus
-voir le nom d'une ressource qu'il ne peut pas lire en entier, ex: le professeur d'un cours qu'il
-peut consulter). **Frontend non câblé sur cet endpoint pour l'instant** — `useGenericCache.ts`
-continue d'appeler la liste générique standard (filtrée) pour peupler les options de relation ;
-faire en sorte que le frontend bascule automatiquement sur ce nouvel endpoint quand une valeur de
-relation est absente des options chargées reste à faire (pas de groupe restrictif réellement
-utilisé aujourd'hui pour l'exercer, seul le groupe "Admin", sans restriction, existe).
+**Principe (Odoo).** Le nom d'un enregistrement lié reste visible, jamais ses autres champs — mais
+**seulement parce qu'il figure dans une ligne que l'utilisateur a le droit de lire**. Un professeur
+que l'utilisateur ne peut pas lire garde donc son nom dans la ligne d'un cours qu'il peut lire ;
+un compte sans aucun droit n'obtient aucun nom. Odoo renvoie `[id, display_name]` pour un
+many2one et lit ce nom en `sudo`. Mis en place le 2026-12-29 (audit d'architecture, SEC-4,
+FRONT-6 point 1, SEP-5 temps 1).
+
+**Historique : la route supprimée.** Jusqu'au 2026-12-29, `GET /api/generic/{ressource}/{id}/display_name`
+(`make_display_name_endpoint`, `access_control.get_display_name_unchecked`) lisait en mode système
+le nom de **n'importe quel** enregistrement, sur simple identifiant : un compte sans aucun groupe
+voyait `total: 0` sur `/students`, mais obtenait « Arthur MOREAU » par
+`/students/{id}/display_name`. Contrairement à ce que disait cette section, le front l'utilisait
+depuis le 2026-12-23 (`services/displayNames.ts`) pour une valeur absente des options d'un widget,
+une requête par valeur (200 requêtes pour regrouper une liste par une relation dont 200 valeurs
+manquaient). La route, `get_display_name_unchecked` et `services/displayNames.ts` sont supprimés.
+
+**Le contrat.** Chaque ligne renvoyée par l'API générique (liste, lecture, création, modification,
+duplication, résultat d'une méthode qui renvoie des enregistrements, cours renvoyés par la grille)
+porte une clé `relation_names` ; **la valeur des champs ne change pas** (`teacher_id: 5`,
+`teacher_ids: [1, 2]`), pour ne rien casser du front qui les lit comme des identifiants :
+
+```json
+{"subject_id": 3, "teacher_ids": [1, 2],
+ "relation_names": {"subject_id": [3, "Mathématiques"], "teacher_ids": [[1, "DUPONT Jean"], [2, "MARTIN Léa"]]}}
+```
+
+Une paire `[id, nom]` pour une valeur simple, la liste des paires pour une valeur multiple, comme
+Odoo. La paire porte l'identifiant : si l'utilisateur change la valeur dans un formulaire, l'ancien
+nom ne s'affiche jamais pour la nouvelle valeur. Écart voulu avec Odoo, qui remplace la valeur
+du champ par la paire : nos écrans, la grille, les domaines et les charges utiles lisent tous
+`subject_id` comme un nombre, et le changer partout aurait été un chantier à lui seul.
+`relation_names` est déclarée dans le schéma de **lecture** (sans quoi la réponse, validée par ce
+schéma, la perdrait), avec `hidden` (jamais une colonne ni un champ de fiche) ; elle n'existe pas
+dans les schémas de création et de mise à jour.
+
+**Les champs nommés** (`core/api/relation_names.py::relation_fields`, calculé une fois par
+modèle) : exactement ceux que le schéma publie avec une `resource` — clé étrangère, champ lié ou
+calculé qui déclare `info["resource"]`, vrai many2many (table d'association), champs d'audit
+compris. Pas une relation possédée (one2many) : ses lignes sont lues depuis la ressource enfant
+(`OwnedRelationField`), avec leur propre nom.
+
+**Les règles de lecture.**
+- Les noms des cibles se lisent en **mode système, en lot** : une requête par modèle cible pour
+  toute la page (par lots de 500 identifiants), jamais une par ligne, et **pour le seul nom**
+  (traduit s'il reprend une valeur livrée par un module, § 28.L).
+- Seuls les identifiants présents dans les lignes renvoyées sont nommés ; ces lignes ont déjà
+  passé le filtre de lecture de l'utilisateur (§ M). Rien d'autre n'est lisible par ce chemin.
+- Un many2many est relu, lui aussi, en mode système **pour ses identifiants**, quand l'utilisateur
+  est restreint : le lien (« ce cours a ce professeur ») appartient à la ligne lisible. Sans cela,
+  le chargement de la collection, filtré par les règles de la cible, ferait disparaître le
+  professeur de la relation. Une relation possédée reste filtrée (§ M). Limite connue, inchangée :
+  à l'écriture, `update()` ne rattache que des cibles lisibles ; un lien vers une cible illisible
+  n'est ni ajouté ni retiré par le formulaire (SQLAlchemy ne compare qu'avec la collection
+  chargée, filtrée).
+
+**Coût.** `generic.py::serialize_records` sérialise les lignes, puis ajoute les noms
+(`attach_relation_names`) : une requête par modèle cible et, pour un utilisateur restreint, une
+pour relire les lignes et une par many2many — un coût fixe par page, indépendant du nombre de
+lignes. Le nom d'une cible peut lire des relations (« 6e A - Allemand » lit la partition et sa
+classe) : elles sont chargées en lot avec les cibles, d'après les relations que déclare le modèle
+(`_display_name_depends`, § 15.AN). Mesuré sur la base de démonstration (500 lignes) : cours,
+12 requêtes et 15 à 25 ms ; élèves, 8 requêtes, 10 ms (55 et 77 requêtes avant les déclarations
+`_display_name_depends`). `sqla_to_dict` (un seul enregistrement) passe par le même chemin. Une
+boucle qui sérialise plusieurs enregistrements doit appeler `serialize_records`, jamais
+`sqla_to_dict` ligne par ligne.
+
+**Côté front** (`utils/relationNames.ts`) : `relationNamesOf(ligne, champ)` donne les noms par
+identifiant. Ils servent :
+- aux widgets de relation (`widgets/registry.ts` les passe dans `relation.labels`, lus par
+  `useRelationAutocomplete.labelOf`) pour une valeur absente des options (§ 31.E) ;
+- au regroupement de `GenericList` (libellé d'un groupe sur une relation, § 15.Z) et au texte
+  d'une cellule (`getDisplayValue` : copie, tri, recherche) ;
+- au formulaire de modification groupée (noms de la première fiche).
+À défaut (valeur choisie dans la session sans nom connu), le libellé est « Élément n° 12 ». Une
+valeur choisie par « Rechercher plus… » prend le nom de la ligne choisie (`GenericListModal` émet
+les lignes avec les identifiants).
+
+**Tests** : `backend/tests/test_relation_names.py` (contrat, compte sans groupe, professeur
+illisible nommé dans un cours lisible, seuls les identifiants des lignes lisibles nommés, coût
+indépendant du nombre de lignes et des cibles, déclarations `_display_name_depends` valides) ;
+front : `utils/relationNames.test.ts`, `GenericList.groupLabels.test.ts`,
+`SearchableSelect.relation.test.ts`, `SearchableMultiSelect.relation.test.ts`,
+`widgets/registry.test.ts`.
 
 ### E. Garde-fou RPC (`base.py::requires_access`, `generic.py::_check_rpc_access`)
 
@@ -4227,24 +5025,24 @@ comportement réel d'Odoo, pas un simple alignement dessus.
 
 ### F. Audit des contournements du CRUD (`backend/app/modules/timetable_base/timetable_routes.py`)
 
-`/api/timetable/*` (score, heatmap, solve/stop/reset, structures/simulate-change/apply-change) ne
-passe jamais par le CRUD générique — deux traitements distincts, selon que la route mute des
+`/api/timetable/*` (score, heatmap, solve/stop/reset ; `structures/simulate-change`/`apply-change`
+jusqu'à leur suppression, audit SEP-4, § 15.AJ) ne passe jamais par le CRUD générique — deux traitements distincts, selon que la route mute des
 données ou non :
-- **Routes qui mutent déjà via `Course.update()`** (`PUT /courses/{id}`, `apply-change`) :
+- **Routes qui mutent déjà via `Course.update()`** (`PUT /courses/{id}`) :
   héritent automatiquement du contrôle d'instance — mais leur LECTURE initiale utilisait `db.get()`/
   une requête brute, contournant le filtre de lecture. Corrigé : `Course.read(db, domain=...)` (pas
   `db.get()`) pour `update_course`, `Course._apply_access_read_filter()` appliqué à la requête brute
-  de `apply_change`/`simulate_change` — un cours hors du domaine de l'utilisateur reste invisible
+  des routes de placement — un cours hors du domaine de l'utilisateur reste invisible
   (404), pas juste protégé en écriture après avoir déjà révélé son existence.
-- **Routes sans équivalent CRUD** (`score`, `heatmap`, `simulate-change`, `solve`, `stop`, `reset`) :
+- **Routes sans équivalent CRUD** (`score`, `heatmap`, `solve`, `stop`, `reset`) :
   vérification explicite (`_require_course_access(db, "read"|"write")`), portant sur le MODÈLE
   Course et non par enregistrement — ces routes agissent sur **tous** les cours à la fois, jamais
   sur un cours précis. D'où un traitement **dissymétrique entre lecture et écriture** :
-  - *lecture* (`score`, `heatmap`, `simulate-change`) : `perm_read` suffit, un domaine restrictif
+  - *lecture* (`score`, `heatmap`) : `perm_read` suffit, un domaine restrictif
     n'est pas appliqué. Ces routes renvoient des agrégats calculés sur l'ensemble des cours — un
     lecteur restreint par domaine voit donc un score global. **Limite assumée**, verrouillée par un
     test pour qu'elle ne change pas par inadvertance ;
-  - *écriture* (`stop`, `reset`, `apply-change`) :
+  - *écriture* (`stop`, `reset`) :
     `perm_write` **ne suffit pas** s'il est assorti d'un domaine. Un domaine signifie « vous pouvez
     écrire sur CE sous-ensemble », or ces routes ne savent pas se restreindre à un sous-ensemble :
     les laisser passer ferait déborder l'écriture hors du domaine, exactement ce que le domaine
@@ -4280,32 +5078,12 @@ par construction — pas de risque nouveau pour ce cas. Une méthode `@exposed`/
 elle-même des données agrégées d'un AUTRE modèle échapperait, elle, au filtrage ligne par ligne —
 hors du périmètre "droits par modèle" retenu ici (pas de droit au niveau champ).
 
-**Format des deux routes de changement de structure** (repris de l'ancien
-`specs/contracts/api.md` §5 et vérifié contre le code ; ces routes acceptent un corps non typé
-`Dict[str, Any]`, que la documentation automatique `/api/docs` ne détaille donc pas). Seul
-appelant : la suppression d'une ressource depuis une liste générique (`App.vue::onDeleteGeneric`),
-qui simule, fait confirmer l'impact à l'utilisateur, applique, puis supprime la ressource.
-
-- **Corps commun** : `{"action": "DELETE_RESOURCE", "resource_type": "Teacher", "resource_id": 3}`
-  (`payload` est envoyé par le frontend mais **n'est lu par aucune des deux routes**).
-- **`POST /api/timetable/structures/simulate-change`** (lecture) : liste les cours **placés**
-  qui seraient retirés de la grille. `action` doit valoir `DELETE_RESOURCE` ou
-  `UPDATE_GROUP_PARTITION`, sinon aucun impact n'est renvoyé. `resource_type` traité : `Teacher`,
-  `NonTeachingStaff`, `Classroom` (via les exigences de salle), `Division`, `Group` — tout autre
-  type renvoie un impact vide. Réponse :
-  `{"can_proceed": true, "impacted_sessions_count": N, "impacted_sessions": [{"session_id", "course_label", "timeslot", "reason"}]}`.
-  Le vocabulaire « session » date d'un découpage Course/Session jamais réalisé :
-  `session_id` est l'**identifiant du cours**.
-- **`POST /api/timetable/structures/apply-change`** (écriture) : retire de la grille chaque cours
-  placé concerné, via `Course.update()` avec `timeslot_id = None` **et `classroom_requirement_ids
-  = []`** : ses exigences de salle sont vidées aussi. `action` est **ignoré**. Réponse :
-  `{"success": true, "deplaced_sessions_count": N, "diagnostic_history_id": 42}`.
-
-**Écarts connus, non corrigés** : `apply-change` ne traite pas `NonTeachingStaff` alors que
-`simulate-change` le fait (la simulation annonce des cours qui ne seront pas retirés de la grille ;
-la suppression du personnel qui suit ne casse rien, le cours perd simplement ce personnel) ;
-`diagnostic_history_id` vaut toujours `42` en dur, aucun historique de diagnostic n'étant
-enregistré ; `can_proceed` vaut toujours `true`.
+**Routes de changement de structure** (`simulate-change`, `apply-change`) : **supprimées** (audit
+d'architecture du 2026-12-29, SEP-4). La règle qu'elles orchestraient depuis l'interface — retirer de
+la grille les cours placés qui utilisent une ressource supprimée — est dans le `delete()` des
+modèles, en une transaction, et son impact passe par la confirmation générique (409) : voir § 15.AJ,
+« Suppression avec impact ». Leurs écarts (personnel non enseignant oublié par `apply-change`,
+`diagnostic_history_id` à 42 en dur) disparaissent avec elles.
 
 ### G. Amorçage structurel (`init_db.py::seed_admin_access`)
 
@@ -4419,6 +5197,7 @@ depuis `main.py`) fait la traduction **une fois pour toutes les routes** :
 | `UnsupportedOperationError` | 405 | opération interdite sur ce modèle |
 | `ExclusiveModeActiveError` | 423 | écriture pendant une résolution du solveur |
 | `CompositionError` | 400 | composition de cours invalide |
+| `HeatmapUnavailableError` | 500 | aide au placement impossible (`timetable_solver`) — message générique, cause et pile d'appels au journal |
 | `ValueError` | 400 | validation métier — convention du projet (une centaine d'occurrences) |
 | `IntegrityError` | 400 | contrainte SQL — message générique, le SQL est journalisé, jamais renvoyé |
 | `RequestValidationError` | 422 | données reçues non conformes au schéma (Pydantic) — voir ci-dessous |
@@ -4447,6 +5226,19 @@ Conséquence directe : `create`/`update`/`delete`/`defaults`/`call` n'ont plus *
 d'exception. `instance_call` conserve un `except Exception: db.rollback(); raise` — il re-lève au
 lieu de traduire, le rollback explicite documentant qu'aucune transaction à moitié écrite ne doit
 survivre à cet endpoint (`get_db` en ferait un de toute façon).
+
+**Jamais de pile d'appels dans une réponse** (audit d'architecture du 2026-12-29, MOD-4). La pile
+d'appels va au journal (`logger.exception`), le navigateur reçoit un `detail` générique. Le dernier
+écart était l'adaptateur Timefold de l'aide au placement
+(`timefold_engine/course_placement_adapter.py::calculate_course_heatmap`) : en cas d'échec du code
+Java, il répondait 200 avec `{"error": …, "traceback": …}`, que le front prenait de surcroît pour une
+aide au placement. Il journalise maintenant l'erreur et lève `HeatmapUnavailableError`
+(`engine_protocol.py`, déclarée dans les `HTTP_EXCEPTIONS` du module `timetable_solver`), traduite en
+500 au format habituel ; le front affiche alors « aide indisponible » (`fetchCourseHeatmap` rend
+`null`). Le code Java (`java_heatmap_hook/`) n'est pas modifié (décision du 2026-12-29). Tests :
+`timetable_solver/tests/test_solver.py::test_calculate_heatmap_java_propagates_errors_instead_of_swallowing_them`,
+`test_heatmap_failure_reaches_the_browser_as_a_generic_error`. L'enveloppe d'erreur unique, avec des
+codes déclarés, reste à venir (SEP-6, vague 2).
 
 ⚠️ Exception délibérée : `make_onchange_endpoint` garde son `except Exception` et répond **200**
 avec `{"status": "error", "message": …, "diff": {}}`. Un onchange qui échoue ne doit pas bloquer la
@@ -4504,6 +5296,21 @@ contrôle y est porté par l'ORM (`_read` applique les `ir.rules` quel que soit 
 le routage. La contrepartie du choix retenu ici (point d'application au niveau `read()`, §18.B) est
 précisément qu'il dépend d'un câblage de routage correct — ce garde-fou est ce qui rend ce câblage
 non-oubliable.
+
+**Routes `async def` et session SQL** (audit d'architecture du 2026-12-29, BACK-8 point 2). Une route
+`async def` s'exécute **sur la boucle d'événements** du worker : tant qu'elle fait un travail
+synchrone, aucune autre requête de ce worker n'avance, pour aucun établissement. Une route `def` est
+exécutée par FastAPI dans un fil à part. La session SQLAlchemy étant synchrone, `create_database`
+figeait tout le worker environ 3 s (création de la base, modules, données de départ) et
+`password_reset_request` faisait son SQL sur la boucle : les deux sont passées en `def`.
+`generate_report` lisait aussi les modules inactifs sur la boucle avant ses `run_in_threadpool` :
+corrigé. Règle vérifiée par `tests/test_async_routes.py`, sans liste d'exceptions : dans une route
+`async def`, la session reçue par `Depends(get_db)` ne sert **que** d'argument à
+`run_in_threadpool(...)` (seul `db.get_bind()`, qui ne parle pas à la base, est toléré), et aucune
+session n'est ouverte à la main (`sessionmaker_for`, `Session(...)`) hors de `run_in_threadpool`.
+Le test vérifie aussi qu'il voit bien les routes concernées (rapports, assistant IA) et qu'il
+attrape une route fautive fabriquée pour l'occasion. Une route `async` ne se justifie que par une
+attente réelle (fournisseur d'identité, assistant IA, pool d'impression) ; sinon, `def`.
 
 ### L. Groupes système protégés, groupe "Consultation", dernier administrateur
 
@@ -4698,9 +5505,19 @@ with sudo(db) as sdb:   # mode système délibéré : <pourquoi> (exigé par tes
   soit le droit de l'utilisateur sur l'écran des paramètres.
 - **Le score et la carte de chaleur** (`timetable_solver/timetable_routes.py`) : agrégats sur tous les
   cours, limite assumée (§ F).
-- **Le nom affiché** (`get_display_name_unchecked`, et `display_name` dans `sqla_to_dict` pour un
-  utilisateur restreint) : le nom d'un enregistrement reste toujours visible (§ D), même composé de
-  champs d'une cible illisible.
+- **Le problème du calcul** (`GET /api/solver/{kind}/problem`, `solver_routes.py`, depuis le
+  2026-12-30) : filtré par les droits, il était partiel (élèves, enseignants ou contraintes illisibles
+  pour l'utilisateur), et le calcul, le score et l'aide au placement faits dans le navigateur
+  différaient de ceux du serveur. Lu en mode système **sous bail** (le verrou n'est accordé qu'à un
+  droit d'écriture sans domaine sur les cours, et le résultat s'écrit sur tous les cours : c'est un
+  calcul serveur, qui lit tout), et **en aperçu** (`preview=true`) quand le droit de lecture des
+  cours n'a pas de domaine. Un lecteur restreint à une partie des cours garde, en aperçu, un problème
+  filtré : ce sont des données brutes des cours, pas un agrégat comme le score ; son score et son aide
+  au placement locaux portent sur les cours qu'il voit (`test_access_control.py`).
+- **Le nom affiché** (`display_name` dans `sqla_to_dict` pour un utilisateur restreint, et le nom
+  des enregistrements liés, `relation_names`) : le nom d'un enregistrement d'une ligne lisible reste
+  toujours visible (§ D), même composé de champs d'une cible illisible ; les identifiants des
+  many2many d'une ligne lisible y sont relus en mode système.
 - **Les trois contournements étroits** qui existaient déjà sous forme de drapeau
   (`change_password`, `set_preferences`, et la lecture de sa propre connexion locale dans `whoami`)
   passent par `sudo` : la lecture de la connexion locale de l'utilisateur est elle aussi filtrée
@@ -4756,12 +5573,30 @@ des relations (`criterion_city_id`, `unaccompanied_courses`) coûtent encore une
 choix assumé, un mécanisme de dépendances déclarées (façon `@api.depends`) a été écarté comme trop
 complexe pour le gain. Garde-fou : `test_list_prefetch.py` (coût indépendant du nombre de lignes).
 
+**Taille de page plafonnée** (audit d'architecture du 2026-12-29, BACK-4) : `limit` vaut au plus
+1 000 (`generic.py::MAX_LIST_LIMIT`, `Query(le=…)` : 422 au-delà). Sans borne, un seul
+`?limit=100000` occupait le worker unique, pour toutes les bases de l'instance, avec le seul droit de
+lecture. Le navigateur est compatible : `fetchAllGenericItems` pagine par 500, `fetchGenericList`
+demande 1 000 par défaut et les autres appels moins.
+
+**Préchargement pour un utilisateur restreint** (`system_mode.prefetch_for_serialization`, audit
+BACK-5) : avant de sérialiser une page, les cibles des champs liés sont chargées en mode système,
+une requête par relation. Seules les vraies relations de l'ORM se préchargent
+(`sa_inspect(cls).relationships`) : un champ lié peut passer par une propriété Python
+(`constraint_record` de `Teacher` et `Division`), que `selectinload` refusait (`ArgumentError`) —
+d'où une erreur 500 des listes Professeurs et Classes pour les groupes « Consultation » et
+« Gestionnaire », les seuls dont une lecture est filtrée. Une telle propriété est lue ligne par
+ligne à la sérialisation. Garde-fou : `test_restricted_lists.py` ouvre **chaque** route de liste
+de `MODEL_MAP` pour un membre de chacun des deux groupes (contre-épreuve faite : sans le correctif,
+`teachers` et `divisions` répondent 500).
+
 **Changements de comportement.**
 - Une requête écrite à la main dans un endpoint ou un RPC est filtrée comme le reste. Deux tests qui
   vérifiaient l'état de la base avec la session d'un utilisateur simulé repassent en mode système
   avant leurs assertions (`test_instance_admin.py`).
 - Un many2one non lisible lève `AccessDeniedError` ; les listes `_ids` ne contiennent plus que des
-  enregistrements lisibles.
+  enregistrements lisibles — sauf, depuis le 2026-12-29, celles d'un vrai many2many dans une ligne
+  renvoyée par l'API, relues en mode système avec le nom de chaque cible (§ D).
 - La règle § 22.B (« jamais par traversée ») n'est plus une contrainte de sécurité.
 
 **Coût mesuré** (`test_orm_read_rules.py::TestCost`) : aucune requête de plus pour un utilisateur
@@ -4781,7 +5616,7 @@ Deux niveaux d'accès distincts, jamais confondus :
 
 | | Super-admin (`super_admins` nommés, ou mot de passe maître) | Admin d'une base précise |
 |---|---|---|
-| Bases visibles | **Toutes** les bases de l'instance | Uniquement celles où il est membre du groupe `Admin` |
+| Bases visibles | **Toutes** les bases de l'instance | Uniquement celles où il est membre du groupe `Admin` (identité locale : sa seule base, §19.E) |
 | Créer / dupliquer une base | ✅ | ❌ (réservé, évite la prolifération incontrôlée) |
 | Sauvegarder / restaurer / supprimer | ✅ (toutes) | ✅ (uniquement ses bases) |
 
@@ -4861,9 +5696,11 @@ TestPendingPairingPromotion`).
 
 ### C. Opérations physiques sur une base (`core/db_admin_ops.py`)
 
-- **Créer** : SQLite — rien à faire à part (le fichier est créé à la volée par `create_engine()`) ;
-  PostgreSQL — `CREATE DATABASE` via une connexion de maintenance dédiée (`AUTOCOMMIT`, base
-  "postgres", jamais mise en cache dans `db_registry`). Suivi de `init_db.py::init_prod_data(slug=
+- **Créer** : SQLite — fichier vide créé explicitement (`touch`, jamais par-dessus un fichier
+  existant), pour que la base soit connue avant que le registre accepte de l'ouvrir (§16.B : plus
+  aucun fichier n'est créé par une simple connexion) ; PostgreSQL — `CREATE DATABASE` via une
+  connexion de maintenance dédiée (`AUTOCOMMIT`, base "postgres", jamais mise en cache dans
+  `db_registry`). Suivi de `init_db.py::init_prod_data(slug=
   ...)` (schéma + réglages + groupe Admin) et du pré-appariement ci-dessus.
 - **Dupliquer** (super-admin uniquement) : SQLite — `VACUUM INTO` vers un nouveau fichier ;
   PostgreSQL — `CREATE DATABASE new WITH TEMPLATE old` (exige qu'aucune AUTRE connexion ne soit
@@ -4880,10 +5717,16 @@ TestPendingPairingPromotion`).
   §24 pour la raison (c'était la seule route de l'application ayant la forme d'une cible CSRF). Les
   octets sont en outre confrontés à la signature du format attendu (`SQLite format 3` / `PGDMP`)
   **avant** toute écriture — se tromper de fichier renvoie désormais une erreur claire au lieu de
-  détruire la base.
+  détruire la base. Depuis l'audit d'architecture (SEC-3), la sauvegarde est restaurée **à côté**
+  de la base, sous un rôle dédié (PostgreSQL), son schéma contrôlé, et elle ne remplace la base
+  qu'une fois tout réussi : voir §19.F.
 - **Supprimer** : `db_registry.dispose(slug)` d'abord (ferme les connexions en cache), puis
-  suppression physique (fichier SQLite, `DROP DATABASE` PostgreSQL). Même exigence de confirmation
-  que restaurer.
+  suppression physique (fichier SQLite, `DROP DATABASE` PostgreSQL, puis le rôle dédié de la base,
+  §19.F). Même exigence de confirmation que restaurer.
+- **Rôle dédié (PostgreSQL)** : créer et dupliquer une base créent aussi son rôle
+  `skolastix_db_<base>`, propriétaire de la base (§19.F). Si le rôle applicatif n'a pas le droit
+  `CREATEROLE`, la base est créée comme avant, au rôle applicatif, avec un avertissement au journal ;
+  seule la restauration est alors refusée.
 
 ### D. Routes (`api/instance_endpoints.py`) et IHM (`frontend/src/pages/AdminConsole.vue`, route `/admin`)
 
@@ -4899,7 +5742,9 @@ initialement dans le plan : inutile, `vue-router` gère déjà proprement une pa
 
 ⚠️ Limite assumée (documentée dans le plan) : `administrable_databases()` pour un admin non-super
 ouvre une session par base découverte pour vérifier son appartenance au groupe `Admin` — acceptable
-pour des dizaines de bases, à mettre en cache au-delà si besoin.
+pour des dizaines de bases, à mettre en cache au-delà si besoin. Une base illisible (fichier vide ou
+abîmé) est journalisée et écartée de la liste, sans la faire échouer (`_checked_in_each`) : c'est la
+même liste qui sert le sélecteur de base des comptes fédérés (`databases_for_identity`).
 
 **Vérification effectuée** : suite dédiée (`backend/tests/test_instance_admin.py` — `master_auth` :
 mot de passe correct/incorrect, désactivé par défaut, aucun verrouillage même après de nombreux
@@ -4910,6 +5755,142 @@ sauvegarder → restaurer → supprimer une base jetable) vérifié via curl ET 
 (dérogation exceptionnelle de ce chantier, voir plan) — formulaire de création, confirmation de
 suppression désactivée tant que la ressaisie ne correspond pas exactement au nom de la base,
 déconnexion, redirection `/admin` → `/login` sans session.
+
+### E. Deux garanties de la console : identité liée à sa base, nom validé avant toute connexion
+
+Les deux failles critiques de l'audit d'architecture du 2026-12-29 (`audit_architecture.md`, SEC-1
+et SEC-2), toutes deux démontrées sur deux copies de base, sont fermées par deux garanties.
+
+**1. Une identité locale n'administre que la base où son mot de passe a été vérifié (SEC-1).** La
+liaison `db_slug` (§17.F, §24) était appliquée aux données (`current_db_user`) mais pas à la
+console : `is_db_admin` cherchait le couple (fournisseur, identifiant) dans la base visée sans
+regarder `db_slug`. L'administrateur d'une base A renommait son compte local avec l'identifiant de
+l'administrateur d'une base B (un `PATCH` générique autorisé), se reconnectait à A avec son propre
+mot de passe, et obtenait la **sauvegarde complète de B** (200, 5,2 Mo), sa restauration ou sa
+suppression. La règle est désormais **une seule fonction**, `instance_session.py::identity_valid_in
+(session, slug)`, utilisée partout où une identité d'instance rencontre une base :
+
+| Identité | Valable dans la base `slug` |
+|---|---|
+| locale | seulement si `session.db_slug == slug` |
+| fédérée (OIDC) | partout : son `subject` est émis par un tiers, hors de portée d'un admin de base |
+| mot de passe maître | nulle part (il ouvre la console en super-admin, jamais un compte de base) |
+
+`current_db_user` (refus `WRONG_DATABASE_FOR_LOCAL_IDENTITY`), `is_db_admin` et `identity_exists_in`
+l'appellent **avant d'ouvrir la base** ; `administrable_databases`, `databases_for_identity` et
+`require_admin_of` en héritent. Une identité locale ne voit donc dans la console que sa propre base,
+et n'ouvre aucune session sur les autres.
+
+**2. Le nom de base est validé avant toute connexion (SEC-2).** `require_admin_of` vérifie
+`is_known_slug(slug)` (motif et existence) **avant** `is_db_admin`, donc avant d'ouvrir quoi que ce
+soit. Réponse : 404 pour un super-admin, qui voit de toute façon toutes les bases ; **403 pour tout
+autre**, exactement comme pour une base existante qu'il n'administre pas — sans quoi n'importe
+quelle session pourrait sonder les noms des établissements hébergés. Derrière, `engine_for` refuse
+lui-même tout nom invalide ou inconnu (§16.B), et l'URL PostgreSQL est construite par composants
+(`URL.create`, §3.C) : un nom encodé ne peut plus rediriger la connexion vers un autre hôte. Les
+opérations physiques (`db_admin_ops`) revalident la forme du nom, qui finit dans un chemin de
+fichier ou une commande SQL.
+
+**Vérification** : `backend/tests/test_instance_console_isolation.py` rejoue les deux attaques sur de
+vraies bases SQLite, dans un dossier temporaire, à travers les routes HTTP — l'administrateur local
+de A renommé vise la sauvegarde, la restauration, la suppression et la liste de B (refusées) ; des
+noms inconnus ou hors motif (`zz_fantome`, `a b c`, `x?host=…`, `timetable` absente) ne créent aucun
+fichier ni moteur, pour une session quelconque (403) comme pour le super-admin (404) ; la liste des
+bases survit à une base fantôme et à un fichier hors motif ; l'URL PostgreSQL est analysée hors
+ligne. Elle rejoue aussi les chemins légitimes : création, duplication, sauvegarde, restauration et
+suppression par la console, et l'administrateur fédéré, dont le comportement est inchangé.
+
+### F. Restauration : rôle dédié, base temporaire, schéma contrôlé (`core/db_admin_ops.py`, `core/restore_check.py`)
+
+Audit d'architecture du 2026-12-29, SEC-3. Restaurer, c'est adopter une base fournie par
+l'utilisateur. Avant : `pg_restore` s'exécutait sous le **rôle applicatif**, qui a `CREATEDB` et
+possède toutes les bases — une archive forgée pouvait exécuter du SQL arbitraire avec ses droits ;
+en SQLite, le fichier était écrit tel quel par-dessus la base, déclencheurs compris. La décision
+retenue (2026-12-29) n'est pas de réserver la restauration au super-administrateur : l'administrateur
+d'un établissement garde la main sur sa base, mais une archive hostile ne peut agir **que sur elle**.
+
+**Déroulé commun** (`restore_database(slug, contenu, trusted=False)`) :
+
+1. signature du format (`assert_restorable`) ;
+2. restauration **à côté** de la cible : fichier `.<base>.restore.<hasard>.tmp` dans le dossier des
+   bases (SQLite), base `<base>.restore.<hasard>` (PostgreSQL) — le point met ces noms hors de
+   `SLUG_PATTERN`, ils n'apparaissent jamais dans la liste des bases, même après un arrêt brutal ;
+3. contrôle de l'intégrité (SQLite : `PRAGMA integrity_check`) et du schéma (ci-dessous) ;
+4. alors seulement, échange avec la cible : `os.replace` atomique (SQLite, après effacement d'un
+   éventuel journal `-journal`/`-wal`/`-shm` de l'ancienne base, qui serait rejoué sur la nouvelle) ;
+   double `ALTER DATABASE … RENAME` puis `DROP DATABASE` de l'ancienne (PostgreSQL ; si le second
+   renommage échoue, le premier est annulé).
+
+Tout échec avant l'étape 4 supprime la copie temporaire et laisse la cible **intacte** : une
+restauration ratée ne laisse plus une base à moitié écrasée. Une base encore ouverte par un autre
+processus fait échouer le renommage avec le message de PostgreSQL, comme le `DROP DATABASE`
+d'avant.
+
+**PostgreSQL — un rôle par base.** `skolastix_db_<base>` (raccourci par une empreinte au-delà de 63
+octets, `database_role_name`) : `NOLOGIN`, `NOSUPERUSER`, `NOCREATEDB`, `NOCREATEROLE`,
+`NOREPLICATION`, `NOBYPASSRLS`, propriétaire de sa seule base. Le rôle applicatif en est membre
+(`GRANT … TO CURRENT_USER`) : il peut le prendre le temps d'une opération et hérite de ses droits
+pour travailler ensuite dans la base. Créé avec la base (création, duplication) ; pour une base
+existante, à sa première restauration. `pg_restore --role=<rôle> --no-owner --no-privileges
+--exit-on-error` : tout le SQL de l'archive s'exécute avec les droits de ce rôle, aucun propriétaire
+ni droit de l'archive n'est rejoué, et la première erreur arrête tout. La base temporaire est créée
+depuis `template0` (rien de ce qu'on aurait ajouté à `template1`) et appartient au rôle : les objets
+restaurés aussi. Une archive qui tente de créer une extension non sûre (`dblink`), un déclencheur
+d'événement, un rôle ou une base échoue faute de droits ; elle ne peut agir que dans sa base
+temporaire. **Prérequis** : le rôle applicatif doit avoir `CREATEROLE` (en PostgreSQL 16 et plus, ce
+droit ne vaut que pour les rôles qu'il crée lui-même). Sans lui, la restauration est refusée avec un
+message qui le dit ; création et duplication continuent, sans rôle dédié. La suppression d'une base
+supprime son rôle (conservé, sans effet, s'il possède encore des objets ailleurs).
+
+**Contrôle du schéma avant l'échange** (`restore_check.verify_restored_schema`). Deux familles :
+
+- **le code, toujours refusé** : déclencheurs, vues, règles, fonctions, extensions autres que
+  `plpgsql`, schémas autres que `public`, politiques et sécurité de lignes, domaines et types non
+  énumérés, contraintes d'exclusion, publications, index sur expression ou partiels, colonnes
+  générées et tables virtuelles (SQLite) ; en PostgreSQL, une valeur par défaut de colonne qui n'est
+  ni une constante, ni une séquence, ni l'horodatage courant, ni celle de la base remplacée, et une
+  contrainte `CHECK` absente de la base remplacée. L'application n'en crée aucun : un tel objet
+  s'exécuterait ensuite avec les droits de l'application (une valeur par défaut
+  `pg_read_file(...)` lirait un fichier du serveur si le rôle applicatif est super-utilisateur) ;
+- **les objets inertes** (tables, colonnes, index simples) doivent être **connus** : déclarés par
+  les modèles chargés (`Base.metadata`) ou présents dans la base remplacée (qui garde les tables d'un
+  module retiré de l'instance). Un objet en trop est **refusé** quand la sauvegarde est de la même
+  génération que l'instance ; il est **toléré et journalisé** quand `ir_modules` la dit d'une autre
+  génération (base d'avant les modules, module en version plus ancienne, module non chargé) : ses
+  scripts de migration renomment ou suppriment justement des tables et colonnes que les modèles ne
+  déclarent plus (`ref_levels`, `schools.academie_id`…), et la mise à niveau qui suit la
+  restauration s'en charge. Tricher sur `ir_modules` ne rapporte que des données inertes, le code
+  restant refusé. Une sauvegarde **plus récente** que les modules est refusée avant toute écriture
+  (elle était auparavant restaurée puis déclarée inutilisable).
+
+Refus : `RestoreRefused` (une `ValueError`, donc 400), avec la liste des objets en cause (tronquée,
+entière au journal).
+
+**SQLite — `PRAGMA trusted_schema = OFF`** sur toute connexion du processus (écouteur `connect` de
+`models/base.py`) : les objets du schéma ne peuvent appeler que des fonctions SQL « inoffensives ».
+Le gain est faible aujourd'hui (l'application n'enregistre aucune fonction SQL et ne charge aucune
+extension), mais le réglage ne coûte rien et protège les évolutions futures ; le fichier candidat est
+de plus inspecté en lecture seule (`query_only`).
+
+**Sauvegarde du serveur lui-même (`trusted=True`).** L'annulation d'une mise à niveau
+(`modules/upgrade.py`) ou d'une purge (`modules/purge.py`) restaure la sauvegarde faite une seconde
+plus tôt : même déroulé, sans contrôle du schéma (elle est d'une génération antérieure par
+construction), et, sous PostgreSQL, sans rôle dédié si le rôle applicatif ne peut pas le créer — une
+annulation doit toujours aboutir.
+
+**Ce qui reste possible**, et assumé : une archive peut écrire n'importe quelles **données** dans sa
+propre base (le prix d'une restauration par l'établissement lui-même, sans danger pour les autres).
+
+**Vérification** : `backend/tests/test_restore_safety.py` — SQLite (dossier temporaire) : la
+sauvegarde de la console se restaure ; déclencheur, vue, index sur expression ou partiel, colonne
+générée refusés (même dans une sauvegarde ancienne) ; table, colonne, index inconnus refusés pour la
+même génération, tolérés pour une sauvegarde ancienne ; tables d'un module retiré connues ;
+sauvegarde plus récente et fichier endommagé refusés ; la cible reste intacte et aucun fichier
+temporaire ne traîne. PostgreSQL (serveur local, ignoré sans lui) : rôle sans aucun droit,
+propriétaire de la base ; sauvegarde restaurée sous ce rôle (objets à lui, application qui y écrit) ;
+fonction et déclencheur, valeur par défaut `pg_read_file`, table inconnue refusés par le contrôle ;
+`dblink` et déclencheur d'événement refusés par `pg_restore` lui-même (« permission denied ») ; la
+cible intacte, aucune base temporaire restante ; rôle supprimé avec la base.
 
 ## 20. Affectation Automatique des Besoins aux Professeurs — Algorithme Classique (Flot à Coût Minimal)
 
@@ -5584,14 +6565,14 @@ suites frontend à chaque push/PR.
 ### C. HTTPS en production
 
 Aucune configuration TLS dans le code ni dans `instance.yaml`/`instance.example.yaml` à ce jour —
-`start_services.sh` lance uvicorn en HTTP simple (`--host 0.0.0.0 --port 8000`), cohérent avec un
-usage de développement local uniquement.
+`start_services.sh` lance uvicorn en HTTP simple (`--host 127.0.0.1 --port 8000` par défaut, sur le
+réseau seulement avec `--network`, voir §27.B), cohérent avec un usage de développement local.
 
 **Décision de principe (à affiner le jour du déploiement)** : le HTTPS sera terminé par un
 **reverse proxy externe**, jamais par l'application elle-même — pratique standard pour une appli
 ASGI Python (uvicorn/Gunicorn). Le proxy détient le certificat et la clé, écoute sur le port 443, et
 relaie en HTTP simple vers uvicorn en local (`127.0.0.1:8000`, jamais exposé directement sur le
-réseau en prod — à la différence du `0.0.0.0` actuel, qui n'a de sens qu'en dev). Conséquence directe
+réseau en prod — `0.0.0.0` n'a de sens qu'en développement, et seulement sur demande). Conséquence directe
 pour `instance.yaml` : **pas** de `cert_path`/`key_path` à ajouter à `server:` — cette responsabilité
 reste entièrement hors de la configuration applicative, gérée au niveau du proxy/infra, découplée du
 déploiement du code Python (un certificat renouvelé ne nécessite alors aucun redémarrage de
@@ -5621,6 +6602,27 @@ par release, au lieu de règles recopiées dans un Caddyfile et dans `spa.py`. I
 deux chemins en tout : Vite en développement (rechargement à chaud), le backend pour tout ce qui
 est compilé. Variante documentée en commentaire dans le Caddyfile, pour un besoin de performance
 mesuré : Caddy sert lui-même `/assets/*`, la seule règle sans logique applicative.
+
+**Test de bout en bout sur le bundle servi** (audit d'architecture du 2026-12-29, SEP-2). Les deux
+chemins n'ont pas la même politique de sécurité du contenu : Vite n'en pose aucune, `spa.py` pose
+`script-src 'self' 'wasm-unsafe-eval'`. Les tests Playwright de `frontend/e2e/` tournent sur Vite ;
+c'est ainsi qu'aucun n'a vu les expressions `new Function` des écrans échouer en production (§ 5.F,
+« Conditions d'interface déclaratives »). `backend/tests/test_spa_bundle_e2e.py` couvre le chemin
+compilé : instance temporaire (SQLite, base préparée par `spa_bundle_bootstrap.py`), bundle servi
+par uvicorn et `spa.py`, Chromium du système piloté par `playwright-core` (`spa_bundle_harness.mjs`).
+Il vérifie l'en-tête (la politique exacte de `spa.py`, sans `'unsafe-eval'`), qu'elle est appliquée
+(un script inline injecté est refusé), qu'aucune violation n'a lieu pendant le parcours, et qu'une
+condition d'écran (« Motif de sortie » d'un élève, en lecture seule tant qu'aucune date de sortie
+n'est saisie) s'applique et suit la saisie. Contre-épreuve faite : avec le bundle d'avant le
+correctif, le test échoue sur quatre violations `script-src eval`. Il est ignoré sans
+`SKOLASTIX_E2E_BUNDLE=1` (un bundle plus ancien que le code donnerait un faux échec) :
+
+    cd frontend && npm run build    # ou : npx vite build --outDir <dossier>, puis SKOLASTIX_E2E_DIST=<dossier>
+    SKOLASTIX_E2E_BUNDLE=1 backend/.venv/bin/python -m pytest backend/tests/test_spa_bundle_e2e.py
+
+Prérequis : Chromium du système (`/usr/bin/chromium-browser`, ou `SKOLASTIX_E2E_CHROMIUM`), `node`,
+`frontend/node_modules`. La CI le lance à chaque poussée, après `vite build`, avec le Chromium de
+Playwright (travail `bundle-e2e`, § 27.K).
 
 ---
 
@@ -5674,10 +6676,25 @@ portant l'identifiant d'un utilisateur d'une AUTRE base, s'y connecter, changer 
 devenir cette personne avec tous ses droits. Le raisonnement était **déjà écrit** dans
 `config.py::SuperAdminPair` — mais sa conclusion n'avait été tirée que pour `super_admins`, pas pour
 les comptes ordinaires. Fermé par `InstanceSession.db_slug`, scellé dans le cookie signé.
+**Complété le 2026-12-29** (audit d'architecture, SEC-1) : la console d'instance ne l'appliquait
+pas, l'administrateur d'une base pouvait encore sauvegarder, restaurer ou supprimer une autre base
+par ce même détour. La règle est désormais une seule fonction, partagée par les données et la
+console (`identity_valid_in`, §19.E).
 
 **Pré-appariement par email détournable.** Même cause : pour le provider local, `session.email` vaut
 l'identifiant saisi. La promotion d'une ligne `pending` (admin désigné à la création d'une base)
-n'accepte donc plus que les providers **fédérés**, dont l'email est vérifié par un tiers.
+n'accepte donc plus que les providers **fédérés**.
+
+**Complété le 2026-12-29** (audit d'architecture, SEC-5 point 2) : un fournisseur fédéré ne vérifie
+pas forcément l'adresse qu'il renvoie. Chez un fournisseur où l'on déclare une adresse sans la
+prouver, quiconque déclarait celle de l'administrateur désigné prenait sa place, groupe « Admin »
+compris. La promotion exige donc en plus une adresse **garantie** (`InstanceSession.email_verified`) :
+revendication `email_verified` vraie au retour du fournisseur, ou fournisseur déclaré
+`trust_email: true` dans `identity_providers:` (désactivé par défaut, pour un annuaire qui fait
+autorité sans envoyer la revendication) — voir §17.E. Les adresses sont comparées après
+normalisation (`models/user.py::normalize_email` : espaces retirés, minuscules), et la ligne
+`pending` est écrite sous cette forme par `create_database`. Tests :
+`tests/test_oidc_email_verified.py`, `test_instance_admin.py::TestPendingPairingPromotion`.
 
 **XSS stocké dans les rapports d'assistant.** Les champs `type: "html"` sont rendus via `innerHTML`
 (`GenericForm.vue`) et interpolaient sans échappement des libellés venus de la base — et, pour
@@ -5686,12 +6703,31 @@ onerror=…>` exécutait du JavaScript dans la session de l'administrateur qui l
 `core/html_text.py::esc` + `tests/test_wizard_html_escaping.py`, qui vérifie la propriété (aucune
 balise active ne ressort) plutôt que la présence de l'appel.
 
-**`secret_key` de démonstration.** Publique (elle est dans le dépôt) : la connaître suffisait à
-forger une session pour n'importe quelle identité, mot de passe maître compris. Le commentaire
-d'avertissement ne servait à rien tant que le serveur démarrait quand même — `core/startup_checks.py`
-**refuse désormais de démarrer** dès que `server.public_base_url` désigne autre chose qu'un hôte
-local. Le critère est volontairement déduit de la configuration existante plutôt que d'une variable
-d'environnement dédiée : un déploiement qui l'oublierait est exactement le cas à couvrir.
+**`secret_key` de démonstration — supprimée.** Publique (elle est dans le dépôt) : la connaître
+suffisait à forger une session pour n'importe quelle identité, mot de passe maître compris. Une
+première correction refusait de démarrer avec elle quand `server.public_base_url` désignait un hôte
+non local ; mais ce réglage décrit l'adresse **affichée**, pas celle **écoutée**, et
+`start_services.sh` écoutait sur `0.0.0.0` : un poste de développement joignable sur le réseau
+acceptait une clé connue de tous (audit d'architecture du 2026-12-29, SEC-5 point 3). Désormais
+(`core/secret_key.py::instance_secret_key()`, seule source de la clé, lue par
+`instance_session.py` et la `SessionMiddleware` de `main.py`) :
+- `secret_key` renseignée : elle sert telle quelle. `install.sh` la tire au hasard en créant
+  `instance.yaml` (fichier en 0600), comme le paquet `.deb` (`deploy/deb/postinst`) et la version
+  de bureau ;
+- absente, vide (`${env:…}` sans variable) ou égale à l'ancienne valeur de démonstration : une clé
+  est tirée au hasard au premier démarrage, rangée dans le répertoire d'exécution
+  (`run/secret_key`, §9.J), créée en 0600 (droits resserrés si quelqu'un les a élargis), puis
+  réutilisée. Création atomique (fichier temporaire puis `os.link`, qui échoue si la clé existe) :
+  deux workers qui démarrent ensemble gardent la même. L'ancienne valeur ne signe plus jamais rien ;
+- `core/startup_checks.py` calcule la clé dès le démarrage (un répertoire non inscriptible arrête
+  le service avec un message clair), signale une ancienne valeur de démonstration encore écrite, et
+  rappelle, hors poste local, qu'une même clé doit être renseignée sur chaque machine si plusieurs
+  servent l'instance ;
+- `start_services.sh` écoute sur `127.0.0.1` par défaut (backend et Vite, qui relaie `/api`) ; sur
+  le réseau seulement si on le demande (`start --network` ou `SKOLASTIX_LISTEN_HOST=0.0.0.0`, voir
+  §27.B). Le relais de Vite vise `127.0.0.1` (`localhost` peut se résoudre d'abord en `::1`).
+Effacer `run/secret_key` déconnecte tout le monde au redémarrage suivant : c'est aussi la façon de la
+renouveler. Tests : `tests/test_secret_key.py`, `tests/test_startup_checks.py`.
 
 **Joker CORS.** `CORSMiddleware` est monté avec `allow_credentials=True` (indispensable : toute
 l'authentification est par cookie). Dans cette combinaison, Starlette ne renvoie pas `*` mais
@@ -5745,6 +6781,20 @@ donc annulé d'un coup les trois barrières de §24.A. Refusé par un validateur
   `server.max_upload_mb` / `max_restore_upload_mb`, un contrôle par champ pour le message
   utilisateur, et un garde côté `BinaryFileField.vue` — ce dernier purement de confort, alimenté par
   la valeur réelle du serveur (servie par `whoami`) plutôt que recopiée en dur.
+  **Depuis l'audit d'architecture du 2026-12-29 (SEC-4), les octets sont comptés**, pas seulement
+  annoncés : le middleware enveloppe le canal `receive` et, dès que le total reçu dépasse la limite
+  de la route, lève `RequestBodyTooLarge` (une `HTTPException` 413 — FastAPI la laisse passer telle
+  quelle pendant l'analyse du corps, où une autre exception deviendrait un 400) ; le middleware la
+  rattrape sinon et répond 413 lui-même. La lecture s'arrête là, la suite du corps est ignorée. Cela
+  vaut pour un corps envoyé par morceaux (`Transfer-Encoding: chunked`, sans `Content-Length`), qui
+  passait auparavant sans aucun plafond — lu en mémoire par FastAPI, y compris avant toute
+  authentification, sur la route de connexion. L'en-tête, quand il est présent, permet toujours de
+  refuser sans rien lire. En défense supplémentaire, `deploy/reverse-proxy/Caddyfile.example` pose
+  `request_body { max_size 500MB }` (= `max_restore_upload_mb`), et l'équivalent nginx
+  `client_max_body_size`. Tests : `test_upload_limits.py::TestBytesAreCounted` (corps par morceaux
+  au-delà de la limite → 413 sur une route JSON, une route qui lit les octets bruts et la vraie route
+  de connexion ; en deçà → accepté ; au niveau ASGI, un en-tête menteur et la lecture arrêtée au
+  premier morceau en trop).
 - **Restauration : contrôle du format avant écriture** (`SQLite format 3` / `PGDMP`). Ce n'est pas
   une protection contre un attaquant (l'appelant est admin de la base) mais contre l'erreur la plus
   banale et la plus coûteuse : se tromper de fichier, ce qui détruisait la base sans autre signal
@@ -5752,6 +6802,18 @@ donc annulé d'un coup les trois barrières de §24.A. Refusé par un validateur
 - **XML durci** : `defusedxml` sur le flux STS-web. Pas de XXE en Python 3, mais l'expansion
   d'entités internes (« billion laughs ») transforme quelques kilo-octets en gigaoctets de mémoire —
   que le plafond de taille ne peut pas voir passer, puisqu'il mesure le fichier.
+- **Bombe ZIP sur l'import SIECLE** (audit d'architecture du 2026-12-29, SEC-5 point 1). Un export
+  SIECLE peut arriver zippé (`base_school_french/models/zip_xml.py::extract_xml`). Le membre XML
+  était décompressé **en entier** (`archive.read`) avant le contrôle de taille : un `.zip` de
+  quelques dizaines de kilo-octets contenant un XML de plusieurs gigaoctets, très compressible,
+  épuisait la mémoire avant le refus. Désormais `_read_member` refuse d'emblée un membre dont la
+  taille **annoncée** (`file_size`) dépasse `server.max_upload_mb`, puis lit le membre **par
+  morceaux** (`archive.open`, 256 Kio) en comptant les octets décompressés, et s'arrête dès que le
+  compte dépasse la limite : la taille annoncée peut mentir, le comptage est la vraie garde. Une
+  taille annoncée trop petite donne un fichier illisible (le `zipfile` de Python tronque à la taille
+  annoncée, puis le contrôle CRC échoue). Le nombre de membres reste plafonné (50). Tests :
+  `base_school_french/tests/test_zip_xml.py` (bombe fabriquée de 20 Mo dans 20 Ko : refusée sans
+  décompression ; taille annoncée falsifiée ; flux sans fin arrêté au premier morceau en trop).
 - **En-têtes de sécurité** (`core/security_headers.py`), avec une **portée honnête** : ce module
   ne protège que les réponses d'API. La CSP qui protège l'IHM doit être servie avec `index.html` :
   c'est `core/spa.py` qui la pose, puisque le backend sert l'IHM compilée dans tous les
@@ -5775,9 +6837,9 @@ donc annulé d'un coup les trois barrières de §24.A. Refusé par un validateur
   plusieurs process auraient chacun les leurs. Même limite que `SolverState` (§16.C), acceptable
   pour la même raison — un process par déploiement — et un attaquant ne peut pas provoquer ce
   redémarrage.
-- **`Content-Length` absent** (corps en `chunked`) : le middleware ne peut rien contrôler sans
-  consommer le flux. Le client de l'application ne l'emploie jamais, et un reverse proxy a ses
-  propres plafonds.
+- ~~**`Content-Length` absent** (corps en `chunked`) : le middleware ne peut rien contrôler sans
+  consommer le flux~~ — **résolu** (audit d'architecture, SEC-4) : les octets reçus sont comptés,
+  voir §24.D.
 - ~~**La CSP de l'IHM** reste à poser au niveau du serveur qui sert `index.html`~~ — **résolu** :
   le backend sert désormais l'IHM compilée dans tous les déploiements et `core/spa.py` y pose la
   CSP (§23.C). Seul le développement (Vite) reste sans CSP.
@@ -5785,6 +6847,46 @@ donc annulé d'un coup les trois barrières de §24.A. Refusé par un validateur
   dev, voir §17.F) : les changements de ce lot qui le touchent — `db_slug` laissé à `None`,
   promotion `pending` réservée aux fédérés, `auto_provision_users` — sont couverts par des tests
   unitaires, pas par un aller-retour réel.
+
+### F. Requêtes sortantes vers une adresse choisie par un utilisateur (SSRF, `core/outbound.py`)
+
+Audit d'architecture du 2026-12-29, SEC-4. Deux usages font envoyer au serveur des requêtes vers une
+adresse qu'un utilisateur a choisie : le **fournisseur de l'assistant IA** (`LLM_ENDPOINT`, réglé par
+l'administrateur d'UN établissement, §28.P) et les **notifications Web Push** (adresse d'abonnement
+fournie par le navigateur de n'importe quel utilisateur connecté, §32.E). Avant : `http://localhost:
+5432`, `http://169.254.169.254/…` (métadonnées d'un hébergeur en nuage) ou un service du réseau
+interne étaient acceptés, et l'erreur de l'assistant reprenait jusqu'à 300 caractères de la réponse
+— de quoi explorer le réseau de l'instance, qui héberge aussi les autres établissements. Deux
+barrières, dans cet ordre :
+
+1. **une liste blanche d'hôtes fixée au niveau de l'instance** (`outbound.host_allowed` : nom exact,
+   ou `*.domaine` pour ses sous-domaines, jamais le domaine nu ; l'hôte est lu par `httpx.URL`, comme
+   le client le contactera, ce qui neutralise `https://hôte-autorisé@127.0.0.1/` et
+   `https://hôte-autorisé.site-piege.example/`) — `llm_base.allowed_hosts` (Albert par défaut) et
+   `push.allowed_hosts` (Chrome `fcm.googleapis.com`, Firefox `updates.push.services.mozilla.com`,
+   Safari `web.push.apple.com`, Edge `*.notify.windows.com`). Vérifiée à l'enregistrement (paramètre
+   système, abonnement) **et** à chaque envoi : une adresse enregistrée avant la liste, ou retirée
+   de la liste depuis, n'est plus contactée ;
+2. **en défense supplémentaire, le refus des adresses non publiques au moment de la connexion** :
+   `GuardedTransport` / `AsyncGuardedTransport` remplacent le réseau de `httpcore` par un
+   `NetworkBackend` qui résout le nom UNE fois, refuse s'il a **une seule** adresse non publique
+   (`is_public_address` : ni boucle locale, ni réseau privé, ni lien local — donc ni métadonnées —,
+   ni adresse partagée `100.64/10`, réservée, multidiffusion ; IPv4 encapsulée dans IPv6, 6to4 et
+   Teredo comprises), et se connecte **à l'adresse vérifiée** — jamais à une seconde résolution. Un
+   nom qui changerait d'adresse entre le contrôle et la connexion (« DNS rebinding ») ne passe pas.
+   TLS reste vérifié contre le nom demandé (httpcore passe l'hôte d'origine en SNI).
+   `llm_base.allow_private_addresses: true` lève cette seconde barrière pour un fournisseur hébergé
+   sur le réseau interne, décision du super-administrateur. Limite : derrière un mandataire sortant
+   (`HTTPS_PROXY`), c'est lui qui résout et se connecte ; la liste blanche s'applique toujours.
+
+Refus : `BlockedDestination` (une `httpx.ConnectError`). L'assistant affiche « L'adresse du
+fournisseur mène à un réseau interne » ; une erreur du fournisseur ne reprend plus le texte de sa
+réponse, qui part au journal (`provider_reason`, clé d'accès retirée). Tests :
+`test_push_notifications.py` (adresses internes, métadonnées, sosies et hôte en `user@` refusés ;
+services des navigateurs acceptés ; envoi refusé hors liste et vers un nom autorisé résolu en adresse
+privée), `llm_base/tests/test_llm_relay.py` (mêmes attaques sur `LLM_ENDPOINT`, adresse enregistrée
+hors liste jamais contactée, nom d'Albert résolu en `127.0.0.1` refusé, raison du fournisseur au
+journal et non à l'écran), `test_outbound.py` (règles de la liste et des adresses).
 
 ---
 
@@ -5995,8 +7097,8 @@ Partagé par les trois points d'entrée, indépendant du moteur et du domaine :
   chose pour toutes les bases, appelé à l'arrêt du process — §27.D), `active_jobs`.
 - **File d'attente** : un sémaphore global (`timetable_solver.max_concurrent_solves`) borne les résolutions
   serveur simultanées ; les suivantes attendent en statut `QUEUED` (§9.G).
-- **Mode exclusif** pendant une résolution serveur : les écritures concurrentes sont refusées, et
-  le jeton d'écriture tourne à la fin.
+- **Mode exclusif** pendant une résolution, serveur ou navigateur (§9.K) : les écritures
+  concurrentes sont refusées, et le jeton d'écriture tourne à la fin.
 - **`_run_job`** exécute une ou plusieurs phases (le pipeline « Optimiser » en a deux, avec une
   mutation intermédiaire des exigences de salle).
 - **`assert_consistent_solver_configuration`** refuse de démarrer avec le mode client et le moteur
@@ -6294,16 +7396,30 @@ déplacement manuel comparent les trois niveaux dans cet ordre (§13).
 Ce réglage est orthogonal à `timetable_solver.engine`, qui ne pilote que le mode serveur.
 
 1. L'interface lit le mode par `GET /api/solver/mode` avant chaque action, sans le coder en dur.
-2. En mode client, elle récupère le problème par `GET /api/solver/{kind}/problem`. Le JSON est
-   exactement celui que consomme le module Python : la conversion vers le modèle Rust n'existe
-   qu'une fois, dans `klepsydrix_solver_core`.
+2. En mode client, elle prend d'abord le verrou de la base (`POST /api/solver/{kind}/claim`, avec la
+   version du moteur WASM, §9.K), puis récupère le problème sous ce bail par
+   `GET /api/solver/{kind}/problem?lease=…`. Le JSON est exactement celui que consomme le module
+   Python : la conversion vers le modèle Rust n'existe qu'une fois, dans `klepsydrix_solver_core`.
 3. Un **Web Worker** (`workers/solver.worker.js` du module frontend
-   `frontend/src/modules/timetable_solver/`, orchestré par `useClientSolve.ts`) charge le binaire WASM et résout par **paquets** de quelques
-   secondes. Chaque paquet est un appel Rust synchrone : la progression et l'annulation ne
-   s'appliquent qu'entre deux paquets. L'arrêt « sans amélioration » est géré de la même façon.
-4. Le résultat repart par `POST /api/solver/{kind}/result`, et passe par la même écriture en base
-   que le mode serveur (§26.D). Pour « Optimiser », la réponse indique la phase suivante (`next`),
-   que le navigateur enchaîne.
+   `frontend/src/modules/timetable_solver/`, orchestré par `useClientSolve.ts`) instancie le moteur
+   WASM et résout par **paquets** de quelques secondes (boucle dans `solveLoop.ts`). Chaque paquet
+   est un appel Rust synchrone : la progression et l'annulation ne s'appliquent qu'entre deux
+   paquets. L'arrêt « sans amélioration » est géré de la même façon. Un Worker est créé pour une
+   passe et terminé ensuite (sa mémoire de travail, qui ne rétrécit jamais, est rendue au système).
+   **Le moteur n'est compilé qu'une fois par page** (audit d'architecture
+   [FRONT-6](audit_architecture.md#front-6) point 5, `wasmModule.ts`) : au premier besoin, le fil
+   principal le compile par `WebAssembly.compileStreaming(fetch(url))` (compilation pendant le
+   téléchargement ; repli sur `WebAssembly.compile` après téléchargement si le type
+   `application/wasm` manque), garde le `WebAssembly.Module` pour la durée de la page et le transmet à
+   chaque Worker par un premier message `init` (`createEngineWorker`) ; le Worker appelle
+   `init({ module_or_path: module })`, une simple instanciation. Les Workers de calcul (une ou deux
+   passes) et le Worker de la heatmap (§26.I) partagent ainsi la même compilation. Si la compilation
+   échoue, chaque Worker compile sa propre copie, comme avant. Garder le Worker d'un calcul à l'autre
+   a été écarté (sa mémoire resterait à la taille du plus gros calcul).
+4. Le résultat repart par `POST /api/solver/{kind}/result`, avec le bail, et passe par la même
+   écriture en base que le mode serveur (§26.D), dans le commit qui lève le verrou. Pour
+   « Optimiser », la réponse indique la phase suivante (`next`), que le navigateur enchaîne sous le
+   même bail.
 
 **En mode client, le serveur ne calcule pas** (22 décembre 2026). L'interface détourne les trois RPC
 de lancement (`rpc_start_course_placement`, `rpc_start_classroom_assignment`, `rpc_start_optimize`)
@@ -6311,8 +7427,20 @@ vers le navigateur (`solver.ts::rpcOverride`) ; une requête forgée qui les app
 est refusée (`400`) par leur point de passage commun, `executor.py::request_solve`, avant toute
 écriture. Sans ce refus, une instance réglée en mode client pour épargner son serveur (instance de
 démonstration publique, §27.I) calculerait quand même pour qui le demande à
-la main. Le calcul dans le navigateur ne prend aucun verrou (le mode exclusif ne concerne que le
-serveur) : un onglet fermé en plein calcul ne bloque personne.
+la main.
+
+**Le calcul dans le navigateur prend le verrou de la base** (2026-12-29, §9.K ; jusque-là, il n'en
+prenait aucun, pour qu'un onglet fermé en plein calcul ne bloque personne — au prix d'un résultat
+écrit par-dessus les modifications faites pendant le calcul). Le bail renouvelé toutes les 60 s, à
+expiration paresseuse, et la demande envoyée à la fermeture de la page (`sendBeacon`) limitent le
+blocage d'un onglet disparu à 3 minutes au plus, et seulement si quelqu'un a besoin de la base.
+
+**Fermeture et reprise** (2026-12-29, §9.K, points 7 et 8) : tant que le calcul tourne, le navigateur
+demande confirmation avant de fermer ou de rafraîchir la page. Si l'utilisateur confirme, le calcul
+n'est pas perdu : le Worker l'a sauvegardé dans IndexedDB (quand le score progresse, au plus toutes
+les 30 s), et à la réouverture — même après un redémarrage du navigateur — l'application propose de
+le reprendre, si personne n'a modifié la grille entre-temps. La boucle repart alors du `Schedule`
+sauvegardé, avec le budget restant.
 
 **Mise en veille** (2026-12-23, [plan_pwa_mobile.md](archive/plan_pwa_mobile.md), « Hors lots ») : une veille
 du poste suspend la page et son Worker, donc le calcul. `useClientSolve.ts` prend un verrou d'écran
@@ -6324,9 +7452,11 @@ charge, il est sans effet. `SolverProgressOverlay.vue` affiche un bandeau (« ga
 ouvert et l'ordinateur allumé », ou « ne quittez pas l'application » sur un appareil tactile,
 `pointer: coarse`) tant que `clientSolveActive` est vrai. Tests : `useScreenWakeLock.test.ts`.
 
-**Limites assumées** : le serveur ne sait rien d'un calcul dans le navigateur. Pas de mode
-exclusif pendant ce calcul, pas d'entrée dans `SolverState` (le lanceur Windows ne peut que
-prévenir avant un arrêt), et fermer l'onglet interrompt le calcul. Les endpoints `/api/solver/*`
+**Limites assumées** : le serveur ne connaît d'un calcul dans le navigateur que sa ligne de verrou
+(auteur, bail) : pas de progression, pas d'entrée dans `SolverState` (le lanceur Windows ne peut que
+prévenir avant un arrêt). Fermer l'onglet interrompt le calcul ; il ne peut reprendre que dans le
+navigateur qui l'a lancé (la sauvegarde est locale), et seulement si personne n'a écrit entre-temps.
+Le contenu du résultat n'est pas revérifié. Les endpoints `/api/solver/*`
 sont toujours SolverForge.
 
 Le binaire WASM est servi par le backend avec un cache d'un an (nom de fichier versionné), voir
@@ -6339,11 +7469,58 @@ Le binaire WASM est servi par le backend avec un cache d'un an (nom de fichier v
     en un seul appel ;
   - en mode client, la même fonction Rust tourne dans un Worker dédié
     (`workers/heatmap.worker.js` et `useLocalHeatmap.ts`, module frontend `timetable_solver`), en scoring
-    **incrémental** (`ScoreDirector`, environ 2,7 s ramenées à 1 s) et avec un cache local ;
+    **incrémental** (`ScoreDirector`, environ 2,7 s ramenées à 1 s) et avec un cache local ; ce
+    Worker, gardé pour toute la page, reçoit le moteur déjà compilé par la page (`wasmModule.ts`,
+    §26.H), le même que les Workers de calcul ;
   - le hook Java (`timefold_engine/java_heatmap_hook/`) ne sert plus qu'au moteur Timefold.
-- **Score détaillé** (`GET /api/timetable/score`, badge de la grille et alertes) : passe par
-  `resolve_engine` comme le reste. SolverForge le calcule avec `score_course_placement` ; le
-  détail par contrainte est trié de la plus grave à la moins grave.
+- **Score détaillé** (badge de la grille et alertes après une modification à la main) :
+  - en mode serveur, `GET /api/timetable/score` passe par `resolve_engine` comme le reste.
+    SolverForge le calcule avec `score_course_placement` ; le détail par contrainte est trié de la
+    plus grave à la moins grave, sans les contraintes non déclenchées ;
+  - en mode client (2026-12-29, audit d'architecture
+    [BACK-1](audit_architecture.md#back-1)), le score passe **aussi par le Worker de la heatmap** :
+    plus aucune requête de score au serveur à chaque glisser-déposer (environ 10 000 requêtes SQL
+    et 2,5 s de calcul serveur évitées par dépôt). Le branchement `fetchScore` (`solver.ts`)
+    choisit la source selon le mode, comme `fetchHeatmap` ; le Worker reçoit un message `score`
+    à côté de `heatmap`, sur le même `Schedule` en cache et les mêmes surcharges ;
+  - **un seul code de score pour les deux chemins** :
+    `klepsydrix_solver_core::course_placement::score::score_detail` (un `analyze()`, détail
+    agrégé par nom de règle, les doublons de nom sommés), appelé par `score_course_placement`
+    (serveur) et par `course_placement_score` (WASM). Le score du mode client est donc identique,
+    par construction, à celui du serveur ;
+  - les surcharges sont appliquées par la même fonction que la heatmap
+    (`heatmap::apply_overrides`). La place surchargée y devient aussi la place « d'origine »
+    (`original_timeslot_idx`, `original_week_type_choice_idx`), comme sur le serveur, qui
+    reconstruit le problème depuis la base : sans cela, un cours déplacé compterait localement
+    pour « Minimize timetable disruption » (−1 soft) et pas sur le serveur ;
+  - `scoreDetail.ts` met le détail brut du moteur dans la forme de la route serveur (`matches`
+    sans les règles non déclenchées, de la plus grave à la moins grave, nom en dernier critère
+    comme le tri Python) et **rédige le résumé de l'infobulle du badge avec `$gettext`**, dans les
+    deux modes : il suit la langue de l'interface. Le résumé rédigé par le serveur n'est plus
+    affiché ;
+  - si le calcul local échoue (problème refusé, par exemple services de demi-pension non conformes
+    à la grille, ou Worker en panne), `fetchScore` se replie sur la route serveur ;
+  - l'outil `get_score` de l'assistant passe aussi par `fetchScore`.
+- **Tenue du cache local** (heatmap et score). Chaque modification de la grille déclare son delta
+  ou vide le cache (`timetable_base/timetable.ts`) :
+  - delta (`courseMoved` : cours, créneau, semaine) : dépôt, retrait, échange de deux cours,
+    inversion des semaines A et B, placement avec retrait des cours gênants, annulation d'un geste ;
+  - vidage (`dataChanged`) : changement de durée (bords du cours, fenêtre de conflit, annulation
+    d'un changement de durée — la durée entre dans des données dérivées du problème, poids
+    pédagogique, présences sur les sites, hors du delta), vidage de la grille, modification d'un
+    cours depuis la fiche T, tout rechargement de la grille (`loadData` : création et duplication
+    de cours, fin d'un calcul, retour sur la grille), toute ressource enregistrée
+    (`resource:mutated`, y compris les vœux peints dans `PreferenceGrid.vue`) et toute écriture
+    concurrente (jeton d'écriture périmé) ;
+  - le verrouillage ne touche pas le cache : le verrou ne fige le cours que pour le calcul
+    automatique, il ne change pas le score ;
+  - deux appels simultanés (le score au chargement de la grille, une heatmap demandée aussitôt)
+    partagent une seule requête du problème ; un problème invalidé pendant sa requête sert à
+    l'appel en cours, mais le Worker ne le garde pas (`cacheSchedule`) ;
+  - un cache vidé se reconstruit par `GET /api/solver/COURSE_PLACEMENT/problem`, aussi coûteux
+    aujourd'hui qu'un score serveur : ce coût n'est plus payé qu'après une modification sans
+    delta. Tests : `scoreDetail.test.ts`, `solver.test.ts` (`fetchScore`),
+    `useLocalHeatmap.test.ts`, `timetable.cache.test.ts`.
 
 ### J. Compilation du moteur
 
@@ -6640,6 +7817,10 @@ pendant le calcul), sans flou (§30, R3). L'onglet qui suivait un calcul serveur
 affiche le bilan à la transition « en cours → au repos » de `/status` ; un calcul dans le navigateur
 le construit à sa fin. Le lien « Voir les N cours non placés » ouvre l'écran `courses_list_tab`
 filtré sur `timeslot_id = null` et `parent_id = null` (`IS NULL` ; `false` serait comparé à 0).
+Depuis le 2026-12-29 (§9.K), le voile n'apparaît que chez l'auteur du calcul ; les autres voient le
+bandeau `SolverRunningBanner.vue`. Un calcul navigateur interrompu (bail repris, moteur refusé) a
+l'issue `interrupted` : « Calcul interrompu », le message du serveur, sans chiffres de phase. Un
+résultat qui attend le retour du réseau le dit dans la carte (`solverNotice`).
 
 ## 27. Déploiement et Exploitation
 
@@ -6648,7 +7829,50 @@ filtré sur `timeslot_id = null` et `parent_id = null` (`IS NULL` ; `false` sera
 Procédure unique, idempotente, qui sert aussi aux mises à jour (`git pull && ./install.sh
 --skip-system`) : paquets système, Rust (rustup), venv et dépendances Python, `npm ci` (versions
 exactes de `package-lock.json`, jamais réécrit), moteur SolverForge (natif et WASM), IHM compilée,
-`instance.yaml` initial. Options : `--skip-system`, `--with-timefold`, `--skip-build`.
+`instance.yaml` initial. Options : `--skip-system`, `--with-timefold`, `--skip-build`, `--dev`
+(outils de test).
+
+**Dépendances Python verrouillées** (audit d'architecture du 2026-12-29, SEC-5 point 7). Chaque
+ensemble de dépendances a deux fichiers : un `.in`, écrit à la main (dépendances **directes**,
+bornes larges, commentaires), et un `.txt` **produit** par `uv pip compile --generate-hashes`
+(versions exactes de toutes les dépendances, directes et indirectes, avec l'empreinte SHA-256 de
+chaque fichier publié). Seul le `.txt` est installé, toujours avec `--require-hashes` : deux
+installations du même commit ont les mêmes versions, et un fichier altéré est refusé.
+
+| Fichier `.in` → `.txt` | Contenu | Installé par |
+|---|---|---|
+| `backend/requirements` | exécution | `install.sh`, paquet `.deb` |
+| `backend/requirements-build` | `maturin` (compilation du moteur SolverForge) | `install.sh` (sauf `--skip-build`) |
+| `backend/requirements-dev` | `pytest`, `ruff`, `mypy` (§ 9.M) | `install.sh --dev` (CI, § 27.K, et CI de publication) |
+| `backend/requirements-with-timefold` | Timefold et JPype | `install.sh --with-timefold` |
+| `desktop/requirements-windows` | sous-ensemble Windows, plus `pystray`, `pillow`, `tzdata` | paquet Windows (§27.E) |
+| `security/requirements-audit` | `PyYAML` (lecture des exceptions de l'audit des dépendances) | CI, audit des dépendances (§ 27.K) |
+
+Le fichier d'exécution est **universel** (`--universal --python-version 3.11` : toutes plateformes,
+Python 3.11 et plus) ; le fichier Windows est produit pour `x86_64-pc-windows-msvc` et la version
+de Python embarquée. Les autres sont **contraints** par `backend/requirements.txt` (`-c`) :
+une bibliothèque commune a partout la même version, celle que la suite de tests a validée. Les
+commandes de régénération sont en tête de chaque `.in` ; `uv pip compile` garde les versions déjà
+verrouillées, sauf `--upgrade` ou `--upgrade-package NOM`. `httpx` est une dépendance
+d'exécution (relais de l'assistant IA, Web Push, client OIDC d'Authlib), pas un outil de test.
+
+Les paquets `.deb` et Windows installent ces fichiers avec `--only-binary :all:` (aucune
+compilation à l'assemblage), sauf les dépendances en pur Python publiées seulement en sources
+(`backend/tools/sdist_only_packages.sh`, aujourd'hui `odfpy`) : uv les construit depuis leurs
+sources, dont l'empreinte est vérifiée comme les autres. Le moteur SolverForge, construit par le
+script lui-même, est installé à part (`--no-deps`, sans empreinte connue d'avance).
+
+**Failles connues des dépendances.** Les fichiers verrouillés (Python, `package-lock.json` du front
+et du site, `Cargo.lock` du moteur, `pom.xml` du crochet Java) sont audités par `osv-scanner`, et lors
+de l'audit initial aussi par l'outil propre à chaque famille (`pip-audit`, `npm audit`,
+`cargo audit`). Une faille est soit corrigée par une montée de version, soit inscrite dans
+`security/exceptions.yaml` avec sa justification et une date de réexamen ;
+`security/audit_exceptions.py` en tire les options d'exclusion de chaque outil (pour osv-scanner,
+un fichier de configuration dont chaque exclusion vaut jusqu'à sa date de réexamen,
+`effectiveUntil`) et signale les exceptions échues (`check`). Audit initial et exceptions
+accordées : `specs/audit_architecture.md`, section « Dépendances ». L'audit tourne en CI chaque
+semaine et à chaque changement d'un fichier de dépendances (`dependency-audit.yml`, § 27.K) ;
+`.github/dependabot.yml` propose les montées de version.
 
 ### B. Développement : `start_services.sh`
 
@@ -6657,6 +7881,13 @@ Lance le backend (`uvicorn --reload`) et Vite. Ports réglables par `SKOLASTIX_B
 ne reconnaît comme siens que les process de **ce** dépôt (son venv, son Vite) : un port occupé par
 un autre programme n'est jamais arrêté, et un frontend qui relaierait vers un autre port que le
 backend configuré est relancé. Journaux dans `logs/` (avec les crashs JVM, `logs/log_jvm/`).
+
+**Écoute locale par défaut** (audit d'architecture du 2026-12-29, SEC-5 point 3) : backend et Vite
+écoutent sur `127.0.0.1`, joignables de ce seul poste. Pour les ouvrir au réseau (VM jointe depuis la
+machine hôte, tablette de test, poste d'un collègue), le demander explicitement :
+`./start_services.sh start --network` (ou `restart --network`), ou `SKOLASTIX_LISTEN_HOST=0.0.0.0`.
+Les deux sont exposés ensemble : Vite relaie `/api`, ouvrir l'un ouvrait l'autre. Avant, uvicorn
+écoutait toujours sur `0.0.0.0`, avec une clé de session de démonstration connue de tous (§24.B).
 
 **Pré-regroupement des dépendances par Vite** (`optimizeDeps.include` dans `vite.config.ts`) : au
 démarrage, Vite regroupe dans `node_modules/.vite/deps` les bibliothèques qu'il atteint depuis
@@ -6731,6 +7962,10 @@ actualités) vit dans `site/`, à côté du code, et se publie sur GitHub Pages 
 - **Outil** : VitePress, générateur de sites statiques de l'écosystème Vue/Vite. Chaque page est un
   fichier Markdown ; l'accueil utilise la mise en page `home` du thème par défaut. Couleur d'accent
   et logo repris de l'application (`site/.vitepress/theme/custom.css`, `site/public/`).
+  VitePress 1.6.4, sa dernière version stable, tire Vite 5, qui n'a plus de correctifs de
+  sécurité : `overrides.vite` (`site/package.json`) lui impose Vite 6.4.6 et plus (audit des
+  dépendances du 2026-12-29 ; construction et serveur de développement vérifiés). À retirer avec
+  VitePress 2.
 - **Guides republiés, jamais recopiés** : `site/scripts/sync-docs.mjs` reconstruit `site/guide/` à
   partir de `user_doc/` avant chaque `dev` ou `build`. Ce dossier est généré (ignoré par git) : on
   corrige toujours le guide dans `user_doc/`. Au passage, le script donne à chaque guide un nom de
@@ -6966,9 +8201,9 @@ mineure de Python, et un venv garde en dur le chemin de son interpréteur. Dépe
 imposerait un paquet par distribution, donc un vrai dépôt avec des dossiers par distribution (une
 Release GitHub n'a pas de dossiers). Le paquet embarque donc, comme la distribution Windows (§27.E),
 un CPython autonome (python-build-standalone, via `uv python install`) de la même version mineure
-que le venv de développement, avec les dépendances aux versions exactes du venv testé (`pip
-freeze`). Contrepartie : un correctif de sécurité de Python passe par une nouvelle version de
-Skolastix, comme c'est déjà le cas pour les ~50 dépendances du venv.
+que le venv de développement, avec les dépendances du fichier verrouillé `backend/requirements.txt`
+(versions exactes et empreintes, §27.A). Contrepartie : un correctif de sécurité de Python passe
+par une nouvelle version de Skolastix, comme c'est déjà le cas pour les ~60 dépendances Python.
 
 **Contenu et emplacements :**
 
@@ -6983,7 +8218,7 @@ Skolastix, comme c'est déjà le cas pour les ~50 dépendances du venv.
 | `/etc/logrotate.d/skolastix` | rotation des journaux (`copytruncate`) | fichier de configuration du paquet |
 | `/etc/skolastix/instance.yaml` | configuration, créée au premier `configure` (clé `secret_key` tirée au hasard), jamais réécrite ensuite sauf la liste des modules (`ensure-config`) | `root:skolastix`, 0640 |
 | `/var/lib/skolastix/data/` | bases SQLite et leurs sauvegardes | `skolastix` |
-| `/var/lib/skolastix/run/` | verrous et canal local de l'exécuteur (`SKOLASTIX_RUNTIME_DIR`) | `skolastix` |
+| `/var/lib/skolastix/run/` | verrous et canal local de l'exécuteur (`SKOLASTIX_RUNTIME_DIR`) ; `secret_key` (0600) seulement si `instance.yaml` n'en porte pas (§24.B) | `skolastix` |
 | `/var/log/skolastix/` | `backend.log`, `solver.log` (chemins attendus par fail2ban) | `skolastix` |
 
 Les `.py` sont précompilés au build (`unchecked-hash`) et l'application tourne avec
@@ -7033,6 +8268,50 @@ Release.
 installation par `apt`, création d'une base, démarrage du serveur, `/api/health` et page d'accueil,
 chargement du moteur SolverForge, rendu d'un PDF (Pango du système), certificats TLS trouvés par le
 Python embarqué, puis purge.
+
+### K. Intégration continue : `ci.yml` et `dependency-audit.yml` (2026-12-29)
+
+Audit d'architecture du 2026-12-29, [TRANS-1](audit_architecture.md#trans-1), avec la vague 0 bis
+(point 5) et [TRANS-2](audit_architecture.md#trans-2) point 1. Avant, les tests ne tournaient qu'au
+moment de publier une version (`release.yml`, lancé à la main).
+
+**`.github/workflows/ci.yml`**, à chaque poussée (toutes les branches) et à chaque demande de fusion
+venue d'un fork (celles d'une branche du dépôt sont déjà vérifiées par leur poussée) ; une nouvelle
+poussée sur la même branche annule la vérification précédente.
+
+| Travail | Contenu |
+|---|---|
+| `engine` | Moteur SolverForge, compilé une fois par `build_solverforge.sh` : roue Python du serveur (`--target` de la machine) et binaire WASM (`--wasm`). Gardé en cache tant que le dossier `rust/` et `requirements-build.txt` ne changent pas ; sinon, compilation incrémentale (`Swatinem/rust-cache`). Transmis aux autres travaux en artefact (`solverforge-engine`). |
+| `backend` (`complet`, `socle`) | `pytest`, deux passes (§ 28.D) : tous les modules d'`instance.example.yaml`, puis `base_school` et `timetable_base` seulement. |
+| `bundle-e2e` | `vite build`, puis `test_spa_bundle_e2e.py` (`SKOLASTIX_E2E_BUNDLE=1`, § 23.C) avec le Chromium installé par Playwright. |
+| `frontend` | `npm run typecheck` (vue-tsc), `npm run test:unit` (Vitest). |
+| `lint` | ruff, mypy, ESLint, knip à travers le cliquet (§ 9.M) ; `actionlint` sur les workflows (sans shellcheck). |
+
+L'installation est commune (action locale `.github/actions/setup-skolastix`) : Python 3.12 (le
+module du moteur est compilé pour une version de Python), Node 24, `./install.sh --dev --skip-build
+--skip-system` — donc les fichiers verrouillés avec `--require-hashes` (§ 27.A) et `npm ci` —, les
+bibliothèques de WeasyPrint par `apt`, puis la roue et le binaire WASM de l'artefact. Avant
+`pytest`, `python -m backend.app.core.init_db` crée la base par défaut de l'instance : importer
+l'application lit des paramètres dans cette base (pas d'une base de démonstration), et une machine
+neuve n'en a pas — la collecte des tests échouait (`no such table: system_settings`). `release.yml`
+avait le même défaut : corrigé de la même façon.
+
+**`.github/workflows/dependency-audit.yml`** : chaque lundi, et à chaque poussée ou demande de fusion
+qui touche un fichier de dépendances (fichiers Python verrouillés, `package-lock.json` du front et
+du site, `Cargo.lock`, `pom.xml` du crochet Java) ou `security/`. Il échoue si
+`security/exceptions.yaml` est mal formé ou contient une exception échue
+(`audit_exceptions.py check`), puis si `osv-scanner` trouve une faille connue qui n'est ni corrigée
+ni justifiée. Un seul outil pour les cinq familles : la base OSV reprend les avis GitHub, PyPA,
+RustSec et Maven. osv-scanner n'a pas de seuil de gravité : **toute** faille non justifiée bloque.
+C'est l'état de référence (zéro après l'audit initial), et une faille faible sans effet se justifie
+par une exception, comme les autres. Les crates retirées par leur auteur (*yanked*), que seul
+`cargo audit` signale, ne sont pas vérifiées en continu.
+
+Les binaires téléchargés (osv-scanner, actionlint) le sont à une version fixée, dont l'empreinte
+SHA-256 est écrite dans le workflow et vérifiée avant usage.
+
+**Vérifier un workflow avant de pousser** : `actionlint` (binaire publié, empreinte dans
+`actionlint_<version>_checksums.txt`) lit `.github/workflows/` depuis la racine du dépôt.
 
 ## 28. Modularité (modules façon Odoo)
 
@@ -7336,6 +8615,12 @@ SKOLASTIX_CONFIG=<instance.yaml listant seulement timetable_base> backend/.venv/
 
 Le jeu de démonstration (`init_demo.py`) suppose tous les modules installés.
 
+La CI fait les deux passes à chaque poussée (§ 27.K) : la passe réduite y charge `base_school` et
+`timetable_base`. Un fichier de tests dont les données de départ supposent un module (par exemple
+`School.uai`, ajouté par `base_school_french`) le déclare par `requires_modules`, au niveau du
+fichier (`pytestmark = pytest.mark.requires_modules(...)`, il n'est alors même pas importé) ou du
+test.
+
 La suite de tests désactive la mise à niveau automatique (`backend/conftest.py`) : les tests qui
 démarrent l'application réelle vérifient les bases du dossier configuré — en développement, celles du
 développeur —, et le passage « sans module » les aurait mises à niveau dans un sens, le passage complet
@@ -7560,8 +8845,9 @@ au démarrage (`extra="forbid"`). Le socle ne connaît plus aucun réglage du ca
 **Partie frontend.** Le module frontend contient la couche de progression
 (`SolverProgressOverlay.vue`), le suivi d'une résolution serveur (sondage de `/status`), le calcul
 dans le navigateur (`useClientSolve.ts`, `workers/`, binaire `wasm-solver/pkg/`), l'aide au
-placement (`useLocalHeatmap.ts`), le score et les alertes après une modification à la main
-(`scoreComparison.ts`), et ses appels à l'API (`api.ts`). Il se branche sur l'application par les
+placement et le score du mode client (`useLocalHeatmap.ts`, § 26.I), le score et les alertes après
+une modification à la main (`scoreDetail.ts`, `scoreComparison.ts`), et ses appels à l'API
+(`api.ts`). Il se branche sur l'application par les
 deux points d'extension ajoutés au registre (§ 28.G) : une couche (`overlays`) et des
 branchements (`setup`, voir `solver.ts`). App.vue n'en connaît plus rien ; la grille non plus,
 qui reçoit seulement une fonction d'aide au placement et l'indication qu'un score existe.
@@ -7962,10 +9248,29 @@ pour un super-administrateur ou un administrateur de la base (`require_admin_of`
 d'abord mise à niveau si besoin (`ensure_database_ready`). Un refus des règles répond 409 avec le
 message. Dans la console, un interrupteur par module, appliqué aussitôt.
 
-**Limite connue** (plan, § 4) : une méthode qu'un module ajoute ou surcharge sur un modèle *partagé*
-(un contrôle à l'enregistrement d'un cours) reste active dans toutes les bases ; de même, les valeurs
-de paramètres système d'un module inactif restent listées dans l'écran des paramètres. Des règles
-incompatibles entre deux clients demandent deux instances.
+**Règles d'un module inactif sur les modèles partagés** (audit d'architecture du 2026-12-29, MOD-1).
+Un module inactif n'applique plus ses règles dans la base qui l'a désactivé — avant, désactiver
+`base_school_french` y interdisait encore de créer un établissement sans code UAI, un champ pourtant
+retiré des écrans :
+- **contrôles `@constrains`** : `CRUDMixin._run_constraints` cherche chaque méthode couche par couche
+  dans la chaîne des classes (`base.py::_active_constraint_methods`) et saute une couche dont le
+  module est inactif (`activation.class_module`) ; la définition du dessous, s'il y en a une, reprend
+  sa place — comme `active_attribute` pour `__actions__`. Seules les fonctions sont examinées
+  (jamais une propriété ou une relation, qu'un `getattr` évaluait) ;
+- **surcharges d'écriture** : `create`, `update`, `delete`, `copy`, `default_get` et
+  `delete_confirmations` d'une extension (`ModelExtension`) sont enveloppées à l'application de
+  l'extension (`extension.py::_gate_by_activation`) : si le module est inactif dans la base de la
+  session reçue (`db`), l'appel passe directement à `super(couche, …)`, comme si le module n'était
+  pas là (ex. la protection STS-web des modalités, `RefCityFrench.create` qui place une ville en
+  France). L'état est lu une fois par session (`inactive_modules`), comme ailleurs.
+
+**Limite qui reste** (plan, § 4) : les autres méthodes qu'un module ajoute ou surcharge sur un modèle
+*partagé* (un calcul appelé par un autre module, une propriété) restent celles du module chargé ; de
+même, les valeurs de paramètres système d'un module inactif restent listées dans l'écran des
+paramètres. Des règles incompatibles entre deux clients demandent deux instances. Tests :
+`test_modules_activation.py::TestInactiveModuleRules` (contrôles appliqués module actif, ignorés
+module inactif pour l'établissement, la matière, le MEF ; contrôles du socle maintenus ; surcharges
+`create`/`default_get`/`delete` rendues à `super()`).
 
 **Isofonctionnalité.** Avec tous les modules actifs, rien ne change : chaque filtre a un chemin direct
 quand l'ensemble des modules inactifs est vide (schéma, actions, rapports), et l'arbre des menus est
@@ -8095,10 +9400,22 @@ l'appel au fournisseur, client `httpx.AsyncClient` partagé (un par boucle d'év
 nouvelle tentative si le fournisseur a fermé la connexion gardée ouverte. Le relais impose le modèle
 configuré, ajoute la clé, limite le débit par compte (30 par minute, `core/rate_limit.py`, qui accepte
 désormais des bornes propres à chaque usage) et la taille (200 messages, 64 outils, 1,5 million de
-caractères), traduit les erreurs du fournisseur (clé refusée, modèle inconnu, quota, délai) en y
-joignant la raison qu'il donne (`provider.py::provider_reason` : `error.message`, `error.metadata.raw`
-d'OpenRouter, `detail` ; une ligne de 300 caractères au plus, jamais de HTML, clé retirée) et ne
-journalise qu'une ligne de métadonnées par échange.
+caractères), traduit les erreurs du fournisseur (clé refusée, modèle inconnu, quota, délai) et ne
+journalise qu'une ligne de métadonnées par échange. La raison que donne le fournisseur
+(`provider.py::provider_reason` : `error.message`, `error.metadata.raw` d'OpenRouter, `detail` ; une
+ligne de 300 caractères au plus, jamais de HTML, clé retirée) part **au journal** ; elle n'est plus
+jointe au message affiché depuis l'audit d'architecture (SEC-4) : elle faisait de l'assistant une
+sonde du réseau de l'instance.
+
+**Fournisseurs autorisés par l'instance** (audit d'architecture du 2026-12-29, SEC-4 « SSRF »,
+§24.F). `config.py` lit la section `llm_base:` d'`instance.yaml` (`module_config`) :
+`allowed_hosts` (Albert, `albert.api.etalab.gouv.fr`, par défaut) et `allow_private_addresses`
+(faux). L'administrateur d'un établissement ne choisit `LLM_ENDPOINT` que parmi ces hôtes
+(`SystemSettingLlm._validate_value_for_key`, qui cite les hôtes possibles) ; `chat_completion` la
+revérifie à chaque appel (une adresse enregistrée avant la liste n'est plus contactée), et
+`context_window` rend la valeur prudente sans appel. Le client `httpx` partagé passe par
+`AsyncGuardedTransport` : connexion seulement vers une adresse publique, vérifiée après résolution
+DNS, sauf `allow_private_addresses`.
 
 **Prompt imposé par le relais (`prompt.py`).** Le relais compose le prompt système (rôle, périmètre,
 règles, liens, glossaire, contexte, skills des modules actifs) et le place en tête ; le schéma de la
@@ -8130,6 +9447,8 @@ des titres), racinisation minimale du français, index reconstruit quand un fich
   métier déclare ses outils sans dépendre de `llm_base` ; fichier chargé à la demande
   (`loadModuleLlmTools`), nom en double refusé.
 - `topbarItems` : composants ajoutés à la barre du haut (`NotebooksTree.vue`).
+- `banners` (2026-12-29) : bandeaux montés sous la barre du haut, après ceux du socle (« autre base
+  ouverte », « nouvelle version ») — ex. `SolverRunningBanner.vue` du module `timetable_solver` (§9.K).
 - `AppHost.navigate(url)` : même chemin qu'un retour navigateur (`App.vue::restoreFromLocation`).
 - `AppHost.setSidePanelWidth(px)` : variable `--module-side-panel-width`, que `.shell` retranche de sa
   largeur ; l'écran se resserre au lieu de passer sous le panneau.
@@ -9106,10 +10425,13 @@ masque selon la fiche (ex. `CourseToCourseConstraint.courses`, seulement pour `O
 
 **Options des widgets relationnels, comme Odoo** (2026-12-28, relevé : archive/
 proposition_widgets_relationnels.md § 3.7 ; mécanisme : `utils/fieldExpressions.ts`). Une
-expression est du JavaScript évalué avec `model` (l'enregistrement qui porte le champ : la fiche,
-ou la ligne d'une liste) et `parent` (la fiche qui contient une liste intégrée, posée par
-`OwnedRelationField` sur chaque colonne en `relationParent`) ; dans un domaine ou un contexte, une
-valeur calculée s'écrit `{ "expr": "parent.id" }` (absente, elle vaut `false`, comme chez Odoo).
+condition est un booléen ou un domaine (§ 5.F, « Conditions d'interface déclaratives » : plus de
+JavaScript depuis l'audit SEP-2), évalué sur `model` (l'enregistrement qui porte le champ : la
+fiche, ou la ligne d'une liste), `parent.<champ>` désignant un champ de la fiche qui contient une
+liste intégrée (posée par `OwnedRelationField` sur chaque colonne en `relationParent`) ; dans un
+domaine ou un contexte, une valeur calculée s'écrit `{ "field": "parent.id" }` ou
+`{ "field": "model.<champ>" }` (absente, elle vaut `false`, comme chez Odoo ; l'ancienne forme
+`{ "expr": "parent.id" }` est encore lue quand c'est un simple chemin, jamais évaluée).
 Ces options se déclarent dans `widgetParams` (vue ou `info` du modèle) ou sur une colonne de
 `widgetParams.columns` :
 
@@ -9118,17 +10440,17 @@ Ces options se déclarent dans `widgetParams` (vue ou `info` du modèle) ou sur 
   « Rechercher plus… » (`allowedIds`, passé en `ids` à `GenericListModal`) ; la valeur déjà choisie
   reste proposée, même hors domaine. Contrôle d'interface seulement, comme chez Odoo : une règle
   qui doit tenir est aussi vérifiée par le serveur (`@constrains`). Ex. la colonne Dispositif
-  d'« Emploi du temps aménagé » (`[["student_id", "=", {"expr": "parent.id"}]]`), les périodes d'un
-  cours (`[["period_type_id", "=", {"expr": "model.period_type_id"}]]`).
+  d'« Emploi du temps aménagé » (`[["student_id", "=", {"field": "parent.id"}]]`), les périodes d'un
+  cours (`[["period_type_id", "=", {"field": "model.period_type_id"}]]`).
 - `context` : `{ "default_<champ>": valeur }`, valeurs d'une création — « Créer « xxx » » et
   « Créer et modifier… » d'un many2one (`RelationConfig.defaults`), ligne ajoutée d'un `one2many`.
   Ex. un responsable créé depuis la fiche d'un élève prend son nom (`parent.last_name`).
 - Liste intégrée (`one2many`, sa fenêtre `one2many_tags`, et `many2many` pour ce qui le concerne,
   `utils/relationColumns.ts::x2manyListConfig`) : `createText` (texte du bouton d'ajout,
   `listConfig.addLabel`, clé traduite) ; `defaultOrder` (`"start_date desc, id"`, ordre au
-  chargement : une ligne ajoutée reste en bas ; il prime sur l'ordre du modèle, § 15.AQ) ; `decorations` (`{ "muted": "model.state ===
-  'past'" }`, classes `decoration-muted|danger|warning|success|info|bf|it` sur la ligne) ;
-  `create`, `edit`, `delete` (booléen ou expression sur la fiche, qui retirent l'ajout, l'édition
+  chargement : une ligne ajoutée reste en bas ; il prime sur l'ordre du modèle, § 15.AQ) ; `decorations` (`{ "muted": [["state", "=",
+  "past"]] }`, classes `decoration-muted|danger|warning|success|info|bf|it` sur la ligne) ;
+  `create`, `edit`, `delete` (booléen ou domaine sur la fiche, qui retirent l'ajout, l'édition
   ou la suppression) ; `aggregator: "sum" | "avg"` sur une colonne (pied de liste avec ces seules
   colonnes ; moyenne des valeurs renseignées, arrondie). La liste générique porte les mêmes réglages
   pour tout panneau (`ListConfig.addLabel`, `defaultOrder`, `decorations`, `ColumnConfig.aggregator`).
@@ -9202,9 +10524,9 @@ relationnel ; sans elle (liste de valeurs fixes), le widget garde son comporteme
   `name`.
 - **Valeurs hors liste** : une valeur enregistrée absente des options (source filtrée, droit de
   lecture restreint, options pas encore chargées) reste affichée, en pointillés, avec l'infobulle
-  « Valeur hors de la liste proposée ». Son libellé vient de `GET /{ressource}/{id}/display_name`
-  (§ 18.M, lecture privilégiée du seul nom), demandé 400 ms après l'arrivée des options
-  (`services/displayNames.ts`, repli « Élément n° 12 »).
+  « Valeur hors de la liste proposée ». Son libellé est le nom renvoyé avec la ligne
+  (`relation_names`, § 18.D), que `widgets/registry.ts` passe au widget (`relation.labels`) ;
+  repli « Élément n° 12 ». Aucune requête : la route de nom à la demande a été supprimée.
 - **Many2one** : au focus, la valeur reste affichée et son texte est sélectionné ; un bouton
   « Ouvrir « 6A » » ouvre la fiche liée ; en lecture seule, la valeur est un lien vers elle.
 - **Many2many** : sélection fermante (choisir ferme la liste et vide la saisie, la sélection
@@ -9219,8 +10541,8 @@ accents ; `single` choisit d'un clic sur la ligne, `multiple` coche et « Ajoute
 en pied si la création est permise. Événements `select(ids)` et `create(saisie)`.
 
 **Supprimer depuis un module** — `AppHost.deleteRecords(resource, items)` reprend le parcours de la
-corbeille des listes (`App.vue::deleteRecords` : impacts annoncés par `deleteImpact`, boîte d'impact
-ou confirmation simple, suppression, rechargement), sur une liste à part qui ne touche ni la liste ni
+corbeille des listes (`App.vue::deleteRecords` : confirmation, suppression — dont l'impact éventuel
+est annoncé et appliqué par le serveur, § 15.AJ —, rechargement), sur une liste à part qui ne touche ni la liste ni
 la fiche affichées. La promesse se résout à la fin du parcours : vrai si la suppression a eu lieu,
 faux si l'utilisateur a renoncé ou si elle a échoué (erreur déjà notifiée). Premier usage : la
 corbeille du pied de la Fiche T.
@@ -9437,6 +10759,14 @@ Pour que l'application reste utilisable au doigt et sur petit écran :
   cet identifiant pour nommer ses caches. Une nouvelle version installe donc un nouveau service
   worker, qui supprime à l'activation les caches `skolastix-*` des précédentes (sinon les anciens
   fichiers à empreinte, dont le binaire WASM de 8 Mo, s'accumuleraient).
+- **Nouvelle version disponible** (2026-12-29, audit d'architecture SEP-3 point 3, avancé avec SEP-1) :
+  `vite build` écrit aussi l'identifiant de compilation dans `dist/build-id.txt`
+  (`build-constants.ts::buildIdFile`) ; le serveur le relit (`core/build_id.py`, au plus toutes les
+  10 s, d'après la date du fichier) et le pose sur chaque réponse d'API (`X-Skolastix-Build`, exposé
+  au CORS). `apiFetch` le compare à `__SKOLASTIX_BUILD_ID__` (`services/appVersion.ts`) : un écart, ou
+  un refus `SOLVER_ENGINE_OUTDATED` du moteur de calcul (§9.K), affiche `NewVersionBanner.vue` (« Une
+  nouvelle version de Skolastix est disponible… [Recharger] ») et bloque le lancement d'un calcul dans
+  le navigateur jusqu'au rechargement. Sous Vite (développement), pas de fichier, donc pas d'en-tête.
 - **Serveur** (`core/spa.py`) : `sw.js`, `manifest.webmanifest` et `offline.html` en `no-cache`, type
   `application/manifest+json` imposé ; la CSP de l'IHM couvre déjà le service worker
   (`worker-src 'self'`) et le manifeste (`default-src 'self'`).
@@ -9469,13 +10799,22 @@ Pour que l'application reste utilisable au doigt et sur petit écran :
 - **Routes** (`core/api/push_endpoints.py`, `current_db_user`, sans jeton d'écriture) :
   `GET /api/push/config`, `GET|POST /api/push/subscriptions`, `DELETE /api/push/subscriptions/{id}`,
   `POST /api/push/test` — toutes limitées au compte connecté.
+- **Services de notification autorisés** (audit d'architecture du 2026-12-29, SEC-4 « SSRF »,
+  §24.F) : le serveur poste à l'adresse que fournit le navigateur, donc que choisit n'importe quel
+  utilisateur connecté ; la route de test permet de le déclencher à la demande. L'adresse doit être
+  en `https` et viser un hôte de `push.allowed_hosts` (`notifications.endpoint_allowed`, défaut :
+  `fcm.googleapis.com`, `updates.push.services.mozilla.com`, `web.push.apple.com`,
+  `*.notify.windows.com`), à l'enregistrement (400 sinon) **et** à l'envoi (`webpush.send`, qui
+  refuse un abonnement enregistré avant la liste) ; l'envoi passe par `GuardedTransport`, qui ne se
+  connecte qu'à une adresse publique vérifiée après résolution DNS.
 - **Événements** : `notifications.register_event(code, libellé, default)`, appelé à l'import par le
   module qui émet ; `notifications.notify(slug, user_id, event, titre, corps, chemin)` remet l'envoi à
   un petit groupe de threads et rend la main aussitôt. L'envoi ignore les appareils qui ont décoché
   l'événement et les comptes désactivés, supprime les abonnements expirés (404, 410) et note le
   dernier envoi réussi. Premier émetteur : `timetable_solver` (`executor.py::_notify_job_end`, appelé
   par `_finished` dans les deux modes de calcul), qui prévient le demandeur de l'issue
-  (`solver_done`, `solver_stopped`, `solver_failed`).
+  (`solver_done`, `solver_stopped`, `solver_failed`) ; un calcul arrêté par un administrateur de la
+  base (recours, §9.K) nomme celui-ci (`job_stop_requested_by` : « calcul arrêté par … »).
 - **Pas de file d'envoi en base** (contrairement au plan) : aux volumes des personnels, un envoi en
   thread suffit ; un redémarrage pendant un envoi perd au pire une notification. La file viendra
   avec l'emploi du temps quotidien et les familles (plan de montée en charge §3.6).
@@ -9488,7 +10827,7 @@ Pour que l'application reste utilisable au doigt et sur petit écran :
 - **Non traité** : `pushsubscriptionchange` (renouvellement d'abonnement par le navigateur, rare) —
   l'abonnement expiré est supprimé au premier envoi refusé, et l'utilisateur le réactive.
 - **Tests** : `backend/tests/test_push_notifications.py` (vecteur RFC 8291, jeton VAPID vérifié,
-  routes limitées au compte, envoi et purge, fin de calcul). La remise réelle sur un appareil n'est
+  routes limitées au compte, services autorisés, envoi et purge, fin de calcul). La remise réelle sur un appareil n'est
   pas automatisable (pas de service de notification dans un Chromium sans écran) : à vérifier sur
   les appareils de référence.
 
@@ -9667,6 +11006,15 @@ Usages :
 
 Tests : `test_save_confirmations_api.py` (409, puis enregistrement avec les choix),
 `test_student_course_adjustment.py::TestDatesQuiSuiventLeProjet`.
+
+**À la suppression** (audit d'architecture du 2026-12-29, SEP-4) : même mécanisme, par
+`delete_confirmations(self, db, **kwargs) -> dict | None` (`CRUDMixin`, None par défaut ; une
+surcharge complète `super()` avec `models/base.py::merge_confirmations`). `DELETE /{id}` et
+`bulk_delete` (`generic.py::require_delete_confirmation`) répondent 409 `confirmation_required` tant
+que l'appel ne porte pas `?confirmations=…` ; l'effet lui-même est appliqué par `delete()`, dans la
+même transaction, confirmé ou non. Un effet seulement annoncé n'a pas de choix (`choices: []`) :
+`SaveConfirmationDialog` le montre dans une liste, et `danger: true` met le bouton de confirmation
+en couleur d'alerte. Usage : cours retirés de la grille par la suppression d'une ressource (§ 15.AJ).
 
 ### G. Accompagnants (`timetable_base/models/accompaniment.py`)
 
