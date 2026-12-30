@@ -422,8 +422,8 @@ sous-groupes suivant les dépendances (1. Structure, 2. Services, 3. Contrôler,
 
 | Phase | Écrans et assistants, dans l'ordre | État (étape du tableau de bord) |
 |---|---|---|
-| 1. Besoins (novembre – mars) | MEF · Services par classe · Tous les services (alignements) · Heures par discipline / MEF · Répartitions par discipline / division · TRMD | MEF |
-| 2. Élèves (juin) | Élèves à regrouper / séparer · ▶ Affecter les élèves aux classes · Seuils de spécialité · ▶ Générer les groupes de spécialité | Élèves |
+| 1. Besoins (novembre – mars) | MEF · Services par classe · Tous les services (alignements) · Heures par discipline / MEF · Répartitions par discipline / division · Groupes de spécialité · TRMD | MEF |
+| 2. Élèves (juin) | Élèves à regrouper / séparer · ▶ Affecter les élèves aux classes · ▶ Répartir les élèves dans les groupes | Élèves |
 | 3. Équipes (juillet) | ▶ Affecter les professeurs · Heures par professeur / division · Professeurs par discipline / division | Services (services pourvus d'un enseignant) |
 | 4. Cours (juillet) | ▶ Générer les cours | Cours |
 
@@ -441,13 +441,20 @@ spécialité ») changeront avec les groupes de spécialité en deux temps (lot 
   la répartition des moyens (TRMD) se fait en février – mars ;
 - **Élèves à regrouper / séparer avant Affecter les élèves aux classes**, qui lit ces contraintes et
   donne une classe aux élèves qui n'en ont pas encore (§6ter, « Élève sans classe ») ;
-  **Affecter les élèves aux classes avant Générer les groupes de spécialité**, qui répartit les élèves
-  de chaque classe ; **Générer les groupes de spécialité** crée des services (un par groupe) : on
-  revient ensuite aux contrôles de « 1. Besoins » avant de générer les cours ;
+  **Affecter les élèves aux classes avant Répartir les élèves dans les groupes**, qui met les élèves
+  de chaque classe dans les groupes de spécialité ; ces groupes et leurs services (un par groupe)
+  sont créés plus tôt, en « 1. Besoins › Groupes de spécialité », pour que leurs heures entrent dans
+  le TRMD (4octies) ;
 - **Affecter les professeurs avant Générer les cours** : l'affectation n'écrit que dans les services,
   et la génération recopie les enseignants des services dans les cours qu'elle crée. L'étape
   « Services » du tableau de bord, portée par « 3. Équipes », est terminée quand chaque service qui a
-  des heures a son enseignant, à la main ou par l'assistant.
+  des heures a son enseignant, à la main ou par l'assistant ;
+- **Générer les cours protège les cours déjà placés** (2026-12-30, P8 de
+  `proposition_pre_rentree.md`) : la génération supprime tous les cours avant de les recréer ; son
+  écran de confirmation compte et nomme (dix noms au plus, les séances d'un même cours regroupées
+  en « × N », puis « … et N autres ») les cours placés qui quitteront la grille, et le serveur refuse de générer tant que la case « Je confirme : les cours
+  placés quitteront la grille » n'est pas cochée. La case n'apparaît que s'il y a des cours placés.
+  Pas de génération partielle (par niveau) : Index la déconseille aussi.
 
 **Un enseignement non ouvert cette année dans une classe** se met à **0 h** dans le service de la
 classe (retouche locale) ; sa ligne est grisée dans les listes de services, et il ne compte ni dans les

@@ -13,7 +13,11 @@ from backend.app.modules.base_school.models.subject import Subject
 from backend.app.modules.base_school.models.service import Service
 from backend.app.modules.timetable_preparation.models.service_planning import Alignment, RepartitionGroupType, RepartitionPeriodicity
 from backend.app.modules.base_school.models.group import find_or_create_partition, find_or_create_group, PartitionSpecialType
+from backend.app.core.html_text import callout_html, esc
 from backend.app.core.i18n import _, N_, ngettext
+
+# Noms de cours placés cités dans la confirmation de « Générer les cours » ; au-delà, « … et N autres ».
+_PLACED_NAMES_SHOWN = 10
 
 
 def _dedup_ids(ids) -> list:
@@ -220,11 +224,15 @@ class WizardCourseGeneration(TransientModel):
     services — enregistrement singleton (id=1 fixe, pas de liste), voir ui.json.
     """
     __tablename__ = "wizard_course_generations"
-    _fields = ["id", "info_html"]
+    _fields = ["id", "info_html", "placed_count", "confirm_placed"]
     # Label non vide (espace) : un label "" retombe sur la clé du champ comme libellé affiché
     # (App.vue, `prop.title || key` — "" est falsy en JS), ce qu'on veut justement éviter pour un
     # simple bloc de texte formaté qui n'a pas besoin d'étiquette.
-    _field_info = {"info_html": {"type": "html", "label": " ", "readOnly": True}}
+    _field_info = {
+        "info_html": {"type": "html", "label": " ", "readOnly": True},
+        "placed_count": {"type": "integer", "label": N_("Cours placés"), "readOnly": True},
+        "confirm_placed": {"type": "boolean", "label": N_("Je confirme : les cours placés quitteront la grille")},
+    }
     __actions__ = [{
         "id": "generate_courses",
         "label": N_("Générer les cours"),
@@ -233,9 +241,17 @@ class WizardCourseGeneration(TransientModel):
             {
                 "id": "confirm",
                 "title": N_("Confirmation"),
-                "fields": [{"key": "info_html", "type": "html", "label": " "}],
+                "fields": [
+                    {"key": "info_html", "type": "html", "label": " "},
+                    # Confirmation explicite des cours placés qui vont disparaître (P8 de
+                    # proposition_pre_rentree.md) : la case n'apparaît que s'il y en a, et le
+                    # serveur refuse de générer sans elle (rpc_generate_courses).
+                    {"key": "confirm_placed", "type": "boolean", "label": N_("Je confirme : les cours placés quitteront la grille"),
+                     "invisible": [["placed_count", "=", 0]]},
+                ],
                 "submitLabel": N_("Générer les cours"),
                 "rpc": "rpc_generate_courses",
+                "rpcParams": {"confirm_placed": "confirm_placed"},
             },
             {
                 "id": "result",
@@ -247,23 +263,53 @@ class WizardCourseGeneration(TransientModel):
         ],
     }]
 
-    def __init__(self, id, info_html):
+    def __init__(self, id, info_html, placed_count=0, confirm_placed=False):
         self.id = id
         self.info_html = info_html
+        self.placed_count = placed_count
+        self.confirm_placed = confirm_placed
+
+    @staticmethod
+    def _placed_courses(db: Session) -> list:
+        """Cours placés dans la grille : tous disparaissent à la génération, leur placement avec eux."""
+        return db.query(Course).filter(Course.timeslot_id.isnot(None)).order_by(Course.id).all()
 
     @classmethod
     def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
         count = db.query(Course).count()
+        placed = cls._placed_courses(db)
         html = "<p>" + _("Les cours vont être générés à partir de la répartition des services.") + "</p>"
         if count > 0:
             html += "<p><strong>" + ngettext(
                 "{count} cours existant(s) seront supprimés.", "{count} cours existant(s) seront supprimés.",
                 count, count=count,
             ) + "</strong></p>"
-        return [cls(id=1, info_html=html)]
+        if placed:
+            # Un cours par séance de la semaine : les noms identiques sont regroupés (« × 4 »).
+            names: dict[str, int] = {}
+            for course in placed:
+                names[course.display_name] = names.get(course.display_name, 0) + 1
+            shown = list(names.items())[:_PLACED_NAMES_SHOWN]
+            items = "".join("<li>" + esc(name) + (f" (× {n})" if n > 1 else "") + "</li>" for name, n in shown)
+            rest = len(placed) - sum(n for _name, n in shown)
+            if rest:
+                items += "<li>" + esc(ngettext("… et {count} autre.", "… et {count} autres.", rest, count=rest)) + "</li>"
+            html += callout_html("warning", "<p><strong>" + esc(ngettext(
+                "Dont {count} cours déjà placé : il quittera la grille, son placement sera perdu.",
+                "Dont {count} cours déjà placés : ils quitteront la grille, leur placement sera perdu.",
+                len(placed), count=len(placed),
+            )) + "</strong></p><ul>" + items + "</ul>")
+        return [cls(id=1, info_html=html, placed_count=len(placed))]
 
     @requires_access("write")
-    def rpc_generate_courses(self, db: Session) -> dict:
+    def rpc_generate_courses(self, db: Session, confirm_placed: bool = False) -> dict:
+        placed_count = len(self._placed_courses(db))
+        if placed_count and not confirm_placed:
+            raise ValueError(ngettext(
+                "{count} cours est déjà placé : cochez la confirmation pour générer quand même.",
+                "{count} cours sont déjà placés : cochez la confirmation pour générer quand même.",
+                placed_count, count=placed_count,
+            ))
         result = generate_courses_from_services(db)
         html = "<p>" + _(
             "<strong>{generated} cours générés</strong> ({deleted} supprimés).",

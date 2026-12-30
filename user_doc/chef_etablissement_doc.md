@@ -802,7 +802,10 @@ de spécialité (§6.5) :
   *avant* « Générer les cours ».
 - **Générer les cours** — **supprime tous les cours existants** puis régénère l'intégralité des
   cours à partir des Services (§6.2) saisis. L'assistant affiche explicitement le nombre de cours
-  qui seraient supprimés avant de confirmer. À ne lancer qu'une fois les Services stabilisés.
+  qui seraient supprimés avant de confirmer ; s'il y a des **cours déjà placés** dans la grille, il
+  les compte et les nomme, et il faut cocher « Je confirme : les cours placés quitteront la grille »
+  pour lancer la génération (leur placement est perdu). À ne lancer qu'une fois les Services
+  stabilisés.
 
 ### 6.7 Cours — consulter et ajuster la liste générée
 

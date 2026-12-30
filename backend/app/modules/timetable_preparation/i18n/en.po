@@ -1348,3 +1348,26 @@ msgstr "Without a place"
 
 msgid "Classes concernées"
 msgstr "Classes involved"
+
+msgid "Cours placés"
+msgstr "Placed courses"
+
+msgid "Je confirme : les cours placés quitteront la grille"
+msgstr "I confirm: placed courses will leave the grid"
+
+msgid "{count} cours est déjà placé : cochez la confirmation pour générer quand même."
+msgid_plural "{count} cours sont déjà placés : cochez la confirmation pour générer quand même."
+msgstr[0] "{count} course is already placed: tick the confirmation to generate anyway."
+msgstr[1] "{count} courses are already placed: tick the confirmation to generate anyway."
+
+msgid "… et {count} autre."
+msgid_plural "… et {count} autres."
+msgstr[0] "… and {count} more."
+msgstr[1] "… and {count} more."
+
+msgid "Dont {count} cours déjà placé : il quittera la grille, son placement sera perdu."
+msgid_plural ""
+"Dont {count} cours déjà placés : ils quitteront la grille, leur placement "
+"sera perdu."
+msgstr[0] "Including {count} course already placed: it will leave the grid, its placement will be lost."
+msgstr[1] "Including {count} courses already placed: they will leave the grid, their placement will be lost."
