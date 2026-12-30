@@ -109,7 +109,7 @@
 // Fenêtre affichée pendant toute résolution asynchrone du solveur (placement automatique,
 // attribution des salles, optimisation — les trois lancés depuis un wizard générique, voir
 // GenericWizard.vue::startsBackgroundJob), puis son bilan (spec.md, « Suivre un calcul, puis son
-// bilan » ; architecture.md § 26.N ; maquettes dans specs/overlay_calcul/). Montée au niveau
+// bilan » ; architecture.md § 26.N ; maquettes dans specs/archive/overlay_calcul/). Montée au niveau
 // d'App.vue plutôt que dans TimetableGrid.vue : un wizard peut être déclenché depuis n'importe quel
 // écran, et la progression doit rester visible si l'utilisateur change d'écran. Couche du module
 // timetable_solver (voir modules/registry.ts, `overlays`) : elle lit l'état du calcul (solver.ts)

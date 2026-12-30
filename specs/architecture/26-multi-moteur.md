@@ -779,7 +779,7 @@ l'optimisation doit les remettre bout à bout et garder la semaine « W ».
 
 ### N. Suivi d'un calcul : chiffres métier et bilan (2026-12-29)
 
-Fonctionnel : spec.md, « Suivre un calcul, puis son bilan » ; maquettes dans `specs/overlay_calcul/`.
+Fonctionnel : spec.md, « Suivre un calcul, puis son bilan » ; maquettes dans `specs/archive/overlay_calcul/`.
 L'écran de calcul ne montre plus de score `H/M/S` mais des chiffres métier, calculés **par le cœur
 Rust**, la même fonction pour le serveur et pour le navigateur.
 
