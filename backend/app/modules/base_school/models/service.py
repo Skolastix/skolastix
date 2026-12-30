@@ -69,13 +69,13 @@ class Service(Base):
     # plus bas), toujours lu en direct depuis mef_service, donc il ne peut plus diverger.
     _MEF_SERVICE_MIRROR_FIELDS = ("subject_id", "discipline_id")
 
-    # Action groupée « Revenir au MEF » (spec.md § 4bis) : une retouche locale est gardée par la
+    # Action groupée « Réinitialiser depuis le MEF » (spec.md § 4bis) : une retouche locale est gardée par la
     # recopie champ par champ du gabarit ; cette action est le moyen de la défaire volontairement.
     # Un module qui déclare ses propres actions sur Service les ajoute à cette liste.
     __actions__ = [
         {
             "id": "revert_to_mef_bulk",
-            "label": N_("Revenir au MEF"),
+            "label": N_("Réinitialiser depuis le MEF"),
             "type": "bulk_api",
             "icon": "fa-undo",
         },
@@ -132,7 +132,7 @@ class Service(Base):
     @requires_access("write")
     def revert_to_mef_bulk(cls, db: Session, ids: list[int]) -> dict:
         """
-        Action groupée « Revenir au MEF » (voir __actions__) : redonne aux Service listés toutes les
+        Action groupée « Réinitialiser depuis le MEF » (voir __actions__) : redonne aux Service listés toutes les
         valeurs miroirs de leur gabarit (_MEF_SERVICE_MIRROR_FIELDS, extensions comprises). Un
         service déjà conforme est laissé tel quel.
         """

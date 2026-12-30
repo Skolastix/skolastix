@@ -688,7 +688,7 @@ changez est recopié, et seulement dans les classes où il n'a pas été retouch
 aucun service. Deux aides :
 - la colonne **Services retouchés** de la ligne de MEF dit combien de classes s'en écartent, et la
   colonne **Conforme au MEF** de Services par classe dit lesquelles ;
-- l'action **Revenir au MEF** (menu Actions de **Services par classe** ou de **Tous les services (alignements)**,
+- l'action **Réinitialiser depuis le MEF** (menu Actions de **Services par classe** ou de **Tous les services (alignements)**,
   après avoir coché les services) redonne
   aux services sélectionnés toutes les valeurs du MEF.
 
