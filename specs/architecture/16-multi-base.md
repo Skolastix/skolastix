@@ -174,7 +174,7 @@ démo se sont révélés sources de flakiness sans rapport avec le code testé).
 
 ⚠️ Deux pièges rencontrés en écrivant `admin-console.spec.ts` (aucun des deux une régression
 applicative — corrigés dans le TEST, pas dans le code produit) :
-1. **Créer une base recrée tout le schéma** (`Base.metadata.drop_all()`+`create_all()`, voir
+1. **Créer une base recrée tout le schéma** (`drop_existing_tables()`+`create_all()`, voir
    `init_db.py::init_prod_data`) — mesuré à ~3s en local contre <200ms pour dupliquer/supprimer
    (VACUUM INTO/DROP DATABASE, bien moins coûteux). Le timeout par défaut de Playwright (5s) était
    parfois insuffisant ; élargi explicitement (`{timeout: 10000}`) autour de cette seule étape, pas

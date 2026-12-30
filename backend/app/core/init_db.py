@@ -98,6 +98,26 @@ def seed_readonly_access(db: Session):
     db.commit()
 
 
+def drop_existing_tables(target_engine) -> None:
+    """
+    Supprime toutes les tables de la base, y compris celles qu'aucun modèle ne déclare plus :
+    restes d'anciens schémas (`student_class_parts`, `course_classrooms`, `missions`…, trouvés dans
+    une base de développement le 2026-12-30). `Base.metadata.drop_all()` seul ne supprime que les
+    tables des modèles ; une table orpheline qui référence encore l'une d'elles en cascade
+    (`students`, `courses`…) faisait alors échouer sa suppression, et la réinitialisation s'arrêtait au milieu,
+    base à moitié vidée. Les tables sont lues par réflexion et supprimées dans l'ordre de leurs clés
+    étrangères ; `Base.metadata.drop_all()` passe ensuite pour ce que la réflexion ne voit pas (types
+    énumérés de PostgreSQL).
+    """
+    from sqlalchemy import MetaData
+    from backend.app.core.models.base import Base
+
+    existing = MetaData()
+    existing.reflect(bind=target_engine)
+    existing.drop_all(bind=target_engine)
+    Base.metadata.drop_all(bind=target_engine)
+
+
 def init_prod_data(slug: str = None):
     """
     Initialise le schéma et les données de référence communes à TOUTE base de production
@@ -125,7 +145,7 @@ def init_prod_data(slug: str = None):
         target_session_local = SessionLocal
 
     # Recréer toutes les tables pour repartir à blanc
-    Base.metadata.drop_all(bind=target_engine)
+    drop_existing_tables(target_engine)
     Base.metadata.create_all(bind=target_engine)
 
     # Installation de tous les modules de l'instance dans cette base neuve (voir
