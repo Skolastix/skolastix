@@ -809,7 +809,7 @@ voir §7.6), les **contraintes** (en consultation : les contraintes entre cours 
 §7.6 — cliquer sur une ligne l'ouvre dans l'écran Cours › Contraintes), la décomposition, les
 données administratives et les élèves.
 
-**Décomposer un cours** (bouton disponible tant que le cours n'est pas encore placé) : un cours
+**Décomposer un cours** (menu **Actions** de la fiche, disponible tant que le cours n'est pas encore placé) : un cours
 peut être « composé », c'est-à-dire regroupé plusieurs sous-enseignements sous un même cours
 parent (ex. un pôle de plusieurs matières positionnées ensemble) — seul le cours parent est
 positionné par le solveur, jamais les enfants séparément. L'assistant de décomposition se déroule
@@ -819,6 +819,20 @@ plusieurs modes de répartition temporelle), puis validation d'un aperçu des co
 générés. Un indicateur (« ventilé » / « partiellement ventilé » / « non ventilé ») signale si
 toutes les ressources du cours parent ont bien été réparties sur au moins un enfant. Un cours
 composé ne peut avoir qu'un seul niveau d'enfants (pas de sous-décomposition d'un enfant).
+
+**Regrouper ou dissocier des cours depuis la liste** : cochez des cours puis ouvrez le menu
+**Actions** de la liste.
+
+- **Regrouper en un cours composé** (au moins 2 cours cochés) : les cours deviennent les enfants
+  d'un nouveau cours composé, placé ensuite d'un bloc. Ils doivent être non placés, du même
+  établissement, avoir chacun une matière, et n'être ni déjà composés ni déjà enfants d'un autre
+  cours. Le cours composé reprend toutes leurs ressources, la durée du plus long, et leur matière
+  s'ils ont la même (sinon il reste sans matière, comme un pôle).
+- **Dissocier les cours composés** : chaque cours composé coché disparaît et ses enfants
+  redeviennent des cours simples, avec leurs ressources. Un cours composé déjà placé doit d'abord
+  être retiré de la grille.
+
+En vue arbre, les enfants s'affichent sous leur cours composé.
 
 ## 7. Définir les vœux et contraintes (Étape 4)
 

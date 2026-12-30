@@ -310,7 +310,25 @@ class Course(CoursePlacementActions, Base):
                     ]
                 }
             ]
-        }
+        },
+        # Actions groupées de la liste (`bulk_api`, architecture.md § 15.AK) : la cinématique
+        # « bottom-up » de la spec (regrouper des cours simples non placés en un cours composé) et
+        # son inverse. Les conditions ne filtrent que l'affichage (au moins un cours de la
+        # sélection les vérifie) ; group_courses_bulk et ungroup_courses_bulk refont les contrôles.
+        {
+            "id": "group_courses_bulk",
+            "label": N_("Regrouper en un cours composé"),
+            "type": "bulk_api",
+            "icon": "fa-object-group",
+            "condition": {"min_records": 2, "domain": [["is_composed", "=", False], ["parent_id", "=", False], ["status", "!=", "PLACED"]]},
+        },
+        {
+            "id": "ungroup_courses_bulk",
+            "label": N_("Dissocier les cours composés"),
+            "type": "bulk_api",
+            "icon": "fa-object-ungroup",
+            "condition": [["is_composed", "=", True], ["status", "!=", "PLACED"]],
+        },
     ]
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -953,29 +971,44 @@ class Course(CoursePlacementActions, Base):
         return " - ".join(parts)
 
     def transform_to_simple_courses(self, db):
-        """Transforme ce cours complexe en N cours simples en libérant ses enfants et en se supprimant."""
+        """Transforme ce cours complexe en N cours simples en libérant ses enfants et en se
+        supprimant. Refusé pour un cours placé : comme pour le regroupement, il faut d'abord le
+        dépositionner (ses enfants libérés hériteraient sinon chacun d'un placement à revalider)."""
         if not self.is_composed:
             raise ValueError(_("Ce cours n'est pas composé."))
-        
-        for child in self.children:
+        if self.timeslot_id is not None:
+            raise ValueError(_("Le cours composé « {name} » est placé sur la grille : dépositionnez-le avant de le dissocier.", name=self.display_name))
+
+        for child in list(self.children):
             child.update(db, {'parent_id': None})
-            
+
         self.delete(db)
 
     @classmethod
     def group_into_complex_course(cls, db, course_ids: list[int]):
         """Regroupe plusieurs cours simples non placés en un seul cours complexe parent."""
-        courses = db.query(cls).filter(cls.id.in_(course_ids)).all()
-        if not courses:
-            raise ValueError(_("Aucun cours fourni."))
-        
+        courses = db.query(cls).filter(cls.id.in_(course_ids)).order_by(cls.id).all()
+        if len(courses) < 2:
+            raise ValueError(_("Il faut sélectionner au moins 2 cours pour les regrouper."))
+
+        # Tous les contrôles AVANT de créer le parent : aucun cours composé orphelin si l'un échoue.
         for c in courses:
             if c.parent_id is not None:
-                raise ValueError(_("Le cours {id} est déjà un cours enfant.", id=c.id))
+                raise ValueError(_("Le cours « {name} » est déjà l'enfant d'un cours composé.", name=c.display_name))
+            if c.is_composed:
+                raise ValueError(_("Le cours « {name} » est déjà un cours composé : dissociez-le d'abord.", name=c.display_name))
             if c.timeslot_id is not None:
-                raise ValueError(_("Le cours {id} est déjà placé sur la grille, veuillez le dépositionner d'abord.", id=c.id))
+                raise ValueError(_("Le cours « {name} » est placé sur la grille : dépositionnez-le avant de le regrouper.", name=c.display_name))
+            if c.subject_id is None:
+                raise ValueError(_("Le cours « {name} » n'a pas de matière : un cours enfant doit en avoir une.", name=c.display_name))
+        if len({c.school_id for c in courses}) > 1:
+            raise ValueError(_("Les cours à regrouper doivent appartenir au même établissement."))
 
         first_course = courses[0]
+        # Matière du parent : celle des enfants s'ils la partagent, sinon aucune (un pôle de
+        # plusieurs matières, ex. « Pôle Sciences » : seul un parent peut rester sans matière).
+        subject_ids = {c.subject_id for c in courses}
+        parent_subject_id = first_course.subject_id if len(subject_ids) == 1 else None
 
         # Calcul de l'union de toutes les ressources des enfants
         def union_ids(attr):
@@ -1001,7 +1034,7 @@ class Course(CoursePlacementActions, Base):
         # Création du cours parent via CRUDMixin.create() pour passer par tous les hooks
         parent = cls.create(db, {
             'is_composed': True,
-            'subject_id': first_course.subject_id,
+            'subject_id': parent_subject_id,
             'school_id': first_course.school_id,
             'duration_minutes': max(c.duration_minutes for c in courses),
             'week_type': first_course.week_type,
@@ -1019,6 +1052,34 @@ class Course(CoursePlacementActions, Base):
             c.update(db, {'parent_id': parent.id})
 
         return parent
+
+    @classmethod
+    @requires_access("write")
+    def group_courses_bulk(cls, db: Session, ids: list[int]) -> dict:
+        """Action groupée « Regrouper en un cours composé » (voir __actions__) : les cours
+        sélectionnés deviennent les enfants d'un nouveau cours composé (group_into_complex_course).
+        Paramètre `ids` : nom générique des actions `bulk_api` (voir Service.align_bulk)."""
+        parent = cls.group_into_complex_course(db, ids)
+        return {"parent_id": parent.id, "children_count": len(ids)}
+
+    @classmethod
+    @requires_access("write")
+    def ungroup_courses_bulk(cls, db: Session, ids: list[int]) -> dict:
+        """Action groupée « Dissocier les cours composés » (voir __actions__) : chaque cours composé
+        de la sélection rend ses enfants indépendants puis disparaît (transform_to_simple_courses).
+        Les cours simples de la sélection (par exemple des enfants cochés dans la vue arbre) sont
+        ignorés ; tous les contrôles passent avant la première dissociation."""
+        composed = [c for c in db.query(cls).filter(cls.id.in_(ids)).order_by(cls.id).all() if c.is_composed]
+        if not composed:
+            raise ValueError(_("La sélection ne contient aucun cours composé à dissocier."))
+        for course in composed:
+            if course.timeslot_id is not None:
+                raise ValueError(_("Le cours composé « {name} » est placé sur la grille : dépositionnez-le avant de le dissocier.", name=course.display_name))
+        children_count = 0
+        for course in composed:
+            children_count += len(course.children)
+            course.transform_to_simple_courses(db)
+        return {"ungrouped_count": len(composed), "children_count": children_count}
 
 
 
