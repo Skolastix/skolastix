@@ -657,31 +657,33 @@ onUnmounted(() => document.removeEventListener('mousedown', handleClickOutside))
   opacity: 1;
 }
 
-/* Basic styling inside the parsed markdown tooltip */
-.help-tooltip strong {
+/* Mise en forme du Markdown de l'aide : ce HTML est injecté par v-html, les styles limités au
+   composant ne l'atteignent qu'à travers :deep() (sans lui, ces règles restaient sans effet). */
+.help-tooltip :deep(strong) {
   font-weight: bold;
   color: var(--color-text);
 }
 
-.help-tooltip em {
+.help-tooltip :deep(em) {
   font-style: italic;
 }
 
-.help-tooltip code {
+.help-tooltip :deep(code) {
   background-color: var(--color-bg-muted);
+  color: var(--color-accent);
   padding: 2px 4px;
   border-radius: var(--radius-control);
-  font-family: monospace;
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
 }
 
-.help-tooltip ul {
+.help-tooltip :deep(ul) {
   margin: 6px 0 0 0;
   padding-left: 16px;
   list-style-type: disc;
 }
 
-.help-tooltip li {
+.help-tooltip :deep(li) {
   margin-bottom: 4px;
 }
 
