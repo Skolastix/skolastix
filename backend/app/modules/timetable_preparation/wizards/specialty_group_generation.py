@@ -28,8 +28,8 @@ from backend.app.modules.base_school.models.group import (
     _find_or_create_specialty_partition, _ensure_specialty_class_parts,
 )
 from backend.app.modules.base_school.models.service import Service
-from backend.app.core.html_text import esc
-from backend.app.core.i18n import _, N_
+from backend.app.core.html_text import esc, warnings_html
+from backend.app.core.i18n import _, N_, ngettext
 
 
 def _compute_specialty_plan(db: Session, ref_grade_id: int) -> dict:
@@ -69,10 +69,14 @@ def _compute_specialty_plan(db: Session, ref_grade_id: int) -> dict:
     subject_bins: dict[int, list[list[Student]]] = {}
     warnings: list[str] = []
     if without_division:
-        warnings.append(
-            f"{len(without_division)} élève(s) de ce niveau n'ont pas encore de classe : ils ne sont pas "
-            f"répartis dans les groupes. Lancez d'abord « Affecter les élèves aux classes »."
-        )
+        count = len(without_division)
+        warnings.append(ngettext(
+            "{count} élève(s) de ce niveau n'ont pas encore de classe : ils ne sont pas répartis dans "
+            "les groupes. Lancez d'abord « Affecter les élèves aux classes ».",
+            "{count} élève(s) de ce niveau n'ont pas encore de classe : ils ne sont pas répartis dans "
+            "les groupes. Lancez d'abord « Affecter les élèves aux classes ».",
+            count, count=count,
+        ))
     for subject_id, subj_students in subject_students.items():
         subject = db.get(Subject, subject_id)
         subject_label = subject.name if subject else str(subject_id)
@@ -82,15 +86,17 @@ def _compute_specialty_plan(db: Session, ref_grade_id: int) -> dict:
             SpecialtyGroupConfig.ref_grade_id == ref_grade_id,
         ).first()
         if not config:
-            warnings.append(f"Aucun seuil configuré pour « {subject_label} » à ce niveau — matière ignorée.")
+            warnings.append(_("Aucun seuil configuré pour « {subject} » à ce niveau — matière ignorée.", subject=subject_label))
             continue
 
         groups_needed = math.ceil(len(subj_students) / config.max_students_per_group)
         if config.max_groups_count and groups_needed > config.max_groups_count:
-            warnings.append(
-                f"« {subject_label} » : {len(subj_students)} élève(s) nécessitent {groups_needed} "
-                f"groupe(s), plafonnés à {config.max_groups_count} — le seuil groupe sera dépassé."
-            )
+            warnings.append(_(
+                "« {subject} » : {students} élève(s) nécessitent {groups} groupe(s), plafonnés à "
+                "{max_groups} — le seuil groupe sera dépassé.",
+                subject=subject_label, students=len(subj_students), groups=groups_needed,
+                max_groups=config.max_groups_count,
+            ))
             groups_needed = config.max_groups_count
 
         # Glouton simple (round-robin) — mode « minimisant les liens » : aucune tentative de
@@ -183,10 +189,11 @@ def _apply_specialty_plan(db: Session, plan: dict) -> dict:
                 mef_counts[s.mef_id] = mef_counts.get(s.mef_id, 0) + 1
             dominant_mef_id = max(mef_counts, key=mef_counts.get)
             if len(mef_counts) > 1:
-                mef_mismatch_warnings.append(
-                    f"« {subject.name} » groupe {bin_index + 1} : élèves de {len(mef_counts)} MEF différents, "
-                    f"rattaché au MEF majoritaire uniquement."
-                )
+                mef_mismatch_warnings.append(_(
+                    "« {subject} » groupe {number} : élèves de {mef_count} MEF différents, rattaché au "
+                    "MEF majoritaire uniquement.",
+                    subject=subject.name, number=bin_index + 1, mef_count=len(mef_counts),
+                ))
 
             mef_service = _find_or_create_mef_service(db, dominant_mef_id, subject, ref_grade)
             vals = {"mef_service_id": mef_service.id, "group_id": group.id, "student_count": len(bin_students)}
@@ -227,13 +234,6 @@ def _render_groups_rows(plan: dict, db: Session) -> list[dict]:
     return rows
 
 
-def _render_warnings_html(warnings: list[str]) -> str:
-    if not warnings:
-        return "<p>Aucun avertissement.</p>"
-    items = "".join(f"<li>{esc(w)}</li>" for w in warnings)
-    return f"<p><strong>{len(warnings)} avertissement(s) :</strong></p><ul>{items}</ul>"
-
-
 class WizardSpecialtyGroupGeneration(TransientModel):
     """Enregistrement singleton (id=1 fixe, pas de liste), voir ui.json."""
     __tablename__ = "wizard_specialty_group_generations"
@@ -258,7 +258,7 @@ class WizardSpecialtyGroupGeneration(TransientModel):
                     {"key": "info_html", "type": "html", "label": " "},
                     {"key": "ref_grade_id", "label": N_("Niveau"), "type": "select", "resource": "ref_grades"},
                 ],
-                "submitLabel": "Prévisualiser",
+                "submitLabel": N_("Prévisualiser"),
                 "rpc": "rpc_preview",
                 "rpcParams": {"ref_grade_id": "ref_grade_id"},
             },
@@ -291,7 +291,7 @@ class WizardSpecialtyGroupGeneration(TransientModel):
                         },
                     },
                 ],
-                "submitLabel": "Générer",
+                "submitLabel": N_("Générer"),
                 "rpc": "rpc_generate",
                 "rpcParams": {"ref_grade_id": "ref_grade_id"},
             },
@@ -300,7 +300,7 @@ class WizardSpecialtyGroupGeneration(TransientModel):
                 "title": N_("3. Résultat"),
                 "isLast": True,
                 "fields": [{"key": "result_html", "type": "html", "label": " "}],
-                "submitLabel": "Fermer",
+                "submitLabel": N_("Fermer"),
             },
         ],
     }]
@@ -316,10 +316,10 @@ class WizardSpecialtyGroupGeneration(TransientModel):
 
     @classmethod
     def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
-        html = (
-            "<p>Sélectionnez le niveau (Première/Terminale) pour lequel générer les groupes de "
-            "spécialité à partir des vœux saisis sur chaque élève.</p>"
-        )
+        html = "<p>" + _(
+            "Sélectionnez le niveau (Première/Terminale) pour lequel générer les groupes de "
+            "spécialité à partir des vœux saisis sur chaque élève."
+        ) + "</p>"
         return [cls(id=1, info_html=html)]
 
     @requires_access("write")
@@ -327,7 +327,7 @@ class WizardSpecialtyGroupGeneration(TransientModel):
         """Dry-run : ne modifie rien en base (voir _compute_specialty_plan)."""
         plan = _compute_specialty_plan(db, ref_grade_id)
         return {
-            "warnings_html": _render_warnings_html(plan["warnings"]),
+            "warnings_html": warnings_html(plan["warnings"]),
             "parcours_rows": _render_parcours_rows(plan, db),
             "groups_rows": _render_groups_rows(plan, db),
         }
@@ -336,12 +336,12 @@ class WizardSpecialtyGroupGeneration(TransientModel):
     def rpc_generate(self, db: Session, ref_grade_id: int) -> dict:
         plan = _compute_specialty_plan(db, ref_grade_id)
         result = _apply_specialty_plan(db, plan)
-        html = (
-            f"<p><strong>{result['created_groups']} groupe(s)</strong> et "
-            f"<strong>{result['created_services']} service(s)</strong> générés.</p>"
-        )
+        html = "<p>" + _(
+            "<strong>{groups} groupe(s)</strong> et <strong>{services} service(s)</strong> générés.",
+            groups=esc(result["created_groups"]), services=esc(result["created_services"]),
+        ) + "</p>"
         if result["warnings"]:
-            html += _render_warnings_html(result["warnings"])
+            html += warnings_html(result["warnings"])
         # mutated_resources : voir wizard_course_generation.py::rpc_generate_courses (même
         # remarque) — rafraîchit le cache navigateur des ressources réellement modifiées.
         return {"result_html": html, "mutated_resources": ["groups", "services", "partitions", "class_parts", "mef_services"]}

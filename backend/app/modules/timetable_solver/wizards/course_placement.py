@@ -68,7 +68,7 @@ class WizardCoursePlacement(TransientModel):
             {
                 # Pas de titre d'étape : il répétait le titre de la fenêtre (nom de l'action).
                 "id": "confirm",
-                "submitLabel": "Lancer le placement",
+                "submitLabel": N_("Lancer le placement"),
                 "isLast": True,
                 "startsBackgroundJob": True,
                 "rpc": "rpc_start_course_placement",

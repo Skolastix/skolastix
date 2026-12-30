@@ -5,8 +5,8 @@
     </div>
     <div v-else-if="error" class="pivot-error">{{ error }}</div>
     <template v-else>
-      <div v-if="selectionEnabled && selectedServiceIds.length > 0" class="pivot-toolbar">
-        <span class="selection-badge">{{ $ngettext('%{count} service(s) sélectionné(s)', '%{count} service(s) sélectionné(s)', selectedServiceIds.length, { count: selectedServiceIds.length }) }}</span>
+      <div v-if="selectionEnabled && selectedRecordIds.length > 0" class="pivot-toolbar">
+        <span class="selection-badge">{{ selectionBadge }}</span>
         <span v-if="actionError" class="pivot-action-error">{{ actionError }}</span>
         <BaseButton
           v-for="action in availableActions"
@@ -128,6 +128,11 @@ const props = defineProps<{
     // cellule n'a pas de sens métier (ex: "Heures par discipline / MEF", qui ne fait que sommer
     // par discipline/MEF, sans axe permettant de choisir QUELS services associer entre eux).
     allowSelection?: boolean;
+    // Texte du compteur de sélection, `%{count}` remplacé par le nombre d'enregistrements choisis
+    // (ex. « Services sélectionnés : %{count} »). Clé de libellé du ui.json, traduite par le
+    // serveur comme les autres (DISPLAY_KEYS). Sans elle : texte neutre, le pivot pouvant porter
+    // sur n'importe quelle ressource (audit GEN-6 point 5).
+    selectionLabel?: string;
   };
 }>();
 
@@ -324,7 +329,8 @@ function isCellSelected(rowKey: string, colVal: string): boolean {
   return selectedCells.value.has(rowKey + ' ' + colVal);
 }
 
-const selectedServiceIds = computed(() => {
+// Enregistrements de la ressource du pivot couverts par les cellules cochées (sans doublon).
+const selectedRecordIds = computed(() => {
   const ids = new Set<number>();
   selectedCells.value.forEach(k => {
     // La clé peut contenir plusieurs ' ' (une par dimension de ligne) : le dernier segment
@@ -337,7 +343,14 @@ const selectedServiceIds = computed(() => {
   return Array.from(ids);
 });
 
-const selectedRecords = computed(() => selectedServiceIds.value.map(id => recordsById.value[id]).filter(Boolean));
+const selectedRecords = computed(() => selectedRecordIds.value.map(id => recordsById.value[id]).filter(Boolean));
+
+const selectionBadge = computed(() => {
+  const count = selectedRecordIds.value.length;
+  const label = props.pivotConfig?.selectionLabel;
+  if (label) return label.replace(/%\{count\}/g, String(count));
+  return $ngettext('%{count} ligne sélectionnée', '%{count} lignes sélectionnées', count, { count });
+});
 
 const availableActions = computed(() => {
   return genericActions.value.filter((a: any) => a.type === 'bulk_api').filter((a: any) => {
@@ -353,7 +366,7 @@ async function runAction(action: any) {
     // kwargs (pas args) : make_class_call_endpoint injecte toujours `db` en kwarg quand la
     // signature le porte, un appel positionnel entrerait donc en collision avec lui. `ids` est
     // le nom de paramètre générique attendu par toute action `bulk_api` (voir Service.align_bulk).
-    await api.callClassMethod(props.resourceKey, action.id, { kwargs: { ids: selectedServiceIds.value } });
+    await api.callClassMethod(props.resourceKey, action.id, { kwargs: { ids: selectedRecordIds.value } });
     selectedCells.value = new Set();
     window.dispatchEvent(new CustomEvent('resource:mutated', { detail: { resource_name: props.resourceKey } }));
     window.dispatchEvent(new CustomEvent('resource:mutated', { detail: { resource_name: 'alignments' } }));

@@ -24,6 +24,7 @@ from backend.app.modules.timetable_preparation.models.teacher import teacher_inc
 from backend.app.modules.timetable_preparation.models.teacher_grade_preference import TeacherGradePreference
 from backend.app.modules.timetable_base.models.preference import ResourcePreference, PreferenceLevel
 from backend.app.modules.timetable_base.models.timeslot import Timeslot
+from backend.app.core.i18n import _
 
 # Coûts entiers (networkx exige des poids entiers pour min_cost_flow) : les trois paliers sont
 # volontairement séparés par plusieurs ordres de grandeur, pour que le flot sature TOUJOURS un
@@ -358,7 +359,8 @@ def _solve_and_extract(db: Session, services: list, forbidden_edges: frozenset =
             elif target_node == unmet_node_of.get(service.id):
                 warnings.append(Warning_(
                     type="unmet_need",
-                    message=f"Besoin non couvert pour le service #{service.id} ({amount} min. sans professeur).",
+                    message=_("Besoin non couvert pour le service #{service} ({minutes} min. sans professeur).",
+                              service=service.id, minutes=amount),
                     service_ids=[service.id],
                 ))
         assignments[service.id]["tier"] = "mixed" if len(tiers_used) > 1 else (next(iter(tiers_used), None))
@@ -449,10 +451,11 @@ def _repair_incompatibilities(db: Session, services: list, assignments: dict, un
             division_label = ", ".join(f"#{d}" for d in division_ids) if division_ids else "?"
             structural_warnings.append(Warning_(
                 type="incompatibility_unresolved",
-                message=(
-                    f"Incompatibilité non résolue sur la/les division(s) {division_label} : aucune "
-                    f"réaffectation possible (certitude vérifiée par re-résolution du flot dans "
-                    f"les deux sens) — professeurs #{t_a} et #{t_b}."
+                message=_(
+                    "Incompatibilité non résolue sur la/les division(s) {divisions} : aucune "
+                    "réaffectation possible (certitude vérifiée par re-résolution du flot dans "
+                    "les deux sens) — professeurs #{teacher_a} et #{teacher_b}.",
+                    divisions=division_label, teacher_a=t_a, teacher_b=t_b,
                 ),
                 service_ids=[s_a, s_b],
                 teacher_ids=[t_a, t_b],
@@ -541,9 +544,10 @@ def _repair_max_class_count(db: Session, services: list, assignments: dict, unme
         grade_id = _grade_id_of(services_by_id, service_id)
         structural_warnings.append(Warning_(
             type="max_class_count_unresolved",
-            message=(
-                f"Plafond de classes dépassé pour le professeur #{teacher_id} sur le niveau "
-                f"#{grade_id} : aucune réaffectation ne permet de rester dans la limite déclarée."
+            message=_(
+                "Plafond de classes dépassé pour le professeur #{teacher} sur le niveau #{grade} : "
+                "aucune réaffectation ne permet de rester dans la limite déclarée.",
+                teacher=teacher_id, grade=grade_id,
             ),
             service_ids=[service_id],
             teacher_ids=[teacher_id],

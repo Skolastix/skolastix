@@ -156,7 +156,7 @@ class Course(Base):
                 {
                     "id": "mapping",
                     "title": N_("1. Mapping et mode de répartition"),
-                    "submitLabel": "Générer l'aperçu",
+                    "submitLabel": N_("Générer l'aperçu"),
                     "rpc": "rpc_preview_composition",
                     "rpcParams": {"mode": "composition_mode", "mapping": "composition_mapping"},
                     "fields": [
@@ -226,7 +226,7 @@ class Course(Base):
                 {
                     "id": "preview",
                     "title": N_("2. Aperçu des cours enfants (brouillon)"),
-                    "submitLabel": "Valider",
+                    "submitLabel": N_("Valider"),
                     "rpc": "rpc_save_composition",
                     # mapping/mode : toujours le brouillon ORIGINAL saisi à l'étape 1
                     # (composition_mapping/composition_mode restent dans draft, accumulé par

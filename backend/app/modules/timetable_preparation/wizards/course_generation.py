@@ -13,7 +13,7 @@ from backend.app.modules.base_school.models.subject import Subject
 from backend.app.modules.base_school.models.service import Service
 from backend.app.modules.timetable_preparation.models.service_planning import Alignment, RepartitionGroupType, RepartitionPeriodicity
 from backend.app.modules.base_school.models.group import find_or_create_partition, find_or_create_group, PartitionSpecialType
-from backend.app.core.i18n import _, N_
+from backend.app.core.i18n import _, N_, ngettext
 
 
 def _dedup_ids(ids) -> list:
@@ -234,7 +234,7 @@ class WizardCourseGeneration(TransientModel):
                 "id": "confirm",
                 "title": N_("Confirmation"),
                 "fields": [{"key": "info_html", "type": "html", "label": " "}],
-                "submitLabel": "Générer les cours",
+                "submitLabel": N_("Générer les cours"),
                 "rpc": "rpc_generate_courses",
             },
             {
@@ -242,7 +242,7 @@ class WizardCourseGeneration(TransientModel):
                 "title": N_("Résultat"),
                 "isLast": True,
                 "fields": [{"key": "result_html", "type": "html", "label": " "}],
-                "submitLabel": "Fermer",
+                "submitLabel": N_("Fermer"),
             },
         ],
     }]
@@ -254,15 +254,21 @@ class WizardCourseGeneration(TransientModel):
     @classmethod
     def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
         count = db.query(Course).count()
-        html = "<p>Les cours vont être générés à partir de la répartition des services.</p>"
+        html = "<p>" + _("Les cours vont être générés à partir de la répartition des services.") + "</p>"
         if count > 0:
-            html += f"<p><strong>{count} cours existant(s) seront supprimés.</strong></p>"
+            html += "<p><strong>" + ngettext(
+                "{count} cours existant(s) seront supprimés.", "{count} cours existant(s) seront supprimés.",
+                count, count=count,
+            ) + "</strong></p>"
         return [cls(id=1, info_html=html)]
 
     @requires_access("write")
     def rpc_generate_courses(self, db: Session) -> dict:
         result = generate_courses_from_services(db)
-        html = f"<p><strong>{result['generated_count']} cours générés</strong> ({result['deleted_count']} supprimés).</p>"
+        html = "<p>" + _(
+            "<strong>{generated} cours générés</strong> ({deleted} supprimés).",
+            generated=result["generated_count"], deleted=result["deleted_count"],
+        ) + "</p>"
         # mutated_resources : lu par GenericWizard.vue à la fermeture pour rafraîchir le cache
         # navigateur des Course (ex: le visualiseur emploi du temps affiché derrière la popin) —
         # la ressource propre du wizard (wizard_course_generations) n'est pas ce qui a réellement

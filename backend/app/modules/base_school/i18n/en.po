@@ -17,7 +17,7 @@ msgstr ""
 #: backend/app/modules/base_school/models/division.py:21
 #: backend/app/modules/base_school/models/mef.py:13
 #: backend/app/modules/base_school/models/non_teaching_staff.py:27
-#: backend/app/modules/base_school/models/period.py:14
+#: backend/app/modules/base_school/models/period.py:155
 #: backend/app/modules/base_school/ui.json:9
 msgid "Établissement"
 msgstr "School"
@@ -1293,7 +1293,7 @@ msgstr "Student"
 
 #: backend/app/modules/base_school/models/group.py:117
 #: backend/app/modules/base_school/models/holidays.py:22
-#: backend/app/modules/base_school/models/period.py:17
+#: backend/app/modules/base_school/models/period.py:158
 #: backend/app/modules/base_school/models/student.py:112
 #: backend/app/modules/base_school/models/student.py:144
 #: backend/app/modules/base_school/models/student.py:294
@@ -1305,7 +1305,7 @@ msgstr "Start date"
 
 #: backend/app/modules/base_school/models/group.py:118
 #: backend/app/modules/base_school/models/holidays.py:23
-#: backend/app/modules/base_school/models/period.py:18
+#: backend/app/modules/base_school/models/period.py:159
 #: backend/app/modules/base_school/models/student.py:113
 #: backend/app/modules/base_school/models/student.py:145
 #: backend/app/modules/base_school/models/student.py:295
@@ -1589,38 +1589,87 @@ msgstr "Relationship"
 msgid "Responsabilité légale"
 msgstr "Legal responsibility"
 
-#: backend/app/modules/base_school/models/period.py:13
+#: backend/app/modules/base_school/models/period.py:73
+#, python-brace-format
+msgid "La période « {name} » se termine ({end}) avant de commencer ({start})."
+msgstr "Period “{name}” ends ({end}) before it starts ({start})."
+
+#: backend/app/modules/base_school/models/period.py:80
+#, python-brace-format
+msgid "Trou dans le calendrier des périodes : rien entre la fin de « {previous} » ({end}) et le début de « {next} » ({start}). Les périodes d'un même type se suivent sans trou ni chevauchement ; modifiez le calendrier depuis Paramètres › Calendrier › Périodes."
+msgstr "Gap in the period calendar: nothing between the end of “{previous}” ({end}) and the start of “{next}” ({start}). Periods of the same type follow each other with no gap or overlap; edit the calendar from Settings › Calendar › Periods."
+
+#: backend/app/modules/base_school/models/period.py:88
+#, python-brace-format
+msgid "Les périodes « {previous} » et « {next} » se chevauchent. Les périodes d'un même type se suivent sans trou ni chevauchement ; modifiez le calendrier depuis Paramètres › Calendrier › Périodes."
+msgstr "Periods “{previous}” and “{next}” overlap. Periods of the same type follow each other with no gap or overlap; edit the calendar from Settings › Calendar › Periods."
+
+#: backend/app/modules/base_school/models/period.py:101
+#, python-brace-format
+msgid "La première période (« {name} ») doit commencer à la rentrée des élèves, le {date}."
+msgstr "The first period (“{name}”) must start on the students' first day, {date}."
+
+#: backend/app/modules/base_school/models/period.py:106
+#, python-brace-format
+msgid "La dernière période (« {name} ») doit finir à la sortie des élèves, le {date}."
+msgstr "The last period (“{name}”) must end on the students' last day, {date}."
+
+#: backend/app/modules/base_school/models/period.py:154
 msgid "Type de Période"
 msgstr "Period type"
 
-#: backend/app/modules/base_school/models/period.py:15
+#: backend/app/modules/base_school/models/period.py:156
 msgid "Code de la période"
 msgstr "Period code"
 
-#: backend/app/modules/base_school/models/period.py:15
+#: backend/app/modules/base_school/models/period.py:156
 msgid "ex: S1"
 msgstr "e.g. S1"
 
-#: backend/app/modules/base_school/models/period.py:16
+#: backend/app/modules/base_school/models/period.py:157
 msgid "Nom de la période"
 msgstr "Period name"
 
-#: backend/app/modules/base_school/models/period.py:16
+#: backend/app/modules/base_school/models/period.py:157
 msgid "ex: Semestre 1"
 msgstr "e.g. Semester 1"
 
-#: backend/app/modules/base_school/models/period_type.py:13
+#: backend/app/modules/base_school/models/period_type.py:15
 msgid "Libellé du type de période"
 msgstr "Period type label"
 
-#: backend/app/modules/base_school/models/period_type.py:13
+#: backend/app/modules/base_school/models/period_type.py:15
 msgid "ex: Trimestre"
 msgstr "e.g. Term"
 
-#: backend/app/modules/base_school/models/period_type.py:16
+#: backend/app/modules/base_school/models/period_type.py:18
 #: backend/app/modules/base_school/ui.json:534
 msgid "Périodes"
 msgstr "Periods"
+
+#: backend/app/modules/base_school/models/period_type.py:41
+msgid "Établissement introuvable."
+msgstr "School not found."
+
+#: backend/app/modules/base_school/models/period_type.py:47
+#, python-brace-format
+msgid "Deux périodes du calendrier ont le même code : {codes}."
+msgstr "Two periods of the calendar have the same code: {codes}."
+
+#: backend/app/modules/base_school/models/period_type.py:56
+#, python-brace-format
+msgid "Période introuvable dans ce calendrier : {ids}."
+msgstr "Period not found in this calendar: {ids}."
+
+#: backend/app/modules/base_school/models/period_type.py:86
+msgid "Chaque période du calendrier doit avoir un code et un nom."
+msgstr "Each period of the calendar must have a code and a name."
+
+#: backend/app/modules/base_school/models/period_type.py:91
+#: backend/app/modules/base_school/models/period_type.py:93
+#, python-brace-format
+msgid "Dates invalides pour la période « {name} »."
+msgstr "Invalid dates for period “{name}”."
 
 #: backend/app/modules/base_school/models/ref_accompaniment_project_type.py:15
 #: backend/app/modules/base_school/models/ref_country.py:33

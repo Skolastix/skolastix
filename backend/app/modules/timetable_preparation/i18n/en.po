@@ -314,8 +314,8 @@ msgstr "Specialist subject"
 #: backend/app/modules/timetable_preparation/models/teacher_grade_preference.py:24
 #: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:242
 #: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:259
-#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:344
-#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:363
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:352
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:371
 msgid "Niveau"
 msgstr "Level"
 
@@ -472,6 +472,21 @@ msgstr "Hours taught (weighted)"
 #: backend/app/modules/timetable_preparation/models/teacher.py:282
 msgid "HSA (surservice, si > 0) / Sous-service (si < 0)"
 msgstr "HSA (overtime, if > 0) / Undertime (if < 0)"
+
+#: backend/app/modules/timetable_preparation/models/teacher_assignment_solver.py:362
+#, python-brace-format
+msgid "Besoin non couvert pour le service #{service} ({minutes} min. sans professeur)."
+msgstr "Unmet need for service #{service} ({minutes} min. without a teacher)."
+
+#: backend/app/modules/timetable_preparation/models/teacher_assignment_solver.py:455
+#, python-brace-format
+msgid "Incompatibilité non résolue sur la/les division(s) {divisions} : aucune réaffectation possible (certitude vérifiée par re-résolution du flot dans les deux sens) — professeurs #{teacher_a} et #{teacher_b}."
+msgstr "Unresolved incompatibility in class(es) {divisions}: no reassignment is possible (confirmed by re-solving the flow both ways) — teachers #{teacher_a} and #{teacher_b}."
+
+#: backend/app/modules/timetable_preparation/models/teacher_assignment_solver.py:548
+#, python-brace-format
+msgid "Plafond de classes dépassé pour le professeur #{teacher} sur le niveau #{grade} : aucune réaffectation ne permet de rester dans la limite déclarée."
+msgstr "Class limit exceeded for teacher #{teacher} in grade #{grade}: no reassignment keeps within the declared limit."
 
 #: backend/app/modules/timetable_preparation/models/teacher_grade_preference.py:26
 msgid "Priorité"
@@ -676,7 +691,7 @@ msgid "MEF / Division"
 msgstr "MEF / Class"
 
 #: backend/app/modules/timetable_preparation/ui.json:20
-#: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:95
+#: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:88
 msgid "Matière"
 msgstr "Subject"
 
@@ -715,6 +730,11 @@ msgstr "Hours by teacher / class"
 #: backend/app/modules/timetable_preparation/ui.json:22
 msgid "Professeur"
 msgstr "Teacher"
+
+#: backend/app/modules/timetable_preparation/ui.json:22
+#, python-brace-format
+msgid "Services sélectionnés : %{count}"
+msgstr "Selected teaching assignments: %{count}"
 
 #: backend/app/modules/timetable_preparation/ui.json:23
 msgid "Professeurs par discipline / division"
@@ -766,11 +786,12 @@ msgstr "Students to group together / separate"
 
 #: backend/app/modules/timetable_preparation/ui.json:28
 #: backend/app/modules/timetable_preparation/wizards/course_generation.py:230
+#: backend/app/modules/timetable_preparation/wizards/course_generation.py:237
 msgid "Générer les cours"
 msgstr "Generate lessons"
 
 #: backend/app/modules/timetable_preparation/ui.json:29
-#: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:69
+#: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:62
 msgid "Affecter les professeurs"
 msgstr "Assign teachers"
 
@@ -780,7 +801,7 @@ msgid "Générer les groupes de spécialité"
 msgstr "Generate specialist subject groups"
 
 #: backend/app/modules/timetable_preparation/ui.json:31
-#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:355
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:363
 msgid "Affecter les élèves aux classes"
 msgstr "Assign students to classes"
 
@@ -876,9 +897,47 @@ msgstr "Confirmation"
 msgid "Résultat"
 msgstr "Result"
 
+#: backend/app/modules/timetable_preparation/wizards/course_generation.py:257
+msgid "Les cours vont être générés à partir de la répartition des services."
+msgstr "Courses will be generated from the service breakdown."
+
+#: backend/app/modules/timetable_preparation/wizards/course_generation.py:260
+#, python-brace-format
+msgid "{count} cours existant(s) seront supprimés."
+msgid_plural "{count} cours existant(s) seront supprimés."
+msgstr[0] "{count} existing course will be deleted."
+msgstr[1] "{count} existing courses will be deleted."
+
+#: backend/app/modules/timetable_preparation/wizards/course_generation.py:269
+#, python-brace-format
+msgid "<strong>{generated} cours générés</strong> ({deleted} supprimés)."
+msgstr "<strong>{generated} courses generated</strong> ({deleted} deleted)."
+
 #: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:44
 msgid "Ce niveau n'est pas configuré pour les enseignements de spécialité (le champ 'Plafond de vœux de spécialité' du niveau n'est pas défini)."
 msgstr "This level is not configured for specialist subjects (the level's “Specialist subject preferences limit” field is not set)."
+
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:74
+#, python-brace-format
+msgid "{count} élève(s) de ce niveau n'ont pas encore de classe : ils ne sont pas répartis dans les groupes. Lancez d'abord « Affecter les élèves aux classes »."
+msgid_plural "{count} élève(s) de ce niveau n'ont pas encore de classe : ils ne sont pas répartis dans les groupes. Lancez d'abord « Affecter les élèves aux classes »."
+msgstr[0] "{count} student in this grade has no class yet: they are not placed in groups. Run “Assign students to classes” first."
+msgstr[1] "{count} students in this grade have no class yet: they are not placed in groups. Run “Assign students to classes” first."
+
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:89
+#, python-brace-format
+msgid "Aucun seuil configuré pour « {subject} » à ce niveau — matière ignorée."
+msgstr "No threshold set for “{subject}” in this grade — subject skipped."
+
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:95
+#, python-brace-format
+msgid "« {subject} » : {students} élève(s) nécessitent {groups} groupe(s), plafonnés à {max_groups} — le seuil groupe sera dépassé."
+msgstr "“{subject}”: {students} student(s) require {groups} group(s), capped at {max_groups} — the group threshold will be exceeded."
+
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:193
+#, python-brace-format
+msgid "« {subject} » groupe {number} : élèves de {mef_count} MEF différents, rattaché au MEF majoritaire uniquement."
+msgstr "“{subject}” group {number}: students from {mef_count} different MEFs, linked to the majority MEF only."
 
 #: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:245
 #: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:275
@@ -894,8 +953,13 @@ msgstr "Groups to generate"
 msgid "1. Sélection du niveau"
 msgstr "1. Level selection"
 
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:261
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:374
+msgid "Prévisualiser"
+msgstr "Preview"
+
 #: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:267
-#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:372
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:380
 msgid "2. Aperçu"
 msgstr "2. Preview"
 
@@ -907,11 +971,25 @@ msgstr "Pathways (specialist subject combinations)"
 msgid "Groupes nécessaires"
 msgstr "Groups required"
 
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:294
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:396
+msgid "Générer"
+msgstr "Generate"
+
 #: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:300
-#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:394
-#: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:117
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:402
+#: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:110
 msgid "3. Résultat"
 msgstr "3. Result"
+
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:320
+msgid "Sélectionnez le niveau (Première/Terminale) pour lequel générer les groupes de spécialité à partir des vœux saisis sur chaque élève."
+msgstr "Select the grade (Première/Terminale) for which to generate specialty groups from the choices entered for each student."
+
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:340
+#, python-brace-format
+msgid "<strong>{groups} groupe(s)</strong> et <strong>{services} service(s)</strong> générés."
+msgstr "<strong>{groups} group(s)</strong> and <strong>{services} service(s)</strong> generated."
 
 #: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:37
 msgid "Ignorer"
@@ -941,65 +1019,147 @@ msgstr "Group together (medium weight)"
 msgid "Regrouper (poids fort)"
 msgstr "Group together (high weight)"
 
-#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:166
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:128
+#, python-brace-format
+msgid "Contrainte « {name} » : seuls {in_level}/{total} élève(s) appartiennent au niveau sélectionné, les autres sont ignorés."
+msgstr "Constraint “{name}”: only {in_level}/{total} student(s) belong to the selected grade, the others are ignored."
+
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:149
+msgid "Deux élèves sont à la fois dans une contrainte « à regrouper » et « à séparer » : la séparation est ignorée pour ce couple."
+msgstr "Two students are in both a “keep together” and a “keep apart” constraint: the separation is ignored for this pair."
+
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:167
 msgid "Veuillez sélectionner un niveau avant de prévisualiser."
 msgstr "Please select a level before previewing."
 
-#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:169
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:170
 msgid "Niveau introuvable."
 msgstr "Level not found."
 
-#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:175
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:176
 msgid "Aucune division n'est rattachée aux MEF de ce niveau. Configurez d'abord les classes et leurs effectifs prévisionnels (Pré-rentrée > MEF)."
 msgstr "No class is linked to the MEFs of this level. First configure the classes and their expected headcounts (Start of year > MEF)."
 
-#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:190
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:191
 msgid "Aucun élève n'appartient à un MEF de ce niveau."
 msgstr "No student belongs to an MEF of this level."
 
-#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:348
-#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:376
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:221
+#, python-brace-format
+msgid "Contrainte de regroupement impossible à satisfaire pour {count} élève(s) (aucune division commune valide pour leurs MEF) — affectés individuellement."
+msgid_plural "Contrainte de regroupement impossible à satisfaire pour {count} élève(s) (aucune division commune valide pour leurs MEF) — affectés individuellement."
+msgstr[0] "Grouping constraint impossible to satisfy for {count} student (no common valid class for their MEFs) — assigned individually."
+msgstr[1] "Grouping constraint impossible to satisfy for {count} students (no common valid class for their MEFs) — assigned individually."
+
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:256
+#, python-brace-format
+msgid "Élève {name} : aucune division valide pour son MEF, ignoré."
+msgstr "Student {name}: no valid class for their MEF, skipped."
+
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:268
+#, python-brace-format
+msgid "Contrainte de séparation impossible à respecter pour {count} élève(s) — affectés malgré tout."
+msgid_plural "Contrainte de séparation impossible à respecter pour {count} élève(s) — affectés malgré tout."
+msgstr[0] "Separation constraint impossible to respect for {count} student — assigned anyway."
+msgstr[1] "Separation constraint impossible to respect for {count} students — assigned anyway."
+
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:278
+#, python-brace-format
+msgid "Effectif prévisionnel dépassé pour l'affectation de {count} élève(s) (aucune division sous capacité disponible)."
+msgid_plural "Effectif prévisionnel dépassé pour l'affectation de {count} élève(s) (aucune division sous capacité disponible)."
+msgstr[0] "Planned headcount exceeded when assigning {count} student (no class below capacity available)."
+msgstr[1] "Planned headcount exceeded when assigning {count} students (no class below capacity available)."
+
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:356
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:384
 msgid "Répartition par classe"
 msgstr "Distribution by class"
 
-#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:360
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:368
 msgid "1. Niveau et critères de répartition"
 msgstr "1. Level and distribution criteria"
 
-#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:380
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:388
 msgid "Classe"
 msgstr "Class"
 
-#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:381
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:389
 msgid "Élèves affectés"
 msgstr "Assigned students"
 
-#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:382
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:390
 msgid "Effectif prévu"
 msgstr "Planned headcount"
 
-#: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:63
-#: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:85
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:423
+msgid "Sélectionnez le niveau à répartir et réglez, pour chaque critère, le mode « Répartir » (hétérogénéité recherchée entre les classes) ou « Regrouper » (élèves de même profil concentrés), avec son importance relative. Les contraintes nominatives « à regrouper »/« à séparer » (menu Pré-rentrée) sont toujours respectées en priorité."
+msgstr "Select the grade to distribute and set, for each criterion, the “Spread” mode (mixed classes) or “Group” mode (students with the same profile together), with its relative weight. Named “keep together”/“keep apart” constraints (Pre-term menu) always take priority."
+
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:451
+#, python-brace-format
+msgid "<strong>{changed}</strong> élève(s) réaffecté(s) sur {assigned} affecté(s) au total, dont <strong>{first}</strong> qui n'avai(en)t pas encore de classe."
+msgstr "<strong>{changed}</strong> student(s) reassigned out of {assigned} assigned in total, including <strong>{first}</strong> who had no class yet."
+
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:456
+#, python-brace-format
+msgid "<strong>{changed}</strong> élève(s) réaffecté(s) sur {assigned} affecté(s) au total."
+msgstr "<strong>{changed}</strong> student(s) reassigned out of {assigned} assigned in total."
+
+#: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:56
+#: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:78
 msgid "Propositions"
 msgstr "Proposals"
 
-#: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:74
+#: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:67
 msgid "1. Simulation"
 msgstr "1. Simulation"
 
-#: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:81
+#: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:69
+msgid "Lancer la simulation"
+msgstr "Run the simulation"
+
+#: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:74
 msgid "2. Résultat de la simulation"
 msgstr "2. Simulation result"
 
-#: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:94
+#: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:87
 msgid "Classe / Groupe"
 msgstr "Class / Group"
 
-#: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:96
+#: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:89
 msgid "Professeur(s) proposé(s)"
 msgstr "Proposed teacher(s)"
 
-#: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:97
+#: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:90
 msgid "Palier"
 msgstr "Stage"
+
+#: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:104
+msgid "Valider"
+msgstr "Confirm"
+
+#: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:128
+msgid "L'affectation automatique va être simulée sur tous les services non verrouillés."
+msgstr "Automatic assignment will be simulated on all unlocked services."
+
+#: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:130
+#, python-brace-format
+msgid "<strong>{count} service(s)</strong> seront pris en compte. Aucune écriture n'a lieu à cette étape."
+msgid_plural "<strong>{count} service(s)</strong> seront pris en compte. Aucune écriture n'a lieu à cette étape."
+msgstr[0] "<strong>{count} service</strong> will be considered. Nothing is written at this step."
+msgstr[1] "<strong>{count} services</strong> will be considered. Nothing is written at this step."
+
+#: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:166
+#, python-brace-format
+msgid "{count} service(s) affecté(s)."
+msgid_plural "{count} service(s) affecté(s)."
+msgstr[0] "{count} service assigned."
+msgstr[1] "{count} services assigned."
+
+#: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:170
+#, python-brace-format
+msgid "{count} proposition(s) ignorée(s) (service verrouillé entre-temps)."
+msgid_plural "{count} proposition(s) ignorée(s) (service verrouillé entre-temps)."
+msgstr[0] "{count} proposal ignored (service locked in the meantime)."
+msgstr[1] "{count} proposals ignored (service locked in the meantime)."
 

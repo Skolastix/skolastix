@@ -62,38 +62,37 @@ from backend.app.modules.base_school.models.service import Service
 from backend.app.modules.base_school.models.subject import Subject
 from backend.app.core.models.system_setting import SystemSetting
 from backend.app.modules.base_school.models.teacher import Teacher, TeacherDiscipline
-from backend.app.core.html_text import esc
+from backend.app.core.html_text import callout_html, esc
 from backend.app.core.upload_limits import assert_within_limit
-from backend.app.core.i18n import _, N_
+from backend.app.core.i18n import _, N_, ngettext
 
 # Types d'objets proposés à l'import, dans l'ordre où ils doivent être traités : chacun peut
 # dépendre des précédents (une matière a besoin d'une discipline, un MEF d'un établissement,
 # une classe d'un MEF, un service de tout ce qui précède).
+# Libellés marqués ici (N_), traduits à l'affichage (`_(libelle)`).
 ENTITY_LABELS = [
-    ("school", "Données communes de l'établissement"),
-    ("disciplines", "Disciplines"),
-    ("subjects", "Matières"),
-    ("mefs", "MEF"),
-    ("teachers", "Enseignants"),
-    ("divisions", "Classes"),
-    ("groups", "Groupes"),
-    ("services", "Services"),
+    ("school", N_("Données communes de l'établissement")),
+    ("disciplines", N_("Disciplines")),
+    ("subjects", N_("Matières")),
+    ("mefs", N_("MEF")),
+    ("teachers", N_("Enseignants")),
+    ("divisions", N_("Classes")),
+    ("groups", N_("Groupes")),
+    ("services", N_("Services")),
 ]
 
 # Au-delà, la liste des absents est tronquée : elle est informative, elle ne doit pas noyer le
 # reste de l'écran quand on importe un flux partiel dans une base déjà bien remplie.
 MISSING_DISPLAY_LIMIT = 20
 
-EXPERIMENTAL_NOTICE = (
-    '<div style="border-left:4px solid #3B82F6;background:#EFF6FF;padding:12px 16px;'
-    'border-radius:4px;margin-bottom:16px;">'
+# Encadré d'information de la première étape : texte marqué ici (N_), traduit à chaque lecture.
+EXPERIMENTAL_NOTICE = N_(
     "<p><strong>Fonction expérimentale.</strong> Le ministère de l'éducation nationale ne publie pas sur son site public "
     "les normes d'échange STS, et l'auteur ne dispose d'aucun fichier d'exemple réel. La "
     "structure des fichiers a été déduite du code de deux logiciels libres, "
     "<strong>GEPI</strong> et <strong>CDT</strong> ; elle est probablement incomplète.</p>"
     "<p>Si vous disposez des spécifications officielles, ou d'exemples de fichiers "
     "pseudonymisés, n'hésitez pas à me les envoyer.</p>"
-    "</div>"
 )
 
 
@@ -328,7 +327,7 @@ def _build_plan(db: Session, flux, school: School, resolutions: dict) -> dict:
     Ce qui serait créé, mis à jour ou laissé de côté — sans rien écrire. Utilisé par l'aperçu ET
     par l'import, pour que les deux ne puissent pas diverger.
     """
-    plan = {key: {"create": [], "update": [], "skipped": []} for key, _ in ENTITY_LABELS}
+    plan = {key: {"create": [], "update": [], "skipped": []} for key, _label in ENTITY_LABELS}
 
     # L'établissement existe forcément : son RNE vient d'être apparié (voir _resolve_school).
     # L'import ne crée jamais d'établissement, il complète celui de la base.
@@ -349,7 +348,7 @@ def _build_plan(db: Session, flux, school: School, resolutions: dict) -> dict:
         if not discipline_id and not code_devine:
             plan["subjects"]["skipped"].append({
                 "code": code, "label": libelle,
-                "reason": "aucune discipline choisie à l'étape « Correspondances »",
+                "reason": _("aucune discipline choisie à l'étape « Correspondances »"),
             })
             continue
         # Le code de gestion du flux est repris tel quel, jamais réécrit : c'est une clé. S'il
@@ -360,8 +359,8 @@ def _build_plan(db: Session, flux, school: School, resolutions: dict) -> dict:
         if occupant:
             plan["subjects"]["skipped"].append({
                 "code": code, "label": libelle,
-                "reason": f"le code « {code_gestion} » désigne déjà la matière "
-                          f"« {occupant.name} » ({occupant.code_nomenclature}) dans la base",
+                "reason": _("le code « {code} » désigne déjà la matière « {name} » ({national_code}) dans la base",
+                            code=code_gestion, name=occupant.name, national_code=occupant.code_nomenclature),
             })
             continue
         plan["subjects"]["create"].append({"code": code, "label": libelle})
@@ -373,7 +372,7 @@ def _build_plan(db: Session, flux, school: School, resolutions: dict) -> dict:
         elif not resolutions["mefs"].get(code):
             plan["mefs"]["skipped"].append({
                 "code": code, "label": mef["name"],
-                "reason": "aucun niveau choisi à l'étape « Correspondances »",
+                "reason": _("aucun niveau choisi à l'étape « Correspondances »"),
             })
         else:
             plan["mefs"]["create"].append({"code": code, "label": mef["name"]})
@@ -382,7 +381,7 @@ def _build_plan(db: Session, flux, school: School, resolutions: dict) -> dict:
         libelle = " ".join(filter(None, [teacher["last_name"], teacher["first_name"]])) or teacher["epp_id"]
         if not teacher["last_name"]:
             plan["teachers"]["skipped"].append({
-                "code": teacher["epp_id"], "label": libelle, "reason": "aucun nom de famille",
+                "code": teacher["epp_id"], "label": libelle, "reason": _("aucun nom de famille"),
             })
             continue
         if db.query(Teacher).filter(Teacher.epp_id == teacher["epp_id"]).first():
@@ -394,8 +393,8 @@ def _build_plan(db: Session, flux, school: School, resolutions: dict) -> dict:
         if occupant:
             plan["teachers"]["skipped"].append({
                 "code": teacher["epp_id"], "label": libelle,
-                "reason": f"le code « {teacher['epp_id'][:30]} » désigne déjà l'enseignant "
-                          f"« {occupant.last_name} » dans la base",
+                "reason": _("le code « {code} » désigne déjà l'enseignant « {name} » dans la base",
+                            code=teacher["epp_id"][:30], name=occupant.last_name),
             })
             continue
         plan["teachers"]["create"].append({"code": teacher["epp_id"], "label": libelle})
@@ -425,14 +424,14 @@ def _build_plan(db: Session, flux, school: School, resolutions: dict) -> dict:
         if entree["kind"] == "group":
             plan["services"]["skipped"].append({
                 "code": libelle, "label": libelle,
-                "reason": "service porté par un groupe — non importé pour l'instant, le MEF de "
-                          "rattachement n'est pas déterminable quand le groupe couvre plusieurs classes",
+                "reason": _("service porté par un groupe — non importé pour l'instant, le MEF de "
+                            "rattachement n'est pas déterminable quand le groupe couvre plusieurs classes"),
             })
             continue
         if not structure["mef_codes"]:
             plan["services"]["skipped"].append({
                 "code": libelle, "label": libelle,
-                "reason": "la classe n'est rattachée à aucun MEF dans le fichier",
+                "reason": _("la classe n'est rattachée à aucun MEF dans le fichier"),
             })
             continue
         plan["services"]["create"].append({"code": libelle, "label": libelle})
@@ -503,9 +502,9 @@ def _apply_school(db: Session, flux, school: School) -> int:
 
 def _apply_plan(db: Session, flux, school: School, plan: dict, selection: dict, resolutions: dict) -> dict:
     """Exécute le plan pour les seuls types cochés. Ne supprime jamais rien."""
-    compteurs = {key: {"created": 0, "updated": 0} for key, _ in ENTITY_LABELS}
-    a_creer = {key: {e["code"] for e in plan[key]["create"]} for key, _ in ENTITY_LABELS}
-    a_maj = {key: {e["code"] for e in plan[key]["update"]} for key, _ in ENTITY_LABELS}
+    compteurs = {key: {"created": 0, "updated": 0} for key, _label in ENTITY_LABELS}
+    a_creer = {key: {e["code"] for e in plan[key]["create"]} for key, _label in ENTITY_LABELS}
+    a_maj = {key: {e["code"] for e in plan[key]["update"]} for key, _label in ENTITY_LABELS}
 
     if selection.get("school"):
         compteurs["school"]["updated"] = _apply_school(db, flux, school)
@@ -854,7 +853,7 @@ def _apply_services(db, flux, plan, divisions_par_code, subjects_par_code, mefs_
 def _summary_rows(plan: dict, missing: dict) -> list:
     return [
         {
-            "entity": libelle,
+            "entity": _(libelle),
             "to_create": len(plan[key]["create"]),
             "to_update": len(plan[key]["update"]),
             "skipped": len(plan[key]["skipped"]),
@@ -875,17 +874,25 @@ def _skipped_html(plan: dict) -> str:
         elements = plan[key]["skipped"]
         if not elements:
             continue
-        lignes.append(f"<li><strong>{esc(libelle)}</strong> — {len(elements)} objet(s) :<ul>")
+        label = esc(_(libelle))
+        lignes.append("<li>" + ngettext(
+            "<strong>{label}</strong> — {count} objet(s) :", "<strong>{label}</strong> — {count} objet(s) :",
+            len(elements), label=label, count=len(elements),
+        ) + "<ul>")
         for e in elements[:MISSING_DISPLAY_LIMIT]:
             lignes.append(f"<li>« {esc(e['label'])} » ({esc(e['code'])}) : {esc(e['reason'])}</li>")
         reste = len(elements) - min(len(elements), MISSING_DISPLAY_LIMIT)
         if reste:
-            lignes.append(f"<li>… et {reste} autre(s), pour la même raison ou une raison voisine</li>")
+            lignes.append("<li>" + ngettext(
+                "… et {count} autre(s), pour la même raison ou une raison voisine",
+                "… et {count} autre(s), pour la même raison ou une raison voisine",
+                reste, count=reste,
+            ) + "</li>")
         lignes.append("</ul></li>")
     if not lignes:
-        return "<p>Aucun objet laissé de côté.</p>"
+        return "<p>" + _("Aucun objet laissé de côté.") + "</p>"
     return (
-        "<p><strong>Objets laissés de côté</strong> — ils ne seront ni créés ni modifiés :</p>"
+        "<p>" + _("<strong>Objets laissés de côté</strong> — ils ne seront ni créés ni modifiés :") + "</p>"
         f"<ul>{''.join(lignes)}</ul>"
     )
 
@@ -905,13 +912,13 @@ def _missing_html(missing: dict) -> str:
         items = ", ".join(f"« {esc(e['label'])} » ({esc(e['code'])})" for e in visibles)
         reste = len(elements) - len(visibles)
         if reste:
-            items += f", et {reste} autre(s)"
-        blocs.append(f"<li><strong>{esc(libelle)}</strong> ({len(elements)}) : {items}</li>")
+            items += ngettext(", et {count} autre(s)", ", et {count} autre(s)", reste, count=reste)
+        blocs.append(f"<li><strong>{esc(_(libelle))}</strong> ({len(elements)}) : {items}</li>")
     if not blocs:
-        return "<p>Tout ce que contient la base figure aussi dans le fichier.</p>"
+        return "<p>" + _("Tout ce que contient la base figure aussi dans le fichier.") + "</p>"
     return (
-        "<p><strong>Déjà en base, absents du fichier</strong> — rien ne leur arrive, l'import ne "
-        "supprime jamais ; à vérifier s'il s'agit de départs ou de fermetures :</p>"
+        "<p>" + _("<strong>Déjà en base, absents du fichier</strong> — rien ne leur arrive, l'import ne "
+                  "supprime jamais ; à vérifier s'il s'agit de départs ou de fermetures :") + "</p>"
         f"<ul>{''.join(blocs)}</ul>"
     )
 
@@ -923,16 +930,19 @@ def _resolution_html(mef_rows, subject_rows) -> str:
         if not r.get("discipline_id") and not r.get("guessed_discipline_code")
     )
     if not mef_rows and not subject_rows:
-        return "<p>Rien à compléter : tous les objets du fichier existent déjà dans la base.</p>"
-    entete = (
-        "<p>Le fichier STS ne porte ni le niveau d'un MEF, ni la discipline d'une matière, alors "
-        "que Skolastix les exige. Ce qui a pu être déduit est pré-rempli ; complétez le reste.</p>"
-    )
+        return "<p>" + _("Rien à compléter : tous les objets du fichier existent déjà dans la base.") + "</p>"
+    entete = "<p>" + _(
+        "Le fichier STS ne porte ni le niveau d'un MEF, ni la discipline d'une matière, alors "
+        "que Skolastix les exige. Ce qui a pu être déduit est pré-rempli ; complétez le reste."
+    ) + "</p>"
     if manquants:
-        entete += (
-            f"<p><strong>{manquants} ligne(s) restent à compléter.</strong> Celles qui seront "
-            "laissées vides ne seront pas importées, et figureront dans le rapport.</p>"
-        )
+        entete += "<p>" + ngettext(
+            "<strong>{count} ligne(s) restent à compléter.</strong> Celles qui seront laissées vides "
+            "ne seront pas importées, et figureront dans le rapport.",
+            "<strong>{count} ligne(s) restent à compléter.</strong> Celles qui seront laissées vides "
+            "ne seront pas importées, et figureront dans le rapport.",
+            manquants, count=manquants,
+        ) + "</p>"
     return entete
 
 
@@ -1021,7 +1031,7 @@ class WizardStsImport(TransientModel):
                         ]
                     }
                 ],
-                "submitLabel": "Analyser",
+                "submitLabel": N_("Analyser"),
                 "rpc": "rpc_analyze",
                 "rpcParams": {"sts_file": "sts_file"},
             },
@@ -1056,7 +1066,7 @@ class WizardStsImport(TransientModel):
                         },
                     },
                 ],
-                "submitLabel": "Prévisualiser",
+                "submitLabel": N_("Prévisualiser"),
                 "rpc": "rpc_preview",
                 "rpcParams": {
                     "sts_file": "sts_file", "mef_rows": "mef_rows", "subject_rows": "subject_rows",
@@ -1084,7 +1094,7 @@ class WizardStsImport(TransientModel):
                     {"key": "skipped_html", "type": "html", "label": " "},
                     {"key": "missing_html", "type": "html", "label": " "},
                 ],
-                "submitLabel": "Importer",
+                "submitLabel": N_("Importer"),
                 "rpc": "rpc_import",
                 "rpcParams": {
                     "sts_file": "sts_file", "mef_rows": "mef_rows", "subject_rows": "subject_rows",
@@ -1096,7 +1106,7 @@ class WizardStsImport(TransientModel):
                 "title": N_("4. Résultat"),
                 "isLast": True,
                 "fields": [{"key": "result_html", "type": "html", "label": " "}],
-                "submitLabel": "Fermer",
+                "submitLabel": N_("Fermer"),
             },
         ],
     }]
@@ -1128,7 +1138,7 @@ class WizardStsImport(TransientModel):
 
     @classmethod
     def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
-        html = EXPERIMENTAL_NOTICE + (
+        html = callout_html("info", _(EXPERIMENTAL_NOTICE)) + _(
             "<p>Sélectionnez le fichier <code>sts_emp_&lt;RNE&gt;_&lt;ANNÉE&gt;.xml</code> obtenu "
             "depuis STS-web par <em>Exports</em> puis <em>Emploi du temps</em>, et cochez ce que "
             "vous souhaitez en reprendre.</p>"
@@ -1143,18 +1153,19 @@ class WizardStsImport(TransientModel):
 
     @staticmethod
     def _selection(**kwargs) -> dict:
-        return {key: bool(kwargs.get(f"import_{key}", False)) for key, _ in ENTITY_LABELS}
+        return {key: bool(kwargs.get(f"import_{key}", False)) for key, _label in ENTITY_LABELS}
 
     @requires_access("write")
     def rpc_analyze(self, db: Session, sts_file=None) -> dict:
         """Lit le fichier, contrôle année et RNE, prépare les correspondances. N'écrit rien."""
         flux, school = _load(db, sts_file)
         mef_rows, subject_rows = _resolution_rows(db, flux)
-        header = (
-            f"<p><strong>{esc(flux.school_name or school.name)}</strong> — RNE {esc(flux.uai)} — année "
-            f"scolaire {esc(flux.school_year)}-{esc(flux.school_year + 1)}.</p>"
-            f"<p>Les objets créés seront rattachés à l'établissement « {esc(school.name)} ».</p>"
-        )
+        header = "<p>" + _(
+            "<strong>{school}</strong> — RNE {uai} — année scolaire {year}-{next_year}.",
+            school=esc(flux.school_name or school.name), uai=esc(flux.uai),
+            year=esc(flux.school_year), next_year=esc(flux.school_year + 1),
+        ) + "</p><p>" + _("Les objets créés seront rattachés à l'établissement « {school} ».",
+                          school=esc(school.name)) + "</p>"
         return {
             "header_html": header,
             "resolution_html": _resolution_html(mef_rows, subject_rows),
@@ -1192,18 +1203,20 @@ class WizardStsImport(TransientModel):
             if key == "services":
                 # Libellé propre : ici « créé » compte des gabarits MefService et « mis à jour »
                 # des Service pourvus en enseignants — pas la même chose que pour les autres types.
-                lignes.append(
-                    f"<li><strong>{esc(libelle)}</strong> : {compteurs[key]['created']} gabarit(s) MEF "
-                    f"créé(s), {compteurs[key]['updated']} service(s) pourvu(s) en enseignants</li>"
-                )
+                lignes.append("<li>" + _(
+                    "<strong>{label}</strong> : {created} gabarit(s) MEF créé(s), {updated} service(s) "
+                    "pourvu(s) en enseignants",
+                    label=esc(_(libelle)), created=compteurs[key]["created"], updated=compteurs[key]["updated"],
+                ) + "</li>")
             else:
-                lignes.append(
-                    f"<li><strong>{esc(libelle)}</strong> : {compteurs[key]['created']} créé(s), "
-                    f"{compteurs[key]['updated']} mis à jour</li>"
-                )
-        html = f"<p>Import terminé pour « {esc(school.name)} ».</p><ul>{''.join(lignes) or '<li>Aucun type sélectionné.</li>'}</ul>"
+                lignes.append("<li>" + _(
+                    "<strong>{label}</strong> : {created} créé(s), {updated} mis à jour",
+                    label=esc(_(libelle)), created=compteurs[key]["created"], updated=compteurs[key]["updated"],
+                ) + "</li>")
+        items = "".join(lignes) or "<li>" + _("Aucun type sélectionné.") + "</li>"
+        html = "<p>" + _("Import terminé pour « {school} ».", school=esc(school.name)) + f"</p><ul>{items}</ul>"
         if selection["services"]:
-            html += (
+            html += _(
                 "<p><strong>Services</strong> : les gabarits MEF créés au passage portent des "
                 "volumes horaires nuls — le fichier STS ne les contient pas. Complétez-les dans "
                 "« Pré-rentrée &gt; Services MEF » avant toute génération de cours.</p>"

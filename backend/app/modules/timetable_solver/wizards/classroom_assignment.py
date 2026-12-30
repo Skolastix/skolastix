@@ -34,7 +34,7 @@ class WizardClassroomAssignment(TransientModel):
             {
                 # Pas de titre d'étape : il répétait le libellé du seul champ.
                 "id": "params",
-                "submitLabel": "Attribuer les salles",
+                "submitLabel": N_("Attribuer les salles"),
                 "isLast": True,
                 "startsBackgroundJob": True,
                 "rpc": "rpc_start_classroom_assignment",

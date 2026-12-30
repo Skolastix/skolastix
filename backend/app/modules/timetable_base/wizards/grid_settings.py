@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from backend.app.core.models.base import TransientModel, requires_access
 from backend.app.modules.timetable_base.models.time_utils import day_of_week_label, day_of_week_sort_key
 from backend.app.modules.timetable_base.models.time_utils import get_standard_timeslot_duration_options
-from backend.app.core.i18n import N_, _, format_time
+from backend.app.core.i18n import N_, _, format_time, ngettext
 
 # Options à valeur ENTIÈRE (contrairement à SystemSetting.FIRST_DAY_OF_THE_WEEK_OPTIONS, à valeur
 # texte car SystemSetting.value est une colonne string) : le champ du wizard, lui, est un int Python
@@ -150,12 +150,15 @@ def _half_board_impact_html(db: Session, day_rows: list[dict], duration: int) ->
     if not impacted:
         return ""
     items = "".join(f"<li>{esc(problems[0])}</li>" for _service, problems in impacted)
-    return (
-        f'<p class="wizard-danger-text"><strong>{len(impacted)} service(s) de demi-pension ne seront plus '
-        f"conformes</strong> à la nouvelle grille :</p><ul>{items}</ul>"
-        "<p>La grille peut être appliquée, mais le calcul automatique refusera de démarrer tant qu'ils "
-        "n'auront pas été corrigés dans Paramètres › Demi-pension.</p>"
+    count = len(impacted)
+    heading = ngettext(
+        "<strong>{count} service(s) de demi-pension ne seront plus conformes</strong> à la nouvelle grille :",
+        "<strong>{count} service(s) de demi-pension ne seront plus conformes</strong> à la nouvelle grille :",
+        count, count=count,
     )
+    advice = _("La grille peut être appliquée, mais le calcul automatique refusera de démarrer tant qu'ils "
+               "n'auront pas été corrigés dans Paramètres › Demi-pension.")
+    return f'<p class="sk-danger-text">{heading}</p><ul>{items}</ul><p>{advice}</p>'
 
 
 def _break_bounds(day_rows: list[dict], duration: int) -> dict:
@@ -276,7 +279,7 @@ class WizardGridSettings(TransientModel):
                     {"key": "first_day_of_week", "label": N_("Premier jour de la semaine"), "type": "select", "options": _FIRST_DAY_OF_THE_WEEK_OPTIONS},
                     {"key": "standard_timeslot_duration", "label": N_("Pas horaire (minutes)"), "type": "select", "options": get_standard_timeslot_duration_options()},
                 ],
-                "submitLabel": "Suivant",
+                "submitLabel": N_("Suivant"),
                 "rpc": "rpc_load_day_rows",
                 "rpcParams": {"first_day_of_week": "first_day_of_week"},
             },
@@ -286,7 +289,7 @@ class WizardGridSettings(TransientModel):
                 "fields": [
                     {"key": "day_rows", "label": N_("Heures d'ouverture"), "type": "text", "widget": "list_preview", "fullWidth": True, "widgetParams": _DAY_ROWS_WIDGET_PARAMS},
                 ],
-                "submitLabel": "Suivant",
+                "submitLabel": N_("Suivant"),
                 "rpc": "rpc_validate_day_rows",
                 "rpcParams": {"day_rows": "day_rows", "standard_timeslot_duration": "standard_timeslot_duration"},
             },
@@ -297,7 +300,7 @@ class WizardGridSettings(TransientModel):
                     {"key": "morning_break_start_minutes_after_midnight", "label": N_("Récréation du matin"), "type": "select", "widget": "timeslot_picker", "widgetParams": _BREAK_WIDGET_PARAMS},
                     {"key": "afternoon_break_start_minutes_after_midnight", "label": N_("Récréation de l'après-midi"), "type": "select", "widget": "timeslot_picker", "widgetParams": _BREAK_WIDGET_PARAMS},
                 ],
-                "submitLabel": "Suivant",
+                "submitLabel": N_("Suivant"),
                 "rpc": "rpc_preview_display",
                 "rpcParams": {"day_rows": "day_rows", "standard_timeslot_duration": "standard_timeslot_duration"},
             },
@@ -307,7 +310,7 @@ class WizardGridSettings(TransientModel):
                 "fields": [
                     {"key": "display_rows", "label": N_("Horaires affichés"), "type": "text", "widget": "list_preview", "fullWidth": True, "widgetParams": _DISPLAY_ROWS_WIDGET_PARAMS},
                 ],
-                "submitLabel": "Suivant",
+                "submitLabel": N_("Suivant"),
                 "rpc": "rpc_compute_impact",
                 "rpcParams": {"day_rows": "day_rows", "standard_timeslot_duration": "standard_timeslot_duration", "display_rows": "display_rows"},
             },
@@ -315,7 +318,7 @@ class WizardGridSettings(TransientModel):
                 "id": "confirm",
                 "title": N_("5. Confirmation"),
                 "fields": [{"key": "confirm_html", "type": "html", "label": " "}],
-                "submitLabel": "Confirmer",
+                "submitLabel": N_("Confirmer"),
                 "rpc": "rpc_apply",
                 "rpcParams": {
                     "first_day_of_week": "first_day_of_week",
@@ -331,7 +334,7 @@ class WizardGridSettings(TransientModel):
                 "title": N_("6. Résultat"),
                 "isLast": True,
                 "fields": [{"key": "result_html", "type": "html", "label": " "}],
-                "submitLabel": "Fermer",
+                "submitLabel": N_("Fermer"),
             },
         ],
     }]
@@ -364,7 +367,7 @@ class WizardGridSettings(TransientModel):
         afternoon = SystemSetting.get_system_setting_value(db, SystemSettingKey.HOUR_AFTERNOON_BREAK_START_MINUTES_AFTER_MIDNIGHT.value)
         return [cls(
             id=1,
-            intro_html="<p>Ce wizard paramètre la grille horaire de l'établissement (jours ouverts, récréations, horaires affichés). Rien n'est enregistré avant la dernière étape de confirmation.</p>",
+            intro_html="<p>" + _("Ce wizard paramètre la grille horaire de l'établissement (jours ouverts, récréations, horaires affichés). Rien n'est enregistré avant la dernière étape de confirmation.") + "</p>",
             first_day_of_week=int(first_day) if first_day else 1,
             standard_timeslot_duration=int(duration) if duration else 30,
             morning_break_start_minutes_after_midnight=int(morning) if morning else None,
@@ -413,13 +416,18 @@ class WizardGridSettings(TransientModel):
             _validate_display_rows(day_rows, standard_timeslot_duration, display_rows)
         count = _compute_impacted_course_count(db, day_rows, standard_timeslot_duration)
         if count > 0:
-            html = (
-                f'<p class="wizard-danger-text"><strong>Attention : {count} cours vont être '
-                f"dépositionnés</strong> (leur créneau disparaît de la nouvelle grille). "
-                f"Cette opération est irréversible. Voulez-vous vraiment confirmer ?</p>"
+            warning = ngettext(
+                "<strong>Attention : {count} cours vont être dépositionnés</strong> (leur créneau "
+                "disparaît de la nouvelle grille). Cette opération est irréversible. Voulez-vous "
+                "vraiment confirmer ?",
+                "<strong>Attention : {count} cours vont être dépositionnés</strong> (leur créneau "
+                "disparaît de la nouvelle grille). Cette opération est irréversible. Voulez-vous "
+                "vraiment confirmer ?",
+                count, count=count,
             )
+            html = f'<p class="sk-danger-text">{warning}</p>'
         else:
-            html = '<p class="wizard-danger-text">Aucun cours ne sera dépositionné par ce changement.</p>'
+            html = f"<p>{_('Aucun cours ne sera dépositionné par ce changement.')}</p>"
         html += _half_board_impact_html(db, day_rows, standard_timeslot_duration)
         return {"confirm_html": html}
 
@@ -500,7 +508,7 @@ class WizardGridSettings(TransientModel):
         else:
             SystemSetting.create(db, {"key": "PUBLIC_DISPLAY_HOURS_BY_SEQUENCE", "value": display_value})
 
-        html = "<p><strong>Grille horaire mise à jour.</strong></p>"
+        html = f"<p><strong>{_('Grille horaire mise à jour.')}</strong></p>"
         return {
             "result_html": html,
             "mutated_resources": ["timeslots", "grid_day_settings", "system_settings", "courses"],

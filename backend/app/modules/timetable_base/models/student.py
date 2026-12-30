@@ -140,7 +140,7 @@ class StudentAccompanimentProjectTimetable(ModelExtension):
                 "id": "preview",
                 "title": N_("1. Calcul"),
                 "fields": [{"key": "accompaniment_intro_html", "type": "html", "label": " "}],
-                "submitLabel": "Calculer",
+                "submitLabel": N_("Calculer"),
                 "rpc": "rpc_preview_accompaniment",
             },
             {
@@ -152,7 +152,7 @@ class StudentAccompanimentProjectTimetable(ModelExtension):
                     {"key": "accompaniment_skipped_html", "type": "html", "label": " "},
                     _plan_list("accompaniment_removals", N_("Retraits proposés"), N_("Retirer")),
                 ],
-                "submitLabel": "Appliquer",
+                "submitLabel": N_("Appliquer"),
                 "rpc": "rpc_apply_accompaniment",
                 "rpcParams": {"additions": "accompaniment_additions", "removals": "accompaniment_removals"},
             },
@@ -161,7 +161,7 @@ class StudentAccompanimentProjectTimetable(ModelExtension):
                 "title": N_("3. Résultat"),
                 "isLast": True,
                 "fields": [{"key": "accompaniment_result_html", "type": "html", "label": " "}],
-                "submitLabel": "Fermer",
+                "submitLabel": N_("Fermer"),
             },
         ],
     }]

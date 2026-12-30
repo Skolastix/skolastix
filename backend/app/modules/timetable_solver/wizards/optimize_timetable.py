@@ -49,7 +49,7 @@ class WizardOptimizeTimetable(TransientModel):
             {
                 # Pas de titre d'étape : il répétait le titre de la fenêtre (nom de l'action).
                 "id": "params",
-                "submitLabel": "Lancer l'optimisation",
+                "submitLabel": N_("Lancer l'optimisation"),
                 "isLast": True,
                 "startsBackgroundJob": True,
                 "rpc": "rpc_start_optimize",

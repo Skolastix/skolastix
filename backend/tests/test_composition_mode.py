@@ -2,7 +2,7 @@
 Tests pour les 9 modes de composition des cours complexes.
 """
 import pytest
-from datetime import date
+from datetime import date, timedelta
 from sqlalchemy.orm import sessionmaker
 from backend.app.core.models.base import Base
 from backend.app.core.models import (
@@ -58,8 +58,11 @@ def _prepare_parent_course(db, extra_teachers=0, extra_groups=0, extra_divisions
     periods = []
     if extra_periods > 0:
         period_type = PeriodType.create(db, {"name": "Trimestre"})
+        # Périodes consécutives : un calendrier de périodes ne se chevauche pas (models/period.py).
         periods = [
-            Period.create(db, {"code": f"P{i}", "name": f"Periode{i}", "period_type_id": period_type.id, "school_id": school.id, "start_date": date(2026, 1, 1), "end_date": date(2026, 12, 31)})
+            Period.create(db, {"code": f"P{i}", "name": f"Periode{i}", "period_type_id": period_type.id, "school_id": school.id,
+                               "start_date": date(2026, 1, 1) + timedelta(days=30 * i),
+                               "end_date": date(2026, 1, 1) + timedelta(days=30 * i + 29)})
             for i in range(extra_periods)
         ]
 

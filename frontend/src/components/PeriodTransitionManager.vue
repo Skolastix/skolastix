@@ -114,6 +114,7 @@ import { ref, computed, watch } from 'vue';
 import * as api from '../services/api';
 import { useGenericCache } from '../composables/useGenericCache';
 import { $gettext } from '../i18n';
+import { useNotificationStore } from '../stores/notifications';
 import { formatDate } from '../utils/format';
 
 interface School {
@@ -145,8 +146,8 @@ const emit = defineEmits<{
 }>();
 
 const localPeriods = ref<Period[]>([]);
-const deletedPeriodIds = ref<number[]>([]);
 const saving = ref(false);
+const notificationStore = useNotificationStore();
 const selectedSchoolId = ref<number | null>(null);
 
 watch(() => props.schools, (newSchools) => {
@@ -177,13 +178,13 @@ const { items: schoolPeriods } = useGenericCache('periods', schoolPeriodsFilter,
 function loadPeriods() {
   if (!props.periodTypeId || !selectedSchoolId.value) {
     localPeriods.value = [];
-    deletedPeriodIds.value = [];
     return;
   }
-  localPeriods.value = schoolPeriods.value
-    .filter((p: any) => Number(p.period_type_id) === Number(props.periodTypeId))
-    .sort((a: any, b: any) => a.start_date.localeCompare(b.start_date));
-  deletedPeriodIds.value = [];
+  // Copies : le brouillon ne modifie jamais les lignes du cache partagé.
+  localPeriods.value = (schoolPeriods.value as Period[])
+    .filter((p) => Number(p.period_type_id) === Number(props.periodTypeId))
+    .sort((a, b) => a.start_date.localeCompare(b.start_date))
+    .map((p) => ({ ...p }));
   adjustPeriodsToSchoolDates();
 }
 
@@ -255,7 +256,7 @@ function addPeriod() {
   const diffDays = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
 
   if (diffDays <= 2) {
-    alert($gettext("La période est trop courte pour être divisée."));
+    notificationStore.showNotification('error', $gettext("La période est trop courte pour être divisée."));
     return;
   }
 
@@ -280,9 +281,6 @@ function addPeriod() {
 function deletePeriod(index: number) {
   if (localPeriods.value.length <= 1) return;
   const deleted = localPeriods.value[index];
-  if (deleted.id && !deleted.isNew) {
-    deletedPeriodIds.value.push(deleted.id);
-  }
   if (index === 0) {
     localPeriods.value[1].start_date = deleted.start_date;
   } else {
@@ -292,35 +290,35 @@ function deletePeriod(index: number) {
   adjustPeriodsToSchoolDates();
 }
 
+// Le calendrier entier part en UN appel (PeriodType.set_calendar, audit GEN-6) : le serveur supprime
+// les périodes absentes de la liste, modifie les autres, crée les nouvelles et contrôle la continuité
+// une seule fois, dans une seule transaction — une erreur ne laisse plus un calendrier à moitié
+// enregistré. Les règles (sans trou ni chevauchement, de la rentrée à la sortie) sont celles du
+// serveur (models/period.py) ; cet écran ne fait que les rendre faciles à respecter.
 async function savePeriods() {
+  if (!props.periodTypeId || !selectedSchoolId.value) return;
   saving.value = true;
   try {
-    for (const id of deletedPeriodIds.value) {
-      await api.deleteGenericItem('periods', id);
-    }
-    for (const p of localPeriods.value) {
-      const payload = {
-        code: p.code,
-        name: p.name,
-        period_type_id: p.period_type_id,
+    await api.callInstanceMethod('period_types', props.periodTypeId, 'set_calendar', {
+      kwargs: {
         school_id: selectedSchoolId.value,
-        start_date: p.start_date,
-        end_date: p.end_date
-      };
-      if (p.isNew) {
-        await api.createGenericItem('periods', payload);
-      } else if (p.id) {
-        await api.updateGenericItem('periods', p.id, payload);
-      }
-    }
-    alert($gettext("Enregistré avec succès !"));
+        periods: localPeriods.value.map((p) => ({
+          id: p.isNew ? null : (p.id ?? null),
+          code: p.code,
+          name: p.name,
+          start_date: p.start_date,
+          end_date: p.end_date,
+        })),
+      },
+    });
+    notificationStore.showNotification('success', $gettext('Calendrier des périodes enregistré.'));
     emit('change');
-    // Invalide le cache partagé 'periods' (pas de rappel local à loadPeriods() : le fetch était
-    // auparavant refait ici à la main faute de cache commun — désormais schoolPeriods se
-    // rafraîchit lui-même, et localPeriods avec, via le watch ci-dessus).
+    // Invalide le cache partagé 'periods' : schoolPeriods se rafraîchit, et localPeriods avec, via
+    // le watch ci-dessus.
     window.dispatchEvent(new CustomEvent('resource:mutated', { detail: { resource_name: 'periods' } }));
-  } catch (e: any) {
-    alert($gettext('Erreur : %{message}', { message: e.message || e }));
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    notificationStore.showNotification('error', $gettext('Erreur : %{message}', { message }));
   } finally {
     saving.value = false;
   }

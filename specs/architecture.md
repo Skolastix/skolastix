@@ -1443,6 +1443,57 @@ Pour `PUBLIC_DISPLAY_HOURS_BY_SEQUENCE` (`wizard_grid_settings.py::_render_displ
 
 **`null` explicite = « ne pas afficher », pas un trou à combler** (`Timeslot.public_display_start/end_minutes_after_midnight`, `wizard_grid_settings.py::_render_display_rows`) : le repli sur l'heure réelle se déclenche UNIQUEMENT si la séquence n'a AUCUNE entrée dans `PUBLIC_DISPLAY_HOURS_BY_SEQUENCE` (`if entry:`, pas `if entry and entry[i] is not None:`) — grille élargie depuis la dernière saisie de ce réglage. Si l'entrée existe mais qu'une de ses deux valeurs est `null` (ex: `[début, null]` ou `[null, fin]`), c'est une valeur **voulue** : la propriété renvoie `None` telle quelle (type `Optional[int]`), jamais un repli sur l'heure réelle — le consommateur (écran, impression) doit alors ne rien afficher pour cette moitié du couple. `init_db.py` seed délibérément ce motif (séquences impaires : `[début réel, null]` ; séquences paires : `[null, fin réelle]`) pour exercer ce cas dès l'installation. `_render_display_rows` (aperçu de l'étape 4 du wizard) applique exactement la même règle, pour que l'aperçu montre fidèlement ce que la grille affichera une fois appliquée.
 
+### E. Calendrier des périodes : règles au serveur, enregistrement en une fois (audit GEN-6)
+
+Les périodes (`Period`, module `base_school`) d'un même **type** et d'un même **établissement**
+forment un calendrier : sans trou ni chevauchement, de la rentrée à la sortie des élèves (règles
+fonctionnelles : `spec.md`, « 14bis. PeriodType »). Jusqu'au 2026-12-30, seul l'écran
+`PeriodTransitionManager.vue` les tenait, et il enregistrait par N appels successifs (suppressions,
+créations, modifications) : une erreur au milieu laissait un calendrier à moitié écrit, et la route
+générique, un import ou l'assistant IA pouvaient écrire un calendrier troué.
+
+- **Contrôle** : `models/period.py::check_period_calendar(db, type, établissement)` — dates dans
+  l'ordre, continuité (la période suivante commence le lendemain de la fin de la précédente), bornes
+  égales aux dates de la fiche établissement quand elles existent. Appelé par le `@constrains` de
+  `Period` (type, établissement, dates) après chaque création ou modification, et par
+  `Period.delete` sur le reste du calendrier — sauf pendant une cascade (établissement ou type
+  supprimé : `_via_crud_mixin_delete` du parent). Toujours en mode système : une période cachée à
+  l'utilisateur compte dans le calendrier.
+- **Pourquoi un contrôle immédiat, et pas à la validation de la transaction** : la transaction d'une
+  route générique est validée par `get_db` **après** la réponse (§ 11) ; une erreur levée à ce
+  moment annulerait l'écriture mais laisserait partir une réponse 200 (vérifié avec FastAPI 0.136).
+- **`PeriodType.set_calendar(school_id, periods)`** : tout le calendrier en un appel
+  (`POST /api/generic/period_types/{id}/call/set_calendar`, une transaction validée ou annulée en
+  bloc par la route d'appel de méthode). Les périodes absentes de la liste sont supprimées, une ligne
+  avec `id` modifie, une ligne sans `id` crée ; un code qui change passe d'abord par un code
+  provisoire (`~<id>`), pour qu'un échange de codes ne heurte pas l'unicité en cours de route. Le
+  contrôle est suspendu pendant ces écritures (`period_calendar_batch(db)`, un attribut de session que
+  `sudo()` recopie dans la session système des contrôles) et fait une fois à la fin. La méthode
+  demande le droit de **lecture** sur les types de période ; chaque écriture passe par
+  `Period.create/update/delete` avec les droits de l'utilisateur sur les périodes.
+- **Rentrée et sortie déplacées** : le `@constrains` de `School` sur ses deux dates recale le début de
+  la première période et la fin de la dernière de chaque calendrier
+  (`period.py::align_period_calendars`), puis contrôle les calendriers déplacés seulement — enregistrer
+  la fiche sans toucher aux dates ne bute pas sur un calendrier ancien.
+- **Code unique par calendrier** : `Index("uq_periods_type_school_code", period_type_id, school_id,
+  code, unique=True)` au lieu de `unique=True` sur `code` (le « bogue probable » de l'audit, confirmé
+  par un essai sur une copie de la base de démonstration : `UNIQUE constraint failed: periods.code`
+  dès le deuxième établissement). Index unique plutôt que `UniqueConstraint` : l'ajout automatique du
+  schéma (§ 28.C) crée un index manquant, pas une contrainte de table. Migration `base_school` 1.12.0
+  (`pre_period_code_unique_per_calendar.py`) : retire l'ancien index unique `ix_periods_code` ; l'ajout
+  automatique crée ensuite l'index ordinaire et l'index unique.
+- **Écran** : `PeriodTransitionManager.vue` reste un composant spécialisé (décision du 2026-12-29 : une
+  fiche avec liste intégrée et `@onchange` ne sait pas modifier les lignes voisines) ; il travaille sur
+  une copie des lignes du cache, appelle `set_calendar` une fois, et passe par les notifications de
+  l'application (`stores/notifications.ts`) au lieu d'`alert()`. Sa déclaration comme panneau de
+  module relève de MOD-2 (vague 2).
+- **Limite assumée** : un calendrier de plusieurs périodes ne s'importe pas ligne à ligne (la première
+  ligne seule ne couvre pas l'année) ; les tests qui posent des périodes isolées sans calendrier
+  complet le font sous `period_calendar_batch`.
+- Tests : `backend/tests/test_period_calendar.py` (code par calendrier, règles, suppression, cascade,
+  `set_calendar` direct et par la route — refus sans écriture partielle —, dates de l'établissement,
+  migration et rejeu) ; `frontend/src/components/PeriodTransitionManager.test.ts`.
+
 ---
 
 ## 11. Gestion des Transactions et Cycle de Vie (Unit of Work)
@@ -1837,6 +1888,21 @@ formulaire et toute étape d'assistant. Testées dans `GenericForm.foldableGroup
   `form-callout` (cadre), `form-callout-title` (titre en petites capitales) et `is-warning` (ligne
   d'avertissement, en orange) donnent un encart sans qu'aucun style ne soit écrit dans le HTML.
   Premier usage : `solver_context.py`.
+- **Encadré sémantique** (audit SEP-6, 2026-12-30) : le serveur dit **ce que c'est**, l'interface
+  décide de l'apparence. `core/html_text.py::callout_html(kind, body_html)` entoure un fragment déjà
+  sûr d'un `<div class="sk-callout is-info | is-warning | is-danger | is-success">` (bordure gauche
+  et fond aux jetons `--color-<kind>` et `--color-<kind>-bg`, thème sombre compris) ;
+  `sk-danger-text` colore une phrase d'alerte sans cadre. Classes définies **une seule fois**, dans
+  `GenericForm.vue` (`.form-html-content .sk-…`). `warnings_html(messages)` est la liste
+  d'avertissements commune à tous les assistants (« Aucun avertissement. », ou un encadré
+  d'avertissement titré par un pluriel traduit, chaque message échappé) : elle remplace les trois
+  copies de `_render_warnings_html`. Plus aucun style en ligne ni couleur dans le HTML du serveur
+  (les huit styles bleus et rouges des imports et exports SIECLE et STS-web sont partis), et la classe
+  `wizard-danger-text` de la grille horaire, qui n'avait aucun style, est devenue `sk-danger-text` ;
+  `test_wizard_html_escaping.py` le vérifie. **Règle d'échappement** : toute valeur interpolée passe
+  par `esc()` ; un texte traduit (`_()`, `ngettext()`) vient de nos catalogues et peut porter des
+  balises de mise en forme (`<strong>`), les valeurs qu'on lui passe étant, elles, échappées. Cible à
+  plus long terme, inchangée : des données structurées (message, gravité) rendues par un widget.
 - **Icône d'une ligne** : `<p data-icon="utensils">` dans un champ `type: "html"` ; l'interface pose
   en tête de l'élément l'icône du jeu commun (`icons.ts`, alias compris), décorative
   (`aria-hidden`), à la couleur de la ligne (`utils/htmlIcons.ts::decorateHtmlIcons`, appelée sur
@@ -2169,6 +2235,11 @@ Piège : posé dans le `v-for` des lignes d'en-tête, un `ref="…"` par nom dev
 - `row` : un objet `{field, explode?, overrideLabel?}`, ou un **tableau** de tels objets pour un groupement composé (cas 2 : `[{"field": "teacher_ids", "explode": true, "overrideLabel": "Professeur"}, {"field": "subject_id", "overrideLabel": "Matière"}]` — une ligne par couple (professeur explosé, matière), pas juste par professeur ; l'énoncé du cas 2 listait "professeur" ET "matière" comme deux colonnes fixes distinctes, ce qui n'a de sens que si elles forment ensemble la clé de groupement). Une colonne d'en-tête est générée automatiquement par dimension, dans l'ordre du tableau — pas besoin d'entrées `type: "label"` dans `columns`.
 - `columns` : uniquement les mesures agrégées fixes (non explosées en colonnes), ex. "Total heures". Un seul type existe en pratique (`agg: "sum"` sur un champ numérique, y compris un champ `@exposed`) — les 4 cas validés n'ont jamais eu besoin d'un type `"field"`/`"label"` distinct, donc il n'a pas été construit (pas de code pour un besoin qui ne s'est pas présenté).
 - `matrix.field` / `matrix.cell` : identique à la conception d'origine.
+- `allowSelection` (vrai par défaut) et `selectionLabel` : cases à cocher et barre d'actions
+  groupées ; le compteur dit « N lignes sélectionnées », ou le texte de `selectionLabel` (clé de
+  libellé traduite par le serveur, `%{count}` remplacé : « Services sélectionnés : %{count} » pour les
+  trois tableaux de services). La sélection se nomme `selectedRecordIds` : le pivot porte sur
+  n'importe quelle ressource (audit GEN-6 point 5).
 - `colorField` : **pas un chemin imbriqué** (`"alignment.color"` envisagé initialement) mais le nom d'un champ **à plat** sur la ressource de base, résolu via un `related_field` côté modèle — ex. `Service.alignment_color = related_field("alignment", "color", ...)`, exactement le même pattern que `division_id`/`mef_id`. Plus simple à résoudre côté frontend (un `recordsById.value[id][colorField]` direct, pas de traversée de chemin), et cohérent avec le reste du moteur générique qui aplatit déjà systématiquement les champs liés de cette façon.
 - **Aucune notion de "resource" à déclarer dans `pivotConfig`** : contrairement à l'esquisse initiale (`{"field": "discipline_id", "resource": "disciplines"}`), la ressource liée d'un champ (pour résoudre ses libellés) est lue directement depuis le schéma OpenAPI (`prop.resource`, déjà présent pour tout champ FK réel, `related_field`, ou relation m2m — voir sections 15.G/J) — la dupliquer dans `ui.json` aurait été une redondance pure.
 
@@ -9312,6 +9383,16 @@ cd frontend && npm run i18n:extract       # interface : relevé par vue-gettext-
   (`` notify('error', `🚨 ${$gettext('…')}`) ``), lui fait sauter des textes **sans prévenir**. Le test
   `frontend/src/i18n/catalogs.test.ts` le rattrape : il relève les textes avec un vrai analyseur
   (compilateurs de Vue et de TypeScript) et exige que chacun figure dans le `.po` de son catalogue.
+- **Textes non traduits** (audit SEP-6, 2026-12-30) : `backend/tests/test_untranslated_texts.py`
+  parcourt l'arbre syntaxique de chaque fichier Python du socle et des modules et refuse une chaîne
+  française écrite telle quelle (1) comme valeur d'une clé d'interface — `label`, `title`,
+  `submitLabel`, `help`, `message` —, y compris en argument d'une fonction du même fichier dont le
+  paramètre porte ce nom (`sts_audit._anomalie(…, message, …)`), (2) dans une fonction qui produit
+  un champ `*_html`, (3) dans un fragment HTML porteur de texte, constante de module comprise.
+  Exceptions déclarées dans le test : données de démonstration, lignes de commande, manifestes
+  (relevés par `extract_manifest`), et une liste `ALLOWED` motivée. `submitLabel` (bouton d'une étape
+  d'assistant) et `selectionLabel` (compteur de `GenericPivot`) ont rejoint `DISPLAY_KEYS` :
+  `N_("Suivant")` était relevé mais jamais traduit à la sortie.
 - **Tests de catalogues à jour**, des deux côtés (`test_i18n.py::TestExtraction::test_catalogs_are_up_to_date`,
   `catalogs.test.ts`) : un texte ajouté au code sans relevé fait échouer les tests ; le message dit
   quelle commande lancer.

@@ -45,6 +45,11 @@ DISPLAY_KEYS = frozenset({
     "formGroup",
     # Texte du bouton d'ajout d'une liste intégrée (`create_text` d'Odoo, widgetParams.createText).
     "createText",
+    # Bouton de validation d'une étape d'assistant (`steps[].submitLabel`, GenericWizard.vue) : sans
+    # cette clé, `N_("Suivant")` était relevé mais jamais traduit à la sortie (audit SEP-6).
+    "submitLabel",
+    # Compteur de sélection d'un tableau croisé (`pivotConfig.selectionLabel`, GenericPivot.vue).
+    "selectionLabel",
 })
 
 

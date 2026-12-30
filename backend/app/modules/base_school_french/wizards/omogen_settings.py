@@ -11,7 +11,7 @@ de soumission n'aurait de sens ici, il n'y a rien à confirmer.
 """
 from sqlalchemy.orm import Session
 from backend.app.core.models.base import TransientModel
-from backend.app.core.i18n import N_
+from backend.app.core.i18n import _, N_
 
 
 class WizardOmogenSettings(TransientModel):
@@ -42,9 +42,9 @@ class WizardOmogenSettings(TransientModel):
 
     @classmethod
     def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
-        html = (
+        html = _(
             "<p>Le paramétrage OMOGEN ne peut pas encore être mis en place : "
-            "Les échanges préalables avec le ministère de l'Éducation Nationale débuteront"
+            "Les échanges préalables avec le ministère de l'Éducation Nationale débuteront "
             "lorsque des établissements en feront la demande.</p>"
             "<p>Si vous êtes intéressé, contactez-nous pour en faire la demande.</p>"
         )

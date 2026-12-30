@@ -175,13 +175,17 @@ class TestAuditBloquant:
     def test_alternance_ne_couvrant_aucune_semaine(self, db_session):
         """Une alternance restreinte à une période hors année scolaire ne couvre aucune semaine."""
         from backend.app.core.models import Period, PeriodType
+        from backend.app.modules.base_school.models.period import period_calendar_batch
         ctx = _contexte(db_session)
         type_id = PeriodType.create(db_session, {"name": "Trimestre"}).id
-        periode = Period.create(db_session, {
-            "period_type_id": type_id, "school_id": ctx["school"].id,
-            "code": "T9", "name": "Hors année",
-            "start_date": datetime.date(2030, 1, 1), "end_date": datetime.date(2030, 2, 1),
-        })
+        # Période hors de l'année, que la règle du calendrier refuse aujourd'hui (models/period.py) :
+        # posée sans ce contrôle, comme dans une base d'avant la règle, pour exercer l'audit.
+        with period_calendar_batch(db_session):
+            periode = Period.create(db_session, {
+                "period_type_id": type_id, "school_id": ctx["school"].id,
+                "code": "T9", "name": "Hors année",
+                "start_date": datetime.date(2030, 1, 1), "end_date": datetime.date(2030, 2, 1),
+            })
         ctx["course"].update(db_session, {"period_type_id": type_id, "period_ids": [periode.id]})
         anomalies = sts_audit.audit(db_session, ctx["school"])
         assert "ALTERNATION_NO_WEEK" in _codes(anomalies)

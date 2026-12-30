@@ -132,4 +132,4 @@ def stop_solve(db: Session = Depends(get_db)):
     # le pipeline /optimize (voir SolverState.stop_solving/is_stop_requested, plan salles §4, cas
     # limite documenté dans solver_orchestration.py::_run_job_phases). Exécuteur injoignable
     # (`separate`) : erreur explicite, jamais ce faux « annulée » (executor_channel.py).
-    return {"status": "success", "message": "Résolution annulée."}
+    return {"status": "success", "message": _("Résolution annulée.")}

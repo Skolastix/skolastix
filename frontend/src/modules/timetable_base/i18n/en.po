@@ -312,7 +312,7 @@ msgid "Personnels"
 msgstr "Staff"
 
 #: src/modules/timetable_base/components/CoursePopin.vue:421
-#: src/modules/timetable_base/components/TimetableGrid.vue:308
+#: src/modules/timetable_base/components/TimetableGrid.vue:306
 msgid "personnel"
 msgstr "staff member"
 
@@ -339,7 +339,7 @@ msgstr[0] "%{count} lesson"
 msgstr[1] "%{count} lessons"
 
 #: src/modules/timetable_base/components/CoursePopin.vue:448
-#: src/modules/timetable_base/components/TimetableGrid.vue:464
+#: src/modules/timetable_base/components/TimetableGrid.vue:462
 msgid "Aucune matière"
 msgstr "No subject"
 
@@ -695,7 +695,7 @@ msgstr ""
 
 #: src/modules/timetable_base/components/PlacementConflictDialog.vue:44
 #: src/modules/timetable_base/components/QuickCourseDialog.vue:44
-#: src/modules/timetable_base/timetable.ts:421
+#: src/modules/timetable_base/timetable.ts:461
 msgid "Annuler"
 msgstr "Cancel"
 
@@ -968,7 +968,7 @@ msgid "Seulement"
 msgstr "Only"
 
 #: src/modules/timetable_base/components/ResourceFilterPicker.vue:107
-#: src/modules/timetable_base/components/TimetableGrid.vue:591
+#: src/modules/timetable_base/components/TimetableGrid.vue:589
 msgid "%{count} à placer"
 msgid_plural "%{count} à placer"
 msgstr[0] "%{count} to place"
@@ -1036,15 +1036,15 @@ msgstr "Locked lesson: unlock it to remove it from the grid"
 msgid "Déposer ici pour retirer de la grille"
 msgstr "Drop here to remove from the grid"
 
-#: src/modules/timetable_base/components/Sidebar.vue:55
+#: src/modules/timetable_base/components/Sidebar.vue:59
 msgid "Tous les cours ont été planifiés !"
 msgstr "All lessons have been scheduled!"
 
-#: src/modules/timetable_base/components/Sidebar.vue:150
+#: src/modules/timetable_base/components/Sidebar.vue:164
 msgid "Placer automatiquement les cours sélectionnés dans le volet"
 msgstr "Automatically place the lessons selected in the panel"
 
-#: src/modules/timetable_base/components/Sidebar.vue:151
+#: src/modules/timetable_base/components/Sidebar.vue:165
 msgid "Placer automatiquement tous les cours à placer"
 msgstr "Automatically place all the lessons to place"
 
@@ -1072,35 +1072,35 @@ msgstr ""
 msgid "Évaluation de la Heatmap..."
 msgstr "Evaluating the heatmap..."
 
-#: src/modules/timetable_base/components/TimetableGrid.vue:308
+#: src/modules/timetable_base/components/TimetableGrid.vue:306
 msgid "enseignant"
 msgstr "teacher"
 
-#: src/modules/timetable_base/components/TimetableGrid.vue:308
+#: src/modules/timetable_base/components/TimetableGrid.vue:306
 msgid "classe"
 msgstr "class"
 
-#: src/modules/timetable_base/components/TimetableGrid.vue:308
+#: src/modules/timetable_base/components/TimetableGrid.vue:306
 msgid "salle"
 msgstr "room"
 
-#: src/modules/timetable_base/components/TimetableGrid.vue:309
+#: src/modules/timetable_base/components/TimetableGrid.vue:307
 msgid "élève"
 msgstr "student"
 
-#: src/modules/timetable_base/components/TimetableGrid.vue:497
+#: src/modules/timetable_base/components/TimetableGrid.vue:495
 msgid "%{resource} a déjà %{subject} avec %{audience}"
 msgstr "%{resource} already has %{subject} with %{audience}"
 
-#: src/modules/timetable_base/components/TimetableGrid.vue:498
+#: src/modules/timetable_base/components/TimetableGrid.vue:496
 msgid "%{resource} a déjà %{subject}"
 msgstr "%{resource} already has %{subject}"
 
-#: src/modules/timetable_base/components/TimetableGrid.vue:801
+#: src/modules/timetable_base/components/TimetableGrid.vue:799
 msgid "%{name} (%{where}) — au %{date}"
 msgstr "%{name} (%{where}) — on %{date}"
 
-#: src/modules/timetable_base/components/TimetableGrid.vue:801
+#: src/modules/timetable_base/components/TimetableGrid.vue:799
 msgid "sans classe"
 msgstr "no class"
 
@@ -1108,174 +1108,174 @@ msgstr "no class"
 msgid "Impossible de charger l'emploi du temps de l'élève."
 msgstr "Unable to load the student's timetable."
 
-#: src/modules/timetable_base/timetable.ts:159
+#: src/modules/timetable_base/timetable.ts:162
 msgid "Ciblage auto désactivé : vous avez choisi les ressources à la main."
 msgstr "Auto targeting turned off: you chose the resources by hand."
 
-#: src/modules/timetable_base/timetable.ts:160
+#: src/modules/timetable_base/timetable.ts:163
 msgid "Réactiver"
 msgstr "Turn back on"
 
-#: src/modules/timetable_base/timetable.ts:320
+#: src/modules/timetable_base/timetable.ts:330
 msgid "Impossible de charger les données"
 msgstr "Unable to load the data"
 
-#: src/modules/timetable_base/timetable.ts:340
+#: src/modules/timetable_base/timetable.ts:380
 msgid "Sans classe"
 msgstr "No class"
 
-#: src/modules/timetable_base/timetable.ts:379
+#: src/modules/timetable_base/timetable.ts:419
 msgid "Modification appliquée"
 msgstr "Change applied"
 
-#: src/modules/timetable_base/timetable.ts:439
+#: src/modules/timetable_base/timetable.ts:479
 msgid "le cours"
 msgstr "the lesson"
 
-#: src/modules/timetable_base/timetable.ts:446
+#: src/modules/timetable_base/timetable.ts:486
 msgid "« %{name} » retourne dans les cours à placer"
 msgstr "“%{name}” goes back to the lessons to place"
 
-#: src/modules/timetable_base/timetable.ts:450
+#: src/modules/timetable_base/timetable.ts:490
 msgid "« %{name} » revient %{slot}, semaine %{week}"
 msgstr "“%{name}” is back on %{slot}, week %{week}"
 
-#: src/modules/timetable_base/timetable.ts:451
+#: src/modules/timetable_base/timetable.ts:491
 msgid "« %{name} » revient %{slot}"
 msgstr "“%{name}” is back on %{slot}"
 
-#: src/modules/timetable_base/timetable.ts:457
+#: src/modules/timetable_base/timetable.ts:497
 msgid "et %{count} autre cours"
 msgid_plural "et %{count} autres cours"
 msgstr[0] "and %{count} other lesson"
 msgstr[1] "and %{count} other lessons"
 
-#: src/modules/timetable_base/timetable.ts:465
+#: src/modules/timetable_base/timetable.ts:505
 msgid "Déplacement annulé : %{details}."
 msgstr "Move undone: %{details}."
 
-#: src/modules/timetable_base/timetable.ts:466
+#: src/modules/timetable_base/timetable.ts:506
 msgid "Retrait annulé : %{details}."
 msgstr "Removal undone: %{details}."
 
-#: src/modules/timetable_base/timetable.ts:467
+#: src/modules/timetable_base/timetable.ts:507
 msgid "Changement de durée annulé : %{details}."
 msgstr "Duration change undone: %{details}."
 
-#: src/modules/timetable_base/timetable.ts:468
+#: src/modules/timetable_base/timetable.ts:508
 msgid "Inversion des semaines annulée : %{details}."
 msgstr "Week swap undone: %{details}."
 
-#: src/modules/timetable_base/timetable.ts:469
+#: src/modules/timetable_base/timetable.ts:509
 msgid "Échange annulé : %{details}."
 msgstr "Swap undone: %{details}."
 
-#: src/modules/timetable_base/timetable.ts:470
+#: src/modules/timetable_base/timetable.ts:510
 msgid "Placement annulé : %{details}."
 msgstr "Placement undone: %{details}."
 
-#: src/modules/timetable_base/timetable.ts:488
+#: src/modules/timetable_base/timetable.ts:528
 msgid "Création annulée : « %{name} » a été supprimé."
 msgstr "Creation undone: “%{name}” has been deleted."
 
-#: src/modules/timetable_base/timetable.ts:489
+#: src/modules/timetable_base/timetable.ts:529
 msgid "Duplication annulée : la copie de « %{name} » a été supprimée."
 msgid_plural "Duplication annulée : les %{count} copies ont été supprimées."
 msgstr[0] "Duplication undone: the copy of “%{name}” has been deleted."
 msgstr[1] "Duplication undone: the %{count} copies have been deleted."
 
-#: src/modules/timetable_base/timetable.ts:525
+#: src/modules/timetable_base/timetable.ts:564
 msgid "Impossible d'annuler : %{reason}"
 msgstr "Unable to undo: %{reason}"
 
-#: src/modules/timetable_base/timetable.ts:525
+#: src/modules/timetable_base/timetable.ts:564
 msgid "la grille a changé depuis."
 msgstr "the timetable has changed since."
 
-#: src/modules/timetable_base/timetable.ts:559
+#: src/modules/timetable_base/timetable.ts:581
 msgid "Le cours a été planifié avec succès."
 msgstr "The lesson has been scheduled successfully."
 
-#: src/modules/timetable_base/timetable.ts:578
+#: src/modules/timetable_base/timetable.ts:600
 msgid ""
 "Alerte : Créneau verrouillé ou indisponible (Rouge) pour cette ressource !"
 msgstr "Warning: time slot locked or unavailable (red) for this resource!"
 
-#: src/modules/timetable_base/timetable.ts:592
+#: src/modules/timetable_base/timetable.ts:614
 msgid "Créneau horaire ou salle indisponible."
 msgstr "Time slot or room unavailable."
 
-#: src/modules/timetable_base/timetable.ts:636
+#: src/modules/timetable_base/timetable.ts:688
 msgid "Cours placé ; %{count} cours retiré de la grille."
 msgid_plural "Cours placé ; %{count} cours retirés de la grille."
 msgstr[0] "Lesson placed; %{count} lesson removed from the grid."
 msgstr[1] "Lesson placed; %{count} lessons removed from the grid."
 
-#: src/modules/timetable_base/timetable.ts:648
+#: src/modules/timetable_base/timetable.ts:700
 msgid "Impossible de retirer les cours gênants."
 msgstr "Unable to remove the blocking lessons."
 
-#: src/modules/timetable_base/timetable.ts:662
+#: src/modules/timetable_base/timetable.ts:714
 msgid "Les deux cours ont été échangés."
 msgstr "The two lessons have been swapped."
 
-#: src/modules/timetable_base/timetable.ts:665
+#: src/modules/timetable_base/timetable.ts:717
 msgid "Impossible d'échanger les deux cours."
 msgstr "Unable to swap the two lessons."
 
-#: src/modules/timetable_base/timetable.ts:682
+#: src/modules/timetable_base/timetable.ts:734
 msgid ""
 "Le cours ne peut pas commencer à cette heure : aucun créneau de la grille."
 msgstr "The lesson cannot start at this time: no grid slot."
 
-#: src/modules/timetable_base/timetable.ts:692
+#: src/modules/timetable_base/timetable.ts:744
 msgid "La durée du cours a été modifiée."
 msgstr "The lesson's duration has been changed."
 
-#: src/modules/timetable_base/timetable.ts:698
+#: src/modules/timetable_base/timetable.ts:750
 msgid "Impossible de changer la durée du cours."
 msgstr "Unable to change the lesson's duration."
 
-#: src/modules/timetable_base/timetable.ts:751
+#: src/modules/timetable_base/timetable.ts:803
 msgid ""
 "Choisissez une classe ou un enseignant : ils disent à quel établissement "
 "appartient le cours."
 msgstr ""
 "Choose a class or a teacher: they tell which school the lesson belongs to."
 
-#: src/modules/timetable_base/timetable.ts:765
+#: src/modules/timetable_base/timetable.ts:816
 msgid "Impossible de créer le cours."
 msgstr "Unable to create the lesson."
 
-#: src/modules/timetable_base/timetable.ts:786
+#: src/modules/timetable_base/timetable.ts:837
 msgid "Les semaines A et B ont été inversées."
 msgstr "Weeks A and B have been swapped."
 
-#: src/modules/timetable_base/timetable.ts:788
+#: src/modules/timetable_base/timetable.ts:839
 msgid "Impossible d'inverser les semaines."
 msgstr "Unable to swap the weeks."
 
-#: src/modules/timetable_base/timetable.ts:813
+#: src/modules/timetable_base/timetable.ts:851
 msgid "Le cours a été retiré de la grille."
 msgstr "The lesson has been removed from the grid."
 
-#: src/modules/timetable_base/timetable.ts:816
+#: src/modules/timetable_base/timetable.ts:854
 msgid "Impossible de retirer le cours."
 msgstr "Unable to remove the lesson."
 
-#: src/modules/timetable_base/timetable.ts:861
+#: src/modules/timetable_base/timetable.ts:888
 msgid "Le cours a été verrouillé."
 msgstr "The lesson has been locked."
 
-#: src/modules/timetable_base/timetable.ts:861
+#: src/modules/timetable_base/timetable.ts:888
 msgid "Le cours a été déverrouillé."
 msgstr "The lesson has been unlocked."
 
-#: src/modules/timetable_base/timetable.ts:864
+#: src/modules/timetable_base/timetable.ts:891
 msgid "Impossible de modifier le verrouillage du cours."
 msgstr "Unable to change the lesson lock."
 
-#: src/modules/timetable_base/timetable.ts:899
+#: src/modules/timetable_base/timetable.ts:931
 msgid "Cours dupliqué : la copie attend dans les cours à placer."
 msgid_plural ""
 "%{count} cours dupliqués : les copies attendent dans les cours à placer."
@@ -1283,19 +1283,19 @@ msgstr[0] "Lesson duplicated: the copy is waiting in the lessons to place."
 msgstr[1] ""
 "%{count} lessons duplicated: the copies are waiting in the lessons to place."
 
-#: src/modules/timetable_base/timetable.ts:904
+#: src/modules/timetable_base/timetable.ts:936
 msgid "Impossible de dupliquer le cours."
 msgstr "Unable to duplicate the lesson."
 
-#: src/modules/timetable_base/timetable.ts:951
+#: src/modules/timetable_base/timetable.ts:983
 msgid "Tous les cours ont été retirés de la grille."
 msgstr "All lessons have been removed from the grid."
 
-#: src/modules/timetable_base/timetable.ts:953
+#: src/modules/timetable_base/timetable.ts:985
 msgid "Erreur lors de la réinitialisation"
 msgstr "Error during reset"
 
-#: src/modules/timetable_base/timetable.ts:988
+#: src/modules/timetable_base/timetable.ts:1020
 msgid "Veuillez d'abord générer la grille des créneaux (Paramètres > Périodes)"
 msgstr "Please generate the time slot grid first (Settings > Periods)"
 

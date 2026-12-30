@@ -207,14 +207,10 @@
    "I001": 1
   },
   "backend/app/modules/base_school/models/period.py": {
-   "F401": 4,
-   "F821": 2,
-   "I001": 1
+   "F821": 2
   },
   "backend/app/modules/base_school/models/period_type.py": {
-   "F401": 6,
-   "F821": 1,
-   "I001": 1
+   "F821": 1
   },
   "backend/app/modules/base_school/models/ref_accompaniment_project_type.py": {
    "I001": 1
@@ -1155,5 +1151,5 @@
   }
  },
  "tool": "ruff",
- "total": 1150
+ "total": 1138
 }

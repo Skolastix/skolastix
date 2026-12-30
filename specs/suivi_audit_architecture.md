@@ -1001,3 +1001,97 @@ Avant toute modification, sur le commit `d3984d3` :
     route : la photo s'affiche dans l'application comme avant, à qui peut lire la fiche ;
   - **non vérifié dans le navigateur** (machine à ménager) : couvert par les tests et la mesure par
     `TestClient` ; `test_spa_bundle_e2e.py` non lancé ; suite complète du back non lancée (consigne).
+
+### 14. SEP-6 points 1 à 3 (textes traduits, classes sémantiques, `warnings_html`), GEN-6 points 1 et 5 (`PeriodTransitionManager`, `GenericPivot`) — vague 1 — fait
+
+- **SEP-6 point 1 — textes traduits.** Passés par `_()`, `N_()` ou `ngettext()` (textes français
+  inchangés, pluriels convertis gardant « (s) ») : le HTML des assistants `eleves_import`,
+  `eleves_export` (et les motifs d'exclusion de `models/eleves_export.py`), `sts_import`, `sts_export`,
+  `specialty_group_generation`, `student_class_assignment`, `teacher_assignment`, `course_generation`,
+  `grid_settings`, `omogen_settings` ; les messages de l'audit STS-web (`timetable_french/models/sts_audit.py` :
+  messages des contrôles, gravités, lignes « … et N autres ») ; les avertissements des calculs de
+  `specialty_group_generation`, `student_class_assignment` et `teacher_assignment_solver` ; les libellés
+  de bouton (`submitLabel`) de tous les assistants, dont « Lancer la simulation » et « Générer
+  l'aperçu » ; « Résolution annulée. » ; « Élément N de X supprimé avec succès. » (`generic.py`) ; le
+  libellé par défaut du fournisseur « Compte local » (`config.py`, traduit à la sortie par
+  `/api/auth/providers`). La liste d'impact d'une suppression (« Sans Prof », « Créneau Inconnu »…)
+  n'existe plus : SEP-4 l'a remplacée (entrée 8). **Défaut trouvé en chemin** : `submitLabel` n'était pas
+  dans `DISPLAY_KEYS` — même `N_("Suivant")` du socle n'était jamais traduit à la sortie ; ajouté, avec
+  `selectionLabel` (GEN-6 point 5). Coquille corrigée : « débuteront» + « lorsque » collés dans le texte
+  OMOGEN. Catalogues relevés (`python -m backend.app.core.i18n extract`, `npm run i18n:extract`) et
+  traduits en anglais (environ 180 textes serveur, 2 interface) ; `stats` : tous les `.po` à 100 %.
+  **Test** `backend/tests/test_untranslated_texts.py` (arbre syntaxique) : refuse une chaîne non
+  traduite (1) dans les clés `label`, `title`, `submitLabel`, `help`, `message`, y compris en argument
+  positionnel d'une fonction du même fichier dont le paramètre porte ce nom (`_anomalie(…, message)`),
+  (2) dans une fonction qui produit un champ `*_html`, (3) dans un fragment HTML porteur de texte
+  (constantes de module comprises) ; exceptions : `demo/`, `core/i18n/`, `core/init_db.py`,
+  `compare_solver_engines.py` (argparse), manifestes et `__main__.py`, plus deux exceptions motivées
+  (`ALLOWED` : unité « {} min » évaluée au chargement, code technique `SPEC_{}`), elles-mêmes vérifiées.
+- **SEP-6 point 2 — classes sémantiques.** `sk-callout is-info | is-warning | is-danger | is-success`
+  et `sk-danger-text`, définies une seule fois dans `GenericForm.vue` (`.form-html-content`), aux jetons
+  `--color-<kind>` / `-bg` (thème sombre compris). Les huit styles en ligne (bleu `#3B82F6`/`#EFF6FF`,
+  rouges et orangés) d'`eleves_export`, `eleves_import`, `sts_import`, `sts_export` remplacés : encadrés
+  d'information des quatre assistants « Fonction expérimentale », encadré de danger / d'avertissement
+  de l'audit STS, `sk-danger-text` pour « Génération impossible », encadré d'avertissement pour les deux
+  fichiers SIECLE de dates différentes. **Bogue `wizard-danger-text`** (grille horaire, sans style) :
+  devenu `sk-danger-text` ; « Aucun cours ne sera dépositionné » n'est plus marqué comme une alerte.
+- **SEP-6 point 3 — `warnings_html`.** `core/html_text.py::warnings_html(messages)` (pluriel traduit,
+  encadré d'avertissement, messages échappés) et `callout_html(kind, body_html)` ; les trois
+  `_render_warnings_html` supprimées (`teacher_assignment` lui passe `[w["message"] for w in …]`).
+  Règle d'échappement précisée dans le module : un texte traduit est du HTML de confiance, les valeurs
+  qu'on lui passe passent par `esc()`.
+- **GEN-6 point 1 — `PeriodTransitionManager`.** **Bogue probable vérifié** sur une copie de la base de
+  démonstration (`timetable.db` copiée dans le dossier temporaire) : un type « Trimestre essai » avec
+  `P1` pour le collège, puis `P1` pour le lycée → `IntegrityError: UNIQUE constraint failed:
+  periods.code` ; après migration de la copie, les deux passent. Corrigé : index unique
+  `uq_periods_type_school_code` (type, établissement, code), migration `base_school` 1.12.0
+  (`pre_period_code_unique_per_calendar.py`, écrite avant de monter le manifeste) qui retire l'ancien
+  index unique ; l'ajout automatique du schéma crée les deux nouveaux index ; rejeu sans effet.
+  **Règles au serveur** (`models/period.py`) : `@constrains` de `Period` (dates dans l'ordre, continuité,
+  bornes de la rentrée à la sortie quand la fiche les porte), contrôle du reste du calendrier à la
+  suppression (sauf cascade), et `@constrains` de `School` qui recale première et dernière période
+  quand la rentrée ou la sortie change. **`PeriodType.set_calendar(school_id, periods)`** : supprime,
+  modifie, crée, contrôle une fois à la fin (contrôle suspendu par `period_calendar_batch`), une
+  transaction par la route d'appel de méthode ; droit de lecture sur le type, droits des périodes pour
+  chaque écriture. **Composant** : un seul appel au lieu de N, brouillon sur une copie des lignes du cache
+  (il modifiait les lignes du cache partagé en place), `alert()` remplacés par les notifications de
+  l'application ; reste spécialisé, sa déclaration comme panneau de module attend MOD-2.
+- **GEN-6 point 5 — `GenericPivot`.** `selectedServiceIds` → `selectedRecordIds` ; compteur neutre
+  « %{count} ligne sélectionnée / lignes sélectionnées », ou `pivotConfig.selectionLabel` (clé traduite,
+  `%{count}` remplacé) — posé à « Services sélectionnés : %{count} » sur les trois tableaux de services
+  de `timetable_preparation/ui.json`, qui gardent ainsi leur texte.
+- **Tests adaptés** (données devenues invalides au regard de la règle des périodes) :
+  `test_composition_mode.py` (N périodes identiques → consécutives), `test_period_masks.py` (le S1 du
+  lycée appartient au second établissement, comme dans la vraie cité scolaire), `test_alternation.py` et
+  `test_sts_export.py` (périodes isolées ou hors année posées sous `period_calendar_batch`, motif écrit),
+  `test_teacher_assignment_html_escaping.py` (passe par `rpc_simulate`, donc par `warnings_html`).
+- **Tests et résultats.** Nouveaux : `test_untranslated_texts.py` (16), `test_period_calendar.py` (28 :
+  code par calendrier, règles, suppression et cascade, `set_calendar` direct et par la route — refus
+  400 sans écriture partielle —, dates de l'établissement, migration et rejeu),
+  `test_wizard_html_escaping.py` étendu (`warnings_html`, `callout_html`, plus aucun style en ligne ni
+  `wizard-danger-text` dans le Python, classes définies une fois côté front), `PeriodTransitionManager.test.ts`
+  (3), `GenericPivot.selection.test.ts` (2). Pytest ciblé : i18n, textes non traduits, périodes, échappement,
+  grille horaire, alternances, modes de composition, modules `base_school_french`, `timetable_french`,
+  `timetable_preparation`, masques de périodes, sessions système, architecture : **632 réussis** ; puis
+  montée de modules, avatars, API, copie, aménagements, impact de suppression, affectation des
+  enseignants : **249 réussis** ; mécanisme des modules, authentification : réussis ; trois tests du
+  solveur sur les périodes (`-k`) : 3 réussis. **Vitest : 869 réussis, 142 fichiers ; typecheck OK.**
+  Cliquet : ruff 1 138 (référence resserrée de 1 150), mypy 203, ESLint 1 445 (resserrée de 1 449), knip 0.
+- **Documentation :** `architecture.md` § 10.E (nouveau : calendrier des périodes), § 15 « Encadré
+  sémantique », § 15.L `GenericPivot` (`selectionLabel`), § 28.L « Textes non traduits » ; `spec.md`
+  « 14. Period » (code unique par calendrier) et « 14bis. PeriodType » (règles tenues par le serveur,
+  enregistrement en une fois, dates de l'établissement).
+- **Écarts et restes :**
+  - contrôle **immédiat** et non à la validation de la transaction : `get_db` valide après l'envoi de la
+    réponse, une erreur à ce moment donnerait une réponse 200 sur une écriture annulée (essai fait) ;
+    conséquence assumée et documentée : un calendrier de plusieurs périodes ne s'importe pas ligne à
+    ligne, il se saisit à l'écran (ou par `set_calendar`) ;
+  - index unique plutôt que `UniqueConstraint` (l'ajout automatique du schéma ne crée que des index) ;
+  - le texte du bouton « Enregistré avec succès ! » devient « Calendrier des périodes enregistré. » ;
+  - `init_demo.py` garde ses codes `S1_CLG`/`S1_LYC` (insertion SQL brute, rien ne l'oblige à changer) ;
+  - « (s) » gardés dans les pluriels convertis (règle d'isofonctionnalité, § 28.L) ; les traductions
+    anglaises, faites à la main pour ce lot, attendent la relecture humaine comme les autres ;
+  - les textes français des `raise ValueError(...)` déjà non traduits ailleurs ne sont pas couverts par
+    le test (hors des trois règles) — l'enveloppe d'erreur de SEP-6 point 4 (vague 2) les reprendra ;
+  - **non vérifié dans le navigateur** (machine à ménager : ni serveur ni Vite lancés) ; suite complète
+    du back non lancée (consigne), ni PostgreSQL.

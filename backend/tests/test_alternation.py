@@ -11,6 +11,7 @@ from sqlalchemy.orm import sessionmaker
 
 from backend.app.core.models.base import Base
 from backend.app.core.models import School, SystemSetting, Period, PeriodType, Holidays, WeekCalendar, Alternation
+from backend.app.modules.base_school.models.period import period_calendar_batch
 from backend.app.modules.timetable_base.models.week_calendar import generate_week_calendar
 from backend.tests.db_test_utils import make_test_engine
 
@@ -46,10 +47,14 @@ def db_session():
 def _periode(db, code, debut, fin, type_id=None):
     if type_id is None:
         type_id = PeriodType.create(db, {"name": f"Type {code}"}).id
-    return Period.create(db, {
-        "period_type_id": type_id, "school_id": db.query(School).first().id,
-        "code": code, "name": code, "start_date": debut, "end_date": fin,
-    })
+    # Périodes isolées, sans calendrier complet de la rentrée à la sortie : ces tests portent sur les
+    # semaines, pas sur le calendrier des périodes, dont le contrôle est donc suspendu
+    # (models/period.py, tests dans test_period_calendar.py).
+    with period_calendar_batch(db):
+        return Period.create(db, {
+            "period_type_id": type_id, "school_id": db.query(School).first().id,
+            "code": code, "name": code, "start_date": debut, "end_date": fin,
+        })
 
 
 class TestHolidays:

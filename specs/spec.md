@@ -2537,7 +2537,11 @@ Découpage temporel de l'année d'enseignement (ex: Semestres, Trimestres, Péri
 *   `id` : Clé primaire (Entier)
 *   `period_type_id` : Clé étrangère vers le **PeriodType** (Entier, relation N-à-1)
 *   `school_id` : Clé étrangère vers l'**School** (Entier, relation N-à-1)
-*   `code` : Code abrégé unique (Chaîne, e.g. "T1", "T2", "T3", "S1", "S2")
+*   `code` : Code abrégé (Chaîne, e.g. "T1", "T2", "T3", "S1", "S2"), **unique dans le calendrier** :
+    deux périodes d'un même type et d'un même établissement n'ont jamais le même code, mais « P1 »
+    peut exister pour le trimestre et le semestre, ou pour le collège et le lycée d'une cité
+    scolaire (jusqu'au 2026-12-30, le code était unique dans toute la base et l'écran, qui propose
+    P1, P2… pour chaque calendrier, échouait au deuxième)
 *   `name` : Libellé de la période (Chaîne, e.g. "Trimestre 1", "Semestre 1")
 *   `start_date` : Date de début de la période (Date)
 *   `end_date` : Date de fin de la période (Date)
@@ -2554,6 +2558,29 @@ Représente une catégorie ou un modèle de découpage de l'année scolaire de l
 > 2. **Absence de recouvrement et de trou** : Il ne doit y avoir aucun trou ni aucun recouvrement entre les périodes d'un même type pour cet établissement (l'intersection deux à deux des plages de dates doit être vide, et les périodes doivent être contiguës).
 > 3. **Types par défaut à l'initialisation** : Par défaut, à la création de la base de données, deux types de périodes doivent être créés : "Trimestre" et "Semestre".
 >
+> **Ces règles sont tenues par le serveur** (depuis le 2026-12-30, audit d'architecture GEN-6),
+> quel que soit le chemin d'écriture — écran, route générique, import, assistant IA :
+> * toute création ou modification d'une période contrôle son calendrier (type et établissement) :
+>   une période qui finit avant de commencer, un trou, un chevauchement, une première période qui ne
+>   commence pas à la rentrée ou une dernière qui ne finit pas à la sortie sont refusés, avec un
+>   message qui nomme les périodes en cause. Sans dates de rentrée et de sortie sur la fiche
+>   établissement, seules la continuité et l'ordre des dates sont contrôlés ;
+> * supprimer une période qui laisserait un trou est refusé ; supprimer la seule période d'un
+>   calendrier, ou supprimer l'établissement ou le type de période (et leurs périodes avec), est
+>   permis ;
+> * **un calendrier de plusieurs périodes s'enregistre en une fois** : couper une période en deux,
+>   c'est raccourcir l'une et créer l'autre, et la première écriture seule laisserait un trou. L'écran
+>   envoie donc tout le calendrier en un seul appel (`PeriodType.set_calendar`), qui supprime les
+>   périodes retirées, modifie les autres, crée les nouvelles et ne contrôle qu'à la fin — tout ou
+>   rien. Conséquence : un calendrier de plusieurs périodes ne s'importe pas ligne à ligne (la
+>   première ligne seule ne couvre pas l'année) ; il se saisit dans **Paramètres › Calendrier ›
+>   Périodes** ;
+> * **changer la rentrée ou la sortie de l'établissement déplace le début de la première période et
+>   la fin de la dernière** de chaque calendrier ; un déplacement qui viderait une période est
+>   refusé. Enregistrer la fiche établissement sans changer ces dates ne contrôle pas les calendriers
+>   (une base ancienne peut en avoir d'incomplets : ils se corrigent à l'écran des périodes, qui les
+>   recale à l'ouverture).
+>
 > **Facilitation de saisie dans l'IHM (UX) pour respecter ces contraintes :**
 > Afin de garantir le respect strict et sans effort de ces contraintes par l'utilisateur :
 > * Un sélecteur d'établissement est présent en haut du panel de droite pour filtrer les périodes configurées.
@@ -2561,6 +2588,11 @@ Représente une catégorie ou un modèle de découpage de l'année scolaire de l
 > * L'utilisateur édite uniquement les **dates de transition** (les dates de basculement entre deux périodes successives).
 > * La modification d'une date de fin d'une période $N$ met à jour automatiquement la date de début de la période suivante $N+1$ au jour suivant.
 > * Les bornes extérieures (début de la première période et fin de la dernière période) sont verrouillées sur les dates de rentrée (`student_start_date`) et de sortie (`student_end_date`) de l'établissement sélectionné.
+> * « Ajouter une période » coupe la dernière période en deux à mi-chemin et propose le code `P{n}` ;
+>   une période de deux jours ou moins ne se coupe pas (message). « Supprimer » fusionne l'intervalle
+>   avec la période voisine.
+> * « Enregistrer » envoie tout le calendrier en un appel ; le succès comme le refus du serveur
+>   s'affichent dans les notifications de l'application.
 
 ### 14ter. Modality (Modalité de cours)
 Type d'enseignement dispensé, issu de la Base Académique des Nomenclatures. C'est le

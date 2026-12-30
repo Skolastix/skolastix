@@ -21,7 +21,7 @@ from backend.app.modules.timetable_french.models.sts_export import build_emp_sts
 from backend.app.core.models.base import TransientModel, requires_access
 from backend.app.modules.base_school.models.school import School
 from backend.app.core.models.system_setting import SystemSetting
-from backend.app.core.html_text import esc
+from backend.app.core.html_text import callout_html, esc
 from backend.app.core.i18n import _, N_, ngettext
 
 
@@ -53,24 +53,27 @@ def _audit_html(anomalies: list, school: School) -> str:
     avertissements = [a for a in anomalies if a["severity"] == WARNING]
 
     if not anomalies:
-        return (
-            f"<p><strong>{esc(school.name)}</strong> — aucune anomalie détectée. Le fichier peut être "
-            f"généré.</p>"
-        )
-    entete = f"<p><strong>{esc(school.name)}</strong> — {len(bloquantes)} anomalie(s) bloquante(s), {len(avertissements)} avertissement(s).</p>"
+        return "<p>" + _(
+            "<strong>{school}</strong> — aucune anomalie détectée. Le fichier peut être généré.",
+            school=esc(school.name),
+        ) + "</p>"
+    counts = ngettext(
+        "{count} anomalie(s) bloquante(s)", "{count} anomalie(s) bloquante(s)", len(bloquantes), count=len(bloquantes),
+    ) + ", " + ngettext(
+        "{count} avertissement(s)", "{count} avertissement(s)", len(avertissements), count=len(avertissements),
+    )
+    entete = f"<p><strong>{esc(school.name)}</strong> — {counts}.</p>"
     if bloquantes:
-        entete += (
-            "<p style=\"border-left:4px solid #DC2626;background:#FEF2F2;padding:12px 16px;"
-            "border-radius:4px;\"><strong>La génération est impossible tant que les anomalies "
-            "bloquantes subsistent.</strong> Ce sont des défauts structurels : le fichier serait "
-            "rejeté par STS-web, ou produirait une remontée fausse en silence.</p>"
-        )
+        entete += callout_html("danger", "<p>" + _(
+            "<strong>La génération est impossible tant que les anomalies bloquantes subsistent.</strong> "
+            "Ce sont des défauts structurels : le fichier serait rejeté par STS-web, ou produirait une "
+            "remontée fausse en silence."
+        ) + "</p>")
     else:
-        entete += (
-            "<p style=\"border-left:4px solid #F59E0B;background:#FFFBEB;padding:12px 16px;"
-            "border-radius:4px;\">Aucune anomalie bloquante. Les avertissements ci-dessus "
-            "n'empêchent pas la génération, mais méritent un regard avant de transmettre.</p>"
-        )
+        entete += callout_html("warning", "<p>" + _(
+            "Aucune anomalie bloquante. Les avertissements ci-dessus n'empêchent pas la génération, "
+            "mais méritent un regard avant de transmettre."
+        ) + "</p>")
     return entete
 
 
@@ -102,7 +105,7 @@ class WizardStsExport(TransientModel):
                     {"key": "info_html", "type": "html", "label": " "},
                     {"key": "school_id", "label": N_("Établissement"), "resource": "schools"},
                 ],
-                "submitLabel": "Auditer",
+                "submitLabel": N_("Auditer"),
                 "rpc": "rpc_audit",
                 "rpcParams": {"school_id": "school_id"},
             },
@@ -124,7 +127,7 @@ class WizardStsExport(TransientModel):
                         },
                     },
                 ],
-                "submitLabel": "Générer le fichier",
+                "submitLabel": N_("Générer le fichier"),
                 "rpc": "rpc_export",
                 "rpcParams": {"school_id": "school_id"},
             },
@@ -136,7 +139,7 @@ class WizardStsExport(TransientModel):
                     {"key": "result_html", "type": "html", "label": " "},
                     {"key": "export_file", "label": N_("Fichier de remontée"), "type": "binary"},
                 ],
-                "submitLabel": "Fermer",
+                "submitLabel": N_("Fermer"),
             },
         ],
     }]
@@ -153,9 +156,7 @@ class WizardStsExport(TransientModel):
 
     @classmethod
     def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
-        html = (
-            '<div style="border-left:4px solid #3B82F6;background:#EFF6FF;padding:12px 16px;'
-            'border-radius:4px;margin-bottom:16px;">'
+        html = callout_html("info", _(
             "<p><strong>Fonction expérimentale.</strong> Le format du fichier de remontée n'est pas "
             "publié par le ministère. Sur les quatre familles de données que STS-web attend — "
             "services, ARE, indemnités, cours et alternances — seule la dernière a des balises "
@@ -164,10 +165,10 @@ class WizardStsExport(TransientModel):
             "ARE, ni les indemnités n'y figurent.</p>"
             "<p>Si vous disposez des spécifications officielles, ou d'un fichier "
             "<code>emp_sts</code> réel pseudonymisé, n'hésitez pas à me les envoyer.</p>"
-            "</div>"
-            "<p>L'audit passe d'abord : les anomalies <strong>bloquantes</strong> interdisent la "
-            "génération, les <strong>avertissements</strong> la laissent passer.</p>"
-        )
+        )) + "<p>" + _(
+            "L'audit passe d'abord : les anomalies <strong>bloquantes</strong> interdisent la "
+            "génération, les <strong>avertissements</strong> la laissent passer."
+        ) + "</p>"
         return [cls(id=1, info_html=html)]
 
     @requires_access("write")
@@ -199,9 +200,10 @@ class WizardStsExport(TransientModel):
         contenu = build_emp_sts(db, school)
         avertissements = [a for a in anomalies if a["severity"] == WARNING]
 
-        html = (
-            f"<p>Fichier de remontée généré pour <strong>{esc(school.name)}</strong> — RNE "
-            f"{esc(school.uai)}, année {esc(annee)}-{esc(annee + 1)}.</p>"
+        html = "<p>" + _(
+            "Fichier de remontée généré pour <strong>{school}</strong> — RNE {uai}, année {year}-{next_year}.",
+            school=esc(school.name), uai=esc(school.uai), year=esc(annee), next_year=esc(annee + 1),
+        ) + "</p>" + _(
             "<p>Chargez-le dans STS-web par <em>Imports</em> puis <em>Emploi du temps</em>. "
             "À la question « Souhaitez-vous conserver les services, ARE, indemnités saisies dans "
             "STSWEB… ? », <strong>répondez NON</strong> : répondre oui n'importerait que les cours, "
@@ -209,10 +211,13 @@ class WizardStsExport(TransientModel):
             "<p>Si la remontée réussit, STS-web n'affiche aucun message.</p>"
         )
         if avertissements:
-            html += (
-                f"<p>{len(avertissements)} avertissement(s) subsistent, sans empêcher la "
-                f"génération — ils restent listés à l'étape précédente.</p>"
-            )
+            html += "<p>" + ngettext(
+                "{count} avertissement(s) subsistent, sans empêcher la génération — ils restent listés "
+                "à l'étape précédente.",
+                "{count} avertissement(s) subsistent, sans empêcher la génération — ils restent listés "
+                "à l'étape précédente.",
+                len(avertissements), count=len(avertissements),
+            ) + "</p>"
 
         return {
             "result_html": html,

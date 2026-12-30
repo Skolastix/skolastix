@@ -104,6 +104,11 @@ msgstr "The resource “{resource}” cannot be sorted on the server."
 msgid "Élément introuvable."
 msgstr "Item not found."
 
+#: backend/app/core/api/generic.py:702
+#, python-brace-format
+msgid "Élément {id} de {resource} supprimé avec succès."
+msgstr "Item {id} of {resource} deleted successfully."
+
 #: backend/app/core/api/generic.py:788
 #, python-brace-format
 msgid "Méthode '{method_name}' non autorisée en appel distant (méthode interne)."
@@ -273,6 +278,10 @@ msgstr "printing.max_queue: zero or a positive integer."
 msgid "super_admins: provider_key 'local' est refusé (usurpable par n'importe quel admin de base, voir SuperAdminPair) — utiliser un fournisseur OIDC fédéré, ou le mot de passe maître (master_db_local_auth) si aucun OIDC n'est encore actif."
 msgstr "super_admins: provider_key 'local' is refused (can be impersonated by any database admin, see SuperAdminPair) — use a federated OIDC provider, or the master password (master_db_local_auth) if no OIDC provider is active yet."
 
+#: backend/app/core/config.py:386
+msgid "Compte local"
+msgstr "Local account"
+
 #: backend/app/core/data_exchange/export.py:221
 #, python-brace-format
 msgid "Le champ « {label} » ne peut pas être exporté."
@@ -283,7 +292,7 @@ msgstr "The \"{label}\" field cannot be exported."
 #: backend/app/modules/base_school/models/parent.py:15
 #: backend/app/modules/base_school/models/student.py:22
 #: backend/app/modules/base_school/ui.json:758
-#: backend/app/modules/base_school_french/wizards/eleves_export.py:132
+#: backend/app/modules/base_school_french/wizards/eleves_export.py:131
 #: backend/app/modules/timetable_base/models/course.py:535
 #: backend/app/modules/timetable_base/models/ref_classroom_type.py:12
 #: backend/app/modules/timetable_preparation/models/service_planning.py:359
@@ -520,7 +529,7 @@ msgid "Nombre maximal de lignes d'un fichier importé. Vide : 10 000."
 msgstr "Maximum number of rows in an imported file. Empty: 10,000."
 
 #: backend/app/core/data_exchange/wizard.py:36
-#: backend/app/modules/base_school_french/wizards/sts_import.py:116
+#: backend/app/modules/base_school_french/wizards/sts_import.py:115
 msgid "Aucun fichier n'a été fourni."
 msgstr "No file was provided."
 
@@ -530,7 +539,7 @@ msgid "Le fichier à importer"
 msgstr "The file to import"
 
 #: backend/app/core/data_exchange/wizard.py:41
-#: backend/app/modules/base_school_french/wizards/sts_import.py:123
+#: backend/app/modules/base_school_french/wizards/sts_import.py:122
 msgid "Le fichier fourni est vide ou illisible."
 msgstr "The file provided is empty or unreadable."
 
@@ -643,6 +652,8 @@ msgstr "The import is all or nothing: a single error, and nothing is written. Th
 
 #: backend/app/core/data_exchange/wizard.py:282
 #: backend/app/core/data_exchange/wizard.py:303
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:798
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1097
 msgid "Importer"
 msgstr "Import"
 
@@ -651,6 +662,10 @@ msgid "1. Fichier"
 msgstr "1. File"
 
 #: backend/app/core/data_exchange/wizard.py:286
+#: backend/app/modules/timetable_base/wizards/grid_settings.py:282
+#: backend/app/modules/timetable_base/wizards/grid_settings.py:292
+#: backend/app/modules/timetable_base/wizards/grid_settings.py:303
+#: backend/app/modules/timetable_base/wizards/grid_settings.py:313
 msgid "Suivant"
 msgstr "Next"
 
@@ -679,11 +694,21 @@ msgid "3. Test"
 msgstr "3. Test"
 
 #: backend/app/core/data_exchange/wizard.py:304
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1096
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1106
 msgid "4. Résultat"
 msgstr "4. Result"
 
 #: backend/app/core/data_exchange/wizard.py:305
+#: backend/app/modules/base_school_french/wizards/eleves_export.py:151
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:807
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1109
+#: backend/app/modules/timetable_base/models/student.py:164
+#: backend/app/modules/timetable_base/wizards/grid_settings.py:337
+#: backend/app/modules/timetable_french/wizards/sts_export.py:142
+#: backend/app/modules/timetable_preparation/wizards/course_generation.py:245
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:303
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:405
+#: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:113
 msgid "Fermer"
 msgstr "Close"
 
@@ -828,12 +853,23 @@ msgstr "{name}'s calculation has not responded for {minutes} min. Continuing wil
 msgid "Une résolution automatique est en cours : aucune écriture n'est autorisée tant qu'elle n'est pas terminée."
 msgstr "An automatic solve is in progress: no writes are allowed until it has finished."
 
-#: backend/app/core/i18n/__init__.py:321
+#: backend/app/core/html_text.py:65
+msgid "Aucun avertissement."
+msgstr "No warnings."
+
+#: backend/app/core/html_text.py:67
+#, python-brace-format
+msgid "{count} avertissement(s) :"
+msgid_plural "{count} avertissement(s) :"
+msgstr[0] "{count} warning:"
+msgstr[1] "{count} warnings:"
+
+#: backend/app/core/i18n/__init__.py:326
 #, python-brace-format
 msgid "{h}h"
 msgstr "{h}h"
 
-#: backend/app/core/i18n/__init__.py:322
+#: backend/app/core/i18n/__init__.py:327
 #, python-brace-format
 msgid "{h}h{m}"
 msgstr "{h}h{m}"
@@ -1205,7 +1241,7 @@ msgstr "The password must combine at least 3 of the following 4 categories: uppe
 #: backend/app/modules/base_school/models/student.py:21
 #: backend/app/modules/base_school/models/teacher.py:31
 #: backend/app/modules/base_school/ui.json:1192
-#: backend/app/modules/base_school_french/wizards/eleves_export.py:133
+#: backend/app/modules/base_school_french/wizards/eleves_export.py:132
 #: backend/app/modules/timetable_base/models/course.py:536
 msgid "Prénom"
 msgstr "First name"
@@ -1237,8 +1273,9 @@ msgstr "Identity providers"
 #: backend/app/core/models/user.py:122
 #: backend/app/modules/base_school/models/group.py:96
 #: backend/app/modules/base_school/ui.json:1217
-#: backend/app/modules/base_school_french/wizards/eleves_export.py:134
-#: backend/app/modules/base_school_french/wizards/sts_import.py:980
+#: backend/app/modules/base_school_french/wizards/eleves_export.py:133
+#: backend/app/modules/base_school_french/wizards/sts_import.py:80
+#: backend/app/modules/base_school_french/wizards/sts_import.py:990
 #: backend/app/modules/timetable_base/models/course.py:178
 #: backend/app/modules/timetable_base/models/course.py:264
 #: backend/app/modules/timetable_base/models/course.py:393

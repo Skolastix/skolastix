@@ -29,8 +29,8 @@ from backend.app.modules.base_school.models.mef import Mef, MefDivision
 from backend.app.modules.base_school.models.division import Division
 from backend.app.modules.base_school.models.student import Student
 from backend.app.modules.timetable_preparation.models.student_grouping_constraint import StudentGroupingConstraint, StudentGroupingConstraintType
-from backend.app.core.html_text import esc
-from backend.app.core.i18n import _, N_
+from backend.app.core.html_text import esc, warnings_html
+from backend.app.core.i18n import _, N_, ngettext
 
 
 CRITERION_MODE_OPTIONS = [
@@ -124,10 +124,11 @@ def _load_units_and_separations(db: Session, candidate_ids: set) -> tuple:
         if len(in_pool) < 2:
             continue
         if len(in_pool) != len(member_ids):
-            warnings.append(
-                f"Contrainte « {constraint.name} » : seuls {len(in_pool)}/{len(member_ids)} élève(s) "
-                f"appartiennent au niveau sélectionné, les autres sont ignorés."
-            )
+            warnings.append(_(
+                "Contrainte « {name} » : seuls {in_level}/{total} élève(s) appartiennent au niveau "
+                "sélectionné, les autres sont ignorés.",
+                name=constraint.name, in_level=len(in_pool), total=len(member_ids),
+            ))
         if constraint.constraint_type == StudentGroupingConstraintType.GROUP:
             for other in in_pool[1:]:
                 union(in_pool[0], other)
@@ -144,10 +145,10 @@ def _load_units_and_separations(db: Session, candidate_ids: set) -> tuple:
     for pair in separate_pairs:
         a, b = tuple(pair)
         if find(a) == find(b):
-            warnings.append(
+            warnings.append(_(
                 "Deux élèves sont à la fois dans une contrainte « à regrouper » et « à séparer » : "
                 "la séparation est ignorée pour ce couple."
-            )
+            ))
             continue
         separate_adjacency[a].add(b)
         separate_adjacency[b].add(a)
@@ -216,10 +217,13 @@ def _compute_class_assignment_plan(db: Session, ref_grade_id: int, criteria_raw:
         if common:
             units.append(unit)
         else:
-            warnings.append(
-                f"Contrainte de regroupement impossible à satisfaire pour {len(unit)} élève(s) "
-                f"(aucune division commune valide pour leurs MEF) — affectés individuellement."
-            )
+            warnings.append(ngettext(
+                "Contrainte de regroupement impossible à satisfaire pour {count} élève(s) (aucune "
+                "division commune valide pour leurs MEF) — affectés individuellement.",
+                "Contrainte de regroupement impossible à satisfaire pour {count} élève(s) (aucune "
+                "division commune valide pour leurs MEF) — affectés individuellement.",
+                len(unit), count=len(unit),
+            ))
             units.extend({sid} for sid in unit)
 
     division_count = {did: 0 for did in division_ids}
@@ -249,7 +253,8 @@ def _compute_class_assignment_plan(db: Session, ref_grade_id: int, criteria_raw:
             # Ne devrait plus se produire pour une unité multi-élèves (voir rétrogradation
             # ci-dessus) ; filet de sécurité pour un singleton dont le MEF n'est lié à aucune
             # division de ce niveau (configuration Pré-rentrée incomplète).
-            warnings.append(f"Élève {students_by_id[next(iter(unit))].display_name} : aucune division valide pour son MEF, ignoré.")
+            warnings.append(_("Élève {name} : aucune division valide pour son MEF, ignoré.",
+                              name=students_by_id[next(iter(unit))].display_name))
             continue
 
         forbidden = set()
@@ -259,13 +264,23 @@ def _compute_class_assignment_plan(db: Session, ref_grade_id: int, criteria_raw:
                     forbidden.add(assignments[neighbor])
         candidates = [d for d in eligible if d.id not in forbidden]
         if not candidates:
-            warnings.append(f"Contrainte de séparation impossible à respecter pour {len(unit)} élève(s) — affectés malgré tout.")
+            warnings.append(ngettext(
+                "Contrainte de séparation impossible à respecter pour {count} élève(s) — affectés malgré tout.",
+                "Contrainte de séparation impossible à respecter pour {count} élève(s) — affectés malgré tout.",
+                len(unit), count=len(unit),
+            ))
             candidates = eligible
 
         under_capacity = [d for d in candidates if capacity[d.id] is None or division_count[d.id] + len(unit) <= capacity[d.id]]
         pool = under_capacity or candidates
         if not under_capacity:
-            warnings.append(f"Effectif prévisionnel dépassé pour l'affectation de {len(unit)} élève(s) (aucune division sous capacité disponible).")
+            warnings.append(ngettext(
+                "Effectif prévisionnel dépassé pour l'affectation de {count} élève(s) (aucune division "
+                "sous capacité disponible).",
+                "Effectif prévisionnel dépassé pour l'affectation de {count} élève(s) (aucune division "
+                "sous capacité disponible).",
+                len(unit), count=len(unit),
+            ))
 
         best = max(pool, key=lambda d: (score_for(d.id, unit), -division_count[d.id], -d.id))
         for sid in unit:
@@ -319,13 +334,6 @@ def _render_division_rows(plan: dict) -> list[dict]:
     return rows
 
 
-def _render_warnings_html(warnings: list) -> str:
-    if not warnings:
-        return "<p>Aucun avertissement.</p>"
-    items = "".join(f"<li>{esc(w)}</li>" for w in warnings)
-    return f"<p><strong>{len(warnings)} avertissement(s) :</strong></p><ul>{items}</ul>"
-
-
 def _criteria_step_fields() -> list[dict]:
     return [{"key": f"{key}_mode", "label": label, "type": "select", "options": CRITERION_MODE_OPTIONS} for key, label, _ in CRITERIA]
 
@@ -363,7 +371,7 @@ class WizardStudentClassAssignment(TransientModel):
                     {"key": "ref_grade_id", "label": N_("Niveau"), "type": "select", "resource": "ref_grades"},
                     *_criteria_step_fields(),
                 ],
-                "submitLabel": "Prévisualiser",
+                "submitLabel": N_("Prévisualiser"),
                 "rpc": "rpc_preview",
                 "rpcParams": _criteria_rpc_params(),
             },
@@ -385,7 +393,7 @@ class WizardStudentClassAssignment(TransientModel):
                         },
                     },
                 ],
-                "submitLabel": "Générer",
+                "submitLabel": N_("Générer"),
                 "rpc": "rpc_generate",
                 "rpcParams": _criteria_rpc_params(),
             },
@@ -394,7 +402,7 @@ class WizardStudentClassAssignment(TransientModel):
                 "title": N_("3. Résultat"),
                 "isLast": True,
                 "fields": [{"key": "result_html", "type": "html", "label": " "}],
-                "submitLabel": "Fermer",
+                "submitLabel": N_("Fermer"),
             },
         ],
     }]
@@ -411,13 +419,13 @@ class WizardStudentClassAssignment(TransientModel):
 
     @classmethod
     def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
-        html = (
-            "<p>Sélectionnez le niveau à répartir et réglez, pour chaque critère, le mode "
+        html = "<p>" + _(
+            "Sélectionnez le niveau à répartir et réglez, pour chaque critère, le mode "
             "« Répartir » (hétérogénéité recherchée entre les classes) ou « Regrouper » "
             "(élèves de même profil concentrés), avec son importance relative. Les contraintes "
             "nominatives « à regrouper »/« à séparer » (menu Pré-rentrée) sont toujours "
-            "respectées en priorité.</p>"
-        )
+            "respectées en priorité."
+        ) + "</p>"
         return [cls(id=1, info_html=html)]
 
     def _criteria_from_kwargs(self, kwargs: dict) -> dict:
@@ -428,7 +436,7 @@ class WizardStudentClassAssignment(TransientModel):
         """Dry-run : ne modifie rien en base (voir _compute_class_assignment_plan)."""
         plan = _compute_class_assignment_plan(db, ref_grade_id, self._criteria_from_kwargs(kwargs))
         return {
-            "warnings_html": _render_warnings_html(plan["warnings"]),
+            "warnings_html": warnings_html(plan["warnings"]),
             "division_rows": _render_division_rows(plan),
         }
 
@@ -436,10 +444,18 @@ class WizardStudentClassAssignment(TransientModel):
     def rpc_generate(self, db: Session, ref_grade_id: int, **kwargs) -> dict:
         plan = _compute_class_assignment_plan(db, ref_grade_id, self._criteria_from_kwargs(kwargs))
         result = _apply_class_assignment_plan(db, plan)
-        html = f"<p><strong>{result['changed_count']}</strong> élève(s) réaffecté(s) sur {result['assigned_count']} affecté(s) au total"
+        changed = esc(result["changed_count"])
+        assigned = esc(result["assigned_count"])
         if result["first_assignment_count"]:
-            html += f", dont <strong>{result['first_assignment_count']}</strong> qui n'avai(en)t pas encore de classe"
-        html += ".</p>"
+            summary = _(
+                "<strong>{changed}</strong> élève(s) réaffecté(s) sur {assigned} affecté(s) au total, dont "
+                "<strong>{first}</strong> qui n'avai(en)t pas encore de classe.",
+                changed=changed, assigned=assigned, first=esc(result["first_assignment_count"]),
+            )
+        else:
+            summary = _("<strong>{changed}</strong> élève(s) réaffecté(s) sur {assigned} affecté(s) au total.",
+                        changed=changed, assigned=assigned)
+        html = f"<p>{summary}</p>"
         if result["warnings"]:
-            html += _render_warnings_html(result["warnings"])
+            html += warnings_html(result["warnings"])
         return {"result_html": html, "mutated_resources": ["students", "divisions", "mef_divisions"]}

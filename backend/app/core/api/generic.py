@@ -699,7 +699,7 @@ def make_delete_endpoint(model, resource_name: str):
         require_delete_confirmation(db, [item], confirmations)
         # Traduction des exceptions métier : core/error_handlers.py (voir create_endpoint).
         item.delete(db)
-        return {"status": "success", "message": f"Élément {item_id} de {resource_name} supprimé avec succès."}
+        return {"status": "success", "message": _("Élément {id} de {resource} supprimé avec succès.", id=item_id, resource=resource_name)}
     return delete_endpoint
 
 class BulkDeletePayload(BaseModel):

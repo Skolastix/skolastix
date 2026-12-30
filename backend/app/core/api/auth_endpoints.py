@@ -23,7 +23,7 @@ from backend.app.core.route_guard import system_scoped
 from backend.app.core.mailer import send_password_reset_email
 from backend.app.core.models.user import UserIdentityProvider
 from backend.app.core.models.password_reset_token import PasswordResetToken
-from backend.app.core.i18n import _
+from backend.app.core.i18n import _, gettext
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +35,7 @@ router = APIRouter(prefix="/api/auth")
 def list_providers():
     """Fournisseurs actifs de l'instance — jamais `params` (secrets client OIDC)."""
     return [
-        {"key": p.key, "label": p.label, "logo": p.logo, "protocol": p.protocol}
+        {"key": p.key, "label": gettext(p.label), "logo": p.logo, "protocol": p.protocol}
         for p in settings.identity_providers if p.active
     ]
 

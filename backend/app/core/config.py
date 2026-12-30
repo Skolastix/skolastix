@@ -7,7 +7,7 @@ from typing import Literal, Optional, Union
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict, YamlConfigSettingsSource
 from sqlalchemy.engine import URL
-from backend.app.core.i18n import _
+from backend.app.core.i18n import _, N_
 
 # backend/app/core/config.py -> racine du dépôt (4 parents : core, app, backend, racine)
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -381,7 +381,9 @@ class Settings(BaseSettings):
     server: ServerConfig = ServerConfig()
     logging: LoggingConfig = LoggingConfig()
     identity_providers: list[IdentityProviderConfig] = [
-        IdentityProviderConfig(key="local", label="Compte local", protocol="local_password", active=True),
+        # Libellé par défaut marqué (N_) et traduit à la sortie (auth_endpoints.list_providers) ; un
+        # libellé écrit dans instance.yaml par l'administrateur s'affiche tel quel.
+        IdentityProviderConfig(key="local", label=N_("Compte local"), protocol="local_password", active=True),
     ]
     super_admins: list[SuperAdminPair] = []
     master_db_local_auth: MasterAuthConfig = MasterAuthConfig()

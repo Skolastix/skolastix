@@ -2661,6 +2661,46 @@ function handleDelete() {
 .form-html-content .form-callout a {
   color: var(--color-accent);
 }
+/* Encadré sémantique d'un assistant (backend/app/core/html_text.py::callout_html) : le serveur dit
+   ce que c'est (`sk-callout is-info | is-warning | is-danger | is-success`), l'interface en décide
+   l'apparence avec les jetons de la charte, thème sombre compris. `sk-danger-text` : une phrase
+   d'alerte, sans cadre. Aucune couleur n'est écrite dans le HTML du serveur. */
+.form-html-content .sk-callout {
+  border-left: 4px solid var(--color-border-strong);
+  background: var(--color-bg-subtle);
+  border-radius: var(--radius-control);
+  padding: 12px 16px;
+  margin: 0 0 16px 0;
+}
+.form-html-content .sk-callout:last-child {
+  margin-bottom: 0;
+}
+.form-html-content .sk-callout > :last-child {
+  margin-bottom: 0;
+}
+.form-html-content .sk-callout ul {
+  margin: 4px 0 0 0;
+  padding-left: 20px;
+}
+.form-html-content .sk-callout.is-info {
+  border-left-color: var(--color-info);
+  background: var(--color-info-bg);
+}
+.form-html-content .sk-callout.is-warning {
+  border-left-color: var(--color-warning);
+  background: var(--color-warning-bg);
+}
+.form-html-content .sk-callout.is-danger {
+  border-left-color: var(--color-danger);
+  background: var(--color-danger-bg);
+}
+.form-html-content .sk-callout.is-success {
+  border-left-color: var(--color-success);
+  background: var(--color-success-bg);
+}
+.form-html-content .sk-danger-text {
+  color: var(--color-danger);
+}
 
 /* Groupe repliable (LayoutElement.foldable) : un filet au-dessus, la ligne-bouton, le corps. */
 .form-fold {

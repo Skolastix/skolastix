@@ -13,8 +13,8 @@ from backend.app.modules.base_school.models.service import Service
 from backend.app.modules.base_school.models.teacher import Teacher
 from backend.app.modules.base_school.models.division import Division
 from backend.app.modules.timetable_preparation.models.teacher_assignment_solver import compute_assignment_proposal
-from backend.app.core.html_text import esc
-from backend.app.core.i18n import N_
+from backend.app.core.html_text import esc, warnings_html
+from backend.app.core.i18n import _, N_, ngettext
 
 
 def _division_label(service: Service) -> str:
@@ -47,13 +47,6 @@ def _render_proposal_rows(db: Session, proposals: list) -> list:
     return rows
 
 
-def _render_warnings_html(warnings: list) -> str:
-    if not warnings:
-        return "<p>Aucun avertissement.</p>"
-    items = "".join(f"<li>{esc(w['message'])}</li>" for w in warnings)
-    return f"<p><strong>{len(warnings)} avertissement(s) :</strong></p><ul>{items}</ul>"
-
-
 class WizardTeacherAssignment(TransientModel):
     """Enregistrement singleton (id=1 fixe, pas de liste), voir ui.json."""
     __tablename__ = "wizard_teacher_assignments"
@@ -73,7 +66,7 @@ class WizardTeacherAssignment(TransientModel):
                 "id": "confirm",
                 "title": N_("1. Simulation"),
                 "fields": [{"key": "info_html", "type": "html", "label": " "}],
-                "submitLabel": "Lancer la simulation",
+                "submitLabel": N_("Lancer la simulation"),
                 "rpc": "rpc_simulate",
             },
             {
@@ -108,7 +101,7 @@ class WizardTeacherAssignment(TransientModel):
                         },
                     },
                 ],
-                "submitLabel": "Valider",
+                "submitLabel": N_("Valider"),
                 "rpc": "rpc_apply",
                 "rpcParams": {"proposals": "proposals"},
             },
@@ -117,7 +110,7 @@ class WizardTeacherAssignment(TransientModel):
                 "title": N_("3. Résultat"),
                 "isLast": True,
                 "fields": [{"key": "result_html", "type": "html", "label": " "}],
-                "submitLabel": "Fermer",
+                "submitLabel": N_("Fermer"),
             },
         ],
     }]
@@ -132,8 +125,12 @@ class WizardTeacherAssignment(TransientModel):
     @classmethod
     def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
         count = db.query(Service).filter(Service.teachers_locked.is_(False)).count()
-        html = "<p>L'affectation automatique va être simulée sur tous les services non verrouillés.</p>"
-        html += f"<p><strong>{count} service(s)</strong> seront pris en compte. Aucune écriture n'a lieu à cette étape.</p>"
+        html = "<p>" + _("L'affectation automatique va être simulée sur tous les services non verrouillés.") + "</p>"
+        html += "<p>" + ngettext(
+            "<strong>{count} service(s)</strong> seront pris en compte. Aucune écriture n'a lieu à cette étape.",
+            "<strong>{count} service(s)</strong> seront pris en compte. Aucune écriture n'a lieu à cette étape.",
+            count, count=esc(count),
+        ) + "</p>"
         return [cls(id=1, info_html=html)]
 
     @requires_access("write")
@@ -143,7 +140,7 @@ class WizardTeacherAssignment(TransientModel):
         result = compute_assignment_proposal(db)
         return {
             "proposals": _render_proposal_rows(db, result["proposals"]),
-            "warnings_html": _render_warnings_html(result["warnings"]),
+            "warnings_html": warnings_html([w["message"] for w in result["warnings"]]),
         }
 
     @requires_access("write")
@@ -165,9 +162,15 @@ class WizardTeacherAssignment(TransientModel):
             service.update(db, {"teacher_ids": row["teacher_ids"]})
             applied_count += 1
 
-        html = f"<p><strong>{applied_count} service(s) affecté(s).</strong></p>"
+        html = "<p><strong>" + ngettext(
+            "{count} service(s) affecté(s).", "{count} service(s) affecté(s).", applied_count, count=esc(applied_count),
+        ) + "</strong></p>"
         if skipped_count:
-            html += f"<p>{skipped_count} proposition(s) ignorée(s) (service verrouillé entre-temps).</p>"
+            html += "<p>" + ngettext(
+                "{count} proposition(s) ignorée(s) (service verrouillé entre-temps).",
+                "{count} proposition(s) ignorée(s) (service verrouillé entre-temps).",
+                skipped_count, count=esc(skipped_count),
+            ) + "</p>"
         # mutated_resources : lu par GenericWizard.vue à la fermeture pour rafraîchir le cache
         # navigateur des Service (ex: le panneau Services par classe affiché derrière la popin) —
         # la ressource propre du wizard (wizard_teacher_assignments) n'est pas ce qui a réellement
