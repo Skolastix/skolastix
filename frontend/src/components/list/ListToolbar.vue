@@ -105,7 +105,7 @@ defineProps<{
   groupableFields: FieldDef[];
   granularities: DateGroupGranularity[];
   showFilter: boolean;
-  predefinedFilters: Array<{ name: string; domain: DomainNode }>;
+  predefinedFilters: Array<{ name: string; domain: DomainNode; group?: string | null }>;
   customFilters: CustomFilterRecord[];
   activePredefinedNames: Set<string>;
   activeCustomIds: Set<number>;

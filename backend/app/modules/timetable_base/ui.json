@@ -46,6 +46,28 @@
                       "disableEditModal": true,
                       "treeBy": "parent_id",
                       "autoExpandLevel": 2,
+                      "predefinedFilters": [
+                        {
+                          "name": "Cours simples",
+                          "group": "structure",
+                          "domain": [["is_composed", "=", false], ["parent_id", "=", false]]
+                        },
+                        {
+                          "name": "Cours composés (parents)",
+                          "group": "structure",
+                          "domain": [["is_composed", "=", true]]
+                        },
+                        {
+                          "name": "Cours composés (enfants)",
+                          "group": "structure",
+                          "domain": [["parent_id", "!=", false]]
+                        },
+                        {
+                          "name": "Décomposition incomplète",
+                          "group": "decomposition",
+                          "domain": ["|", ["decomposition_status", "in", ["UNVENTILATED", "PARTIALLY_VENTILATED"]], ["parent_id", "any", [["decomposition_status", "in", ["UNVENTILATED", "PARTIALLY_VENTILATED"]]]]]
+                        }
+                      ],
                       "columns": {
                         "name": {
                           "visibleByDefault": false

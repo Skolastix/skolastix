@@ -14,7 +14,12 @@
       <div v-if="showPopover" class="filter-popover glass-morphism" :style="dropdownStyle" ref="popoverRef">
         <div v-if="predefinedFilters.length" class="filter-section">
           <div class="filter-section-header">{{ $gettext('Filtres prédéfinis') }}</div>
-          <label v-for="f in predefinedFilters" :key="f.name" class="filter-row">
+          <label
+            v-for="(f, index) in predefinedFilters"
+            :key="f.name"
+            class="filter-row"
+            :class="{ 'filter-row-new-group': index > 0 && (f.group || '') !== (predefinedFilters[index - 1].group || '') }"
+          >
             <input type="checkbox" :checked="activePredefinedNames.has(f.name)" @change="$emit('toggle-predefined', f.name)" />
             <span class="filter-row-label">{{ f.name }}</span>
           </label>
@@ -75,6 +80,8 @@ import { $gettext } from '../i18n';
 interface PredefinedFilterDef {
   name: string;
   domain: DomainNode;
+  // Groupe (séparateurs d'Odoo) : OU dans un groupe, ET entre groupes — voir useListFilters.ts.
+  group?: string | null;
 }
 
 interface CustomFilterRecord {
@@ -193,6 +200,14 @@ function onOpenCustomBuilder() {
   border-bottom: none;
   margin-bottom: 0;
   padding-bottom: 0;
+}
+
+/* Premier filtre d'un autre groupe (`predefinedFilters[].group`) : séparateur, comme dans Odoo —
+   les groupes se combinent en ET, les filtres d'un même groupe en OU. */
+.filter-row-new-group {
+  border-top: 1px solid var(--color-border);
+  margin-top: 4px;
+  padding-top: 6px;
 }
 
 .filter-section-header {

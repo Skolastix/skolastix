@@ -2851,7 +2851,13 @@ présenté comme triable, même si l'écran le déclare ; l'entonnoir et le sél
 déjà `filterable` et `groupable` (§ 15.X). Les filtres enregistrés et prédéfinis sont envoyés **tels
 quels** au serveur ; les facettes cochées se combinent en OU, chacune ramenée à une expression
 (`normalizeDomain` : un filtre `[A, B]` reste « A et B » dans un OU — la combinaison précédente le
-déformait en `(A ou B) et …`). **Un filtre que le serveur refuse** (400 : filtre enregistré sur un champ
+déformait en `(A ou B) et …`). **Groupes de filtres prédéfinis** (2026-12-30) : un filtre de
+`listConfig.predefinedFilters` peut porter `group`, comme les séparateurs de filtres d'Odoo — les filtres
+cochés d'un même groupe se combinent en OU, les groupes entre eux en ET ; sans groupe, le groupe commun,
+avec les filtres personnalisés enregistrés (comportement d'avant). Le sélecteur trace un trait avant le
+premier filtre d'un autre groupe. Premier usage : la liste des cours (« Cours simples », « Cours composés
+(parents) », « Cours composés (enfants) » dans le groupe `structure`, « Décomposition incomplète » à part,
+qui s'ajoute donc aux autres) ; tests `list/useListFilters.test.ts`. **Un filtre que le serveur refuse** (400 : filtre enregistré sur un champ
 qui n'est plus filtrable, valeur mal formée) affiche à la place des lignes « Ce filtre ne peut pas être
 appliqué : <message du serveur> », avec « Retirer les filtres » (les facettes sont décochées, rien
 n'est supprimé) — `ApiError {status, code, message}` (`services/apiError.ts`, § 15.AU). « Correspond à » (`any`)

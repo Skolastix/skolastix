@@ -800,6 +800,9 @@
         },
         "domain": {
           "$ref": "#/$defs/Domain"
+        },
+        "group": {
+          "type": "string"
         }
       },
       "required": [

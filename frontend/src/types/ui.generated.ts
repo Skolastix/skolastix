@@ -298,6 +298,7 @@ export interface components {
         PredefinedFilter: {
             name: string;
             domain: components["schemas"]["Domain"];
+            group?: string;
         };
         /**
          * RelationColumn

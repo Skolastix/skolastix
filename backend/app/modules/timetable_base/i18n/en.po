@@ -2945,3 +2945,19 @@ msgid_plural ""
 "temps ({names})."
 msgstr[0] "These parts cannot be linked: {count} pair of courses already placed at the same time ({names})."
 msgstr[1] "These parts cannot be linked: {count} pairs of courses already placed at the same time ({names})."
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Cours simples"
+msgstr "Simple lessons"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Cours composés (parents)"
+msgstr "Composite lessons (parents)"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Cours composés (enfants)"
+msgstr "Composite lessons (children)"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Décomposition incomplète"
+msgstr "Incomplete decomposition"

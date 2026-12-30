@@ -83,10 +83,17 @@ export function useListFilters(props: ListFiltersSource, isServerList: ComputedR
     adhocCustomDomain.value = [];
   }
 
+  // Facettes cochées par groupe (`predefinedFilters[].group`, séparateurs de filtres d'Odoo) : OU
+  // dans un groupe, ET entre groupes. Le groupe commun ('') réunit les filtres prédéfinis sans
+  // groupe et les filtres personnalisés enregistrés.
   const activeDomain = computed<DomainNode>(() => {
-    const orTerms: DomainNode[] = [];
+    const groups = new Map<string, DomainNode[]>([['', []]]);
+    const orTerms = groups.get('')!;
     for (const f of props.listConfig?.predefinedFilters || []) {
-      if (activePredefinedNames.value.has(f.name)) orTerms.push(f.domain);
+      if (!activePredefinedNames.value.has(f.name)) continue;
+      const key = f.group || '';
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key)!.push(f.domain);
     }
     for (const f of customFilters.value) {
       if (activeCustomIds.value.has(f.id) && f.domain) {
@@ -97,8 +104,9 @@ export function useListFilters(props: ListFiltersSource, isServerList: ComputedR
         }
       }
     }
-    // Facettes cochées en OU (chacune ramenée à une expression), puis en ET avec le filtre personnalisé.
-    return andDomain(orDomain(...orTerms), adhocCustomDomain.value);
+    // Facettes de chaque groupe en OU (chacune ramenée à une expression), groupes en ET, puis en ET
+    // avec le filtre personnalisé.
+    return andDomain(...[...groups.values()].map((terms) => orDomain(...terms)), adhocCustomDomain.value);
   });
 
   // Filtres retirés d'un coup (message d'un filtre que le serveur refuse) : rien n'est supprimé des

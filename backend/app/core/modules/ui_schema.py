@@ -76,6 +76,10 @@ class PredefinedFilter(UiModel):
 
     name: str
     domain: Domain
+    # Groupe, comme les séparateurs de filtres d'Odoo : les filtres cochés d'un même groupe se
+    # combinent en OU, les groupes entre eux en ET. Sans groupe : le groupe commun, avec les filtres
+    # personnalisés enregistrés (comportement d'avant).
+    group: Optional[str] = None
 
 
 class ColumnConfig(UiModel):
