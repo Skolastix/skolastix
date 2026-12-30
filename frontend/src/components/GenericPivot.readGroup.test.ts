@@ -22,6 +22,7 @@ vi.mock('../services/api', () => ({
 
 import GenericPivot from './GenericPivot.vue';
 import { RESOURCE_SCHEMA_KEY, createResourceSchema } from '../services/resourceSchema';
+import { QUERY_CLIENT_CONFIG } from '../services/queryClientConfig';
 
 const spec = {
   paths: { '/api/generic/services/read_group': {} },
@@ -38,11 +39,11 @@ const spec = {
   },
 };
 
-function monter(pivotConfig: InstanceType<typeof GenericPivot>['$props']['pivotConfig']) {
+function monter(pivotConfig: InstanceType<typeof GenericPivot>['$props']['pivotConfig'], queryClient = new QueryClient()) {
   return mount(GenericPivot, {
     props: { resourceKey: 'services', pivotConfig },
     global: {
-      plugins: [[VueQueryPlugin, { queryClient: new QueryClient() }]],
+      plugins: [[VueQueryPlugin, { queryClient }]],
       provide: { [RESOURCE_SCHEMA_KEY as symbol]: createResourceSchema(ref(spec) as never) },
       stubs: { BaseIcon: true, GenericListModal: true },
     },
@@ -103,4 +104,24 @@ describe('GenericPivot — agrégats au serveur', () => {
     expect(w.findAll('thead th').map((th) => th.text())).toEqual(['Discipline', '6EME']);
     w.unmount();
   });
+
+  it('tableau croisé revisité : affiché aussitôt depuis le cache, puis relu au serveur (décision n° 19)', async () => {
+    const config = { row: { field: 'discipline_id' }, matrix: { field: 'mef_id', cell: { type: 'aggregate' as const, field: 'minutes', agg: 'sum' as const } } };
+    const client = new QueryClient({ ...QUERY_CLIENT_CONFIG });
+    const first = monter(config, client);
+    await flushPromises();
+    first.unmount();
+    let release!: (value: unknown) => void;
+    searchAllGenericList.mockClear().mockReturnValueOnce(new Promise((resolve) => { release = resolve; }));
+    const second = monter(config, client);
+    await flushPromises();
+    expect(second.find('.loader-container').exists()).toBe(false);
+    expect(cellules(second).map((row: string[]) => row[0])).toEqual(['Français', 'Maths']);
+    expect(searchAllGenericList).toHaveBeenCalledTimes(1);
+    release({ total: 1, items: [{ id: 3, discipline_id: 3, mef_id: 10, minutes: 2, relation_names: { discipline_id: [3, 'Anglais'], mef_id: [10, '6EME'] } }] });
+    await flushPromises();
+    expect(cellules(second).map((row: string[]) => row[0])).toEqual(['Anglais']);
+    second.unmount();
+  });
 });
+

@@ -16,6 +16,11 @@
 // - **Cache** : clés `['genericList', ressource, {…}]` ; l'invalidation par préfixe
 //   (`invalidateQueries(['genericList', ressource])`, après toute écriture) marque tout périmé, et
 //   seules les requêtes affichées se rechargent.
+// - **Fraîcheur** (décision n° 19 du suivi de l'audit, comme Odoo qui relit les données à chaque
+//   ouverture d'une vue) : une donnée lue est aussitôt périmée (`staleTime` 0). Une liste revisitée
+//   s'affiche tout de suite depuis le cache, puis le serveur est relu en arrière-plan et l'écran mis à
+//   jour ; le tableau n'est grisé que s'il montre les lignes d'une AUTRE vue (`placeholderData`).
+//   Seule exception : la page préchargée, fraîche quelques secondes tant qu'elle n'a pas été relue.
 import { computed, ref, shallowReactive, watch, type Ref } from 'vue';
 import { keepPreviousData, useQuery, type QueryKey } from '@tanstack/vue-query';
 import { currentQueryClient } from './currentQueryClient';
@@ -49,10 +54,22 @@ export interface ServerListHelpers {
 
 /** Enfants d'un nœud de l'arbre lus d'un coup. */
 const TREE_CHILDREN_LIMIT = 1000;
-/** Une page lue reste fraîche 30 secondes : une liste remontée, la page suivante préchargée ne
- *  sont pas relues. Toute écriture l'invalide de toute façon (`resource:mutated`, jeton d'écriture
- *  périmé) ; celle d'un autre utilisateur apparaît au prochain affichage passé ce délai. */
-const LIST_STALE_TIME = 30_000;
+/** Une page, des groupes, un nombre de lignes sont périmés dès qu'ils sont lus (décision n° 19) :
+ *  toute liste montée, remontée ou revenue à une vue déjà vue relit le serveur, en montrant d'abord ce
+ *  que le cache en garde. Une écriture d'un autre utilisateur apparaît donc à la prochaine ouverture. */
+const LIST_STALE_TIME = 0;
+/** Page suivante préchargée : fraîche 10 secondes, le temps d'un clic sur « Page suivante » — sinon
+ *  elle serait relue au moment même où elle s'affiche, et chaque page coûterait deux lectures. Passé
+ *  ce délai, elle s'affiche depuis le cache et se relit comme toute page. Relue (affichage, écriture),
+ *  elle perd ce délai. */
+export const PREFETCHED_PAGE_STALE_TIME = 10_000;
+/** Pages préchargées, avec l'instant de leur lecture (`dataUpdatedAt`) : la marque ne vaut que pour
+ *  cette lecture-là. */
+const prefetchedAt = new WeakMap<object, number>();
+/** `staleTime` d'une page : 0, sauf pour une page préchargée et pas encore relue. */
+function pageStaleTime(query: { state: { dataUpdatedAt: number } }): number {
+  return prefetchedAt.get(query) === query.state.dataUpdatedAt ? PREFETCHED_PAGE_STALE_TIME : LIST_STALE_TIME;
+}
 /** Plafond d'une page de la route de liste et de `read_group` (audit BACK-4) — et lignes d'un groupe
  *  lues à la fois quand la liste affiche « Tout » : la plus grande page que le serveur accepte. */
 const SERVER_LIMIT = 1000;
@@ -75,6 +92,13 @@ export function filtersDomain(filters: Record<string, unknown> | null | undefine
 function asError(error: unknown): ListDataError {
   if (error instanceof ApiError) return { status: error.status, message: error.message };
   return { status: 0, message: (error as Error)?.message || $gettext('Erreur lors du chargement de la liste.') };
+}
+
+/** Réponse lue pour un nœud : lignes (route de liste) ou sous-groupes (`read_group`). */
+interface NodeRead {
+  items?: ListRow[];
+  total?: number;
+  groups?: ReadGroupGroup[];
 }
 
 /** Un nœud à charger : groupe déplié (sous-groupes ou lignes) ou nœud de l'arbre. */
@@ -148,14 +172,23 @@ export function useServerListData(
     placeholderData: sameResource,
     shallow: true,
     retry: false,
-    staleTime: LIST_STALE_TIME,
+    staleTime: pageStaleTime,
   }, queryClient);
-  // Page suivante préchargée : « Page suivante » s'affiche sans attendre.
+  // Page suivante préchargée : « Page suivante » s'affiche sans attendre. Relancé à chaque nouvelle
+  // version de la page affichée (le partage structurel de TanStack garde la même donnée quand la
+  // relecture n'a rien changé : pas de second préchargement) ; une page préchargée encore fraîche
+  // n'est pas relue.
   watch(() => pageQuery.data.value, (data) => {
     if (!data || pageQuery.isPlaceholderData.value || limit.value === null) return;
     const next = offset.value + limit.value;
     if (next >= data.total) return;
-    void queryClient.prefetchQuery({ queryKey: pageKey(next), queryFn: () => fetchPage(next), staleTime: LIST_STALE_TIME });
+    const key = pageKey(next);
+    void queryClient.prefetchQuery({ queryKey: key, queryFn: () => fetchPage(next), staleTime: pageStaleTime }).then(() => {
+      const query = queryClient.getQueryCache().find({ queryKey: key, exact: true });
+      if (query && query.state.status === 'success' && !query.state.isInvalidated) {
+        prefetchedAt.set(query, query.state.dataUpdatedAt);
+      }
+    });
   });
 
   // --- Groupes ------------------------------------------------------------------------------
@@ -271,29 +304,47 @@ export function useServerListData(
     const previous = nodes.get(path);
     const currentGeneration = generation.value;
     const wantedLimit = rowLimit ?? Math.max(previous?.limit ?? 0, groupRowsLimit.value);
-    nodes.set(path, { ...(previous || {}), generation: currentGeneration, status: 'loading', limit: wantedLimit });
+    // Ce que le nœud lit : sa clé de cache, sa requête, et l'état qu'on en tire.
+    let read: { queryKey: QueryKey; queryFn: (context: { signal?: AbortSignal }) => Promise<NodeRead>; toState: (result: NodeRead) => NodeState };
+    if (treeId !== undefined) {
+      const domain = andDomain(searchDomain.value, [[treeField.value as string, '=', treeId]]);
+      const params = { filters: spec().filters, domain, order: order.value, fields: spec().fields, offset: 0, limit: TREE_CHILDREN_LIMIT };
+      read = {
+        queryKey: ['genericList', resource(), { list: params }],
+        queryFn: ({ signal }) => searchGenericList(resource(), { ...params, signal }),
+        toState: (result) => ({ generation: currentGeneration, status: 'done', rows: result.items, total: result.total, limit: TREE_CHILDREN_LIMIT }),
+      };
+    } else if (node && node.level < levels.value.length - 1) {
+      // Sous-groupes : ceux du dernier niveau dépliés d'office arrivent avec leurs lignes (`expand`).
+      const params = {
+        domain: node.domain || [], groupby: [groupBySpec(levels.value[node.level + 1])], aggregates: aggregateSpecs.value,
+        limit: SERVER_LIMIT, expand: expandOf(node.level + 1),
+      };
+      read = {
+        queryKey: ['genericList', resource(), { readGroup: params }],
+        queryFn: ({ signal }) => readGroup(resource(), { ...params, signal }),
+        toState: (result) => ({ generation: currentGeneration, status: 'done', groups: result.groups, limit: wantedLimit }),
+      };
+    } else {
+      // Domaine du groupe (`__domain`) : il contient déjà celui de l'écran et de l'utilisateur.
+      const params = { domain: node?.domain || [], order: order.value, fields: spec().fields, offset: 0, limit: wantedLimit };
+      read = {
+        queryKey: ['genericList', resource(), { list: params }],
+        queryFn: ({ signal }) => searchGenericList(resource(), { ...params, signal }),
+        toState: (result) => ({ generation: currentGeneration, status: 'done', rows: result.items, total: result.total, limit: wantedLimit }),
+      };
+    }
+    // Pendant la lecture, ce que le nœud montrait déjà, sinon ce que le cache en garde (groupe
+    // redéplié dans une liste remontée) : affiché aussitôt, remplacé par la réponse du serveur.
+    const cached = previous?.rows || previous?.groups ? undefined : queryClient.getQueryData<NodeRead>(read.queryKey);
+    nodes.set(path, {
+      ...(previous || {}), ...(cached === undefined ? {} : read.toState(cached)),
+      generation: currentGeneration, status: 'loading', limit: wantedLimit,
+    });
     try {
-      let next: NodeState;
-      if (treeId !== undefined) {
-        const domain = andDomain(searchDomain.value, [[treeField.value as string, '=', treeId]]);
-        const params = { filters: spec().filters, domain, order: order.value, fields: spec().fields, offset: 0, limit: TREE_CHILDREN_LIMIT };
-        const result = await queryClient.fetchQuery({ queryKey: ['genericList', resource(), { list: params }], queryFn: ({ signal }) => searchGenericList(resource(), { ...params, signal }) });
-        next = { generation: currentGeneration, status: 'done', rows: result.items, total: result.total, limit: TREE_CHILDREN_LIMIT };
-      } else if (node && node.level < levels.value.length - 1) {
-        // Sous-groupes : ceux du dernier niveau dépliés d'office arrivent avec leurs lignes (`expand`).
-        const params = {
-          domain: node.domain || [], groupby: [groupBySpec(levels.value[node.level + 1])], aggregates: aggregateSpecs.value,
-          limit: SERVER_LIMIT, expand: expandOf(node.level + 1),
-        };
-        const result = await queryClient.fetchQuery({ queryKey: ['genericList', resource(), { readGroup: params }], queryFn: ({ signal }) => readGroup(resource(), { ...params, signal }) });
-        next = { generation: currentGeneration, status: 'done', groups: result.groups, limit: wantedLimit };
-      } else {
-        // Domaine du groupe (`__domain`) : il contient déjà celui de l'écran et de l'utilisateur.
-        const params = { domain: node?.domain || [], order: order.value, fields: spec().fields, offset: 0, limit: wantedLimit };
-        const result = await queryClient.fetchQuery({ queryKey: ['genericList', resource(), { list: params }], queryFn: ({ signal }) => searchGenericList(resource(), { ...params, signal }) });
-        next = { generation: currentGeneration, status: 'done', rows: result.items, total: result.total, limit: wantedLimit };
-      }
-      if (nodes.get(path)?.generation === currentGeneration) nodes.set(path, next);
+      // `fetchQuery` avec le `staleTime` de la liste (0) : le serveur est toujours relu.
+      const result = await queryClient.fetchQuery({ queryKey: read.queryKey, queryFn: read.queryFn, staleTime: LIST_STALE_TIME });
+      if (nodes.get(path)?.generation === currentGeneration) nodes.set(path, read.toState(result));
     } catch (error) {
       console.error('Chargement d\'un groupe impossible', error);
       if (nodes.get(path)?.generation === currentGeneration) nodes.set(path, { ...(previous || {}), generation: currentGeneration, status: 'error', limit: wantedLimit });
@@ -338,6 +389,7 @@ export function useServerListData(
     enabled: computed(() => isActive.value && !!treeField.value),
     shallow: true,
     retry: false,
+    staleTime: LIST_STALE_TIME,
   }, queryClient);
   const parentIds = computed(() => {
     const field = treeField.value;
@@ -407,7 +459,9 @@ export function useServerListData(
     treeRootTotal: computed(() => rootsQuery.data.value?.total ?? 0),
     treeMeta: (id) => treeLayout.value.meta.get(id) || null,
     loading: computed(() => activeQuery.value.isPending.value && !activeQuery.value.isError.value),
-    fetching: computed(() => activeQuery.value.isFetching.value),
+    // Grisé seulement quand le tableau montre les lignes d'une autre vue (page, filtre, tri) en
+    // attendant les siennes ; la relecture d'une vue déjà en cache, à chaque ouverture, ne grise rien.
+    fetching: computed(() => activeQuery.value.isFetching.value && activeQuery.value.isPlaceholderData.value),
     error,
     allIds: () => searchGenericIds(resource(), { filters: spec().filters, domain: searchDomain.value }),
     loadMore,

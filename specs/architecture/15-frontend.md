@@ -11,7 +11,7 @@ Les ressources métiers de base (Cyles, Classes, Enseignants, Salles, etc.) sont
 
 ### B. Stratégie de Cache SWR (TanStack Vue Query)
 Pour soulager le backend et améliorer l'expérience utilisateur, les appels d'API (listes génériques, options de filtres) sont interceptés par **TanStack Vue Query**.
-- **Stale-While-Revalidate (SWR)** : Les données sont considérées "fraîches" (`staleTime: 60000` par défaut). Si l'utilisateur navigue entre plusieurs vues, la réponse est servie instantanément depuis le cache en RAM.
+- **Stale-While-Revalidate (SWR)** : depuis le 2026-12-30 (décision n° 19 du suivi de l'audit, § 15.AT « Fraîcheur des données »), les **données** sont périmées dès qu'elles sont lues (`staleTime: 0`, `services/queryClientConfig.ts`), comme Odoo qui relit les données à chaque ouverture d'une vue : un écran revisité s'affiche instantanément depuis le cache en RAM, puis le serveur est relu en arrière-plan et l'écran mis à jour. Les **métadonnées** (schéma de l'interface, actions des modèles) portent chacune `staleTime: Infinity` et restent en cache pour la session. (Avant : `staleTime: 60000` par défaut, 30 s pour les listes et les comptages.)
 - **Invalidation Fine** : Lors de la modification d'une ressource (via un formulaire), seules les requêtes associées à cette ressource sont invalidées, déclenchant un refetch silencieux en arrière-plan.
 
 ### C. Rendu Virtuel (Virtual Scrolling)
@@ -2809,8 +2809,11 @@ préfixe de la ressource**, si bien que l'invalidation par préfixe déjà en pl
 (`invalidateResourceCache`, après toute écriture) marque tout périmé et ne recharge que ce qui est
 affiché. La page affichée **reste à l'écran pendant le chargement** de la suivante (`placeholderData`
 = `keepPreviousData`, pour la même ressource seulement, le tableau à demi transparent) ; la **page
-suivante est préchargée** (`prefetchQuery`). Une page reste fraîche 30 secondes (`staleTime`) : une
-liste remontée ou la page préchargée ne sont pas relues ; une écriture invalide de toute façon. Les
+suivante est préchargée** (`prefetchQuery`). Une page est **périmée dès sa lecture** (`staleTime` 0,
+décision n° 19, ci-dessous « Fraîcheur des données ») : une liste remontée s'affiche depuis le cache
+puis relit le serveur ; seule la page préchargée reste fraîche 10 secondes ; une écriture invalide de
+toute façon. Le tableau n'est grisé (`is-fetching`) que s'il montre les lignes d'une autre vue en
+attendant les siennes (`isPlaceholderData`), pas pendant la relecture d'une vue déjà en cache. Les
 requêtes de page ne transmettent pas de `signal` : une liste démontée puis remontée aussitôt (au
 chargement d'un écran) réutilise la requête en cours au lieu de l'abandonner et d'en relancer une. La
 première requête attend que les filtres enregistrés de la ressource soient lus et, s'ils s'appliquent
@@ -2874,7 +2877,7 @@ changer le chiffre : un domaine sur un champ que le serveur ne filtre pas (ou un
 colonnes du domaine (`?fields=`) et les compte avec l'évaluateur ; une ressource virtuelle est lue
 entière, une fois. L'anneau et les statistiques (ressources virtuelles) lisent toujours des
 enregistrements (`tileRecordResources`). Le menu guidé demande les mêmes comptages
-(`useMenuGuidance`, `useQueries`, `staleTime` de 30 s). Le **tableau croisé** informatif (cellules
+(`useMenuGuidance`, `useQueries`, `staleTime` 0 depuis la décision n° 19). Le **tableau croisé** informatif (cellules
 agrégées, ni sélection ni couleur) vient entièrement de `read_group` (croisements et lignes, `lazy:
 false`) ; un tableau croisé qui sélectionne ou colore lit les seules colonnes utiles (`?fields=`), les
 noms dans `relation_names` — plus aucune ressource liée chargée entière pour nommer ses axes.
@@ -2916,6 +2919,93 @@ envoyé tel quel ; brouillons), `services/tileData.test.ts` (comptage au serveur
 `GenericPivot.readGroup.test.ts`, `GenericListModal.selection.test.ts` (source, recherche après une
 pause), `utils/tiles.test.ts`, `utils/domain.test.ts` (évaluateur réduit) ; les tests des listes en
 mémoire restent ceux de `GenericList.*.test.ts`.
+
+**Fraîcheur des données** (décision n° 19 du suivi de l'audit, 2026-12-30). Avant, une page de liste,
+un groupe ou un comptage restait frais 30 secondes, toute autre donnée 60 (défaut de `main.ts`) : la
+modification d'un autre utilisateur n'apparaissait qu'une fois ce délai passé. Désormais, comme Odoo
+qui relit les données à chaque ouverture d'une vue :
+
+- **Données : `staleTime` 0.** Défaut du client (`services/queryClientConfig.ts`, lu par `main.ts`),
+  repris explicitement par les listes (`LIST_STALE_TIME` de `composables/useServerListData.ts`) et
+  les comptages (`COUNT_STALE_TIME` de `services/tileData.ts`). Une requête montée (liste, groupes,
+  nombre de lignes, menu guidé, caches `useGenericCache` et listes de la grille) se relit à chaque
+  nouvel abonné ; un appel impératif (`fetchQuery` : tableau de bord, tableau croisé, lignes d'un
+  groupe déplié, grille) relit toujours. Le partage des requêtes identiques **en vol** reste : un
+  écran qui monte plusieurs observateurs d'une même clé, ou un tableau de bord et le menu guidé qui
+  demandent le même nombre au même moment, ne font qu'une lecture.
+- **La version en mémoire s'affiche d'abord.** Liste : les données de la clé sont en cache, rendues
+  aussitôt, `placeholderData` ne servant qu'au changement de vue ; sous-groupes et lignes d'un groupe
+  déplié : `loadNode` affiche l'entrée du cache pendant la lecture ; tableau de bord : chaque tuile
+  reprend le nombre ou les enregistrements du cache (`showCached`, tuiles différées comprises) et
+  n'affiche « Chargement en cours… » que si rien n'est en cache — l'actualisation à la main garde
+  donc les chiffres affichés, l'icône tourne ; tableau croisé : rendu depuis le cache (`fromCache`),
+  puis relu (`fromServer`). Le partage structurel de TanStack garde la même donnée quand la relecture
+  n'a rien changé : rien n'est redessiné, la page suivante n'est pas préchargée de nouveau.
+- **Page suivante préchargée** : fraîche `PREFETCHED_PAGE_STALE_TIME` (10 s) tant qu'elle n'a pas
+  été relue (`staleTime` fonction de la requête, marque `prefetchedAt` liée à l'instant de sa
+  lecture). « Page suivante » dans ce délai l'affiche sans la relire ; passé ce délai, elle
+  s'affiche depuis le cache et se relit. Sans ce délai, chaque page coûterait deux lectures (le
+  préchargement, puis la relecture à l'affichage) ; sans préchargement, « Page suivante » attendrait
+  le serveur.
+- **Exception : l'assistant IA** (`modules/llm_base/context.ts`, `ASSISTANT_READ_STALE_TIME` de
+  60 s). Un tour de conversation enchaîne les outils, et `displayName` relit la ressource à chaque
+  nom : sans délai, chaque appel retéléchargerait la ressource entière (les cours : plusieurs Mo).
+  Rien n'y est affiché, et une écriture invalide ce cache comme les autres.
+- **Métadonnées : `staleTime: Infinity`** porté par chaque requête, jamais par le défaut : schéma de
+  l'interface (`services/uiSchema.ts`), actions des modèles (`services/genericActions.ts`). Menus,
+  traductions, droits (`/api/ui/access`) et `whoami` n'utilisent pas TanStack (caches propres).
+- **Pas de relecture au retour sur l'onglet** (`refetchOnWindowFocus: false`, inchangé) : Odoo ne le
+  fait pas, et chaque changement de fenêtre relirait toutes les listes, tous les comptages et les
+  caches affichés. La relecture au retour du réseau (`refetchOnReconnect`, défaut de TanStack) relit
+  désormais toutes les requêtes affichées.
+- **Grille horaire** : inchangée. `loadData` invalidait déjà ses ressources avant de les relire
+  (jeton d'écriture périmé, fin de calcul, § 15.T) ; elles sont relues à chaque ouverture du
+  visualiseur, comme avant. Les listes que la grille lit par `useGenericCache` et
+  `useTimetableLists` (établissements, périodes, groupes, matières, réglages, services de
+  demi-pension…) se relisent à chaque ouverture.
+
+**Mesures** (copie de la base de démo, uvicorn seul sur la copie, port 8798, administrateur de test
+ajouté à la copie ; bundles construits à part — avant : l'arbre de travail sans ce changement,
+après : avec — ; Chromium du système sans tête, navigation dans l'application par
+`history.pushState` et `popstate`, un seul onglet ; requêtes d'API comptées à chaque étape, attente
+du réseau au repos) :
+
+| Étape | Avant | Après |
+|---|---|---|
+| Élèves, ouverture (chargement de la page) | 36 | 36 |
+| Enseignants, première ouverture | 6 | 6 |
+| Enseignants, « Page suivante » aussitôt | 2 (page 3 préchargée, noms des matières) | 2 (idem : la page 2 préchargée n'est pas relue) |
+| Élèves, retour | 1 (filtres enregistrés) | 2 (+ la page relue) |
+| Élèves, « Page suivante » (page 2 préchargée bien avant) | 1 | 2 (+ la page 2 relue, affichée depuis le cache) |
+| Élèves, « Page suivante » 11 s plus tard | 1 | 2 (+ la page préchargée, passé son délai) |
+| Cours (vue arbre), première ouverture | 11 | 11 |
+| Enseignants, retour | 1 | 2 |
+| Cours, retour | 1 | 4 (+ racines, nombre de lignes, parents) |
+| Tableau de bord, première ouverture | 24 (+ 4 différées) | 24 (+ 4 différées) |
+| Tableau de bord, retour | 4 (différées encore en cours) | 27 (tous les comptages relus) |
+| Visualiseur, ouverture, autre écran, retour (cumulés) | 31 | 28 |
+
+Sur chaque liste revisitée, les lignes étaient affichées 150 ms après la navigation, avant comme
+après. Tableau de bord revisité (ouvert 8 s, quitté 2 s) : à 100 ms, 300 ms et 1 s, aucune tuile « en
+chargement » et le même texte qu'à la première ouverture (sauf « Calculé le », affiché à la fin de
+la relecture). Visualiseur : la grille relit ses 8 ressources à chaque ouverture, avant comme après ;
+la répartition des autres lectures entre les trois étapes dépend du moment où le réseau se calme.
+Le coût est celui que la décision accepte : une lecture par vue ouverte, et pour le tableau de
+bord celle de tous ses comptages, dont les tuiles différées (calculées par le serveur).
+
+**Reste constaté, antérieur à ce changement** : au chargement de la page, la première page de la liste
+affichée est parfois lue deux fois (avant : 1 fois sur 5 essais ; après : 4 fois sur 6, même mécanisme). La seconde
+lecture vient de `App.vue::reloadAllData` au démarrage (`refreshActiveGenericPanel`, qui invalide la
+liste affichée) : si la première lecture est déjà revenue, l'invalidation la relance, quel que soit le
+`staleTime` ; si elle est encore en vol, TanStack la partage. Pas corrigé ici (démarrage de
+l'application, hors du périmètre de la décision).
+
+**Tests** : `components/GenericList.freshness.test.ts` (réglage de l'application ; liste revisitée
+affichée depuis le cache, sans grisé, relue en une requête puis mise à jour ; autre vue grisée
+jusqu'à sa réponse ; page préchargée non relue dans son délai, relue passé ; sous-groupes revisités
+affichés depuis le cache pendant leur relecture), `GenericDashboard.test.ts` et
+`GenericPivot.readGroup.test.ts` (revisités : cache affiché, serveur relu), `services/uiSchema.test.ts`
+et `services/genericActions.test.ts` (métadonnées non relues avec les réglages de l'application).
 
 ### AU. Une seule lecture des erreurs de l'API, comportements par code (audit SEP-6 point 4, 2026-12-30)
 

@@ -13,6 +13,7 @@ vi.mock('./api', () => ({
 
 import * as api from './api';
 import { loadUiSchema, uiSchemaUrl, UI_SCHEMA_QUERY_KEY } from './uiSchema';
+import { QUERY_CLIENT_CONFIG } from './queryClientConfig';
 
 let queryClient: QueryClient;
 beforeEach(() => {
@@ -35,6 +36,15 @@ describe('schéma de l\'interface', () => {
     expect(vi.mocked(api.apiFetch).mock.calls[0][0]).toBe('/api/ui/schema?v=abc123');
     expect(vi.mocked(api.apiFetch).mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal);
     expect(queryClient.getQueryData(UI_SCHEMA_QUERY_KEY)).toBe(a);
+  });
+
+  it('métadonnée : jamais relue pendant la session, même avec les données périmées dès leur lecture (décision n° 19)', async () => {
+    const appClient = new QueryClient(QUERY_CLIENT_CONFIG);
+    await loadUiSchema(appClient);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await loadUiSchema(appClient);
+    expect(api.apiFetch).toHaveBeenCalledTimes(1);
+    appClient.clear();
   });
 
   it('whoami indisponible : le schéma est demandé sans version', async () => {

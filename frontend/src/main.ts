@@ -9,6 +9,7 @@ import { gettext, initI18n } from './i18n'
 import { applyDatabaseFromUrl, registerServiceWorker } from './services/pwa'
 import { installTouchDragBridge } from './utils/touchDragBridge'
 import { applyStoredTheme } from './composables/useTheme'
+import { QUERY_CLIENT_CONFIG } from './services/queryClientConfig'
 
 // Clic sur une notification (architecture.md § 32.E) : l'adresse peut désigner la base de l'écran.
 applyDatabaseFromUrl()
@@ -35,16 +36,9 @@ const router = createRouter({
 const app = createApp({ render: () => [h(DemoBanner), h(RouterView)] })
 app.use(router)
 app.use(createPinia())
-app.use(VueQueryPlugin, {
-  queryClientConfig: {
-    defaultOptions: {
-      queries: {
-        staleTime: 60 * 1000, // 1 minute
-        refetchOnWindowFocus: false,
-      },
-    },
-  },
-})
+// Cache TanStack Query : données périmées dès leur lecture, métadonnées gardées pour la session
+// (services/queryClientConfig.ts, décision n° 19 du suivi de l'audit).
+app.use(VueQueryPlugin, { queryClientConfig: QUERY_CLIENT_CONFIG })
 // Traductions : `$gettext` & co. dans les gabarits (vue3-gettext, voir i18n.ts).
 app.use(gettext)
 // Langue de l'interface (voir i18n.ts) : connue avant le montage, les composants rendent

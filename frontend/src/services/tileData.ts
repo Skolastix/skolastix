@@ -24,9 +24,12 @@ import type { ResourceSchema } from './resourceSchema';
 import { domainFieldNames } from '../utils/fieldExpressions';
 import { countMatching } from '../utils/tiles';
 
-/** Un nombre (et ce qu'il a fallu lire pour le calculer) reste frais 30 secondes ; toute écriture
- *  sur sa ressource l'invalide. */
-const COUNT_STALE_TIME = 30_000;
+/** Un nombre (et ce qu'il a fallu lire pour le calculer) est périmé dès qu'il est lu (décision n° 19
+ *  du suivi de l'audit) : le tableau de bord le relit à chaque ouverture, en montrant d'abord celui du
+ *  cache ; toute écriture sur sa ressource l'invalide. Les lectures simultanées d'une même clé (un
+ *  chargement du tableau de bord, le menu guidé) restent partagées : TanStack ne lance qu'une requête
+ *  par clé en vol. */
+const COUNT_STALE_TIME = 0;
 
 /** Ce que le comptage lit du schéma (services/resourceSchema.ts) : la ressource se cherche-t-elle, et
  *  les capacités publiées (`filterable`) des champs d'une ligne de liste. */
@@ -50,6 +53,11 @@ export async function loadAllRecords(queryClient: QueryClient, resource: string,
   return result?.items || [];
 }
 
+/** Enregistrements d'une ressource déjà en cache (lus par `loadAllRecords`), sans rien demander. */
+export function cachedRecords(queryClient: QueryClient, resource: string): Array<Record<string, unknown>> | undefined {
+  return queryClient.getQueryData<{ items?: Array<Record<string, unknown>> }>(genericCacheKey(resource))?.items;
+}
+
 /** Clé de cache d'un comptage : sous le préfixe de la ressource, invalidé par toute écriture. */
 export function countQueryKey(resource: string, domain: DomainNode) {
   return ['genericList', resource, { count: domain }] as const;
@@ -63,7 +71,8 @@ export function countQueryKey(resource: string, domain: DomainNode) {
 export function countQueryOptions(queryClient: QueryClient, schema: CountSchema, resource: string, domain: DomainNode) {
   return {
     queryKey: countQueryKey(resource, domain),
-    // Relu après une écriture sur la ressource (invalidation par préfixe), pas à chaque montage.
+    // Relu à chaque nouvel abonné (menu guidé) ou appel (tableau de bord), et après une écriture sur
+    // la ressource (invalidation par préfixe).
     staleTime: COUNT_STALE_TIME,
     queryFn: async ({ signal }: { signal?: AbortSignal }): Promise<number> => {
       if (serverCanCount(schema, resource, domain)) {

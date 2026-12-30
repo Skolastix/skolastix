@@ -25,11 +25,19 @@ export function historyBudget(): number {
   return Math.floor(contextWindow() * 0.6 * CHARS_PER_TOKEN);
 }
 
+/** Une ressource lue par l'assistant reste fraîche une minute : un tour de conversation enchaîne les
+ *  outils (et `displayName` relit la ressource à chaque nom), qui reliraient sinon chacun la ressource
+ *  entière (cours : plusieurs Mo). Exception aux données périmées dès leur lecture
+ *  (services/queryClientConfig.ts, décision n° 19) : rien n'est affiché depuis ce cache, et une
+ *  écriture l'invalide toujours. */
+const ASSISTANT_READ_STALE_TIME = 60_000;
+
 export async function readAll(resource: string): Promise<any[]> {
   const { queryClient } = getAppHost();
   const data = await queryClient.fetchQuery({
     queryKey: genericCacheKey(resource),
     queryFn: ({ signal }) => fetchAllGenericItems(resource, undefined, undefined, { signal }),
+    staleTime: ASSISTANT_READ_STALE_TIME,
   });
   return data?.items || [];
 }

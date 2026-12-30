@@ -332,11 +332,13 @@ export async function loadData(only?: GridResource[]) {
     // Invalider explicitement avant de (re)fetch : loadData() est appelée dans des contextes où
     // le serveur vient de changer sous nos pieds (fin de résolution détectée via le jeton
     // d'écriture périmé, voir write-token:stale ci-dessous ; resource:mutated d'un wizard).
-    // Sans ça, staleTime (60s, voir main.ts) fait servir le cache tel quel par fetchQuery dès
-    // qu'une entrée a été peuplée il y a moins d'une minute — ce qui arrive précisément ici si un
-    // wizard a déjà dispatché resource:mutated('courses') au LANCEMENT du solve (donc avant la
-    // fin réelle) : loadData() rendrait alors silencieusement les données pré-solve, malgré la
-    // notification annonçant un rechargement (bug constaté sur "Optimiser l'emploi du temps").
+    // Avec un staleTime non nul, fetchQuery servirait le cache tel quel dès qu'une entrée a été
+    // peuplée récemment — ce qui arrive précisément ici si un wizard a déjà dispatché
+    // resource:mutated('courses') au LANCEMENT du solve (donc avant la fin réelle) : loadData()
+    // rendrait alors silencieusement les données pré-solve, malgré la notification annonçant un
+    // rechargement (bug constaté sur "Optimiser l'emploi du temps"). Le staleTime des données est 0
+    // depuis la décision n° 19 (services/queryClientConfig.ts) ; l'invalidation reste, pour ne pas
+    // dépendre de ce réglage et pour marquer périmées les entrées que d'autres écrans observent.
     // Même raison pour les caches des modules (heatmap et score locaux) : la grille est relue,
     // ce qui en est tiré l'est aussi — dont un cours créé ou dupliqué, absent du problème en cache.
     notifyDataChanged();

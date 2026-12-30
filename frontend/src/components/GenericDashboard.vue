@@ -90,7 +90,7 @@ import { useQueryClient } from '@tanstack/vue-query';
 import BaseIcon from './BaseIcon.vue';
 import { $gettext, $ngettext } from '../i18n';
 import { loadScreens, screenById, screenUrl, type Screen } from '../services/screens';
-import { countQueryOptions, loadAllRecords } from '../services/tileData';
+import { cachedRecords, countQueryKey, countQueryOptions, loadAllRecords } from '../services/tileData';
 import { useResourceSchema, useSchemaReady } from '../services/resourceSchema';
 import { getAppHost } from '../modules/registry';
 import { formatDateTime } from '../utils/format';
@@ -111,7 +111,6 @@ const schemaReady = useSchemaReady();
 const records = reactive<Record<string, any[]>>({});
 const counts = reactive<Record<string, number>>({});
 const failed = reactive<Record<string, boolean>>({});
-const pending = reactive<Record<string, boolean>>({});
 const screens = ref<Screen[]>([]);
 const computedAt = ref<Date | null>(null);
 const loading = ref(false);
@@ -170,9 +169,10 @@ function isReady(tile: TileConfig): boolean {
   return countKeys.every((key) => key in counts || failed[key]) && resources.every((key) => key in records || failed[key]);
 }
 
+// En chargement tant qu'une donnée de la tuile manque : relue à l'ouverture (décision n° 19), une
+// tuile garde la valeur du cache affichée jusqu'à la réponse.
 function isLoading(tile: TileConfig): boolean {
-  const { counts: countKeys, resources } = tileKeys(tile);
-  return !isReady(tile) || [...countKeys, ...resources].some((key) => pending[key]);
+  return !isReady(tile);
 }
 
 function tileError(tile: TileConfig): string {
@@ -228,7 +228,9 @@ function open(tile: TileConfig, domain: any[]) {
 // --- Chargement -----------------------------------------------------------------------------
 
 // Une unité de chargement : un comptage (`count`) ou une ressource lue en entière (`records`).
-interface LoadUnit { key: string; resource: string; load: (force: boolean) => Promise<void> }
+// `showCached` : ce que le cache en garde, affiché aussitôt (tableau de bord revisité) ; `load` relit
+// toujours le serveur (`staleTime` 0, décision n° 19).
+interface LoadUnit { key: string; resource: string; showCached: () => void; load: (force: boolean) => Promise<void> }
 
 function unitsOf(tiles: TileConfig[]): LoadUnit[] {
   const units = new Map<string, LoadUnit>();
@@ -238,6 +240,10 @@ function unitsOf(tiles: TileConfig[]): LoadUnit[] {
       if (units.has(key)) continue;
       units.set(key, {
         key, resource: request.resource,
+        showCached: () => {
+          const cached = queryClient.getQueryData<number>(countQueryKey(request.resource, request.domain));
+          if (cached !== undefined && !(key in counts)) counts[key] = cached;
+        },
         load: async (force) => {
           const options = countQueryOptions(queryClient, resourceSchema, request.resource, request.domain);
           if (force) await queryClient.invalidateQueries({ queryKey: options.queryKey, exact: true });
@@ -249,6 +255,10 @@ function unitsOf(tiles: TileConfig[]): LoadUnit[] {
       if (units.has(resource)) continue;
       units.set(resource, {
         key: resource, resource,
+        showCached: () => {
+          const cached = cachedRecords(queryClient, resource);
+          if (cached && !(resource in records)) records[resource] = cached;
+        },
         load: async (force) => { records[resource] = await loadAllRecords(queryClient, resource, force); },
       });
     }
@@ -257,7 +267,7 @@ function unitsOf(tiles: TileConfig[]): LoadUnit[] {
 }
 
 async function loadUnit(unit: LoadUnit, force = false) {
-  pending[unit.key] = true;
+  unit.showCached();
   try {
     await unit.load(force);
     delete failed[unit.key];
@@ -266,8 +276,6 @@ async function loadUnit(unit: LoadUnit, force = false) {
     failed[unit.key] = true;
     delete counts[unit.key];
     delete records[unit.key];
-  } finally {
-    pending[unit.key] = false;
   }
 }
 
@@ -283,6 +291,8 @@ async function loadAll(force = false) {
     // Le schéma dit quelles ressources le serveur sait compter : sans lui, toutes seraient lues
     // entières.
     await schemaReady();
+    // Toutes les tuiles d'abord avec ce que le cache garde (les différées comprises), puis relues.
+    for (const unit of allUnits.value) unit.showCached();
     const deferred = deferredKeys.value;
     await Promise.all(allUnits.value.filter((unit) => !deferred.has(unit.key)).map((unit) => loadUnit(unit, force)));
     computedAt.value = new Date();

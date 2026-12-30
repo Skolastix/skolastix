@@ -100,7 +100,7 @@ import BaseIcon from './BaseIcon.vue';
 // division_id/mef_id) non filtrables en SQL.
 import { ref, computed, onMounted } from 'vue';
 import { useResourceSchema, useSchemaReady } from '../services/resourceSchema';
-import { useQueryClient } from '@tanstack/vue-query';
+import { useQueryClient, type QueryKey } from '@tanstack/vue-query';
 import * as api from '../services/api';
 import BaseButton from './BaseButton.vue';
 import GenericListModal from './GenericListModal.vue';
@@ -431,12 +431,28 @@ function groupValue(field: string, raw: unknown, names: Record<string, Record<st
   return raw;
 }
 
+// Lecture d'une entrée de cache : au serveur (`fetchQuery`, toujours relu : `staleTime` 0, décision
+// n° 19), ou dans le cache seul — le tableau croisé revisité s'affiche d'abord avec ce que le cache
+// garde, puis avec la réponse du serveur.
+interface PivotRead<T> {
+  queryKey: QueryKey;
+  queryFn: (context: { signal?: AbortSignal }) => Promise<T>;
+}
+type Reader = <T>(read: PivotRead<T>) => Promise<T>;
+const NOT_CACHED = Symbol('not cached');
+const fromServer: Reader = (read) => queryClient.fetchQuery(read);
+const fromCache: Reader = async <T,>(read: PivotRead<T>) => {
+  const data = queryClient.getQueryData<T>(read.queryKey);
+  if (data === undefined) throw NOT_CACHED;
+  return data;
+};
+
 // Mode `read_group` : les croisements (axes des lignes et colonne) et les lignes (axes seuls), avec
 // leurs agrégats, en deux requêtes groupées.
-async function loadGrouped() {
+async function loadGrouped(readWith: Reader) {
   const rowFields = rowDims.value.map(d => d.field);
   const cell = matrixCell.value;
-  const fetchGroups = (groupby: string[], aggregates: string[]) => queryClient.fetchQuery({
+  const fetchGroups = (groupby: string[], aggregates: string[]) => readWith({
     queryKey: ['genericList', props.resourceKey, { readGroup: { groupby, aggregates, lazy: false } }],
     queryFn: ({ signal }) => api.readGroup(props.resourceKey, { groupby, aggregates, lazy: false, limit: 1000, signal }),
   });
@@ -466,18 +482,18 @@ async function loadGrouped() {
 
 // Mode « lignes » : les seules colonnes utiles (une ressource virtuelle, que le serveur ne sait pas
 // projeter ni regrouper, est lue entière, comme avant).
-async function loadRecords() {
+async function loadRecords(readWith: Reader = fromServer) {
   if (useReadGroup.value) {
-    await loadGrouped();
+    await loadGrouped(readWith);
     return;
   }
   const searchable = resourceSchema.isSearchable(props.resourceKey);
   const res = searchable
-    ? await queryClient.fetchQuery({
+    ? await readWith({
       queryKey: ['genericList', props.resourceKey, { fields: neededFields.value }],
       queryFn: ({ signal }) => api.searchAllGenericList(props.resourceKey, { fields: neededFields.value, signal }),
     })
-    : await queryClient.fetchQuery({
+    : await readWith({
       queryKey: genericCacheKey(props.resourceKey),
       queryFn: ({ signal }) => api.fetchAllGenericItems(props.resourceKey, undefined, undefined, { signal }),
     });
@@ -491,6 +507,13 @@ async function loadAll() {
   try {
     // `read_group` ou lignes projetées : le schéma le dit (sinon, la ressource serait lue entière).
     await schemaReady();
+    // Ce que le cache garde, affiché aussitôt (tableau croisé revisité) ; puis la réponse du serveur.
+    try {
+      await loadRecords(fromCache);
+      loading.value = false;
+    } catch (cacheMiss) {
+      if (cacheMiss !== NOT_CACHED) throw cacheMiss;
+    }
     await loadRecords();
   } catch (e: any) {
     error.value = e.message || $gettext('Erreur lors du chargement du pivot.');

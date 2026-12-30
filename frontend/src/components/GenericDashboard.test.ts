@@ -17,6 +17,7 @@ const navigate = vi.fn();
 vi.mock('../modules/registry', () => ({ getAppHost: () => ({ navigate }), getModuleTile: () => null }));
 
 import GenericDashboard from './GenericDashboard.vue';
+import { QUERY_CLIENT_CONFIG } from '../services/queryClientConfig';
 
 const DATA: Record<string, any[]> = {
   courses: [
@@ -39,10 +40,10 @@ const TILES: any[] = [
   { id: 'mystery', type: 'sparkline', sequence: 90, title: 'Mystère' },
 ];
 
-async function mountDashboard(tiles = TILES) {
+async function mountDashboard(tiles = TILES, queryClient = new QueryClient()) {
   const wrapper = mount(GenericDashboard, {
     props: { tiles },
-    global: { plugins: [[VueQueryPlugin, { queryClient: new QueryClient() }]] },
+    global: { plugins: [[VueQueryPlugin, { queryClient }]] },
   });
   for (let i = 0; i < 4; i += 1) await flushPromises();
   return wrapper;
@@ -125,4 +126,23 @@ describe('GenericDashboard', () => {
     expect(wrapper.text()).toContain('« Secret » : chargement impossible.');
     expect(wrapper.findAll('.counter-tile')).toHaveLength(1);
   });
+
+  it('revisité : les chiffres du cache s\'affichent aussitôt, puis sont relus au serveur (décision n° 19)', async () => {
+    const client = new QueryClient({ ...QUERY_CLIENT_CONFIG });
+    (await mountDashboard(TILES, client)).unmount();
+    let release!: (value: unknown) => void;
+    fetchAll.mockClear();
+    fetchAll.mockImplementation(async (key: string) => {
+      if (key === 'courses') return new Promise((resolve) => { release = resolve; });
+      return { total: DATA[key].length, items: DATA[key] };
+    });
+    const wrapper = await mountDashboard(TILES, client);
+    expect(fetchAll.mock.calls.map(([key]) => key).sort()).toEqual(['courses', 'divisions']);
+    expect(wrapper.findAll('.counter-tile').map((tile) => tile.find('.counter-count').text())).toEqual(['2']);
+    const courses = [...DATA.courses, { id: 4, status: 'UNPLACED' }];
+    release({ total: courses.length, items: courses });
+    for (let i = 0; i < 4; i += 1) await flushPromises();
+    expect(wrapper.findAll('.counter-tile').map((tile) => tile.find('.counter-count').text())).toEqual(['3']);
+  });
 });
+

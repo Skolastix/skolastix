@@ -16,6 +16,7 @@ vi.mock('./api', async (importOriginal) => ({
 }));
 
 import { invalidateGenericActions, useGenericActions } from './genericActions';
+import { QUERY_CLIENT_CONFIG } from './queryClientConfig';
 
 // Un consommateur des actions d'une ressource (liste, fiche, tableau croisé).
 const Consumer = defineComponent({
@@ -51,6 +52,17 @@ describe('useGenericActions', () => {
     await flushPromises();
     expect(other.text()).toBe('rooms_action');
     expect(fetchGenericActions).toHaveBeenCalledTimes(2);
+  });
+
+  it('métadonnée : un écran remonté ne les relit pas, avec les réglages de l\'application (décision n° 19)', async () => {
+    const client = new QueryClient(QUERY_CLIENT_CONFIG);
+    mountWith(client, 'teachers').unmount();
+    await flushPromises();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const again = mountWith(client, 'teachers');
+    await flushPromises();
+    expect(again.text()).toBe('teachers_action');
+    expect(fetchGenericActions).toHaveBeenCalledTimes(1);
   });
 
   it('suit la ressource affichée, vide sans ressource ou en cas d’erreur', async () => {

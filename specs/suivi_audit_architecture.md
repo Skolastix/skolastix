@@ -2838,7 +2838,7 @@ Rien n'a changé à l'écran. La question, pour chacun : faut-il l'activer ?
 | 16 | Groupes dépliés d'office | Une requête par groupe (≈ 30 sur Cours › Liste regroupée par matière) ; il faudrait faire évoluer `read_group` — **à faire (décidé le 2026-12-30)**, sur le modèle de `web_read_group(expand=…)` d'Odoo : (1) `listConfig.autoExpandLevel` reste l'option des `ui.json`, sans changement pour les écrans ; (2) `read_group` reçoit un paramètre `expand` et renvoie les groupes du premier niveau **avec leurs premières lignes, en une seule requête SQL** (fonction de fenêtre qui numérote les lignes de chaque groupe) ; le nombre de lignes par groupe est **la taille de page choisie dans la liste déroulante en bas de la liste** (et non une valeur fixe) ; « Voir plus » d'un groupe inchangé ; (3) garde-fou : au-delà d'un nombre de groupes (par exemple 50), pas de dépliage d'office ; plafond réglable dans le `listConfig` ; (4) sous-groupes et arbre : chargés au dépliage, comme aujourd'hui — **fait le 2026-12-30** (entrée 35) : `read_group(expand=true, expand_limit, expand_orderby, expand_fields, expand_max_groups)` renvoie avec chaque groupe de la page ses premières lignes (`__records`), lues pour tous les groupes en une requête SQL (`ROW_NUMBER() OVER (PARTITION BY …)`, SQLite et PostgreSQL ; many2one, sélection, booléen, date par période, champ lié et many2many), mêmes droits, projection et `relation_names` que la liste ; lignes par groupe = taille de page choisie (1 000 pour « Tout »), « Voir plus » aussi ; garde-fou `listConfig.autoExpandMaxGroups` (50 par défaut). Cours › Liste regroupée par matière : 32 → 2 requêtes HTTP, 1 010 → 52 requêtes SQL | 19, 35 |
 | 17 | Purge de `revoked_sessions` sans déconnexion | Proposée (au démarrage ou par une tâche régulière) ; aujourd'hui, chaque déconnexion purge — décidé le 2026-12-30 : au démarrage du serveur, dans chaque base, avec la même règle que la purge d'une déconnexion — **fait le 2026-12-30** (entrée 36) : une seule fonction, `session_revocation.py::purge_expired`, appelée par la déconnexion et par `main.py::lifespan` juste après la mise à niveau des bases (`purge_at_startup`, bases prêtes seulement) ; une entrée dont la session vit encore n'est jamais supprimée, une base en panne est journalisée et sautée | 28, 36 |
 | 18 | Contrôle de la paire de sites | Devenu redondant (la paire est toujours rangée dans le même ordre) ; il pourrait être retiré — **à faire (décidé le 2026-12-30)** : retirer le `@constrains` de la paire de sites (`site.py`) et le remplacer par une règle `_unique` sur la paire rangée (`_order_sites` et le CHECK garantissent déjà l'ordre), après avoir vérifié qu'aucune écriture ne passe à côté de ce rangement — **fait le 2026-12-30** (entrée 37) : la règle `uq_site_travel_pair` existait déjà (entrée 26), avec le même message ; seul `_refuse_duplicate_pair` (contrôle écrit à la main dans `create()`/`update()`, pas un `@constrains`) a été retiré. Toutes les écritures passent par `create()`/`update()` (route générique, import, listes intégrées ; copie interdite ; assistant IA en lecture seule ; SQL brut de la démonstration déjà rangé) et le CHECK `from_site_id < to_site_id` est en base depuis la création de la table (vérifié sur une copie de `timetable.db` et sur les 4 sauvegardes de `logs/db_backups/`) : aucune migration, aucune montée de version | 26, 37 |
-| 19 | Fraîcheur des données en cache côté navigateur | **À faire (décidé le 2026-12-30)** : passer le `staleTime` des **données** (pages de liste, groupes, comptages : `LIST_STALE_TIME` de `composables/useServerListData.ts`, `COUNT_STALE_TIME` de `services/tileData.ts`, défaut de 60 s de `main.ts` pour les requêtes de données) à **0**, comme Odoo qui relit les données à chaque ouverture de vue : la version en mémoire s'affiche aussitôt, puis le serveur est relu en arrière-plan et l'écran mis à jour (plus de données vieilles de 30 à 60 s modifiées par un autre utilisateur). Les **métadonnées** (schéma, menus, actions : `staleTime: Infinity`) restent en cache pour la session | — |
+| 19 | Fraîcheur des données en cache côté navigateur | **À faire (décidé le 2026-12-30)** : passer le `staleTime` des **données** (pages de liste, groupes, comptages : `LIST_STALE_TIME` de `composables/useServerListData.ts`, `COUNT_STALE_TIME` de `services/tileData.ts`, défaut de 60 s de `main.ts` pour les requêtes de données) à **0**, comme Odoo qui relit les données à chaque ouverture de vue : la version en mémoire s'affiche aussitôt, puis le serveur est relu en arrière-plan et l'écran mis à jour (plus de données vieilles de 30 à 60 s modifiées par un autre utilisateur). Les **métadonnées** (schéma, menus, actions : `staleTime: Infinity`) restent en cache pour la session — **fait le 2026-12-30** (entrée 38) : défaut du client à 0 (`services/queryClientConfig.ts`, lu par `main.ts`), `LIST_STALE_TIME` et `COUNT_STALE_TIME` à 0 ; schéma et actions gardent leur `Infinity` explicite (menus, traductions, droits ne passent pas par TanStack). Écran revisité affiché aussitôt depuis le cache puis relu (listes, sous-groupes, tableau de bord, tableau croisé), tableau grisé seulement quand il montre une autre vue ; page suivante préchargée fraîche 10 s (pas relue au clic) ; lectures de l'assistant IA gardées 60 s ; pas de relecture au retour sur l'onglet (comme Odoo). Mesuré : un retour sur une liste coûte 1 lecture de plus (4 pour la vue arbre des cours), un retour au tableau de bord 27 au lieu de 4 | 38 |
 | 20 | Lien « Ouvrir » des projets d'accompagnement sans accompagnant | **À faire (décidé le 2026-12-30)**. `student_accompaniment_projects.unaccompanied_course_count` dépend du jour (accompagnants actifs, aménagements en cours) et de tout l'emploi du temps de l'élève : il ne peut pas être stocké (entrée 30), et le serveur refuse donc le filtre du point à traiter. Mécanisme générique, le `search=` d'Odoo : le champ déclare une **méthode de recherche** qui calcule en Python les enregistrements vérifiant la condition et rend `[("id", "in", ids)]` ; le champ devient **filtrable** (pas triable ni regroupable), publié comme tel dans ses capacités. Pas de calcul écrit en SQL | 30 |
 
 ### À faire ou à vérifier par l'utilisateur
@@ -3575,3 +3575,112 @@ Rien n'a changé à l'écran. La question, pour chacun : faut-il l'activer ?
 - **Écarts et restes** : aucun. Le refus arrive désormais à l'écriture et non avant : la session est
   annulée (`_rollback_unless_nested`, comme pour toute règle `_unique`), sans différence pour la route
   générique ni l'import (savepoint par ligne).
+
+### 38. Décision n° 19 — données périmées dès leur lecture (`staleTime` 0), métadonnées gardées pour la session — suites du bilan — fait
+
+- **Ce qui change** (comme Odoo, qui relit les données à chaque ouverture d'une vue) :
+  - **Défaut du client TanStack à 0** : réglages sortis de `main.ts` dans `services/queryClientConfig.ts`
+    (`QUERY_CLIENT_CONFIG`, lu par `main.ts` et par les tests) ; `LIST_STALE_TIME`
+    (`composables/useServerListData.ts`, pages, groupes, racines de l'arbre, parents, nombre de lignes)
+    et `COUNT_STALE_TIME` (`services/tileData.ts`, comptages et lectures de repli) passent de 30 s à 0.
+    Les autres requêtes de données suivent le défaut (60 s → 0) : `useGenericCache` (établissements,
+    périodes, élèves de la fiche d'un cours, réglages, services de demi-pension), `useTimetableLists`,
+    `durationStep`, `genericListQuery` (ressource virtuelle), lignes d'un groupe déplié (`loadNode`),
+    tableau croisé, grille.
+  - **Métadonnées : `staleTime: Infinity` explicite**, déjà porté par chaque requête : schéma
+    (`services/uiSchema.ts`) et actions (`services/genericActions.ts`, `gcTime` infini aussi). Aucune autre
+    métadonnée ne passe par TanStack (`git grep queryKey`) : menus, écrans, traductions, droits
+    (`/api/ui/access`) et `whoami` ont leurs propres caches, inchangés.
+  - **La version en mémoire s'affiche d'abord** : liste (la clé en cache est rendue aussitôt,
+    `placeholderData` ne sert qu'au changement de vue) ; sous-groupes et lignes d'un groupe déplié
+    (`loadNode` affiche l'entrée du cache pendant sa lecture) ; tableau de bord (`showCached` de chaque
+    unité, tuiles différées comprises, avant toute lecture ; « Chargement en cours… » seulement si rien
+    n'est en cache — l'actualisation à la main garde donc les chiffres, l'icône tourne ; état `pending`
+    retiré) ; tableau croisé (`fromCache` puis `fromServer`, sans voile de chargement s'il y a un cache).
+  - **Grisé** : `fetching` de la source serveur ne vaut plus que pendant l'affichage des lignes d'une
+    AUTRE vue (`isFetching && isPlaceholderData`) ; la relecture d'une vue en cache, désormais à chaque
+    ouverture, ne grise plus le tableau (ni la relecture qui suit une écriture).
+  - **Assistant IA** : `readAll` (`modules/llm_base/context.ts`) garde explicitement 60 s
+    (`ASSISTANT_READ_STALE_TIME`), sans quoi chaque outil et chaque `displayName` d'un même tour
+    retéléchargerait la ressource entière (les cours : plusieurs Mo). Exception choisie ici, à valider.
+- **Points vérifiés** :
+  1. **Préchargement de la page suivante** : gardé. Avec 0 partout, la page préchargée serait relue au
+     moment même où elle s'affiche (deux lectures par page). Choix : `staleTime` fonction de la requête,
+     `PREFETCHED_PAGE_STALE_TIME` = 10 s pour une page marquée préchargée (`prefetchedAt`, liée à
+     l'instant de SA lecture : relue, affichée ou invalidée, elle redevient à 0). Mesuré : « Page
+     suivante » aussitôt après l'ouverture des enseignants → 2 requêtes avant comme après (page 3
+     préchargée et noms des matières de la page 2, page 2 non relue) ; 11 s plus tard → la page
+     s'affiche depuis le cache et se relit. Le partage structurel de TanStack garde la même donnée quand
+     la relecture n'a rien changé : une liste revisitée ne relance pas le préchargement. Retirer le
+     préchargement aurait fait attendre le serveur à chaque « Page suivante ».
+  2. **Pas de double requête au montage** : TanStack partage les requêtes identiques en vol (un
+     observateur par clé, plusieurs consommateurs : une lecture ; test `GenericList.freshness.test.ts`,
+     une requête pour la page au remontage). **Reste, antérieur** : au chargement de la page, la première
+     page de la liste affichée est parfois lue deux fois (avant : 1 fois sur 5 essais ; après : 4 sur 6).
+     Pile d'appel relevée dans le navigateur (avant et après) : la seconde lecture vient de
+     `App.vue::reloadAllData` au démarrage → `refreshActiveGenericPanel` → `invalidateQueries` (relance
+     de la requête si la première est déjà revenue, partage si elle est en vol) — indépendant du
+     `staleTime`. Non corrigé (démarrage de l'application, hors décision) ; documenté (§ 15.AT).
+  3. **Retour sur l'onglet** : `refetchOnWindowFocus` reste `false`, voulu : Odoo ne relit pas au
+     retour sur l'onglet, et avec 0 chaque changement de fenêtre relirait toutes les listes, tous les
+     comptages du menu guidé et les caches affichés. `refetchOnReconnect` (défaut de TanStack) relit
+     désormais toutes les requêtes affichées au retour du réseau.
+  4. **Grille horaire** : rien ne casse. `loadData` invalidait déjà ses 8 ressources avant de les relire
+     (commentaire mis à jour : l'invalidation reste, pour ne pas dépendre du réglage et marquer
+     périmées les entrées observées ailleurs) ; le jeton d'écriture périmé recharge par invalidation
+     (`reloadAllData`), indépendamment du `staleTime`. Les listes de la grille (`useTimetableLists`,
+     `useGenericCache` des réglages et des services de demi-pension) se relisent à chaque ouverture.
+     Vérifié dans le navigateur : visualiseur ouvert, quitté, rouvert, sans erreur en console.
+  5. **Mesures** (copie de `timetable.db` par l'API de sauvegarde de SQLite dans le dossier temporaire
+     de la session, administrateur de test ajouté à la copie, uvicorn seul sur la copie au port 8798,
+     arrêté ensuite ; bundles construits à part — avant : l'arbre de travail sans ce changement, après :
+     avec — ; Chromium du système sans tête, navigation dans l'application par `pushState`/`popstate`
+     dans un seul onglet ; requêtes d'API par étape) :
+
+     | Étape | Avant | Après |
+     |---|---|---|
+     | Élèves, ouverture (chargement de la page) | 36 | 36 |
+     | Enseignants, première ouverture | 6 | 6 |
+     | Enseignants, « Page suivante » aussitôt | 2 | 2 (page 2 non relue) |
+     | Élèves, retour | 1 | 2 (+ la page) |
+     | Élèves, « Page suivante » (page préchargée bien avant) | 1 | 2 (+ la page, affichée depuis le cache) |
+     | Élèves, « Page suivante » 11 s plus tard | 1 | 2 |
+     | Cours (vue arbre), première ouverture | 11 | 11 |
+     | Enseignants, retour | 1 | 2 |
+     | Cours, retour | 1 | 4 (+ racines, nombre de lignes, parents) |
+     | Tableau de bord, première ouverture | 24 (+ 4 différées) | 24 (+ 4 différées) |
+     | Tableau de bord, retour | 4 | 27 (tous les comptages, dont les tuiles différées) |
+     | Visualiseur, ouverture, autre écran, retour (cumulés) | 31 | 28 |
+
+     Lignes affichées 150 ms après chaque retour sur une liste, avant comme après. Tableau de bord
+     revisité : à 100 ms, 300 ms et 1 s, aucune tuile « en chargement » et le texte de la première
+     ouverture (« Calculé le » mis à part, affiché à la fin de la relecture). Aucune erreur en console.
+     Pendant les mesures, l'autre session a laissé un instant un `ui.json` de `base_school` refusé par le
+     schéma (`editable`) : une passe a échoué, refaite après sa correction.
+- **Tests** (vitest) : `components/GenericList.freshness.test.ts` (nouveau, 5 : réglage de l'application ;
+  liste revisitée affichée depuis le cache sans grisé, relue en une requête, puis mise à jour ; autre
+  vue grisée jusqu'à sa réponse ; page préchargée non relue dans son délai, relue passé ; sous-groupes
+  dépliés d'office revisités, affichés depuis le cache pendant leur relecture) ;
+  `GenericDashboard.test.ts` (+1, revisité : chiffre du cache affiché, ressource relue, chiffre mis à
+  jour) ; `GenericPivot.readGroup.test.ts` (+1, revisité : rendu sans voile depuis le cache, relu,
+  mis à jour) ; `services/uiSchema.test.ts` et `services/genericActions.test.ts` (+1 chacun : métadonnée
+  non relue avec les réglages de l'application). Chaque nouveau test vérifié en échec sur la mutation
+  correspondante (30 s rétabli, délai de préchargement retiré, grisé d'avant, cache non affiché,
+  `Infinity` remplacé par 0). **Vitest complet : 172 fichiers, 1 038 réussis** ; **typecheck** : sans
+  erreur ; `test_architecture_docs.py` : 5 réussis. Cliquet : mypy 203 (= référence), knip 0 ; ESLint
+  1 058 pour 1 047 et ruff 1 121 pour 1 106, hausses toutes dans des fichiers de l'autre session
+  (`ListPreviewField.vue`, `ListPreviewField.crossRow.test.ts`, `GridContainer.vue` ; fichiers Python de
+  `base_school`, `timetable_base`, `timetable_preparation`) ; références non resserrées (le total
+  dépasse la référence à cause de ces hausses). Pas de test du back lancé : aucun code du back modifié.
+- **Documentation** : architecture § 15.B (stratégie de cache) ; § 15.AT, paragraphe « 3. Cache »
+  (fraîcheur, préchargement, grisé), point 8 (menu guidé) et nouveau paragraphe « Fraîcheur des
+  données » (règles, exceptions, retour sur l'onglet, grille, mesures, double lecture au démarrage,
+  tests) ; ligne 19 du tableau des décisions ; en-têtes de `queryClientConfig.ts`,
+  `useServerListData.ts`, `tileData.ts`, commentaires de `timetable.ts` et `llm_base/context.ts`.
+  `spec.md` inchangé (comportement technique, aucun texte visible nouveau).
+- **Écarts et restes** : (1) l'assistant IA garde 60 s (exception à valider) ; (2) la double lecture de
+  la première page au démarrage, antérieure, n'est pas corrigée (piste : ne pas invalider la liste
+  affichée dans le `reloadAllData` du démarrage, qui la charge de toute façon) ; (3) coût serveur : un
+  retour au tableau de bord relit tous les comptages, tuiles différées comprises (calculées par le
+  moteur), et la fiche d'un cours relit la liste des élèves à chaque ouverture (`CoursePopin`,
+  `useGenericCache('students')`, ressource entière).
