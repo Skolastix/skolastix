@@ -147,7 +147,7 @@ import ReportPrintMenu from './widgets/ReportPrintMenu.vue';
 import FormHeader from './form/FormHeader.vue';
 import FormLayoutGrid from './form/FormLayoutGrid.vue';
 import { FORM_CONTEXT } from './form/formContext';
-import { buildLayoutTree, containsRequired, isFieldModified, layoutFieldKeys } from './form/formLayout';
+import { buildLayoutTree, containsRequired, isFieldModified, layoutFieldKeys, type LayoutPathStep } from './form/formLayout';
 import { useFormState } from './form/useFormState';
 import { useFormActions } from './form/useFormActions';
 import type { FormConfig, FieldDef, LayoutElement } from './form/formTypes';
@@ -156,6 +156,7 @@ import { setPageRecord } from '../composables/usePageTitle';
 import { registerUnsavedChanges } from '../composables/useUnsavedChanges';
 import { useRevealInPanel } from '../composables/usePanelFocus';
 import { $gettext, $ngettext } from '../i18n';
+import { useNotificationStore } from '../stores/notifications';
 
 const props = defineProps<{
   title: string;
@@ -182,7 +183,10 @@ const props = defineProps<{
   // qui y place « Précédent » et un bouton de soumission libellé selon l'étape).
   actionsPlacement?: 'header' | 'footer';
   // Enregistre lui-même la saisie et dit si cela a abouti — à la place de l'évènement `submit`,
-  // dont l'émetteur ne peut pas connaître l'issue. Fourni par l'écran pour les fiches
+  // dont l'émetteur ne peut pas connaître l'issue. Un refus du serveur est LEVÉ (pas affiché par le
+  // parent) : la fiche l'affiche elle-même, champ par champ pour une erreur de validation
+  // (`VALIDATION_ERROR`, `details.fields`), en notification sinon (voir submitForm). `false` : échec
+  // déjà signalé par le parent. Fourni par l'écran pour les fiches
   // d'enregistrement : le formulaire peut alors savoir quand sa saisie est réellement enregistrée,
   // et s'inscrit à la garde des modifications non enregistrées (voir useUnsavedChanges.ts,
   // architecture.md § 15.AI), qui a besoin de pouvoir l'enregistrer depuis sa boîte de dialogue.
@@ -207,6 +211,7 @@ const emit = defineEmits<{
 }>();
 
 const formId = `generic-form-${useId()}`;
+const notificationStore = useNotificationStore();
 
 // Panneaux empilés (téléphone, usePanelFocus.ts) : une fiche ouverte ou en création se montre.
 useRevealInPanel(() => props.modelValue?.id ?? 'new');
@@ -214,7 +219,7 @@ useRevealInPanel(() => props.modelValue?.id ?? 'new');
 // --- État de saisie (brouillon, état enregistré, onchange, requis) ---
 const {
   localModel, initialModelValue, pristineValues, isEditableForm, isMultiEdit, isDirty, isCreating,
-  fieldErrors, resetPristine, validateRequiredFields, buildSubmitPayload, discardChanges,
+  fieldErrors, resetPristine, validateRequiredFields, showServerFieldErrors, buildSubmitPayload, discardChanges,
 } = useFormState(props, (value) => emit('update:modelValue', value));
 
 // --- Actions (menu de l'en-tête, pied de page, assistant ouvert) ---
@@ -324,6 +329,14 @@ function onOutlineScroll() {
 }
 
 // --- Validation ---
+/** Ouvre les onglets et groupes repliables qui mènent à un champ (formLayout.ts::LayoutPathStep). */
+function openLayoutPath(path: LayoutPathStep[]) {
+  for (const step of path) {
+    if ('foldId' in step) foldOpen[step.foldId] = true;
+    else notebookActiveIndex[step.notebookId] = step.pageIndex;
+  }
+}
+
 /** Donne le focus au champ `key` : son contrôle s'il en a un, sinon son premier élément focusable. */
 function focusField(key: string) {
   const id = fieldDomId(key);
@@ -413,12 +426,7 @@ function onGlobalKeyDown(event: KeyboardEvent) {
 // `submit`, quand il n'y a pas de saveHandler). Appelé par le bouton Enregistrer et par la boîte
 // « Modifications non enregistrées » (useUnsavedChanges.ts).
 async function submitForm(): Promise<boolean> {
-  const valid = validateRequiredFields(layoutTree.value, (path) => {
-    for (const step of path) {
-      if ('foldId' in step) foldOpen[step.foldId] = true;
-      else notebookActiveIndex[step.notebookId] = step.pageIndex;
-    }
-  }, focusField);
+  const valid = validateRequiredFields(layoutTree.value, openLayoutPath, focusField);
   if (!valid) return false;
   // Contraintes natives (min, max, format…) des champs affichés — le bouton Enregistrer y passe
   // déjà (soumission du <form>), pas la boîte de dialogue.
@@ -441,6 +449,14 @@ async function submitForm(): Promise<boolean> {
       resetPristine();
     }
     return ok;
+  } catch (error) {
+    // Refus du serveur : champ par champ si c'est une erreur de validation qui cite des champs de la
+    // fiche (useFormState.ts::showServerFieldErrors), sinon une notification, avec le comportement
+    // propre à son code (chevauchement, doublon, `@constrains`… : services/errorBehaviors.ts).
+    if (!showServerFieldErrors(error, layoutTree.value, openLayoutPath, focusField)) {
+      notificationStore.showError(error, $gettext('Impossible d\'enregistrer la ressource.'));
+    }
+    return false;
   } finally {
     saving.value = false;
   }

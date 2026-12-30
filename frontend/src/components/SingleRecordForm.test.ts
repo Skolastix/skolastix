@@ -19,6 +19,8 @@ vi.mock('../services/api', async (importOriginal) => ({
 }));
 
 import SingleRecordForm from './SingleRecordForm.vue';
+import { ApiError } from '../services/apiError';
+import { useNotificationStore } from '../stores/notifications';
 
 const FIELDS: any[] = [
   { key: 'SCHOOL_YEAR', label: 'Millésime', type: 'number', formGroup: 'Année scolaire' },
@@ -65,6 +67,20 @@ describe('SingleRecordForm', () => {
     expect(api.updateGenericItem).toHaveBeenCalledWith('system_settings_form', 1, expect.objectContaining({ GROUP_NAME_SEPARATOR: '-' }));
     expect(events).toEqual(['system_settings_form', 'system_settings']);
     window.removeEventListener('resource:mutated', listener);
+    w.unmount();
+  });
+
+  it('laisse la fiche afficher un refus du serveur sous le champ concerné', async () => {
+    const message = 'Le champ « Millésime » doit valoir au plus 2100.';
+    api.updateGenericItem.mockRejectedValueOnce(new ApiError(message, {
+      status: 422, code: 'VALIDATION_ERROR', details: { fields: [{ field: 'SCHOOL_YEAR', label: 'Millésime', message }] },
+    }));
+    const w = await monter();
+    await w.find('input[type="text"]').setValue('-');
+    await w.find('form').trigger('submit');
+    await flushPromises();
+    expect(w.find('.form-field-error').text()).toBe(message);
+    expect(useNotificationStore().notifications.map((n) => n.message)).toEqual(['Enregistrement refusé : un champ est à corriger.']);
     w.unmount();
   });
 });

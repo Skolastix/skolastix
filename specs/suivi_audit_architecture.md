@@ -2833,7 +2833,7 @@ Rien n'a changé à l'écran. La question, pour chacun : faut-il l'activer ?
 |---|---|---|---|
 | 12 | Préfixe des routes par module (`/api/timetable_solver/…`) | Les onglets restés sur l'ancienne version recevraient des 404 ; le risque de collision est déjà couvert par un contrôle au démarrage — **à faire (décidé le 2026-12-30), sous une forme plus simple que l'audit** : pas de préfixe par module. Les 4 routes de `timetable_solver` encore sous `/api/timetable/` (`GET …/courses/{course_id}/heatmap`, `GET …/score`, `GET …/status`, `POST …/stop`) passent sous `/api/solver/`, son espace de noms ; `/api/timetable/` reste au seul `timetable_base`. Adapter les appels du front, le client du calcul, les tests et le contrat typé ; le bandeau de nouvelle version couvre les onglets restés ouverts. Les routes génériques (`/api/generic/{ressource}`) ne sont pas concernées — **fait le 2026-12-30** (entrée 32) : `GET /api/solver/status`, `GET /api/solver/score`, `GET /api/solver/courses/{course_id}/heatmap`, `POST /api/solver/stop` ; aucun recouvrement avec `/{kind}/…` (vérifié par un test de la route qui sert chaque adresse) ; pas d'alias, l'ancienne adresse répond 404 avec l'identifiant de compilation (bandeau) ; seul appelant hors de l'interface : le script de la vidéo de démonstration (`user_doc/demo_video/`) | 25, 32 |
 | 13 | Route de l'emploi du temps d'un élève | C'est une lecture, hors du périmètre de GEN-5 — **à faire (décidé le 2026-12-30)** : `GET /api/timetable/students/{student_id}/timetable` devient une méthode de **lecture** de l'élève, appelée par le mécanisme générique (`/api/generic/students/{id}/call/timetable`, droit de lecture de `students`). Plus aucune route propre à `timetable_base` ; adapter `modules/timetable_base/api.ts` (`fetchStudentTimetable`), les tests et le contrat typé — **fait le 2026-12-30** (entrée 33) : méthode `Student.timetable` (`@requires_access("read")`, extension `StudentTimetable` de `timetable_base`), appelée par `POST /api/generic/students/{id}/call/timetable` ; contenu et droits inchangés (élève lu avec ses droits, 404 `NOT_FOUND` ; droit de lecture des cours) ; `routes.py` et `timetable_routes.py` de `timetable_base` supprimés, `/api/timetable` n'a plus aucune route (test) | 20, 33 |
-| 14 | Erreurs de validation champ par champ dans la fiche (`details.fields`) | Le serveur les envoie, la fiche ne les affiche pas encore — **à faire (décidé le 2026-12-30)** : la fiche lit `details.fields` d'une erreur `VALIDATION_ERROR` et, pour chaque champ, l'entoure de rouge avec son message en dessous ; elle ouvre l'onglet du premier champ en erreur et y place le curseur, comme pour les champs obligatoires qu'elle vérifie elle-même avant l'envoi. Les erreurs métier sans champ (chevauchement, doublon, `@constrains`) restent en notification | 20 |
+| 14 | Erreurs de validation champ par champ dans la fiche (`details.fields`) | Le serveur les envoie, la fiche ne les affiche pas encore — **à faire (décidé le 2026-12-30)** : la fiche lit `details.fields` d'une erreur `VALIDATION_ERROR` et, pour chaque champ, l'entoure de rouge avec son message en dessous ; elle ouvre l'onglet du premier champ en erreur et y place le curseur, comme pour les champs obligatoires qu'elle vérifie elle-même avant l'envoi. Les erreurs métier sans champ (chevauchement, doublon, `@constrains`) restent en notification — **fait le 2026-12-30** (entrée 34) : le `saveHandler` des écrans (fiche en panneau, fiche en fenêtre, `SingleRecordForm`) lève le refus et `GenericForm` l'affiche ; chaque champ cité et affiché passe dans `fieldErrors` (même rendu, `aria-invalid`, `aria-describedby` que les champs obligatoires), onglet ou pli du premier ouvert et focus, erreur effacée quand on modifie CE champ ; notification courte (« Enregistrement refusé : un champ est à corriger. »), suivie des messages des champs non affichés ; aucun champ affiché ou erreur sans `fields` : notification inchangée. Édition en ligne d'une ligne de liste : notification gardée (la cellule reprend son ancienne valeur, pas de canal jusqu'à la cellule) | 20, 34 |
 | 15 | Restauration d'une base PostgreSQL avec plusieurs processus | Il faut une vraie instance PostgreSQL pour la traiter — **laissé de côté le 2026-12-30**, noté « à tester » dans `roadmap.md` (§ 11) | 29 |
 | 16 | Groupes dépliés d'office | Une requête par groupe (≈ 30 sur Cours › Liste regroupée par matière) ; il faudrait faire évoluer `read_group` — **à faire (décidé le 2026-12-30)**, sur le modèle de `web_read_group(expand=…)` d'Odoo : (1) `listConfig.autoExpandLevel` reste l'option des `ui.json`, sans changement pour les écrans ; (2) `read_group` reçoit un paramètre `expand` et renvoie les groupes du premier niveau **avec leurs premières lignes, en une seule requête SQL** (fonction de fenêtre qui numérote les lignes de chaque groupe) ; le nombre de lignes par groupe est **la taille de page choisie dans la liste déroulante en bas de la liste** (et non une valeur fixe) ; « Voir plus » d'un groupe inchangé ; (3) garde-fou : au-delà d'un nombre de groupes (par exemple 50), pas de dépliage d'office ; plafond réglable dans le `listConfig` ; (4) sous-groupes et arbre : chargés au dépliage, comme aujourd'hui | 19 |
 | 17 | Purge de `revoked_sessions` sans déconnexion | Proposée (au démarrage ou par une tâche régulière) ; aujourd'hui, chaque déconnexion purge — **à faire (décidé le 2026-12-30) : au démarrage du serveur**, dans chaque base, avec la même règle que la purge d'une déconnexion (`record_revocation`) : ne supprimer que les entrées dont la session aurait de toute façon expiré (`logged_in_at` antérieur à maintenant moins la durée de vie absolue). Une entrée encore utile (session de moins de 12 h) n'est jamais supprimée | 28 |
@@ -3230,3 +3230,101 @@ Rien n'a changé à l'écran. La question, pour chacun : faut-il l'activer ?
     front l'appelle encore ;
   - les documents d'archive et l'audit gardent l'ancienne adresse (état d'alors) ;
   - suite complète du back non lancée (consigne).
+
+### 34. Décision n° 14 — erreurs de validation du serveur affichées champ par champ dans la fiche (`details.fields`) — suites du bilan — fait
+
+- **Qui affiche le refus.** Jusqu'ici, le `saveHandler` des écrans attrapait l'erreur et la passait à
+  `showError` : la fiche ne la voyait jamais. Il la **lève** désormais, et `GenericForm::submitForm`
+  l'affiche (contrat documenté sur la prop : `true` enregistré, `false` échec déjà signalé, erreur levée
+  = à afficher par la fiche). Trois appelants, tous adaptés : `useListFormScreen.ts::onSubmitGeneric`
+  (fiche en panneau et fiche en fenêtre de repli), `saveRecordDialog` (fiches ouvertes en fenêtre par un
+  widget de relation), `SingleRecordForm.vue::save`. Le repli du message devient celui de la fiche
+  (« Impossible d'enregistrer la ressource. ») ; la fenêtre d'une relation disait « Échec de
+  l'enregistrement. » (repli seulement : une `ApiError` porte toujours son message). La garde des
+  modifications non enregistrées passe par `submitForm` : même affichage.
+- **Champs en erreur** (`useFormState.ts::showServerFieldErrors`). Pour une `ApiError`
+  `VALIDATION_ERROR` non `handled` qui porte `details.fields` : les champs cités **que la fiche affiche**
+  (`formLayout.ts::displayedFieldKeys`, nouveau : présents dans la mise en page, onglets et plis compris,
+  non masqués par `invisibleExpr`) reçoivent leur message dans `fieldErrors`, le dictionnaire déjà
+  utilisé par la validation des champs obligatoires — donc le **même rendu** (`FormFieldCells.vue` :
+  message sous le champ avec l'icône, bord rouge par `.form-field-error-wrap`, `aria-invalid`,
+  `aria-describedby` vers le message), aucun second style. Le chemin du premier champ dans l'ordre de la
+  fiche est ouvert (onglet, groupe repliable) et il reçoit le focus : `findFirstInvalidRequiredField`
+  est devenu un cas de `findLayoutFieldPath(éléments, prédicat)` (nouveau, même parcours), et
+  l'ouverture du chemin est sortie dans `GenericForm::openLayoutPath`, partagée par les deux
+  validations. Deux messages sur un même champ (lignes d'une liste intégrée, `loc` de Pydantic dont le
+  premier segment est la collection) se suivent.
+- **Effacement à la saisie.** Une erreur du serveur garde la valeur refusée (forme normalisée de la
+  détection de saisie non enregistrée) et disparaît dès que la valeur du champ en diffère, sans toucher
+  aux autres champs ; une valeur vide réécrite sous une autre forme par un widget qui se monte à
+  l'ouverture de l'onglet ne l'efface pas. **Correction en passant** : l'écho de chaque saisie (la fiche
+  remonte sa saisie au parent, qui la lui renvoie en props) rappelait `initializeModel`, qui effaçait
+  **toutes** les erreurs — une frappe dans n'importe quel champ effaçait celle des autres. L'effacement
+  général n'a plus lieu que pour un nouvel enregistrement chargé ; à l'écho, seules les erreurs de champs
+  obligatoires sont effacées, comme avant (comportement d'origine gardé à l'identique pour elles).
+- **Notification (choix).** Quand au moins un champ cité est affiché, la notification ne répète pas les
+  messages placés sous les champs : « Enregistrement refusé : un champ est à corriger. » /
+  « … %{count} champs sont à corriger. » (`$ngettext`, entrée ajoutée à la main à
+  `frontend/src/i18n/en.po`). Raisons : le message détaillé est lu par les lecteurs d'écran avec le
+  champ qui reçoit le focus (`aria-describedby`) ; la notification (`aria-live`) annonce le refus et le
+  nombre de champs ; la répéter doublerait la lecture. Les champs cités que la fiche n'affiche pas
+  (absents de la mise en page, ou masqués) n'ont pas d'autre place : leurs messages suivent la phrase,
+  un par ligne (`white-space: pre-wrap` des notifications). Aucun champ affiché : `showError`, message
+  complet du serveur, comme avant. (La validation des champs obligatoires, elle, répète toujours son
+  message en notification : non modifiée.)
+- **Sans changement** : les erreurs métier sans `details.fields` (`PLACEMENT_CONFLICT` et son rattrapage,
+  `UNIQUE_VIOLATION`, `VALIDATION_ERROR` 400 des `@constrains`, `WRITE_TOKEN_STALE`…) passent par
+  `showError` et le registre des comportements, exactement comme avant.
+- **Édition en ligne d'une ligne de liste : non faite (pas simple).** La ligne refusée reprend son
+  ancienne valeur (`onUpdateGenericInline`, `GenericListModal::onUpdateItem`) : une cellule en erreur
+  afficherait un message à côté d'une valeur qui n'est plus celle refusée ; et rien ne descend une
+  erreur de l'écran jusqu'à la cellule (écran → panneau → `GenericList` → `GenericListRow` → widget de
+  cellule, aucun état d'erreur de cellule aujourd'hui). Le message reste une notification (documenté).
+- **Fichiers** : `frontend/src/components/GenericForm.vue`, `components/form/useFormState.ts`,
+  `components/form/formLayout.ts`, `components/SingleRecordForm.vue`, `composables/useListFormScreen.ts`
+  (deux `try/catch` retirés, corps désindentés : `git diff -w` pour lire), `frontend/src/i18n/en.po`
+  (une entrée) ; tests `components/GenericForm.serverErrors.test.ts` (nouveau),
+  `components/SingleRecordForm.test.ts`.
+- **Tests et résultats** : `GenericForm.serverErrors.test.ts` (7 : champ en erreur sur un onglet non
+  affiché — rendu, `aria-invalid`, `aria-describedby`, onglet ouvert, focus, notification courte ;
+  deux champs, focus au premier, effacement du seul champ modifié ; groupe repliable ouvert ; champ
+  absent : son message dans la notification ; champ masqué par sa condition : message complet, rien sous
+  les champs ; `UNIQUE_VIOLATION` : notification seule, onglet inchangé ; nouvel enregistrement chargé :
+  erreurs effacées) ; `SingleRecordForm.test.ts` (+1 : refus levé par le vrai `saveHandler`, affiché
+  sous le champ). **Vitest : 1 025 réussis (171 fichiers) ; typecheck sans erreur.** Pas de code
+  serveur modifié : pas de pytest, sauf `test_architecture_docs.py` (4 réussis, 1 échec qui n'est pas
+  de ce travail : `test_generated_reference_is_up_to_date`, le réglage
+  `SPECIALTY_GROUP_DEFAULT_MAX_STUDENTS` de l'autre session manque à `reference-genere.md`, non
+  régénéré ici pour ne pas mêler les deux travaux). Cliquet : mypy 203 (= référence), knip 0 ; ESLint
+  1 057 pour 1 047 — toutes les nouvelles erreurs sont dans `ListPreviewField.vue` (autre session),
+  une de moins ici (`err: any` retiré de `SingleRecordForm.vue`) ; ruff 1 108 pour 1 106 (les `I001` de
+  l'autre session, aucun fichier Python touché ici). Références **non** resserrées (elles figeraient
+  les erreurs de l'autre session).
+- **Vérifié dans le navigateur** (copie de la base de démo par l'API de sauvegarde de SQLite dans le
+  dossier temporaire de la session, bundle construit à part, uvicorn seul sur la copie, port 8794,
+  administrateur local de test ajouté à la copie ; serveur arrêté ensuite, celui du port 8000 jamais
+  touché) : fiche en panneau de « Salle 101 » — nom modifié, onglet « Cours » affiché, `capacity`
+  remplacée par `"abc"` dans le corps du PATCH (requête modifiée dans la page, pour contourner la
+  vérification du champ nombre) → PATCH 422 ; l'onglet « Général » se rouvre, « Le champ « Capacité
+  de places » attend un nombre entier. » sous le champ, bord rouge (`rgb(185, 28, 28)`, couleur
+  danger), `aria-invalid="true"`, `aria-describedby` = id du message, focus dans le champ, notification
+  « Enregistrement refusé : un champ est à corriger. » ; saisie de 31 → message et `aria-invalid`
+  disparus. Code passé à « C102 » (doublon) → notification seule « La valeur du champ « Code de la
+  salle » est déjà utilisée par un autre enregistrement. », aucun champ en erreur. Fiche en fenêtre
+  (type de salle ouvert par la flèche du many2one), curseur dans « Libellé long », `code` remplacé par
+  `123` → 422, « Valeur invalide pour le champ « Code ». » sous « Code », focus déplacé sur « Code »,
+  fenêtre restée ouverte. Aucune donnée enregistrée (saisies remises à l'identique avant de quitter).
+- **Documentation** : architecture § 15.AX (paragraphe « Refus du serveur : erreurs champ par champ »,
+  lignes `useFormState.ts` et `formLayout.ts` du tableau), § 15.AU (point 2 : l'enregistrement d'une
+  fiche passe par la fiche), § 18.J (`details.fields` placés par la fiche) ; `spec.md` :
+  **FR-023 ter** (nouvelle ligne, juste après FR-023 bis — seul passage touché ici, le reste des
+  modifications non commitées de `spec.md` est à l'autre session) ; ligne 14 du tableau des décisions.
+- **Écarts et restes** :
+  - édition en ligne d'une ligne de liste : notification gardée (ci-dessus) ;
+  - les étapes d'un assistant (`GenericWizard`, évènement `submit`) affichent leurs erreurs elles-mêmes,
+    non concernées ;
+  - erreur d'une ligne d'une liste intégrée (one2many possédée) : le message va sous la liste entière
+    (premier segment de `loc`), pas sous la cellule de la ligne ;
+  - l'édition groupée affiche aussi les champs en erreur (le refus d'un des enregistrements) ;
+  - `reference-genere.md` périmé par l'autre session (ci-dessus).
+

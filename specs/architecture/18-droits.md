@@ -453,7 +453,8 @@ libellé est le `title` de son schéma (`info["label"]`, traduit), le message d�
 l'erreur Pydantic 2 (`missing`, `int_parsing`, `string_too_long`, `greater_than_equal`…, repli
 générique). Code `VALIDATION_ERROR` : `message` porte ces phrases (une par ligne), que l'interface
 affiche sans transformation ; `details.fields` les donne champ par champ (`[{field, label,
-message}]`) ; le détail technique de Pydantic reste sous `details.errors`. Tests :
+message}]`), que la fiche place sous leurs champs (§ 15.AX, « Refus du serveur ») ; le détail
+technique de Pydantic reste sous `details.errors`. Tests :
 `backend/tests/test_validation_errors.py`, `test_error_handlers.py`.
 
 **Tout le reste remonte en 500, avec sa traceback** (au journal ; la réponse est l'enveloppe

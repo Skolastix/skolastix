@@ -600,85 +600,81 @@ function createListFormScreen(options: ListFormScreenOptions) {
   // Enregistrement
   // ==========================================
   // `true` si l'enregistrement a abouti : GenericForm.vue (saveHandler) en a besoin pour savoir que sa
-  // saisie est enregistrée, et la garde des modifications non enregistrées pour quitter la page.
+  // saisie est enregistrée, et la garde des modifications non enregistrées pour quitter la page. Un
+  // refus du serveur est levé : la fiche l'affiche (champs en erreur, ou notification).
   async function onSubmitGeneric(value: ScreenRecord): Promise<boolean> {
     // Ressource réelle : celle du formulaire en panneau, sinon la ressource affichée.
     const panel = formPanel();
     const targetResource = (isInlineMode.value && panel?.resourceKey) || activeAdminModel.value;
-    try {
-      if (selectedParentIds.value.length > 1) {
-        if (Object.keys(value).length === 0) {
-          notify('info', $gettext('Aucun champ modifié n\'a été détecté.'));
-          return true;
-        }
-        // Les réponses du serveur (pas le payload envoyé) : un champ peut être recalculé en effet de
-        // bord. Vide pour la branche relationName (autre ressource : pas de patch local).
-        let updatedItems: ScreenRecord[] = [];
-        if (panel?.relationName) {
-          const relationName = panel.relationName;
-          await Promise.all(selectedParentIds.value.map(async (parentId) => {
-            const res = await ensureRelatedRecord(parentId, relationName);
-            if (res && res.id) await api.updateGenericItem(targetResource, res.id, value);
-          }));
-        } else {
-          updatedItems = await Promise.all(selectedParentIds.value.map(id => api.updateGenericItem(targetResource, id as number, value)));
-        }
-        notify('success', $gettext('Ressources modifiées en masse avec succès !'));
-        if (targetResource === activeAdminModel.value) {
-          selectedParentIds.value.forEach((id, index) => {
-            updateMainRow(id, (row) => ({ ...row, ...(updatedItems[index] || value) }));
-          });
-        }
-        await onSelectionChangeGeneric([...selectedParentIds.value]);
-      } else if (isEditing.value) {
-        // La réponse du serveur, pas le payload : une mise à jour peut recalculer d'AUTRES champs.
-        // Pas d'invalidation directe : `resource:mutated` (fin de fonction) s'en charge (§15.T).
-        const updated = await api.updateGenericItem(targetResource, value.id, value);
-        notify('success', $gettext('Ressource modifiée avec succès !'));
-        if (targetResource === activeAdminModel.value) {
-          updateMainRow(value.id, (row) => ({ ...row, ...updated }));
-        }
-        if (isInlineMode.value) {
-          // En mode inline, l'élément sélectionné reste actif.
-          if (panel?.relationName && selectedParentIds.value.length === 1) {
-            const res = await ensureRelatedRecord(selectedParentIds.value[0], panel.relationName);
-            if (res) {
-              formModel.value = { ...res };
-              isEditing.value = true;
-            }
-          } else {
-            formModel.value = { ...updated };
+    if (selectedParentIds.value.length > 1) {
+      if (Object.keys(value).length === 0) {
+        notify('info', $gettext('Aucun champ modifié n\'a été détecté.'));
+        return true;
+      }
+      // Les réponses du serveur (pas le payload envoyé) : un champ peut être recalculé en effet de
+      // bord. Vide pour la branche relationName (autre ressource : pas de patch local).
+      let updatedItems: ScreenRecord[] = [];
+      if (panel?.relationName) {
+        const relationName = panel.relationName;
+        await Promise.all(selectedParentIds.value.map(async (parentId) => {
+          const res = await ensureRelatedRecord(parentId, relationName);
+          if (res && res.id) await api.updateGenericItem(targetResource, res.id, value);
+        }));
+      } else {
+        updatedItems = await Promise.all(selectedParentIds.value.map(id => api.updateGenericItem(targetResource, id as number, value)));
+      }
+      notify('success', $gettext('Ressources modifiées en masse avec succès !'));
+      if (targetResource === activeAdminModel.value) {
+        selectedParentIds.value.forEach((id, index) => {
+          updateMainRow(id, (row) => ({ ...row, ...(updatedItems[index] || value) }));
+        });
+      }
+      await onSelectionChangeGeneric([...selectedParentIds.value]);
+    } else if (isEditing.value) {
+      // La réponse du serveur, pas le payload : une mise à jour peut recalculer d'AUTRES champs.
+      // Pas d'invalidation directe : `resource:mutated` (fin de fonction) s'en charge (§15.T).
+      const updated = await api.updateGenericItem(targetResource, value.id, value);
+      notify('success', $gettext('Ressource modifiée avec succès !'));
+      if (targetResource === activeAdminModel.value) {
+        updateMainRow(value.id, (row) => ({ ...row, ...updated }));
+      }
+      if (isInlineMode.value) {
+        // En mode inline, l'élément sélectionné reste actif.
+        if (panel?.relationName && selectedParentIds.value.length === 1) {
+          const res = await ensureRelatedRecord(selectedParentIds.value[0], panel.relationName);
+          if (res) {
+            formModel.value = { ...res };
             isEditing.value = true;
           }
         } else {
-          showFormModal.value = false;
-          formModel.value = {};
-          isEditing.value = false;
+          formModel.value = { ...updated };
+          isEditing.value = true;
         }
       } else {
-        const created = await api.createGenericItem(targetResource, value);
-        notify('success', $gettext('Ressource créée avec succès !'));
-        // Liste en mémoire : rechargée (champs calculés, ordre) ; servie par le serveur :
-        // `resource:mutated`, en fin de fonction, la recharge.
-        if (masterListMode.value !== 'server') await loadGenericItems();
         showFormModal.value = false;
-        if (isInlineMode.value) {
-          // La fiche reste sur l'enregistrement créé, en modification (sinon un second clic sur
-          // « Enregistrer » créerait un second enregistrement) — d'après la réponse du serveur.
-          formModel.value = { ...created };
-          selectedParentIds.value = created?.id ? [created.id] : [];
-          isEditing.value = true;
-        } else {
-          formModel.value = {};
-          isEditing.value = false;
-        }
+        formModel.value = {};
+        isEditing.value = false;
       }
-      mutated(targetResource || activeAdminModel.value);
-      return true;
-    } catch (err) {
-      notificationStore.showError(err, $gettext('Impossible d\'enregistrer la ressource.'));
-      return false;
+    } else {
+      const created = await api.createGenericItem(targetResource, value);
+      notify('success', $gettext('Ressource créée avec succès !'));
+      // Liste en mémoire : rechargée (champs calculés, ordre) ; servie par le serveur :
+      // `resource:mutated`, en fin de fonction, la recharge.
+      if (masterListMode.value !== 'server') await loadGenericItems();
+      showFormModal.value = false;
+      if (isInlineMode.value) {
+        // La fiche reste sur l'enregistrement créé, en modification (sinon un second clic sur
+        // « Enregistrer » créerait un second enregistrement) — d'après la réponse du serveur.
+        formModel.value = { ...created };
+        selectedParentIds.value = created?.id ? [created.id] : [];
+        isEditing.value = true;
+      } else {
+        formModel.value = {};
+        isEditing.value = false;
+      }
     }
+    mutated(targetResource || activeAdminModel.value);
+    return true;
   }
 
   async function onUpdateGenericInline(item: ScreenRecord) {
@@ -1176,18 +1172,15 @@ function createListFormScreen(options: ListFormScreenOptions) {
   }
 
   async function saveRecordDialog(dialog: RecordDialog, value: ScreenRecord): Promise<boolean> {
-    try {
-      const saved = dialog.model.id
-        ? await api.updateGenericItem(dialog.resource, dialog.model.id, value)
-        : await api.createGenericItem(dialog.resource, value);
-      notify('success', dialog.model.id ? $gettext('Ressource modifiée avec succès !') : $gettext('Ressource créée avec succès !'));
-      mutated(dialog.resource);
-      closeRecordDialog(dialog, saved);
-      return true;
-    } catch (e) {
-      notificationStore.showError(e, $gettext("Échec de l'enregistrement."));
-      return false;
-    }
+    // Un refus du serveur est levé vers la fiche en fenêtre (GenericForm.vue, saveHandler), qui
+    // l'affiche : champ par champ pour une erreur de validation, en notification sinon.
+    const saved = dialog.model.id
+      ? await api.updateGenericItem(dialog.resource, dialog.model.id, value)
+      : await api.createGenericItem(dialog.resource, value);
+    notify('success', dialog.model.id ? $gettext('Ressource modifiée avec succès !') : $gettext('Ressource créée avec succès !'));
+    mutated(dialog.resource);
+    closeRecordDialog(dialog, saved);
+    return true;
   }
 
   // Un assistant soumis vient de lancer un traitement en arrière-plan (startsBackgroundJob,

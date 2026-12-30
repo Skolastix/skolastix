@@ -2924,9 +2924,12 @@ enregistré à l'activation du module, `modules/registry.ts`). Il est lancé par
 repli)` (store des notifications, exposé aux modules comme `AppHost.notifyError`) : le comportement du
 code s'il y en a un — l'erreur est alors marquée `handled` et rien d'autre n'est affiché —, sinon le
 message en notification d'erreur. Un comportement peut rendre `false` pour laisser afficher le message.
-Les chemins d'enregistrement d'`App.vue` (fiche, édition en ligne, fenêtre d'une fiche, duplication,
-suppression), `SingleRecordForm`, `GenericListModal`, la Fiche T et les gestes de la grille passent par
-`showError`. Comportements livrés :
+Les chemins d'enregistrement d'`App.vue` (édition en ligne, duplication, suppression), `GenericListModal`,
+la Fiche T et les gestes de la grille passent par `showError` ; l'enregistrement d'une fiche aussi, mais
+par la fiche elle-même (§ 15.AX, « Refus du serveur ») : le `saveHandler` de l'écran (fiche en panneau,
+fiche en fenêtre, `SingleRecordForm`) lève le refus au lieu de l'afficher, et `GenericForm` met en
+erreur les champs cités par une `VALIDATION_ERROR` (`details.fields`) ou passe l'erreur à `showError`.
+Comportements livrés :
 
 | Code | Déclaré par | Comportement |
 |---|---|---|
@@ -3127,9 +3130,9 @@ limité (`scoped`), sans changement de comportement :
 | `form/FormLayoutGrid.vue` | grille récursive : saut de ligne, séparateur, groupe titré ou repliable, panneau de module (§ 15.P), onglets |
 | `form/FormNotebook.vue` | barre d'onglets (motif WAI-ARIA) et page active, rendue par la grille (emplacement `page`) ; compteur des réglages actifs |
 | `form/FormFieldCells.vue` | un champ : cellule du libellé (aide, astérisque, badge « Modifié ») et widget du registre (§ 15.AW), contrat d'accessibilité (§ 31.B), erreur sous le champ, case en ligne (`labelInline`) |
-| `form/useFormState.ts` | état de saisie : brouillon, valeurs communes de l'édition groupée, défauts d'un nouvel enregistrement, état enregistré et saisie non enregistrée, `onchange`, champs binaires lus à part (§ 15.AR), validation des champs requis, contenu envoyé |
+| `form/useFormState.ts` | état de saisie : brouillon, valeurs communes de l'édition groupée, défauts d'un nouvel enregistrement, état enregistré et saisie non enregistrée, `onchange`, champs binaires lus à part (§ 15.AR), validation des champs requis, erreurs de validation du serveur (`showServerFieldErrors`), contenu envoyé |
 | `form/useFormActions.ts` | actions du modèle, impression, duplication, suppression ; assistant ouvert ; ouverture d'office (`autoOpenActionId`) |
-| `form/formLayout.ts` | analyse de la mise en page (`buildLayoutTree`) et fonctions pures sur l'arbre (requis, réglages actifs, champs modifiés, résumé d'un pli) |
+| `form/formLayout.ts` | analyse de la mise en page (`buildLayoutTree`) et fonctions pures sur l'arbre (chemin d'un champ — onglets et plis à ouvrir —, requis, champs affichés, réglages actifs, champs modifiés, résumé d'un pli) |
 | `form/formContext.ts` | contexte de la fiche (`FORM_CONTEXT`) : identifiants du DOM, erreurs, plis ouverts, onglet actif de chaque notebook, écriture d'un champ, enregistrement(s) affiché(s) |
 | `form/formTypes.ts` | `LayoutElement` (nœud de mise en page analysé) ; `FieldDef` et `FormConfig` viennent de `types/ui.ts` (GEN-4, § 28.R) |
 
@@ -3153,6 +3156,52 @@ limité (`scoped`), sans changement de comportement :
 
 Tests : les onze fichiers `GenericForm.*.test.ts` existants, inchangés, plus `GenericForm.modal.test.ts`
 (voile propre de la fiche en fenêtre).
+
+**Refus du serveur : erreurs champ par champ** (audit SEP-6 point 4, décision n° 14 du suivi,
+2026-12-30). Le serveur refuse une saisie mal formée par un 422 `VALIDATION_ERROR` dont `details.fields`
+cite chaque champ (`[{field, label, message}]`, une phrase par champ et le libellé de la fiche :
+`core/error_handlers.py::_describe_validation_error`, § 18.J). La fiche s'en sert comme de sa propre
+vérification des champs obligatoires, avec le même mécanisme et le même rendu :
+
+- **Qui affiche le refus.** Le `saveHandler` d'un écran (fiche en panneau et fiche en fenêtre de
+  `useListFormScreen.ts` — `onSubmitGeneric`, `saveRecordDialog` —, `SingleRecordForm.vue`) ne rattrape
+  plus l'erreur : il la **lève**, et `GenericForm::submitForm` l'affiche. `true` reste « enregistré »,
+  `false` « échec déjà signalé ». La garde des modifications non enregistrées (§ 15.AI) passe par
+  `submitForm` : même affichage.
+- **Champs affichés** (`useFormState.ts::showServerFieldErrors`). Chaque champ cité que la fiche affiche
+  (`formLayout.ts::displayedFieldKeys` : présent dans la mise en page, onglets et plis compris, et non
+  masqué par sa condition `invisibleExpr`) reçoit son message dans `fieldErrors` — le dictionnaire des
+  erreurs des champs obligatoires : message sous le champ, bord rouge, `aria-invalid`,
+  `aria-describedby` (`FormFieldCells.vue`, § 31.B). Le chemin du premier dans l'ordre de la fiche
+  (`findLayoutFieldPath`, onglets et groupes repliables, celui de `findFirstInvalidRequiredField`) est
+  ouvert et le champ reçoit le focus. Deux messages sur un même champ (lignes d'une liste intégrée) se
+  suivent.
+- **Effacement.** L'erreur d'un champ disparaît dès que sa valeur n'est plus celle que le serveur a
+  refusée (comparaison normalisée de la saisie non enregistrée : un widget qui réécrit une valeur vide
+  sous une autre forme à l'ouverture d'un onglet ne l'efface pas), sans toucher aux autres champs ; celle
+  d'un champ obligatoire, toujours dès qu'il est renseigné ou qu'une saisie remonte (comportement
+  d'origine). Un autre enregistrement chargé efface tout.
+- **Notification.** Elle ne répète pas les messages déjà placés sous leurs champs : une phrase courte
+  (« Enregistrement refusé : un champ est à corriger. », « … N champs sont à corriger. »), annoncée par
+  les lecteurs d'écran, le message détaillé étant lu avec le champ qui reçoit le focus. Les champs cités
+  que la fiche n'affiche pas (absents de la mise en page ou masqués) n'ont pas d'autre place : leurs
+  messages suivent la phrase, un par ligne. Si aucun champ cité n'est affiché, la notification garde le
+  message complet du serveur (`showError`), comme avant.
+- **Hors champ.** Les refus métier sans `details.fields` — chevauchement (`PLACEMENT_CONFLICT`, fenêtre de
+  conflit et rattrapage du § 15.AU), doublon (`UNIQUE_VIOLATION`), `@constrains` (`VALIDATION_ERROR` 400
+  sans `fields`) — restent une notification par `showError`, sans changement.
+- **Édition en ligne d'une ligne de liste : non traitée.** La ligne refusée reprend son ancienne valeur
+  (`onUpdateGenericInline`, `GenericListModal`) : une cellule en erreur montrerait un message à côté d'une
+  valeur qui n'est plus celle refusée, et la liste n'a aucun canal pour descendre une erreur jusqu'à la
+  cellule (écran → panneau → `GenericList` → `GenericListRow` → widget). Le message reste une
+  notification.
+- Les étapes d'un assistant (`GenericWizard.vue`, évènement `submit`, sans `saveHandler`) ne sont pas
+  concernées : l'assistant affiche ses erreurs lui-même.
+
+Tests : `GenericForm.serverErrors.test.ts` (champ en erreur, rendu et accessibilité, onglet ouvert et
+focus ; groupe repliable ouvert ; effacement du seul champ modifié ; champ absent dans la notification ;
+champ masqué, message complet ; erreur sans champ inchangée ; nouvel enregistrement), et
+`SingleRecordForm.test.ts` (refus levé par le `saveHandler` affiché sous le champ).
 
 ### AY. Structure de la liste générique, cache des actions des modèles (audit GEN-1, étape 3, et GEN-6 point 4, 2026-12-30)
 

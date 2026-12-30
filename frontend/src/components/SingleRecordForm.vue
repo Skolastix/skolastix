@@ -83,18 +83,15 @@ async function load() {
   }
 }
 
+// Un refus du serveur est levé vers GenericForm (saveHandler), qui l'affiche : champ par champ pour
+// une erreur de validation, en notification sinon.
 async function save(payload: Record<string, any>): Promise<boolean> {
-  try {
-    record.value = await api.updateGenericItem(props.panel.resourceKey, recordId.value, payload);
-    notifications.showNotification('success', $gettext('Modifications enregistrées.'));
-    for (const resource of [props.panel.resourceKey, ...(props.panel.invalidates || [])]) {
-      window.dispatchEvent(new CustomEvent('resource:mutated', { detail: { resource_name: resource } }));
-    }
-    return true;
-  } catch (err: any) {
-    notifications.showError(err, $gettext('Impossible d\'enregistrer la ressource.'));
-    return false;
+  record.value = await api.updateGenericItem(props.panel.resourceKey, recordId.value, payload);
+  notifications.showNotification('success', $gettext('Modifications enregistrées.'));
+  for (const resource of [props.panel.resourceKey, ...(props.panel.invalidates || [])]) {
+    window.dispatchEvent(new CustomEvent('resource:mutated', { detail: { resource_name: resource } }));
   }
+  return true;
 }
 
 onMounted(load);

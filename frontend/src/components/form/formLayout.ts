@@ -214,34 +214,57 @@ export function isValueEmpty(value: unknown): boolean {
 export type LayoutPathStep = { notebookId: string; pageIndex: number } | { foldId: string };
 
 /**
- * Premier champ requis (required ou requiredExpr) resté vide. Parcourt TOUTES les pages de TOUS les
- * notebooks (pas seulement l'onglet actif) puisqu'un champ requis peut être caché sur un onglet non
- * consulté — accumule le chemin des onglets et groupes repliables ancêtres, à ouvrir pour le montrer.
+ * Premier champ de la mise en page qui vérifie `predicate`, avec le chemin des onglets et groupes
+ * repliables ancêtres, à ouvrir pour le montrer. Parcourt TOUTES les pages de TOUS les notebooks (pas
+ * seulement l'onglet actif) : le champ cherché peut être sur un onglet non consulté.
  */
-export function findFirstInvalidRequiredField(
+export function findLayoutFieldPath(
   elements: LayoutElement[],
-  model: FormRecord,
+  predicate: (elem: LayoutElement & { key: string }) => boolean,
   path: LayoutPathStep[] = [],
 ): { key: string; label: string; path: LayoutPathStep[] } | null {
   for (const elem of elements) {
     if (elem.type === 'field' && elem.key) {
-      const required = elem.required || evaluateCondition(elem.requiredExpr, { model });
-      if (required && isValueEmpty(model[elem.key])) {
-        return { key: elem.key, label: elem.label || elem.key, path };
-      }
+      if (predicate(elem as LayoutElement & { key: string })) return { key: elem.key, label: elem.label || elem.key, path };
     } else if (elem.type === 'group' && elem.children) {
       const groupPath = elem.foldId ? [...path, { foldId: elem.foldId }] : path;
-      const found = findFirstInvalidRequiredField(elem.children, model, groupPath);
+      const found = findLayoutFieldPath(elem.children, predicate, groupPath);
       if (found) return found;
     } else if (elem.type === 'notebook' && elem.children) {
       for (let pageIndex = 0; pageIndex < elem.children.length; pageIndex++) {
         const page = elem.children[pageIndex];
-        const found = findFirstInvalidRequiredField(page.children || [], model, [...path, { notebookId: elem.notebookId || '', pageIndex }]);
+        const found = findLayoutFieldPath(page.children || [], predicate, [...path, { notebookId: elem.notebookId || '', pageIndex }]);
         if (found) return found;
       }
     }
   }
   return null;
+}
+
+/** Premier champ requis (required ou requiredExpr) resté vide, avec le chemin qui le montre. */
+export function findFirstInvalidRequiredField(
+  elements: LayoutElement[],
+  model: FormRecord,
+): { key: string; label: string; path: LayoutPathStep[] } | null {
+  return findLayoutFieldPath(elements, (elem) => {
+    const required = elem.required || evaluateCondition(elem.requiredExpr, { model });
+    return !!required && isValueEmpty(model[elem.key]);
+  });
+}
+
+/**
+ * Clés des champs que la fiche affiche : présents dans la mise en page (onglets et groupes repliés
+ * compris, puisqu'on sait les ouvrir) et non masqués par leur condition `invisibleExpr`.
+ */
+export function displayedFieldKeys(elements: LayoutElement[], model: FormRecord, into = new Set<string>()): Set<string> {
+  for (const elem of elements) {
+    if (elem.type === 'field' && elem.key) {
+      if (!evaluateCondition(elem.invisibleExpr, { model })) into.add(elem.key);
+    } else if (elem.children) {
+      displayedFieldKeys(elem.children, model, into);
+    }
+  }
+  return into;
 }
 
 /** La mise en page porte-t-elle au moins un champ obligatoire ? (légende de l'astérisque) */

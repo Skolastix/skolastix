@@ -375,6 +375,12 @@ msgstr "Wizard"
 msgid "Le champ « %{label} » est obligatoire."
 msgstr "The “%{label}” field is required."
 
+#: src/components/form/useFormState.ts
+msgid "Enregistrement refusé : un champ est à corriger."
+msgid_plural "Enregistrement refusé : %{count} champs sont à corriger."
+msgstr[0] "Not saved: one field needs correcting."
+msgstr[1] "Not saved: %{count} fields need correcting."
+
 #: src/components/GenericDashboard.vue:4
 msgid "Calculé le %{date}"
 msgstr "Computed on %{date}"

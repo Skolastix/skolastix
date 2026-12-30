@@ -1,15 +1,17 @@
 // État de saisie de la fiche générique (architecture.md § 15.AX) : le brouillon (copie locale de
 // l'enregistrement, ou des valeurs communes en édition groupée), l'état enregistré et la détection de
 // saisie non enregistrée, l'appel `onchange` au serveur, la lecture des champs binaires absents d'une
-// ligne de liste, la validation des champs requis, et ce qui est envoyé à l'enregistrement.
+// ligne de liste, la validation des champs requis, les erreurs de validation renvoyées par le serveur
+// (`VALIDATION_ERROR`, `details.fields`), et ce qui est envoyé à l'enregistrement.
 // Sorti de GenericForm.vue (audit d'architecture GEN-1, étape 4) sans changement de comportement.
 import { computed, nextTick, reactive, ref, watch } from 'vue';
 import * as api from '../../services/api';
 import { useNotificationStore } from '../../stores/notifications';
-import { $gettext } from '../../i18n';
+import { $gettext, $ngettext } from '../../i18n';
+import { isApiError } from '../../services/apiError';
 import { DEFAULT_RECORD_COLOR } from '../../utils/recordColors';
 import { RELATION_NAMES_KEY } from '../../utils/relationNames';
-import { findFirstInvalidRequiredField, isValueEmpty, type LayoutPathStep } from './formLayout';
+import { displayedFieldKeys, findFirstInvalidRequiredField, findLayoutFieldPath, isValueEmpty, type LayoutPathStep } from './formLayout';
 import type { FormConfig, FieldDef, FormRecord, LayoutElement } from './formTypes';
 
 /** Ce que l'état lit des propriétés de la fiche. */
@@ -46,19 +48,34 @@ export function useFormState(props: FormStateSource, emitModel: (value: Model) =
 
   /** Messages d'erreur affichés sous les champs, par clé de champ. */
   const fieldErrors = reactive<Record<string, string>>({});
+  // Erreurs posées par le serveur : la valeur refusée de chaque champ (forme normalisée, voir
+  // normalizeForDirtyCheck). Un champ obligatoire vide n'en a pas : son erreur suit sa propre règle.
+  const refusedValues = new Map<string, string>();
 
-  // Une erreur disparaît dès que le champ est renseigné.
+  // Une erreur disparaît dès que le champ est renseigné (champ obligatoire), ou dès que sa valeur
+  // n'est plus celle que le serveur a refusée (erreur du serveur) — sans toucher aux autres champs.
   watch(() => localModel.value, (model) => {
     for (const key of Object.keys(fieldErrors)) {
-      if (!isValueEmpty(model?.[key])) delete fieldErrors[key];
+      const refused = refusedValues.get(key);
+      const cleared = refused === undefined
+        ? !isValueEmpty(model?.[key])
+        : JSON.stringify(normalizeForDirtyCheck(model?.[key])) !== refused;
+      if (cleared) {
+        delete fieldErrors[key];
+        refusedValues.delete(key);
+      }
     }
   }, { deep: true });
+
+  function clearFieldErrors() {
+    for (const key of Object.keys(fieldErrors)) delete fieldErrors[key];
+    refusedValues.clear();
+  }
 
   let oldLocalModelStr = '';
   let onchangeTimeout: ReturnType<typeof setTimeout> | null = null;
 
   function initializeModel() {
-    for (const key of Object.keys(fieldErrors)) delete fieldErrors[key];
     if (isMultiEdit.value) {
       const model: Model = {};
       props.fields.forEach(field => {
@@ -134,6 +151,11 @@ export function useFormState(props: FormStateSource, emitModel: (value: Model) =
     // enregistrement : la référence « enregistrée » (pristine) ne doit pas bouger, sinon la saisie
     // ne serait jamais vue comme modifiée.
     const isEcho = !isMultiEdit.value && oldLocalModelStr !== '' && JSON.stringify(props.modelValue) === oldLocalModelStr;
+    // Un nouvel enregistrement efface les erreurs affichées. L'écho d'une saisie n'efface que celle
+    // d'un champ obligatoire (comportement d'origine) : les erreurs du serveur restent jusqu'à ce que
+    // leur propre champ soit modifié — corriger un champ n'efface pas l'erreur des autres.
+    if (!isEcho) clearFieldErrors();
+    else for (const key of Object.keys(fieldErrors)) if (!refusedValues.has(key)) delete fieldErrors[key];
     initializeModel();
     if (!isEcho) resetPristine();
   }, { immediate: true, deep: true });
@@ -271,9 +293,47 @@ export function useFormState(props: FormStateSource, emitModel: (value: Model) =
     open(invalid.path);
     const message = $gettext('Le champ « %{label} » est obligatoire.', { label: invalid.label });
     fieldErrors[invalid.key] = message;
+    refusedValues.delete(invalid.key);
     notificationStore.showNotification('error', message);
     nextTick(() => focus(invalid.key));
     return false;
+  }
+
+  // Enregistrement refusé par la validation du serveur (`VALIDATION_ERROR` avec `details.fields`,
+  // services/apiError.ts — schéma Pydantic de la ressource, core/error_handlers.py) : chaque champ
+  // que la fiche affiche passe en erreur, avec le MÊME rendu que les champs obligatoires ci-dessus
+  // (message sous le champ, aria-invalid, aria-describedby) ; le chemin du premier (onglet, groupe
+  // repliable) est ouvert et il reçoit le focus. La notification ne répète pas les messages déjà
+  // placés sous leurs champs : une phrase courte, suivie des messages des champs que la fiche
+  // n'affiche pas (absents de la mise en page ou masqués), qui n'ont pas d'autre place. Rend `false`
+  // (rien affiché) pour toute autre erreur, ou si aucun champ cité n'est affiché : l'appelant la
+  // montre alors telle quelle (showError, message complet du serveur).
+  function showServerFieldErrors(error: unknown, layout: LayoutElement[], open: (path: LayoutPathStep[]) => void, focus: (key: string) => void): boolean {
+    if (!isApiError(error, 'VALIDATION_ERROR') || error.handled || error.fields.length === 0) return false;
+    const displayed = displayedFieldKeys(layout, localModel.value);
+    const shown = error.fields.filter(entry => displayed.has(entry.field));
+    if (shown.length === 0) return false;
+    clearFieldErrors();
+    for (const entry of shown) {
+      // Deux erreurs sur un même champ (ex. : deux lignes d'une liste intégrée) : messages cumulés.
+      fieldErrors[entry.field] = fieldErrors[entry.field] ? `${fieldErrors[entry.field]} ${entry.message}` : entry.message;
+      refusedValues.set(entry.field, JSON.stringify(normalizeForDirtyCheck(localModel.value?.[entry.field])));
+    }
+    const shownKeys = new Set(shown.map(entry => entry.field));
+    const first = findLayoutFieldPath(layout, (elem) => shownKeys.has(elem.key) && displayed.has(elem.key));
+    if (first) {
+      open(first.path);
+      nextTick(() => focus(first.key));
+    }
+    const others = [...new Set(error.fields.filter(entry => !displayed.has(entry.field)).map(entry => entry.message))];
+    const summary = $ngettext(
+      'Enregistrement refusé : un champ est à corriger.',
+      'Enregistrement refusé : %{count} champs sont à corriger.',
+      shownKeys.size,
+      { count: shownKeys.size },
+    );
+    notificationStore.showNotification('error', [summary, ...others].join('\n'));
+    return true;
   }
 
   // Construit ce qui est envoyé (et, hors édition groupée, fait de la saisie le nouvel état local —
@@ -325,6 +385,7 @@ export function useFormState(props: FormStateSource, emitModel: (value: Model) =
     fieldErrors,
     resetPristine,
     validateRequiredFields,
+    showServerFieldErrors,
     buildSubmitPayload,
     discardChanges,
   };
