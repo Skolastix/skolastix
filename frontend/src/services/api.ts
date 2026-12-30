@@ -410,11 +410,25 @@ export async function countGenericList(resource: string, params: Omit<GenericSea
 }
 
 /** Un groupe de `read_group` : valeur de chaque regroupement demandé (`[id, nom]` pour un lien),
- *  effectif (`__count`), agrégats (`champ:fonction`) et domaine de ses lignes (`__domain`). */
+ *  effectif (`__count`), agrégats (`champ:fonction`) et domaine de ses lignes (`__domain`) ; avec
+ *  `expand`, ses premières lignes (`__records`, des lignes de la route de liste). */
 export interface ReadGroupGroup {
   __count: number;
   __domain: unknown[];
+  __records?: Array<Record<string, unknown>>;
   [key: string]: unknown;
+}
+
+/** `expand` de `read_group` (architecture.md § 5.I) : les premières lignes de chaque groupe de la
+ *  page, lues en une requête — sauf si la page a plus de `maxGroups` groupes. */
+export interface ReadGroupExpand {
+  /** Lignes par groupe (la taille de page de la liste). */
+  limit: number;
+  /** Ordre des lignes, comme `order` de la liste. */
+  orderby?: string | null;
+  /** Projection des lignes, comme `fields` de la liste. */
+  fields?: string[] | null;
+  maxGroups: number;
 }
 
 export interface ReadGroupParams {
@@ -427,6 +441,7 @@ export interface ReadGroupParams {
   lazy?: boolean;
   offset?: number;
   limit?: number;
+  expand?: ReadGroupExpand | null;
   signal?: AbortSignal;
 }
 
@@ -440,6 +455,13 @@ export async function readGroup(resource: string, params: ReadGroupParams): Prom
   if (params.lazy === false) query.set('lazy', 'false');
   if (params.offset) query.set('offset', String(params.offset));
   if (params.limit) query.set('limit', String(Math.min(params.limit, MAX_SEARCH_LIMIT)));
+  if (params.expand) {
+    query.set('expand', 'true');
+    query.set('expand_limit', String(Math.min(params.expand.limit, MAX_SEARCH_LIMIT)));
+    if (params.expand.orderby) query.set('expand_orderby', params.expand.orderby);
+    if (params.expand.fields?.length) query.set('expand_fields', params.expand.fields.join(','));
+    query.set('expand_max_groups', String(params.expand.maxGroups));
+  }
   const response = await apiFetch(`/api/generic/${resource}/read_group?${query}`, { signal: params.signal });
   return response.json();
 }

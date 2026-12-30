@@ -28,7 +28,9 @@ export interface ListQueryOptions {
   filtersReady: Ref<boolean>;
   internalGroupBy: Ref<GroupByLevel[]>;
   isGrouped: ComputedRef<boolean>;
-  isPathExpanded: (path: string, level: number) => boolean;
+  isPathExpanded: (path: string, level: number, siblings: number) => boolean;
+  /** Dépliage d'office des groupes et son garde-fou (useListGrouping.ts). */
+  autoExpand: () => { level: number; maxGroups: number };
   isTreeMode: ComputedRef<boolean>;
   isTreeNodeExpanded: (id: unknown, level: number) => boolean;
   subtotalColumns: ComputedRef<string[]>;
@@ -93,7 +95,8 @@ export function useListQuery(props: ListQuerySource, options: ListQueryOptions) 
     treeBy: () => (isTreeMode.value ? props.listConfig?.treeBy ?? null : null),
     subtotalColumns: () => (isGrouped.value ? options.subtotalColumns.value : []),
     aggregatorOf: (key: string) => options.columnAggregator(key),
-    isGroupExpanded: (path: string, level: number) => options.isPathExpanded(path, level),
+    isGroupExpanded: (path: string, level: number, siblings: number) => options.isPathExpanded(path, level, siblings),
+    autoExpand: () => options.autoExpand(),
     isTreeNodeExpanded: (id: unknown, level: number) => options.isTreeNodeExpanded(id, level),
   };
   // Les deux sources existent ; seule celle qui sert la liste travaille (pickListData) : la même

@@ -6,6 +6,9 @@ import { computed, ref, watch, type ComputedRef } from 'vue';
 import type { DateGroupGranularity, GroupByLevel, ListGroupNode } from '../../composables/listData';
 import type { ListConfig, FieldDef, ListItem } from './listTypes';
 
+/** Garde-fou du dépliage d'office, à défaut de `listConfig.autoExpandMaxGroups`. */
+export const DEFAULT_AUTO_EXPAND_MAX_GROUPS = 50;
+
 export interface ListGroupingSource {
   fields?: FieldDef[];
   listConfig?: ListConfig;
@@ -91,15 +94,19 @@ export function useListGrouping(props: ListGroupingSource, options: ListGrouping
   // BRUTES des ancêtres) fait survivre ce choix aux reconstructions tant que les mêmes groupes
   // existent toujours après une édition. Même seuil pour la vue arbre (useListTree.ts).
   const autoExpandLevel = computed(() => props.listConfig?.autoExpandLevel ?? 0);
+  // Garde-fou (listConfig.autoExpandMaxGroups) : au-delà de ce nombre de groupes affichés ensemble
+  // (page de groupes, ou sous-groupes d'un même groupe), aucun n'est déplié d'office — chacun
+  // ouvert coûterait ses lignes. Même borne envoyée au serveur (`read_group`, `expand_max_groups`).
+  const autoExpandMaxGroups = computed(() => props.listConfig?.autoExpandMaxGroups ?? DEFAULT_AUTO_EXPAND_MAX_GROUPS);
 
-  function isPathExpanded(path: string, level: number): boolean {
+  function isPathExpanded(path: string, level: number, siblings = 0): boolean {
     const manuallyToggled = manuallyToggledPaths.value.has(path);
-    const defaultExpanded = level < autoExpandLevel.value;
+    const defaultExpanded = level < autoExpandLevel.value && siblings <= autoExpandMaxGroups.value;
     return manuallyToggled ? !defaultExpanded : defaultExpanded;
   }
 
   function isNodeExpanded(node: ListGroupNode): boolean {
-    return isPathExpanded(node.path, node.level);
+    return isPathExpanded(node.path, node.level, node.siblings ?? 0);
   }
 
   function toggleNodeExpanded(node: ListGroupNode) {
@@ -133,7 +140,7 @@ export function useListGrouping(props: ListGroupingSource, options: ListGrouping
 
   return {
     granularities, parseGroupBy, applyConfiguredGroupBy, groupableFields, internalGroupBy, isGrouped,
-    autoExpandLevel, isPathExpanded, isNodeExpanded, toggleNodeExpanded, visibleLeafRows,
+    autoExpandLevel, autoExpandMaxGroups, isPathExpanded, isNodeExpanded, toggleNodeExpanded, visibleLeafRows,
   };
 }
 

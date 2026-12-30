@@ -2835,7 +2835,7 @@ Rien n'a changé à l'écran. La question, pour chacun : faut-il l'activer ?
 | 13 | Route de l'emploi du temps d'un élève | C'est une lecture, hors du périmètre de GEN-5 — **à faire (décidé le 2026-12-30)** : `GET /api/timetable/students/{student_id}/timetable` devient une méthode de **lecture** de l'élève, appelée par le mécanisme générique (`/api/generic/students/{id}/call/timetable`, droit de lecture de `students`). Plus aucune route propre à `timetable_base` ; adapter `modules/timetable_base/api.ts` (`fetchStudentTimetable`), les tests et le contrat typé — **fait le 2026-12-30** (entrée 33) : méthode `Student.timetable` (`@requires_access("read")`, extension `StudentTimetable` de `timetable_base`), appelée par `POST /api/generic/students/{id}/call/timetable` ; contenu et droits inchangés (élève lu avec ses droits, 404 `NOT_FOUND` ; droit de lecture des cours) ; `routes.py` et `timetable_routes.py` de `timetable_base` supprimés, `/api/timetable` n'a plus aucune route (test) Décision du 2026-12-30 : l'appel reste en `POST` comme toute méthode (le choix d'Odoo), sans `GET` pour les méthodes de lecture — un décorateur `@requires_access("read")` posé par erreur sur une méthode qui écrit échapperait sinon au jeton d'écriture, au mode exclusif et à la protection CSRF. Conséquence acceptée : une lecture refusée pour jeton périmé affiche « Votre action n'a pas été appliquée » (cas rare). | 20, 33 |
 | 14 | Erreurs de validation champ par champ dans la fiche (`details.fields`) | Le serveur les envoie, la fiche ne les affiche pas encore — **à faire (décidé le 2026-12-30)** : la fiche lit `details.fields` d'une erreur `VALIDATION_ERROR` et, pour chaque champ, l'entoure de rouge avec son message en dessous ; elle ouvre l'onglet du premier champ en erreur et y place le curseur, comme pour les champs obligatoires qu'elle vérifie elle-même avant l'envoi. Les erreurs métier sans champ (chevauchement, doublon, `@constrains`) restent en notification — **fait le 2026-12-30** (entrée 34) : le `saveHandler` des écrans (fiche en panneau, fiche en fenêtre, `SingleRecordForm`) lève le refus et `GenericForm` l'affiche ; chaque champ cité et affiché passe dans `fieldErrors` (même rendu, `aria-invalid`, `aria-describedby` que les champs obligatoires), onglet ou pli du premier ouvert et focus, erreur effacée quand on modifie CE champ ; notification courte (« Enregistrement refusé : un champ est à corriger. »), suivie des messages des champs non affichés ; aucun champ affiché ou erreur sans `fields` : notification inchangée. Édition en ligne d'une ligne de liste : notification gardée (la cellule reprend son ancienne valeur, pas de canal jusqu'à la cellule) | 20, 34 |
 | 15 | Restauration d'une base PostgreSQL avec plusieurs processus | Il faut une vraie instance PostgreSQL pour la traiter — **laissé de côté le 2026-12-30**, noté « à tester » dans `roadmap.md` (§ 11) | 29 |
-| 16 | Groupes dépliés d'office | Une requête par groupe (≈ 30 sur Cours › Liste regroupée par matière) ; il faudrait faire évoluer `read_group` — **à faire (décidé le 2026-12-30)**, sur le modèle de `web_read_group(expand=…)` d'Odoo : (1) `listConfig.autoExpandLevel` reste l'option des `ui.json`, sans changement pour les écrans ; (2) `read_group` reçoit un paramètre `expand` et renvoie les groupes du premier niveau **avec leurs premières lignes, en une seule requête SQL** (fonction de fenêtre qui numérote les lignes de chaque groupe) ; le nombre de lignes par groupe est **la taille de page choisie dans la liste déroulante en bas de la liste** (et non une valeur fixe) ; « Voir plus » d'un groupe inchangé ; (3) garde-fou : au-delà d'un nombre de groupes (par exemple 50), pas de dépliage d'office ; plafond réglable dans le `listConfig` ; (4) sous-groupes et arbre : chargés au dépliage, comme aujourd'hui | 19 |
+| 16 | Groupes dépliés d'office | Une requête par groupe (≈ 30 sur Cours › Liste regroupée par matière) ; il faudrait faire évoluer `read_group` — **à faire (décidé le 2026-12-30)**, sur le modèle de `web_read_group(expand=…)` d'Odoo : (1) `listConfig.autoExpandLevel` reste l'option des `ui.json`, sans changement pour les écrans ; (2) `read_group` reçoit un paramètre `expand` et renvoie les groupes du premier niveau **avec leurs premières lignes, en une seule requête SQL** (fonction de fenêtre qui numérote les lignes de chaque groupe) ; le nombre de lignes par groupe est **la taille de page choisie dans la liste déroulante en bas de la liste** (et non une valeur fixe) ; « Voir plus » d'un groupe inchangé ; (3) garde-fou : au-delà d'un nombre de groupes (par exemple 50), pas de dépliage d'office ; plafond réglable dans le `listConfig` ; (4) sous-groupes et arbre : chargés au dépliage, comme aujourd'hui — **fait le 2026-12-30** (entrée 35) : `read_group(expand=true, expand_limit, expand_orderby, expand_fields, expand_max_groups)` renvoie avec chaque groupe de la page ses premières lignes (`__records`), lues pour tous les groupes en une requête SQL (`ROW_NUMBER() OVER (PARTITION BY …)`, SQLite et PostgreSQL ; many2one, sélection, booléen, date par période, champ lié et many2many), mêmes droits, projection et `relation_names` que la liste ; lignes par groupe = taille de page choisie (1 000 pour « Tout »), « Voir plus » aussi ; garde-fou `listConfig.autoExpandMaxGroups` (50 par défaut). Cours › Liste regroupée par matière : 32 → 2 requêtes HTTP, 1 010 → 52 requêtes SQL | 19, 35 |
 | 17 | Purge de `revoked_sessions` sans déconnexion | Proposée (au démarrage ou par une tâche régulière) ; aujourd'hui, chaque déconnexion purge — **à faire (décidé le 2026-12-30) : au démarrage du serveur**, dans chaque base, avec la même règle que la purge d'une déconnexion (`record_revocation`) : ne supprimer que les entrées dont la session aurait de toute façon expiré (`logged_in_at` antérieur à maintenant moins la durée de vie absolue). Une entrée encore utile (session de moins de 12 h) n'est jamais supprimée | 28 |
 | 18 | Contrôle de la paire de sites | Devenu redondant (la paire est toujours rangée dans le même ordre) ; il pourrait être retiré — **à faire (décidé le 2026-12-30)** : retirer le `@constrains` de la paire de sites (`site.py`) et le remplacer par une règle `_unique` sur la paire rangée (`_order_sites` et le CHECK garantissent déjà l'ordre), après avoir vérifié qu'aucune écriture ne passe à côté de ce rangement | 26 |
 | 19 | Fraîcheur des données en cache côté navigateur | **À faire (décidé le 2026-12-30)** : passer le `staleTime` des **données** (pages de liste, groupes, comptages : `LIST_STALE_TIME` de `composables/useServerListData.ts`, `COUNT_STALE_TIME` de `services/tileData.ts`, défaut de 60 s de `main.ts` pour les requêtes de données) à **0**, comme Odoo qui relit les données à chaque ouverture de vue : la version en mémoire s'affiche aussitôt, puis le serveur est relu en arrière-plan et l'écran mis à jour (plus de données vieilles de 30 à 60 s modifiées par un autre utilisateur). Les **métadonnées** (schéma, menus, actions : `staleTime: Infinity`) restent en cache pour la session | — |
@@ -3328,3 +3328,129 @@ Rien n'a changé à l'écran. La question, pour chacun : faut-il l'activer ?
   - l'édition groupée affiche aussi les champs en erreur (le refus d'un des enregistrements) ;
   - `reference-genere.md` périmé par l'autre session (ci-dessus).
 
+### 35. Décision n° 16 — groupes dépliés d'office : `read_group` avec `expand`, lignes de tous les groupes en une requête — suites du bilan — fait
+
+- **Serveur** (`core/api/read_group.py`, sur le modèle de `web_read_group(expand=…)` d'Odoo). Nouveaux
+  paramètres de `GET /api/generic/{r}/read_group` : `expand` (faux par défaut), `expand_limit` (lignes
+  par groupe, 1 à 1 000, 80 par défaut), `expand_orderby` (ordre des lignes, validé comme `order=` de
+  la liste : `check_order`, puis `order_clauses`, l'id départage), `expand_fields` (projection, validée
+  comme `?fields=` contre la ligne de liste : `requested_fields`, `make_read_group_endpoint` reçoit
+  désormais les champs et le schéma de la ligne), `expand_max_groups` (garde-fou, 50 par défaut).
+  Chaque groupe de la page porte alors `__records`. **Une seule requête SQL pour les lignes**
+  (`ranked_rows_query`) : sous-requête `id, clé du groupe, ROW_NUMBER() OVER (PARTITION BY clé ORDER BY
+  ordre de la liste)` sur les lignes lisibles (filtre de lecture `_apply_access_read_filter`) qui
+  vérifient le domaine (`search_clause`, même garde), restreinte aux clés des groupes de la page
+  (`IN (…)` et `IS NULL` pour le groupe vide), puis `select(modèle, clé)` joint sur `rang <=
+  expand_limit`, avec les options de chargement de la liste (`serialization_loader_options`). Les
+  lignes passent par `prefetch_for_serialization` et `serialize_records` comme une page de la liste
+  (projection, `relation_names`, champs calculés par lot) ; sans projection, par le schéma de la ligne
+  (`row_schema.model_validate`), comme la réponse de la route de liste. **Types de regroupement** : la
+  clé de partition est l'expression de regroupement elle-même — many2one, champ lié (sous-requête
+  corrélée), sélection (énumération), booléen (`coalesce(…, false)`), date par période
+  (`date_trunc`/`date()`), et **many2many** par les mêmes jointures que `read_group` (une ligne de deux
+  groupes est numérotée dans chacun ; aucun cas laissé au dépliage). Un seul regroupement à la fois :
+  `expand` avec `lazy=false` et plusieurs champs → 400 (message traduit, entrée ajoutée à la main à
+  `core/i18n/en.po`). Au-delà de `expand_max_groups` groupes dans la page : aucune ligne lue, pas de
+  `__records`.
+- **Front.** `listConfig.autoExpandLevel` inchangé pour les écrans. Nouvelle clé typée
+  **`listConfig.autoExpandMaxGroups`** (`ui_schema.py`, `ui.schema.json` et `ui.generated.ts` régénérés
+  par `npm run api:types` ; le contrat de l'API n'a pas bougé : les routes génériques n'y sont pas). Le
+  garde-fou est une seule règle dans `useListGrouping.ts::isPathExpanded(path, level, siblings)` :
+  déplié d'office si `level < autoExpandLevel` **et** `siblings <= autoExpandMaxGroups` (`siblings` :
+  nombre de groupes affichés ensemble, nouveau champ `ListGroupNode.siblings`, posé par les deux
+  sources : page de groupes, ou sous-groupes d'un groupe). `ListDataState` reçoit `siblings` et
+  `autoExpand()` (profondeur et garde-fou). `useServerListData.ts` : `expandOf(niveau)` ajoute `expand`
+  (taille de page, ordre de la liste, `fields` de la source, garde-fou) au `read_group` d'un niveau qui
+  est le **dernier** et déplié d'office — celui de premier niveau pour un regroupement à un niveau,
+  **et aussi celui des sous-groupes lus au dépliage d'un groupe** quand ils sont le dernier niveau
+  (même mécanisme, un appel de plus réduit : MEF par établissement puis niveau, une requête par
+  établissement au lieu d'une plus une par niveau ; le premier niveau d'un regroupement à deux niveaux
+  et l'arbre restent lus au dépliage, comme demandé). `nodeData(path, groupe)` choisit les données d'un
+  groupe déplié : celles chargées au dépliage si elles sont de la génération courante (ou en cours),
+  sinon les `__records` du groupe (même réponse que la génération, donc à jour), sauf si un « Voir
+  plus » en avait chargé davantage (relu à la même taille) ; les nœuds à charger sont relevés pendant la
+  construction des groupes (`groupTree`), plus par une seconde marche. **Taille par groupe** :
+  `groupRowsLimit` = taille de page (10/20/30/50/100), **1 000 pour « Tout »** — la plus grande page que
+  le serveur accepte (`MAX_LIST_LIMIT`) : « Tout » veut dire tout afficher, comme la liste plate qui lit
+  alors toutes ses lignes par pages de 1 000, et un groupe plus grand garde « Voir plus » ;
+  `GROUP_ROWS_LIMIT` (80) retiré. « Voir plus » ajoute une taille de page aux lignes affichées.
+  **Cache TanStack** : les lignes reçues vivent dans l'entrée `{readGroup: …}` (clé avec les paramètres
+  d'`expand`) ; un groupe déplié d'office ne fait jamais de seconde requête pour ses lignes (replier puis
+  rouvrir : aucune requête), seul un groupe ouvert à la main (pas de `__records`) ou un « Voir plus » lit
+  la route de liste. Aucune entrée par groupe n'est recopiée dans le cache des listes : elle ne serait
+  jamais lue (un groupe pourvu de lignes n'en demande pas), choix expliqué au § 15.AT.
+- **Mesures** (copie de la base de démo par l'API de sauvegarde de SQLite, dossier temporaire de la
+  session, administrateur local de test ajouté à la copie). **SQL** (requêtes rejouées dans le processus
+  par `TestClient` après amorçage, écouteur `before_cursor_execute`), Cours › Liste regroupée par
+  matière, 30 groupes de la première page, 31 champs projetés comme l'interface :
+
+  | | Requêtes HTTP | Requêtes SQL | Lignes | Octets | Traitement |
+  |---|---|---|---|---|---|
+  | avant (une lecture par groupe, 80 lignes) | 32 | 1 010 | 710 | 657 Ko | 572 ms |
+  | avant, 30 lignes par groupe | 32 | 1 002 | 449 | 422 Ko | 527 ms |
+  | après (`expand`, 30 lignes par groupe) | 2 | 52 | 449 | 422 Ko | 91 ms |
+  | après (`expand`, 80 lignes par groupe) | 2 | 61 | 710 | 657 Ko | 128 ms |
+
+  **Navigateur** (uvicorn seul sur la copie, port 8796, bundles construits à part — avant : front du
+  dernier commit extrait par `git archive`, après : l'arbre de travail — ; même serveur, même base) :
+  avant, 72 requêtes d'API pour l'ouverture de l'écran dont 32 pour la liste des cours (`read_group`,
+  nombre de lignes, 30 lectures de groupe de 80 lignes, 654 Ko) ; après, 43 dont 2 (`read_group` avec
+  `expand`, 422 Ko en 0,8 s, et le nombre de lignes).
+- **Vérifié dans le navigateur** (même copie, serveur arrêté ensuite ; celui du port 8000 jamais
+  touché) : Cours › Liste regroupée par matière : 30 groupes dépliés avec 449 lignes, aucune lecture
+  par groupe ; replier puis déplier un groupe : aucune requête ; « Voir plus (14 autres lignes) » :
+  une lecture de 60 lignes ; taille de page 10 : un seul `read_group` (`limit=10&expand_limit=10`) ;
+  « Tout » : un `read_group` (`expand_limit=1000`), 31 groupes, les 827 lignes, aucun « Voir plus » ;
+  regroupement par enseignant à 100 par page (85 groupes > 50) : `read_group` sans ligne (7 Ko), aucun
+  groupe déplié, aucune lecture de groupe ; MEF (deux niveaux, `autoExpandLevel: 2`) : premier niveau
+  sans `expand`, les sous-groupes de chaque établissement arrivent avec leurs lignes, aucune lecture de
+  ligne par niveau. Aucune erreur de console liée (seuls le service worker et les 401 d'avant la
+  connexion).
+- **Fichiers** : `backend/app/core/api/read_group.py`, `backend/app/core/api/generic.py` (une ligne :
+  arguments de `make_read_group_endpoint`), `backend/app/core/modules/ui_schema.py`,
+  `backend/app/core/modules/ui.schema.json` (régénéré), `backend/app/core/i18n/en.po` (**une entrée
+  ajoutée à la main**, après « Un même regroupement est demandé deux fois. » ; le reste des
+  modifications non commitées du fichier est à l'autre session) ; `frontend/src/services/api.ts`,
+  `composables/listData.ts`, `composables/useServerListData.ts`, `composables/useMemoryListData.ts`,
+  `components/list/useListGrouping.ts`, `components/list/useListQuery.ts`, `components/GenericList.vue`,
+  `types/ui.generated.ts` (régénéré) ; tests `backend/tests/test_generic_search.py`,
+  `backend/tests/test_query_budgets.py`, `frontend/src/components/GenericList.server.test.ts`.
+- **Tests et résultats** : `test_generic_search.py` (+14 : `expand` par many2one, sélection, booléen,
+  date à la semaine, champ lié ; many2many ; limite et ordre par groupe, ordre par défaut = celui de la
+  liste ; lignes identiques à celles de la route de liste, projetées ou non ; groupes de la page
+  seulement et garde-fou ; 5 refus ; droits : lignes lisibles seulement, aucun groupe sans droit ;
+  l'invariant `test_every_published_capability_works_on_the_server` exécute aussi la requête numérotée
+  pour chaque champ regroupable de chaque modèle) : **93 réussis sous SQLite et sous PostgreSQL**
+  (`SKOLASTIX_TEST_DB_BACKEND=postgres`). Budgets : `read_group courses (many2one, expand)` et
+  `(many2many, expand)` mesurés **50 + 0**, bornes 53 + 0,5 ; `test_query_budgets.py` : 24 réussis.
+  Voisins : `test_ui_json.py`, `test_ui_schema.py`, `test_api_contract.py`, `test_untranslated_texts.py`,
+  `test_i18n.py` (avec la recherche : 159 réussis), `test_stored_fields.py`, `test_generic_projection.py`
+  (37 réussis). `test_architecture_docs.py` : 4 réussis, 1 échec qui n'est pas de ce travail
+  (`test_generated_reference_is_up_to_date` : l'assistant `wizard_specialty_group_creations` et le
+  réglage `SPECIALTY_GROUP_DEFAULT_MAX_STUDENTS` de l'autre session manquent à `reference-genere.md` ;
+  régénéré pour vérifier qu'aucune ligne ne venait d'ici, puis remis tel quel). Front :
+  `GenericList.server.test.ts` (test des groupes ajusté : 30 lignes et « Voir plus » à 60 au lieu de 80
+  et 160 ; +3 : groupes dépliés d'office par `expand` sans requête par groupe, repli et dépli sans
+  requête, « Voir plus » et taille de page changée ; garde-fou ; deux niveaux). **Vitest : 1 029 réussis
+  (171 fichiers) ; typecheck sans erreur.** Cliquet : mypy 203 (= référence), knip 0 ; ruff 1 112 pour
+  1 106 et ESLint 1 057 pour 1 047, hausses toutes dans des fichiers de l'autre session (`I001`/`F401`
+  de `course.py`, `test_placement_class_parts.py`, `test_specialty_groups.py`,
+  `specialty_group_creation.py` ; `ListPreviewField.vue`), aucun fichier d'ici cité ; le cliquet
+  signale aussi « 1 de moins » sur chacun : références **non** resserrées (elles figeraient les
+  erreurs de l'autre session).
+- **Documentation** : architecture § 5.I (point 3, paragraphe `expand`, et mesures), § 9.L (budgets),
+  § 15.Z (`autoExpandMaxGroups`, règle de dépliage), § 15.AT (regroupement : taille de page, groupes
+  dépliés d'office, `nodeData` ; cache ; tests), § 15.AY (ligne de `useListGrouping.ts`), § 28.R
+  (exemple de clé ajoutée) ; `spec.md` FR-025, puce « Regroupement » (ligne 1282 : seul passage touché
+  ici) ; ligne 16 du tableau des décisions.
+- **Écarts et restes** :
+  - `expand` aussi sur les sous-groupes du dernier niveau lus au dépliage (au-delà de la lettre de la
+    consigne, même mécanisme ; à retirer d'une ligne dans `loadNode` si l'on n'en veut pas) ;
+  - avec « Tout », un regroupement déplié d'office peut lire jusqu'à 50 × 1 000 lignes : la borne
+    est celle d'une page de liste par groupe, et le garde-fou des 50 groupes s'applique ;
+  - une ligne d'un many2many présente dans plusieurs groupes est sérialisée une fois, envoyée dans
+    chacun ;
+  - pas d'`expand` en mode `lazy=false` à plusieurs regroupements (refusé, 400) ;
+  - le comptage des requêtes « avant » et « après » est fait dans le processus (sans le coût de
+    l'authentification par requête) : il sous-estime l'écart réel de requêtes SQL par requête HTTP ;
+  - suite complète du back non lancée (consigne).

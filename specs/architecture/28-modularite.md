@@ -1626,7 +1626,10 @@ des `ui.json`).
 
 **Ajouter une clé** : la déclarer dans le modèle de `ui_schema.py` (avec une `description` si son
 sens n'est pas évident : elle devient la documentation du type TypeScript), lancer `npm run
-api:types`, commiter les fichiers régénérés.
+api:types`, commiter les fichiers régénérés. Exemple (2026-12-30, décision n° 16 du suivi de
+l'audit) : `listConfig.autoExpandMaxGroups` (entier ≥ 0, défaut 50), garde-fou de `autoExpandLevel`
+— au-delà de ce nombre de groupes affichés ensemble, aucun n'est déplié d'office (§ 15.Z, § 15.AT,
+`read_group` avec `expand` au § 5.I).
 
 **Tests** : `backend/tests/test_ui_schema.py` (tous les `ui.json` des modules, chargés ou non, pour
 l'enveloppe ; l'arbre assemblé ; schéma commité à jour ; faute de frappe, synonyme retiré, libellé

@@ -5,9 +5,12 @@
 // - **Page** : `GET /api/generic/{r}?domain=&order=&skip=&limit=&fields=` ; « Tout » lit toutes les
 //   pages. La page affichée reste à l'écran pendant le chargement de la suivante (`placeholderData`),
 //   et la page d'après est préchargée.
-// - **Groupes** : `read_group` (effectifs et sous-totaux calculés par la base) ; les sous-groupes et
-//   les lignes d'un groupe se chargent quand on le déplie, par son domaine (`__domain`), 80 lignes à la
-//   fois (« Voir plus »).
+// - **Groupes** : `read_group` (effectifs et sous-totaux calculés par la base). Les groupes dépliés
+//   d'office (`listConfig.autoExpandLevel`) du dernier niveau arrivent AVEC leurs premières lignes
+//   (`expand`, une seule requête pour la page de groupes, comme `web_read_group(expand=…)` d'Odoo),
+//   sauf au-delà du garde-fou (`autoExpandMaxGroups`) ; les sous-groupes, et les lignes d'un groupe
+//   ouvert à la main, se chargent quand on le déplie, par son domaine (`__domain`). Lignes par groupe :
+//   la taille de page de la liste (« Tout » : 1 000), autant à chaque « Voir plus ».
 // - **Vue arbre** : les racines de la page, puis les enfants d'un nœud quand on le déplie ; un
 //   `read_group` sur le champ parent dit quelles lignes ont des enfants.
 // - **Cache** : clés `['genericList', ressource, {…}]` ; l'invalidation par préfixe
@@ -19,7 +22,7 @@ import { currentQueryClient } from './currentQueryClient';
 import { $gettext } from '../i18n';
 import {
   ApiError, readGroup, searchAllGenericList, searchGenericIds, searchGenericList,
-  type ReadGroupGroup,
+  type ReadGroupExpand, type ReadGroupGroup,
 } from '../services/api';
 import type { DomainNode } from '../utils/domain';
 import { fallbackRelationLabel } from '../utils/relationNames';
@@ -44,15 +47,14 @@ export interface ServerListHelpers {
   displayValue: (key: string, value: unknown) => string;
 }
 
-/** Lignes d'un groupe chargées à la fois (et à chaque « Voir plus »), comme la limite d'Odoo. */
-export const GROUP_ROWS_LIMIT = 80;
 /** Enfants d'un nœud de l'arbre lus d'un coup. */
 const TREE_CHILDREN_LIMIT = 1000;
 /** Une page lue reste fraîche 30 secondes : une liste remontée, la page suivante préchargée ne
  *  sont pas relues. Toute écriture l'invalide de toute façon (`resource:mutated`, jeton d'écriture
  *  périmé) ; celle d'un autre utilisateur apparaît au prochain affichage passé ce délai. */
 const LIST_STALE_TIME = 30_000;
-/** Plafond d'une page de la route de liste et de `read_group` (audit BACK-4). */
+/** Plafond d'une page de la route de liste et de `read_group` (audit BACK-4) — et lignes d'un groupe
+ *  lues à la fois quand la liste affiche « Tout » : la plus grande page que le serveur accepte. */
 const SERVER_LIMIT = 1000;
 
 /** Filtres d'égalité de la route de liste, en domaine (pour `read_group`, qui ne lit que lui). */
@@ -73,6 +75,13 @@ export function filtersDomain(filters: Record<string, unknown> | null | undefine
 function asError(error: unknown): ListDataError {
   if (error instanceof ApiError) return { status: error.status, message: error.message };
   return { status: 0, message: (error as Error)?.message || $gettext('Erreur lors du chargement de la liste.') };
+}
+
+/** Un nœud à charger : groupe déplié (sous-groupes ou lignes) ou nœud de l'arbre. */
+interface GroupLoad {
+  path: string;
+  node?: ListGroupNode;
+  treeId?: unknown;
 }
 
 interface NodeState {
@@ -109,6 +118,8 @@ export function useServerListData(
   const treeField = computed(() => (grouped.value ? null : state.treeBy()));
   const limit = computed(() => state.perPage());
   const offset = computed(() => (limit.value === null ? 0 : (state.page() - 1) * limit.value));
+  // Lignes d'un groupe lues à la fois (et à chaque « Voir plus ») : la taille de page choisie.
+  const groupRowsLimit = computed(() => limit.value ?? SERVER_LIMIT);
 
   // Garde la page affichée pendant le chargement d'une autre vue de la MÊME ressource, jamais d'une
   // ressource à une autre.
@@ -150,14 +161,21 @@ export function useServerListData(
   // --- Groupes ------------------------------------------------------------------------------
   const levels = computed(() => state.groupBy());
   const aggregateSpecs = computed(() => state.subtotalColumns().map((key) => `${key}:${state.aggregatorOf(key)}`));
+  // `expand` d'un `read_group` du niveau `level` : seulement s'il est le dernier (ses groupes ont des
+  // lignes, pas des sous-groupes) et déplié d'office. Le serveur ne lit aucune ligne au-delà du
+  // garde-fou, et la liste ne déplie alors aucun groupe (même borne, useListGrouping.ts).
+  function expandOf(level: number): ReadGroupExpand | null {
+    const { level: depth, maxGroups } = state.autoExpand();
+    if (level !== levels.value.length - 1 || level >= depth) return null;
+    return { limit: groupRowsLimit.value, orderby: order.value, fields: spec().fields || null, maxGroups };
+  }
+  const groupsParams = computed(() => ({
+    domain: fullDomain.value, groupby: levels.value.slice(0, 1).map(groupBySpec), aggregates: aggregateSpecs.value,
+    offset: offset.value, limit: limit.value, expand: expandOf(0),
+  }));
   const groupsQuery = useQuery({
-    queryKey: computed(() => ['genericList', resource(), {
-      readGroup: { domain: fullDomain.value, groupby: levels.value.slice(0, 1).map(groupBySpec), aggregates: aggregateSpecs.value, offset: offset.value, limit: limit.value },
-    }] as const),
-    queryFn: () => readGroup(resource(), {
-      domain: fullDomain.value, groupby: levels.value.slice(0, 1).map(groupBySpec), aggregates: aggregateSpecs.value,
-      offset: offset.value, limit: limit.value ?? SERVER_LIMIT,
-    }),
+    queryKey: computed(() => ['genericList', resource(), { readGroup: groupsParams.value }] as const),
+    queryFn: () => readGroup(resource(), { ...groupsParams.value, limit: groupsParams.value.limit ?? SERVER_LIMIT }),
     enabled: computed(() => isActive.value && grouped.value),
     placeholderData: sameResource,
     shallow: true,
@@ -179,7 +197,26 @@ export function useServerListData(
     return { value: raw, label: helpers.displayValue(level.key, raw) || String(raw) };
   }
 
-  function buildNodes(raw: ReadGroupGroup[], level: number, ancestors: unknown[]): ListGroupNode[] {
+  /**
+   * Données d'un groupe déplié : celles chargées au dépliage (`nodes`) si elles sont de la génération
+   * courante ou en cours de rechargement ; sinon ses premières lignes reçues avec les groupes
+   * (`__records` d'un `read_group` avec `expand`) — elles viennent de la même réponse que la
+   * génération, donc à jour —, sauf si « Voir plus » en avait chargé davantage (relu avec la même
+   * limite) ; sinon les données périmées, à relire. Un groupe déplié d'office n'a donc jamais de
+   * seconde requête pour ses lignes.
+   */
+  function nodeData(path: string, group: ReadGroupGroup): { data: NodeState | undefined; stale: boolean } {
+    const data = nodes.get(path);
+    if (data && (data.generation === generation.value || data.status === 'loading')) return { data, stale: false };
+    const records = group.__records;
+    if (records && !(data && data.limit > groupRowsLimit.value)) {
+      return { data: { generation: generation.value, status: 'done', rows: records, total: group.__count, limit: groupRowsLimit.value }, stale: false };
+    }
+    return { data, stale: true };
+  }
+
+  // Groupes affichés, et nœuds dépliés dont les données manquent ou sont périmées (à charger).
+  function buildNodes(raw: ReadGroupGroup[], level: number, ancestors: unknown[], wanted: GroupLoad[]): ListGroupNode[] {
     const levelDef = levels.value[level];
     const spec0 = groupBySpec(levelDef);
     const last = level === levels.value.length - 1;
@@ -194,36 +231,34 @@ export function useServerListData(
       }
       const node: ListGroupNode = {
         level, fieldKey: levelDef.key, rawValue: value, label, path, count: group.__count, subtotals,
-        domain: group.__domain as DomainNode, children: null, rows: null,
+        domain: group.__domain as DomainNode, children: null, rows: null, siblings: raw.length,
       };
-      if (state.isGroupExpanded(path, level)) {
-        const data = nodes.get(path);
+      if (state.isGroupExpanded(path, level, raw.length)) {
+        const { data, stale } = nodeData(path, group);
+        if (stale) wanted.push({ path, node });
         node.loading = !data || (data.status === 'loading' && !data.rows && !data.groups);
         if (data?.rows && last) {
           node.rows = data.rows;
           node.remaining = Math.max(0, (data.total ?? data.rows.length) - data.rows.length);
         }
-        if (data?.groups && !last) node.children = buildNodes(data.groups, level + 1, values);
+        if (data?.groups && !last) node.children = buildNodes(data.groups, level + 1, values, wanted);
       }
       return node;
     });
   }
 
-  const groups = computed<ListGroupNode[]>(() => (grouped.value ? buildNodes(groupsQuery.data.value?.groups || [], 0, []) : []));
+  const groupTree = computed(() => {
+    const wanted: GroupLoad[] = [];
+    const list = grouped.value ? buildNodes(groupsQuery.data.value?.groups || [], 0, [], wanted) : [];
+    return { list, wanted };
+  });
+  const groups = computed<ListGroupNode[]>(() => groupTree.value.list);
 
   // Nœuds dépliés dont les données manquent ou datent d'une génération précédente.
   const toLoad = computed(() => {
-    const wanted: Array<{ path: string; node?: ListGroupNode; treeId?: unknown }> = [];
+    const wanted: GroupLoad[] = [];
     if (!isActive.value) return wanted;
-    const walk = (list: ListGroupNode[]) => {
-      for (const node of list) {
-        if (!state.isGroupExpanded(node.path, node.level)) continue;
-        const data = nodes.get(node.path);
-        if (!data || (data.generation !== generation.value && data.status !== 'loading')) wanted.push({ path: node.path, node });
-        if (node.children) walk(node.children);
-      }
-    };
-    walk(groups.value);
+    wanted.push(...groupTree.value.wanted);
     for (const id of expandedTreeIds.value) {
       const path = `tree:${id}`;
       const data = nodes.get(path);
@@ -235,7 +270,7 @@ export function useServerListData(
   async function loadNode(path: string, node: ListGroupNode | undefined, treeId: unknown, rowLimit?: number) {
     const previous = nodes.get(path);
     const currentGeneration = generation.value;
-    const wantedLimit = rowLimit ?? previous?.limit ?? GROUP_ROWS_LIMIT;
+    const wantedLimit = rowLimit ?? Math.max(previous?.limit ?? 0, groupRowsLimit.value);
     nodes.set(path, { ...(previous || {}), generation: currentGeneration, status: 'loading', limit: wantedLimit });
     try {
       let next: NodeState;
@@ -245,7 +280,11 @@ export function useServerListData(
         const result = await queryClient.fetchQuery({ queryKey: ['genericList', resource(), { list: params }], queryFn: ({ signal }) => searchGenericList(resource(), { ...params, signal }) });
         next = { generation: currentGeneration, status: 'done', rows: result.items, total: result.total, limit: TREE_CHILDREN_LIMIT };
       } else if (node && node.level < levels.value.length - 1) {
-        const params = { domain: node.domain || [], groupby: [groupBySpec(levels.value[node.level + 1])], aggregates: aggregateSpecs.value, limit: SERVER_LIMIT };
+        // Sous-groupes : ceux du dernier niveau dépliés d'office arrivent avec leurs lignes (`expand`).
+        const params = {
+          domain: node.domain || [], groupby: [groupBySpec(levels.value[node.level + 1])], aggregates: aggregateSpecs.value,
+          limit: SERVER_LIMIT, expand: expandOf(node.level + 1),
+        };
         const result = await queryClient.fetchQuery({ queryKey: ['genericList', resource(), { readGroup: params }], queryFn: ({ signal }) => readGroup(resource(), { ...params, signal }) });
         next = { generation: currentGeneration, status: 'done', groups: result.groups, limit: wantedLimit };
       } else {
@@ -261,9 +300,11 @@ export function useServerListData(
     }
   }
 
+  // « Voir plus » : une taille de page de plus, à partir des lignes affichées (chargées au dépliage ou
+  // reçues avec les groupes).
   function loadMore(node: ListGroupNode) {
-    const data = nodes.get(node.path);
-    void loadNode(node.path, node, undefined, (data?.limit ?? GROUP_ROWS_LIMIT) + GROUP_ROWS_LIMIT);
+    const shown = Math.max(node.rows?.length ?? 0, nodes.get(node.path)?.limit ?? 0);
+    void loadNode(node.path, node, undefined, shown + groupRowsLimit.value);
   }
 
   // --- Vue arbre ----------------------------------------------------------------------------

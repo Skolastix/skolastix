@@ -192,15 +192,83 @@ describe('GenericList — liste servie par le serveur', () => {
     searchGenericList.mockClear();
     await w.findAll('.group-toggle-btn')[0].trigger('click');
     await settle();
-    const call = searchGenericList.mock.calls.find(([, p]) => p.limit === 80);
-    expect(call?.[1]).toMatchObject({ domain: [['subject_id', '=', 1]], offset: 0, limit: 80 });
-    // 80 lignes au plus, puis « Voir plus » pour la suite.
-    expect(lignes(w).length).toBe(80);
-    expect(w.find('.group-more-btn').text()).toContain('Voir plus (15 autres lignes)');
+    // Autant de lignes que la taille de page choisie (30), puis « Voir plus » pour la suite.
+    const call = searchGenericList.mock.calls.find(([, p]) => p.limit === 30);
+    expect(call?.[1]).toMatchObject({ domain: [['subject_id', '=', 1]], offset: 0, limit: 30 });
+    expect(lignes(w).length).toBe(30);
+    expect(w.find('.group-more-btn').text()).toContain('Voir plus (65 autres lignes)');
     searchGenericList.mockClear();
     await w.find('.group-more-btn').trigger('click');
     await settle();
-    expect(searchGenericList.mock.calls[0][1]).toMatchObject({ domain: [['subject_id', '=', 1]], limit: 160 });
+    expect(searchGenericList.mock.calls[0][1]).toMatchObject({ domain: [['subject_id', '=', 1]], limit: 60 });
+    w.unmount();
+  });
+
+  it('groupes dépliés d\'office : leurs premières lignes arrivent avec les groupes (expand), sans requête par groupe', async () => {
+    const groupe = (id: number, nom: string, count: number, size: number) => ({
+      subject_id: [id, nom], __count: count, 'duration_minutes:sum': 60 * count, __domain: [['subject_id', '=', id]],
+      __records: ROWS.filter((row) => row.subject_id === id).slice(0, size),
+    });
+    readGroup.mockImplementation(async (_resource: string, params: { expand?: { limit: number } }) => ({
+      length: 3, groups: [groupe(1, 'Maths', 32, params.expand?.limit ?? 0), groupe(2, 'Français', 32, params.expand?.limit ?? 0), groupe(3, 'Anglais', 31, params.expand?.limit ?? 0)],
+    }));
+    const w = await monter({ listConfig: { groupBy: ['subject_id'], autoExpandLevel: 1, defaultOrder: 'name desc' } });
+    // Une seule requête de groupes, avec les lignes : taille de page, ordre et projection de la liste.
+    expect(readGroup).toHaveBeenCalledTimes(1);
+    expect(readGroup.mock.calls[0][1]).toMatchObject({
+      groupby: ['subject_id'], limit: 30,
+      expand: { limit: 30, orderby: 'name desc', fields: ['id', 'name', 'subject_id', 'duration_minutes', 'hours'], maxGroups: 50 },
+    });
+    // Aucune lecture de lignes par groupe (seulement le nombre total de lignes, une ligne).
+    expect(searchGenericList.mock.calls.every(([, p]) => p.limit === 1)).toBe(true);
+    expect(lignes(w)).toHaveLength(90);
+    expect(w.findAll('.group-more-btn').map((b) => b.text())).toEqual([
+      'Voir plus (2 autres lignes)', 'Voir plus (2 autres lignes)', 'Voir plus (1 autres lignes)']);
+    // Replier puis déplier un groupe : ses lignes sont déjà là.
+    searchGenericList.mockClear();
+    await w.findAll('.group-toggle-btn')[0].trigger('click');
+    await settle();
+    expect(lignes(w)).toHaveLength(60);
+    await w.findAll('.group-toggle-btn')[0].trigger('click');
+    await settle();
+    expect(lignes(w)).toHaveLength(90);
+    expect(searchGenericList).not.toHaveBeenCalled();
+    // « Voir plus » : une taille de page de plus, au dépliage ordinaire.
+    await w.findAll('.group-more-btn')[0].trigger('click');
+    await settle();
+    expect(searchGenericList.mock.calls[0][1]).toMatchObject({ domain: [['subject_id', '=', 1]], order: 'name desc', limit: 60 });
+    // Taille de page changée : une nouvelle requête de groupes, avec autant de lignes par groupe.
+    readGroup.mockClear();
+    await w.find('.per-page-selector select').setValue('10');
+    await settle();
+    expect(readGroup.mock.calls.at(-1)?.[1]).toMatchObject({ limit: 10, expand: { limit: 10 } });
+    w.unmount();
+  });
+
+  it('garde-fou : au-delà de autoExpandMaxGroups groupes, aucun n\'est déplié d\'office', async () => {
+    readGroup.mockResolvedValue({
+      length: 3,
+      groups: [1, 2, 3].map((id) => ({ subject_id: [id, `M${id}`], __count: 1, __domain: [['subject_id', '=', id]] })),
+    });
+    const w = await monter({ listConfig: { groupBy: ['subject_id'], autoExpandLevel: 1, autoExpandMaxGroups: 2 } });
+    expect(readGroup.mock.calls[0][1]).toMatchObject({ expand: { maxGroups: 2 } });
+    expect(w.findAll('.group-toggle-btn').map((b) => b.attributes('aria-expanded'))).toEqual(['false', 'false', 'false']);
+    expect(searchGenericList.mock.calls.every(([, p]) => p.limit === 1)).toBe(true);
+    w.unmount();
+  });
+
+  it('deux niveaux : le premier sans lignes ; les sous-groupes dépliés d\'office arrivent avec leurs lignes', async () => {
+    readGroup.mockImplementation(async (_resource: string, params: { groupby: string[]; domain?: unknown[] }) => (
+      params.groupby[0] === 'subject_id'
+        ? { length: 1, groups: [{ subject_id: [1, 'Maths'], __count: 2, __domain: [['subject_id', '=', 1]] }] }
+        : { length: 1, groups: [{ duration_minutes: 60, __count: 2, __domain: [...(params.domain || []), ['duration_minutes', '=', 60]], __records: ROWS.slice(0, 2) }] }
+    ));
+    const w = await monter({ listConfig: { groupBy: ['subject_id', 'duration_minutes'], autoExpandLevel: 2 } });
+    expect(readGroup.mock.calls[0][1].expand).toBeNull();
+    expect(readGroup.mock.calls[1][1]).toMatchObject({ groupby: ['duration_minutes'], expand: { limit: 30 } });
+    expect(readGroup).toHaveBeenCalledTimes(2);
+    expect(lignes(w)).toHaveLength(2);
+    expect(searchGenericList.mock.calls.every(([, p]) => p.limit === 1)).toBe(true);
     w.unmount();
   });
 

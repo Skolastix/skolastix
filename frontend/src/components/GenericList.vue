@@ -299,6 +299,7 @@ const query = useListQuery(props, {
   isServerList, getFieldDef, getDisplayValue, isColumnSortable: columns.isColumnSortable,
   activeDomain, filtersReady: filters.filtersReady,
   internalGroupBy, isGrouped, isPathExpanded: grouping.isPathExpanded,
+  autoExpand: () => ({ level: grouping.autoExpandLevel.value, maxGroups: grouping.autoExpandMaxGroups.value }),
   isTreeMode, isTreeNodeExpanded: tree.isTreeNodeExpanded,
   subtotalColumns: totals.subtotalColumns, columnAggregator: totals.columnAggregator, tableWrapperRef,
 });

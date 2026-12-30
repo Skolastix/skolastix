@@ -154,6 +154,8 @@ export interface components {
             groupBy?: string[];
             /** @description Profondeur de regroupement dépliée au chargement. */
             autoExpandLevel?: number;
+            /** @description Garde-fou de `autoExpandLevel` : au-delà de ce nombre de groupes affichés ensemble (la page de groupes, ou les sous-groupes d'un groupe), aucun n'est déplié d'office (50 par défaut). */
+            autoExpandMaxGroups?: number;
             showGroupByWidget?: boolean;
             showFilterWidget?: boolean;
             predefinedFilters?: components["schemas"]["PredefinedFilter"][];

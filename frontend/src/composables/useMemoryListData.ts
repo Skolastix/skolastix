@@ -182,7 +182,7 @@ export function useMemoryListData(items: Ref<ListRow[]> | (() => ListRow[]), sta
     return {
       level, fieldKey: levels[level].key, rawValue: bucket.value, label: bucket.label,
       path: JSON.stringify(values), count: bucket.rows.length, subtotals,
-      children: last ? null : buckets(bucket.rows, levels[level + 1]).map((b) => buildNode(level + 1, b, values, levels)),
+      children: last ? null : buckets(bucket.rows, levels[level + 1]).map((b, _index, all) => ({ ...buildNode(level + 1, b, values, levels), siblings: all.length })),
       rows: last ? bucket.rows : null,
     };
   }
@@ -239,7 +239,8 @@ export function useMemoryListData(items: Ref<ListRow[]> | (() => ListRow[]), sta
     kind: 'memory',
     rows: computed(() => pageSlice(filtered.value)),
     total: computed(() => filtered.value.length),
-    groups: computed(() => pageSlice(groupTree.value)),
+    // Groupes de la page ; `siblings` : leur nombre (garde-fou du dépliage d'office).
+    groups: computed(() => pageSlice(groupTree.value).map((node, _index, page) => ({ ...node, siblings: page.length }))),
     groupTotal: computed(() => groupTree.value.length),
     treeRows,
     treeRootTotal: computed(() => treeRoots.value.length),

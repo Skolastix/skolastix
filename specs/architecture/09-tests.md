@@ -599,6 +599,9 @@ liste des cours filtrée par un domaine (relation traversée `teacher_ids.first_
 nom d'un lien `subject_id ilike`) et triée sur le nom de la matière : 22 + 0 (borne 25) ;
 `read_group` des cours par matière (many2one) et par enseignant (many2many), avec la somme des
 durées : 15 + 0 chacun (borne 18).
+Le même `read_group` avec `expand` (premières lignes de chaque groupe, toutes ici, lignes complètes :
+décision n° 16 du suivi de l'audit, § 5.I) : 50 + 0 chacun (borne 53), soit le `read_group` et une
+page de la liste des cours, sans pente ni par groupe, ni par ligne.
 
 **Champs calculés stockés** (§ 5.I, point 5, 2026-12-30) : deux **écritures** mesurées (un `PATCH`
 amorcé par une première écriture différente) qui déclenchent un recalcul — un élève qui change de

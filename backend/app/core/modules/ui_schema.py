@@ -130,6 +130,9 @@ class ListConfig(UiModel):
     frozenColumns: Optional[int] = Field(None, description="Nombre de premières colonnes figées à gauche.")
     groupBy: Optional[List[str]] = Field(None, description="Regroupement initial : `champ` ou `champ:granularité`.")
     autoExpandLevel: Optional[int] = Field(None, description="Profondeur de regroupement dépliée au chargement.")
+    autoExpandMaxGroups: Optional[int] = Field(
+        None, ge=0, description="Garde-fou de `autoExpandLevel` : au-delà de ce nombre de groupes affichés ensemble "
+        "(la page de groupes, ou les sous-groupes d'un groupe), aucun n'est déplié d'office (50 par défaut).")
     showGroupByWidget: Optional[bool] = None
     showFilterWidget: Optional[bool] = None
     predefinedFilters: Optional[List[PredefinedFilter]] = None

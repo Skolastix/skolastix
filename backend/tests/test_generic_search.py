@@ -41,12 +41,12 @@ pytestmark = pytest.mark.requires_modules("base_school_french", "timetable_base"
 CASES = json.loads((Path(__file__).parent / "domain_parity_cases.json").read_text(encoding="utf-8"))
 
 # Champs de plus que ceux du jeu commun, par code d'enseignant : civilité (many2one), naissance
-# (date : un mardi et un dimanche de la même semaine) et maximum d'heures par jour (champ lié à la
-# ligne de contraintes de l'enseignant).
+# (date : un mardi et un dimanche de la même semaine), maximum d'heures par jour (champ lié à la
+# ligne de contraintes de l'enseignant) et sexe (sélection).
 EXTRA = {
-    "A1": {"title": "Monsieur", "birth_date": date(1980, 1, 15), "max_hours_per_day": 6},
-    "B2": {"title": None, "birth_date": None, "max_hours_per_day": None},
-    "C3": {"title": "Madame", "birth_date": date(1980, 1, 20), "max_hours_per_day": 5},
+    "A1": {"title": "Monsieur", "birth_date": date(1980, 1, 15), "max_hours_per_day": 6, "gender": "M"},
+    "B2": {"title": None, "birth_date": None, "max_hours_per_day": None, "gender": None},
+    "C3": {"title": "Madame", "birth_date": date(1980, 1, 20), "max_hours_per_day": 5, "gender": "F"},
 }
 
 test_engine = make_test_engine()
@@ -109,6 +109,7 @@ def data():
                 "school_id": school.id, "first_name": "Prof", **{k: v for k, v in record.items() if k != "subject_ids"},
                 "subject_ids": [by_number[number] for number in record["subject_ids"]],
                 "title_id": titles[extra["title"]] if extra["title"] else None, "birth_date": extra["birth_date"],
+                "gender": extra["gender"],
             }
             teacher = Teacher.create(db, values)
             if extra["max_hours_per_day"] is not None:
@@ -342,6 +343,76 @@ def test_read_group_refuses_invalid_requests(client, params):
     assert client.get("/api/generic/teachers/read_group", params=params).status_code == 400
 
 
+# --- read_group avec `expand` : les premières lignes de chaque groupe, en une requête -------------
+
+def _expanded(client, groupby, **params):
+    """`{clé du groupe: codes de ses lignes}` d'un `read_group` avec `expand`."""
+    body = _groups(client, groupby=groupby, expand="true", expand_fields="code", **params)
+    key = lambda value: tuple(value) if isinstance(value, list) else value  # noqa: E731
+    return {key(g[groupby]): [row["code"] for row in g["__records"]] for g in body["groups"]}
+
+
+@pytest.mark.parametrize("groupby, expected", [
+    # many2one (avec son nom), sélection, booléen, date (semaine), champ lié (sous-requête corrélée)
+    ("title_id", {(2, "Madame"): ["C3"], (1, "Monsieur"): ["A1"], None: ["B2"]}),
+    ("gender", {"F": ["C3"], "M": ["A1"], None: ["B2"]}),
+    ("is_board_member", {False: ["B2", "C3"], True: ["A1"]}),
+    ("birth_date:week", {"1980-01-14": ["A1", "C3"], None: ["B2"]}),
+    ("max_hours_per_day", {5: ["C3"], 6: ["A1"], None: ["B2"]}),
+])
+def test_read_group_expand_gives_the_first_rows_of_each_group(client, groupby, expected):
+    assert _expanded(client, groupby, expand_orderby="code") == expected
+
+
+def test_read_group_expand_by_many2many_puts_a_row_in_each_of_its_groups(client, data):
+    franc, latin = data["subjects"][1], data["subjects"][2]
+    assert _expanded(client, "subject_ids", expand_orderby="code desc") == {
+        (franc, "FRANC"): ["A1"], (latin, "LATIN"): ["C3", "A1"], None: ["B2"]}
+
+
+def test_read_group_expand_limit_and_order_per_group(client):
+    # Deux non-membres : la limite s'applique dans chaque groupe, dans l'ordre demandé.
+    assert _expanded(client, "is_board_member", expand_limit=1, expand_orderby="code desc") == {False: ["C3"], True: ["A1"]}
+    assert _expanded(client, "is_board_member", expand_limit=1, expand_orderby="code") == {False: ["B2"], True: ["A1"]}
+    # Sans ordre : celui du modèle (`__default_order__`), comme la liste ; l'effectif reste complet.
+    body = _groups(client, groupby="is_board_member", expand="true", expand_limit=1, expand_fields="code")
+    listed = {g["is_board_member"]: _codes(client, g["__domain"])[:1] for g in body["groups"]}
+    assert {g["is_board_member"]: [r["code"] for r in g["__records"]] for g in body["groups"]} == listed
+    assert [g["__count"] for g in body["groups"]] == [2, 1]
+
+
+def test_read_group_expand_rows_are_list_rows(client, data):
+    """Mêmes lignes que la route de liste : projection, `relation_names` ; sans projection, toutes
+    les colonnes de la ligne de liste."""
+    body = _groups(client, groupby="is_board_member", expand="true", expand_fields="code,title_id", expand_orderby="code")
+    a1 = body["groups"][1]["__records"][0]
+    listed = client.get("/api/generic/teachers", params={"fields": "code,title_id", "ids": str(data["teachers"]["A1"])}).json()["items"][0]
+    assert a1 == listed and a1["relation_names"] == {"title_id": [data["titles"]["Monsieur"], "Monsieur"]}
+    full = _groups(client, groupby="is_board_member", expand="true", expand_orderby="code")["groups"][1]["__records"][0]
+    assert full == client.get("/api/generic/teachers", params={"ids": str(data["teachers"]["A1"])}).json()["items"][0]
+
+
+def test_read_group_expand_only_for_the_groups_of_the_page_and_under_the_guard(client):
+    body = _groups(client, groupby="title_id", expand="true", expand_fields="code", limit=2, offset=1)
+    assert [[r["code"] for r in g["__records"]] for g in body["groups"]] == [["A1"], ["B2"]]
+    # Plus de groupes dans la page que le garde-fou : aucune ligne (pas de dépliage d'office).
+    body = _groups(client, groupby="title_id", expand="true", expand_max_groups=2)
+    assert len(body["groups"]) == 3 and all("__records" not in g for g in body["groups"])
+    assert all("__records" not in g for g in _groups(client, groupby="title_id")["groups"])
+
+
+@pytest.mark.parametrize("params", [
+    {"groupby": "is_board_member,title_id", "lazy": "false"},  # un seul regroupement à la fois
+    {"groupby": "title_id", "expand_orderby": "display_name"},   # ordre non triable au serveur
+    {"groupby": "title_id", "expand_fields": "password_hash"},   # champ hors de la ligne de liste
+    {"groupby": "title_id", "expand_limit": "0"},
+    {"groupby": "title_id", "expand_limit": "1001"},
+])
+def test_read_group_expand_refuses_invalid_requests(client, params):
+    response = client.get("/api/generic/teachers/read_group", params={"expand": "true", **params})
+    assert response.status_code in (400, 422), response.text
+
+
 # --- Droits ------------------------------------------------------------------------------------------
 
 def test_rights_apply_to_lists_read_group_and_traversed_relations(client, data):
@@ -359,9 +430,15 @@ def test_rights_apply_to_lists_read_group_and_traversed_relations(client, data):
     assert [(g["is_board_member"], g["__count"], g["step:sum"]) for g in groups] == [(False, 1, 7), (True, 1, 3)]
     # Le nom d'une civilité reste visible (comme dans une ligne), sans droit sur les civilités.
     assert [g["title_id"] for g in _groups(client, groupby="title_id")["groups"]] == [[2, "Madame"], [1, "Monsieur"]]
+    # `expand` : les lignes lisibles seulement, avec les noms visibles d'une ligne.
+    assert _expanded(client, "is_board_member", expand_orderby="code") == {False: ["C3"], True: ["A1"]}
+    # Groupes d'un many2many : ceux de `read_group` (le nom d'une cible reste visible), lignes lisibles.
+    assert _expanded(client, "subject_ids", expand_orderby="code") == {
+        (data["subjects"][1], "FRANC"): ["A1"], (data["subjects"][2], "LATIN"): ["A1", "C3"]}
 
     _ACTING["user_id"] = data["nothing"]
     assert _groups(client, groupby="title_id") == {"length": 0, "groups": []}
+    assert _groups(client, groupby="title_id", expand="true") == {"length": 0, "groups": []}
 
 
 # --- Capacités publiées = ce que fait le serveur ---------------------------------------------------
@@ -400,7 +477,7 @@ def test_every_published_capability_works_on_the_server(data):
     champ publié regroupable se regroupe, au serveur, sur chaque modèle : une colonne qui se
     présente comme triable l'est vraiment (tables vides, requêtes exécutées)."""
     from backend.app.core.access_control import compile_search_domain
-    from backend.app.core.api.read_group import read_group
+    from backend.app.core.api.read_group import _parse_groupby, ranked_rows_query, read_group
 
     db = TestSessionLocal()
     failures = []
@@ -419,6 +496,10 @@ def test_every_published_capability_works_on_the_server(data):
                         db.execute(select(model.id).where(clause).limit(1)).all()
                     if published.get("groupable") is not False:
                         read_group(db, model, groupby=[field], limit=1)
+                        # `expand` : la requête des premières lignes de chaque groupe (fonction de
+                        # fenêtre), exécutée même sur une table vide.
+                        group = _parse_groupby(db, model, [field])[0]
+                        db.execute(ranked_rows_query(db, model, group, None, order=None, per_group=1, keys=[None])).all()
                     if published.get("aggregator") and groupable:
                         read_group(db, model, groupby=groupable[:1], fields=[field], limit=1)
                 except Exception as error:  # noqa: BLE001 — on relève tout, pour un seul rapport

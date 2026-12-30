@@ -53,9 +53,12 @@ export interface ListGroupNode {
   domain?: DomainNode;
   children: ListGroupNode[] | null;
   rows: ListRow[] | null;
-  /** Lignes du groupe non chargées (plus de `GROUP_ROWS_LIMIT`) : « Voir plus » les charge. */
+  /** Lignes du groupe non chargées (au-delà de la taille de page) : « Voir plus » les charge. */
   remaining?: number;
   loading?: boolean;
+  /** Nombre de groupes affichés avec lui (la page de groupes, ou les sous-groupes de son parent) :
+   *  au-delà de `listConfig.autoExpandMaxGroups`, aucun n'est déplié d'office. */
+  siblings?: number;
 }
 
 /** Ordre demandé par la liste : la colonne triée, sinon l'ordre par défaut de l'écran. */
@@ -80,8 +83,11 @@ export interface ListDataState {
   subtotalColumns: () => string[];
   /** Agrégat d'une colonne (somme par défaut, ou moyenne). */
   aggregatorOf: (key: string) => 'sum' | 'avg';
-  /** Un groupe est-il déplié ? */
-  isGroupExpanded: (path: string, level: number) => boolean;
+  /** Un groupe est-il déplié ? `siblings` : nombre de groupes affichés avec lui (garde-fou). */
+  isGroupExpanded: (path: string, level: number, siblings: number) => boolean;
+  /** Dépliage d'office (`listConfig.autoExpandLevel`) et son garde-fou (`autoExpandMaxGroups`) :
+   *  la source serveur lit les lignes des groupes dépliés d'office avec les groupes (`expand`). */
+  autoExpand: () => { level: number; maxGroups: number };
   /** Un nœud de l'arbre est-il déplié ? */
   isTreeNodeExpanded: (id: unknown, level: number) => boolean;
 }

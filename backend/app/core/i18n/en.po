@@ -317,6 +317,10 @@ msgstr "Unknown grouping period: “{granularity}” (day, week, month, year)."
 msgid "Un même regroupement est demandé deux fois."
 msgstr "The same grouping is requested twice."
 
+#: backend/app/core/api/read_group.py:295
+msgid "« expand » ne déplie qu'un seul regroupement à la fois (les sous-groupes se lisent au dépliage)."
+msgstr "“expand” unfolds a single grouping at a time (subgroups are read when unfolded)."
+
 #: backend/app/core/api/read_group.py:169
 #, python-brace-format
 msgid "« {field} » n'est pas un champ agrégeable."

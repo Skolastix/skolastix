@@ -113,6 +113,14 @@ BUDGETS: dict[str, Budget] = {
     "liste courses (domaine et tri)": Budget(fixed=25, per_unit=0.5),
     "read_group courses (many2one)": Budget(fixed=18, per_unit=0.5),
     "read_group courses (many2many)": Budget(fixed=18, per_unit=0.5),
+    # `read_group` avec `expand` (groupes dépliés d'office d'une liste, architecture.md § 5.I) : les
+    # groupes et toutes leurs lignes complètes (les lignes de la liste des cours), lues pour tous les
+    # groupes en une requête (fonction de fenêtre), puis comme une page de la liste (une requête par
+    # relation chargée en lot) — mesuré le 2026-12-30 : 50 + 0 et 50 + 0, soit le `read_group` (15)
+    # et la page de liste des cours (48) moins leurs requêtes communes ; sans pente, quel que soit le
+    # nombre de groupes.
+    "read_group courses (many2one, expand)": Budget(fixed=53, per_unit=0.5),
+    "read_group courses (many2many, expand)": Budget(fixed=53, per_unit=0.5),
     # Calcul.
     "score": Budget(fixed=51, per_unit=0.5),
     "problème du solveur": Budget(fixed=58, per_unit=0.5),
@@ -307,6 +315,16 @@ def test_read_group_query_budget(client, groupby, name):
     small, large = _measure(client, lambda school_id: (
         f"/api/generic/courses/read_group?groupby={groupby}&fields=duration_minutes:sum"))
     _check(f"read_group courses ({name})", small, large)
+
+
+@pytest.mark.parametrize("groupby, name", [("subject_id", "many2one"), ("teacher_ids", "many2many")])
+def test_read_group_expand_query_budget(client, groupby, name):
+    """`read_group` avec `expand` : les premières lignes de chaque groupe en une requête, sans N+1
+    (ni par groupe, ni par ligne)."""
+    small, large = _measure(client, lambda school_id: (
+        f"/api/generic/courses/read_group?groupby={groupby}&fields=duration_minutes:sum"
+        "&expand=true&expand_limit=500&expand_orderby=subject_id"))
+    _check(f"read_group courses ({name}, expand)", small, large)
 
 
 def test_score_query_budget(client):

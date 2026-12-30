@@ -457,6 +457,27 @@ l'établissement des budgets, quelle que soit sa taille).
 - `limit` (1 000 au plus, et par défaut) et `offset` : une page de groupes ; `length` les compte tous.
 - Droits : ceux d'une lecture ordinaire (filtre de lecture de l'utilisateur, garde du domaine) ; un
   utilisateur sans droit de lecture reçoit `{"length": 0, "groups": []}`.
+- **`expand`** (décision n° 16 du suivi de l'audit, 2026-12-30), le `web_read_group(expand=…)`
+  d'Odoo : `expand=true&expand_limit=30&expand_orderby=name desc&expand_fields=id,name,…` — chaque
+  groupe de la page porte aussi ses **premières lignes** (`__records`), les `expand_limit` premières
+  (1 000 au plus, 80 par défaut) dans l'ordre `expand_orderby` (celui de la liste, à défaut l'ordre
+  du modèle ; validé comme `order=`). Elles sont lues pour **tous les groupes de la page en une seule
+  requête SQL** (`read_group.py::ranked_rows_query`) : les lignes lisibles qui vérifient le domaine
+  sont numérotées dans leur groupe, `ROW_NUMBER() OVER (PARTITION BY <clé du groupe> ORDER BY
+  <ordre de la liste, id>)`, restreintes aux clés des groupes de la page, puis seules celles de rang
+  `<= expand_limit` sont chargées (SQLite ≥ 3.25 et PostgreSQL). La clé est l'expression de
+  regroupement elle-même : many2one et champ lié (sous-requête corrélée), sélection, booléen (vide =
+  faux), date par période, et many2many par ses jointures (une ligne de deux groupes est numérotée
+  dans chacun). Les lignes sont celles de la route de liste : mêmes droits (filtre de lecture dans la
+  requête numérotée), même projection (`expand_fields`, validé comme `?fields=` contre la ligne de
+  liste ; sans projection, lignes passées par le schéma de la ligne), mêmes `relation_names`, mêmes
+  champs calculés par lot et collections chargées en lot (`serialize_records`,
+  `serialization_loader_options`). Un seul regroupement à la fois (`lazy`, ou un seul champ ; sinon
+  400) : les sous-groupes se lisent au dépliage. **Garde-fou** : au-delà de `expand_max_groups`
+  groupes dans la page (50 par défaut, `listConfig.autoExpandMaxGroups` côté interface), aucune ligne
+  n'est lue et les groupes n'ont pas de `__records`. Budgets (§ 9.L) : 50 + 0 requêtes pour les cours
+  regroupés par matière ou par enseignant, toutes leurs lignes complètes — le `read_group` (15) et une
+  page de liste (48), sans pente quel que soit le nombre de groupes.
 
 **4. Champs calculés : une expression SQL, ou aucune capacité.** Le serveur ne trie, ne filtre et ne
 regroupe que ce qu'il peut écrire en SQL. Comme pour un champ calculé non stocké d'Odoo, un champ
@@ -659,6 +680,14 @@ ce que lisaient ces champs : `teachers` 31 → 28 requêtes, `divisions` 26 → 
 `read_group` des cours par matière avec somme des durées (31 groupes) : 12 requêtes, 11 ms ; par
 enseignant (many2many, 85 groupes) : 12 requêtes ; des services par classe (champ lié) avec la somme
 des durées : 12 requêtes. Budgets (§ 9.L) : liste filtrée et triée 22 + 0, `read_group` 15 + 0.
+
+**Mesures de `expand`** (2026-12-30, copie de la base de démo, administrateur de test, requêtes
+rejouées dans le processus après amorçage) — Cours › Liste regroupée par matière, première page de
+30 groupes, lignes projetées comme l'interface (31 champs) : **avant**, `read_group`, nombre de lignes,
+puis une lecture par groupe déplié d'office, **32 requêtes HTTP et 1 010 requêtes SQL** (80 lignes
+par groupe, 710 lignes, 657 Ko ; 1 002 SQL à 30 lignes par groupe) ; **après**, `read_group` avec
+`expand` et le nombre de lignes, **2 requêtes HTTP et 52 requêtes SQL** (30 lignes par groupe,
+449 lignes, 422 Ko ; 61 SQL à 80 lignes par groupe), 91 ms de traitement contre 527 ms.
 
 ### J. Contrat typé de l'API : types TypeScript générés (`core/api/contract.py`, 2026-12-30)
 

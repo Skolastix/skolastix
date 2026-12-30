@@ -1391,7 +1391,7 @@ for resource_name, model in MODEL_MAP.items():
         # `/{item_id}`, pour la même raison.
         router.add_api_route(
             path=f"/{resource_name}/read_group",
-            endpoint=make_read_group_endpoint(model),
+            endpoint=make_read_group_endpoint(model, row_fields, row_schema),
             methods=["GET"],
             response_model=Dict[str, Any],
             summary=f"Regrouper des {resource_name} (effectifs et agrégats)",

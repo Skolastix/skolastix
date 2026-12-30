@@ -1395,6 +1395,11 @@ jusqu'au 2ᵉ niveau au chargement (`autoExpandLevel: 2`).
   dates produirait quasiment un groupe par ligne.
 - `autoExpandLevel?: number` (défaut `0`, tout replié) — profondeur dépliée par défaut au
   chargement.
+- `autoExpandMaxGroups?: number` (défaut `50`, 2026-12-30) — garde-fou de `autoExpandLevel` : au-delà
+  de ce nombre de groupes affichés ensemble (la page de groupes de premier niveau, ou les sous-groupes
+  d'un même groupe : `ListGroupNode.siblings`), aucun n'est déplié d'office — chacun ouvert coûterait
+  ses lignes. Même borne envoyée au serveur (`expand_max_groups`, § 15.AT), même règle pour une liste
+  en mémoire ; un clic déplie toujours un groupe.
 - `showGroupByWidget?: boolean` (défaut `true`) — affiche le widget de sélection des champs de
   regroupement (voir plus bas).
 
@@ -1440,7 +1445,7 @@ déplié vivait sur les nœuds, toute édition en ligne replierait tous les grou
 ancêtres + celle du nœud, jamais des libellés résolus — asynchrones après montage — ni une simple
 concaténation, sujette aux collisions) manuellement basculés par l'utilisateur, toujours réassigné
 (même patron que `selectedCells` dans `GenericPivot.vue`) : `isExpanded(node) = manuallyToggled XOR
-(node.level < autoExpandLevel)`. Purgé (`watch`) à chaque changement de `internalGroupBy` — changer
+(node.level < autoExpandLevel && node.siblings <= autoExpandMaxGroups)`. Purgé (`watch`) à chaque changement de `internalGroupBy` — changer
 les champs de regroupement change ce qu'un `path` représente conceptuellement.
 
 **Pagination** : en mode groupé, `currentPage`/`perPage` portent sur le **nombre de groupes de
@@ -2754,7 +2759,21 @@ premier niveau (`ListGroupNode` : libellé, effectif en **lignes** comme Odoo, s
 - **Regroupement** : `read_group(groupby=[premier niveau], fields=["col:sum"|"col:avg"…], offset,
   limit)` — les groupes de premier niveau sont paginés comme avant. Un groupe déplié charge ses
   sous-groupes (`read_group` sur son `__domain`, niveau suivant) ou ses lignes (`?domain=__domain`,
-  **80 lignes**, puis « Voir plus (N autres lignes) », comme Odoo). Libellés : `[id, nom]` d'un lien,
+  autant que **la taille de page choisie** en bas de la liste — 10 à 100, 1 000 pour « Tout », la plus
+  grande page du serveur —, puis « Voir plus (N autres lignes) », une taille de page de plus ; 80 fixes
+  jusqu'au 2026-12-30). **Groupes dépliés d'office** (`autoExpandLevel`, décision n° 16 du suivi de
+  l'audit, 2026-12-30) : quand le niveau demandé est le dernier (ses groupes ont des lignes) et déplié
+  d'office, le `read_group` porte `expand` (§ 5.I : taille de page, ordre et projection de la liste,
+  garde-fou `autoExpandMaxGroups`) et chaque groupe arrive **avec ses premières lignes**
+  (`__records`) : Cours › Liste regroupée par matière, 2 requêtes au lieu de 32 (une par groupe
+  déplié), 52 requêtes SQL au lieu de 1 010 (mesures au § 5.I). C'est aussi vrai des sous-groupes du
+  dernier niveau lus au dépliage d'un groupe (MEF par établissement puis niveau : une requête par
+  établissement, plus une par niveau) ; le premier niveau d'un regroupement à plusieurs niveaux, et la
+  vue arbre, restent lus au dépliage. Les lignes reçues servent le groupe tant qu'aucune lecture plus
+  récente n'existe (`nodeData` : celles chargées au dépliage, de la génération courante, priment ;
+  celles d'un « Voir plus » sont relues à la même taille après une écriture) : un groupe déplié
+  d'office, replié puis rouvert, ne fait aucune requête. Au-delà du garde-fou, le serveur ne lit
+  aucune ligne et aucun groupe n'est déplié. Libellés : `[id, nom]` d'un lien,
   période d'une date (`formatDateGroupLabel`, le serveur renvoie le premier jour : semaine ISO « W53
   2026 », « Mars 2026 »), libellé d'option, « Aucune valeur ». Granularités : jour, semaine, mois, année
   — pas de **trimestre** au serveur, le sélecteur ne le propose plus pour ces listes
@@ -2782,7 +2801,9 @@ premier niveau (`ListGroupNode` : libellé, effectif en **lignes** comme Odoo, s
   La fiche ouverte, elle, reste sur l'enregistrement.
 
 **3. Cache** (TanStack Query, § 15.T). Clés `['genericList', r, {filters, domain, order, offset,
-limit, fields}]` (page), `{readGroup: …}` (groupes), `{tree: …}` (racines), `{total: domaine}`
+limit, fields}]` (page), `{readGroup: …}` (groupes, avec les paramètres d'`expand` : une autre taille
+de page, un autre ordre ou une autre projection font une autre requête de groupes ; les lignes reçues
+vivent dans cette entrée, pas d'entrée par groupe à tenir à jour), `{tree: …}` (racines), `{total: domaine}`
 (nombre de lignes d'une liste groupée), `{count: domaine}` (tuiles, ci-dessous) : **toutes sous le
 préfixe de la ressource**, si bien que l'invalidation par préfixe déjà en place
 (`invalidateResourceCache`, après toute écriture) marque tout périmé et ne recharge que ce qui est
@@ -2888,7 +2909,9 @@ requises, classes, élèves : ≈ 1,4 Mo).
 local, libellés des périodes), `components/GenericList.server.test.ts` (page, projection et total ;
 tri au serveur, colonne non triable ; page suivante préchargée ; « Sélectionner les N lignes
 correspondantes » et suppression groupée de lignes non chargées ; groupes et sous-totaux par
-`read_group`, lignes au dépliage, « Voir plus » ; filtre refusé, message et retrait ; « correspond à »
+`read_group`, lignes au dépliage, « Voir plus » à la taille de page ; groupes dépliés d'office avec
+leurs lignes par `expand`, sans requête par groupe, repli puis dépli sans requête, taille de page
+changée ; garde-fou ; deux niveaux, sous-groupes avec leurs lignes ; filtre refusé, message et retrait ; « correspond à »
 envoyé tel quel ; brouillons), `services/tileData.test.ts` (comptage au serveur, replis),
 `GenericPivot.readGroup.test.ts`, `GenericListModal.selection.test.ts` (source, recherche après une
 pause), `utils/tiles.test.ts`, `utils/domain.test.ts` (évaluateur réduit) ; les tests des listes en
@@ -3221,7 +3244,7 @@ inchangés ; les dix-sept fichiers `GenericList.*.test.ts` passent sans retouche
 | `list/ListHeader.vue` | en-tête : sur-en-têtes (`columnGroups`), tri, entonnoir (§ 15.AO), poignée de largeur, glisser des colonnes, case « tout sélectionner » (état indéterminé), sélecteur de colonnes téléporté (§ 15.K) |
 | `list/ListPagination.vue` | barre du bas : « N éléments sur T », taille de page (« Tout »), navigation |
 | `list/useListQuery.ts` | tri, page, taille de page, **source de données** (§ 15.AT : serveur ou mémoire, `pickListData` — aucune seconde source), total, erreur de filtre, lignes de la page et brouillons, lignes chargées par identifiant, fenêtrage virtuel de « Tout » |
-| `list/useListGrouping.ts`, `list/useListTree.ts` | niveaux de regroupement (copie de `listConfig.groupBy`, granularités), groupes dépliés, feuilles visibles ; vue arbre (activation, nœuds dépliés) |
+| `list/useListGrouping.ts`, `list/useListTree.ts` | niveaux de regroupement (copie de `listConfig.groupBy`, granularités), groupes dépliés (dépliage d'office et son garde-fou `autoExpandMaxGroups`), feuilles visibles ; vue arbre (activation, nœuds dépliés) |
 | `list/useListSelection.ts`, `list/useListKeyboard.ts` | sélection (clic, Ctrl, Maj, case, page, domaine), sélection restaurée, confirmation avant changement (§ 15.AI), vérification après écriture ; tabindex itinérant, flèches, Entrée, Espace, Ctrl+A, Ctrl+C, liste active |
 | `list/useListColumns.ts` | colonnes affichées et leur ordre, largeurs, glisser, colonnes figées, ce que permet chaque colonne (tri, filtre, saisie, requis) |
 | `list/useInlineEdit.ts` | brouillon d'une ligne et envoi groupé au départ du focus (ou immédiat), filets de sécurité (clic hors de la liste, démontage, dépli de l'arbre) |
