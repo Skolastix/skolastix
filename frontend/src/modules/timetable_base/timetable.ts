@@ -69,6 +69,25 @@ export const periodTypesList = ref<NamedRecord[]>([]);
 export const periodsList = ref<any[]>([]);
 export const groupsList = ref<any[]>([]);
 export const classPartsList = ref<any[]>([]);
+
+// Classes atteintes par un cours (spec.md, « Ce que montre une classe ») : ses classes directes, et
+// celles des parties de classe de ses groupes et de ses parties. Un cours de groupe n'a pas de classe
+// directe : sans ce calcul, il n'apparaissait dans la vue d'aucune classe (constat C14).
+const divisionOfClassPart = computed(() => new Map<number, number>(
+  classPartsList.value.filter(cp => cp.division_id != null).map(cp => [cp.id, cp.division_id]),
+));
+const classPartsOfGroup = computed(() => new Map<number, number[]>(
+  groupsList.value.map(g => [g.id, g.class_part_ids || []]),
+));
+export function courseDivisionIds(course: Pick<Course, 'division_ids' | 'group_ids' | 'class_part_ids'>): number[] {
+  const ids = new Set<number>(course.division_ids || []);
+  const parts = [...(course.class_part_ids || []), ...(course.group_ids || []).flatMap(id => classPartsOfGroup.value.get(id) || [])];
+  for (const part of parts) {
+    const division = divisionOfClassPart.value.get(part);
+    if (division != null) ids.add(division);
+  }
+  return [...ids];
+}
 export const materialsList = ref<any[]>([]);
 export const subjectsList = ref<any[]>([]);
 

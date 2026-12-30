@@ -170,7 +170,7 @@ import { storeToRefs } from 'pinia';
 import BaseIcon from '../../../components/BaseIcon.vue';
 import HeatmapTooltip, { type HeatmapTooltipInfo, type HeatmapTooltipReason } from './HeatmapTooltip.vue';
 import { useGridStore } from '../stores/grid';
-import { groupsList } from '../timetable';
+import { groupsList, courseDivisionIds } from '../timetable';
 import { dayOfWeekLabel } from '../../../utils/date';
 import { formatDuration, formatTime } from '../../../utils/format';
 import { fetchResourceAccess } from '../../../services/access';
@@ -600,7 +600,7 @@ const pendingCounts = computed(() => {
     if (c.timeslot_id !== null || c.parent_id) continue;
     add('teacher', c.teacher_ids);
     add('non_teaching_staff', c.non_teaching_staff_ids);
-    add('division', c.division_ids);
+    add('division', courseDivisionIds(c));
     add('classroom', dataStore.courseClassroomIdsMap[c.id]);
   }
   return counts;
@@ -728,7 +728,7 @@ const noSelection = computed(() => props.selectedTeacherIds.length === 0 && prop
 function matchesSelection(course: Course): boolean {
   const some = (ids: number[] | undefined, selected: number[] | undefined) => !!ids && !!selected && selected.length > 0 && ids.some(id => selected.includes(id));
   return some(course.teacher_ids, props.selectedTeacherIds)
-    || some(course.division_ids, props.selectedDivisionIds)
+    || some(courseDivisionIds(course), props.selectedDivisionIds)
     || some(dataStore.courseClassroomIdsMap[course.id], props.selectedClassroomIds)
     || some(course.non_teaching_staff_ids, props.selectedNonTeachingStaffIds)
     || some(course.group_ids, props.selectedGroupIds);
@@ -782,7 +782,8 @@ const displayedItems = computed<Course[]>(() => {
 function belongsTo(c: Course, res: { type: string; id: number }): boolean {
   if (c.student_piece) return res.type === 'student' && c.student_piece.student_id === res.id;
   if (res.type === 'teacher') return !!c.teacher_ids && c.teacher_ids.includes(res.id);
-  if (res.type === 'division') return !!c.division_ids && c.division_ids.includes(res.id);
+  // Une classe montre aussi les cours de ses groupes et de ses parties (spec.md, « Ce que montre une classe »).
+  if (res.type === 'division') return courseDivisionIds(c).includes(res.id);
   if (res.type === 'classroom') return (dataStore.courseClassroomIdsMap[c.id] || []).includes(res.id);
   if (res.type === 'non_teaching_staff') return !!c.non_teaching_staff_ids && c.non_teaching_staff_ids.includes(res.id);
   if (res.type === 'group') return !!c.group_ids && c.group_ids.includes(res.id);

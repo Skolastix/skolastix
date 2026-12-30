@@ -39,7 +39,7 @@ from backend.app.modules.timetable_base.models.course import (
 )
 from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
 from backend.app.modules.base_school.models.division import Division
-from backend.app.modules.base_school.models.group import ClassPart, Group
+from backend.app.modules.base_school.models.group import ClassPart, Group, Partition, group_class_parts
 from backend.app.modules.timetable_base.models.material import Material
 from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
 from backend.app.modules.base_school.models.school import School
@@ -103,9 +103,29 @@ _SUPPRESS_KEY_BY_MODEL = {
 }
 
 
+def _course_ids_reaching_divisions(db: Session, division_ids: list) -> set:
+    """
+    Cours d'une classe (spec.md, « Ce que montre une classe ») : ceux qui la portent directement, et
+    ceux de ses groupes et de ses parties de classe — un cours de groupe n'a pas de classe directe,
+    il est pourtant dans l'emploi du temps de la classe (cours « partiel »). Même règle que le
+    visualiseur (timetable.ts::courseDivisionIds).
+    """
+    parts = select(ClassPart.id).join(Partition, ClassPart.partition_id == Partition.id).where(Partition.division_id.in_(division_ids))
+    queries = (
+        select(course_divisions.c.course_id).where(course_divisions.c.division_id.in_(division_ids)),
+        select(course_class_parts.c.course_id).where(course_class_parts.c.class_part_id.in_(parts)),
+        select(course_groups.c.course_id)
+        .join(group_class_parts, group_class_parts.c.group_id == course_groups.c.group_id)
+        .where(group_class_parts.c.class_part_id.in_(parts)),
+    )
+    return {row[0] for query in queries for row in db.execute(query)}
+
+
 def _course_ids_for_resource(db: Session, model: type, resource_ids: list) -> set:
     if not resource_ids:
         return set()
+    if model is Division:
+        return _course_ids_reaching_divisions(db, resource_ids)
     if model is Classroom:
         rows = db.execute(
             select(CourseClassroomRequirement.course_id).where(

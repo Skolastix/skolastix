@@ -2976,6 +2976,7 @@ Maquettes : [`archive/visualiseur_ergonomie/maquettes.html`](archive/visualiseur
     *   le **nombre de cours à placer** de chaque ressource, en orange quand il en reste ;
     *   le clavier : ↑ ↓ pour parcourir, Espace pour cocher, Échap pour fermer.
     Quand une seule ressource est choisie, des **flèches ◀ ▶** passent à la précédente ou à la suivante (relecture classe par classe).
+*   **Ce que montre une classe (2026-12-30)** : choisir une classe montre ses cours de classe entière **et les cours de ses groupes et de ses parties de classe** — un cours de groupe est un cours « partiel » de la classe, une partie seulement de ses élèves y assiste (son nom de groupe le dit sur la carte). Les classes atteintes par un cours sont ses classes directes et celles des parties de classe de ses groupes et de ses parties ; la même règle vaut pour le nombre de cours à placer d'une classe et pour l'impression « Emploi du temps (classe) ». Avant cette date, un cours de groupe, qui n'a pas de classe directe, n'apparaissait dans la vue d'aucune classe (constat C14 de `proposition_pre_rentree.md`).
 *   **Puces des filtres cachés** : dès que les semaines ou la période ne sont plus à leur valeur par défaut, une puce le rappelle dans la barre (« Semaine B seule × », « T1, T2 × ») ; sa croix rétablit le défaut.
 *   **Engrenage** : ouvre le panneau de réglages ; une pastille signale qu'au moins un réglage diffère du défaut.
 

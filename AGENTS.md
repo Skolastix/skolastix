@@ -21,12 +21,12 @@ Contexte du projet, à lire avant d'intervenir :
     [audit_architecture/](specs/audit_architecture/) ;
   - [proposition_pre_rentree.md](specs/proposition_pre_rentree.md) — proposition en cours sur la
     rubrique Pré-rentrée (décisions 1 à 15 prises les 2026-12-29 et 30, dont l'ordre de réalisation
-    en six lots ; lot 1 en cours : C13 corrigé, C14 à faire) : enchaînement des écrans et des
-    assistants, comparaison avec le module Prérentrée d'EDT, constats dont le double comptage des
-    spécialités (bug à corriger plus tard) et le placement à la main qui ignorait les parties de
-    classe (C13, corrigé le 2026-12-30) et la vue d'une classe sans les cours de ses groupes (C14,
-    lot 1), menu par phase, dotation de l'établissement sous le TRMD, recopie champ par champ du
-    MEF, groupes de spécialité en deux temps, liens entre parties de classe ; maquettes dans
+    en six lots ; lot 1 réalisé : C13 et C14) : enchaînement des écrans et des assistants,
+    comparaison avec le module Prérentrée d'EDT, constats dont le double comptage des spécialités
+    (bug à corriger plus tard) et le placement à la main qui ignorait les parties de classe (C13,
+    corrigé le 2026-12-30) et la vue d'une classe sans les cours de ses groupes (C14, corrigé le
+    2026-12-30), menu par phase, dotation de l'établissement sous le TRMD, recopie champ par champ
+    du MEF, groupes de spécialité en deux temps, liens entre parties de classe ; maquettes dans
     [proposition_pre_rentree/](specs/proposition_pre_rentree/) ;
   - [archive/](specs/archive/) — documents de chantiers terminés ou de réflexion, dont
     [plan_migration_multi_solver.md](specs/archive/plan_migration_multi_solver.md) (migration vers

@@ -202,6 +202,37 @@ class TestTimetableCourseResolution:
         assert "timetable-course-box" not in _body(html)
 
 
+class TestDivisionShowsItsGroupCourses:
+    """« Emploi du temps (classe) » (spec.md, « Ce que montre une classe ») : les cours de ses groupes
+    et de ses parties de classe y figurent, pas seulement ses cours de classe entière (constat C14)."""
+
+    def _class_with_two_parts(self, db):
+        from backend.app.modules.base_school.models.group import ClassPart, Group, Partition
+        school, subject, teacher, division, timeslot = _make_base(db)
+        lv = Partition.create(db, {"code": "6A-LV", "name": "LV", "division_id": division.id})
+        esp = ClassPart.create(db, {"name": "ESP", "partition_id": lv.id})
+        other = Division.create(db, {"code": "6B", "name": "6ème B", "school_id": school.id})
+        group = Group.create(db, {"name": "6ESP", "class_part_ids": [esp.id]})
+        return school, subject, teacher, division, other, esp, group, timeslot
+
+    def test_group_course_is_printed_with_its_class(self, db_session):
+        school, subject, teacher, division, other, _esp, group, timeslot = self._class_with_two_parts(db_session)
+        Course.create(db_session, {"subject_id": subject.id, "school_id": school.id, "timeslot_id": timeslot.id,
+                                   "teacher_ids": [teacher.id], "group_ids": [group.id]})
+        html = render_html(get_report("timetable_division"), db_session, [division.id], {})
+        assert _body(html).count("timetable-course-box") == 1
+        # Le groupe n'a aucune partie de la 6B : son cours n'est pas dans l'emploi du temps de la 6B.
+        html_other = render_html(get_report("timetable_division"), db_session, [other.id], {})
+        assert "timetable-course-box" not in _body(html_other)
+
+    def test_class_part_course_is_printed_with_its_class(self, db_session):
+        school, subject, teacher, division, _other, esp, _group, timeslot = self._class_with_two_parts(db_session)
+        Course.create(db_session, {"subject_id": subject.id, "school_id": school.id, "timeslot_id": timeslot.id,
+                                   "teacher_ids": [teacher.id], "class_part_ids": [esp.id]})
+        html = render_html(get_report("timetable_division"), db_session, [division.id], {})
+        assert _body(html).count("timetable-course-box") == 1
+
+
 class TestTimetableDayColumns:
     def test_day_header_respects_first_day_of_the_week(self, db_session):
         school, subject, teacher, division, timeslot = _make_base(db_session)
