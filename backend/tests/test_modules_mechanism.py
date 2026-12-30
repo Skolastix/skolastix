@@ -634,7 +634,8 @@ class TestSystemSettingDeclarations:
             assert all_keys[-len(llm_keys):] == llm_keys
         if {"base_school_french", "timetable_preparation"} <= loaded:
             # Même ordre que l'ancienne énumération fermée du socle, plus les deux paramètres de la
-            # demi-pension (timetable_base), placés après ceux de la grille horaire.
+            # demi-pension (timetable_base), placés après ceux de la grille horaire, et l'effectif
+            # par défaut d'un groupe de spécialité (timetable_preparation), après la mutualisation.
             assert keys == [
                 "STANDARD_TIMESLOT_DURATION", "FIRST_DAY_OF_THE_WEEK",
                 "HOUR_MORNING_BREAK_START_MINUTES_AFTER_MIDNIGHT", "HOUR_AFTERNOON_BREAK_START_MINUTES_AFTER_MIDNIGHT",
@@ -642,7 +643,8 @@ class TestSystemSettingDeclarations:
                 "DIVISION_PART_NAME_HAS_DIV_CODE", "DIVISION_PART_NAME_HAS_SUBJECT_CODE",
                 "DIVISION_PART_NAME_SEPARATOR", "DIVISION_PART_NAME_NUMBER_FORMAT", "GROUP_NAME_HAS_DIV_CODE",
                 "GROUP_NAME_HAS_SUBJECT_CODE", "GROUP_NAME_SEPARATOR", "GROUP_NAME_NUMBER_FORMAT",
-                "MUTUALIZE_REDUCED_GROUPS_WITHOUT_ALIGNMENT", "SCHOOL_YEAR", "SIECLE_GROUP_EXPORT_SEQ",
+                "MUTUALIZE_REDUCED_GROUPS_WITHOUT_ALIGNMENT", "SPECIALTY_GROUP_DEFAULT_MAX_STUDENTS", "SCHOOL_YEAR",
+                "SIECLE_GROUP_EXPORT_SEQ",
             ]
         assert "SCHOOL_YEAR" in keys  # base_school
         if "timetable_base" in loaded:

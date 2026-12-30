@@ -1371,3 +1371,11 @@ msgid_plural ""
 "sera perdu."
 msgstr[0] "Including {count} course already placed: it will leave the grid, its placement will be lost."
 msgstr[1] "Including {count} courses already placed: they will leave the grid, their placement will be lost."
+
+msgid "Supprimer ensuite les liens facultatifs des classes du niveau"
+msgstr "Then remove the optional links of the grade's classes"
+
+msgid "{count} lien facultatif ôté."
+msgid_plural "{count} liens facultatifs ôtés."
+msgstr[0] "{count} optional link removed."
+msgstr[1] "{count} optional links removed."

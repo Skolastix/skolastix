@@ -35,7 +35,8 @@ class DivisionTimetable(HasResourceConstraint, ModelExtension):
 
     # Impression PDF (voir architecture.md §22, reports/timetable.py) — voir Teacher (teacher.py)
     # pour le commentaire complet, même patron mutualisé sur les 7 ressources liées à un cours.
-    __actions__ = [
+    # Les actions de base_school (« Supprimer les liens facultatifs ») sont reprises.
+    __actions__ = Division.__actions__ + [
         {
             "id": "print_timetable",
             "label": N_("Imprimer l'emploi du temps"),

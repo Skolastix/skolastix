@@ -42,6 +42,17 @@ class Division(Base):
         }
     )
     partitions: Mapped[list["Partition"]] = relationship("Partition", back_populates="division", passive_deletes="all", info={"copy": True, "label": N_("Partitions")})
+    # Ressources › Classes › Actions : ôter, dans les classes sélectionnées, les liens entre parties
+    # qu'aucun élève commun ne justifie (wizards/optional_link_removal.py). Un module qui ajoute des
+    # actions aux classes reprend celles-ci (`Division.__actions__ + […]`).
+    __actions__ = [{
+        "id": "remove_optional_links",
+        "label": N_("Supprimer les liens facultatifs"),
+        "type": "bulk_wizard",
+        "resourceKey": "wizard_optional_link_removals",
+        "actionId": "remove_optional_links",
+    }]
+
     # Liens entre parties de la classe (onglet « Liens entre parties » de la fiche) : chacun porte
     # sa classe (ClassPartLink.division_id, posée à la création).
     class_part_links: Mapped[list["ClassPartLink"]] = relationship("ClassPartLink", back_populates="division", passive_deletes="all", info={"copy": False, "label": N_("Liens entre parties")})

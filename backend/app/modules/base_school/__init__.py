@@ -1,1 +1,1 @@
-from . import models, summary  # noqa: F401
+from . import models, summary, wizards  # noqa: F401

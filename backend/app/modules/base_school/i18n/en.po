@@ -2490,3 +2490,56 @@ msgstr "Part A"
 
 msgid "Partie B"
 msgstr "Part B"
+
+msgid "Supprimer les liens facultatifs"
+msgstr "Remove optional links"
+
+msgid ""
+"<p>Ôte, dans les classes sélectionnées, les liens entre parties qu'aucun "
+"élève commun ne justifie : les cours de ces parties pourront avoir lieu en "
+"même temps. Seuls les liens créés automatiquement sont concernés ; un lien "
+"saisi à la main, ou qui a des élèves en commun, est gardé.</p><p>À lancer "
+"une fois les élèves répartis dans leurs groupes : avant, vous seul savez "
+"quels liens sont inutiles.</p>"
+msgstr ""
+"<p>Removes, in the selected classes, the links between parts that no common "
+"student justifies: the lessons of these parts may then take place at the "
+"same time. Only links created automatically are concerned; a link entered by "
+"hand, or with students in common, is kept.</p><p>Run it once students are "
+"distributed into their groups: before that, only you know which links are "
+"useless.</p>"
+
+msgid "Liens par classe"
+msgstr "Links by class"
+
+msgid "Présentation"
+msgstr "Introduction"
+
+msgid "Prévisualiser"
+msgstr "Preview"
+
+msgid "Aperçu"
+msgstr "Preview"
+
+msgid "Liens"
+msgstr "Links"
+
+msgid "Facultatifs, ôtés"
+msgstr "Optional, removed"
+
+msgid "Avec élèves en commun"
+msgstr "With students in common"
+
+msgid "Saisis à la main"
+msgstr "Entered by hand"
+
+msgid "Résultat"
+msgstr "Result"
+
+msgid "Sélectionnez au moins une classe dans la liste."
+msgstr "Select at least one class in the list."
+
+msgid "{count} lien facultatif ôté."
+msgid_plural "{count} liens facultatifs ôtés."
+msgstr[0] "{count} optional link removed."
+msgstr[1] "{count} optional links removed."

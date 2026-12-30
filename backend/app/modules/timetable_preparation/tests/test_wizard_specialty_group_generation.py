@@ -351,3 +351,17 @@ class TestWizardSpecialtyGroupGeneration:
 
         assert "8 vœux servis" in result["result_html"]
         assert "class_parts" in result["mutated_resources"]
+
+    def test_option_removes_optional_links_of_the_grade(self, db_session):
+        """Lot 5 : « Supprimer ensuite les liens facultatifs des classes du niveau » ôte les liens
+        automatiques sans élève commun ; ceux qui ont des élèves en commun restent."""
+        from backend.app.modules.base_school.models.group import ClassPartLink
+        ctx = _seed_two_specialties_four_students(db_session, threshold=2)
+        _create_groups(db_session, ctx)
+        wizard = WizardSpecialtyGroupGeneration(id=1)
+
+        result = wizard.rpc_generate(db_session, ctx["ref_grade"].id, remove_optional_links=True)
+
+        assert "lien" in result["result_html"]
+        links = db_session.query(ClassPartLink).all()
+        assert links and all(link.common_student_count > 0 or not link.is_system_generated for link in links)

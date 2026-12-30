@@ -216,10 +216,11 @@ def _render_groups_rows(plan: dict, db: Session) -> list[dict]:
 class WizardSpecialtyGroupGeneration(TransientModel):
     """Enregistrement singleton (id=1 fixe, pas de liste), voir ui.json."""
     __tablename__ = "wizard_specialty_group_generations"
-    _fields = ["id", "ref_grade_id", "remove_empty_parts", "info_html", "warnings_html", "groups_rows", "result_html"]
+    _fields = ["id", "ref_grade_id", "remove_empty_parts", "remove_optional_links", "info_html", "warnings_html", "groups_rows", "result_html"]
     _field_info = {
         "ref_grade_id": {"label": N_("Niveau"), "type": "select", "resource": "ref_grades"},
         "remove_empty_parts": {"label": N_("Supprimer les parties de classe restées vides"), "type": "boolean"},
+        "remove_optional_links": {"label": N_("Supprimer ensuite les liens facultatifs des classes du niveau"), "type": "boolean"},
         "info_html": {"type": "html", "label": " ", "readOnly": True},
         "warnings_html": {"type": "html", "label": " ", "readOnly": True},
         "groups_rows": {"label": N_("Répartition par spécialité"), "type": "text", "widget": "list_preview", "readOnly": True},
@@ -262,10 +263,15 @@ class WizardSpecialtyGroupGeneration(TransientModel):
                         },
                     },
                     {"key": "remove_empty_parts", "label": N_("Supprimer les parties de classe restées vides"), "type": "boolean"},
+                    # Comme EDT après « Affecter les élèves aux groupes » : une fois les élèves en
+                    # place, les liens sans élève commun peuvent tomber (base_school,
+                    # wizards/optional_link_removal.py). Décochée : c'est un choix de l'utilisateur.
+                    {"key": "remove_optional_links", "label": N_("Supprimer ensuite les liens facultatifs des classes du niveau"), "type": "boolean"},
                 ],
                 "submitLabel": N_("Répartir les élèves"),
                 "rpc": "rpc_generate",
-                "rpcParams": {"ref_grade_id": "ref_grade_id", "remove_empty_parts": "remove_empty_parts"},
+                "rpcParams": {"ref_grade_id": "ref_grade_id", "remove_empty_parts": "remove_empty_parts",
+                              "remove_optional_links": "remove_optional_links"},
             },
             {
                 "id": "result",
@@ -277,10 +283,11 @@ class WizardSpecialtyGroupGeneration(TransientModel):
         ],
     }]
 
-    def __init__(self, id, ref_grade_id=None, remove_empty_parts=True, info_html=None, warnings_html=None, groups_rows=None, result_html=None):
+    def __init__(self, id, ref_grade_id=None, remove_empty_parts=True, remove_optional_links=False, info_html=None, warnings_html=None, groups_rows=None, result_html=None):
         self.id = id
         self.ref_grade_id = ref_grade_id
         self.remove_empty_parts = remove_empty_parts
+        self.remove_optional_links = remove_optional_links
         self.info_html = info_html
         self.warnings_html = warnings_html
         self.groups_rows = groups_rows or []
@@ -303,7 +310,7 @@ class WizardSpecialtyGroupGeneration(TransientModel):
         return {"warnings_html": warnings_html(plan["warnings"]), "groups_rows": _render_groups_rows(plan, db)}
 
     @requires_access("write")
-    def rpc_generate(self, db: Session, ref_grade_id: int, remove_empty_parts: bool = True) -> dict:
+    def rpc_generate(self, db: Session, ref_grade_id: int, remove_empty_parts: bool = True, remove_optional_links: bool = False) -> dict:
         plan = _compute_specialty_plan(db, ref_grade_id)
         result = _apply_specialty_plan(db, plan, remove_empty_parts=bool(remove_empty_parts))
         html = "<p>" + esc(ngettext(
@@ -315,6 +322,12 @@ class WizardSpecialtyGroupGeneration(TransientModel):
                 "{count} partie de classe restée vide supprimée.", "{count} parties de classe restées vides supprimées.",
                 result["parts_removed"], count=result["parts_removed"],
             )) + "</p>"
+        if remove_optional_links:
+            from backend.app.modules.base_school.wizards.optional_link_removal import remove_optional_links as remove_links
+            division_ids = {division_id for (division_id,) in db.query(Student.division_id).join(Mef, Student.mef_id == Mef.id)
+                            .filter(Mef.ref_grade_id == ref_grade_id, Student.division_id.isnot(None)).distinct()}
+            removed = remove_links(db, division_ids)
+            html += "<p>" + esc(ngettext("{count} lien facultatif ôté.", "{count} liens facultatifs ôtés.", removed, count=removed)) + "</p>"
         if result["warnings"]:
             html += warnings_html(result["warnings"])
-        return {"result_html": html, "mutated_resources": ["groups", "partitions", "class_parts", "students", "specialty_group_configs"]}
+        return {"result_html": html, "mutated_resources": ["groups", "partitions", "class_parts", "class_part_links", "students", "specialty_group_configs"]}

@@ -23,7 +23,7 @@ Ne pas modifier à la main : `backend/.venv/bin/python tools/docs/architecture_r
 
 ### Routes génériques (§ 5.B), communes à chaque ressource
 
-115 ressources (`MODEL_MAP`). Une ressource virtuelle (`TransientModel`) refuse l'écriture (405), une route annexe peut être absente de certaines ressources.
+116 ressources (`MODEL_MAP`). Une ressource virtuelle (`TransientModel`) refuse l'écriture (405), une route annexe peut être absente de certaines ressources.
 
 - `GET /api/generic/{ressource}`
 - `POST /api/generic/{ressource}`
@@ -130,6 +130,7 @@ Lignes calculées à chaque lecture, sans table (§ 5.A et 5.B) : assistants, sy
 | `wizard_grid_settings` | `WizardGridSettings` | `timetable_base` | `backend/app/modules/timetable_base/wizards/grid_settings.py` |
 | `wizard_omogen_settings` | `WizardOmogenSettings` | `base_school_french` | `backend/app/modules/base_school_french/wizards/omogen_settings.py` |
 | `wizard_optimize_timetables` | `WizardOptimizeTimetable` | `timetable_solver` | `backend/app/modules/timetable_solver/wizards/optimize_timetable.py` |
+| `wizard_optional_link_removals` | `WizardOptionalLinkRemoval` | `base_school` | `backend/app/modules/base_school/wizards/optional_link_removal.py` |
 | `wizard_specialty_group_creations` | `WizardSpecialtyGroupCreation` | `timetable_preparation` | `backend/app/modules/timetable_preparation/wizards/specialty_group_creation.py` |
 | `wizard_specialty_group_generations` | `WizardSpecialtyGroupGeneration` | `timetable_preparation` | `backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py` |
 | `wizard_sts_exports` | `WizardStsExport` | `timetable_french` | `backend/app/modules/timetable_french/wizards/sts_export.py` |
