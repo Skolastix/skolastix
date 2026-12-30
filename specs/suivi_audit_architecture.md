@@ -2804,37 +2804,40 @@ Mesures principales (détail dans chaque entrée) :
 
 ### Décisions qui attendent l'utilisateur
 
-*Apparence (rien n'a changé à l'écran ; à activer ou non) :*
-1. Deux règles CSS qui n'avaient jamais d'effet (cadre des champs durée et créneau dans la fiche,
-   marges des paragraphes du HTML des assistants), retirées plutôt qu'activées (entrée 22).
-2. Le type des champs calculés dans le schéma servi à l'interface : il changerait l'affichage
-   d'une vingtaine de champs (entrée 24).
-3. Les règles `.help-tooltip strong|em…`, inactives, déplacées telles quelles (entrée 23).
+#### Apparence
 
-*Choix faits pendant la mise en œuvre, à valider :*
-4. `!=` et `not in` incluent les valeurs vides (sémantique d'Odoo), règles de droits comprises.
-5. Une colonne calculée sans expression SQL ne se trie plus et n'a plus de sous-total.
-6. Unicité : deux valeurs vides sont distinctes (ville sans code postal, enseignant sans prénom) ;
-   le code INSEE ne fait plus partie de la règle des villes ; un lien MEF/classe ne se duplique
-   plus seul (entrée 26).
-7. Une base qui a des doublons refuse sa mise à niveau, avec leur liste ; la correction se fait en
-   SQL, l'application n'a pas d'outil (entrée 26).
-8. `label` seul nom de libellé des `ui.json` (`string` et `overrideLabel` refusés) (entrée 24).
-9. Journaux gardés 6 mois ; calendrier des périodes non importable ligne par ligne.
-10. Sessions : chacun se reconnecte une fois au déploiement ; durée de vie absolue de 12 h ; avec
-    la fenêtre d'une heure, 20 échecs sur un compte depuis plusieurs adresses le bloquent une heure.
-11. Depuis une fiche, « Retirer et placer » ne pose que la place (entrée 20).
+Rien n'a changé à l'écran. La question, pour chacun : faut-il l'activer ?
 
-*Non fait, à décider :*
-12. Préfixe des routes par module (`/api/timetable_solver/…`) : les onglets restés sur l'ancienne
-    version recevraient des 404 (entrée 25).
-13. Route de l'emploi du temps d'un élève, laissée à part (lecture, hors du périmètre de GEN-5).
-14. Erreurs de validation affichées champ par champ (`details.fields`) dans la fiche.
-15. Restauration d'une base PostgreSQL avec plusieurs processus (entrée 29).
-16. Groupes dépliés d'office : une requête par groupe (≈ 30 sur Cours › Liste regroupée).
-17. Purge de `revoked_sessions` sans déconnexion (au démarrage ou par une tâche régulière).
-18. Contrôle de la paire de sites, devenu redondant (paire toujours rangée), qui pourrait être
-    retiré.
+| N° | Sujet | État actuel | Si on l'active | Entrée |
+|---|---|---|---|---|
+| 1 | Deux règles CSS qui n'avaient jamais d'effet | Retirées | Un cadre autour des champs durée et créneau dans la fiche ; d'autres marges pour les paragraphes du HTML des assistants | 22 |
+| 2 | Type des champs calculés dans le schéma servi à l'interface | Non typés | L'affichage d'une vingtaine de champs change | 24 |
+| 3 | Règles `.help-tooltip strong`, `em`… | Inactives, déplacées telles quelles | La mise en forme des infobulles d'aide change | 23 |
+
+#### Choix faits pendant la mise en œuvre, à valider
+
+| N° | Sujet | Choix retenu | Entrée |
+|---|---|---|---|
+| 4 | Opérateurs `!=` et `not in` | Ils incluent les valeurs vides, comme dans Odoo, règles de droits comprises | 8 |
+| 5 | Colonnes calculées sans expression SQL | Elles ne se trient plus et n'ont plus de sous-total | 18-19 |
+| 6 | Unicité et valeurs vides | Deux valeurs vides sont distinctes (ville sans code postal, enseignant sans prénom) ; le code INSEE ne fait plus partie de la règle des villes ; un lien MEF/classe ne se duplique plus seul | 26 |
+| 7 | Base qui contient des doublons | Sa mise à niveau est refusée, avec la liste des doublons ; la correction se fait en SQL, l'application n'a pas d'outil | 26 |
+| 8 | Nom du libellé dans les `ui.json` | `label` seul ; `string` et `overrideLabel` sont refusés au démarrage | 24 |
+| 9 | Journaux et calendrier des périodes | Journaux gardés 6 mois ; le calendrier des périodes ne s'importe plus ligne par ligne | 14-15 |
+| 10 | Sessions | Chacun se reconnecte une fois au déploiement ; durée de vie absolue de 12 h ; avec la fenêtre d'une heure, 20 échecs sur un compte depuis plusieurs adresses le bloquent une heure | 28-29 |
+| 11 | « Retirer et placer » depuis une fiche | Seule la place est posée (créneau, semaine, durée) ; les autres champs modifiés sont à enregistrer de nouveau | 20 |
+
+#### Non fait, à décider
+
+| N° | Sujet | Pourquoi ce n'est pas fait | Entrée |
+|---|---|---|---|
+| 12 | Préfixe des routes par module (`/api/timetable_solver/…`) | Les onglets restés sur l'ancienne version recevraient des 404 ; le risque de collision est déjà couvert par un contrôle au démarrage | 25 |
+| 13 | Route de l'emploi du temps d'un élève | C'est une lecture, hors du périmètre de GEN-5 | 20 |
+| 14 | Erreurs de validation champ par champ dans la fiche (`details.fields`) | Le serveur les envoie, la fiche ne les affiche pas encore | 20 |
+| 15 | Restauration d'une base PostgreSQL avec plusieurs processus | Il faut une vraie instance PostgreSQL pour la traiter | 29 |
+| 16 | Groupes dépliés d'office | Une requête par groupe (≈ 30 sur Cours › Liste regroupée par matière) ; il faudrait faire évoluer `read_group` | 19 |
+| 17 | Purge de `revoked_sessions` sans déconnexion | Proposée (au démarrage ou par une tâche régulière) ; aujourd'hui, chaque déconnexion purge | 28 |
+| 18 | Contrôle de la paire de sites | Devenu redondant (la paire est toujours rangée dans le même ordre) ; il pourrait être retiré | 26 |
 
 ### À faire ou à vérifier par l'utilisateur
 
