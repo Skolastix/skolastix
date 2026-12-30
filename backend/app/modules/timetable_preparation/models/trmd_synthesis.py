@@ -1,6 +1,6 @@
 from typing import Optional
 from sqlalchemy.orm import Session
-from backend.app.core.models.base import TransientModel
+from backend.app.core.models.base import TransientModel, requires_access
 from backend.app.core.i18n import N_
 
 
@@ -146,6 +146,21 @@ class TrmdLine(TransientModel):
         # Ventilation saisie (TrmdBudget.allocated_hsa, en heures) du même établissement.
         self.allocated_hsa_duration_minutes = allocated_hsa_duration_minutes
         self.hsa_over_budget = total_hsa_duration_minutes > allocated_hsa_duration_minutes
+
+    # Actions par ligne de l'écran « TRMD et dotation » (décision 5 de proposition_pre_rentree.md) : le
+    # TRMD est en consultation ; on modifie là où l'on saisit. Chaque méthode renvoie une ouverture
+    # (architecture.md § 33.E) que l'interface exécute : l'écran de la ressource, filtré.
+    @requires_access("read")
+    def open_teachers(self, db: Session) -> dict:
+        """Les enseignants de la ligne (définitifs et provisoires), dans l'écran Enseignants."""
+        return {"open": {"resource": "teachers", "ids": list(self.def_teacher_ids) + list(self.temp_teacher_ids)}}
+
+    @requires_access("read")
+    def open_services(self, db: Session) -> dict:
+        """Les services d'où viennent les besoins de la ligne, dans « Tous les services »."""
+        from backend.app.modules.timetable_preparation.models.service_planning import ServiceRepartition
+        service_ids = sorted({sid for (sid,) in db.query(ServiceRepartition.service_id).filter(ServiceRepartition.id.in_(self.need_ids or [0]))})
+        return {"open": {"resource": "services", "ids": service_ids}}
 
     @staticmethod
     def _wanted(domain: dict, key: str) -> Optional[set]:

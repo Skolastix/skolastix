@@ -5,6 +5,7 @@
 import { computed, ref, watch, type ComputedRef } from 'vue';
 import { conditionOf, evaluateCondition } from '../../utils/fieldExpressions';
 import { isFieldFilterableInDomain } from '../../utils/domain';
+import { measureTextWidth } from '../../utils/measureText';
 import type { ListColumn, ListConfig, FieldDef, ListItem } from './listTypes';
 
 export interface ListColumnsSource {
@@ -84,11 +85,19 @@ export function useListColumns(props: ListColumnsSource, options: ListColumnsOpt
 
   const visibleColumns = computed(() => internalColumns.value.filter(c => c.visible));
 
+  // Colonne d'actions : 40 px (suppression, annulation d'un ajout), élargie pour les libellés des
+  // actions par ligne (`listConfig.rowActions`), sans quoi le <colgroup> les coupait.
+  const actionsColumnWidth = computed(() => {
+    const rowActions = props.listConfig?.rowActions || [];
+    if (!rowActions.length) return 40;
+    const buttons = rowActions.reduce((acc, action) => acc + Math.ceil(measureTextWidth(action.label, 12)) + 18 + (action.icon ? 18 : 0), 0);
+    return Math.max(40, buttons + 8 * (rowActions.length - 1) + 12 + (props.listConfig?.disableDelete ? 0 : 32));
+  });
+
   const totalTableWidth = computed(() => {
     const colsWidth = visibleColumns.value.reduce((acc, col) => acc + (col.width || 150), 0);
     const checkboxWidth = isMultiSelectAllowed.value ? 40 : 0;
-    const actionsWidth = 40;
-    return colsWidth + checkboxWidth + actionsWidth;
+    return colsWidth + checkboxWidth + actionsColumnWidth.value;
   });
 
   function toggleColumnVisibility(key: string) {
@@ -254,7 +263,7 @@ export function useListColumns(props: ListColumnsSource, options: ListColumnsOpt
   }
 
   return {
-    internalColumns, visibleColumns, totalTableWidth, toggleColumnVisibility,
+    internalColumns, visibleColumns, totalTableWidth, actionsColumnWidth, toggleColumnVisibility,
     frozenColumnCount, frozenLeftStyle, isLastFrozenColumn,
     isColumnReadOnly, isColumnSortable, isColumnRequired, isColumnFilterable, isNumericColumn, columnListConfig,
     columnGroupsActive, startResize, onDragStart, onDragOver, onDrop,

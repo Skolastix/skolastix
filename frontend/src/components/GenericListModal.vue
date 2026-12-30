@@ -65,6 +65,14 @@
         @click="emitSelect([...selectedIds])"
       >{{ $gettext('Ajouter (%{n})', { n: String(selectedIds.length) }) }}</button>
     </template>
+    <!-- « Ouvrir dans l'écran » (architecture.md § 33.E, décision 5 de proposition_pre_rentree.md) :
+         l'écran de la ressource, filtré sur les enregistrements de la fenêtre — pour les modifier
+         là où ils se saisissent (le retour recharge l'écran d'où l'on vient). -->
+    <template v-else-if="listedOpening && openScreenTitle" #footer>
+      <button type="button" class="btn btn-secondary open-in-screen" @click="openInScreen">
+        {{ $gettext('Ouvrir dans l\'écran « %{screen} »', { screen: openScreenTitle }) }}
+      </button>
+    </template>
   </BaseModal>
 </template>
 
@@ -89,6 +97,8 @@ import { interfaceTypeOf, useResourceSchema, useSchemaReady } from '../services/
 import { andDomain, type ListRow } from '../composables/listData';
 import type { ServerListSource } from '../composables/useServerListData';
 import type { RelationConfig } from '../composables/useRelationAutocomplete';
+import { runOpening, screenTitleFor, type Opening } from '../services/openings';
+import { isDraftRecord } from '../utils/draftRecords';
 
 const notificationStore = useNotificationStore();
 
@@ -325,6 +335,34 @@ function onSelectionChange(ids: any[]) {
 }
 
 const showAttachToolbar = computed(() => !!props.manageMembership && !rawDisableAdd.value);
+
+// Les enregistrements de la fenêtre, pour « Ouvrir dans l'écran » : ses lignes (brouillon d'un
+// champ de relation), ses identifiants, ou le filtre de la relation. Rien en mode sélection.
+const listedOpening = computed<Opening | null>(() => {
+  if (props.selectMode || !props.resourceKey) return null;
+  if (isDraftMode.value) {
+    const ids = items.value.filter((item: any) => item?.id != null && !isDraftRecord(item)).map((item: any) => item.id);
+    return ids.length ? { resource: props.resourceKey, ids } : null;
+  }
+  if (props.ids) return props.ids.length ? { resource: props.resourceKey, ids: props.ids } : null;
+  if (props.filterField) return { resource: props.resourceKey, domain: [[props.filterField, '=', props.filterValue as any]] as DomainNode };
+  return null;
+});
+const openScreenTitle = ref<string | null>(null);
+watch(() => props.resourceKey, async (resource) => {
+  openScreenTitle.value = null;
+  if (!resource || props.selectMode) return;
+  try {
+    openScreenTitle.value = await screenTitleFor(resource);
+  } catch {
+    openScreenTitle.value = null;
+  }
+}, { immediate: true });
+async function openInScreen() {
+  if (!listedOpening.value) return;
+  emit('close');
+  await runOpening(listedOpening.value);
+}
 
 // Choix du bandeau "lier un élément existant" : cherchés au serveur (`name_search`, audit
 // FRONT-1), sans les éléments déjà liés ; ni création ni ouverture de fiche depuis ce bandeau.

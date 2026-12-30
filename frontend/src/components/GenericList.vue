@@ -58,7 +58,7 @@
           <col v-if="isMultiSelectAllowed" style="width: 40px;" />
           <col v-if="isTreeMode" style="width: 28px;" />
           <col v-for="col in visibleColumns" :key="'colgroup-' + col.key" :style="{ width: (col.width || 150) + 'px' }" />
-          <col style="width: 40px;" />
+          <col :style="{ width: actionsColumnWidth + 'px' }" />
         </colgroup>
         <ListHeader
           :columns="visibleColumns"
@@ -280,7 +280,7 @@ const isServerList = computed(() => !!props.source?.resource);
 // ordre, et l'état est décrit avant la source de données qui le lit.
 const { getFieldDef, isDateGroupField, cellWidget, getDisplayValue } = useListFields(props);
 const columns = useListColumns(props, { getFieldDef, isServerList, isMultiSelectAllowed });
-const { visibleColumns, totalTableWidth, frozenColumnCount, frozenLeftStyle, isLastFrozenColumn, toggleColumnVisibility } = columns;
+const { visibleColumns, totalTableWidth, actionsColumnWidth, frozenColumnCount, frozenLeftStyle, isLastFrozenColumn, toggleColumnVisibility } = columns;
 const grouping = useListGrouping(props, { getFieldDef, isDateGroupField, isServerList });
 const { internalGroupBy, isGrouped, groupableFields, granularities } = grouping;
 const inlineEdit = useInlineEdit(props, emit, rootRef);

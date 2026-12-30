@@ -107,4 +107,22 @@ describe('GenericList — actions par ligne', () => {
     expect(navigate).not.toHaveBeenCalled();
     expect(openRecordForm).toHaveBeenCalledWith('courses', { id: 1 });
   });
+
+  it('exécute l’ouverture renvoyée par la méthode (écran de la ressource, filtré)', async () => {
+    navigate.mockClear();
+    callInstanceMethod.mockResolvedValueOnce({ open: { resource: 'teachers', ids: [4, 6] } } as any);
+    const w = await monter();
+    await w.find('.btn-row-action').trigger('click');
+    await flushPromises();
+    expect(callInstanceMethod).toHaveBeenCalledWith('courses', 1, 'rpc_assign');
+    expect(decodeURIComponent(navigate.mock.calls[0][0])).toContain('[["id","in",[4,6]]]');
+  });
+
+  it('élargit la colonne d’actions pour les libellés des actions par ligne', async () => {
+    const sans = await monter({ listConfig: { disableDelete: true } });
+    const avec = await monter({ listConfig: { disableDelete: true, rowActions: [ACTION, { id: 'b', label: 'Services', method: 'x' }] } });
+    const width = (w: any) => parseInt(w.findAll('colgroup col').at(-1).attributes('style').match(/width: (\d+)px/)[1], 10);
+    expect(width(sans)).toBe(40);
+    expect(width(avec)).toBeGreaterThan(100);
+  });
 });

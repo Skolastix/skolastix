@@ -10,6 +10,7 @@ import { runReportAction } from '../../services/reportPrint';
 import type { ModelAction } from '../../services/genericActions';
 import { getAppHost } from '../../modules/registry';
 import { loadScreens, screenForResource, screenUrl } from '../../services/screens';
+import { isOpening, runOpening } from '../../services/openings';
 import { $gettext, $ngettext } from '../../i18n';
 import { useNotificationStore } from '../../stores/notifications';
 import { errorMessage } from '../../services/apiError';
@@ -171,8 +172,9 @@ export function useListActions(props: ListActionsSource, emit: GenericListEmits,
       return;
     }
     try {
-      await api.callClassMethod(props.title, String(action.id), { kwargs: { ids: options.selectedNumericIds() } });
+      const result = await api.callClassMethod(props.title, String(action.id), { kwargs: { ids: options.selectedNumericIds() } });
       notifyResourceMutated(props.title);
+      await openReturned(result);
     } catch (error) {
       notificationStore.showNotification('error', errorMessage(error, $gettext("Échec de l'action.")));
     }
@@ -185,6 +187,15 @@ export function useListActions(props: ListActionsSource, emit: GenericListEmits,
   function rowActionsFor(item: ListItem): RowAction[] {
     const actions = props.listConfig?.rowActions || [];
     return actions.filter(action => !action.domain || evaluateDomain(item, action.domain));
+  }
+
+  // Une méthode peut renvoyer une ouverture (`{"open": {"resource", "ids" ou "domain"}}`, à la façon
+  // d'une action d'Odoo) : l'écran de la ressource, filtré (services/openings.ts).
+  async function openReturned(result: unknown) {
+    const opening = (result as { open?: unknown } | null)?.open;
+    if (isOpening(opening) && !(await runOpening(opening))) {
+      notificationStore.showNotification('error', $gettext("Aucun écran ne montre ces éléments."));
+    }
   }
 
   // `open` : ouvre l'enregistrement de la ligne, en fenêtre (`new`) ou sur l'écran de sa ressource
@@ -212,8 +223,9 @@ export function useListActions(props: ListActionsSource, emit: GenericListEmits,
       } else if (props.rowActionHandler) {
         await props.rowActionHandler(action, item);
       } else {
-        await api.callInstanceMethod(props.title, item.id, action.method as string);
+        const result = await api.callInstanceMethod(props.title, item.id, action.method as string);
         notifyResourceMutated(props.title);
+        await openReturned(result);
       }
     } catch (error) {
       notificationStore.showNotification('error', errorMessage(error, $gettext("Échec de l'action.")));

@@ -2844,3 +2844,9 @@ msgstr "Item #%{id}"
 
 #~ msgid "Jaune"
 #~ msgstr "Yellow"
+
+msgid "Ouvrir dans l'écran « %{screen} »"
+msgstr "Open in the “%{screen}” screen"
+
+msgid "Aucun écran ne montre ces éléments."
+msgstr "No screen shows these items."

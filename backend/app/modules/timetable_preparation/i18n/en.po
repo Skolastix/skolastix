@@ -1449,3 +1449,6 @@ msgstr "Weighted taught hours"
 
 msgid "Découpage"
 msgstr "Split"
+
+msgid "Enseignants"
+msgstr "Teachers"

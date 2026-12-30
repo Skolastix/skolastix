@@ -131,6 +131,27 @@ colonne déclarée (`listConfig.columns`) sur un champ calculé le prend dans le
 en lecture seule (heures d'un enseignant dans les loupes du TRMD). Une fenêtre sans colonnes
 déclarées n'en reçoit pas davantage. Test : `GenericListModal.columns.test.ts`.
 
+**Ouvertures (même date, décision 5 de `proposition_pre_rentree.md`)** : ouvrir des enregistrements
+sur l'écran de leur ressource, filtré sur eux (`services/openings.ts::runOpening` : `{resource, ids
+ou domain, target}` ; l'écran est celui de `screenForResource`, la liste filtrée par le domaine
+`[["id", "in", ids]]` ; `target: "new"` avec un seul enregistrement : sa fiche en fenêtre). Deux
+usages génériques :
+- **une méthode appelée par une action** (par ligne, ou groupée `bulk_api`) peut renvoyer
+  `{"open": {...}}`, que `useListActions.ts` exécute — à la façon d'une action
+  `ir.actions.act_window` qu'une méthode d'Odoo renvoie au client. Le filtre est calculé par le
+  serveur, au lieu d'un lien à filtre écrit dans `ui.json`. Premier usage : « Enseignants » et
+  « Services » sur chaque ligne du TRMD (`TrmdLine.open_teachers` / `open_services`) ;
+- **« Ouvrir dans l'écran « … » »**, en pied de toute fenêtre de liste (`GenericListModal`, hors mode
+  sélection), sur ses enregistrements (lignes d'un champ de relation, `ids`, ou filtre de la
+  relation), quand la ressource a un écran : on modifie là où l'on saisit, le retour recharge
+  l'écran d'où l'on vient. Premier usage : les loupes du TRMD.
+
+**Largeur de la colonne d'actions** (même date) : elle était figée à 40 px par le `<colgroup>` de
+`GenericList`, ce qui coupait les libellés des actions par ligne (« Affecter » compris) ; elle suit
+maintenant ces libellés (`useListColumns.ts::actionsColumnWidth`, mesurés dans la police de
+l'interface). Tests : `openings.test.ts`, `GenericListModal.columns.test.ts`,
+`GenericList.rowActions.test.ts`.
+
 ### F. Confirmation à l'enregistrement (mécanisme générique)
 
 Un modèle peut déclarer `save_confirmations(self, db, vals) -> dict | None` : les effets d'une

@@ -12,6 +12,12 @@ import GenericListModal from './GenericListModal.vue';
 import { RESOURCE_SCHEMA_KEY, createResourceSchema } from '../services/resourceSchema';
 
 vi.mock('../services/api', () => ({ fetchAllGenericItems: async () => ({ total: 0, items: [] }) }));
+const runOpening = vi.fn(async () => true);
+vi.mock('../services/openings', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
+  runOpening: (...args: unknown[]) => runOpening(...(args as [])),
+  screenTitleFor: async (resource: string) => (resource === 'teachers' ? 'Enseignants' : null),
+}));
 
 const SPEC = { components: { schemas: {
   teachers_CreatePayload: { type: 'object', properties: { last_name: { type: 'string', title: 'Nom' }, code: { type: 'string', title: 'Code' } } },
@@ -21,10 +27,10 @@ const SPEC = { components: { schemas: {
   } },
 } } };
 
-function monter(listConfig?: Record<string, unknown>) {
+function monter(listConfig?: Record<string, unknown>, extra: Record<string, unknown> = {}) {
   setActivePinia(createPinia());
   return mount(GenericListModal, {
-    props: { resourceKey: 'teachers', readOnly: true, ...(listConfig ? { listConfig } : {}) },
+    props: { resourceKey: 'teachers', readOnly: true, ...(listConfig ? { listConfig } : {}), ...extra },
     global: {
       provide: { [RESOURCE_SCHEMA_KEY as symbol]: createResourceSchema(ref(SPEC) as never) },
       stubs: {
@@ -50,5 +56,26 @@ describe('GenericListModal — colonnes déclarées', () => {
     const w = monter();
     await flushPromises();
     expect(fieldKeys(w)).toEqual(['last_name', 'code']);
+  });
+
+  it('« Ouvrir dans l\'écran » ouvre l\'écran de la ressource sur les enregistrements de la fenêtre', async () => {
+    runOpening.mockClear();
+    const w = monter(undefined, { draftItems: [{ id: 3, last_name: 'Bernard' }, { id: 'new_1', last_name: '' }, { id: 5, last_name: 'Henry' }] });
+    await flushPromises();
+    const button = w.find('.open-in-screen');
+    expect(button.text()).toBe('Ouvrir dans l\'écran « Enseignants »');
+    await button.trigger('click');
+    await flushPromises();
+    expect(runOpening).toHaveBeenCalledWith({ resource: 'teachers', ids: [3, 5] });
+    expect(w.emitted('close')).toBeTruthy();
+  });
+
+  it('pas de bouton sans écran pour la ressource, ni en mode sélection', async () => {
+    const sans = monter(undefined, { resourceKey: 'rooms', draftItems: [{ id: 1 }] });
+    await flushPromises();
+    expect(sans.find('.open-in-screen').exists()).toBe(false);
+    const selection = monter(undefined, { selectMode: 'single' });
+    await flushPromises();
+    expect(selection.find('.open-in-screen').exists()).toBe(false);
   });
 });
