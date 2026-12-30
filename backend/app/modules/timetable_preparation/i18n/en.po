@@ -1379,3 +1379,32 @@ msgid "{count} lien facultatif ôté."
 msgid_plural "{count} liens facultatifs ôtés."
 msgstr[0] "{count} optional link removed."
 msgstr[1] "{count} optional links removed."
+
+msgid "Heures globales notifiées à l'établissement (heures postes et HSA)."
+msgstr "Global hours notified to the school (post hours and HSA)."
+
+msgid "dont HSA"
+msgstr "including HSA"
+
+msgid ""
+"Indemnités pour missions particulières, comptées en heures comme la colonne "
+"IMP du TRMD."
+msgstr "Allowances for particular missions, counted in hours like the IMP column of the TRMD."
+
+msgid "Global"
+msgstr "Global"
+
+msgid "Dotation horaire globale notifiée à l'établissement (heures postes et HSA)."
+msgstr "Global hourly allocation notified to the school (post hours and HSA)."
+
+msgid "Heures postes"
+msgstr "Post hours"
+
+msgid "HSA nécessaires au-delà de la DHG"
+msgstr "HSA needed beyond the DHG"
+
+msgid "Une dotation ne peut pas être négative."
+msgstr "An allocation cannot be negative."
+
+msgid "Les HSA font partie de la dotation globale : elles ne peuvent pas la dépasser."
+msgstr "HSA are part of the global allocation: they cannot exceed it."

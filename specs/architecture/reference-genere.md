@@ -23,7 +23,7 @@ Ne pas modifier à la main : `backend/.venv/bin/python tools/docs/architecture_r
 
 ### Routes génériques (§ 5.B), communes à chaque ressource
 
-116 ressources (`MODEL_MAP`). Une ressource virtuelle (`TransientModel`) refuse l'écriture (405), une route annexe peut être absente de certaines ressources.
+117 ressources (`MODEL_MAP`). Une ressource virtuelle (`TransientModel`) refuse l'écriture (405), une route annexe peut être absente de certaines ressources.
 
 - `GET /api/generic/{ressource}`
 - `POST /api/generic/{ressource}`
@@ -120,6 +120,7 @@ Lignes calculées à chaque lecture, sans table (§ 5.A et 5.B) : assistants, sy
 | `sts_audit_lines` | `StsAuditLine` | `timetable_french` | `backend/app/modules/timetable_french/models/sts_audit_line.py` |
 | `system_settings_form` | `SystemSettingsForm` | `socle` | `backend/app/core/models/system_setting.py` |
 | `timetable_quality_lines` | `TimetableQualityLine` | `timetable_solver` | `backend/app/modules/timetable_solver/models/timetable_quality.py` |
+| `trmd_dotations` | `TrmdDotation` | `timetable_preparation` | `backend/app/modules/timetable_preparation/models/trmd_dotation.py` |
 | `trmd_syntheses` | `TrmdLine` | `timetable_preparation` | `backend/app/modules/timetable_preparation/models/trmd_synthesis.py` |
 | `wizard_classroom_assignments` | `WizardClassroomAssignment` | `timetable_solver` | `backend/app/modules/timetable_solver/wizards/classroom_assignment.py` |
 | `wizard_course_generations` | `WizardCourseGeneration` | `timetable_preparation` | `backend/app/modules/timetable_preparation/wizards/course_generation.py` |

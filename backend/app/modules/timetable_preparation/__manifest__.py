@@ -1,7 +1,7 @@
 {
     "name": "timetable_preparation",
     "label": "Préparation de la rentrée",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "description": (
         "Horaires des services (durées, répartitions, alignements, pondération), TRMD et volumes "
         "horaires annexes des enseignants, génération des cours, affectation des enseignants, "

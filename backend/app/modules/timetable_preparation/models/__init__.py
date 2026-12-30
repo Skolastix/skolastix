@@ -3,5 +3,5 @@ from . import (  # noqa: F401
     trmd_budget, teacher_grade_preference, course_teacher, specialty_group_config, student_grouping_constraint,
 )
 from . import service_planning, mef, teacher, course, student, subject, ref_grade, inline_columns  # noqa: F401
-from . import trmd_synthesis, teacher_assignment_solver  # noqa: F401
+from . import trmd_synthesis, trmd_dotation, school, teacher_assignment_solver  # noqa: F401
 from . import settings  # noqa: F401

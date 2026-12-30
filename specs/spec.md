@@ -2044,9 +2044,10 @@ Le système compare en temps réel :
 *   `allocated_posts` : Nombre de postes d'enseignants titulaires (Equivalent Temps Plein / ETP) alloués à la discipline (Réel, ex: `10.0`)
 
 ### 2quinquies. TrmdLine (Synthèse TRMD calculée)
-Modèle virtuel (`TransientModel`, non stocké — voir `architecture.md` §5.A), une ligne calculée par **Discipline**, comparant en temps réel le besoin théorique en heures d'enseignement (issu de `MEFService`/`Service`/`ServiceRepartition`) aux moyens humains réellement affectés (`Teacher`, définitifs et provisoires). Distinct de **TRMDBudget** (2ter, ci-dessus) : `TRMDBudget` porte une dotation budgétaire saisie manuellement par le chef d'établissement (HP/HSA/postes alloués), `TrmdLine` calcule le besoin et la ressource RÉELS à partir des données de structure — les deux sont complémentaires pour piloter le TRMD, ni l'un ni l'autre ne remplace l'autre.
+Modèle virtuel (`TransientModel`, non stocké — voir `architecture.md` §5.A), une ligne calculée par **établissement et par Discipline** (2026-12-30, lot 6 de `proposition_pre_rentree.md`, C11), comparant en temps réel le besoin théorique en heures d'enseignement (issu de `MEFService`/`Service`/`ServiceRepartition`) aux moyens humains réellement affectés (`Teacher`, définitifs et provisoires). Distinct de **TRMDBudget** (2ter, ci-dessus) : `TRMDBudget` porte une dotation budgétaire saisie manuellement par le chef d'établissement (HP/HSA/postes alloués), `TrmdLine` calcule le besoin et la ressource RÉELS à partir des données de structure — les deux sont complémentaires pour piloter le TRMD, ni l'un ni l'autre ne remplace l'autre.
 
-*   `id` : Identifiant de ligne (Entier, pas une clé stockée — juste un compteur de restitution)
+*   `id` : Identifiant de ligne (Entier, pas une clé stockée), stable : établissement × 100 000 + discipline
+*   `school_id` : L'**établissement** de cette ligne (Entier) — le besoin vient des services de ses MEF (`Mef.school_id`), les moyens des enseignants qui y sont rattachés (« Établissement principal », `Teacher.school_id`)
 *   `discipline_id` : La **Discipline** de cette ligne (Entier)
 *   `need_ids` : Les **ServiceRepartition** dont le `Service.mef_service.discipline_id` correspond à cette discipline — dédupliquées si mutualisées entre plusieurs divisions (voir « Mutualisation de l'effectif réduit » ci-dessus : ne garder que la ligne dont la division est l'id minimal du pool `{division propre} ∪ shared_divisions`, calculé sur l'ensemble des `MEFService` de la discipline, pas MEFService par MEFService — un partage n'est pas restreint à un même MEFService).
 *   `def_teacher_ids` / `temp_teacher_ids` : Les **Teacher** rattachés à cette discipline via `TeacherDiscipline`, répartis selon `is_temporary_support` (définitifs / provisoires)
@@ -2063,7 +2064,24 @@ Modèle virtuel (`TransientModel`, non stocké — voir `architecture.md` §5.A)
 *   `total_hsa_duration_minutes` : HSA, ressource < besoin = `max(0, total_needs - total_ressource_duration_minutes)`
 *   `imp_duration_minutes` : IMP (Indemnité pour Mission Particulière) — somme de `teacher.particular_mission_duration_minutes` (part de la discipline, `durations_for_discipline`) ; pas de modèle dédié, `RefParticularMission`/`TeacherParticularMission` (3ter) porte déjà ce concept.
 
-**Pas de filtre par école pour cette itération** : `TrmdLine.read()` traite l'intégralité de la base. Aucune interface frontend ne consomme encore cette ressource (menu/écran de restitution à construire séparément).
+**Par établissement (2026-12-30)** : `TrmdLine.read()` rend une ligne par établissement et par discipline, pour les seules disciplines qui ont, dans cet établissement, un besoin, un enseignant ou une ventilation (`TrmdBudget`) — sans quoi chaque établissement listerait toutes les disciplines de la base, la plupart vides. Filtres reconnus : `school_id` (le TRMD de l'établissement choisi dans l'écran « TRMD et dotation ») et `id`. `allocated_hsa_duration_minutes` lit la ventilation du **même** établissement.
+
+### 2sexies. Dotation horaire globale (DHG) et TrmdDotation (synthèse de la dotation)
+
+*Ajouté le 2026-12-30 (lot 6 de `proposition_pre_rentree.md`, décisions 9 à 11).* La DHG est notifiée à chaque établissement : trois valeurs saisies, annuelles, rangées sur l'établissement (`School`, extension `SchoolPreparation` de `timetable_preparation`, en minutes comme les autres durées) :
+*   `dhg_total_minutes` : dotation horaire globale (heures postes et HSA) ;
+*   `dhg_hsa_minutes` : dont HSA (refusé au-delà de la dotation globale) ;
+*   `dhg_imp_minutes` : IMP, comptées en heures comme la colonne IMP du TRMD (décision 10).
+
+**TrmdDotation** (`trmd_dotations`) : modèle virtuel, une ligne par établissement (`id` = celui de l'établissement), la grille « Gestion de la dotation » d'EDT — trois lignes, quatre colonnes, 12 valeurs dont 3 saisies :
+
+| | Global | Heures postes | HSA | IMP |
+|---|---|---|---|---|
+| **Dotation** (`dotation_*`) | saisi (`dhg_total_minutes`) | Global − HSA | saisi (`dhg_hsa_minutes`) | saisi (`dhg_imp_minutes`) |
+| **Besoins** (`need_*`) | Σ `total_needs` du TRMD de l'établissement (B) | B − H | Σ `total_hsa_duration_minutes` (H) | Σ `imp_duration_minutes` |
+| **Écart** (`gap_*`) | Dotation − Besoins | idem | idem | idem |
+
+Lire calcule ; enregistrer la fiche écrit les trois valeurs saisies sur l'établissement (`School.update`, avec ses droits et contrôles), sur le patron de la page Réglages. Le calcul n'a lieu que là où on le demande (écran « TRMD et dotation », tableau de bord), jamais à chaque lecture d'un établissement. Champs de support du tableau de bord, jamais à l'écran : `covered_duration_minutes` (Σ besoins couverts par les postes), `unused_hp_duration_minutes` (Σ heures postes non employées), `hsa_over_dhg` (HSA nécessaires au-delà de la DHG). La ventilation par discipline (`TrmdBudget`) ne change pas (décision 6) ; sa comparaison à la DHG (« Ventilé », « Reste à ventiler ») viendra plus tard.
 
 ### 2quater. Family (Famille / Catégorie)
 Regroupement transversal et hiérarchique de ressources permettant de mutualiser des contraintes ou de filtrer l'affichage (ex: familles de matières "Sciences", familles de cours "Spécialités Terminale", familles de professeurs "Sciences Humaines").
