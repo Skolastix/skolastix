@@ -19,18 +19,20 @@ const PARAMS = {
   crossRowMaxRowsByMode: { HALF_GENDER: 2, HALF_ALPHA: 2 },
 };
 
-function monter(lignes: any[]) {
+type Ligne = { id: number; division_targets: { id: number; mode: string }[] };
+
+function monter(lignes: Ligne[]) {
   return mount(ListPreviewField, {
     props: { modelValue: lignes, widgetParams: PARAMS },
     global: { stubs: { GenericList: true } },
   });
 }
 
-function editer(lignes: any[], ligneModifiee: any): any[] {
+function editer(lignes: Ligne[], ligneModifiee: Ligne): Ligne[] {
   const w = monter(lignes);
   w.findComponent({ name: 'GenericList' }).vm.$emit('update-item', ligneModifiee);
   const emis = w.emitted('update:modelValue')!;
-  return emis[emis.length - 1][0] as any[];
+  return emis[emis.length - 1][0] as Ligne[];
 }
 
 describe('ListPreviewField — cohérence des modes entre lignes', () => {
@@ -83,7 +85,7 @@ describe('ListPreviewField — cohérence des modes entre lignes', () => {
       { id: 3, division_targets: [] },
     ];
     const resultat = editer(lignes, { id: 3, division_targets: [{ id: 7, mode: 'CLASS_PART' }] });
-    const lignesEnDedoublement = resultat.filter((l) => l.division_targets.some((e: any) => e.id === 7));
+    const lignesEnDedoublement = resultat.filter((l) => l.division_targets.some((e) => e.id === 7));
     expect(lignesEnDedoublement).toHaveLength(2);
     expect(resultat[2].division_targets).toEqual([{ id: 7, mode: 'HALF_GENDER' }]);
   });

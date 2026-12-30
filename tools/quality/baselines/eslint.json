@@ -146,7 +146,7 @@
    "@typescript-eslint/no-explicit-any": 3
   },
   "frontend/src/components/SingleRecordForm.vue": {
-   "@typescript-eslint/no-explicit-any": 9
+   "@typescript-eslint/no-explicit-any": 8
   },
   "frontend/src/components/SplitPanel.test.ts": {
    "@typescript-eslint/no-explicit-any": 2
@@ -574,5 +574,5 @@
   }
  },
  "tool": "eslint",
- "total": 1047
+ "total": 1046
 }

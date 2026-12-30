@@ -30,13 +30,14 @@ def engine():
         # Table orpheline, en cascade comme les anciennes tables de jointure, qui référence une table
         # remplie (`schools`) et une table supprimée avant elle (`divisions`, qui dépend de
         # `schools`) : en vidant `schools` pour la supprimer, SQLite prépare la suppression en cascade
-        # dans la table orpheline et ne trouve plus `divisions`.
+        # dans la table orpheline et ne trouve plus `divisions`. Seul `name` est rempli : `uai` vient de
+        # base_school_french, absent de la passe « socle » de la CI.
         connection.execute(text(
             "CREATE TABLE division_school_links ("
             " school_id INTEGER REFERENCES schools(id) ON DELETE CASCADE,"
             " division_id INTEGER REFERENCES divisions(id) ON DELETE CASCADE)"
         ))
-        connection.execute(text("INSERT INTO schools (uai, name) VALUES ('1234567A', 'Collège')"))
+        connection.execute(text("INSERT INTO schools (name) VALUES ('Collège')"))
     yield engine
     engine.dispose()
 

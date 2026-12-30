@@ -15,8 +15,8 @@ contrôle des élèves puisse refuser.
 import pytest
 from sqlalchemy.orm import sessionmaker
 
-from backend.app.core.models.base import Base
 from backend.app.core.models import SystemSetting
+from backend.app.core.models.base import Base
 from backend.app.modules.base_school.models.discipline import Discipline
 from backend.app.modules.base_school.models.division import Division
 from backend.app.modules.base_school.models.group import ClassPart, ClassPartLink, Group, Partition

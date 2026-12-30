@@ -15,13 +15,15 @@ parties créés lors d'une génération précédente seront supprimés ») : l'a
 disparaît — groupes, élèves déjà rangés, cours déjà générés, dont placés — et rien n'est ajouté en
 double (cause 2).
 """
-import math
+
 from sqlalchemy.orm import Session
-from backend.app.core.models.base import TransientModel, requires_access
+
 from backend.app.core.html_text import esc, warnings_html
-from backend.app.core.i18n import _, N_, ngettext
+from backend.app.core.i18n import N_, _, ngettext
+from backend.app.core.models.base import TransientModel, requires_access
 from backend.app.modules.timetable_preparation.models.specialty_group_config import (
-    SpecialtyGroupConfig, default_specialty_group_minutes,
+    SpecialtyGroupConfig,
+    default_specialty_group_minutes,
 )
 
 INTRO = N_(
@@ -132,6 +134,7 @@ def _mef_line_for(db: Session, config: SpecialtyGroupConfig):
     passent à 0 h, spec.md § 4bis).
     """
     from sqlalchemy import func
+
     from backend.app.modules.base_school.models.mef import Mef, MefService
     from backend.app.modules.base_school.models.student import Student, StudentSpecialtyChoice
     ranked = (

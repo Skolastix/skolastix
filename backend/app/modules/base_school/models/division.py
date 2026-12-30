@@ -1,10 +1,13 @@
 from datetime import date, datetime, time
-from typing import Optional, Any
+from typing import TYPE_CHECKING, Optional, Any
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, false as sa_false
 from sqlalchemy.orm import relationship, Session
 from backend.app.core.models.base import Base, batch_value, related_field, exposed, constrains, mark_as_copy
 from backend.app.core.i18n import N_
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.base_school.models.group import ClassPartLink
 
 class Division(Base):
     __tablename__ = "divisions"

@@ -5,12 +5,12 @@ cours (suppression refusée, pas de nettoyage automatique), et le refus d'un lie
 contredit des cours déjà placés. Ajoutés à `ClassPart`, `Group` et `ClassPartLink` du module
 base_school.
 """
-from sqlalchemy.orm import relationship, Session
+from sqlalchemy.orm import Session, relationship
 
-from backend.app.core.modules import ModelExtension
+from backend.app.core.i18n import N_, _, ngettext
 from backend.app.core.models.base import constrains
+from backend.app.core.modules import ModelExtension
 from backend.app.modules.base_school.models.group import ClassPart, ClassPartLink, Group
-from backend.app.core.i18n import _, N_, ngettext
 
 
 def _courses_using(db: Session, class_part: ClassPart, first_only: bool):
@@ -66,13 +66,13 @@ class GroupTimetable(ModelExtension):
     # transaction (audit SEP-4, voir placement_impact.py).
     def delete_confirmations(self, db: Session, **kwargs):
         from backend.app.core.models.base import merge_confirmations
-        from backend.app.modules.timetable_base.models.placement_impact import unplace_confirmation
         from backend.app.modules.timetable_base.models.course import Course
+        from backend.app.modules.timetable_base.models.placement_impact import unplace_confirmation
         return merge_confirmations(super().delete_confirmations(db, **kwargs), unplace_confirmation(db, self, Course.groups.any(id=self.id)))
 
     def delete(self, db: Session, **kwargs):
-        from backend.app.modules.timetable_base.models.placement_impact import unplace_courses
         from backend.app.modules.timetable_base.models.course import Course
+        from backend.app.modules.timetable_base.models.placement_impact import unplace_courses
         self._check_instance_access(db, "unlink")
         unplace_courses(db, Course.groups.any(id=self.id))
         return super().delete(db, **kwargs)
@@ -100,6 +100,7 @@ def placed_overlaps_between(db: Session, part_a_id: int, part_b_id: int) -> list
     (cours de classe entière) relève du conflit de classe, comme au placement.
     """
     from sqlalchemy import or_
+
     from backend.app.modules.timetable_base.models.course import Course
 
     ids = (part_a_id, part_b_id)

@@ -325,7 +325,7 @@ const props = withDefaults(defineProps<{
 // tous les jours).
 const displayedTimeslots = computed(() => {
   if (!props.hiddenDays.length) return props.timeslots;
-  const kept = props.timeslots.filter((t: any) => !props.hiddenDays.includes(t.day_of_week));
+  const kept = props.timeslots.filter((t: { day_of_week: number }) => !props.hiddenDays.includes(t.day_of_week));
   return kept.length ? kept : props.timeslots;
 });
 

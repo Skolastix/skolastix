@@ -64,8 +64,7 @@
    "I001": 1
   },
   "backend/app/core/init_db.py": {
-   "F401": 3,
-   "I001": 3
+   "F401": 3
   },
   "backend/app/core/instance_admin.py": {
    "I001": 1
@@ -191,7 +190,7 @@
    "I001": 1
   },
   "backend/app/modules/base_school/models/mef.py": {
-   "F401": 7,
+   "F401": 6,
    "F821": 6,
    "I001": 2
   },
@@ -491,8 +490,7 @@
   },
   "backend/app/modules/timetable_base/models/course.py": {
    "F401": 11,
-   "F821": 17,
-   "I001": 10
+   "F821": 17
   },
   "backend/app/modules/timetable_base/models/course_classroom_requirement.py": {
    "F401": 2,
@@ -509,8 +507,7 @@
    "I001": 1
   },
   "backend/app/modules/timetable_base/models/group.py": {
-   "F401": 1,
-   "I001": 3
+   "F401": 1
   },
   "backend/app/modules/timetable_base/models/half_board.py": {
    "I001": 1
@@ -749,7 +746,7 @@
    "I001": 1
   },
   "backend/app/modules/timetable_preparation/tests/test_wizard_specialty_group_generation.py": {
-   "I001": 2
+   "I001": 1
   },
   "backend/app/modules/timetable_preparation/wizards/__init__.py": {
    "I001": 1
@@ -758,7 +755,6 @@
    "I001": 1
   },
   "backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py": {
-   "F401": 1,
    "I001": 1
   },
   "backend/app/modules/timetable_preparation/wizards/student_class_assignment.py": {
@@ -1123,5 +1119,5 @@
   }
  },
  "tool": "ruff",
- "total": 1106
+ "total": 1087
 }

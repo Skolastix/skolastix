@@ -8,8 +8,8 @@ SVT ; cinq élèves (trois en 1A, deux en 1B) qui demandent tous MATH, trois qui
 import pytest
 from sqlalchemy.orm import sessionmaker
 
-from backend.app.core.models.base import Base
 from backend.app.core.models import SystemSetting
+from backend.app.core.models.base import Base
 from backend.app.modules.base_school.models.discipline import Discipline
 from backend.app.modules.base_school.models.division import Division
 from backend.app.modules.base_school.models.group import Group
@@ -125,7 +125,8 @@ class TestAddRequestedSpecialties:
 
 
 from backend.app.modules.timetable_preparation.wizards.specialty_group_creation import (  # noqa: E402
-    WizardSpecialtyGroupCreation, create_specialty_groups,
+    WizardSpecialtyGroupCreation,
+    create_specialty_groups,
 )
 
 

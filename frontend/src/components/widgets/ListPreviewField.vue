@@ -222,15 +222,18 @@ async function applyPrefills(previous: any, updated: any): Promise<void> {
 //   dédoublement (ou une classe entière) sur deux lignes était impossible à saisir : chaque ajout
 //   retirait la classe de l'autre ligne. Changer le mode d'un `id` DÉJÀ présent garde la règle
 //   « la ligne éditée fait foi ».
-function applyCrossRowRules(enriched: any, allRows: any[], previous?: any): any[] {
+// Entrée de la colonne désignée (ex. `{ id, mode }` de division_targets).
+type CrossRowEntry = { id?: unknown; mode?: string } | null;
+
+function applyCrossRowRules(enriched: any, allRows: any[], previous?: Record<string, unknown>): any[] {
   const columnKey = props.widgetParams?.crossRowExclusiveColumn;
   if (!columnKey) return allRows.map((r) => (r.id === enriched.id ? enriched : r));
 
-  const previousIds = new Set(((previous?.[columnKey]) || []).map((e: any) => String(e?.id)));
-  const modeElsewhere = (id: any): string | undefined => {
+  const previousIds = new Set(((previous?.[columnKey] as CrossRowEntry[] | undefined) || []).map((e) => String(e?.id)));
+  const modeElsewhere = (id: unknown): string | undefined => {
     for (const r of allRows) {
       if (r.id === enriched.id || !Array.isArray(r[columnKey])) continue;
-      const found = r[columnKey].find((e: any) => String(e?.id) === String(id));
+      const found = r[columnKey].find((e: CrossRowEntry) => String(e?.id) === String(id));
       if (found?.mode) return found.mode;
     }
     return undefined;
@@ -238,7 +241,7 @@ function applyCrossRowRules(enriched: any, allRows: any[], previous?: any): any[
   if (Array.isArray(enriched[columnKey])) {
     enriched = {
       ...enriched,
-      [columnKey]: enriched[columnKey].map((e: any) => {
+      [columnKey]: enriched[columnKey].map((e: CrossRowEntry) => {
         if (e == null || typeof e !== 'object' || previousIds.has(String(e.id))) return e;
         const mode = modeElsewhere(e.id);
         return mode && mode !== e.mode ? { ...e, mode } : e;

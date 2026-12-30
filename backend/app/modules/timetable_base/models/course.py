@@ -1,13 +1,15 @@
-from datetime import date, datetime, time
-from typing import Optional, Any
 import enum
-from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import Column, Integer, Float, String, ForeignKey, Boolean, select, Enum, Table, event, JSON, false as sa_false
-from sqlalchemy.orm import relationship, Session
+from datetime import date, datetime, time
+from typing import Any, Optional
+
+from sqlalchemy import JSON, Boolean, Column, Enum, Float, ForeignKey, Integer, String, Table, event, select
+from sqlalchemy import false as sa_false
 from sqlalchemy.ext.hybrid import hybrid_property
-from backend.app.core.models.base import Base, batch_value, exposed, constrains, onchange, requires_access
-from backend.app.core.i18n import _, N_
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
+
 from backend.app.core.errors import AppError, declare_error_code
+from backend.app.core.i18n import N_, _
+from backend.app.core.models.base import Base, batch_value, constrains, exposed, onchange, requires_access
 from backend.app.core.richtext import RichText
 
 
@@ -104,7 +106,9 @@ def _detached_students_join():
     (bindparam à valeur calculée) — pas CURRENT_DATE, qui est en UTC sous SQLite et retarderait
     d'un jour juste après minuit."""
     from datetime import date as _date
-    from sqlalchemy import and_, bindparam, or_, Date
+
+    from sqlalchemy import Date, and_, bindparam, or_
+
     from backend.app.modules.timetable_base.models.student_course_adjustment import StudentCourseAdjustment
     today = bindparam("detached_today", callable_=_date.today, type_=Date)
     return and_(
@@ -570,9 +574,8 @@ class Course(CoursePlacementActions, Base):
         de l'ORM ordinaire : les règles de lecture de l'utilisateur s'y appliquent (il ne voit que
         les contraintes qu'il peut lire).
         """
-        from backend.app.modules.timetable_base.models.constraint import (
-            CourseToCourseConstraint as Constraint, course_constraint_associations as links,
-        )
+        from backend.app.modules.timetable_base.models.constraint import CourseToCourseConstraint as Constraint
+        from backend.app.modules.timetable_base.models.constraint import course_constraint_associations as links
 
         values: dict = {course.id: [] for course in records}
         rows = db.execute(
@@ -1191,12 +1194,12 @@ class Course(CoursePlacementActions, Base):
         if self.week_type == CourseWeekType.Q:
             raise ValueError(_("Impossible de placer un cours dont la semaine (A ou B) n'a pas encore été déterminée (quinzaine Q)."))
 
-        from backend.app.modules.timetable_base.models.timeslot import Timeslot
+        from backend.app.modules.base_school.models.division import Division
+        from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
         from backend.app.modules.base_school.models.teacher import Teacher
         from backend.app.modules.timetable_base.models.classroom import Classroom
         from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
-        from backend.app.modules.base_school.models.division import Division
-        from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
+        from backend.app.modules.timetable_base.models.timeslot import Timeslot
 
         target_ts = db.query(Timeslot).filter(Timeslot.id == target_ts_id).first()
         if not target_ts:
@@ -1246,10 +1249,10 @@ class Course(CoursePlacementActions, Base):
         (enseignant, personnel, salle, division, partie de classe, élève détaché), et une entrée par
         cours gênant avec les ressources partagées.
         """
-        from backend.app.modules.base_school.models.teacher import Teacher
-        from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
         from backend.app.modules.base_school.models.division import Division
         from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
+        from backend.app.modules.base_school.models.teacher import Teacher
+        from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
 
         conflicts: dict = {}
         messages: list = []
@@ -1327,6 +1330,7 @@ class Course(CoursePlacementActions, Base):
         dans le moteur.
         """
         from sqlalchemy import or_, select
+
         from backend.app.modules.base_school.models.division import Division
         from backend.app.modules.base_school.models.group import ClassPart, ClassPartLink, Group
 
@@ -1425,6 +1429,7 @@ class Course(CoursePlacementActions, Base):
             # coexiste jamais avec un cours du semestre 1 bien que leurs types diffèrent.
             if self.periods:
                 from sqlalchemy import and_
+
                 from backend.app.modules.base_school.models.period import Period
                 query = query.filter(
                     or_(
@@ -1458,7 +1463,9 @@ class Course(CoursePlacementActions, Base):
         actives. Les cours de sa classe ne sont jamais comparés : c'est la règle de priorité.
         """
         from backend.app.modules.timetable_base.models.student_course_adjustment import (
-            StudentCourseAdjustment, StudentCourseAdjustmentMode, periods_overlap,
+            StudentCourseAdjustment,
+            StudentCourseAdjustmentMode,
+            periods_overlap,
         )
 
         own = [l for l in self.student_adjustments if l.mode == StudentCourseAdjustmentMode.DETACHED]
@@ -1708,7 +1715,9 @@ class Course(CoursePlacementActions, Base):
         """Début d'une ligne créée depuis le cours : aujourd'hui, ou le premier jour de l'année
         scolaire (début de la plus ancienne période) si elle n'a pas encore commencé."""
         from datetime import date as _date
+
         from sqlalchemy import func as sa_func
+
         from backend.app.modules.base_school.models.period import Period
         today = _date.today()
         first = db.query(sa_func.min(Period.start_date)).scalar()
@@ -1721,9 +1730,12 @@ class Course(CoursePlacementActions, Base):
         scolaire) ; un élève retiré voit sa ligne close la veille si elle avait commencé, supprimée
         sinon — l'historique est conservé, comme pour les parties de classe.
         """
-        from datetime import date as _date, timedelta
+        from datetime import date as _date
+        from datetime import timedelta
+
         from backend.app.modules.timetable_base.models.student_course_adjustment import (
-            StudentCourseAdjustment, StudentCourseAdjustmentMode,
+            StudentCourseAdjustment,
+            StudentCourseAdjustmentMode,
         )
         wanted = {int(i) for i in (student_ids or [])}
         today = _date.today()
@@ -1989,6 +2001,7 @@ class Course(CoursePlacementActions, Base):
         cleanup_orphaned_resources (voir backend/app/models/group.py) une fois la recréation terminée.
         """
         from sqlalchemy import delete
+
         from backend.app.modules.timetable_base.models.preference import ResourcePreference
         db.execute(delete(ResourcePreference).filter_by(
             resource_type="Course",

@@ -26,7 +26,8 @@ function monter(hiddenDays?: number[]) {
   });
 }
 
-const gridDays = (w: any) => [...new Set(w.findComponent({ name: 'BaseGrid' }).props('timeslots').map((t: any) => t.day_of_week))];
+const gridDays = (w: ReturnType<typeof monter>) =>
+  [...new Set((w.findComponent({ name: 'BaseGrid' }).props('timeslots') as typeof TIMESLOTS).map((t) => t.day_of_week))];
 
 describe('GridContainer — jours affichés', () => {
   it('sans jour masqué : tous les créneaux, comme avant', () => {

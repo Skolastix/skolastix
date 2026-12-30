@@ -1,11 +1,14 @@
 from datetime import date, datetime, time
-from typing import Optional, Any
+from typing import TYPE_CHECKING, Optional, Any
 import enum
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, CheckConstraint, Table, Enum
 from sqlalchemy.orm import relationship, Session
 from backend.app.core.models.base import Base, batch_value, constrains, exposed, related_field, mark_as_copy
 from backend.app.core.i18n import _, N_
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.base_school.models.student import StudentClassPartLink
 
 # Table de jointure Many-to-Many pour Group <-> ClassPart
 group_class_parts = Table(

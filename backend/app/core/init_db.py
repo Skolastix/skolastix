@@ -1,9 +1,11 @@
 import argparse
 import json
 from datetime import date
+
 from sqlalchemy import text
 from sqlalchemy.orm import Session
-from backend.app.core.database import engine, SessionLocal
+
+from backend.app.core.database import SessionLocal, engine
 
 
 def _all_transient_model_subclasses(cls):
@@ -25,9 +27,9 @@ def _all_tablenames() -> list:
     synthèse TRMD) dès que le filtrage par droits du menu est devenu actif — les deux reposent sur
     un TransientModel (WizardCourseGeneration/TrmdLine), jamais une vraie table.
     """
-    from backend.app.core.modules import load_modules
-    from backend.app.core.models.base import Base, TransientModel
     import backend.app.core.models  # noqa: F401
+    from backend.app.core.models.base import Base, TransientModel
+    from backend.app.core.modules import load_modules
 
     # Tous les modèles, extensions et assistants des modules de l'instance (voir core/modules/) :
     # ce sont les __init__.py des modules qui disent quoi importer, comme pour l'API générique.
@@ -110,6 +112,7 @@ def drop_existing_tables(target_engine) -> None:
     énumérés de PostgreSQL).
     """
     from sqlalchemy import MetaData
+
     from backend.app.core.models.base import Base
 
     existing = MetaData()
@@ -133,8 +136,8 @@ def init_prod_data(slug: str = None):
     "timetable") — comportement inchangé pour le script CLI (`python -m backend.app.core.init_db`).
     """
     print(f"[INIT DB] Initialisation du schéma et des données de référence de production{f' (base {slug})' if slug else ''}...")
-    from backend.app.core.models.base import Base
     import backend.app.core.models
+    from backend.app.core.models.base import Base
 
     if slug:
         from backend.app.core import db_registry
