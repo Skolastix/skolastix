@@ -143,8 +143,11 @@ panneau **maître** (la liste des enregistrements, à gauche ou en haut) et un p
 (la fiche complète de l'élément sélectionné, à droite) — sélectionner une ligne dans la liste
 remplit le formulaire de détail en face. Certains écrans combinent trois panneaux (ex. « Vœux et
 contraintes » : liste des ressources, grille de préférences, et formulaire de contraintes
-numériques). D'autres écrans (visualiseur, tableaux croisés de la pré-rentrée) sont autonomes et
-ne suivent pas ce schéma.
+numériques), parfois imbriqués (« TRMD et dotation » : la liste des établissements et la fiche de
+dotation côte à côte en haut, le TRMD en bas). Quand la liste du haut ou de gauche n'a qu'une ligne
+(un seul établissement, une liste filtrée), cette ligne est sélectionnée d'office et la fiche se
+remplit. D'autres écrans (visualiseur, tableaux croisés de la pré-rentrée) sont autonomes et ne
+suivent pas ce schéma.
 
 **Barre d'actions d'une liste** : au-dessus de chaque liste, la barre regroupe à gauche la
 sélection en cours, « Regrouper par », « Filtrer » et la bascule vue arbre / vue liste, et à droite
@@ -235,8 +238,9 @@ recalculé à l'affichage ; le bouton **Actualiser** relance le calcul.
   ne bouge donc pas pendant que vous visez un bouton.
 - **La dotation horaire globale**, à droite (avec la pré-rentrée) : un anneau qui répartit les
   besoins totaux entre heures postes employées et heures supplémentaires nécessaires, les heures
-  postes non employées à part, et la comparaison des HSA nécessaires à celles allouées (en rouge si
-  elles les dépassent). **Détail** ouvre le TRMD.
+  postes non employées à part, et la comparaison des HSA nécessaires aux HSA de la dotation (DHG)
+  saisie pour chaque établissement (en rouge si elles les dépassent). **Détail** ouvre l'écran
+  « TRMD et dotation » (§6.3).
 - **La qualité de l'emploi du temps** : les heures de trou hebdomadaires moyennes **par élève** et
   **par enseignant**, calculées par le moteur de résolution avec sa propre définition du trou. La
   moyenne compte tout le monde, y compris ceux qui n'ont aucun trou (« sur 812 »). Le lien « N
@@ -656,7 +660,7 @@ tableau de contrôle est rangé dans la phase qu'il vérifie :
 
 | Phase | Contenu, dans l'ordre |
 |---|---|
-| 1. Besoins (novembre – mars) | MEF (§6.1), Services par classe, Tous les services (alignements), Heures par discipline / MEF, Répartitions par discipline / division (§6.2), Groupes de spécialité (§6.5), TRMD (§6.3) |
+| 1. Besoins (novembre – mars) | MEF (§6.1), Services par classe, Tous les services (alignements), Heures par discipline / MEF, Répartitions par discipline / division (§6.2), Groupes de spécialité (§6.5), TRMD et dotation (§6.3) |
 | 2. Élèves (juin) | Élèves à regrouper / séparer, ▶ Affecter les élèves aux classes, ▶ Répartir les élèves dans les groupes (§6.5) |
 | 3. Équipes (juillet) | ▶ Affecter les professeurs (§6.6), Heures par professeur / division, Professeurs par discipline / division (§6.2) |
 | 4. Cours (juillet) | ▶ Générer les cours (§6.6) |
@@ -739,13 +743,34 @@ Une action groupée « Aligner »/« Désaligner » (depuis une sélection multi
 de regrouper plusieurs Services qui doivent partager le même modèle de répartition horaire (ex.
 une « barrette » LV2 commune à plusieurs classes).
 
-### 6.3 TRMD
+### 6.3 TRMD et dotation
 
-Le TRMD (Tableau de Répartition des Moyens par Discipline) est un écran de **synthèse calculée**
-(rien n'y est saisi directement) : une ligne par discipline, comparant les **besoins** (agrégés
-depuis les Services saisis en §6.2) aux **moyens définitifs et provisoires** (agrégés depuis les
-enseignants rattachés à chaque discipline, §5.4), avec un bilan d'écart (excédent de ressource,
-ou HSA si les moyens sont inférieurs aux besoins).
+L'écran compte trois panneaux. **En haut à gauche**, les établissements de la base ; choisissez-en
+un (avec un seul établissement, il est choisi d'office). **En haut à droite**, sa **dotation horaire
+globale** (DHG), comme la « Gestion de la dotation » d'EDT : trois lignes, Dotation, Besoins et
+Écart, et quatre colonnes, Global, Heures postes, HSA et IMP, en heures. Vous ne saisissez que les
+trois valeurs notifiées à l'établissement — la dotation globale, dont HSA, et les IMP — puis
+enregistrez ; les heures postes (global − HSA), les besoins (tirés du TRMD) et les écarts se
+calculent. Les HSA ne peuvent pas dépasser la dotation globale.
+
+**En bas**, le TRMD (Tableau de Répartition des Moyens par Discipline) de cet établissement, en
+**consultation** : une ligne par discipline qui a, dans l'établissement, un besoin, un enseignant ou
+une ventilation, comparant les **besoins** (agrégés depuis les Services de ses MEF, §6.2) aux
+**moyens définitifs et provisoires** (agrégés depuis les enseignants qui y sont rattachés, §5.4),
+avec un bilan d'écart (excédent de ressource, ou HSA si les moyens sont inférieurs aux besoins). On
+ne modifie rien dans le TRMD : on va là où l'on saisit.
+- **Les loupes « N éléments »** (besoins, moyens définitifs, moyens provisoires) listent les
+  services ou les enseignants de la ligne ; **Ouvrir la fiche** sur une ligne ouvre l'écran
+  Enseignants (ou Services) sur elle, et **Ouvrir dans l'écran « … »**, en pied de la fenêtre, sur
+  tous ceux de la fenêtre.
+- **Enseignants** et **Services**, au bout de chaque ligne, ouvrent ces écrans filtrés sur les
+  enseignants ou les services de la discipline.
+- Un **moyen provisoire** se crée dans Ressources › Enseignants : un enseignant marqué
+  « provisoire », avec ses heures par discipline.
+
+Le retour sur l'écran le recalcule. Le tableau de bord signale les établissements dont les HSA
+nécessaires dépassent la DHG, et les disciplines dont les HSA nécessaires dépassent leur
+ventilation (fiche Discipline, « Budgets TRMD »).
 
 <!-- SCREENSHOT: trmd -->
 ![Synthèse TRMD](screenshots/chef_etablissement/trmd.png)

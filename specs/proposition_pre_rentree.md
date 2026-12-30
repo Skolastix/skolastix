@@ -1,7 +1,7 @@
 # Pré-rentrée : comprendre l'enchaînement et simplifier le menu — proposition
 
 *Statut : **proposition en cours de travail, ouverte le 29 décembre 2026** (décisions prises : n° 1 à 15
-(la 3 ajustée, la 5 revue, la cible de la 6 reportée, la 7 : pas d'état « désactivé ») ; lots 1 à 5 réalisés). Elle porte sur la rubrique **Pré-rentrée** du menu (module `timetable_preparation`,
+(la 3 ajustée, la 5 revue, la cible de la 6 reportée, la 7 : pas d'état « désactivé ») ; lots 1 à 6 réalisés). Elle porte sur la rubrique **Pré-rentrée** du menu (module `timetable_preparation`,
 `backend/app/modules/timetable_preparation/ui.json`), ses écrans et ses quatre assistants
 (`wizards/`), et sur les règles de propagation MEF → services (`base_school/models/mef.py`,
 `service.py`). Fonctionnel actuel : `spec.md`, « Menu de la pré-rentrée : un parcours guidé » et
@@ -1657,7 +1657,7 @@ vérification dans le navigateur quand l'écran change, un commit par étape tes
 | 3. Recopie du MEF champ par champ | Modifier une ligne de MEF ne recopie que les champs modifiés, et seulement dans les services qui ne les ont pas retouchés ; alignements traités en bloc ; colonne « Conforme au MEF » ; action « Réinitialiser depuis le MEF ». Rend sûr le geste « mettre à 0 h » de la décision 7. | P3 (C2) ; décision 1 | — | **Réalisé le 30 décembre 2026** (recopie champ par champ, règle des alignements, colonnes « Services retouchés » et « Conforme au MEF », action « Réinitialiser depuis le MEF » dans Services par classe et Tous les services (alignements) ; le message après enregistrement prévu par P3 est remplacé par la colonne « Services retouchés », faute de mécanisme générique) |
 | 4. Groupes de spécialité en deux temps | Écran « 1. Besoins › Groupes de spécialité » (seuils modifiables dans la ligne, vœux, groupes, besoin, créés ; Actions › « Créer les groupes », « Ajouter les spécialités demandées » ; réglage « Effectif max. d'un groupe de spécialité par défaut », 35 ; seuil vide : spécialité ignorée et signalée) ; assistant « 2. Élèves › Répartir les élèves dans les groupes ». Exigences de P1 : aucune ligne de MEF de spécialité ne crée de service de classe, relancer remplace groupes et services, test qui compte tous les services et cours. Protection des cours placés avant « Générer les cours » (P8). Menu ajusté (14 entrées). | P6, P7 (écarté ; son aller-retour réglé par « Ajouter les spécialités demandées »), P1 (bug C7), P8 ; décisions 3 (ajustée), 4 ; figures 5, 9 | 2 (menu), 3 (services) | Réalisé |
 | 5. Liens entre parties de classe | Onglet « Liens entre parties » de la fiche Classe (`division_id` stocké sur le lien, champ calculé « Élèves en commun ») ; règles d'ajout (même classe, paire remise dans l'ordre, lien saisi marqué non automatique, refus si des cours des deux parties sont déjà placés ensemble) ; action « Supprimer les liens facultatifs », proposée aussi à la fin de « Répartir les élèves dans les groupes » ; lien recréé quand un élève entre dans deux parties non liées. | P10 (C12) ; décision 15 ; figure 10 | 1 (contrôle au placement), 4 (assistant de répartition) | Réalisé |
-| 6. TRMD par établissement et dotation | Écran « TRMD et dotation » en panneaux imbriqués (liste des établissements, fiche de dotation, TRMD de l'établissement choisi) ; modèle de synthèse de la dotation, trois valeurs saisies sur l'établissement, IMP en heures ; sélection d'office d'une liste à une seule ligne (générique) ; imbrication de panneaux (générique) ; TRMD en consultation, liens « Ouvrir dans l'écran Enseignants » ; loupes du TRMD (colonnes, ouverture d'une fiche ou d'un écran depuis une ligne). | P5 (C3, C9, C11) ; décisions 5, 9 à 14 ; figures 2 bis, 4, 8 | 2 (entrée de menu) | À faire |
+| 6. TRMD par établissement et dotation | Écran « TRMD et dotation » en panneaux imbriqués (liste des établissements, fiche de dotation, TRMD de l'établissement choisi) ; modèle de synthèse de la dotation, trois valeurs saisies sur l'établissement, IMP en heures ; sélection d'office d'une liste à une seule ligne (générique) ; imbrication de panneaux (générique) ; TRMD en consultation, liens « Ouvrir dans l'écran Enseignants » ; loupes du TRMD (colonnes, ouverture d'une fiche ou d'un écran depuis une ligne). | P5 (C3, C9, C11) ; décisions 5, 9 à 14 ; figures 2 bis, 4, 8 | 2 (entrée de menu) | Réalisé |
 
 ### Plan détaillé du lot 4 (30 décembre 2026)
 
@@ -1739,6 +1739,13 @@ Choix pris à la lecture du code, au lancement du lot :
 5. *Documentation et clôture* : spec.md, guide, lot 5 marqué réalisé.
 
 ### Plan détaillé du lot 6 (30 décembre 2026)
+
+*Réalisé le 30 décembre 2026, étape par étape (un commit chacune). Écarts : la grille de dotation
+parle en heures décimales, comme EDT (le widget de durée, une liste faite pour un cours, ne convient
+pas à plusieurs centaines d'heures) ; pas de sélection d'office sur téléphone (ouvrir la fiche la
+ferait passer devant la liste) ; deux correctifs génériques trouvés en chemin — une fenêtre de liste
+ignorait une colonne déclarée sur un champ calculé, et la colonne d'actions, figée à 40 px, coupait les
+libellés des actions par ligne.*
 
 Choix pris à la lecture du code, au lancement du lot :
 - **TRMD par établissement** : une ligne par établissement et par discipline, pour les seules
