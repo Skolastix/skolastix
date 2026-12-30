@@ -128,6 +128,8 @@ class ListConfig(UiModel):
     decorations: Optional[Dict[str, Condition]] = Field(
         None, description="Décorations de ligne (`decoration-*` d'Odoo) : classe (muted, danger…) → condition sur la ligne.")
     selectAllLine: Optional[bool] = Field(None, description="Toutes les lignes sélectionnées au premier chargement.")
+    autoSelectSingle: Optional[bool] = Field(
+        None, description="false : ne pas sélectionner d'office l'unique ligne d'une liste principale qui pilote un détail ou une fiche (architecture.md § 15.E).")
     showColumnTotals: Optional[bool] = Field(None, description="Ligne de total en pied de tableau.")
     columnGroups: Optional[Dict[str, List[str]]] = Field(
         None, description="Sur-en-têtes : par colonne, ses libellés du plus englobant au plus précis.")

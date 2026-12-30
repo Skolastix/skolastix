@@ -12,6 +12,7 @@ import { errorMessage } from '../../services/apiError';
 import type { ListData } from '../../composables/listData';
 import type { ServerListSource } from '../../composables/useServerListData';
 import type { GenericListEmits, ListConfig, ListItem } from './listTypes';
+import { isDraftRecord } from '../../utils/draftRecords';
 
 type RowId = number | string;
 
@@ -21,6 +22,7 @@ export interface ListSelectionSource {
   source?: ServerListSource | null;
   listConfig?: ListConfig;
   initialSelectedIds?: Array<string | number>;
+  autoSelectSingle?: boolean;
   beforeSelectionChange?: () => Promise<boolean>;
 }
 
@@ -245,6 +247,21 @@ export function useListSelection(props: ListSelectionSource, emit: GenericListEm
   });
 
   watch(() => (isServerList.value ? listData.rows.value : props.items), () => applyInitialSelection(selectionSourceRows()), { immediate: true });
+
+  // Sélection d'office de l'unique ligne (architecture.md § 15.E) : une liste principale qui pilote
+  // un détail ou une fiche (`autoSelectSingle`, décidé par l'écran), qui n'affiche qu'une ligne
+  // enregistrée et où rien n'est sélectionné, la sélectionne — les panneaux qu'elle pilote se
+  // chargent comme après un clic. Vérifié à chaque arrivée de lignes (ouverture, filtre, recherche,
+  // suppression) : une désélection de l'utilisateur tient donc jusqu'au prochain rechargement. Pas
+  // en regroupement ni en arbre, ni quand une sélection est demandée (URL, duplication).
+  function autoSelectSingleRow(rows: ListItem[] | undefined) {
+    if (!props.autoSelectSingle || isGrouped.value || isTreeMode.value) return;
+    if (selectedIds.value.size > 0 || (props.initialSelectedIds && props.initialSelectedIds.length > 0)) return;
+    if (!rows || rows.length !== 1 || isDraftRecord(rows[0])) return;
+    selectedIds.value = new Set([rows[0].id]);
+  }
+  watch(() => (isServerList.value ? listData.rows.value : props.items), (rows) => autoSelectSingleRow(rows), { immediate: true });
+  watch(() => props.autoSelectSingle, () => autoSelectSingleRow(isServerList.value ? listData.rows.value : props.items));
 
   // --- Case « tout sélectionner » de la page ---
   // Ne porte que sur ce qui est RÉELLEMENT affiché (page courante en mode plat, feuilles dépliées de

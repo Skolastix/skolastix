@@ -39,6 +39,7 @@
       :listConfig="accessAwareListConfig(panel)"
       :initial-selected-ids="urlSelectedIds"
       :initial-list-state="urlListState"
+      :auto-select-single="masterAutoSelectSingle"
       :before-selection-change="confirmLeave"
       bulk-delete
       :duplicable="isDuplicable(activeAdminModel, panel)"
@@ -73,7 +74,7 @@ defineProps<{ panel: ScreenPanelConfig }>();
 const screen = useScreen();
 const {
   activeAdminModel, genericItems, genericLoading, masterListSource, mainDraftRows, columnsConfig, formFieldsConfig,
-  urlSelectedIds, urlListState, selectedParentIds, getFormFieldsConfig, isDuplicable,
+  urlSelectedIds, urlListState, selectedParentIds, getFormFieldsConfig, isDuplicable, masterAutoSelectSingle,
   detailListItems, detailListLoading, detailListSource, detailDraftRows, detailColumnsConfig, isUnfilteredDetail,
   onDeleteManyGeneric, duplicateRecords, onAddGeneric, onEditGeneric, onDeleteGeneric, onUpdateGenericInline,
   onRowClickGeneric, onListNeededFields, onSelectionChangeGeneric, onInitialSelectionApplied, onInitialListStateApplied,

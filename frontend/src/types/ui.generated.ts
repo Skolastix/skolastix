@@ -142,6 +142,8 @@ export interface components {
             };
             /** @description Toutes les lignes sélectionnées au premier chargement. */
             selectAllLine?: boolean;
+            /** @description false : ne pas sélectionner d'office l'unique ligne d'une liste principale qui pilote un détail ou une fiche (architecture.md § 15.E). */
+            autoSelectSingle?: boolean;
             /** @description Ligne de total en pied de tableau. */
             showColumnTotals?: boolean;
             /** @description Sur-en-têtes : par colonne, ses libellés du plus englobant au plus précis. */

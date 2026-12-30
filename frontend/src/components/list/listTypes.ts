@@ -72,6 +72,10 @@ export interface GenericListProps {
   // une seule fois dès que les lignes se peuplent pour cette ressource (useListSelection.ts), puis la
   // sélection redevient un état purement interactif classique.
   initialSelectedIds?: Array<string | number>;
+  // Sélection d'office de l'unique ligne (architecture.md § 15.E, décision 12 de
+  // proposition_pre_rentree.md) : vrai pour une liste principale qui pilote un détail ou une fiche
+  // — le contrôleur d'écran en décide (useListFormScreen.ts::masterAutoSelectSingle).
+  autoSelectSingle?: boolean;
   // Restauration du reste de l'état d'URL (domaine de filtre, regroupement, tri, pagination) — voir
   // urlState.ts::UrlListState. Contrairement à initialSelectedIds, ne dépend d'aucune donnée déjà
   // chargée : appliqué de façon synchrone dès le changement de ressource (useListUrlState.ts).

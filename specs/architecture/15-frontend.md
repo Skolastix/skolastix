@@ -205,6 +205,20 @@ vide : la fenêtre porte déjà le nom de l'action.
 
 Ce sont des restrictions **UI uniquement** — l'API générique (`POST`/`DELETE /api/generic/{resource}`) reste fonctionnelle (utile pour l'administration directe, les scripts, les migrations). La garantie de fond (ex: "un `Service` a toujours un `mef_service_id`") doit être imposée séparément au niveau du modèle (`nullable=False`, `@constrains()`) — `ui.json` ne fait que guider l'utilisateur vers le bon flux, il ne remplace jamais la validation métier.
 
+**Sélection d'office de l'unique ligne (2026-12-30, décision 12 de `proposition_pre_rentree.md`)** :
+une liste principale qui **pilote** une fiche ou une liste de détail, qui n'affiche **qu'une** ligne
+enregistrée et où rien n'est sélectionné, sélectionne cette ligne d'elle-même ; les panneaux qu'elle
+pilote se chargent comme après un clic. Aucune clé à poser : le contrôleur d'écran en décide d'après
+la forme de l'écran (`useListFormScreen.ts::masterAutoSelectSingle`, prop `autoSelectSingle` de
+`GenericList`) ; `listConfig.autoSelectSingle: false` l'interdit pour un écran où ce serait gênant.
+La règle (`useListSelection.ts::autoSelectSingleRow`) se vérifie à chaque arrivée de lignes
+(ouverture, filtre, recherche, suppression qui ne laisse qu'une ligne) : une désélection de
+l'utilisateur tient donc jusqu'au prochain rechargement. Rien en regroupement ni en arbre, ni quand
+une sélection est demandée (URL, copies d'une duplication), ni pour une ligne en cours d'ajout. Sur
+**téléphone**, pas de sélection d'office : ouvrir la fiche la ferait passer devant la liste
+(`usePanelFocus.ts`) ; l'utilisateur reste sur la liste et touche la ligne. Testé :
+`GenericList.autoSelectSingle.test.ts`.
+
 ### F. Champs Calculés et Stockés (pattern `@constrains()` sans validation)
 Certains champs doivent être **recalculés à chaque création/modification et persistés** (contrairement aux propriétés `@exposed` classiques, calculées à la demande et jamais stockées) — ex: `ServiceRepartition.name` (`"2x1h(H)"`, dérivé de `occurrence_count`/`duration_minutes`/`periodicity`).
 

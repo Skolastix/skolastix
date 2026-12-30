@@ -29,6 +29,7 @@ import type { ListRow } from './listData';
 import { useNotificationStore } from '../stores/notifications';
 import { getModuleHooks, isModulePage } from '../modules/registry';
 import { flattenPanels } from '../utils/panels';
+import { useViewport } from './useViewport';
 import { parseLocationPath, parseLocationListState, syncUrl, buildUrl, type UrlListState } from '../services/urlState';
 import { confirmLeave, discardUnsavedChanges } from './useUnsavedChanges';
 import type { NotebookNode } from '../components/menuTree';
@@ -105,6 +106,16 @@ function createListFormScreen(options: ListFormScreenOptions) {
   const panelsOf = () => flattenPanels(activeLeaf.value?.panels);
   const masterListPanel = () => panelsOf().find((p) => p.component === 'GenericList' && p.role !== 'detail');
   const formPanel = () => panelsOf().find((p) => p.component === 'GenericForm');
+  // Sélection d'office de l'unique ligne (architecture.md § 15.E, décision 12 de
+  // proposition_pre_rentree.md) : la liste principale qui pilote une fiche ou une liste de détail
+  // sélectionne d'elle-même sa ligne quand elle n'en a qu'une (useListSelection.ts). Sur téléphone,
+  // non : ouvrir la fiche la ferait passer devant la liste — l'utilisateur touche la ligne.
+  const { isPhone } = useViewport();
+  const masterAutoSelectSingle = computed(() => {
+    const master = masterListPanel();
+    if (!master || isPhone.value || master.listConfig?.autoSelectSingle === false) return false;
+    return !!formPanel() || panelsOf().some((p) => p.component === 'GenericList' && p.role === 'detail');
+  });
   // Panneau liste de la feuille affichée : ses droits valent pour la popin de repli de la même ressource.
   const activeListPanel = computed(() => panelsOf().find((p) => p.component === 'GenericList'));
 
@@ -1202,7 +1213,7 @@ function createListFormScreen(options: ListFormScreenOptions) {
     urlPathIds, urlSelectedIds, urlListState, onListStateChange, onInitialListStateApplied,
     onInitialSelectionApplied, restoreFromLocation, onPopState, navigate,
     // liste maître
-    genericItems, genericLoading, masterListSource, mainDraftRows, columnsConfig, onListNeededFields,
+    genericItems, genericLoading, masterListSource, mainDraftRows, columnsConfig, onListNeededFields, masterAutoSelectSingle,
     invalidateResourceCache, loadGenericItems,
     // champs
     formFieldsConfig, getFormFieldsConfig,
