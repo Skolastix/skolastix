@@ -31,6 +31,9 @@ class Mef(Base):
                     {"key": "subject_id", "label": N_("Matière")},
                     {"key": "discipline_id", "label": N_("Discipline"), "resource": "disciplines"},
                     {"key": "student_count", "label": N_("Effectif")},
+                    # Services de la ligne qui s'écartent du gabarit (retouches gardées par la
+                    # recopie champ par champ, spec.md § 4bis).
+                    {"key": "diverging_service_count", "label": N_("Services retouchés")},
                 ]
             }
         }
@@ -108,30 +111,56 @@ class MefService(Base):
 
     def update(self, db, vals: dict):
         """
-        À la modification d'un MefService, répercute les champs miroirs (voir
-        Service._MEF_SERVICE_MIRROR_FIELDS) sur tous les Service déjà générés à partir de ce
-        gabarit — y compris ceux ayant déjà divergé manuellement (is_synced_with_mef_service
-        à False), qui perdent donc leurs ajustements locaux à chaque mise à jour du gabarit.
-        Propagation forcée à chaque modification, contrairement à la création qui ne génère
-        qu'une fois (voir Service.generate_from_mef_service). Reste à sens unique dans l'autre
-        sens : modifier un Service n'impacte jamais son MefService d'origine.
+        À la modification d'un MefService, recopie **champ par champ** (spec.md § 4bis,
+        « Propagation champ par champ ») : seuls les champs miroirs (Service.
+        _MEF_SERVICE_MIRROR_FIELDS) dont la valeur a changé, et chacun seulement sur les Service où
+        il vaut encore l'ancienne valeur du gabarit — une retouche locale est gardée. Une
+        modification sans rapport avec les champs miroirs ne touche aucun Service (leur découpage,
+        régénéré à chaque recopie d'une durée, n'est donc plus perdu pour rien). Toujours à sens
+        unique : modifier un Service n'impacte jamais son MefService.
         """
+        before = self._service_snapshot()
         instance = super().update(db, vals)
-        from backend.app.modules.base_school.models.service import Service
-        mirror_vals = self._mirror_vals_for_services()
-        services = db.query(Service).filter(Service.mef_service_id == self.id).all()
-        for service in services:
-            service.update(db, dict(mirror_vals))
+        changed = {name for name, value in before.items() if getattr(self, name) != value}
+        if changed:
+            self._propagate_to_services(db, before, changed)
         return instance
 
-    def _mirror_vals_for_services(self, **kwargs) -> dict:
+    def _service_snapshot(self, **kwargs) -> dict:
         """
-        Valeurs répercutées sur les Service générés à chaque modification du gabarit (voir update) —
-        point d'extension : un module peut y ajouter une clé qui n'est pas un champ miroir mais
-        doit redéclencher une règle du Service (timetable_preparation : effectif réduit).
+        Valeurs du gabarit dont un changement concerne ses Service, lues avant la modification —
+        point d'extension : un module y ajoute une valeur qui n'est pas un champ miroir mais dont
+        le changement doit redéclencher une règle du Service (timetable_preparation : effectif
+        réduit).
         """
         from backend.app.modules.base_school.models.service import Service
         return {field: getattr(self, field) for field in Service._MEF_SERVICE_MIRROR_FIELDS}
+
+    def _propagate_to_services(self, db, before: dict, changed: set) -> None:
+        from backend.app.modules.base_school.models.service import Service
+        mirror = set(Service._MEF_SERVICE_MIRROR_FIELDS) & changed
+        services = db.query(Service).filter(Service.mef_service_id == self.id).order_by(Service.id).all()
+        plan = {
+            service.id: {field: getattr(self, field) for field in mirror if getattr(service, field) == before[field]}
+            for service in services
+        }
+        self._adjust_propagation(db, services, before, changed, plan)
+        for service in services:
+            if plan[service.id]:
+                service.update(db, plan[service.id])
+
+    def _adjust_propagation(self, db, services: list, before: dict, changed: set, plan: dict, **kwargs) -> None:
+        """
+        Point d'extension : corrige le plan de recopie (`plan` : id du Service → valeurs à écrire)
+        avant qu'il ne soit appliqué — timetable_preparation y applique la règle des alignements et
+        recalcule l'effectif réduit.
+        """
+
+    @exposed(info={"label": N_("Services retouchés"), "readOnly": True})
+    @property
+    def diverging_service_count(self) -> int:
+        """Nombre de Service générés à partir de ce gabarit qui s'en écartent sur un champ miroir."""
+        return sum(1 for service in self.services if not service.is_synced_with_mef_service)
 
     # Pas de delete() surchargé ici : Service.mef_service_id porte ondelete="CASCADE" (décision
     # métier : un Service généré ne doit jamais survivre à la suppression de son gabarit), donc

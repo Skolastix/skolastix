@@ -2441,3 +2441,8 @@ msgstr "Expected headcount"
 msgid "Durée hebdomadaire"
 msgstr "Weekly duration"
 
+msgid "Services retouchés"
+msgstr "Edited services"
+
+msgid "Revenir au MEF"
+msgstr "Reset to MEF"

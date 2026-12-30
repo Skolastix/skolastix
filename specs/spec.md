@@ -435,8 +435,8 @@ plusieurs classes. Les entrées des spécialités (« Seuils de spécialité »,
 spécialité ») changeront avec les groupes de spécialité en deux temps (lot 4 de la proposition).
 
 **L'ordre suit le calendrier, et respecte les dépendances entre écrans et assistants :**
-- le **MEF** d'abord : c'est le gabarit des services, et le modifier se répercute sur les services
-  déjà générés ;
+- le **MEF** d'abord : c'est le gabarit des services ; le modifier ensuite se recopie champ par champ
+  sur les services, sans écraser les retouches locales (§ 4bis) ;
 - les **besoins** se chiffrent sur des effectifs prévisionnels, avant que les élèves ne soient connus :
   la répartition des moyens (TRMD) se fait en février – mars ;
 - **Élèves à regrouper / séparer avant Affecter les élèves aux classes**, qui lit ces contraintes et
@@ -2172,11 +2172,16 @@ Le MEF est un concept structurant pour :
 *   *Relations (1-à-N)* : `mef_services` (Liste des dotations d'heures réglementaires par matière pour ce niveau), `division_links` (Liste des **MefDivision** rattachant ce MEF à une ou plusieurs classes)
 
 ### 4bis. MEFService (Service standard de formation)
-Gabarit réglementaire d'enseignement lié à un MEF. Il sert de « patron » pour générer un **Service** (opérationnel) par classe (`Division`) associée au MEF, évitant la saisie manuelle répétitive pour chaque classe. La propagation entre `MEFService` et `Service` n'est symétrique que dans un sens : le gabarit est **autoritaire** sur les champs miroirs (voir 4quinquies) de tous ses `Service` générés, à la création comme à toute modification ultérieure ; l'inverse n'est jamais vrai, modifier un `Service` n'impacte jamais son `MEFService` d'origine.
+Gabarit réglementaire d'enseignement lié à un MEF. Il sert de « patron » pour générer un **Service** (opérationnel) par classe (`Division`) associée au MEF, évitant la saisie manuelle répétitive pour chaque classe. La propagation entre `MEFService` et `Service` ne va que dans un sens : le gabarit donne ses valeurs à ses `Service` à la création, puis **propage ses modifications champ par champ** sans écraser les retouches locales (voir ci-dessous) ; modifier un `Service` n'impacte jamais son `MEFService` d'origine.
 
 > **Génération automatique (création)** : la création d'un `MEFService` génère automatiquement un `Service` pour chaque `MefDivision` déjà rattachée à son MEF ; symétriquement, la création d'un `MefDivision` génère automatiquement un `Service` pour chaque `MEFService` déjà existant de son MEF (voir `Service.generate_from_mef_service`).
 
-> **Propagation forcée (modification)** : toute modification d'un `MEFService` répercute ses champs miroirs sur **tous** les `Service` déjà générés à partir de lui, **y compris ceux ayant déjà divergé manuellement** (`is_synced_with_mef_service` à `False`) — ces derniers perdent alors leurs ajustements locaux, écrasés par le gabarit. `student_count` est exclu de cette propagation (voir ci-dessous).
+> **Propagation champ par champ (modification, 2026-12-30)** : quand un `MEFService` est modifié, **seuls les champs miroirs dont la valeur a changé** sont recopiés, et chacun **seulement sur les `Service` où ce champ vaut encore l'ancienne valeur du gabarit**. Un champ retouché dans une classe garde la retouche ; les autres champs de ce même service suivent le gabarit. Exemple : la 3e D a pris « Lettres modernes » comme discipline de français ; passer le français du MEF de 4h à 4h30 la fait passer à 4h30, et elle reste en « Lettres modernes ». Une modification sans rapport avec les champs miroirs (l'effectif attendu, par exemple) ne touche aucun service — le découpage retouché d'un service n'est donc plus régénéré pour rien. Comme EDT (proposition_pre_rentree.md, décision 1). Remplace la « propagation forcée » d'avant cette date, qui réécrasait tous les champs miroirs de tous les services à chaque modification.
+> - **Alignements** : les services d'un même alignement partagent leur découpage (voir « Alignement » plus bas). Une **durée** n'est donc recopiée que sur **tout** l'alignement ou sur **aucun** de ses services : aucun si l'un d'eux l'a retouchée, ou si l'alignement compte des services d'une autre ligne de MEF.
+> - **Effectif réduit** : `reduced_group_student_count` n'est pas un champ miroir (lu en direct sur le gabarit) ; quand il change, les répartitions en effectif réduit de tous les services du gabarit sont recalculées.
+> - **Suivi** : la ligne de MEF affiche le nombre de ses services qui s'en écartent (`diverging_service_count`, « Services retouchés »), et chaque service l'indicateur `is_synced_with_mef_service` (« Conforme au MEF »).
+> - **Revenir au MEF** : action groupée sur une sélection de services (Pré-rentrée › 1. Besoins › Tous les services (alignements)), qui leur redonne toutes les valeurs de leur gabarit ; seul moyen de défaire une retouche d'un coup.
+> - `student_count` n'est jamais propagé (voir ci-dessous).
 
 > **Suppression en cascade** : supprimer un `MEFService` supprime aussi tous les `Service` (et leurs `ServiceRepartition`) générés à partir de lui. Un `Service` référence toujours un `MEFService` (voir 4quinquies) — il ne peut donc jamais y avoir de `Service` orphelin après cette suppression.
 
@@ -2239,7 +2244,7 @@ L'affectation réelle qui lie une structure (Division via **MefDivision**, ou **
 *   `teachers_locked` : Verrouillage explicite pour l'algorithme d'affectation automatique des besoins aux professeurs (Booléen, défaut `False`, voir `architecture.md` §20) — quand `True`, l'algorithme n'écrit jamais dans `teacher_ids` pour cette ligne, qu'elle soit vide ou déjà pourvue (couvre aussi le verrouillage partiel d'un co-enseignement). Purement une consigne pour cet algorithme précis — n'empêche pas une édition manuelle de `teacher_ids` via l'IHM/l'API.
 *   *Relations (N-à-N)* : `teacher_ids` (Professeur(s) affecté(s) à ce service — plusieurs en cas de co-enseignement)
 *   *Relations (1-à-N)* : `repartitions` (Liste des **ServiceRepartition** décomposant ce service — voir ci-dessous)
-*   `is_synced_with_mef_service` : Indicateur de dérive (Booléen, propriété calculée non stockée). Compare `subject_id`, `discipline_id`, `weighting_coefficient_id`, `election_method_id` et les trois durées hebdomadaires du service à son `MEFService` d'origine (`reduced_group_student_count` en est exclu depuis qu'il n'est plus un champ mirroré mais une lecture directe — il ne peut plus diverger). La dérive n'est **jamais durable** : toute modification ultérieure du `MEFService` d'origine réécrase ces champs sur le service (voir 4bis, « Propagation forcée »), ce qui repasse l'indicateur à vrai.
+*   `is_synced_with_mef_service` : Indicateur de dérive (Booléen, propriété calculée non stockée). Compare `subject_id`, `discipline_id`, `weighting_coefficient_id`, `election_method_id` et les trois durées hebdomadaires du service à son `MEFService` d'origine (`reduced_group_student_count` en est exclu depuis qu'il n'est plus un champ mirroré mais une lecture directe — il ne peut plus diverger). La dérive est **durable** : une modification ultérieure du `MEFService` ne recopie un champ que sur les services où il n'a pas été retouché (voir 4bis, « Propagation champ par champ »). Affiché dans Services par classe (colonne « Conforme au MEF ») ; l'action « Revenir au MEF » remet le service aux valeurs de son gabarit.
 
 > **Contraintes d'intégrité de Service :**
 > - **Gabarit obligatoire :** `mef_service_id` doit toujours être renseigné — un `Service` sans `MEFService` d'origine n'est pas permis (voir aussi « L'IHM ne propose ni création ni suppression directe » ci-dessus).

@@ -1171,3 +1171,5 @@ msgid_plural "{count} proposition(s) ignorée(s) (service verrouillé entre-temp
 msgstr[0] "{count} proposal ignored (service locked in the meantime)."
 msgstr[1] "{count} proposals ignored (service locked in the meantime)."
 
+msgid "Conforme au MEF"
+msgstr "Matches MEF"

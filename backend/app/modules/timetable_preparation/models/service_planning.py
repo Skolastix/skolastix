@@ -525,7 +525,8 @@ class ServicePlanning(ModelExtension):
     # unique). condition s'évalue sur un tableau `records` (la sélection courante), pas un `record`
     # singulier. La vraie contrainte métier (répartition homogène) reste vérifiée côté serveur dans
     # align_bulk — cette condition n'est qu'un filtre d'affichage, pas l'autorité.
-    __actions__ = [
+    # Les actions du socle (« Revenir au MEF ») d'abord, puis l'alignement.
+    __actions__ = Service.__actions__ + [
         {
             "id": "align_bulk",
             "label": N_("Aligner"),

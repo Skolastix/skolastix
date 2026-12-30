@@ -679,10 +679,22 @@ Capacité maximale par classe.
 
 ⚠️ **Effet en cascade à connaître** : ajouter une ligne d'heures (MefService) au gabarit MEF crée
 automatiquement un Service pour chaque classe déjà rattachée à ce MEF ; rattacher une nouvelle
-classe au MEF crée automatiquement un Service pour chaque ligne déjà définie. Et si vous modifiez
-ensuite une ligne du gabarit MEF, ce changement **se répercute sur tous les Services déjà
-générés — y compris ceux que vous auriez déjà ajustés manuellement**. Pensez donc à finaliser le
-gabarit MEF avant d'affiner les Services classe par classe (§6.2).
+classe au MEF crée automatiquement un Service pour chaque ligne déjà définie.
+
+**Modifier ensuite une ligne du gabarit ne défait pas vos retouches** : seul le champ que vous
+changez est recopié, et seulement dans les classes où il n'a pas été retouché. Si la 3e D a pris
+« Lettres modernes » comme discipline de français et que vous passez le français du MEF de 4h à
+4h30, la 3e D passe à 4h30 et garde « Lettres modernes ». Modifier l'effectif attendu ne touche
+aucun service. Deux aides :
+- la colonne **Services retouchés** de la ligne de MEF dit combien de classes s'en écartent, et la
+  colonne **Conforme au MEF** de Services par classe dit lesquelles ;
+- l'action **Revenir au MEF** (menu Actions de **Tous les services (alignements)**, après avoir coché
+  les services) redonne
+  aux services sélectionnés toutes les valeurs du MEF.
+
+Pour les services alignés (§6.2), une durée n'est recopiée que sur tout l'alignement à la fois ; si
+l'alignement réunit des services de plusieurs lignes de MEF, elle ne l'est sur aucun : ajustez-la
+alors directement dans les services.
 
 ### 6.2 Services
 

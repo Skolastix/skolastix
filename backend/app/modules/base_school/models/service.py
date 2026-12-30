@@ -4,7 +4,7 @@ import random
 from typing import Optional, Any
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
 from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, Table, Enum, false as sa_false
-from backend.app.core.models.base import Base, constrains, exposed, related_field
+from backend.app.core.models.base import Base, constrains, exposed, related_field, requires_access
 from backend.app.core.i18n import _, N_
 
 service_teachers = Table(
@@ -69,6 +69,18 @@ class Service(Base):
     # plus bas), toujours lu en direct depuis mef_service, donc il ne peut plus diverger.
     _MEF_SERVICE_MIRROR_FIELDS = ("subject_id", "discipline_id")
 
+    # Action groupée « Revenir au MEF » (spec.md § 4bis) : une retouche locale est gardée par la
+    # recopie champ par champ du gabarit ; cette action est le moyen de la défaire volontairement.
+    # Un module qui déclare ses propres actions sur Service les ajoute à cette liste.
+    __actions__ = [
+        {
+            "id": "revert_to_mef_bulk",
+            "label": N_("Revenir au MEF"),
+            "type": "bulk_api",
+            "icon": "fa-undo",
+        },
+    ]
+
     # Relations de navigation
     mef_service: Mapped[Optional["MefService"]] = relationship("MefService", back_populates="services")
     mef_division: Mapped[Optional["MefDivision"]] = relationship("MefDivision")
@@ -115,6 +127,28 @@ class Service(Base):
     def is_synced_with_mef_service(self) -> bool:
         ms = self.mef_service
         return all(getattr(self, f) == getattr(ms, f) for f in self._MEF_SERVICE_MIRROR_FIELDS)
+
+    @classmethod
+    @requires_access("write")
+    def revert_to_mef_bulk(cls, db: Session, ids: list[int]) -> dict:
+        """
+        Action groupée « Revenir au MEF » (voir __actions__) : redonne aux Service listés toutes les
+        valeurs miroirs de leur gabarit (_MEF_SERVICE_MIRROR_FIELDS, extensions comprises). Un
+        service déjà conforme est laissé tel quel.
+        """
+        services = db.query(cls).filter(cls.id.in_(ids)).order_by(cls.id).all()
+        reverted = 0
+        for service in services:
+            template = service.mef_service
+            vals = {
+                field: getattr(template, field)
+                for field in cls._MEF_SERVICE_MIRROR_FIELDS
+                if getattr(service, field) != getattr(template, field)
+            }
+            if vals:
+                service.update(db, vals)
+                reverted += 1
+        return {"reverted_count": reverted}
 
     @classmethod
     def generate_from_mef_service(cls, db: Session, mef_service: "MefService", mef_division: "MefDivision") -> "Service":
