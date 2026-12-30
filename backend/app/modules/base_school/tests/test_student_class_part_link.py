@@ -303,3 +303,36 @@ class TestReglesDuLien:
                                  "create_date": "2026-12-30T18:00:00", "is_system_generated": True})
         with pytest.raises(ValueError, match="strictement interdit"):
             link.update(db_session, {"class_part_b_id": ctx["anglais"].id})
+
+
+class TestLeLienSuitLesEleves:
+    """Lot 5 : une inscription dans deux parties non liées de la classe recrée leur lien."""
+
+    def test_inscription_recree_le_lien_ote(self, db_session):
+        ctx = _scaffold(db_session)
+        _auto_link(db_session, ctx["allemand"], ctx["foot"]).delete(db_session)
+        StudentClassPartLink.create(db_session, {"student_id": ctx["student"].id, "class_part_id": ctx["allemand"].id, "begin_date": date(2026, 9, 2)})
+        assert db_session.query(ClassPartLink).filter_by(
+            class_part_a_id=min(ctx["allemand"].id, ctx["foot"].id), class_part_b_id=max(ctx["allemand"].id, ctx["foot"].id)).first() is None
+
+        StudentClassPartLink.create(db_session, {"student_id": ctx["student"].id, "class_part_id": ctx["foot"].id, "begin_date": date(2026, 9, 2)})
+
+        link = _auto_link(db_session, ctx["allemand"], ctx["foot"])
+        assert link.is_system_generated is True and link.common_student_count == 1
+
+    def test_reouverture_d_une_inscription_close_recree_le_lien(self, db_session):
+        ctx = _scaffold(db_session)
+        StudentClassPartLink.create(db_session, {"student_id": ctx["student"].id, "class_part_id": ctx["allemand"].id, "begin_date": date(2026, 9, 2)})
+        closed = StudentClassPartLink.create(db_session, {"student_id": ctx["student"].id, "class_part_id": ctx["foot"].id,
+                                                          "begin_date": date(2026, 9, 2), "end_date": date(2026, 10, 1)})
+        _auto_link(db_session, ctx["allemand"], ctx["foot"]).delete(db_session)
+
+        closed.update(db_session, {"end_date": None})
+
+        assert _auto_link(db_session, ctx["allemand"], ctx["foot"]).common_student_count == 1
+
+    def test_lien_existant_non_duplique(self, db_session):
+        ctx = _scaffold(db_session)
+        for part in ("allemand", "foot"):
+            StudentClassPartLink.create(db_session, {"student_id": ctx["student"].id, "class_part_id": ctx[part].id, "begin_date": date(2026, 9, 2)})
+        assert db_session.query(ClassPartLink).filter(ClassPartLink.division_id == ctx["division"].id).count() == 2

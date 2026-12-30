@@ -568,3 +568,46 @@ class StudentClassPartLink(Base):
                 raise ValueError(
                     _("L'élève {first_name} {last_name} ne peut pas appartenir à deux parties de la même partition.", first_name=student.first_name, last_name=student.last_name)
                 )
+
+    @classmethod
+    def create(cls, db: Session, vals: dict):
+        record = super().create(db, vals)
+        record._ensure_class_part_links(db)
+        return record
+
+    def update(self, db: Session, vals: dict):
+        result = super().update(db, vals)
+        self._ensure_class_part_links(db)
+        return result
+
+    def _ensure_class_part_links(self, db: Session) -> None:
+        """
+        **Le lien suit les élèves** (proposition_pre_rentree.md, P10, lot 5) : un élève inscrit dans
+        cette partie et dans une autre partie de sa classe (forcément d'une autre partition, voir
+        _check_coherence_when_active) a ses deux parties liées — le lien est recréé, « créé
+        automatiquement », s'il avait été ôté. Sans cela, ôter des liens deviendrait dangereux.
+        Écrit après l'enregistrement, pas dans le @constrains, qui ne fait que vérifier.
+        """
+        if self.end_date is not None:
+            return
+        from sqlalchemy import and_, or_
+        from backend.app.modules.base_school.models.group import ClassPart, ClassPartLink
+        part = db.get(ClassPart, self.class_part_id)
+        if part is None:
+            return
+        others = [
+            other for other in db.query(ClassPart).join(StudentClassPartLink, StudentClassPartLink.class_part_id == ClassPart.id)
+            .filter(StudentClassPartLink.student_id == self.student_id, StudentClassPartLink.end_date.is_(None),
+                    ClassPart.id != part.id).all()
+            if other.division_id == part.division_id and other.partition_id != part.partition_id
+        ]
+        if not others:
+            return
+        pairs = {(min(part.id, other.id), max(part.id, other.id)) for other in others}
+        existing = {
+            (link.class_part_a_id, link.class_part_b_id) for link in db.query(ClassPartLink).filter(or_(*[
+                and_(ClassPartLink.class_part_a_id == a, ClassPartLink.class_part_b_id == b) for a, b in pairs
+            ])).all()
+        }
+        for a, b in sorted(pairs - existing):
+            ClassPartLink.create(db, {"class_part_a_id": a, "class_part_b_id": b, "_system_write": True})
