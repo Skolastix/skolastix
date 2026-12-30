@@ -47,6 +47,9 @@
                       "treeBy": "parent_id",
                       "autoExpandLevel": 2,
                       "columns": {
+                        "name": {
+                          "visibleByDefault": false
+                        },
                         "subject_id": {
                           "visibleByDefault": true
                         },
