@@ -45,7 +45,7 @@
           <span class="filter-row-label">{{ $gettext('Filtre personnalisé actif (non enregistré)') }}</span>
           <div class="filter-adhoc-actions">
             <!-- Rouvre la popin avec l'arbre du domaine actif déjà chargé (voir
-                 GenericList.vue::adhocCustomDomain passé en initial-domain à la popin — même
+                 list/useListFilters.ts::adhocCustomDomain passé en initial-domain à la popin — même
                  événement que "Filtre personnalisé…", la popin se pré-remplit d'elle-même). -->
             <button type="button" class="filter-clear-btn" @click="onOpenCustomBuilder">{{ $gettext('Modifier') }}</button>
             <button type="button" class="filter-clear-btn" @click="$emit('clear-custom-domain')">{{ $gettext('Effacer') }}</button>

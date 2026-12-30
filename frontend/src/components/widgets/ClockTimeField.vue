@@ -21,7 +21,7 @@
 // Widget "heure" HTML5 natif générique (minutes depuis minuit en interne) — AUCUNE connaissance
 // de créneau, de grille ou de pas horaire ici : les bornes min/max sont calculées par l'APPELANT
 // (ex: wizard_grid_settings.py::_render_display_rows) et simplement LUES sur deux champs frères
-// de la même ligne (parentRecord — voir GenericList.vue::isColumnReadOnly pour la même convention
+// de la même ligne (parentRecord — voir list/useListColumns.ts::isColumnReadOnly pour la même convention
 // "model = ligne courante"), désignés par leur nom via widgetParams.{minField, maxField}. Ce
 // widget est donc réutilisable pour n'importe quel champ heure borné par deux valeurs d'une même
 // ligne, sans rapport avec une grille horaire.

@@ -94,7 +94,7 @@ export function buildLayoutTree(fields: FormField[], layout: any[] | undefined):
         requiredExpr: conditionOf(elem.required) ?? conditionOf(elem.requiredExpr) ?? original.requiredExpr,
         // `original.readOnly` : readOnly STATIQUE déclaré côté backend (info={"readOnly": True},
         // ex. les champs d'audit de models/base.py) — la liste, elle, retombe aussi sur celui du
-        // champ (voir GenericList.vue::isColumnReadOnly) : les deux vues se comportent pareil.
+        // champ (voir list/useListColumns.ts::isColumnReadOnly) : les deux vues se comportent pareil.
         disabled: elem.readOnly === true || original.readOnly === true,
         readOnlyExpr: conditionOf(elem.readOnly) ?? conditionOf(elem.readOnlyExpr) ?? original.readOnlyExpr,
         invisibleExpr: elem.invisible ?? conditionOf(elem.invisibleExpr) ?? original.invisibleExpr,

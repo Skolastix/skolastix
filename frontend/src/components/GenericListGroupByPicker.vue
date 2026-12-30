@@ -106,7 +106,7 @@ const popoverRef = ref<HTMLElement | null>(null);
 const selectedToAdd = ref<string | null>(null);
 const { dropdownStyle } = useFloatingDropdown(wrapperRef, popoverRef, showPopover);
 
-// Le popover est téléporté hors de wrapperRef (voir SearchableMultiSelect.vue::handleClickOutside,
+// Le popover est téléporté hors de wrapperRef (voir useSearchableDropdown.ts::handleClickOutside,
 // même raison) : un clic à l'intérieur doit être reconnu comme "dedans" même s'il n'est plus, dans
 // le DOM réel, un descendant de wrapperRef.
 function handleClickOutside(event: MouseEvent) {

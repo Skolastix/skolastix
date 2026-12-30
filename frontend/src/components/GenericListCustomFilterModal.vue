@@ -164,7 +164,7 @@ async function apply() {
         is_shared: isShared.value,
         is_auto_apply: isAutoApply.value,
       });
-      // Le parent (GenericList.vue::onCustomFilterSaved) coche déjà ce nouveau filtre nommé pour
+      // Le parent (list/useListFilters.ts::onCustomFilterSaved) coche déjà ce nouveau filtre nommé pour
       // représenter EXACTEMENT ce même domaine — émettre 'apply' en plus dupliquerait l'état en un
       // second indicateur redondant ("filtre personnalisé actif (non enregistré)") à côté du
       // premier, pour un seul et même domaine.

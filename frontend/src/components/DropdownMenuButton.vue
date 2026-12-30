@@ -209,7 +209,7 @@ function choose(item: DropdownMenuItem) {
   emit('select', item);
 }
 
-// Menu téléporté hors de containerRef (voir SearchableMultiSelect.vue::handleClickOutside, même
+// Menu téléporté hors de containerRef (voir useSearchableDropdown.ts::handleClickOutside, même
 // raison) — capture (3e argument `true`) pour se fermer avant qu'un autre gestionnaire de clic ne
 // s'exécute.
 function handleClickOutside(event: MouseEvent) {

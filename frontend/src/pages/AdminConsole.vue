@@ -177,6 +177,8 @@ import { setPageScreen } from '../composables/usePageTitle';
 import BaseIcon from '../components/BaseIcon.vue';
 import { ref, onMounted } from 'vue';
 import { apiFetch } from '../services/api';
+import { currentQueryClient } from '../composables/currentQueryClient';
+import { invalidateGenericActions } from '../services/genericActions';
 import { errorMessage, isApiError } from '../services/apiError';
 import BaseButton from '../components/BaseButton.vue';
 import BaseModal from '../components/BaseModal.vue';
@@ -383,6 +385,8 @@ async function openModules(slug: string) {
   }
 }
 
+const queryClient = currentQueryClient();
+
 // Un module se (dés)active aussitôt, sans bouton d'enregistrement : le serveur refuse un changement
 // qui laisserait un module actif sans l'un de ceux dont il dépend, et renvoie l'état de tous.
 async function toggleModule(module: DatabaseModule, active: boolean) {
@@ -399,6 +403,9 @@ async function toggleModule(module: DatabaseModule, active: boolean) {
     );
     const data = await response.json();
     modules.value = data.modules || [];
+    // Un module activé ou désactivé ajoute ou retire des actions aux modèles (assistants, rapports) :
+    // celles déjà lues dans cette page sont relues (services/genericActions.ts).
+    void invalidateGenericActions(queryClient);
   } catch (e) {
     modulesError.value = e instanceof Error ? e.message : $gettext('Erreur inconnue.');
   } finally {

@@ -3,29 +3,15 @@
 // l'en-tête ou dans le pied de page de l'assistant. Sorti de GenericForm.vue (audit d'architecture
 // GEN-1, étape 4) sans changement de comportement.
 import { computed, ref, watch, type ComputedRef, type Ref } from 'vue';
-import * as api from '../../services/api';
+import { useGenericActions, type ModelAction } from '../../services/genericActions';
 import { runReportAction } from '../../services/reportPrint';
 import { $gettext, $ngettext } from '../../i18n';
 import { selectionConditionMet } from '../../utils/fieldExpressions';
 import type { DropdownMenuItem } from '../DropdownMenuButton.vue';
 import type { FormConfig, FormRecord } from './formTypes';
 
-/** Action du modèle (`GET /api/generic/{ressource}/actions`, architecture.md § 15.AK et § 22). */
-export interface ModelAction {
-  id: string | number;
-  type?: string;
-  label?: string;
-  name?: string;
-  // Condition déclarative (utils/fieldExpressions.ts).
-  condition?: unknown;
-  // Assistant : étapes (GenericWizard.vue) ou composant à part, annulation, largeur de la fenêtre.
-  steps?: unknown[];
-  component?: string;
-  cancelRpc?: string;
-  dialogWidth?: string;
-  // Impression : le rapport à produire.
-  report?: string;
-}
+// Action du modèle : type commun à la fiche, à la liste et au tableau croisé (services/genericActions.ts).
+export type { ModelAction };
 
 export interface FormActionsSource {
   resourceKey?: string;
@@ -55,24 +41,13 @@ const FORM_EXCLUDED_ACTION_TYPES = new Set(['report', 'bulk_api', 'bulk_wizard']
 
 export function useFormActions(props: FormActionsSource, options: FormActionsOptions) {
   const { localModel, isMultiEdit } = options;
-  const modelActions = ref<ModelAction[]>([]);
+  // Actions du modèle, lues une fois par ressource et partagées avec la liste et le tableau croisé
+  // (services/genericActions.ts, audit GEN-6 point 4).
+  const modelActions = useGenericActions(() => props.resourceKey);
   // Assistant ouvert par une action (BaseModal de GenericForm.vue).
   const showWizard = ref(false);
   const activeAction = ref<ModelAction | null>(null);
   const activeActionTitle = ref('');
-
-  watch(() => props.resourceKey, async (newKey) => {
-    if (!newKey) {
-      modelActions.value = [];
-      return;
-    }
-    try {
-      modelActions.value = await api.fetchGenericActions(newKey);
-    } catch (e) {
-      console.warn('Could not fetch actions for', newKey, e);
-      modelActions.value = [];
-    }
-  }, { immediate: true });
 
   // Condition déclarative de l'action (utils/fieldExpressions.ts, audit SEP-2) : sur l'enregistrement
   // affiché, vu comme une sélection d'un seul enregistrement.

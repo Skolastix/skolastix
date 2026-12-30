@@ -14,7 +14,8 @@
 //   (`invalidateQueries(['genericList', ressource])`, après toute écriture) marque tout périmé, et
 //   seules les requêtes affichées se rechargent.
 import { computed, ref, shallowReactive, watch, type Ref } from 'vue';
-import { keepPreviousData, QueryClient, useQuery, useQueryClient, type QueryKey } from '@tanstack/vue-query';
+import { keepPreviousData, useQuery, type QueryKey } from '@tanstack/vue-query';
+import { currentQueryClient } from './currentQueryClient';
 import { $gettext } from '../i18n';
 import {
   ApiError, readGroup, searchAllGenericList, searchGenericIds, searchGenericList,
@@ -67,16 +68,6 @@ export function filtersDomain(filters: Record<string, unknown> | null | undefine
     }
   }
   return domain;
-}
-
-// Le client de l'application ; hors de l'application (composant monté seul : tests, aperçus), un
-// client propre — la liste reste utilisable, sans cache partagé.
-function currentQueryClient(): QueryClient {
-  try {
-    return useQueryClient();
-  } catch {
-    return new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  }
 }
 
 function asError(error: unknown): ListDataError {

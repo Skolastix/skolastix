@@ -129,7 +129,7 @@ function createListFormScreen(options: ListFormScreenOptions) {
   const urlPathIds = ref<string[]>(parseLocationPath());
   const urlSelectedIds = ref<Array<string | number>>(initialUrlListState.ids);
   // Reste de l'état d'URL (domaine, regroupement, tri, pagination) restauré au premier chargement
-  // d'une liste — voir GenericList.vue::initialListState. Vidé quand on quitte l'écran où il a été
+  // d'une liste — voir list/useListUrlState.ts. Vidé quand on quitte l'écran où il a été
   // appliqué (voir onInitialListStateApplied).
   const urlListState = ref<ListState | undefined>({
     domain: initialUrlListState.domain,

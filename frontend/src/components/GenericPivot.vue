@@ -105,6 +105,7 @@ import * as api from '../services/api';
 import BaseButton from './BaseButton.vue';
 import GenericListModal from './GenericListModal.vue';
 import { genericCacheKey } from '../composables/useGenericCache';
+import { useGenericActions } from '../services/genericActions';
 import { formatDuration, formatNumber } from '../utils/format';
 import { $gettext, $ngettext } from '../i18n';
 import { selectionConditionMet } from '../utils/fieldExpressions';
@@ -152,7 +153,8 @@ const nameMaps = ref<Record<string, Record<string, string>>>({});
 // Mode `read_group` : effectifs et agrégats des croisements (clé `ligne colonne`) et des lignes.
 const groupedCells = ref<Map<string, { count: number; value: number }>>(new Map());
 const groupedRows = ref<Array<{ key: string; combo: unknown[]; measures: Record<string, number> }>>([]);
-const genericActions = ref<any[]>([]);
+// Actions du modèle, en cache partagé avec la liste et la fiche (services/genericActions.ts).
+const genericActions = useGenericActions(() => props.resourceKey);
 const selectedCells = ref<Set<string>>(new Set());
 const cellPopin = ref<{ resourceKey: string; ids: number[]; title: string; listConfig: any; readOnly: boolean } | null>(null);
 
@@ -504,7 +506,6 @@ async function loadAll() {
     // `read_group` ou lignes projetées : le schéma le dit (sinon, la ressource serait lue entière).
     await schemaReady();
     await loadRecords();
-    genericActions.value = await api.fetchGenericActions(props.resourceKey).catch(() => []);
   } catch (e: any) {
     error.value = e.message || $gettext('Erreur lors du chargement du pivot.');
   } finally {

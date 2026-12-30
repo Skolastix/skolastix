@@ -1972,3 +1972,91 @@ préalable par `ensure_database_ready`, avec sauvegarde) :
   - `GenericList.vue` n'est pas découpé (étape suivante), `useSearchableDropdown` et le cache des actions
     (GEN-6 point 4) non faits, consigne ;
   - suite complète du back non lancée (consigne).
+
+### 23. GEN-1, étape 3 (liste générique découpée), GEN-6 point 4 (`useSearchableDropdown`, cache des actions des modèles) — vague 2 — fait
+
+- **GEN-1 étape 3 — `GenericList.vue` : 3 827 → 582 lignes** (432 hors style), orchestrateur sans
+  changement de comportement (props, évènements, DOM, classes et textes inchangés ; architecture.md
+  § 15.AY). Sortis dans `components/list/` : `useListQuery.ts` (tri, page, taille de page, **la source de
+  données de l'entrée 19** — `pickListData`, serveur ou mémoire, aucune seconde source —, total, erreur de
+  filtre, lignes de la page et brouillons, lignes chargées par identifiant, fenêtrage virtuel de « Tout »),
+  `useListGrouping.ts` + `useListTree.ts`, `useListSelection.ts` + `useListKeyboard.ts`, `useListColumns.ts`,
+  `useInlineEdit.ts`, `ListToolbar.vue`, et pour le reste `ListHeader.vue` (en-tête, sur-en-têtes, sélecteur
+  de colonnes, case indéterminée), `ListPagination.vue`, `useListFilters.ts`, `useListUrlState.ts` (état
+  d'adresse), `useListTotals.ts`, `useListDataExchange.ts` (import/export, Ctrl+C, Ctrl+V), `useListActions.ts`
+  (menu « Actions », actions par ligne), `useListFields.ts`, `listTypes.ts` (types, props et évènements
+  — `defineProps<GenericListProps>()` / `defineEmits<GenericListEmits>()`). **Ordre de création des
+  watchers gardé** (colonnes, regroupement, champs lus, état d'adresse, lignes annoncées, sélection) ; seul
+  écart : la source de données est créée avant la restauration de l'adresse (elle en lit l'état) — inactive
+  au serveur tant que `filtersReady` est faux, donc aucune requête de plus (Vacances scolaires : une
+  seule lecture de la page au chargement). Les **dix-sept fichiers `GenericList.*.test.ts` passent sans retouche** ; un
+  seul lit un détail interne (`GenericList.neededFields.test.ts` appelle `vm.toggleColumnVisibility`) :
+  la fonction reste une liaison de premier niveau de l'orchestrateur pour lui. Imports morts retirés
+  (`DurationInput`, `SearchableSelect`, `SearchableMultiSelect`, `BaseToggle`, `OwnedRelationField`, plus
+  rendus par la liste depuis l'entrée 22). **Styles** : chaque règle suit son balisage (le badge de
+  compte, commun aux deux barres, est écrit dans chacune ; `.btn-icon-only` des boutons de page dans
+  `ListPagination.vue`, racine de `BaseButton`) ; règles mortes retirées, vérifiées sans élément du gabarit
+  ni racine d'enfant direct : ancienne barre `.list-toolbar`/`.toolbar-title`/`.toolbar-left|right`/
+  `.icon-selector`, ligne de filtres `.filter-*`, `.inline-switch`/`.inline-slider`/`.inline-color-select`/
+  `.filter-color-select`/`.disabled-switch`, `.badge-*` (ils vivent dans `GenericListRow.vue` et les widgets).
+  Les règles `.help-tooltip strong|em|code|ul|li` (contenu `v-html`, jamais atteint par un style limité)
+  ont suivi telles quelles dans `ListHeader.vue` : déjà sans effet avant, non corrigées (changement visible).
+- **GEN-6 point 4 — `composables/useSearchableDropdown.ts`** (architecture.md § 15.AZ) : ouverture,
+  Échap, clic extérieur (capture), flèches avec défilement, Entrée, liste téléportée, défilement virtuel,
+  options fournies / filtrées par un champ frère / cherchées au serveur, filtre, « Rechercher plus… »,
+  création. Les composants gardent la valeur et son affichage : script de `SearchableSelect.vue` 454 → 208
+  lignes, de `SearchableMultiSelect.vue` 470 → 249. Les différences d'avant sont des options
+  (`query`, `filterOnlyWhenOpen`, `excluded`, `searchMoreOnQuery`, `selectTextOnFocus`, `onChoose`,
+  `onCreated`, `afterCreate`). Deux alignements invisibles : les flèches qui rouvrent une liste fermée
+  remettent la surbrillance en tête dans les deux (le choix unique y arrivait déjà par ses options
+  recalculées) ; le repli d'une source filtrée compare les identifiants en texte dans les deux.
+- **GEN-6 point 4 — `services/genericActions.ts`** : `useGenericActions(() => ressource)` (TanStack Query,
+  clé `['genericActions', ressource]`, `staleTime`/`gcTime` infinis, sans nouvel essai, liste vide en cas
+  d'erreur) pour `GenericList.vue`, `form/useFormActions.ts` (`ModelAction` y est réexporté, défini dans le
+  service) et `GenericPivot.vue` (les actions ne sont plus lues après les lignes mais en parallèle).
+  `invalidateGenericActions(queryClient)` : au changement de base (`DatabaseSwitcher.vue`) et à
+  l'activation/désactivation d'un module (`AdminConsole.vue`) — tous deux suivis aujourd'hui d'un
+  rechargement de page. `composables/currentQueryClient.ts` (client de l'application, sinon un client
+  propre) sorti de `useServerListData.ts` et partagé. Seul effet de bord : l'avertissement de console de
+  la fiche quand les actions ne se lisent pas a disparu (la liste et le tableau croisé n'en avaient pas).
+- **Tests** : nouveaux `services/genericActions.test.ts` (3 : une requête pour plusieurs consommateurs,
+  ressource changée et erreur, invalidation), `composables/useSearchableDropdown.test.ts` (4 : clavier en
+  boucle et Entrée, filtre sans accents / Échap / clic extérieur, relation sans les valeurs choisies et
+  entrées de pied au clavier, « Rechercher plus… » sur saisie selon l'option). Tests existants
+  **inchangés** (GenericList, GenericForm, GenericPivot, SearchableSelect, SearchableMultiSelect).
+  **Vitest : 998 réussis, 166 fichiers ; typecheck OK.** `vite build` (dans un dossier à part) puis bout en
+  bout du bundle (`SKOLASTIX_E2E_BUNDLE=1 SKOLASTIX_E2E_DIST=<ce bundle>`) : **1 réussi**. Back non touché
+  (commentaires des tests seulement lus) : pytest non relancé. Catalogues relevés : mêmes 564 textes
+  communs et 288 de `timetable_base`, mêmes traductions (ordre et références seulement). Cliquet : ruff
+  1 121, mypy 203, knip 0 (inchangés) ; **ESLint 1 153 → 1 061** (référence resserrée ; « hausses » sur
+  `listTypes.ts` (2) et `useSearchableDropdown.ts` (6) : `any` déplacés — `ListItem`, `widgetParams`, valeur
+  et enregistrement d'une option —, les autres remplacés par `ListItem`, `unknown` ou `errorMessage`).
+- **Vérifié dans le navigateur** (copie de la base de démo dans le dossier temporaire de la session,
+  bundle construit à part, uvicorn seul sur la copie, port 8767, administrateur local ajouté à la copie ;
+  serveur arrêté ensuite, celui du port 8000 jamais touché) : Cours › Liste (vue arbre, page 2 et adresse
+  `?page=2`, tri par matière `aria-sort`, « Tout » : 827 lignes en arbre puis fenêtre virtuelle de 34 lignes
+  en liste, barre compacte, regroupement par matière : 30 groupes dépliés d'office, repli d'un groupe ;
+  case de la page : 697 feuilles visibles, puis « Sélectionner les 827 lignes correspondantes » ; menu
+  « Actions » : action groupée, Imprimer (827), Importer / Exporter (827), Dupliquer, Supprimer ; export CSV :
+  `POST …/courses/export` 200 ; Ctrl+V simulé : assistant d'import ouvert avec `presse-papiers.txt`, annulé ;
+  Ctrl+C : chemin atteint, le navigateur intégré refuse le presse-papiers — notification « Le navigateur a
+  refusé l'accès au presse-papiers », comportement prévu) ; **une seule requête `courses/actions` pour la
+  liste puis la fiche** (avant : deux), une seule `teachers/actions` pour la liste, la fiche et ses listes
+  intégrées ; fiche d'un cours : many2one « Matière » (saisie « math », flèches, surbrillance, « Rechercher
+  plus… » par Entrée : fenêtre avec la recherche, Annuler → valeur d'origine, fiche non modifiée),
+  many2many « Classes / Divisions » (3E1 exclue des choix, entrées de pied, flèche haut en boucle, Échap) ;
+  Salles (arbre : repli d'un nœud 69 → 47 lignes, dépli 69) ; Vacances scolaires (édition en ligne du
+  libellé : un PATCH 200, puis remis) ; Enseignants › fiche › Horaires (deux listes intégrées en mémoire,
+  cellule many2one en ligne : recherche, liste en ligne, Échap). Aucune erreur de console liée au
+  changement (seul le service worker échoue, comme avant). Les vues arbre de la démo n'ont pas de cours
+  composé à déplier (aucun cours n'a d'enfant dans la copie) : le dépli a été vérifié sur les salles.
+- **Écarts et restes** :
+  - `useListSelection.ts` (380 lignes) reste le plus gros composable : sélection à la souris, restaurée,
+    sur le domaine et vérifiée au serveur sont liées par le même `selectedIds` ;
+  - l'en-tête reçoit ses prédicats de colonne en props de fonction (`isColumnSortable`…), plutôt qu'un
+    contexte : choix simple, à revoir si l'en-tête grossit ;
+  - les règles `.help-tooltip strong|em|…` sans effet (contenu `v-html`) : décision d'apparence non prise ;
+  - les types de champ restent définis deux fois (`ListField`, `FormField`) en attendant GEN-4 ;
+  - le collage réel (Ctrl+V depuis un tableur) et la copie effective n'ont pas pu être faits dans le
+    navigateur intégré (presse-papiers refusé) : couverts par `GenericList.dataExchange.test.ts` ;
+  - suite complète du back non lancée (consigne).

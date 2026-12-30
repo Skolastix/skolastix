@@ -3303,7 +3303,7 @@ ignoré : la comparaison de deux listes d'identifiants ne triait rien, en silenc
 
 **Tri sur ce que la colonne affiche** (audit d'architecture du 2026-12-29, section 1.4) : une liste
 de choix (libellé de l'option) ou une relation (nom de l'enregistrement lié, lu dans
-`relation_names`, § 18.D) se trie sur son texte affiché (`GenericList.vue::sortsByLabel`, puis
+`relation_names`, § 18.D) se trie sur son texte affiché (`useMemoryListData.ts::sortsByLabel`, puis
 `getDisplayValue`), au clic sur l'en-tête comme pour l'ordre par défaut (`defaultOrder`). Avant, une
 colonne many2one dont les options n'étaient pas chargées se triait sur l'identifiant converti en
 texte (« 12 » avant « 3 »). Test : `GenericList.relationSort.test.ts`.
@@ -5145,6 +5145,84 @@ limité (`scoped`), sans changement de comportement :
 
 Tests : les onze fichiers `GenericForm.*.test.ts` existants, inchangés, plus `GenericForm.modal.test.ts`
 (voile propre de la fiche en fenêtre).
+
+### AY. Structure de la liste générique, cache des actions des modèles (audit GEN-1, étape 3, et GEN-6 point 4, 2026-12-30)
+
+`GenericList.vue` (3 830 lignes, une quinzaine de responsabilités) est découpé en un orchestrateur et
+des composables, sans changement de comportement (props, évènements, DOM, classes et textes
+inchangés ; les dix-sept fichiers `GenericList.*.test.ts` passent sans retouche) :
+
+| Fichier | Rôle |
+|---|---|
+| `components/GenericList.vue` (≈ 430 lignes hors style) | orchestrateur : crée les composables dans l'ordre qui compte, table (colonnes, corps plat ou groupé, lignes virtuelles, ligne d'ajout, pied de total), annonces au parent (`needed-fields`, `rows-change`), panneaux empilés (§ 32), contexte des lignes (`genericListRowContext.ts`, `genericListGroupContext.ts`) |
+| `list/ListToolbar.vue` | barre du haut (§ 22.D, § 15.AG) : badge et « Sélectionner les N lignes correspondantes », « Regrouper par », « Filtrer », bascule de la vue arbre, menu « Actions » ; affichage seul |
+| `list/ListHeader.vue` | en-tête : sur-en-têtes (`columnGroups`), tri, entonnoir (§ 15.AO), poignée de largeur, glisser des colonnes, case « tout sélectionner » (état indéterminé), sélecteur de colonnes téléporté (§ 15.K) |
+| `list/ListPagination.vue` | barre du bas : « N éléments sur T », taille de page (« Tout »), navigation |
+| `list/useListQuery.ts` | tri, page, taille de page, **source de données** (§ 15.AT : serveur ou mémoire, `pickListData` — aucune seconde source), total, erreur de filtre, lignes de la page et brouillons, lignes chargées par identifiant, fenêtrage virtuel de « Tout » |
+| `list/useListGrouping.ts`, `list/useListTree.ts` | niveaux de regroupement (copie de `listConfig.groupBy`, granularités), groupes dépliés, feuilles visibles ; vue arbre (activation, nœuds dépliés) |
+| `list/useListSelection.ts`, `list/useListKeyboard.ts` | sélection (clic, Ctrl, Maj, case, page, domaine), sélection restaurée, confirmation avant changement (§ 15.AI), vérification après écriture ; tabindex itinérant, flèches, Entrée, Espace, Ctrl+A, Ctrl+C, liste active |
+| `list/useListColumns.ts` | colonnes affichées et leur ordre, largeurs, glisser, colonnes figées, ce que permet chaque colonne (tri, filtre, saisie, requis) |
+| `list/useInlineEdit.ts` | brouillon d'une ligne et envoi groupé au départ du focus (ou immédiat), filets de sécurité (clic hors de la liste, démontage, dépli de l'arbre) |
+| `list/useListFilters.ts`, `list/useListUrlState.ts` | facettes, filtres enregistrés et filtre personnalisé, domaine actif ; état d'adresse restauré au changement de ressource, remise à la page 1, `list-state-change` |
+| `list/useListTotals.ts` | colonnes à totaliser, agrégat (somme, moyenne), pied de total, sous-totaux affichés |
+| `list/useListDataExchange.ts` | droits du compte, export (direct, colonnes choisies), assistant d'import, Ctrl+C vers un tableur, Ctrl+V vers l'import (§ 29) |
+| `list/useListActions.ts` | menu « Actions » (actions groupées, rapports, import/export, Dupliquer, Supprimer) et actions par ligne |
+| `list/useListFields.ts`, `list/listTypes.ts` | définition d'un champ, widget d'une cellule, valeur affichée ; types (`ListField`, `ListConfig`, props et évènements) |
+
+- **Ordre de création.** Les watchers déclenchés par un même changement s'exécutent dans l'ordre où ils
+  ont été créés : l'orchestrateur garde celui d'avant le découpage (colonnes, regroupement, champs lus
+  annoncés, état d'adresse, lignes annoncées, sélection). La source de données est créée avant la
+  restauration de l'état d'adresse ; elle reste inactive au serveur tant que les filtres enregistrés ne
+  sont pas lus (`filtersReady`), donc aucune requête de plus.
+- **Styles** : chaque règle a suivi son balisage (barre du haut, en-tête, pagination) ; le badge de
+  compte, commun aux deux barres, est écrit dans chacune. Règles mortes retirées (aucun élément du
+  gabarit ni racine d'un enfant direct ne les portait) : ancienne barre d'outils (`.list-toolbar`,
+  `.toolbar-title`…), ligne de filtres par colonne (`.filter-*`), interrupteur, pastille et sélecteur de
+  couleur en ligne, badges booléens — ils vivent dans `GenericListRow.vue` et les widgets.
+
+**Cache des actions des modèles** (`services/genericActions.ts`). `GET /api/generic/{ressource}/actions`
+passe par TanStack Query : clé `['genericActions', ressource]`, `staleTime` et `gcTime` infinis,
+sans nouvel essai ; `useGenericActions(() => ressource)` rend une liste réactive (vide tant qu'elle
+n'est pas lue, ou en cas d'erreur). Appelants : la liste (`GenericList.vue`), la fiche
+(`form/useFormActions.ts`) et le tableau croisé (`GenericPivot.vue`) — ouvrir une liste puis une fiche
+de la même ressource ne redemande plus les actions (vérifié dans l'onglet réseau : une requête pour la
+liste et la fiche des cours, une pour celles des enseignants). Hors de l'application (composant monté
+seul), un client propre (`composables/currentQueryClient.ts`, partagé avec la source serveur des
+listes). `invalidateGenericActions(queryClient)` les fait relire : au changement de base
+(`DatabaseSwitcher.vue`) et à l'activation ou la désactivation d'un module (console d'instance,
+`AdminConsole.vue`). Les deux sont aujourd'hui suivis d'un rechargement de la page, qui vide de toute
+façon les caches : l'invalidation garantit le résultat si ce rechargement disparaît.
+
+Tests : `services/genericActions.test.ts` (une requête pour plusieurs consommateurs, ressource
+changée, erreur, invalidation).
+
+### AZ. Listes de choix à recherche : `useSearchableDropdown` (audit GEN-6 point 4, 2026-12-30)
+
+`SearchableSelect.vue` (une valeur, many2one) et `SearchableMultiSelect.vue` (plusieurs valeurs,
+many2many) avaient treize fonctions du même nom. Le comportement commun est dans
+`composables/useSearchableDropdown.ts` : ouverture au focus, Échap, clic à l'extérieur (phase de
+capture, liste téléportée comprise), flèches en boucle sur les options puis les entrées de pied avec
+défilement, Entrée ; liste téléportée positionnée par Floating UI et défilement virtuel ; options
+fournies, source filtrée par un champ frère (`dynamicSource`, après 300 ms de pause) ou choix cherchés
+au serveur (`name_search`) ; filtre sans casse ni accents, 8 résultats pour une relation ;
+« Rechercher plus… », « Créer « xxx » », « Créer et modifier… ». Les composants ne gardent que ce qui
+les distingue — la valeur (une, ou plusieurs avec leur sous-mode), son affichage (libellé dans le champ,
+ou étiquettes colorées, glissables) — et le disent au composable par des options :
+
+| Option | Choix unique | Choix multiple |
+|---|---|---|
+| `query` (saisie « utile ») | saisie, vide tant que le champ montre la valeur choisie | la saisie |
+| `filterOnlyWhenOpen` | oui | non |
+| `excluded` (retirés des choix d'une relation) | — | valeurs choisies |
+| `searchMoreOnQuery` (« Rechercher plus… » sur une saisie sans option) | oui | non |
+| `selectTextOnFocus` | oui (la frappe remplace la valeur) | non |
+| `onChoose` / `onCreated` / `afterCreate` | choisir et fermer / poser et enregistrer | ajouter ou retirer / ajouter et enregistrer / focus rendu au champ |
+
+Les différences de comportement d'avant sont gardées telles quelles (les options ci-dessus). Deux
+alignements sans effet visible : les flèches qui rouvrent une liste fermée remettent la surbrillance sur
+la première option dans les deux composants (le choix unique y arrivait déjà par le changement de ses
+options filtrées) ; le repli d'une source filtrée compare les identifiants comme des textes dans les
+deux. Tests : `composables/useSearchableDropdown.test.ts`, plus ceux des deux composants, inchangés.
 
 ## 16. Architecture Multi-Base et Routage HTTP
 
@@ -7397,7 +7475,7 @@ sur le modèle. Seule la résolution des ids cliqués change selon le composant 
 mono-enregistrement a été **constaté** imprimer 60 cours au lieu d'un seul dans une première
 version — d'où, historiquement, deux actions distinctes. Ce risque n'existe plus : `resolveIds` est
 désormais une fonction propre à CHAQUE composant (`GenericForm.vue::resolvePrintIds` /
-`GenericList.vue::resolveListPrintIds`), jamais partagée entre les deux, donc structurellement
+`list/useListSelection.ts::selectedNumericIds`), jamais partagée entre les deux, donc structurellement
 incapable de mélanger les deux portées — l'action elle-même n'a plus besoin de le distinguer.
 
 Le bouton de liste affiche le nombre de lignes sélectionnées et son infobulle annonce lequel des
@@ -11394,7 +11472,7 @@ de l'API, du solveur, sans régler le cas des fichiers d'un autre logiciel).
   SHA-256 de l'en-tête normalisé — accents, casse, espaces). Écrites après un import **réussi**
   (`wizard._remember_mapping`), relues par `rpc_analyze` (`_remembered_mapping`, qui écarte un chemin
   devenu invalide) ; mémoire technique, lue et écrite en mode système, partagée par la base.
-- **Ctrl+V** (`GenericList.vue::onPaste`, événement `paste` du document) : mêmes conditions que Ctrl+C
+- **Ctrl+V** (`list/useListDataExchange.ts::onPaste`, événement `paste` du document) : mêmes conditions que Ctrl+C
   (liste que l'utilisateur vient de toucher, pas de champ de saisie) plus la capacité `import`.
   `pasteToImportUpload` transforme le collage en fichier texte séparé par des tabulations dont
   l'en-tête porte les **noms techniques** des colonnes visibles — que `suggest_mapping` reconnaît à
@@ -12280,7 +12358,7 @@ du morceau, mention « partiel ». Actions `report` sur `Student` et `Division`.
 `listConfig.rowActions` (type `RowAction`, `components/genericListRowContext.ts`) : `{id, label,
 method, icon?, domain?, confirm?}`. `GenericListRow.vue` affiche un bouton libellé par action dans la
 cellule d'actions, pour les seules lignes qui satisfont `domain` (`utils/domain.ts::evaluateDomain`,
-le même évaluateur que les filtres). Au clic (`GenericList.vue::onRowAction`) :
+le même évaluateur que les filtres). Au clic (`list/useListActions.ts::onRowAction`) :
 - liste de ressource : `callInstanceMethod(title, item.id, method)` (appel générique de méthode,
   droits habituels), puis `resource:mutated` sur la ressource ;
 - liste intégrée (`ListPreviewField.vue`, prop `rowActionHandler`) : ses lignes ne sont pas des

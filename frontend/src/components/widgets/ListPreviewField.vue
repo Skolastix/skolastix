@@ -83,7 +83,7 @@ const rawColumns = computed(() => props.widgetParams?.columns || []);
 // chargée en entier.
 const columns = computed(() => rawColumns.value);
 // GenericList lit width/label sur `columns` mais widget/type/options/readOnlyExpr sur `fields`
-// (deux props distinctes, voir GenericList.vue::getFieldDef) — un list_preview n'a pas de schéma
+// (deux props distinctes, voir list/useListFields.ts::getFieldDef) — un list_preview n'a pas de schéma
 // OpenAPI dont dériver `fields` séparément (contrairement à un panneau ui.json classique), donc le
 // même tableau `widgetParams.columns` (options désormais résolues ci-dessus) sert directement les
 // deux : chaque entrée peut porter à la fois les clés de présentation (label, width) ET de

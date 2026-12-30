@@ -164,15 +164,15 @@ msgstr ""
 msgid "Toutes mes bases…"
 msgstr "All my databases…"
 
-#: src/components/DatabaseSwitcher.vue:118
+#: src/components/DatabaseSwitcher.vue:120
 msgid "Base ouverte : %{name}. Changer de base"
 msgstr "Open database: %{name}. Change database"
 
-#: src/components/DatabaseSwitcher.vue:118
+#: src/components/DatabaseSwitcher.vue:120
 msgid "Changer de base"
 msgstr "Change database"
 
-#: src/components/DatabaseSwitcher.vue:130
+#: src/components/DatabaseSwitcher.vue:132
 msgid "Liste des bases indisponible pour le moment."
 msgstr "The list of databases is unavailable for now."
 
@@ -267,7 +267,8 @@ msgstr "%{count} row(s) exported: the selection, or the whole displayed list."
 msgid "Aucune ligne à exporter."
 msgstr "No row to export."
 
-#: src/components/DataExportDialog.vue:94 src/components/GenericList.vue:1536
+#: src/components/DataExportDialog.vue:94
+#: src/components/list/useListDataExchange.ts:83
 msgid "Exporter"
 msgstr "Export"
 
@@ -288,8 +289,9 @@ msgstr "Could not save the export template."
 msgid "Impossible de supprimer le modèle."
 msgstr "Could not delete the template."
 
-#: src/components/DataExportDialog.vue:296 src/components/GenericList.vue:1705
-#: src/components/GenericList.vue:1767
+#: src/components/DataExportDialog.vue:296
+#: src/components/list/useListDataExchange.ts:126
+#: src/components/list/useListDataExchange.ts:146
 msgid "Erreur lors de l'export."
 msgstr "Export failed."
 
@@ -306,7 +308,8 @@ msgid "Modifié"
 msgstr "Modified"
 
 #: src/components/form/FormHeader.vue:19 src/components/form/FormHeader.vue:28
-#: src/components/GenericList.vue:76 src/components/GenericList.vue:80
+#: src/components/list/ListToolbar.vue:74
+#: src/components/list/ListToolbar.vue:78
 #: src/components/widgets/Many2ManyOrderedList.vue:12
 #: src/pages/AdminConsole.vue:30
 msgid "Actions"
@@ -334,37 +337,37 @@ msgid_plural "%{count} réglages actifs"
 msgstr[0] "%{count} active setting"
 msgstr[1] "%{count} active settings"
 
-#: src/components/form/useFormActions.ts:127
-#: src/components/GenericList.vue:1600
+#: src/components/form/useFormActions.ts:102
+#: src/components/list/useListActions.ts:83
 #: src/components/widgets/ReportPrintMenu.vue:26
 msgid "Imprimer"
 msgstr "Print"
 
-#: src/components/form/useFormActions.ts:137
+#: src/components/form/useFormActions.ts:112
 msgid "Dupliquer l'élément"
 msgid_plural "Dupliquer les %{count} éléments"
 msgstr[0] "Duplicate the item"
 msgstr[1] "Duplicate the %{count} items"
 
-#: src/components/form/useFormActions.ts:138 src/pages/AdminConsole.vue:41
+#: src/components/form/useFormActions.ts:113 src/pages/AdminConsole.vue:41
 #: src/pages/AdminConsole.vue:96
 msgid "Dupliquer"
 msgstr "Duplicate"
 
-#: src/components/form/useFormActions.ts:146 src/components/GenericForm.vue:86
+#: src/components/form/useFormActions.ts:121 src/components/GenericForm.vue:86
 #: src/components/GenericListRow.vue:120 src/components/ScreenDialogs.vue:46
 #: src/components/widgets/ImageField.vue:58 src/pages/AdminConsole.vue:43
 #: src/pages/AdminConsole.vue:168
 msgid "Supprimer"
 msgstr "Delete"
 
-#: src/components/form/useFormActions.ts:154
+#: src/components/form/useFormActions.ts:129
 msgid "Supprimer l'élément"
 msgid_plural "Supprimer les %{count} éléments"
 msgstr[0] "Delete the item"
 msgstr[1] "Delete the %{count} items"
 
-#: src/components/form/useFormActions.ts:168
+#: src/components/form/useFormActions.ts:143
 msgid "Assistant"
 msgstr "Wizard"
 
@@ -410,8 +413,8 @@ msgid_plural "+ %{count} points dans les autres étapes"
 msgstr[0] "+ %{count} issue in other steps"
 msgstr[1] "+ %{count} issues in other steps"
 
-#: src/components/GenericDashboard.vue:63 src/components/GenericList.vue:299
-#: src/components/GenericList.vue:323
+#: src/components/GenericDashboard.vue:63 src/components/GenericList.vue:112
+#: src/components/GenericList.vue:137
 #: src/components/GenericListGroupHeaderRow.vue:81
 #: src/components/panels/ListPanel.vue:6 src/components/panels/ListPanel.vue:29
 #: src/components/SingleRecordForm.vue:8 src/pages/NotificationSettings.vue:7
@@ -461,214 +464,29 @@ msgstr[1] "%{count} changed settings"
 msgid "Modification groupée"
 msgstr "Bulk edit"
 
-#: src/components/GenericList.vue:15 src/components/GenericList.vue:17
-msgid "%{count} sélectionné(s)"
-msgstr "%{count} selected"
-
-#: src/components/GenericList.vue:24 src/components/GenericList.vue:27
-msgid "Sélectionner les %{count} lignes correspondantes"
-msgstr "Select all %{count} matching rows"
-
-#: src/components/GenericList.vue:28
-msgid "Tout (%{count})"
-msgstr "All (%{count})"
-
-#: src/components/GenericList.vue:60 src/components/GenericList.vue:61
-#: src/components/GenericList.vue:64
-msgid "Vue arbre"
-msgstr "Tree view"
-
-#: src/components/GenericList.vue:60 src/components/GenericList.vue:61
-#: src/components/GenericList.vue:64
-msgid "Vue liste"
-msgstr "List view"
-
-#: src/components/GenericList.vue:90
+#: src/components/GenericList.vue:41
 msgid "Ce filtre ne peut pas être appliqué : %{message}"
 msgstr "This filter cannot be applied: %{message}"
 
-#: src/components/GenericList.vue:93
+#: src/components/GenericList.vue:44
 msgid "Retirer les filtres"
 msgstr "Remove filters"
 
-#: src/components/GenericList.vue:133
-msgid "Tout sélectionner"
-msgstr "Select all"
-
-#: src/components/GenericList.vue:212 src/components/GenericList.vue:213
-msgid "Filtrer sur « %{label} »"
-msgstr "Filter on “%{label}”"
-
-#: src/components/GenericList.vue:239 src/components/GenericList.vue:240
-msgid "Gérer les colonnes"
-msgstr "Manage columns"
-
-#: src/components/GenericList.vue:256
-msgid "Affichage des colonnes"
-msgstr "Column display"
-
-#: src/components/GenericList.vue:292
+#: src/components/GenericList.vue:105
 msgid "Ajouter une ligne..."
 msgstr "Add a row..."
 
-#: src/components/GenericList.vue:299 src/components/GenericList.vue:323
+#: src/components/GenericList.vue:112 src/components/GenericList.vue:137
 msgid "Aucune donnée à afficher."
 msgstr "No data to display."
 
-#: src/components/GenericList.vue:353
+#: src/components/GenericList.vue:165
 msgid "Moyenne"
 msgstr "Average"
 
-#: src/components/GenericList.vue:369
-msgid "%{count} éléments sur %{total}"
-msgstr "%{count} items of %{total}"
-
-#: src/components/GenericList.vue:369
-msgid "%{count} élément sur %{total}"
-msgstr "%{count} item of %{total}"
-
-#: src/components/GenericList.vue:371
-msgid "Afficher"
-msgstr "Show"
-
-#: src/components/GenericList.vue:378
-msgid "Tout"
-msgstr "All"
-
-#: src/components/GenericList.vue:380
-msgid "par page"
-msgstr "per page"
-
-#: src/components/GenericList.vue:385
-msgid "Page %{page} sur %{total}"
-msgstr "Page %{page} of %{total}"
-
-#: src/components/GenericList.vue:391
-msgid "Première page"
-msgstr "First page"
-
-#: src/components/GenericList.vue:399
-msgid "Page précédente"
-msgstr "Previous page"
-
-#: src/components/GenericList.vue:407
-msgid "Page suivante"
-msgstr "Next page"
-
-#: src/components/GenericList.vue:415
-msgid "Dernière page"
-msgstr "Last page"
-
-#: src/components/GenericList.vue:437
+#: src/components/GenericList.vue:201
 msgid "Importer des données"
 msgstr "Import data"
-
-#: src/components/GenericList.vue:1534
-msgid "Importer / Exporter"
-msgstr "Import / Export"
-
-#: src/components/GenericList.vue:1536
-msgid "Importer"
-msgstr "Import"
-
-#: src/components/GenericList.vue:1544
-msgid "Exporter (Excel, .xlsx)"
-msgstr "Export (Excel, .xlsx)"
-
-#: src/components/GenericList.vue:1545
-msgid "Exporter (LibreOffice, .ods)"
-msgstr "Export (LibreOffice, .ods)"
-
-#: src/components/GenericList.vue:1546
-msgid "Exporter (CSV)"
-msgstr "Export (CSV)"
-
-#: src/components/GenericList.vue:1547
-msgid "Exporter en choisissant les colonnes…"
-msgstr "Export with chosen columns…"
-
-#: src/components/GenericList.vue:1550
-msgid "Exporter pour réimporter (Excel, .xlsx)"
-msgstr "Export for re-import (Excel, .xlsx)"
-
-#: src/components/GenericList.vue:1551
-msgid ""
-"Avec la colonne « id » et les relations par identifiant : modifiez le "
-"fichier, puis réimportez-le pour mettre à jour ces lignes."
-msgstr ""
-"With the \"id\" column and relations by identifier: edit the file, then re-"
-"import it to update these rows."
-
-#: src/components/GenericList.vue:1556
-msgid "Importer…"
-msgstr "Import…"
-
-#: src/components/GenericList.vue:1602
-msgid "Imprimer uniquement les %{count} ligne(s) sélectionnée(s)"
-msgstr "Print only the %{count} selected row(s)"
-
-#: src/components/GenericList.vue:1603
-msgid "Imprimer toute la liste (aucune ligne sélectionnée)"
-msgstr "Print the whole list (no row selected)"
-
-#: src/components/GenericList.vue:1610
-msgid "Exporter uniquement les %{count} ligne(s) sélectionnée(s)"
-msgstr "Export only the %{count} selected row(s)"
-
-#: src/components/GenericList.vue:1611
-msgid "Exporter toute la liste affichée (aucune ligne sélectionnée)"
-msgstr "Export the whole displayed list (no row selected)"
-
-#: src/components/GenericList.vue:1619
-msgid "Dupliquer la ligne sélectionnée"
-msgid_plural "Dupliquer les %{count} lignes sélectionnées"
-msgstr[0] "Duplicate the selected row"
-msgstr[1] "Duplicate the %{count} selected rows"
-
-#: src/components/GenericList.vue:1627
-msgid "Supprimer la ligne sélectionnée"
-msgid_plural "Supprimer les %{count} lignes sélectionnées"
-msgstr[0] "Delete the selected row"
-msgstr[1] "Delete the %{count} selected rows"
-
-#: src/components/GenericList.vue:1683
-msgid "Impossible d'ouvrir l'assistant."
-msgstr "Could not open the wizard."
-
-#: src/components/GenericList.vue:1691 src/components/GenericList.vue:2685
-#: src/components/GenericPivot.vue:393
-msgid "Échec de l'action."
-msgstr "Action failed."
-
-#: src/components/GenericList.vue:1723
-msgid ""
-"%{count} ligne(s) collée(s) : vérifiez la correspondance, testez, puis "
-"importez."
-msgstr "%{count} row(s) pasted: check the mapping, test, then import."
-
-#: src/components/GenericList.vue:1739
-msgid "Impossible d'ouvrir l'import."
-msgstr "Could not open the import."
-
-#: src/components/GenericList.vue:1754
-msgid "Aucune colonne à exporter."
-msgstr "No column to export."
-
-#: src/components/GenericList.vue:1791
-msgid "%{count} ligne(s) copiée(s) : collez-les dans un tableur."
-msgstr "%{count} row(s) copied: paste them into a spreadsheet."
-
-#: src/components/GenericList.vue:1793
-msgid "Le navigateur a refusé l'accès au presse-papiers."
-msgstr "The browser denied access to the clipboard."
-
-#: src/components/GenericList.vue:1817
-msgid "Échec de la suppression du filtre."
-msgstr "Failed to delete the filter."
-
-#: src/components/GenericList.vue:2410
-msgid "Sélection impossible."
-msgstr "Unable to select."
 
 #: src/components/GenericListCustomFilterModal.vue:4
 msgid "Filtre personnalisé"
@@ -955,19 +773,25 @@ msgstr "Delete “%{name}”"
 msgid "Aucune donnée."
 msgstr "No data."
 
-#: src/components/GenericPivot.vue:315
+#: src/components/GenericPivot.vue:317
 msgid "%{count} valeur(s)"
 msgid_plural "%{count} valeur(s)"
 msgstr[0] "%{count} value"
 msgstr[1] "%{count} values"
 
-#: src/components/GenericPivot.vue:368
+#: src/components/GenericPivot.vue:370
 msgid "%{count} ligne sélectionnée"
 msgid_plural "%{count} lignes sélectionnées"
 msgstr[0] "%{count} row selected"
 msgstr[1] "%{count} rows selected"
 
-#: src/components/GenericPivot.vue:509
+#: src/components/GenericPivot.vue:395
+#: src/components/list/useListActions.ts:175
+#: src/components/list/useListActions.ts:200
+msgid "Échec de l'action."
+msgstr "Action failed."
+
+#: src/components/GenericPivot.vue:510
 msgid "Erreur lors du chargement du pivot."
 msgstr "Error loading the pivot."
 
@@ -996,6 +820,191 @@ msgid "%{count} type(s) de ressource"
 msgid_plural "%{count} type(s) de ressource"
 msgstr[0] "%{count} resource type"
 msgstr[1] "%{count} resource types"
+
+#: src/components/list/ListHeader.vue:22
+msgid "Tout sélectionner"
+msgstr "Select all"
+
+#: src/components/list/ListHeader.vue:99 src/components/list/ListHeader.vue:100
+msgid "Filtrer sur « %{label} »"
+msgstr "Filter on “%{label}”"
+
+#: src/components/list/ListHeader.vue:124
+#: src/components/list/ListHeader.vue:125
+msgid "Gérer les colonnes"
+msgstr "Manage columns"
+
+#: src/components/list/ListHeader.vue:141
+msgid "Affichage des colonnes"
+msgstr "Column display"
+
+#: src/components/list/ListPagination.vue:4
+msgid "%{count} éléments sur %{total}"
+msgstr "%{count} items of %{total}"
+
+#: src/components/list/ListPagination.vue:4
+msgid "%{count} élément sur %{total}"
+msgstr "%{count} item of %{total}"
+
+#: src/components/list/ListPagination.vue:6
+msgid "Afficher"
+msgstr "Show"
+
+#: src/components/list/ListPagination.vue:13
+msgid "Tout"
+msgstr "All"
+
+#: src/components/list/ListPagination.vue:15
+msgid "par page"
+msgstr "per page"
+
+#: src/components/list/ListPagination.vue:20
+msgid "Page %{page} sur %{total}"
+msgstr "Page %{page} of %{total}"
+
+#: src/components/list/ListPagination.vue:26
+msgid "Première page"
+msgstr "First page"
+
+#: src/components/list/ListPagination.vue:34
+msgid "Page précédente"
+msgstr "Previous page"
+
+#: src/components/list/ListPagination.vue:42
+msgid "Page suivante"
+msgstr "Next page"
+
+#: src/components/list/ListPagination.vue:50
+msgid "Dernière page"
+msgstr "Last page"
+
+#: src/components/list/ListToolbar.vue:13
+#: src/components/list/ListToolbar.vue:15
+msgid "%{count} sélectionné(s)"
+msgstr "%{count} selected"
+
+#: src/components/list/ListToolbar.vue:22
+#: src/components/list/ListToolbar.vue:25
+msgid "Sélectionner les %{count} lignes correspondantes"
+msgstr "Select all %{count} matching rows"
+
+#: src/components/list/ListToolbar.vue:26
+msgid "Tout (%{count})"
+msgstr "All (%{count})"
+
+#: src/components/list/ListToolbar.vue:58
+#: src/components/list/ListToolbar.vue:59
+#: src/components/list/ListToolbar.vue:62
+msgid "Vue arbre"
+msgstr "Tree view"
+
+#: src/components/list/ListToolbar.vue:58
+#: src/components/list/ListToolbar.vue:59
+#: src/components/list/ListToolbar.vue:62
+msgid "Vue liste"
+msgstr "List view"
+
+#: src/components/list/useListActions.ts:85
+msgid "Imprimer uniquement les %{count} ligne(s) sélectionnée(s)"
+msgstr "Print only the %{count} selected row(s)"
+
+#: src/components/list/useListActions.ts:86
+msgid "Imprimer toute la liste (aucune ligne sélectionnée)"
+msgstr "Print the whole list (no row selected)"
+
+#: src/components/list/useListActions.ts:93
+msgid "Exporter uniquement les %{count} ligne(s) sélectionnée(s)"
+msgstr "Export only the %{count} selected row(s)"
+
+#: src/components/list/useListActions.ts:94
+msgid "Exporter toute la liste affichée (aucune ligne sélectionnée)"
+msgstr "Export the whole displayed list (no row selected)"
+
+#: src/components/list/useListActions.ts:102
+msgid "Dupliquer la ligne sélectionnée"
+msgid_plural "Dupliquer les %{count} lignes sélectionnées"
+msgstr[0] "Duplicate the selected row"
+msgstr[1] "Duplicate the %{count} selected rows"
+
+#: src/components/list/useListActions.ts:110
+msgid "Supprimer la ligne sélectionnée"
+msgid_plural "Supprimer les %{count} lignes sélectionnées"
+msgstr[0] "Delete the selected row"
+msgstr[1] "Delete the %{count} selected rows"
+
+#: src/components/list/useListActions.ts:167
+msgid "Impossible d'ouvrir l'assistant."
+msgstr "Could not open the wizard."
+
+#: src/components/list/useListDataExchange.ts:81
+msgid "Importer / Exporter"
+msgstr "Import / Export"
+
+#: src/components/list/useListDataExchange.ts:83
+msgid "Importer"
+msgstr "Import"
+
+#: src/components/list/useListDataExchange.ts:91
+msgid "Exporter (Excel, .xlsx)"
+msgstr "Export (Excel, .xlsx)"
+
+#: src/components/list/useListDataExchange.ts:92
+msgid "Exporter (LibreOffice, .ods)"
+msgstr "Export (LibreOffice, .ods)"
+
+#: src/components/list/useListDataExchange.ts:93
+msgid "Exporter (CSV)"
+msgstr "Export (CSV)"
+
+#: src/components/list/useListDataExchange.ts:94
+msgid "Exporter en choisissant les colonnes…"
+msgstr "Export with chosen columns…"
+
+#: src/components/list/useListDataExchange.ts:97
+msgid "Exporter pour réimporter (Excel, .xlsx)"
+msgstr "Export for re-import (Excel, .xlsx)"
+
+#: src/components/list/useListDataExchange.ts:98
+msgid ""
+"Avec la colonne « id » et les relations par identifiant : modifiez le "
+"fichier, puis réimportez-le pour mettre à jour ces lignes."
+msgstr ""
+"With the \"id\" column and relations by identifier: edit the file, then re-"
+"import it to update these rows."
+
+#: src/components/list/useListDataExchange.ts:103
+msgid "Importer…"
+msgstr "Import…"
+
+#: src/components/list/useListDataExchange.ts:133
+msgid "Aucune colonne à exporter."
+msgstr "No column to export."
+
+#: src/components/list/useListDataExchange.ts:164
+msgid "Impossible d'ouvrir l'import."
+msgstr "Could not open the import."
+
+#: src/components/list/useListDataExchange.ts:189
+msgid ""
+"%{count} ligne(s) collée(s) : vérifiez la correspondance, testez, puis "
+"importez."
+msgstr "%{count} row(s) pasted: check the mapping, test, then import."
+
+#: src/components/list/useListDataExchange.ts:206
+msgid "%{count} ligne(s) copiée(s) : collez-les dans un tableur."
+msgstr "%{count} row(s) copied: paste them into a spreadsheet."
+
+#: src/components/list/useListDataExchange.ts:208
+msgid "Le navigateur a refusé l'accès au presse-papiers."
+msgstr "The browser denied access to the clipboard."
+
+#: src/components/list/useListFilters.ts:69
+msgid "Échec de la suppression du filtre."
+msgstr "Failed to delete the filter."
+
+#: src/components/list/useListSelection.ts:293
+msgid "Sélection impossible."
+msgstr "Unable to select."
 
 #: src/components/MenuEntry.vue:33 src/components/tiles/StepTile.vue:36
 msgid "Terminée"
@@ -1117,21 +1126,6 @@ msgstr "No results found"
 msgid "Rechercher : %{label}"
 msgstr "Search: %{label}"
 
-#: src/components/SearchableMultiSelect.vue:437
-#: src/components/SearchableSelect.vue:423
-msgid "Rechercher plus…"
-msgstr "Search more…"
-
-#: src/components/SearchableMultiSelect.vue:439
-#: src/components/SearchableSelect.vue:425
-msgid "Créer « %{name} »"
-msgstr "Create “%{name}”"
-
-#: src/components/SearchableMultiSelect.vue:440
-#: src/components/SearchableSelect.vue:426
-msgid "Créer et modifier…"
-msgstr "Create and edit…"
-
 #: src/components/SearchableSelect.vue:72
 msgid "Effacer la valeur"
 msgstr "Clear value"
@@ -1232,7 +1226,7 @@ msgstr "Install the app"
 msgid "Changer mon mot de passe"
 msgstr "Change my password"
 
-#: src/components/topbar/AccountMenu.vue:111 src/pages/AdminConsole.vue:189
+#: src/components/topbar/AccountMenu.vue:111 src/pages/AdminConsole.vue:191
 msgid "Console d'administration"
 msgstr "Administration console"
 
@@ -1815,7 +1809,7 @@ msgid "Créer : %{screen}"
 msgstr "Create: %{screen}"
 
 #: src/composables/useMemoryListData.ts:127
-#: src/composables/useServerListData.ts:185
+#: src/composables/useServerListData.ts:176
 msgid "Aucune valeur"
 msgstr "No value"
 
@@ -1839,7 +1833,19 @@ msgstr ""
 msgid "%{name} posé, position %{position} sur %{total}."
 msgstr "%{name} dropped, position %{position} of %{total}."
 
-#: src/composables/useServerListData.ts:84
+#: src/composables/useSearchableDropdown.ts:189
+msgid "Rechercher plus…"
+msgstr "Search more…"
+
+#: src/composables/useSearchableDropdown.ts:191
+msgid "Créer « %{name} »"
+msgstr "Create “%{name}”"
+
+#: src/composables/useSearchableDropdown.ts:192
+msgid "Créer et modifier…"
+msgstr "Create and edit…"
+
+#: src/composables/useServerListData.ts:75
 msgid "Erreur lors du chargement de la liste."
 msgstr "Error loading the list."
 
@@ -2028,56 +2034,56 @@ msgstr "Permanent deletion of"
 msgid "et de toutes ses données."
 msgstr "and all its data."
 
-#: src/pages/AdminConsole.vue:269
+#: src/pages/AdminConsole.vue:271
 msgid "Vous n'avez accès à la console d'administration d'aucune base."
 msgstr "You do not have access to the administration console of any database."
 
-#: src/pages/AdminConsole.vue:270
+#: src/pages/AdminConsole.vue:272
 msgid "Erreur lors du chargement des bases."
 msgstr "Error loading the databases."
 
-#: src/pages/AdminConsole.vue:305
+#: src/pages/AdminConsole.vue:307
 msgid ""
 "Base créée, mais l'envoi de l'email de réinitialisation a échoué (voir les "
 "journaux du serveur)."
 msgstr ""
 "Database created, but sending the reset email failed (see the server logs)."
 
-#: src/pages/AdminConsole.vue:306
+#: src/pages/AdminConsole.vue:308
 msgid "Base créée avec succès."
 msgstr "Database created successfully."
 
-#: src/pages/AdminConsole.vue:310 src/pages/AdminConsole.vue:337
-#: src/pages/AdminConsole.vue:364 src/pages/AdminConsole.vue:380
-#: src/pages/AdminConsole.vue:403 src/pages/AdminConsole.vue:466
-#: src/pages/AdminConsole.vue:491 src/pages/Login.vue:129
+#: src/pages/AdminConsole.vue:312 src/pages/AdminConsole.vue:339
+#: src/pages/AdminConsole.vue:366 src/pages/AdminConsole.vue:382
+#: src/pages/AdminConsole.vue:410 src/pages/AdminConsole.vue:473
+#: src/pages/AdminConsole.vue:498 src/pages/Login.vue:129
 #: src/pages/Login.vue:161 src/pages/MasterLogin.vue:64
 #: src/pages/PasswordChange.vue:82 src/pages/PasswordResetConfirm.vue:70
 #: src/pages/SelectDatabase.vue:83
 msgid "Erreur inconnue."
 msgstr "Unknown error."
 
-#: src/pages/AdminConsole.vue:334
+#: src/pages/AdminConsole.vue:336
 msgid "Base « %{name} » dupliquée avec succès."
 msgstr "Database “%{name}” duplicated successfully."
 
-#: src/pages/AdminConsole.vue:362
+#: src/pages/AdminConsole.vue:364
 msgid "Base « %{name} » renommée."
 msgstr "Database “%{name}” renamed."
 
-#: src/pages/AdminConsole.vue:436
+#: src/pages/AdminConsole.vue:443
 msgid "Lecture du fichier impossible."
 msgstr "Unable to read the file."
 
-#: src/pages/AdminConsole.vue:443
+#: src/pages/AdminConsole.vue:450
 msgid "Sélectionnez un fichier."
 msgstr "Select a file."
 
-#: src/pages/AdminConsole.vue:464
+#: src/pages/AdminConsole.vue:471
 msgid "Base « %{name} » restaurée avec succès."
 msgstr "Database “%{name}” restored successfully."
 
-#: src/pages/AdminConsole.vue:488
+#: src/pages/AdminConsole.vue:495
 msgid "Base « %{name} » supprimée."
 msgstr "Database “%{name}” deleted."
 

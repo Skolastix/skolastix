@@ -163,14 +163,15 @@
 </template>
 
 <script setup lang="ts">
+// Liste de choix à plusieurs valeurs (many2many, liste fermée de valeurs) : le comportement commun —
+// ouverture, clavier, options, « Rechercher plus… », création — est dans
+// composables/useSearchableDropdown.ts (audit d'architecture GEN-6 point 4) ; ce composant garde les
+// valeurs (et leur sous-mode), les étiquettes et leur glisser.
 import { startResourceDrag } from '../utils/resourceDrag';
 import BaseIcon from './BaseIcon.vue';
-import { ref, computed, watch, onMounted, onUnmounted, useId } from 'vue';
-import { fetchGenericList } from '../services/api';
-import { useFloatingDropdown } from '../composables/useFloatingDropdown';
-import {
-  MAX_RESULTS, filterRelationOptions, useRelationAutocomplete, useRelationValues, useRemoteRelationOptions, type RelationConfig,
-} from '../composables/useRelationAutocomplete';
+import { computed, ref } from 'vue';
+import { useSearchableDropdown, type DropdownOption } from '../composables/useSearchableDropdown';
+import { useRelationValues, type RelationConfig } from '../composables/useRelationAutocomplete';
 import { relatedRecord } from '../services/relatedRecords';
 import { thumbnailVersionKey } from '../utils/avatarUrl';
 import GenericListModal from './GenericListModal.vue';
@@ -180,15 +181,9 @@ import { readableTextOn, HEX_COLOR_PATTERN } from '../utils/recordColors';
 import { $gettext } from '../i18n';
 import { fallbackRelationLabel } from '../utils/relationNames';
 
-interface Option {
-  value: any;
-  label: string;
-  rawData?: any;
-}
-
 const props = defineProps<{
   modelValue: any[] | null | undefined;
-  options: Option[];
+  options: DropdownOption[];
   disabled?: boolean;
   placeholder?: string;
   required?: boolean;
@@ -247,36 +242,7 @@ const emit = defineEmits<{
   (e: 'commit'): void;
 }>();
 
-const isOpen = ref(false);
-const listboxId = `sms-${useId()}`;
-const searchQuery = ref('');
-const highlightedIndex = ref(-1);
-const containerRef = ref<HTMLElement | null>(null);
 const inputRef = ref<HTMLInputElement | null>(null);
-const dropdownRef = ref<HTMLElement | null>(null);
-
-// Voir SearchableSelect.vue/useFloatingDropdown.ts — même correctif, même raison (dropdown
-// téléporté hors du flux + positionné via Floating UI, pour échapper à l'overflow de tout ancêtre
-// scrollable).
-const { dropdownStyle } = useFloatingDropdown(containerRef, dropdownRef, isOpen);
-
-// Virtual scrolling variables
-const itemHeight = 32; // Fixed height per option
-const scrollTop = ref(0);
-
-function onScroll(e: Event) {
-  scrollTop.value = (e.target as HTMLElement).scrollTop;
-}
-
-const visibleOptions = computed(() => {
-  const start = Math.max(0, Math.floor(scrollTop.value / itemHeight) - 2);
-  const end = Math.min(filteredOptions.value.length, start + Math.ceil(220 / itemHeight) + 4);
-
-  return filteredOptions.value.slice(start, end).map((opt, i) => ({
-    ...opt,
-    index: start + i
-  }));
-});
 
 interface TaggedValue { id: any; mode: string }
 
@@ -296,7 +262,7 @@ const currentEntries = computed<TaggedValue[]>(() => {
 });
 
 // Vue plate (juste les ids) pour tout ce qui n'a pas besoin du mode : isSelected, comparaisons,
-// fallback d'options — inchangé par rapport à l'ancien currentValues pour ces usages.
+// fallback d'options.
 const currentValues = computed(() => currentEntries.value.map(e => e.id));
 
 // Émission dans la forme attendue par l'appelant selon itemModeOptions — seul point d'écriture de
@@ -311,63 +277,30 @@ function setItemMode(id: any, mode: string) {
   emitEntries(currentEntries.value.map(e => (String(e.id) === String(id) ? { ...e, mode } : e)));
 }
 
-const dynamicOptions = ref<Option[]>([]);
-let dynamicDebounce: ReturnType<typeof setTimeout> | null = null;
-
-function currentValuesFallback(): Option[] {
-  return currentValues.value
+const dropdown = useSearchableDropdown(props, {
+  idPrefix: 'sms',
+  // Choix cherchés au serveur et liste filtrée : sans les valeurs déjà choisies.
+  excluded: () => currentValues.value,
+  currentValueOptions: () => currentValues.value
     .map(val => props.options.find(opt => String(opt.value) === String(val)))
-    .filter((opt): opt is Option => !!opt);
-}
-
-async function refreshDynamicOptions() {
-  if (!props.dynamicSource) return;
-  const { resource, filterQueryParam, filterValue } = props.dynamicSource;
-  if (!resource || filterValue === undefined || filterValue === null || filterValue === '') {
-    dynamicOptions.value = currentValuesFallback();
-    return;
-  }
-  try {
-    const res = await fetchGenericList(resource, 0, 50, undefined, { [filterQueryParam]: filterValue });
-    const fetched: Option[] = (res.items || []).map((item: any) => ({
-      value: item.id,
-      label: item.display_name || item.name || item.code || String(item.id)
-    }));
-    for (const fb of currentValuesFallback()) {
-      if (!fetched.some(o => String(o.value) === String(fb.value))) fetched.push(fb);
-    }
-    dynamicOptions.value = fetched;
-  } catch (e) {
-    console.error(`Échec du chargement filtré de ${resource}`, e);
-    dynamicOptions.value = currentValuesFallback();
-  }
-}
-
-watch(() => props.dynamicSource?.filterValue, () => {
-  if (!props.dynamicSource) return;
-  if (dynamicDebounce) clearTimeout(dynamicDebounce);
-  dynamicDebounce = setTimeout(refreshDynamicOptions, 300);
+    .filter((opt): opt is DropdownOption => !!opt),
+  resetQuery: () => { searchQuery.value = ''; },
+  onChoose: (option) => toggleOption(option),
+  onCreated: (option) => {
+    addValues([option]);
+    emit('commit');
+  },
+  afterCreate: () => focusInput(),
 });
+const {
+  isOpen, listboxId, searchQuery, highlightedIndex, containerRef, dropdownRef, dropdownStyle, itemHeight,
+  onScroll, visibleOptions, relationApi, isRemote, remoteLoading, activeOptions, filteredOptions, actionEntries,
+  searchMoreOpen, searchMoreQuery, searchMoreListConfig, closeSearchMore, runAction, onSearchMoreCreate,
+  handleFocus, closeDropdown, onEscape, selectHighlighted, navigateOptions,
+} = dropdown;
 
-onMounted(() => {
-  if (props.dynamicSource) refreshDynamicOptions();
-});
-
-const relationApi = useRelationAutocomplete(() => props.relation);
 const canOpenTags = computed(() => !!props.relation?.params?.openOnClick && relationApi.canOpen.value);
 
-// Choix cherchés au serveur (`name_search`, audit FRONT-1) pour une relation sans liste fournie,
-// sans les valeurs déjà choisies (voir SearchableSelect.vue).
-const isRemote = computed(() => !!props.relation?.remote && !props.dynamicSource);
-const remote = useRemoteRelationOptions({
-  relation: () => props.relation,
-  enabled: () => isRemote.value && !props.disabled,
-  isOpen: () => isOpen.value,
-  query: () => searchQuery.value,
-  excluded: () => currentValues.value,
-  extraFields: () => (props.avatarField ? relationApi.publishedFields([thumbnailVersionKey(props.avatarField)]) : []),
-});
-const remoteLoading = computed(() => isRemote.value && remote.loading.value);
 // Étiquettes des valeurs choisies : nom quand la ligne ne le donne pas, couleur de l'enregistrement
 // lié (champ `color`) et empreinte de sa vignette, lus par identifiant, en lot pour toute la page.
 useRelationValues(
@@ -376,12 +309,7 @@ useRelationValues(
   () => ['color', ...(props.avatarField ? [thumbnailVersionKey(props.avatarField)] : [])],
 );
 
-const activeOptions = computed<Option[]>(() => {
-  if (isRemote.value) return remote.options.value;
-  return props.dynamicSource ? dynamicOptions.value : props.options;
-});
-
-function recordColor(opt: Option | undefined): string | undefined {
+function recordColor(opt: DropdownOption | undefined): string | undefined {
   const color = opt?.rawData?.color;
   return typeof color === 'string' && HEX_COLOR_PATTERN.test(color) ? color : undefined;
 }
@@ -405,7 +333,7 @@ const selectedOptions = computed(() => {
       }
       return { value: entry.id, label, mode: entry.mode, color: undefined, outOfList: true };
     })
-    .filter((opt): opt is Option & { mode: string; color: string | undefined; outOfList: boolean } => !!opt);
+    .filter((opt): opt is DropdownOption & { mode: string; color: string | undefined; outOfList: boolean } => !!opt);
 });
 
 // Vérifier si une option est sélectionnée
@@ -417,35 +345,7 @@ function isHighlighted(value: any) {
   return (props.highlightValues || []).some(val => String(val) === String(value));
 }
 
-// Filtrer les options par recherche (casse et accents ignorés). Pour une relation : valeurs déjà
-// choisies exclues et 8 résultats au plus, le reste par « Rechercher plus… » (§ 3.1).
-// Choix cherchés au serveur : déjà filtrés par la saisie et sans les valeurs choisies.
-const filtered = computed(() => filterRelationOptions(
-  activeOptions.value,
-  isRemote.value ? '' : searchQuery.value,
-  props.relation ? new Set(currentValues.value.map(String)) : new Set(),
-  props.relation ? MAX_RESULTS : Infinity,
-));
-const filteredOptions = computed(() => filtered.value.items);
-
-type ActionKind = 'search-more' | 'quick-create' | 'create-edit';
-const actionEntries = computed<{ kind: ActionKind; label: string }[]>(() => {
-  if (!props.relation) return [];
-  const query = searchQuery.value.trim();
-  const entries: { kind: ActionKind; label: string }[] = [];
-  if (activeOptions.value.length > 0 || (isRemote.value && (remote.hasMore.value || query))) {
-    entries.push({ kind: 'search-more', label: $gettext('Rechercher plus…') });
-  }
-  if (relationApi.canQuickCreate(query)) entries.push({ kind: 'quick-create', label: $gettext('Créer « %{name} »', { name: query }) });
-  if (relationApi.canCreateEdit.value) entries.push({ kind: 'create-edit', label: $gettext('Créer et modifier…') });
-  return entries;
-});
-
-const searchMoreOpen = ref(false);
-const searchMoreQuery = ref('');
-const searchMoreListConfig = ref<Record<string, any> | undefined>(undefined);
-
-function addValues(options: Option[]) {
+function addValues(options: DropdownOption[]) {
   const entries = [...currentEntries.value];
   for (const option of options) {
     if (!entries.some(e => String(e.id) === String(option.value))) {
@@ -458,34 +358,6 @@ function addValues(options: Option[]) {
   emitEntries(entries);
 }
 
-async function runAction(kind: ActionKind) {
-  const query = searchQuery.value.trim();
-  closeDropdown();
-  if (kind === 'search-more') {
-    searchMoreQuery.value = query;
-    searchMoreListConfig.value = await relationApi.screenListConfig();
-    searchMoreOpen.value = true;
-    return;
-  }
-  const created = kind === 'quick-create' ? await relationApi.quickCreate(query) : await relationApi.createAndEdit(query);
-  if (created) {
-    addValues([created]);
-    emit('commit');
-  }
-  focusInput();
-}
-
-// La fenêtre « Rechercher plus… » rend le focus au champ en se fermant : ce retour ne doit pas
-// rouvrir la liste.
-let skipOpenOnFocus = false;
-
-function closeSearchMore() {
-  skipOpenOnFocus = true;
-  // Le focus revient tout de suite ; passé ce délai, un focus normal rouvre de nouveau la liste.
-  setTimeout(() => { skipOpenOnFocus = false; }, 300);
-  searchMoreOpen.value = false;
-}
-
 function onSearchMoreSelect(ids: any[], records: any[] = []) {
   closeSearchMore();
   addValues(ids.map(id => activeOptions.value.find(o => String(o.value) === String(id))
@@ -493,33 +365,9 @@ function onSearchMoreSelect(ids: any[], records: any[] = []) {
   if (ids.length) emit('commit');
 }
 
-async function onSearchMoreCreate(search: string) {
-  closeSearchMore();
-  const created = await relationApi.createAndEdit(search);
-  if (created) {
-    addValues([created]);
-    emit('commit');
-  }
-}
-
-// Réinitialiser le focus lors du filtrage
-watch(filteredOptions, () => {
-  highlightedIndex.value = 0;
-});
-
 function focusInput() {
   if (props.disabled) return;
   inputRef.value?.focus();
-}
-
-function handleFocus() {
-  if (props.disabled) return;
-  if (skipOpenOnFocus) {
-    skipOpenOnFocus = false;
-    return;
-  }
-  isOpen.value = true;
-  highlightedIndex.value = 0;
 }
 
 function toggleDropdown() {
@@ -532,19 +380,7 @@ function toggleDropdown() {
   }
 }
 
-/** Échap ferme la liste si elle est ouverte ; sinon il remonte (pour fermer une fenêtre). */
-function onEscape(event: KeyboardEvent) {
-  if (!isOpen.value) return;
-  event.preventDefault();
-  closeDropdown();
-}
-
-function closeDropdown() {
-  isOpen.value = false;
-  searchQuery.value = '';
-}
-
-function toggleOption(option: Option) {
+function toggleOption(option: DropdownOption) {
   // Relation : sélection fermante, comme dans Odoo — choisir ajoute la valeur, vide la saisie et
   // ferme la liste ; la sélection multiple passe par « Rechercher plus… ».
   if (props.relation) {
@@ -568,19 +404,6 @@ function removeOption(value: any) {
   emitEntries(currentEntries.value.filter(e => String(e.id) !== String(value)));
 }
 
-function selectHighlighted() {
-  const index = highlightedIndex.value;
-  if (!isOpen.value) {
-    isOpen.value = true;
-    return;
-  }
-  if (index >= 0 && index < filteredOptions.value.length) {
-    toggleOption(filteredOptions.value[index]);
-  } else if (actionEntries.value[index - filteredOptions.value.length]) {
-    runAction(actionEntries.value[index - filteredOptions.value.length].kind);
-  }
-}
-
 function handleBackspace() {
   if (!searchQuery.value && currentEntries.value.length > 0) {
     const entries = [...currentEntries.value];
@@ -588,50 +411,6 @@ function handleBackspace() {
     emitEntries(entries);
   }
 }
-
-function navigateOptions(direction: number) {
-  if (!isOpen.value) {
-    isOpen.value = true;
-    highlightedIndex.value = 0;
-    return;
-  }
-  const len = filteredOptions.value.length + actionEntries.value.length;
-  if (len === 0) return;
-  highlightedIndex.value = (highlightedIndex.value + direction + len) % len;
-
-  // Auto-scroll
-  if (dropdownRef.value && highlightedIndex.value < filteredOptions.value.length) {
-    const el = dropdownRef.value;
-    const top = highlightedIndex.value * itemHeight;
-    const bottom = top + itemHeight;
-    if (top < el.scrollTop) {
-      el.scrollTop = top;
-    } else if (bottom > el.scrollTop + el.clientHeight) {
-      el.scrollTop = bottom - el.clientHeight;
-    }
-  }
-}
-
-// Voir SearchableSelect.vue::handleClickOutside — même raison (dropdown téléporté hors de containerRef).
-function handleClickOutside(event: MouseEvent) {
-  const target = event.target as Node;
-  const insideContainer = containerRef.value?.contains(target);
-  const insideDropdown = dropdownRef.value?.contains(target);
-  if (!insideContainer && !insideDropdown) {
-    closeDropdown();
-  }
-}
-
-// Phase de CAPTURE (3e argument `true`) — voir SearchableSelect.vue::handleClickOutside pour le
-// raisonnement complet (un widget voisin qui stoppe la propagation de ses propres clics en phase
-// bubble ne doit jamais empêcher CE dropdown de détecter un clic extérieur).
-onMounted(() => {
-  document.addEventListener('click', handleClickOutside, true);
-});
-
-onUnmounted(() => {
-  document.removeEventListener('click', handleClickOutside, true);
-});
 </script>
 
 <style scoped>
