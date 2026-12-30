@@ -315,9 +315,10 @@ Ses commentaires couvrent l'installation, la mise à jour et la rotation des jou
 importants :
 
 - écoute sur `127.0.0.1` uniquement : joignable seulement via le reverse proxy ;
-- **un seul worker** avec le réglage par défaut (`timetable_solver.server_executor: in_web`) : l'exécuteur
-  des calculs vit dans le site, et un deuxième worker refuse de démarrer. Pour plusieurs workers,
-  voir §2.8 ;
+- **un seul worker** avec le réglage par défaut du dépôt (`timetable_solver.server_executor: in_web`) :
+  l'exécuteur des calculs vit dans le site, et un deuxième worker refuse de démarrer. Conseillé en
+  production, comme le fait le paquet (§2.9) : `server_executor: separate`, le service de calcul à
+  part et un worker par cœur, 4 au plus (§2.8) ;
 - `TimeoutStopSec=90`, au-dessus de `timetable_solver.shutdown_timeout_seconds` : un arrêt ou un
   redémarrage pendant une résolution enregistre sa meilleure solution ;
 - journaux dans `/var/log/skolastix/backend.log`, l'emplacement attendu par les jails fail2ban
@@ -348,7 +349,8 @@ Mise à jour : `git pull && ./install.sh --skip-system && sudo systemctl restart
 
 Ne concerne que les calculs faits **sur le serveur** (`timetable_solver.execution_mode: server`,
 seul mode possible avec Timefold). En mode `client` (défaut), les calculs tournent dans le
-navigateur et rien de ce qui suit ne s'applique.
+navigateur et l'exécuteur n'a rien à faire ; mais `server_executor` décide toujours du nombre de
+workers possible pour le site (un seul avec `in_web`).
 
 Trois acteurs :
 
@@ -384,15 +386,17 @@ bouton « Arrêter », arrêt immédiat. La base ne reçoit que les changements 
 
 1. `server_executor: separate` dans `instance.yaml` ;
 2. installer et démarrer le service de calcul, avec le **même** `SKOLASTIX_CONFIG` et le **même**
-   utilisateur que le site (ils se retrouvent par le dossier `run/` à côté d'`instance.yaml`) :
+   utilisateur que le site (ils se retrouvent par le dossier `run/` à côté d'`instance.yaml`). Le
+   site le démarre avec lui (`Wants=` de l'exemple) ; repassé en `in_web`, il se met de côté tout
+   seul (`ExecCondition=`), sans erreur :
    ```bash
    sudo cp deploy/systemd/skolastix-solver.service.example /etc/systemd/system/skolastix-solver.service
    sudo nano /etc/systemd/system/skolastix-solver.service      # chemins, utilisateur
    sudo systemctl daemon-reload
    sudo systemctl enable --now skolastix-solver
    ```
-3. dans `skolastix.service`, `--workers N` (par exemple le nombre de cœurs), puis
-   `sudo systemctl restart skolastix`.
+3. dans `skolastix.service`, `--workers N` (le nombre de cœurs, `nproc`, 4 au plus : c'est le
+   choix du paquet), puis `sudo systemctl restart skolastix`.
 
 En développement, `./start_services.sh start` lance aussi l'exécuteur à part quand
 `server_executor` vaut `separate` (journal `logs/executor-<port>.log`), sans rechargement
@@ -405,12 +409,13 @@ propre JVM avec Timefold — `jvm_max_heap_mb` borne alors **chaque**
 calcul, et le total peut atteindre `max_concurrent_solves × jvm_max_heap_mb` (l'exécuteur l'écrit
 dans son journal au démarrage).
 
-**Limiteur de débit de la connexion** : son compteur est propre à chaque worker. Avec N workers, il
-est N fois plus permissif ; fail2ban (§4) reste la protection recommandée.
+**Limiteur de débit de la connexion** : ses compteurs sont propres à chaque worker. Avec N workers,
+chaque plafond est multiplié par N (au pire 4 × 10 essais par heure sur un compte depuis une
+adresse, avec le paquet). C'est un choix (2026-12-30) : pas de compteur partagé, une fenêtre d'une
+heure, et fail2ban (§4), qui lit le journal commun à tous les workers, comme protection principale.
 
-Avec le paquet Ubuntu (§2.9), les deux services sont déjà installés : `server_executor: separate`
-dans `/etc/skolastix/instance.yaml`, `sudo systemctl enable --now skolastix-solver`, puis le nombre
-de workers par `sudo systemctl edit skolastix` (voir §2.9).
+Avec le paquet Ubuntu (§2.9), c'est le réglage par défaut : `server_executor: separate` dans
+`/etc/skolastix/instance.yaml`, les deux services activés, et un worker par cœur, 4 au plus.
 
 ### 2.9 Installation par paquet (Ubuntu 26.04 LTS, `apt`)
 
@@ -439,8 +444,8 @@ Sans le dépôt, on peut aussi télécharger le `.deb` depuis la page d'une Rele
 `sudo apt install ./skolastix_X.Y.Z_amd64.deb` ; il faudra alors refaire la même chose à chaque
 version.
 
-L'installation crée l'utilisateur système `skolastix`, la configuration et le service, qu'elle
-démarre aussitôt :
+L'installation crée l'utilisateur système `skolastix`, la configuration et les deux services (le
+site, et l'exécuteur des calculs à part, §2.8), qu'elle démarre aussitôt :
 
 | Emplacement | Contenu |
 |---|---|
@@ -482,7 +487,14 @@ sudo apt update && sudo apt upgrade
 
 Le service est arrêté pendant la mise à jour, puis relancé. L'arrêt enregistre la meilleure
 solution des calculs serveur en cours. Au redémarrage, chaque base en retard est mise à niveau,
-avec une sauvegarde préalable et un retour en arrière automatique en cas d'échec. Une version
+avec une sauvegarde préalable et un retour en arrière automatique en cas d'échec.
+
+**Mise à jour d'une installation d'avant le 30 décembre 2026** : l'exécuteur des calculs y vivait
+dans le site, avec un seul worker. Si `instance.yaml` ne dit rien de `timetable_solver.server_executor`,
+la mise à jour y ajoute `server_executor: separate` (avec un commentaire), active le service de
+calcul et relance le site avec un worker par cœur, 4 au plus. Une valeur écrite par vous, `in_web`
+comprise, n'est jamais modifiée : le site garde alors un seul worker, et le service de calcul se met
+de côté tout seul. Une version
 n'arrive dans le dépôt qu'une fois publiée par l'équipe du projet. Le dépôt ne propose que la
 dernière version : pour revenir à une version précédente, télécharger son `.deb` sur la page de sa
 Release.
@@ -493,10 +505,14 @@ paquet, par `sudo systemctl edit skolastix` :
 ```ini
 [Service]
 Environment=SKOLASTIX_PORT=8010
-Environment=SKOLASTIX_WORKERS=4
+Environment=SKOLASTIX_WORKERS=2
 ```
 
-Plusieurs workers demandent `server_executor: separate` et le service de calcul (§2.8).
+Sans `SKOLASTIX_WORKERS`, `skolastix serve` lance un worker par cœur (4 au plus) avec
+`server_executor: separate`, un seul avec `in_web` ; le nombre retenu est écrit au début de
+`backend.log`. Plusieurs workers demandent `server_executor: separate` (§2.8). Chaque worker a ses
+processus d'impression (`printing.workers`), créés à la première impression : sur une petite
+machine, baisser l'un ou l'autre.
 
 Les deux services du paquet sont **durcis** (même bloc que l'exemple du §2.7) : seul
 `/var/lib/skolastix` est inscriptible, en plus des journaux, et la mémoire est plafonnée aux trois
@@ -688,21 +704,27 @@ printing:                         # impression PDF, section facultative
   ouvertes avant. Au déploiement de cette version (2026-12-30), tout le monde se reconnecte une
   fois.
 - **Limitation de débit de la connexion locale** (`auth:`) : trois compteurs d'échecs sur une
-  fenêtre de `rate_limit_window_minutes` (15 min) — `rate_limit_attempts` (10) pour un compte depuis
+  fenêtre de `rate_limit_window_minutes` (60 min ; 15 avant le 30 décembre 2026) —
+  `rate_limit_attempts` (10) pour un compte depuis
   une adresse, `rate_limit_attempts_per_ip` (50) pour une adresse tous comptes confondus (contre la
   « pulvérisation » d'un mot de passe courant sur de nombreux comptes), `rate_limit_attempts_per_account`
   (20) pour un compte toutes adresses confondues. Au-delà du dernier, le compte est bloqué pour tout
   le monde le temps de la fenêtre, titulaire compris : relever la valeur si cela gêne. Un identifiant
-  inconnu prend le même temps de réponse qu'un mauvais mot de passe.
+  inconnu prend le même temps de réponse qu'un mauvais mot de passe. Ces compteurs sont propres à
+  chaque worker du serveur : avec N workers (4 au plus avec le paquet), chaque plafond est multiplié
+  par N. C'est voulu (pas de compteur partagé) : fail2ban, ci-dessous, reste la protection
+  principale.
 - **Taille des requêtes** : `server.max_upload_mb` (25 Mo) et `server.max_restore_upload_mb`
   (500 Mo, restauration) sont comptés sur les octets réellement reçus, quelle que soit la façon
   d'envoyer le corps. Le reverse proxy d'exemple pose en plus `request_body { max_size 500MB }`
   (nginx : `client_max_body_size 500m;`) : à aligner si `max_restore_upload_mb` change.
 - **`deploy/fail2ban/`** : filtres et exemples de jails fail2ban pour la connexion locale
   (`skolastix-local-login.conf`) et le mot de passe maître (`skolastix-master-auth.conf`).
-  **Non optionnel en production** : Skolastix ne verrouille jamais un compte applicativement après
-  plusieurs échecs (choix assumé, voir `architecture.md` §17.H) — fail2ban est la SEULE protection
-  anti-brute-force. Les jails attendent les logs au format écrit par `main.py`
+  **Non optionnel en production** : fail2ban est la protection anti-brute-force PRINCIPALE. Le
+  plancher applicatif ci-dessus compte par worker, et ne remplace pas un bannissement réseau qui lit
+  le journal commun à tous les workers (`architecture.md` §17.H). Les jails gardent leur fenêtre
+  `findtime` de 15 minutes : elles comptent par adresse, tous comptes confondus, et un établissement
+  sort souvent par une seule adresse. Les jails attendent les logs au format écrit par `main.py`
   (`WARNING [db=...] backend.app.core.api.auth_endpoints: Échec de connexion...`), typiquement dans
   `/var/log/skolastix/backend.log` en production, là où écrit le service systemd fourni (§2.7).
   **Mise à jour d'une instance installée avant le 22 décembre 2026** : le nom écrit dans ces lignes

@@ -2,8 +2,10 @@
 # user_doc/superadmin_doc.md §3 et architecture.md §9.J.
 # Point de départ à adapter (chemins, utilisateur), pas une configuration prête à déployer.
 #
-# Seulement avec `timetable_solver.server_executor: separate` dans instance.yaml. Avec `in_web`
-# (défaut), l'exécuteur vit dans le site (skolastix.service) : n'installez PAS ce service.
+# Utile avec `timetable_solver.server_executor: separate` dans instance.yaml, le réglage conseillé en
+# production (le paquet Debian le prend par défaut). Avec `in_web` (défaut du dépôt, pour le
+# développement), l'exécuteur vit dans le site (skolastix.service) : ce service, s'il est installé,
+# se met de côté tout seul (ExecCondition, plus bas), sans erreur ni redémarrage en boucle.
 #
 # Ce qu'il apporte :
 # - le site peut avoir plusieurs workers uvicorn (--workers N dans skolastix.service) ;
@@ -36,6 +38,9 @@ WorkingDirectory=/chemin/vers/skolastix
 Environment=PYTHONPATH=/chemin/vers/skolastix
 Environment=SKOLASTIX_CONFIG=/chemin/vers/skolastix/instance.yaml
 
+# Sortie 0 si la configuration demande l'exécuteur à part, 1 sinon : le service est alors sauté
+# (`systemctl status` : « condition failed »), pas en échec.
+ExecCondition=/chemin/vers/skolastix/backend/.venv/bin/python -m backend.app.modules.timetable_solver.executor --check
 ExecStart=/chemin/vers/skolastix/backend/.venv/bin/python -m backend.app.modules.timetable_solver.executor
 
 # Les calculs passent après le site quand la machine est chargée : l'interface reste réactive.
@@ -57,6 +62,8 @@ TimeoutStopSec=90
 
 Restart=on-failure
 RestartSec=5
+# Sortie 2 : configuration incohérente (moteur, mode) — relancer n'y changerait rien.
+RestartPreventExitStatus=2
 
 LogsDirectory=skolastix
 StandardOutput=append:/var/log/skolastix/solver.log

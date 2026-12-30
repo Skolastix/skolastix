@@ -1,8 +1,10 @@
 # Exemple de jail fail2ban pour skolastix-master-auth.conf — voir architecture.md §19.A/§16.F.
 #
-# ⚠️ AUCUN verrouillage applicatif en complément (décision explicite, voir §19.A) : cette jail est
-# la SEULE protection anti-brute-force du mot de passe maître. Activer réellement fail2ban avec ce
-# fichier n'est donc pas optionnel pour une instance en production.
+# ⚠️ Cette jail est la protection PRINCIPALE du mot de passe maître, non optionnelle en production.
+# Le plancher applicatif (core/rate_limit.py, `auth.rate_limit_attempts` par adresse, fenêtre d'une
+# heure) compte par worker du serveur : son plafond est multiplié par le nombre de workers (4 au
+# plus avec le paquet). Cette jail, elle, lit le journal commun à tous les workers (décision du
+# 2026-12-30, architecture.md §17.H).
 #
 # Installation :
 #   sudo cp skolastix-master-auth.jail.conf.example /etc/fail2ban/jail.d/skolastix-master-auth.conf

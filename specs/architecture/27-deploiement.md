@@ -79,7 +79,9 @@ conséquence durable, mais trompeur. Toute dépendance dans ce cas est donc déc
 ### C. Production : service systemd derrière un reverse proxy
 
 `deploy/systemd/skolastix.service.example` : uvicorn sur `127.0.0.1` uniquement, **un seul
-worker** (l'état des résolutions vit en mémoire du process), sans `--reload`, en-têtes du proxy
+worker** avec `server_executor: in_web` (l'exécuteur des calculs vit alors dans le site, §9.J ;
+conseillé en production : `separate`, le service de calcul à part et un worker par cœur, 4 au plus,
+comme le paquet, §27.J), sans `--reload`, en-têtes du proxy
 acceptés depuis 127.0.0.1 (URL `https` pour OIDC), `TimeoutStopSec=90`, redémarrage automatique,
 journaux dans `/var/log/skolastix/backend.log` (attendus par les jails fail2ban). Le backend sert
 aussi l'IHM compilée ; le reverse proxy ne fait que le HTTPS, la compression et le relais (§23.C,
@@ -413,9 +415,9 @@ par une nouvelle version de Skolastix, comme c'est déjà le cas pour les ~60 d�
 | `/opt/skolastix/frontend/` | IHM compilée (binaire WASM compris) | paquet, lecture seule |
 | `/opt/skolastix/share/` | `instance.example.yaml` (référence complète), gabarit d'`instance.yaml` | paquet |
 | `/usr/bin/skolastix` | commande d'exploitation (ci-dessous) | paquet |
-| `/usr/lib/systemd/system/skolastix.service`, `skolastix-solver.service` | services (le second seulement avec `server_executor: separate`) | paquet |
+| `/usr/lib/systemd/system/skolastix.service`, `skolastix-solver.service` | services : le site, et l'exécuteur des calculs à part, démarré avec lui (`Wants=`, ordonné avant lui) et sauté sans erreur avec `server_executor: in_web` (`ExecCondition=`) | paquet |
 | `/etc/logrotate.d/skolastix` | rotation des journaux (`copytruncate`) | fichier de configuration du paquet |
-| `/etc/skolastix/instance.yaml` | configuration, créée au premier `configure` (clé `secret_key` tirée au hasard), jamais réécrite ensuite sauf la liste des modules (`ensure-config`) | `root:skolastix`, 0640 |
+| `/etc/skolastix/instance.yaml` | configuration, créée au premier `configure` (clé `secret_key` tirée au hasard), jamais réécrite ensuite sauf la liste des modules (`ensure-config`) et un réglage dont le défaut du paquet change, ajouté s'il est absent (`ensure-setting`) | `root:skolastix`, 0640 |
 | `/var/lib/skolastix/data/` | bases SQLite et leurs sauvegardes | `skolastix` |
 | `/var/lib/skolastix/run/` | verrous et canal local de l'exécuteur (`SKOLASTIX_RUNTIME_DIR`) ; `secret_key` (0600) seulement si `instance.yaml` n'en porte pas (§24.B) | `skolastix` |
 | `/var/log/skolastix/` | `backend.log`, `solver.log` (chemins attendus par fail2ban) | `skolastix` |
@@ -432,13 +434,31 @@ au service. Sous-commandes : `serve` et `solver` (ce que lancent les deux servic
 `init-demo` (refusées si la base par défaut existe déjà, sauf `--force` : elles l'effaceraient),
 `modules …` (`python -m backend.app.core.modules`), `hash-password`, `python …`, `version`. Les
 services la lancent aussi, ce qui garde UN seul endroit où l'environnement est décrit. Port, nombre
-de workers : variables `SKOLASTIX_PORT` (8000), `SKOLASTIX_WORKERS` (1), réglables par
+de workers : variables `SKOLASTIX_PORT` (8000), `SKOLASTIX_WORKERS`, réglables par
 `systemctl edit skolastix`.
+
+**Exécuteur à part et plusieurs workers par défaut** (audit d'architecture, BACK-8 point 1,
+2026-12-30). Le gabarit d'`instance.yaml` porte `timetable_solver.server_executor: separate` ; le
+modèle (`SolverConfig`), `instance.example.yaml`, `start_services.sh` et la version de bureau
+gardent `in_web` et un worker. Sans `SKOLASTIX_WORKERS`, `skolastix serve` lance un worker par cœur
+(`nproc`, qui suit `CPUAffinity`), 4 au plus, si la configuration demande l'exécuteur à part, un
+seul sinon — calculé à chaque démarrage, et écrit au début de `backend.log`. La configuration est
+lue par l'application elle-même : `python -m backend.app.modules.timetable_solver.executor --check`
+(sortie 0 avec `separate`, 1 sinon, rien n'est démarré), la même commande que l'`ExecCondition=` du
+service de calcul. Un `SKOLASTIX_WORKERS` posé l'emporte, même incohérent (le deuxième worker
+refuse alors de démarrer, avec le message du §9.J). Le service de calcul ne redémarre pas en boucle
+sur une configuration incohérente (`RestartPreventExitStatus=2`), et met à niveau les bases en
+retard avant de les reprendre, sous le verrou d'instance du site (§9.J) : l'ordre de démarrage des
+deux services n'importe donc pas pour les mises à niveau.
 
 **Scripts du paquet** (`deploy/deb/`) :
 - `postinst` : crée l'utilisateur système `skolastix`, les dossiers, `instance.yaml` s'il n'existe
-  pas, complète la liste des modules (`ensure-config`, comme `install.sh`), puis active et démarre
-  le service à la première installation, ou redémarre les services actifs après une mise à jour ;
+  pas, complète la liste des modules (`ensure-config`, comme `install.sh`), ajoute
+  `timetable_solver.server_executor: separate` avec un commentaire à une configuration qui n'en dit
+  rien (`ensure-setting` : installations d'avant le 2026-12-30, où le défaut était `in_web` ; une
+  valeur écrite, `in_web` comprise, n'est jamais touchée), puis active et démarre les deux services
+  à la première installation, ou, après une mise à jour, active le service de calcul si le site
+  l'est et redémarre les services actifs ;
 - `prerm` : arrête les services avant le remplacement des fichiers (un processus Python en cours
   pourrait sinon importer un module de la nouvelle version au milieu de l'ancienne) ;
 - `postrm` : à la purge, supprime `/etc/skolastix` et les journaux, **jamais les bases**

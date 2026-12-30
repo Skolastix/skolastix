@@ -5,6 +5,7 @@ Outils en ligne de commande du mécanisme de modules (voir architecture.md § 28
     python -m backend.app.core.modules extensions Teacher # extensions appliquées à un modèle
     python -m backend.app.core.modules sync --db college-x # mettre une base à niveau (ou --all)
     python -m backend.app.core.modules ensure-config instance.yaml  # liste « modules » (mises à jour)
+    python -m backend.app.core.modules ensure-setting instance.yaml section.clé valeur  # réglage absent
     python -m backend.app.core.modules purge <module> --db college-x [--yes]  # effacer un module retiré
 """
 import argparse
@@ -23,6 +24,14 @@ def main(argv=None) -> int:
     target.add_argument("--all", action="store_true", help="Toutes les bases de l'instance")
     p_conf = sub.add_parser("ensure-config", help="Ajouter ou compléter la liste « modules » d'un instance.yaml existant")
     p_conf.add_argument("path", help="Chemin d'instance.yaml")
+    p_setting = sub.add_parser(
+        "ensure-setting",
+        help="Ajouter un réglage à un instance.yaml qui ne le porte pas (jamais modifié s'il y est)",
+    )
+    p_setting.add_argument("path", help="Chemin d'instance.yaml")
+    p_setting.add_argument("key", help="Réglage, sous la forme section.clé (timetable_solver.server_executor)")
+    p_setting.add_argument("value", help="Valeur, écrite telle quelle (scalaire YAML)")
+    p_setting.add_argument("--comment", help="Commentaire écrit au-dessus du réglage ajouté (une ligne par ligne)")
     p_purge = sub.add_parser(
         "purge",
         help="Effacer d'une base ce qu'un module retiré y a apporté (tables, colonnes, droits, groupes, paramètres)",
@@ -48,6 +57,15 @@ def main(argv=None) -> int:
         from backend.app.core.modules.instance_file import ensure_modules_line
         for message in ensure_modules_line(Path(args.path)):
             print(message)
+        return 0
+
+    if args.command == "ensure-setting":
+        from pathlib import Path
+
+        from backend.app.core.modules.instance_file import ensure_setting
+        added = ensure_setting(Path(args.path), args.key, args.value, args.comment)
+        if added:
+            print(added)
         return 0
 
     import backend.app.core.models  # noqa: F401  (charge aussi les modules)

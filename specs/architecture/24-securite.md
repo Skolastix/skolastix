@@ -211,10 +211,10 @@ donc annulé d'un coup les trois barrières de §24.A. Refusé par un validateur
 
 ### E. Ce qui reste ouvert, sciemment
 
-- **Compteurs de limitation de débit en mémoire du process** : un redémarrage les remet à zéro, et
-  plusieurs process auraient chacun les leurs. Même limite que `SolverState` (§16.C), acceptable
-  pour la même raison — un process par déploiement — et un attaquant ne peut pas provoquer ce
-  redémarrage.
+- **Compteurs de limitation de débit en mémoire du process** : un redémarrage les remet à zéro (un
+  attaquant ne peut pas le provoquer), et chaque worker a les siens : avec N workers (4 au plus avec
+  le paquet), chaque plafond est multiplié par N. Décision de l'utilisateur du 2026-12-30 : pas de
+  compteur partagé, fenêtre portée à une heure, fail2ban comme protection principale (§17.H).
 - ~~**`Content-Length` absent** (corps en `chunked`) : le middleware ne peut rien contrôler sans
   consommer le flux~~ — **résolu** (audit d'architecture, SEC-4) : les octets reçus sont comptés,
   voir §24.D.

@@ -116,7 +116,7 @@ class TestLocalLoginLogging:
 
         # Le BON mot de passe est refusé lui aussi tant que la fenêtre court : c'est le prix d'un
         # limiteur qui ne peut pas distinguer l'utilisateur légitime de l'attaquant depuis la même
-        # adresse. La fenêtre est courte (rate_limit_window_minutes) et le quota confortable.
+        # adresse. Le quota est confortable ; la fenêtre (rate_limit_window_minutes, 1 heure) borne l'attente.
         with pytest.raises(HTTPException) as exc_info:
             login_local(LocalLoginPayload(identifier="a@example.fr", password="CorrectHorse8!"), request, Response(), db_session)
         assert exc_info.value.status_code == 429

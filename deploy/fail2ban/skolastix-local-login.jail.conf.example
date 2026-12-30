@@ -1,9 +1,11 @@
 # Exemple de jail fail2ban pour skolastix-local-login.conf — voir architecture.md §17.H.
 # Installation : voir skolastix-master-auth.jail.conf.example (même marche à suivre).
 #
-# ⚠️ AUCUN verrouillage applicatif en complément (décision explicite, voir §17.H) : cette jail est
-# la SEULE protection anti-brute-force de la connexion locale. Activer réellement fail2ban avec ce
-# fichier n'est donc pas optionnel pour une instance en production.
+# ⚠️ Cette jail est la protection PRINCIPALE de la connexion locale, non optionnelle en production.
+# Le plancher applicatif (core/rate_limit.py, `auth.rate_limit_*`, fenêtre d'une heure) compte par
+# worker du serveur : ses plafonds sont multipliés par le nombre de workers (4 au plus avec le
+# paquet). Cette jail, elle, lit le journal commun à tous les workers (décision du 2026-12-30,
+# architecture.md §17.H).
 
 [skolastix-local-login]
 enabled  = true
@@ -15,6 +17,11 @@ backend  = auto
 # QUOTIDIEN de l'application (contrairement au mot de passe maître, une action rare) : un utilisateur
 # qui fumble son mot de passe deux ou trois fois de suite ne doit pas déclencher un bannissement
 # réseau pour ça.
+# findtime reste à 15 minutes, alors que la fenêtre du plancher applicatif est passée à une heure :
+# cette jail compte par ADRESSE, tous comptes confondus, et un établissement sort souvent par une
+# seule adresse — sur une heure, huit fautes de frappe de toute une salle des professeurs
+# banniraient l'établissement entier. Les attaques lentes (moins de 8 essais par 15 minutes) sont
+# arrêtées par le plancher applicatif, qui compte par compte visé sur l'heure.
 maxretry = 8
 findtime = 15m
 bantime  = 1h

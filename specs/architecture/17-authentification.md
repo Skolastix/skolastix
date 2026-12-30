@@ -438,8 +438,20 @@ raison qui avait initialement motivé ce choix.
   `enforce` ne crée plus jamais d'entrée (l'ancien `defaultdict` en créait une à chaque contrôle,
   succès compris). Accès sous verrou : les routes `def` tournent dans un pool de threads.
 
-Avec plusieurs workers (BACK-8), le compteur devra passer en base ou dans un stockage partagé ;
-fail2ban reste la première barrière, par adresse IP. Tests : `test_local_login_security.py::
+**Plusieurs workers : compteur non partagé, fenêtre d'une heure — décision de l'utilisateur du
+2026-12-30** (audit d'architecture, BACK-8 point 1). L'audit posait en préalable aux workers
+multiples un compteur partagé (en base, dans un fichier commun ou dans Redis). Écarté : chaque
+worker garde ses compteurs en mémoire, et **ses plafonds sont donc multipliés par le nombre de
+workers** — 4 au plus avec le paquet Debian (§27.J), soit au pire 40 essais par heure sur un compte
+depuis une adresse, 80 sur un compte toutes adresses confondues, 200 depuis une adresse tous comptes
+confondus. En contrepartie, la fenêtre passe de 15 minutes à **1 heure**
+(`auth.rate_limit_window_minutes: 60`), ce qui divise par quatre le rythme soutenable d'une attaque
+lente. **fail2ban**, qui lit le journal commun à tous les workers, reste la protection principale.
+Ses jails d'exemple gardent `findtime = 15m` : elles comptent par adresse, tous comptes confondus,
+et un établissement sort souvent par une seule adresse — sur une heure, quelques fautes de frappe
+de toute une salle des professeurs banniraient l'établissement entier ; l'attaque lente, sous le
+seuil de la jail, est arrêtée par le plancher applicatif, qui compte par compte sur l'heure. Le
+message de refus dit « Réessayez plus tard » (l'attente peut atteindre la fenêtre). Tests : `test_local_login_security.py::
 TestRateLimitCounters` (pulvérisation arrêtée, compte visé depuis six adresses protégé, Argon2
 factice appelé et de même durée, compteur plafonné, compteur expiré retiré).
 

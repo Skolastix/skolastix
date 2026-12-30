@@ -335,9 +335,12 @@ auth:
   # optionnel en production : il agit plus tôt, au niveau réseau, et couvre toute la machine. Il
   # garantit seulement qu'une instance où fail2ban n'est pas (ou mal) déployé n'est pas sans
   # protection du tout — voir architecture.md §17.H pour l'historique de cette décision.
-  # 0 désactive complètement le mécanisme.
+  # 0 désactive complètement le mécanisme. Les compteurs sont propres à chaque worker du serveur :
+  # avec N workers (4 au plus avec le paquet Debian), chaque plafond est multiplié par N — fail2ban,
+  # qui lit le journal commun, reste la protection principale. Fenêtre en minutes (1 heure ; 15
+  # minutes avant le 2026-12-30).
   rate_limit_attempts: 10
-  rate_limit_window_minutes: 15
+  rate_limit_window_minutes: 60
   # Deux compteurs de plus pour la connexion locale, même fenêtre (audit d'architecture, SEC-4) :
   # par ADRESSE IP, tous comptes confondus (arrête la « pulvérisation » d'un mot de passe courant
   # sur de nombreux comptes ; plus large, car un établissement sort souvent par une seule adresse),

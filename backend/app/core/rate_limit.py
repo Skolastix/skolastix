@@ -16,10 +16,14 @@ Ce limiteur ne remplace donc pas fail2ban (toujours préférable : plus tôt dan
 tous les services de la machine) : il garantit un plancher qui suit le code partout où il tourne.
 Les deux cohabitent sans se gêner — les journaux restent émis à l'identique.
 
-**Portée assumée** : compteur EN MÉMOIRE du process. Un redémarrage remet les compteurs à zéro, et
-plusieurs process (répartition de charge) auraient chacun le leur. C'est la même limite que
-`SolverState` (voir architecture.md §16.C) et elle est acceptable pour la même raison : l'hypothèse
-d'un process unique par déploiement. Un attaquant ne peut pas provoquer ce redémarrage.
+**Portée assumée** : compteur EN MÉMOIRE du process. Un redémarrage remet les compteurs à zéro (un
+attaquant ne peut pas le provoquer), et chaque copie du serveur (worker uvicorn) a les siens : avec
+N workers, chaque plafond est multiplié par N — 4 au plus avec les réglages du paquet Debian (un
+worker par cœur, 4 au plus). **Décision de l'utilisateur du 2026-12-30** (audit d'architecture,
+BACK-8) : le compteur n'est PAS partagé entre workers (ni table, ni fichier, ni Redis) ; la fenêtre
+passe de 15 minutes à 1 heure (`auth.rate_limit_window_minutes: 60`), ce qui laisse au pire, à 4
+workers, 40 essais par heure sur un compte depuis une adresse ; fail2ban, qui lit le journal commun
+à toutes les copies, reste la protection principale. Voir architecture.md §17.H.
 """
 import logging
 import threading
@@ -117,7 +121,7 @@ def enforce(bucket: str, key: str, *, ip: str = "?", limit: Optional[int] = None
         )
         raise HTTPException(
             status_code=429,
-            detail=message or _("Trop de tentatives. Réessayez dans quelques minutes."),
+            detail=message or _("Trop de tentatives. Réessayez plus tard."),
         )
 
 

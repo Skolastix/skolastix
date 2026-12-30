@@ -31,7 +31,11 @@
 
 [Unit]
 Description=Skolastix (API et interface)
-After=network.target
+# Le service de calcul à part (skolastix-solver.service.example), s'il est installé, démarre avec le
+# site et avant lui. Wants, pas Requires : relancer l'un ne relance pas l'autre. Sans lui (`in_web`),
+# ces deux lignes sont sans effet.
+Wants=skolastix-solver.service
+After=network.target skolastix-solver.service
 
 [Service]
 Type=exec
@@ -45,13 +49,16 @@ Environment=SKOLASTIX_CONFIG=/chemin/vers/skolastix/instance.yaml
 
 # - 127.0.0.1 : joignable UNIQUEMENT via le reverse proxy (HTTPS), jamais en direct depuis le
 #   réseau. Le port doit être celui du `reverse_proxy` du Caddyfile.
-# - --workers : 1 avec `timetable_solver.server_executor: in_web` (défaut), où l'exécuteur des calculs
-#   vit dans le site — un deuxième worker refuserait de démarrer. Avec `server_executor: separate`,
-#   l'exécuteur est un service à part (skolastix-solver.service.example) et --workers est libre (par
-#   exemple le nombre de cœurs). Mémoire : chaque worker a ses propres processus d'impression
-#   (printing.workers, par défaut cœurs moins un, 100 à 200 Mo chacun) — à compter dans le plafond
-#   de mémoire du service (MemoryMax, plus bas). Le limiteur de débit de la connexion est par
-#   worker : N workers le rendent N fois plus permissif (fail2ban reste la protection recommandée, deploy/fail2ban/).
+# - --workers : 1 avec `timetable_solver.server_executor: in_web` (défaut du dépôt), où l'exécuteur
+#   des calculs vit dans le site — un deuxième worker refuserait de démarrer. Conseillé en
+#   production, comme le paquet Debian : `server_executor: separate`, le service de calcul à part
+#   (skolastix-solver.service.example), et --workers égal au nombre de cœurs, 4 au plus (`nproc`).
+#   Mémoire : chaque worker a ses propres processus d'impression (printing.workers, par défaut cœurs
+#   moins un, 100 à 200 Mo chacun, créés à la première impression) — à compter dans le plafond de
+#   mémoire du service (MemoryMax, plus bas). Le limiteur de débit de la connexion compte par
+#   worker : ses plafonds sont multipliés par le nombre de workers (décision du 2026-12-30,
+#   architecture.md § 17.H) ; fail2ban, qui lit le journal commun, reste la protection principale
+#   (deploy/fail2ban/).
 # - Pas de --reload : c'est un outil de développement.
 # - --proxy-headers --forwarded-allow-ips 127.0.0.1 (défaut d'uvicorn, rendu explicite) : le
 #   schéma https et l'hôte public sont repris des en-têtes du proxy local, sans quoi les URL

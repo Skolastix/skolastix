@@ -214,6 +214,18 @@ def test_the_service_refuses_to_run_while_the_executor_lives_in_the_site(monkeyp
     assert main() == 2
 
 
+def test_check_tells_whether_the_separate_executor_is_configured(monkeypatch, capsys):
+    """`--check` (ExecCondition du service de calcul, nombre de workers de `skolastix serve`) : 0 avec
+    `separate`, 1 avec `in_web` ; rien n'est démarré."""
+    from backend.app.modules.timetable_solver.models.config import solver_config
+    from backend.app.modules.timetable_solver.models.executor_service import main
+    monkeypatch.setattr(solver_config, "server_executor", "separate")
+    assert main(["--check"]) == 0
+    monkeypatch.setattr(solver_config, "server_executor", "in_web")
+    assert main(["--check"]) == 1
+    assert "separate" in capsys.readouterr().out
+
+
 def test_case_d_separate_executor_with_calculation_processes(instance, executors, tmp_path):
     """Case D : exécuteur à part ET un processus par calcul. Un plantage n'emporte que son calcul ;
     l'arrêt passe du site à l'exécuteur, puis de l'exécuteur au processus de calcul."""

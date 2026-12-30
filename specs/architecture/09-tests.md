@@ -343,8 +343,14 @@ serveur (`modules/timetable_solver/solver.ts`, `SolverProgressOverlay.vue`, `api
 démarrage passe par un verrou de fichier d'instance (`core/modules/upgrade.py::_instance_upgrade_lock`) :
 un seul worker met une base à niveau, les autres attendent puis la trouvent prête. Restent par
 processus, sans dommage : le cache d'engines de `db_registry`, le pool d'impression (N × `printing.workers`
-processus, à compter en mémoire). Reste par processus, limite documentée : le limiteur de débit de la
-connexion (§24), N fois plus permissif avec N workers — fail2ban reste la protection recommandée.
+processus, à compter en mémoire). Reste par processus, par décision (2026-12-30) : le limiteur de débit
+de la connexion (§17.H), dont les plafonds sont multipliés par le nombre de workers — fail2ban reste
+la protection principale. L'exécuteur à part met aussi à niveau les bases en retard avant de les
+reprendre (`executor_service.py::_upgrade_databases`, même verrou) : démarré avant le site après une
+mise à jour, il les lisait dans leur ancien schéma. Défaut du paquet Debian depuis le 2026-12-30 :
+`separate` et un worker par cœur, 4 au plus (§27.J). Revue des états en mémoire d'un worker et
+limite connue (restauration ou suppression d'une base SQLite pendant que d'autres processus y
+tiennent des connexions) : entrée 29 de `suivi_audit_architecture.md`.
 
 **Tests** : `timetable_solver/tests/test_executor.py` (écritures conditionnelles, file, capacité,
 arrêt, reprise, nombre d'écritures, unicité, processus de calcul : plantage isolé, `kill -9`,

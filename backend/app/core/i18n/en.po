@@ -1636,8 +1636,8 @@ msgid "La génération du document a échoué."
 msgstr "The document could not be generated."
 
 #: backend/app/core/rate_limit.py:120
-msgid "Trop de tentatives. Réessayez dans quelques minutes."
-msgstr "Too many attempts. Try again in a few minutes."
+msgid "Trop de tentatives. Réessayez plus tard."
+msgstr "Too many attempts. Try again later."
 
 #: backend/app/core/reports/base.py:183 backend/app/core/reports/base.py:223
 #, python-brace-format

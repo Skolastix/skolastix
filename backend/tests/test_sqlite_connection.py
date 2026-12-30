@@ -83,6 +83,67 @@ class TestConnectionSettings:
             assert _pragma(connection, "foreign_keys") == 1
 
 
+class TestFileReplacedByAnotherProcess:
+    """Plusieurs processus (workers, exécuteur des calculs à part) tiennent chacun un pool sur la même
+    base : une restauration (`os.replace`) ou une suppression faite par un AUTRE processus doit se
+    voir au prochain emprunt d'une connexion (db_registry._follow_sqlite_file, BACK-8). Ici, le
+    pool du test joue l'autre processus : personne ne l'a vidé."""
+
+    @staticmethod
+    def _base(path, value):
+        import sqlite3
+        connection = sqlite3.connect(path)
+        connection.execute("CREATE TABLE t (x INTEGER)")
+        connection.execute("INSERT INTO t VALUES (?)", (value,))
+        connection.commit()
+        connection.close()
+
+    def test_a_replaced_file_is_followed_and_writes_land_in_it(self, tmp_path, monkeypatch):
+        import os
+        import sqlite3
+
+        from backend.app.core import db_registry
+        from backend.app.core.config import settings
+
+        monkeypatch.setattr(settings.database, "directory", str(tmp_path))
+        self._base(tmp_path / "college_swap.db", 1)
+        engine = db_registry.engine_for("college_swap")
+        try:
+            with engine.connect() as connection:
+                assert connection.execute(text("SELECT x FROM t")).scalars().all() == [1]
+            self._base(tmp_path / "restored.db", 100)
+            os.replace(tmp_path / "restored.db", tmp_path / "college_swap.db")
+            with engine.connect() as connection:
+                assert connection.execute(text("SELECT x FROM t")).scalars().all() == [100]
+                connection.execute(text("INSERT INTO t VALUES (2)"))
+                connection.commit()
+            check = sqlite3.connect(tmp_path / "college_swap.db")
+            assert [row[0] for row in check.execute("SELECT x FROM t ORDER BY x")] == [2, 100]
+            check.close()
+        finally:
+            db_registry.dispose("college_swap")
+
+    def test_a_deleted_file_is_unknown_and_never_recreated(self, tmp_path, monkeypatch):
+        from backend.app.core import db_registry
+        from backend.app.core.config import settings
+
+        monkeypatch.setattr(settings.database, "directory", str(tmp_path))
+        self._base(tmp_path / "college_gone.db", 1)
+        engine = db_registry.engine_for("college_gone")
+        try:
+            with engine.connect() as connection:
+                connection.execute(text("SELECT 1"))
+            for suffix in ("", "-wal", "-shm"):
+                (tmp_path / f"college_gone.db{suffix}").unlink(missing_ok=True)
+            with pytest.raises(db_registry.UnknownDatabaseError):
+                with engine.connect():
+                    pass
+            assert not (tmp_path / "college_gone.db").exists()
+            assert not db_registry.is_known_slug("college_gone")
+        finally:
+            db_registry.dispose("college_gone")
+
+
 class TestForeignKeyIndexes:
     def test_every_foreign_key_of_the_models_is_indexed(self):
         """Toute colonne clé étrangère est en tête d'un index (ou de la clé primaire, ou d'une

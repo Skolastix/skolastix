@@ -39,6 +39,13 @@ case "$1" in
     # Liste des modules : ajoutée au premier passage, complétée par les mises à jour (nouveaux
     # modules signalés, modules extraits d'un module déjà listé ajoutés), comme install.sh.
     app_python -m backend.app.core.modules ensure-config "$CONFIG"
+    # Exécuteur des calculs à part, défaut du paquet depuis le 2026-12-30 (audit d'architecture,
+    # BACK-8) : ajouté à une configuration qui n'en dit rien (installée avant, où le défaut était
+    # in_web) ; une valeur écrite par l'administrateur, in_web comprise, n'est jamais touchée.
+    app_python -m backend.app.core.modules ensure-setting "$CONFIG" timetable_solver.server_executor separate \
+      --comment "Ajouté par la mise à jour du paquet (défaut du paquet depuis le 2026-12-30) : exécuteur des
+calculs dans son propre service (skolastix-solver), le site ayant alors un worker par cœur, 4 au
+plus. Écrire in_web pour revenir à un seul processus (guide super-administrateur, § 2.8)."
     chown root:skolastix "$CONFIG"
     chmod 0640 "$CONFIG"
 
@@ -47,11 +54,18 @@ case "$1" in
       if [ -z "$2" ] || [ -e "$STATE_DIR/.removed" ]; then
         # Première installation, ou réinstallation après un « apt remove » (qui a désactivé le
         # service) : le service démarre tout de suite et à chaque démarrage.
+        # L'exécuteur des calculs démarre avec le site (Wants=) et se met de côté lui-même avec
+        # server_executor: in_web (ExecCondition=).
         rm -f "$STATE_DIR/.removed"
-        systemctl enable --now skolastix.service || true
+        systemctl enable --now skolastix-solver.service skolastix.service || true
       else
-        # Mise à jour : prerm a arrêté les services ; on relance ceux qui sont activés. Au
-        # démarrage, chaque base en retard est mise à niveau (sauvegarde préalable automatique).
+        # Mise à jour : prerm a arrêté les services ; on relance ceux qui sont activés. Un site
+        # activé l'est désormais avec son exécuteur des calculs (installations d'avant le
+        # 2026-12-30, où il ne l'était pas). Au démarrage, chaque base en retard est mise à niveau
+        # (sauvegarde préalable automatique), par le premier des deux services qui l'ouvre.
+        if systemctl is-enabled --quiet skolastix.service 2>/dev/null; then
+          systemctl enable skolastix-solver.service || true
+        fi
         for unit in skolastix-solver.service skolastix.service; do
           if systemctl is-enabled --quiet "$unit" 2>/dev/null; then
             systemctl start "$unit" || true

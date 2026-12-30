@@ -2642,3 +2642,128 @@ décision sur ces deux points.
     hors de la racine du dépôt), `run/` et `logs/` ; une unité recopiée sans ces étapes ne démarre pas
     ou ne peut plus écrire ses bases (documenté § 2.7) ;
   - `MemoryMax=75%` est un plafond générique, à ajuster par machine (surtout avec PostgreSQL local).
+
+### 29. BACK-8 point 1 — exécuteur à part et plusieurs workers par défaut dans le paquet, limiteur de débit non partagé (décision), états en mémoire d'un worker — vague 3 — fait
+
+Points 2 (routes `async` bloquantes, fuite par le temps) et 3 (surcoût fixe des lectures) : déjà faits,
+entrées 5 et 11.
+
+- **Décision de l'utilisateur du 2026-12-30, appliquée telle quelle : le limiteur de débit n'est PAS
+  partagé** (ni table, ni fichier SQLite commun, ni Redis). `core/rate_limit.py` reste en mémoire de
+  chaque worker ; ses plafonds sont multipliés par le nombre de workers (4 au plus avec le paquet : au
+  pire 40 essais par heure sur un compte depuis une adresse, 80 sur un compte, 200 depuis une adresse),
+  et c'est écrit (docstring, `config.py`, `instance.example.yaml`, § 17.H, § 24.E, § 9.J, guide § 2.8 et
+  § 3, jails). **Fenêtre 15 → 60 minutes** (`auth.rate_limit_window_minutes`, une seule fenêtre pour les
+  trois compteurs de la connexion locale, le mot de passe maître et la réinitialisation ; le seau de
+  l'assistant IA garde sa minute). Le message de refus devient « Trop de tentatives. Réessayez plus
+  tard. » (« dans quelques minutes » devenait faux ; `en.po` suivi). **fail2ban** reste la protection
+  principale. **`findtime` des jails laissé à 15 minutes**, et dit pourquoi dans les jails et § 17.H :
+  elles comptent par adresse, tous comptes confondus, et un établissement sort souvent par une seule
+  adresse — sur une heure, quelques fautes de frappe d'une salle des professeurs banniraient tout
+  l'établissement ; l'attaque lente, sous le seuil de la jail, est arrêtée par le plancher applicatif
+  (par compte, sur l'heure). Les commentaires périmés des jails et du guide § 4 (« AUCUN verrouillage
+  applicatif », « fail2ban est la SEULE protection », faux depuis le lot sécurité) sont corrigés. Le
+  test de contrat fail2ban ne lit que les filtres : inchangé.
+- **Paquet : exécuteur à part par défaut.** Gabarit `deploy/deb/instance.template.yaml` :
+  `timetable_solver.server_executor: separate`. Le modèle (`SolverConfig`), `instance.example.yaml`,
+  `start_services.sh` et la version de bureau Windows (mono-processus, gabarit sans la clé) gardent
+  `in_web` et un worker : rien ne change pour eux.
+- **Mise à jour d'une installation existante** (`postinst`) : nouvel outil générique
+  `python -m backend.app.core.modules ensure-setting <instance.yaml> section.clé valeur [--comment]`
+  (`instance_file.py::ensure_setting`, même esprit qu'`ensure-config` : texte modifié, commentaires
+  conservés, relu par YAML avant d'écrire, section en ligne refusée avec un message) : ajoute
+  `server_executor: separate` et un commentaire daté à une configuration qui n'en dit rien ; une valeur
+  écrite, `in_web` comprise, n'est jamais touchée. Puis, si le site est activé, le service de calcul
+  l'est aussi, et les deux sont relancés. Première installation : les deux services activés et
+  démarrés.
+- **Nombre de workers** : plus de `Environment=SKOLASTIX_WORKERS=1` dans `skolastix.service`. Sans
+  `SKOLASTIX_WORKERS`, `skolastix serve` (`deploy/deb/skolastix::default_workers`) lance `nproc` workers
+  (suit `CPUAffinity`), 4 au plus, si la configuration demande l'exécuteur à part, 1 sinon — calculé à
+  chaque démarrage et écrit au début de `backend.log`. La configuration est lue par l'application :
+  nouveau `python -m backend.app.modules.timetable_solver.executor --check` (0 avec `separate`, 1
+  sinon, rien n'est démarré ; 1,2 s). Un `SKOLASTIX_WORKERS` posé l'emporte.
+- **Services** : `skolastix.service` → `Wants=` et `After=skolastix-solver.service` (pas `Requires` :
+  relancer l'un ne relance pas l'autre, un exécuteur arrêté n'arrête pas le site) ;
+  `skolastix-solver.service` → `ExecCondition=… solver --check` (avec `in_web`, sauté sans erreur,
+  « condition failed », au lieu d'une sortie 2 relancée toutes les 5 s) et `RestartPreventExitStatus=2`
+  (configuration incohérente). Même chose dans les deux exemples de `deploy/systemd/` (le site garde
+  `--workers 1` et dit quoi mettre avec `separate`, puisque l'`instance.yaml` d'une installation par le
+  dépôt part de `in_web`).
+- **Ordre et mises à niveau** : l'exécuteur à part ne mettait pas les bases à niveau ; démarré avant le
+  site après une mise à jour, il les lisait dans leur ancien schéma pour les reprendre (« Reprise de la
+  base impossible », demande en file oubliée jusqu'au clic suivant). Il fait désormais le même passage
+  que `main.py` avant de démarrer (`executor_service.py::_upgrade_databases`, sous le verrou d'instance
+  `run/database_upgrade.lock`) : l'ordre des deux services n'importe plus pour les mises à niveau.
+- **Revue des états en mémoire d'un worker** (point 3 de la consigne) :
+  - en base ou dans `run/`, donc communs : bail et file des calculs, mode exclusif et jeton d'écriture,
+    bail du calcul dans le navigateur, sessions révoquées (`revoked_sessions`), date de la console
+    (`run/console_session_epoch`), clé de session générée (`run/secret_key`, création atomique déjà
+    sûre à plusieurs workers), abonnements Web Push (`push_subscriptions`), état OIDC (cookie signé de
+    `SessionMiddleware`), activation des modules par base (relue par requête) ;
+  - dans le seul exécuteur, unique par instance : `SolverState`, file, places de calcul ;
+  - copies par worker, sans dommage : schéma de l'interface, arbres assemblés, traductions, index de la
+    documentation de l'assistant (clé = dates des fichiers), fenêtre de contexte du fournisseur (1 h),
+    identifiant de compilation (relu toutes les 10 s), registres de modules ;
+  - par worker, multiplié, documenté : limiteur de débit (décision ci-dessus), y compris le seau de
+    l'assistant IA (requêtes par minute et par utilisateur), pool d'impression
+    (`printing.workers` « auto » = cœurs − 1 par worker : jusqu'à 4 × 3 processus de 100 à 200 Mo sur
+    4 cœurs, créés à la première impression ; guide § 2.9) ;
+  - **faux à plusieurs processus, corrigé : base SQLite restaurée ou supprimée par un autre processus.**
+    La restauration remplace le fichier (`os.replace`), la suppression l'efface ; seul le processus qui
+    le fait vidait son pool. Les connexions des autres workers et de l'exécuteur restaient attachées à
+    l'ancien fichier : lectures de l'ancienne base et **écritures perdues** (reproduit : un `INSERT`
+    d'un autre processus disparaît), indéfiniment (pool sans recyclage) ; après une suppression, une
+    connexion neuve recréait un fichier vide (base fantôme). Déjà vrai avec l'exécuteur à part, devenu
+    le défaut. Correctif dans `db_registry.engine_for` (`_follow_sqlite_file`) : chaque connexion note
+    (périphérique, inode) du fichier ouvert ; à chaque emprunt au pool, un `stat` compare ; fichier
+    remplacé → connexion jetée et rouverte (`DisconnectionError`), base revérifiée (mise à niveau) au
+    prochain accès ; fichier disparu → `UnknownDatabaseError` (404), sans recréer de fichier. SQLite
+    protège déjà le journal WAL du nouveau fichier (une ancienne connexion qui se ferme ne l'efface pas :
+    vérifié). Aucune requête SQL de plus (`test_query_budgets.py` inchangé) ;
+  - **signalé, non corrigé** : sous PostgreSQL, la restauration renomme la base ; les connexions des
+    autres processus restent sur l'ancienne (renommée), et son `DROP DATABASE` échoue tant qu'elles
+    vivent (journalisé, base retirée à supprimer à la main). À traiter avec une vraie instance
+    PostgreSQL (par exemple `pg_terminate_backend` sur l'ancienne base avant le `DROP`, et
+    `pool_pre_ping`) ; une transaction déjà en cours au moment d'une restauration SQLite reste hors
+    d'atteinte ; mémo `upgrade._STATUS` « échec » par processus : à plusieurs workers, une mise à niveau
+    qui échoue est retentée (sauvegarde, restauration) une fois par processus au démarrage — correct,
+    seulement plus lent.
+- **Vérifié en vrai** (copie de la base de démonstration dans un dossier temporaire, port 8791, rien sur
+  le port 8000) : exécuteur à part + uvicorn `--workers 2` ; connexion du compte de démonstration du
+  seed, lectures (`/api/generic/timeslots/1` : 200, 6 à 20 ms) ; placement automatique serveur lancé
+  par l'assistant (`rpc_start_course_placement`) ; progression suivie sur 9 sondages répartis entre les
+  deux workers (temps écoulé croissant 0,4 → 16,6 s, mesures : 507 placés sur 827) ; lectures pendant le
+  calcul (200, 20 à 70 ms) ; « Arrêter » → `stopped`, état identique vu de chaque worker ; puis base
+  remplacée par un autre processus (nom de l'établissement modifié) → les 6 lectures suivantes, sur les
+  deux workers, voient la nouvelle base. Arrêt propre des deux programmes (SIGTERM), aucune erreur dans
+  les journaux. `default_workers` du lanceur : 4 (4 cœurs, `separate`), 1 (`in_web`), 2 (`taskset -c
+  0,1`). Paquet non construit ni installé (pas de `sudo` ni de conteneur systemd sur la VM) :
+  `postinst`, `ExecCondition` et `Wants=` vérifiés par les tests statiques et `sh -n` seulement.
+- **Tests** : `test_systemd_units.py` (+3 : le site entraîne le service de calcul, `ExecCondition` sur
+  `--check`, sortie 2 sans redémarrage, dans le paquet et les exemples ; plus de workers figés, gabarit
+  en `separate`, `postinst` qui ajoute le réglage, dépôt et bureau restés en `in_web`) ;
+  `test_modules_upgrade.py` (+1 : `ensure_setting` sur l'ancien gabarit, valeur présente intouchée,
+  fichier sans section ni fin de ligne, section en ligne refusée) ; `test_sqlite_connection.py` (+2 :
+  fichier remplacé suivi et écriture dans le nouveau, fichier supprimé → base inconnue sans fichier
+  recréé ; contre-épreuve : sans le correctif, les deux échouent) ; `test_executor_channel.py` (+1 :
+  `--check`).
+  Pytest ciblé, en quatre passes : exécuteur, canal, réglages du solveur **58 réussis** ; unités
+  systemd, mise à niveau des modules, connexions SQLite **63 réussis** ; fail2ban, sécurité de la
+  connexion locale, réinitialisation, démonstration, console d'instance, contrôles au démarrage,
+  documentation d'architecture, textes non traduits, i18n, restauration (deux fichiers), budgets de
+  requêtes, relais de l'assistant **248 réussis** ; bail du calcul dans le navigateur, portée du
+  placement, routes `async`, avatar, résumé des bases, contexte de base des journaux, isolation de la
+  console, notifications, révocation des sessions **190 réussis, 1 ignoré**. Cliquet : ruff 1 106,
+  mypy 203, ESLint 1 047, knip 0 — égaux à la référence. Suite complète non lancée (consigne).
+- **Documentation** : `architecture.md` § 27.C, § 27.J (tableau, commande, nouveau paragraphe « Exécuteur
+  à part et plusieurs workers par défaut », `postinst`), § 9.J, § 17.H (décision), § 24.E ;
+  `superadmin_doc.md` §§ 2.7, 2.8, 2.9 (mise à jour d'une installation d'avant le 2026-12-30, workers,
+  impression), 3, 4 ; `instance.example.yaml` ; gabarit du paquet ; jails fail2ban ;
+  `audit_architecture.md` BACK-8 point 1 (« Fait le 2026-12-30 », sans le préalable). Référence générée
+  relancée : inchangée.
+- **Écarts et restes** : PostgreSQL et restauration à plusieurs processus (ci-dessus) ; paquet non
+  construit ni essayé sous systemd réel (`test_deb.sh` lance `skolastix serve` sans systemd : il
+  prendra désormais un worker par cœur, 4 au plus, dans le conteneur) ; sur une petite machine, 4 workers
+  × processus d'impression « auto » peuvent peser (documenté, réglable par `SKOLASTIX_WORKERS` ou
+  `printing.workers`) ; une installation par le dépôt reste en `in_web` tant que l'administrateur ne
+  change pas son `instance.yaml` (les exemples d'unités le guident).

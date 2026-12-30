@@ -262,8 +262,11 @@ class AuthConfig(BaseModel):
     # (IP + identifiant visé). 0 désactive complètement le mécanisme — à ne faire que si fail2ban
     # est réellement déployé ET vérifié, puisqu'il ne resterait plus aucune limite applicative.
     # Ne compte que les ÉCHECS pour les connexions : un utilisateur légitime ne s'auto-bloque pas.
+    # Compteurs propres à chaque worker : plafonds multipliés par le nombre de workers (4 au plus
+    # avec le paquet). Fenêtre d'une heure (15 minutes avant le 2026-12-30, décision de
+    # l'utilisateur, audit BACK-8) : voir core/rate_limit.py et architecture.md §17.H.
     rate_limit_attempts: int = 10
-    rate_limit_window_minutes: int = 15
+    rate_limit_window_minutes: int = 60
     # Deux compteurs de plus pour la connexion locale (audit d'architecture, SEC-4), même fenêtre :
     # - par ADRESSE IP, tous comptes confondus : arrête la « pulvérisation » (un mot de passe courant
     #   essayé sur mille comptes, qui ne touchait jamais deux fois le même compteur). Plus large que

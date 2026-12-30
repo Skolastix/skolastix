@@ -7,13 +7,18 @@ architecture.md) et cache des moteurs SQLAlchemy par slug de base.
 - PostgreSQL : chaque base du serveur dont le nom commence par `database.database_prefix` = une
   base, le nom complet de la base est le slug.
 
-Le cache d'engines est un simple dict en mémoire process (voir constat sur SolverState/multi-
-process dans le plan — même limite ici, acceptable tant qu'un seul process Skolastix tourne par
-déploiement).
+Le cache d'engines est un simple dict en mémoire process : chaque copie du serveur (workers
+uvicorn, exécuteur des calculs à part) a le sien. Une base SQLite remplacée (restauration) ou
+supprimée par un AUTRE processus est repérée au prochain emprunt d'une connexion du pool
+(`_follow_sqlite_file`) : sans cela, ses connexions déjà ouvertes continuaient de lire l'ancien
+fichier, et d'y écrire en pure perte (audit d'architecture, BACK-8, entrée 29 du suivi).
 """
+import os
 import re
 from pathlib import Path
-from sqlalchemy import create_engine, text
+from typing import Optional
+
+from sqlalchemy import create_engine, event, exc, text
 from sqlalchemy.orm import sessionmaker
 
 from backend.app.core.config import settings, build_database_url, DatabaseBackend, REPO_ROOT
@@ -147,8 +152,51 @@ def engine_for(slug: str, *, allow_missing: bool = False):
         # (clés étrangères, attente d'un verrou) valent pour toute connexion, voir models/base.py.
         from backend.app.core.models.base import use_sqlite_wal
         use_sqlite_wal(engine)
+        if settings.database.backend == DatabaseBackend.SQLITE:
+            _follow_sqlite_file(engine, slug)
         _engines[slug] = (engine, sessionmaker(autocommit=False, autoflush=False, bind=engine))
     return _engines[slug][0]
+
+
+def _file_identity(path: Path) -> Optional[tuple[int, int]]:
+    try:
+        stat = os.stat(path)
+    except FileNotFoundError:
+        return None
+    return (stat.st_dev, stat.st_ino)
+
+
+def _follow_sqlite_file(engine, slug: str) -> None:
+    """
+    Plusieurs processus (workers, exécuteur des calculs) tiennent chacun des connexions ouvertes sur
+    la même base. La restauration remplace le fichier (`os.replace`, db_admin_ops), la suppression
+    l'efface : une connexion ouverte avant reste attachée à l'ANCIEN fichier, qui n'a plus de nom.
+    Le processus qui fait l'opération vide son propre pool (`dispose`) ; les autres ne le savent pas.
+
+    Chaque connexion note le fichier qu'elle a ouvert (périphérique, inode) ; à chaque emprunt au
+    pool, il est comparé au fichier qui porte le nom aujourd'hui (un `stat`, quelques
+    microsecondes). Fichier remplacé : la connexion est jetée et le pool en ouvre une neuve
+    (`DisconnectionError`), et la base sera revérifiée (mise à niveau des modules) au prochain
+    accès. Fichier disparu : base introuvable, sans recréer un fichier vide (une base fantôme).
+    Reste hors d'atteinte : une transaction déjà en cours au moment du remplacement.
+    """
+    path = Path(engine.url.database)
+
+    @event.listens_for(engine, "connect")
+    def _remember_file(_dbapi_connection, connection_record):
+        connection_record.info["sqlite_file"] = _file_identity(path)
+
+    @event.listens_for(engine, "checkout")
+    def _same_file(_dbapi_connection, connection_record, _connection_proxy):
+        current = _file_identity(path)
+        if current == connection_record.info.get("sqlite_file"):
+            return
+        from backend.app.core.modules.upgrade import forget
+        forget(slug)
+        if current is None:
+            _verified.discard(slug)
+            raise UnknownDatabaseError(slug)
+        raise exc.DisconnectionError(f"Base « {slug} » remplacée par un autre processus : nouvelle connexion.")
 
 
 def sessionmaker_for(slug: str, *, allow_missing: bool = False):

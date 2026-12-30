@@ -101,6 +101,57 @@ def test_the_examples_list_data_run_and_jvm_logs(path):
     assert service["CacheDirectory"] == ["skolastix"]
 
 
+def _unit_section(path: Path) -> dict[str, list[str]]:
+    values: dict[str, list[str]] = {}
+    section = None
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if line.startswith("["):
+            section = line
+        elif section == "[Unit]" and "=" in line and not line.startswith(("#", ";")):
+            key, value = line.split("=", 1)
+            values.setdefault(key.strip(), []).append(value.strip())
+    return values
+
+
+@pytest.mark.parametrize("site,solver", [PACKAGE_UNITS, EXAMPLE_UNITS], ids=["deb", "exemples"])
+def test_the_solver_starts_with_the_site_and_steps_aside_with_in_web(site, solver):
+    """Exécuteur à part par défaut dans le paquet (audit BACK-8) : le site l'entraîne (Wants, pas
+    Requires : relancer l'un ne relance pas l'autre) et démarre après lui ; avec `in_web`, le service
+    de calcul est sauté sans erreur (ExecCondition sur `--check`) et ne redémarre pas en boucle sur
+    une configuration incohérente (sortie 2)."""
+    unit = _unit_section(site)
+    assert unit["Wants"] == ["skolastix-solver.service"]
+    assert "skolastix-solver.service" in unit["After"][0].split()
+    assert "Requires" not in unit and "BindsTo" not in unit
+    service = _service_section(solver)
+    assert len(service["ExecCondition"]) == 1 and service["ExecCondition"][0].endswith(" --check")
+    assert service["ExecStart"][0] + " --check" == service["ExecCondition"][0]
+    assert service["RestartPreventExitStatus"] == ["2"]
+
+
+def test_the_package_computes_its_workers_and_defaults_to_the_separate_executor():
+    """Plus de `SKOLASTIX_WORKERS=1` figé dans le service : `skolastix serve` calcule le nombre de
+    workers (un par cœur, 4 au plus, avec l'exécuteur à part ; 1 avec in_web) ; le gabarit
+    d'instance.yaml porte `separate`, et postinst l'ajoute à une configuration qui n'en dit rien."""
+    import yaml
+
+    assert "SKOLASTIX_WORKERS" not in "".join(_service_section(DEPLOY / "deb" / "skolastix.service").get("Environment", []))
+    launcher = (DEPLOY / "deb" / "skolastix").read_text(encoding="utf-8")
+    assert '--workers "$workers"' in launcher and '[ "$cores" -gt 4 ] && cores=4' in launcher
+    assert "timetable_solver.executor --check" in launcher
+    template = yaml.safe_load((DEPLOY / "deb" / "instance.template.yaml").read_text(encoding="utf-8"))
+    assert template["timetable_solver"]["server_executor"] == "separate"
+    postinst = (DEPLOY / "deb" / "postinst").read_text(encoding="utf-8")
+    assert "ensure-setting \"$CONFIG\" timetable_solver.server_executor separate" in postinst
+    # Le dépôt (développement, start_services.sh) et la version de bureau gardent in_web.
+    repo = DEPLOY.parent
+    assert yaml.safe_load((repo / "instance.example.yaml").read_text(encoding="utf-8"))["timetable_solver"]["server_executor"] == "in_web"
+    # Gabarit de la version de bureau (mono-processus) : un format à trous, lu comme du texte.
+    desktop = (repo / "desktop" / "skolastix_desktop" / "resources" / "instance.template.yaml").read_text(encoding="utf-8")
+    assert "server_executor: separate" not in desktop
+
+
 @pytest.mark.skipif(shutil.which("systemd-analyze") is None, reason="systemd-analyze absent")
 @pytest.mark.parametrize("path", ALL_UNITS, ids=lambda p: f"{p.parent.name}/{p.name}")
 def test_systemd_rates_the_units_as_hardened(path, tmp_path):

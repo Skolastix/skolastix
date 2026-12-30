@@ -5,18 +5,26 @@
 #   Environment=SKOLASTIX_PORT=8010
 # Écoute sur 127.0.0.1 uniquement, derrière un reverse proxy HTTPS (guide super-administrateur).
 # Commentaires détaillés des réglages : deploy/systemd/skolastix.service.example du dépôt.
+#
+# Workers : SKOLASTIX_WORKERS si posé (systemctl edit) ; sinon `skolastix serve` en lance un par
+# cœur, 4 au plus, avec `timetable_solver.server_executor: separate` (défaut du paquet), et un seul
+# avec `in_web` (audit d'architecture, BACK-8 ; architecture.md § 27.J).
 
 [Unit]
 Description=Skolastix (API et interface)
 Documentation=https://skolastix.app
-After=network.target postgresql.service
+# L'exécuteur des calculs (skolastix-solver.service) démarre avec le site et avant lui ; il se met
+# de côté lui-même (ExecCondition) si l'exécuteur vit dans le site (`in_web`). Wants, pas Requires :
+# relancer l'un ne relance pas l'autre, et un exécuteur arrêté n'arrête pas le site (les calculs
+# serveur attendent en file).
+Wants=skolastix-solver.service
+After=network.target postgresql.service skolastix-solver.service
 
 [Service]
 Type=exec
 User=skolastix
 Group=skolastix
 Environment=SKOLASTIX_PORT=8000
-Environment=SKOLASTIX_WORKERS=1
 ExecStart=/usr/bin/skolastix serve
 
 # Arrêt : SIGTERM au seul processus principal, qui interrompt proprement les résolutions serveur et

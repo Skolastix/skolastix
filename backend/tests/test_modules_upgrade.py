@@ -21,7 +21,7 @@ import pytest
 import yaml
 
 from backend.app.core.modules import ModuleError
-from backend.app.core.modules.instance_file import available_modules, ensure_modules_line
+from backend.app.core.modules.instance_file import available_modules, ensure_modules_line, ensure_setting
 from backend.app.core.modules.upgrade import compute_plan
 from backend.app.core.modules.manifest import read_manifest
 
@@ -382,6 +382,36 @@ class TestPlanAndConfig:
         config.write_text(config.read_text(encoding="utf-8").replace("  - timetable_french\n", "", 1), encoding="utf-8")
         ensure_modules_line(config, modules_dir)
         assert yaml.safe_load(config.read_text(encoding="utf-8"))["modules"] == ["timetable_base"]
+
+    def test_ensure_setting_adds_an_absent_setting_and_never_touches_a_present_one(self, tmp_path):
+        """Défaut du paquet qui change (deploy/deb/postinst, BACK-8) : ajouté à une configuration qui
+        n'en dit rien, à la fin de sa section, commentaires conservés ; une valeur écrite par
+        l'administrateur, quelle qu'elle soit, reste la sienne."""
+        config = tmp_path / "instance.yaml"
+        template = (REPO_ROOT / "deploy" / "deb" / "instance.template.yaml").read_text(encoding="utf-8")
+        before = template.replace("  server_executor: separate\n", "")
+        assert "server_executor" not in yaml.safe_load(before)["timetable_solver"]
+        config.write_text(before, encoding="utf-8")
+        message = ensure_setting(config, "timetable_solver.server_executor", "separate", "Ajouté par la mise à jour.")
+        text = config.read_text(encoding="utf-8")
+        assert message and yaml.safe_load(text)["timetable_solver"] == {
+            "engine": "solverforge", "execution_mode": "client", "server_executor": "separate"}
+        assert "  # Ajouté par la mise à jour.\n  server_executor: separate\n\nidentity_providers:" in text
+        assert ensure_setting(config, "timetable_solver.server_executor", "separate") is None
+        assert config.read_text(encoding="utf-8") == text
+
+        config.write_text("timetable_solver:\n  server_executor: in_web\n", encoding="utf-8")
+        assert ensure_setting(config, "timetable_solver.server_executor", "separate") is None
+        assert yaml.safe_load(config.read_text(encoding="utf-8"))["timetable_solver"]["server_executor"] == "in_web"
+
+        config.write_text("language: fr", encoding="utf-8")  # sans section ni fin de ligne
+        ensure_setting(config, "timetable_solver.server_executor", "separate")
+        assert yaml.safe_load(config.read_text(encoding="utf-8")) == {
+            "language": "fr", "timetable_solver": {"server_executor": "separate"}}
+
+        config.write_text("timetable_solver: {engine: solverforge}\n", encoding="utf-8")
+        assert "à la main" in ensure_setting(config, "timetable_solver.server_executor", "separate")
+        assert config.read_text(encoding="utf-8") == "timetable_solver: {engine: solverforge}\n"
 
 
 class TestRelaxNotNull:

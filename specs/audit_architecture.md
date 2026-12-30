@@ -1969,6 +1969,12 @@ l'exécuteur des calculs vit alors dans le site. La voie existe et elle est docu
   changement. Les caches en mémoire (schéma, traductions, menus) peuvent rester par worker : ce ne
   sont que des copies.
 
+*Fait le 2026-12-30* (vague 3, `suivi_audit_architecture.md`, entrée 29), **sans le préalable** :
+décision de l'utilisateur du 2026-12-30, le limiteur de débit reste en mémoire de chaque worker,
+ses plafonds multipliés par le nombre de workers (4 au plus) sont documentés, sa fenêtre passe de
+15 minutes à 1 heure, et fail2ban reste la protection principale. Paquet : exécuteur à part par
+défaut (ajouté à une configuration qui n'en dit rien, jamais imposé), un worker par cœur, 4 au plus.
+
 **2. Routes `async def` bloquantes.** Une route `async def` s'exécute **sur la boucle
 d'événements** du worker : tant qu'elle fait un travail synchrone, aucune autre requête de ce
 worker n'avance. Une route `def`, elle, est exécutée par FastAPI dans un fil à part. Deux routes
