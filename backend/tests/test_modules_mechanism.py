@@ -237,7 +237,7 @@ BASE_TREE = [{"path": "$", "insert": [
             {"id": "teachers_form", "component": "GenericForm", "resourceKey": "teachers",
              "formConfig": {"fields": [
                  "code",
-                 {"id": "group_contact", "type": "group", "string": "Contact", "children": [{"key": "email"}, "phone"]},
+                 {"id": "group_contact", "type": "group", "label": "Contact", "children": [{"key": "email"}, "phone"]},
              ]}},
             {"id": "rooms_form", "component": "GenericForm", "resourceKey": "rooms"},
         ]},

@@ -13,6 +13,11 @@
 #   bundle-e2e  l'IHM construite (vite build), servie par le process FastAPI avec la politique de
 #               sécurité du contenu de production, pilotée par Chromium (test_spa_bundle_e2e.py) ;
 #   frontend    vue-tsc (npm run typecheck) et Vitest (npm run test:unit) ;
+#               les types générés depuis le serveur (contrat de l'API, schéma des ui.json — audit
+#               SEP-3 et GEN-4) sont vérifiés à jour en deux moitiés, sans lancer d'outil de plus :
+#               pytest (test_api_contract.py, test_ui_schema.py) compare les sources JSON commitées
+#               au code du serveur, Vitest (src/types/codegen.test.ts) les types TypeScript à ces
+#               sources ; à corriger par `npm run api:types` ;
 #   lint        ruff, mypy (socle), ESLint, knip, actionlint ; seules les NOUVELLES erreurs bloquent
 #               (tools/quality/ratchet.py, références versionnées dans tools/quality/baselines/).
 #

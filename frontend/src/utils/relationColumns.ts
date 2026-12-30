@@ -10,22 +10,11 @@
 // relation_browser).
 
 import { evalFlag } from './fieldExpressions';
+import type { RelationColumn } from '../types/ui';
 
-export interface RelationColumn {
-  key: string;
-  label?: string;
-  optional?: 'show' | 'hide';
-  width?: number;
-  readOnly?: boolean;
-  widget?: string;
-  // Agrégat en pied de liste (`sum` / `avg` d'Odoo) : seules les colonnes qui le déclarent ont un
-  // total.
-  aggregator?: 'sum' | 'avg';
-  // Domaine et contexte de la cellule many2one / many2many (utils/fieldExpressions.ts).
-  domain?: any;
-  context?: Record<string, any>;
-  [extra: string]: any;
-}
+// Colonne d'un widget relationnel : celle du ui.json (une seule définition, types/ui.ts), qui peut
+// aussi surcharger les propriétés du champ (`type`, `resource`, `emptyText`…, OwnedRelationField.vue).
+export type { RelationColumn };
 
 /**
  * Réglages de liste tirés des options d'un widget one2many / many2many (`widgetParams`), comme les
@@ -77,7 +66,7 @@ export function listConfigFromColumns(widgetParams: any): any {
   for (const column of columns) {
     config[column.key] = {
       visibleByDefault: column.optional !== 'hide',
-      ...(column.label ? { overrideLabel: column.label } : {}),
+      ...(column.label ? { label: column.label } : {}),
       ...(column.width ? { width: column.width } : {}),
       ...(column.readOnly ? { readOnly: true } : {}),
       // Avec des agrégats déclarés, les autres colonnes n'ont pas de total.

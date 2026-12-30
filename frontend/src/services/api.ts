@@ -3,6 +3,7 @@ import { askSaveConfirmation } from '../composables/useSaveConfirmation';
 import { getSelectedDatabase, clearSelectedDatabase, databaseChangedElsewhere } from './dbSession';
 import { BUILD_HEADER, checkServerBuild } from './appVersion';
 import { ApiError } from './apiError';
+import type { ApiSchema } from '../types/api';
 
 export { ApiError, isApiError, errorMessage } from './apiError';
 
@@ -559,11 +560,15 @@ export async function deleteGenericItems(resourceName: string, ids: number[]): P
   }));
 }
 
+// Appel d'une méthode d'un modèle : arguments positionnels et nommés en valeurs JSON (contrat généré,
+// audit d'architecture SEP-3). La réponse dépend de la méthode : non typée ici.
+type CallPayload = ApiSchema<'CallPayload'>;
+
 export async function callInstanceMethod(
   resourceName: string,
   id: number,
   methodName: string,
-  payload: { args?: any[]; kwargs?: Record<string, any> } = {}
+  payload: CallPayload = {}
 ): Promise<any> {
   const response = await apiFetch(`/api/generic/${resourceName}/${id}/call/${methodName}`, {
     method: 'POST',
@@ -578,7 +583,7 @@ export async function callInstanceMethod(
 export async function callClassMethod(
   resourceName: string,
   methodName: string,
-  payload: { args?: any[]; kwargs?: Record<string, any> } = {}
+  payload: CallPayload = {}
 ): Promise<any> {
   const response = await apiFetch(`/api/generic/${resourceName}/call/${methodName}`, {
     method: 'POST',

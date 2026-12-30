@@ -22,7 +22,7 @@ function monter(fields: any[], layout: any[], modelValue: Record<string, any>) {
 }
 
 function pli(children: any[], extra: any = {}) {
-  return { type: 'group', string: 'Paramètres avancés', foldable: true, col: 1, children, ...extra };
+  return { type: 'group', label: 'Paramètres avancés', foldable: true, col: 1, children, ...extra };
 }
 
 describe('GenericForm — groupe repliable', () => {

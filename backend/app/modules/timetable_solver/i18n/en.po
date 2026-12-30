@@ -345,45 +345,40 @@ msgstr "The calculation was interrupted: {name} took over the timetable while it
 msgid "Le calcul a été interrompu : le verrou de la grille a été repris pendant qu'il ne donnait plus de nouvelles. Le résultat n'est pas enregistré."
 msgstr "The calculation was interrupted: the timetable lock was taken over while it was not responding. The result is not saved."
 
-#: backend/app/modules/timetable_solver/solver_routes.py:161
-#: backend/app/modules/timetable_solver/solver_routes.py:367
-#: backend/app/modules/timetable_solver/solver_routes.py:434
+#: backend/app/modules/timetable_solver/solver_routes.py:237
+#: backend/app/modules/timetable_solver/solver_routes.py:443
+#: backend/app/modules/timetable_solver/solver_routes.py:510
 #, python-brace-format
 msgid "Domaine solveur inconnu ou non WASM-portable : {kind!r}."
 msgstr "Unknown solver domain or domain not portable to WASM: {kind!r}."
 
-#: backend/app/modules/timetable_solver/solver_routes.py:167
+#: backend/app/modules/timetable_solver/solver_routes.py:243
 #, python-brace-format
 msgid "Un calcul lancé par {name} est déjà en cours sur cette base : réessayez quand il sera terminé."
 msgstr "A calculation started by {name} is already running on this database: try again when it is over."
 
-#: backend/app/modules/timetable_solver/solver_routes.py:168
+#: backend/app/modules/timetable_solver/solver_routes.py:244
 msgid "Un calcul est déjà en cours sur cette base : réessayez quand il sera terminé."
 msgstr "A calculation is already running on this database: try again when it is over."
 
-#: backend/app/modules/timetable_solver/solver_routes.py:205
+#: backend/app/modules/timetable_solver/solver_routes.py:281
 msgid "Ce calcul a été lancé par un autre utilisateur : seul son auteur peut le reprendre."
 msgstr "This calculation was started by another user: only its author can resume it."
 
-#: backend/app/modules/timetable_solver/solver_routes.py:296
+#: backend/app/modules/timetable_solver/solver_routes.py:372
 msgid "OPTIMIZE_COURSE_PLACEMENT exige max_compute_seconds et max_no_progress_seconds en query params."
 msgstr "OPTIMIZE_COURSE_PLACEMENT requires max_compute_seconds and max_no_progress_seconds as query params."
 
-#: backend/app/modules/timetable_solver/solver_routes.py:338
+#: backend/app/modules/timetable_solver/solver_routes.py:414
 #, python-brace-format
 msgid "Liste de cours illisible : {raw!r}."
 msgstr "Unreadable course list: {raw!r}."
 
-#: backend/app/modules/timetable_solver/solver_routes.py:372
+#: backend/app/modules/timetable_solver/solver_routes.py:448
 msgid "Le problème d'un calcul se lit après la prise du verrou (identifiant de bail manquant)."
 msgstr "A calculation's problem is read after taking the lock (lease identifier missing)."
 
-#: backend/app/modules/timetable_solver/solver_routes.py:440
-#, python-brace-format
-msgid "Champ manquant dans le corps de la requête : {error}."
-msgstr "Missing field in the request body: {error}."
-
-#: backend/app/modules/timetable_solver/solver_routes.py:443
+#: backend/app/modules/timetable_solver/solver_routes.py:515
 msgid "Le résultat d'un calcul s'enregistre avec son identifiant de bail."
 msgstr "A calculation's result is saved with its lease identifier."
 

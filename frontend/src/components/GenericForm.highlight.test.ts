@@ -23,9 +23,9 @@ const FORM_CONFIG = {
   neutralValues: ['NONE', 0],
   fields: [{
     id: 'notebook', type: 'notebook', children: [
-      { id: 'p1', type: 'page', string: 'Incompatibilités', highlightActive: true,
+      { id: 'p1', type: 'page', label: 'Incompatibilités', highlightActive: true,
         children: [{ id: 'g1', type: 'group', children: ['same_day', 'gap'] }] },
-      { id: 'p2', type: 'page', string: 'Horaires', highlightActive: true,
+      { id: 'p2', type: 'page', label: 'Horaires', highlightActive: true,
         children: [{ id: 'g2', type: 'group', children: ['max_hours', 'order'] }] },
     ],
   }],

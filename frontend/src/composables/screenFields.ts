@@ -5,24 +5,15 @@
 import { interfaceTypeOf, jsonTypeOf, relationTarget, type ObjectSchema, type ResourceSchema } from '../services/resourceSchema';
 import { relationNameOf } from '../utils/relationNames';
 import { measureTextWidth } from '../utils/measureText';
+import type { FieldType } from '../types/ui';
+import type { Panel } from '../types';
 
 /** Une ligne de liste ou un enregistrement, tel que l'API générique le renvoie. */
 export type ScreenRecord = Record<string, any>;
 
-/** Ce que les écrans lisent d'un panneau (ui.json, enrichi des droits par /api/ui/menus). */
-export interface ScreenPanelConfig {
-  id?: string;
-  component?: string;
-  resourceKey?: string;
-  role?: string;
-  placeholderText?: string;
-  relationName?: string;
-  listConfig?: ScreenRecord;
-  formConfig?: ScreenRecord;
-  access?: { readOnly?: boolean; create?: boolean };
-  pivotConfig?: unknown;
-  tiles?: unknown[];
-}
+/** Ce que les écrans lisent d'un panneau : celui du ui.json, enrichi des droits par /api/ui/menus
+ *  (`Panel`, types/index.ts), plus le nom de la relation d'une fiche ouverte par une relation. */
+export type ScreenPanelConfig = Partial<Panel> & { relationName?: string };
 
 // ==========================================
 // CHAMPS TECHNIQUES (voir backend/app/core/models/base.py — AUDIT_COLUMNS)
@@ -144,12 +135,9 @@ export function buildColumnsConfig(schema: ResourceSchema, model: string, items:
   return columns;
 }
 
-/** Types d'interface d'un champ généré (ceux que GenericList et GenericForm savent rendre ; les
- *  définitions communes des types de l'interface viendront avec GEN-4). */
-export type ScreenFieldType = 'number' | 'boolean' | 'binary' | 'select' | 'text' | 'color' | 'date' | 'duration' | 'multiselect' | 'json' | 'richtext';
-
-/** Champ de fiche généré pour GenericForm / GenericList (forme libre, lue par les widgets). */
-export type ScreenField = ScreenRecord & { key: string; label: string; type: ScreenFieldType };
+/** Champ de fiche généré pour GenericForm / GenericList (forme libre, lue par les widgets) ; son type
+ *  est l'un de ceux du registre des widgets (`FieldType`, types/ui.ts). */
+export type ScreenField = ScreenRecord & { key: string; label: string; type: FieldType };
 
 // Description d'un champ technique (voir TECHNICAL_FIELD_KEYS), lue dans le schéma de LECTURE.
 function technicalFieldDef(readSchema: ObjectSchema | undefined, key: string): ScreenField | null {
@@ -211,7 +199,7 @@ export function buildFormFields(
       // supprimé, à distinguer d'un libellé non déclaré — ne concerne que la fiche (GenericForm) ;
       // les colonnes de liste gardent le nom du champ.
       labelHidden: prop.label === null,
-      type: fieldType as ScreenFieldType,
+      type: fieldType as FieldType,
       // required_field (voir teacher.py::discipline_lines) : clé backend dédiée, distincte du
       // `required` JSON-Schema réservé — côté frontend, un seul et même `required`.
       required: requiredFields.includes(key) || prop.required_field === true,

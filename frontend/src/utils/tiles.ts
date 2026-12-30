@@ -7,45 +7,18 @@
 // statistiques lisent les enregistrements d'une ressource virtuelle (TRMD, lignes de qualité), que le
 // serveur ne sait pas regrouper : ils restent calculés ici, avec `evaluateDomain`.
 import { evaluateDomain, type DomainNode } from './domain';
+import type { MenuNode, PanelConfig, TileConfig as UiTileConfig } from '../types/ui';
 
 export type TileType = 'step' | 'counter' | 'donut' | 'stats';
 export type Severity = 'blocking' | 'error' | 'warning';
 /** Unité d'une valeur numérique : minutes (affichées « 1h30 »), heures, ou simple nombre. */
 export type TileUnit = 'minutes' | 'hours' | 'count';
 
-export interface TileConfig {
-  id: string;
-  type: TileType | string;
-  title?: string;
-  sequence?: number;
-  resourceKey?: string;
-  /** Écran (id d'une feuille du menu) ouvert au clic, filtré par le domaine de la tuile. */
-  screen?: string;
-  domain?: DomainNode;
-  /** Chargée après les autres tuiles (calcul coûteux côté serveur). */
-  deferred?: boolean;
-  // counter
-  step?: string;
-  severity?: Severity;
-  // step
-  startedDomain?: DomainNode;
-  detail?: { label: string; domain?: DomainNode; totalDomain?: DomainNode };
-  // donut
-  segments?: { field: string; label: string; tone?: string }[];
-  outside?: { field: string; label: string };
-  center?: { label?: string };
-  unit?: TileUnit;
-  compare?: { field: string; label: string; unit?: TileUnit; resourceKey: string; allowedField: string; allowedUnit?: TileUnit; allowedLabel?: string };
-  // stats
-  field?: string;
-  weightField?: string;
-  groupBy?: string;
-  /** Catégories de `groupBy`, dans l'ordre, avec leur libellé (pas `groups` : c'est la balise de droits). */
-  categories?: { value: any; label: string }[];
-  overDomain?: DomainNode;
-  populationLabel?: string;
-  [key: string]: any;
-}
+/** Tuile d'un tableau de bord : celle du ui.json (une seule définition, types/ui.ts — `type` : `step`,
+ *  `counter`, `donut` ou `stats` ; `screen` : écran ouvert au clic, filtré par le domaine de la tuile ;
+ *  `deferred` : chargée après les autres ; `categories` de `groupBy`, pas `groups`, qui est la balise
+ *  de droits). */
+export type TileConfig = UiTileConfig;
 
 export type StepState = 'todo' | 'running' | 'done';
 
@@ -326,16 +299,11 @@ export function trailLayout(states: StepState[], maxPerRow: number): TrailLayout
 // chiffres à lui. Un sous-groupe désigne une tuile `step` par sa clé `step` ; un compteur s'affiche à
 // côté de l'écran que désigne le `screen` d'une tuile `counter`.
 
-/** Nœud du menu, réduit à ce que lit le guidage. */
-export interface GuidedMenuNode {
-  id: string;
-  title?: string;
-  guided?: boolean;
-  step?: string;
+/** Nœud du menu (`MenuNode`, types/ui.ts), réduit à ce que lit le guidage. */
+export type GuidedMenuNode = Pick<MenuNode, 'id'> & Partial<Pick<MenuNode, 'title' | 'guided' | 'step' | 'action'>> & {
   children?: GuidedMenuNode[];
-  panels?: { component?: string; tiles?: TileConfig[] }[];
-  action?: unknown;
-}
+  panels?: Partial<Pick<PanelConfig, 'component' | 'tiles'>>[];
+};
 
 /** Tuiles de tous les panneaux `GenericDashboard` du menu (déjà filtré par les droits), par `id`. */
 export function menuTiles(menu: GuidedMenuNode[]): TileConfig[] {

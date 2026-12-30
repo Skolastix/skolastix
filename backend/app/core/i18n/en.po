@@ -166,58 +166,58 @@ msgstr "The “domain” parameter must be a JSON domain."
 msgid "Élément {id} de {resource} supprimé avec succès."
 msgstr "Item {id} of {resource} deleted successfully."
 
-#: backend/app/core/api/generic.py:1039
+#: backend/app/core/api/generic.py:1044
 #, python-brace-format
 msgid "Méthode '{method_name}' non autorisée en appel distant (méthode interne)."
 msgstr "Method '{method_name}' is not allowed as a remote call (internal method)."
 
-#: backend/app/core/api/generic.py:1055
+#: backend/app/core/api/generic.py:1060
 #, python-brace-format
 msgid "Méthode '{method_name}' non autorisée en appel distant (non décorée @requires_access)."
 msgstr "Method '{method_name}' is not allowed as a remote call (not decorated with @requires_access)."
 
-#: backend/app/core/api/generic.py:1059
+#: backend/app/core/api/generic.py:1064
 #, python-brace-format
 msgid "Droit « {required_operation} » refusé sur {tablename}."
 msgstr "“{required_operation}” permission denied on {tablename}."
 
-#: backend/app/core/api/generic.py:1069
+#: backend/app/core/api/generic.py:1074
 #, python-brace-format
 msgid "Méthode '{method_name}' introuvable sur le modèle {name}."
 msgstr "Method '{method_name}' not found on model {name}."
 
-#: backend/app/core/api/generic.py:1073 backend/app/core/api/generic.py:1114
+#: backend/app/core/api/generic.py:1078 backend/app/core/api/generic.py:1119
 #, python-brace-format
 msgid "L'attribut '{method_name}' n'est pas exécutable."
 msgstr "Attribute '{method_name}' is not callable."
 
-#: backend/app/core/api/generic.py:1107
+#: backend/app/core/api/generic.py:1112
 msgid "Instance introuvable."
 msgstr "Instance not found."
 
-#: backend/app/core/api/generic.py:1110
+#: backend/app/core/api/generic.py:1115
 #, python-brace-format
 msgid "Méthode '{method_name}' introuvable sur l'instance."
 msgstr "Method '{method_name}' not found on the instance."
 
-#: backend/app/core/api/generic.py:1168
+#: backend/app/core/api/generic.py:1173
 #: backend/app/core/data_exchange/wizard.py:74
 #, python-brace-format
 msgid "Droit refusé : il faut appartenir au groupe « {group} »."
 msgstr "Access denied: you must belong to the \"{group}\" group."
 
-#: backend/app/core/api/generic.py:1193
+#: backend/app/core/api/generic.py:1198
 #: backend/app/core/data_exchange/importer.py:478
 #: backend/app/core/data_exchange/wizard.py:64
 msgid "Cette liste ne peut pas être importée."
 msgstr "This list cannot be imported."
 
-#: backend/app/core/api/generic.py:1213
+#: backend/app/core/api/generic.py:1218
 #, python-brace-format
 msgid "Format d'export non pris en charge : {fmt}."
 msgstr "Unsupported export format: {fmt}."
 
-#: backend/app/core/api/generic.py:1215
+#: backend/app/core/api/generic.py:1220
 msgid "Aucune colonne à exporter."
 msgstr "No column to export."
 
@@ -395,7 +395,7 @@ msgstr "super_admins: provider_key 'local' is refused (can be impersonated by an
 msgid "Compte local"
 msgstr "Local account"
 
-#: backend/app/core/csrf.py:38
+#: backend/app/core/csrf.py:37
 msgid "Requête refusée : elle ne vient pas de l'application elle-même."
 msgstr "Request refused: it does not come from the application itself."
 
@@ -1086,12 +1086,12 @@ msgid_plural "{count} avertissement(s) :"
 msgstr[0] "{count} warning:"
 msgstr[1] "{count} warnings:"
 
-#: backend/app/core/i18n/__init__.py:326
+#: backend/app/core/i18n/__init__.py:328
 #, python-brace-format
 msgid "{h}h"
 msgstr "{h}h"
 
-#: backend/app/core/i18n/__init__.py:327
+#: backend/app/core/i18n/__init__.py:329
 #, python-brace-format
 msgid "{h}h{m}"
 msgstr "{h}h{m}"

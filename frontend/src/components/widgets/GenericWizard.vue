@@ -49,9 +49,9 @@
 // composant, entre les appels RPC.
 //
 // Contrat d'une étape (déclaré côté backend, sur __actions__ du modèle, voir Course.__actions__) :
-//   { id, title?, fields: FormField[], submitLabel?, rpc?: string,
+//   { id, title?, fields: FieldDef[], submitLabel?, rpc?: string,
 //     rpcParams?: Record<paramName, cheminPointDansLeBrouillon>, isLast?: boolean }
-// - fields : mêmes objets FormField que GenericForm (type, widget, widgetParams...) — les champs
+// - fields : mêmes objets FieldDef que GenericForm (type, widget, widgetParams...) — les champs
 //   complexes passent par le registre de widgets partagé (voir widgets/registry.ts), exactement
 //   comme dans un formulaire classique. Une étape accepte aussi les NŒUDS DE LAYOUT de GenericForm
 //   ({type: "group", string, children}, "separator", "newline", "notebook"/"page") mêlés à ses

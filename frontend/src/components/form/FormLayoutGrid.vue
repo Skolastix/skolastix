@@ -18,7 +18,7 @@
         class="form-layout-separator"
         :style="{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: '12px', margin: '0', width: '100%' }"
       >
-        <span v-if="elem.string" class="separator-title">{{ elem.string }}</span>
+        <span v-if="elem.label" class="separator-title">{{ elem.label }}</span>
         <hr class="separator-hr" />
       </div>
 
@@ -41,7 +41,7 @@
             @click="toggleFold(elem)"
           >
             <BaseIcon name="chevron-right" class="form-fold-chevron" />
-            <span class="form-fold-title">{{ elem.string }}</span>
+            <span class="form-fold-title">{{ elem.label }}</span>
             <span v-if="!isFoldOpen(elem) && elem.summary" class="form-fold-summary">— {{ foldSummary(elem, localModel) }}</span>
           </button>
           <div
@@ -67,24 +67,24 @@
       <div
         v-else-if="elem.type === 'group'"
         class="form-layout-group"
-        :role="elem.string ? 'group' : undefined"
-        :aria-labelledby="elem.string ? form.groupDomId(elem) : undefined"
+        :role="elem.label ? 'group' : undefined"
+        :aria-labelledby="elem.label ? form.groupDomId(elem) : undefined"
         :style="{ display: 'grid', gridTemplateColumns: groupTemplate(elem), gap: '10px', gridColumn: groupColumn(elem), alignItems: 'center', margin: '0' }"
       >
-        <!-- Titre. Un groupe titré dont le seul élément est un champ sans libellé (`overrideLabel:
+        <!-- Titre. Un groupe titré dont le seul élément est un champ sans libellé (`label:
              null`, typiquement une liste pleine largeur) fait de son titre le libellé du champ :
              l'aide « ? » du champ, qui n'a plus de libellé où s'afficher, passe à côté du titre —
              hors du <h3>, pour ne pas entrer dans le nom accessible du groupe. Même id que l'aide
              d'un champ libellé : l'aria-describedby du champ la retrouve. -->
-        <div v-if="elem.string && titleHelpField(elem)" class="group-title-row">
-          <h3 :id="form.groupDomId(elem)" class="group-title">{{ elem.string }}</h3>
+        <div v-if="elem.label && titleHelpField(elem)" class="group-title-row">
+          <h3 :id="form.groupDomId(elem)" class="group-title">{{ elem.label }}</h3>
           <BaseTooltip
             :htmlContent="renderMarkdown(titleHelpField(elem)!.help)"
             :id="`${form.fieldDomId(titleHelpField(elem)!.key!)}-help`"
-            :label="elem.string || undefined"
+            :label="elem.label || undefined"
           />
         </div>
-        <h3 v-else-if="elem.string" :id="form.groupDomId(elem)" class="group-title">{{ elem.string }}</h3>
+        <h3 v-else-if="elem.label" :id="form.groupDomId(elem)" class="group-title">{{ elem.label }}</h3>
         <FormLayoutGrid
           :elements="elem.children || []"
           :localModel="localModel"

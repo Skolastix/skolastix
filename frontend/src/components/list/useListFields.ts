@@ -4,20 +4,20 @@
 import { resolveWidget, type ResolvedWidget } from '../widgets/registry';
 import { richTextToPlain } from '../../utils/richText';
 import { relationNameOf } from '../../utils/relationNames';
-import type { ListField, ListItem } from './listTypes';
+import type { FieldDef, ListItem } from './listTypes';
 
 export interface ListFieldsSource {
-  fields?: ListField[];
+  fields?: FieldDef[];
 }
 
 export function useListFields(props: ListFieldsSource) {
-  function getFieldDef(key: string): ListField | undefined {
+  function getFieldDef(key: string): FieldDef | undefined {
     return props.fields?.find(f => f.key === key);
   }
 
   // Champ découpé par jour, semaine, mois… au regroupement : une date, ou une date-heure (`dateTime`,
   // champs techniques — voir composables/screenFields.ts::technicalFieldDef).
-  function isDateGroupField(field: ListField | undefined): boolean {
+  function isDateGroupField(field: FieldDef | undefined): boolean {
     return field?.type === 'date' || field?.dateTime === true;
   }
 

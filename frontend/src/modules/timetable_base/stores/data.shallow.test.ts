@@ -22,10 +22,10 @@ describe('store data — collections superficielles', () => {
 
   it('les index suivent le remplacement de la collection', () => {
     const store = useDataStore();
-    store.setTeachers([{ id: 1, name: 'A' } as unknown as Teacher]);
-    expect(store.teacherMap[1].name).toBe('A');
-    store.setTeachers([{ id: 1, name: 'B' }, { id: 2 }] as unknown as Teacher[]);
-    expect(store.teacherMap[1].name).toBe('B');
+    store.setTeachers([{ id: 1, last_name: 'A' } as unknown as Teacher]);
+    expect(store.teacherMap[1].last_name).toBe('A');
+    store.setTeachers([{ id: 1, last_name: 'B' }, { id: 2 }] as unknown as Teacher[]);
+    expect(store.teacherMap[1].last_name).toBe('B');
     expect(Object.keys(store.teacherMap)).toEqual(['1', '2']);
   });
 });

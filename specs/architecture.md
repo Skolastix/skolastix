@@ -404,7 +404,7 @@ L'interface `GenericForm.vue` prend en charge l'attribut optionnel `widget` (et 
   - Les colonnes FK (ex. `subject_id`, `teacher_ids`) affichent un libellé seulement si leur ressource est connue : déclarer `"resource": "subjects"` sur la colonne fait charger ses options par le widget lui-même. Sans cela, il ne trouve le libellé que si cette ressource est déjà dans le cache du formulaire actif, sinon il affiche l'identifiant brut.
   - **Liste en consultation dont l'édition se fait ailleurs** (`widgetParams.openScreen`, id d'une feuille de menu) : chaque ligne ouvre cet écran sur son enregistrement (son id en paramètre), et un lien « Ouvrir dans son écran » ouvre l'écran tel quel, sans liste d'ids (`services/screens.ts` : `screenById`, `screenUrl`, puis `getAppHost().navigate`, comme les tuiles du tableau de bord ; sans effet si l'écran n'est pas accessible). Ex. l'onglet « Contraintes » de la fiche Matière, qui liste `Subject.subject_constraint_ids` — champ **calculé** (`@exposed` avec `"resource"` et `"type": "multiselect"`, voir `Alternation.week_calendar_ids`) des contraintes 2 à 2 où la matière figure en A ou en B — et renvoie à l'écran « Contraintes 2 à 2 ».
   - Une colonne peut déclarer `emptyText`, affiché quand sa valeur est vide parce que le vide a un sens (ex. « Toutes » pour une contrainte sans classe désignée) ; un booléen s'affiche « Oui »/« Non » ; un champ à liste de choix (`options` dans le schéma publié du modèle cible, ex. le `type` d'une contrainte entre cours) affiche le libellé du choix, pas sa valeur technique.
-  - En lecture seule (`"readOnly": true`), le widget n'affiche aucun contrôle (ni ajout, ni retrait ✕, ni flèches) : c'est une simple table de consultation. Pour lui donner toute la largeur sans étiquette à gauche, déclarer `"overrideLabel": null` (un libellé nul masque l'étiquette et le widget récupère sa colonne).
+  - En lecture seule (`"readOnly": true`), le widget n'affiche aucun contrôle (ni ajout, ni retrait ✕, ni flèches) : c'est une simple table de consultation. Pour lui donner toute la largeur sans étiquette à gauche, déclarer `"label": null` (un libellé nul masque l'étiquette et le widget récupère sa colonne).
   - Il peut inclure une **poignée** pour ordonner les éléments de l'association : elle ne s'affiche que si une colonne déclare `"widget": "handle"` en nommant (`key`) la colonne de la table d'association qui porte l'ordre (et jamais en lecture seule) ; son `invisibleExpr` (domaine sur la fiche, `[["type", "!=", "ORDER"]]`) la masque quand l'ordre ne compte pas (cours d'une contrainte : seulement pour « Imposer un ordre »). Sans elle, réordonner ne changerait que l'affichage local et serait perdu à l'enregistrement — d'où leur absence par défaut. Les modifications d'ordre modifient l'ordre du tableau envoyé au backend.
   - Côté backend, grâce à la généricité du `CRUDMixin`, il suffit d'ajouter `"ordered_by": "sequence_order"` dans le dictionnaire `info` du modèle Python pour que ce nouvel ordre soit sauvegardé silencieusement dans la table d'association `secondary`. Les deux réglages vont ensemble : `ordered_by` (modèle) enregistre l'ordre, la colonne `handle` (vue) l'expose (ex. `CourseToCourseConstraint.courses`).
 
@@ -733,6 +733,81 @@ encore en mémoire.
 `read_group` des cours par matière avec somme des durées (31 groupes) : 12 requêtes, 11 ms ; par
 enseignant (many2many, 85 groupes) : 12 requêtes ; des services par classe (champ lié) avec la somme
 des durées : 12 requêtes. Budgets (§ 9.L) : liste filtrée et triée 22 + 0, `read_group` 15 + 0.
+
+### J. Contrat typé de l'API : types TypeScript générés (`core/api/contract.py`, 2026-12-30)
+
+Audit d'architecture SEP-3 (points 1 et 2 ; le point 3, bandeau de nouvelle version, est au § 32.D).
+Les types de l'interface qui décrivent une réponse ou un corps de requête ne s'écrivent plus à la
+main : ils sont **générés depuis le schéma OpenAPI** de l'application par `openapi-typescript`
+(dépendance de développement, version épinglée). La dérive mesurée par l'audit (`Teacher.name`,
+déclaré au front, absent du serveur ; `Group.school_id` de même) ne peut plus se reproduire.
+
+**Le contrat, pas tout le schéma.** `/api/openapi.json` pèse 3 Mo (1 516 routes, dont 1 470 routes
+génériques par ressource). `contract.py::build_contract` en tire un document OpenAPI réduit,
+`frontend/src/types/api.contract.json` (92 ko) :
+
+- **les routes spécifiques** (tout ce qui n'est pas `/api/generic/…`) : paramètres, corps et
+  réponses en succès ;
+- **les modèles « cœur »** (`TYPED_RESOURCES`) : le schéma de lecture `<ressource>_ReadPayload` des
+  ressources que l'interface manipule dans son propre code (enseignants, salles, classes, créneaux,
+  cours…, ceux de `modules/timetable_base/types.ts`). En ajouter une quand le front a besoin de son
+  type ;
+- **les corps communs des routes génériques** (`SHARED_SCHEMAS`) : `CallPayload`,
+  `BulkDeletePayload`, `CopyPayload`, `ExportPayload`, `OnchangePayload`, `DefaultsPayload`.
+
+En sont retirés les textes des routes, les titres (libellés d'interface, qui changent sans changer le
+contrat), les valeurs par défaut (avec `defaultNonNullable`, une clé à défaut deviendrait
+obligatoire dans un corps), les réponses d'erreur (toujours l'enveloppe du § 18.J, lue par
+`ApiError`) et les clés propres à l'interface (`filterable`, `resource`, `ui_type`…). Trois
+précisions, sur les seuls schémas de lecture des ressources typées :
+
+- une colonne qui refuse `null` (`nullable: false`, publié par `generic.py`) est **obligatoire et
+  non nulle** : le schéma la dit facultative parce qu'une création peut l'omettre (valeur par
+  défaut), une lecture complète la fournit toujours ;
+- une relation possédée se lit en **identifiants** (les commandes `{id?, …}` du § 15.J ne servent
+  qu'à l'écriture) ;
+- un **champ calculé** prend le type de l'annotation de retour de sa méthode (`def display_name(self)
+  -> str`), comme un champ d'Odoo déclare le sien. Le schéma *vivant* ne change pas : il pilote le
+  rendu des champs (`interfaceTypeOf`), et typer ses champs calculés aurait changé l'affichage d'une
+  vingtaine d'entre eux (nombre aligné à droite, case à cocher, liste au lieu d'un texte…) — décision
+  d'apparence non prise.
+
+**Génération et vérification.** `npm run api:types` (`frontend/scripts/api-types.mjs`) fait écrire
+au serveur le contrat et le schéma des écrans (§ 28.R), puis en génère `src/types/api.generated.ts`
+et `src/types/ui.generated.ts` (`src/types/codegen.ts`, options : un type exporté par schéma sous
+son nom, `defaultNonNullable: false`). Les quatre fichiers sont commités. Leur fraîcheur est vérifiée
+en deux moitiés, sans outil de plus en CI : `backend/tests/test_api_contract.py` compare le contrat
+commité à celui que tire le code (ignoré si l'instance ne charge pas tous les modules du contrat :
+passe « sans module » du § 28.D, `x-skolastix-modules`), `src/types/codegen.test.ts` (Vitest)
+régénère les types depuis les deux JSON commités et les compare aux fichiers.
+
+**Côté interface.** `types/api.ts` nomme les types générés : `ApiSchema<'SolverResultBody'>`,
+`ReadRecord<'teachers'>`, et deux précisions pour une lecture qui garantit plus que le schéma :
+`Present<T, K>` (toujours là, jamais nul : les relations lues par la projection `grid`) et
+`Provided<T, K>` (toujours là, `null` possible : le créneau d'un cours non placé).
+`modules/timetable_base/types.ts` n'est plus que ces alias. `timetable_solver/api.ts` type ses corps
+et réponses (`ClaimBody`, `LeaseBody`, `ResumeBody`, `ReleaseBody`, `SolverResultBody`,
+`SolverClaimResponse`…), `services/api.ts` l'appel de méthode (`CallPayload`).
+
+**Plus de corps en `dict` libre** (point 2). `POST /api/solver/{kind}/result` reçoit un
+`SolverResultBody` (`schedule`, `id_by_index` obligatoires ; `lease_id`, `engine_version`, `step`,
+`course_ids`, `soft_freeze`, `replace_rooms_with_groups`, `keep_lease`, `cancelled`) ; un champ
+manquant ou mal typé est un 422 `VALIDATION_ERROR` avant toute écriture (`lease_id` reste
+facultatif dans le corps : son absence garde son code, `SOLVE_LEASE_REQUIRED`). Les routes du calcul
+dans le navigateur déclarent leurs réponses (`response_model` : `SolverClaimResponse`,
+`SolverRenewResponse`, `SolverResumedResponse | SolverAlreadySavedResponse`,
+`SolverReleaseResponse`, `SolverModeResponse`, `SolverProblemResponse`, `SolverResultResponse`) ;
+le type de calcul est une énumération (`ClientSolveKind`), dont l'interface tire `SolverProblemKind`.
+`simulate-change` et `apply-change` n'existent plus (SEP-4). L'appel de méthode (`CallPayload`)
+prend des **valeurs JSON** (`args: List[JsonValue]`, `kwargs: Dict[str, JsonValue]`) au lieu
+d'`Any` ; la signature de la méthode reste son propre contrat (un type par méthode demanderait de
+publier chaque signature : non fait). `test_api_contract.py::test_no_free_dict_request_body_left`
+vérifie qu'aucune route n'a plus de corps sans modèle nommé.
+
+**Reste** : les réponses des autres routes spécifiques (`whoami`, console d'instance, assistant IA…)
+n'ont pas de `response_model` — leurs types générés sont `unknown` ; les en déclarer un est le moyen
+de les typer au front. Les corps de ces routes (`LocalLoginPayload`, `ChatPayload`…) sont générés mais
+pas encore employés par leurs appelants.
 
 ---
 
@@ -2071,20 +2146,20 @@ sélectionné sur `from_site_id` en aurait caché la moitié, et la table est co
 
 La règle ne vaut **que pour la fiche** (`GenericForm.vue`) : une colonne de liste sans en-tête n'aurait pas de sens, donc `App.vue::buildColumnsConfig` continue de retomber sur le nom du champ. D'où un drapeau `labelHidden` porté séparément sur le champ de formulaire, plutôt qu'un `label` mis à `null` dans le tableau `fields` partagé par les deux vues.
 
-Le libellé se surcharge aussi côté `ui.json` : `overrideLabel` sur un élément de layout (`label` y est accepté en second recours), et `label` sur un champ d'étape de wizard. `null` y a le même sens que sur le modèle. Attention au piège que cela crée dans le code : `elem.overrideLabel || original.label` retombe sur le libellé du modèle, `null` étant *falsy*, ce qui annulait silencieusement la surcharge. La résolution passe donc par une comparaison à `undefined` (`resolveLabel`, `GenericForm.vue`), seule capable de distinguer « pas de surcharge » de « surcharge à null ».
+Le libellé se surcharge aussi côté `ui.json` : `label` sur une référence de champ de la mise en page comme sur un champ d'étape de wizard (`overrideLabel`, son ancien synonyme, est refusé depuis l'audit GEN-4, § 28.R). `null` y a le même sens que sur le modèle. Attention au piège que cela crée dans le code : `elem.label || original.label` retombe sur le libellé du modèle, `null` étant *falsy*, ce qui annulait silencieusement la surcharge. La résolution passe donc par une comparaison à `undefined` (`resolveLabel`, `GenericForm.vue`), seule capable de distinguer « pas de surcharge » de « surcharge à null ».
 
 Côté backend, ce troisième état ne peut pas transiter par le `title` de Pydantic : un `title=None` est purement et simplement omis du schéma, donc indiscernable d'un libellé non déclaré. `generic.py::_apply_label` le porte donc dans le schéma étendu, où il se sérialise en `"label": null`, et le frontend lit cette clé.
 
 Contrepartie assumée : l'astérisque de champ requis, l'infobulle d'aide (`info={"help": ...}`) et le badge « Modifié » du multi-édition vivent **dans** le label et disparaissent avec lui. Ce choix ne convient donc qu'aux champs qui se passent des trois — typiquement un encart HTML, un widget auto-porteur, ou un champ dont le sens est évident dans son contexte.
 
-**Exception : le titre de groupe tient lieu de libellé.** Un groupe titré dont le **seul** élément est un champ sans libellé (`overrideLabel: null`, cas typique d'une liste pleine largeur sous un titre qui la nomme) affiche l'aide du champ à côté de son titre (`groupTitle`, `GenericForm.vue`, rangée `.group-title-row`) : sans quoi le titre ou l'aide devait être sacrifié. L'aide reste hors du `<h3>`, pour ne pas entrer dans le nom accessible du groupe, et garde l'id de l'aide d'un champ libellé (`<champ>-help`) : l'`aria-describedby` du champ la retrouve. Un groupe à plusieurs éléments garde un titre simple. Usage : fiche Élève, onglets Scolarité et Accompagnement. Testé dans `GenericForm.groupTitle.test.ts`.
+**Exception : le titre de groupe tient lieu de libellé.** Un groupe titré dont le **seul** élément est un champ sans libellé (`label: null`, cas typique d'une liste pleine largeur sous un titre qui la nomme) affiche l'aide du champ à côté de son titre (`groupTitle`, `GenericForm.vue`, rangée `.group-title-row`) : sans quoi le titre ou l'aide devait être sacrifié. L'aide reste hors du `<h3>`, pour ne pas entrer dans le nom accessible du groupe, et garde l'id de l'aide d'un champ libellé (`<champ>-help`) : l'`aria-describedby` du champ la retrouve. Un groupe à plusieurs éléments garde un titre simple. Usage : fiche Élève, onglets Scolarité et Accompagnement. Testé dans `GenericForm.groupTitle.test.ts`.
 
 **Groupe repliable, unité d'un nombre, case en ligne, encart** (`GenericForm.vue`, 28 décembre
 2026 ; [archive/proposition_assistants_calcul.md](archive/proposition_assistants_calcul.md)). Quatre options
 génériques, nées pour les paramètres avancés des assistants de calcul, utilisables par tout
 formulaire et toute étape d'assistant. Testées dans `GenericForm.foldableGroup.test.ts`.
 
-- **Groupe repliable** : `{"type": "group", "string": "Paramètres avancés", "foldable": true,
+- **Groupe repliable** : `{"type": "group", "label": "Paramètres avancés", "foldable": true,
   "summary": "jusqu'à {max_compute_seconds}…", "children": [...]}`. La ligne est un `<button>`
   (`aria-expanded`, `aria-controls`) qui porte le titre du groupe, un chevron et, replié, le
   résumé : chaque `{clé}` y devient la valeur courante du champ telle qu'il l'affiche (unité,
@@ -2358,13 +2433,13 @@ def delete(self, db):
 **Configurer les colonnes de la popin (`ColumnConfig.listConfig`)** : par défaut, la popin affiche tous les champs de la ressource enfant. Pour restreindre/réordonner/relabelliser (ex: masquer `name` et `course_ids` de la popin `ServiceRepartition`, y compris de son propre sélecteur de colonnes), une solution ad-hoc a été tentée puis rejetée (`popinHiddenColumns: string[]`, une clé dédiée avec sa propre sémantique) — remplacée par le **même mécanisme, empaqueté** : `ColumnConfig` (l'objet déjà utilisé pour configurer chaque colonne d'un `listConfig`) accepte maintenant une clé `listConfig`, dont la valeur est un `ListConfig` **complet**, structurellement identique à celui de n'importe quel panneau `GenericList` :
 ```json
 "repartition_ids": {
-  "overrideLabel": "Répartitions",
+  "label": "Répartitions",
   "listConfig": {
     "editableInline": true,
     "columns": {
-      "occurrence_count": { "visibleByDefault": true, "overrideLabel": "Occurrences" },
-      "duration_minutes": { "visibleByDefault": true, "overrideLabel": "Durée" },
-      "periodicity": { "visibleByDefault": true, "overrideLabel": "Périodicité" }
+      "occurrence_count": { "visibleByDefault": true, "label": "Occurrences" },
+      "duration_minutes": { "visibleByDefault": true, "label": "Durée" },
+      "periodicity": { "visibleByDefault": true, "label": "Périodicité" }
     }
   }
 }
@@ -2410,7 +2485,7 @@ afficher ses lignes sous forme de tableau (une ligne par enregistrement lié, co
 lieu des tags — ex. les partitions et les élèves dans l'onglet « Élèves » de la fiche Classe :
 
 ```json
-{"key": "student_ids", "overrideLabel": null, "fullWidth": true, "readOnly": false,
+{"key": "student_ids", "label": null, "fullWidth": true, "readOnly": false,
  "widgetParams": {"columns": [{"key": "last_name", "label": "Nom"},
                               {"key": "mef_id", "label": "MEF", "resource": "mefs"}]}}
 ```
@@ -2508,7 +2583,7 @@ Piège : posé dans le `v-for` des lignes d'en-tête, un `ref="…"` par nom dev
   "pivotConfig": {
     "row": { "field": "discipline_id" },
     "columns": [
-      { "key": "total_hours", "field": "total_weekly_duration_minutes", "agg": "sum", "overrideLabel": "Total heures (min)" }
+      { "key": "total_hours", "field": "total_weekly_duration_minutes", "agg": "sum", "label": "Total heures (min)" }
     ],
     "matrix": {
       "field": "mef_id",
@@ -2518,7 +2593,7 @@ Piège : posé dans le `v-for` des lignes d'en-tête, un `ref="…"` par nom dev
 }
 ```
 
-- `row` : un objet `{field, explode?, overrideLabel?}`, ou un **tableau** de tels objets pour un groupement composé (cas 2 : `[{"field": "teacher_ids", "explode": true, "overrideLabel": "Professeur"}, {"field": "subject_id", "overrideLabel": "Matière"}]` — une ligne par couple (professeur explosé, matière), pas juste par professeur ; l'énoncé du cas 2 listait "professeur" ET "matière" comme deux colonnes fixes distinctes, ce qui n'a de sens que si elles forment ensemble la clé de groupement). Une colonne d'en-tête est générée automatiquement par dimension, dans l'ordre du tableau — pas besoin d'entrées `type: "label"` dans `columns`.
+- `row` : un objet `{field, explode?, label?}`, ou un **tableau** de tels objets pour un groupement composé (cas 2 : `[{"field": "teacher_ids", "explode": true, "label": "Professeur"}, {"field": "subject_id", "label": "Matière"}]` — une ligne par couple (professeur explosé, matière), pas juste par professeur ; l'énoncé du cas 2 listait "professeur" ET "matière" comme deux colonnes fixes distinctes, ce qui n'a de sens que si elles forment ensemble la clé de groupement). Une colonne d'en-tête est générée automatiquement par dimension, dans l'ordre du tableau — pas besoin d'entrées `type: "label"` dans `columns`.
 - `columns` : uniquement les mesures agrégées fixes (non explosées en colonnes), ex. "Total heures". Un seul type existe en pratique (`agg: "sum"` sur un champ numérique, y compris un champ `@exposed`) — les 4 cas validés n'ont jamais eu besoin d'un type `"field"`/`"label"` distinct, donc il n'a pas été construit (pas de code pour un besoin qui ne s'est pas présenté).
 - `matrix.field` / `matrix.cell` : identique à la conception d'origine.
 - `allowSelection` (vrai par défaut) et `selectionLabel` : cases à cocher et barre d'actions
@@ -2748,7 +2823,7 @@ grille (`placed_fragments`) : les deux ne divergent pas. Côté
 écran, l'élève est un cinquième type de ressource (`timetable.ts::RESOURCE_LISTS.student`), donc
 ordre, en-têtes de grille et ◀ ▶ viennent seuls ; `studentTimetables` est rechargé à chaque
 changement de la signature des cours (id, créneau, durée, semaine) et `studentCourses` en fait des
-copies de cours marquées `student_piece` (`types/index.ts`). `TimetableGrid.vue::displayedItems`
+copies de cours marquées `student_piece` (`modules/timetable_base/types.ts`). `TimetableGrid.vue::displayedItems`
 les ajoute aux cours affichés, `belongsTo` range un morceau dans la seule grille de son élève, et
 les chevauchements sont calculés par clé de morceau (deux morceaux d'un même cours). Le sélecteur
 réutilise `ResourceFilterPicker` avec l'option `group` (en-têtes par classe, recherche sur le
@@ -2770,13 +2845,13 @@ intermédiaire ; conflit : 409, rien n'est enregistré). Duplication et créatio
 
 **Le besoin** : le formulaire Enseignant, largement enrichi (état civil, coordonnées, dossier administratif...), ne tient plus dans un unique formulaire à défilement — il faut un découpage en onglets, entièrement piloté par `ui.json` comme tout le reste du moteur de formulaire générique, sans composant Vue dédié à écrire pour chaque nouveau formulaire à onglets.
 
-**Déclaration** : deux nouveaux types de `LayoutElement` (`GenericForm.vue`), au même niveau que `field`/`group`/`separator`/`newline` — un `notebook` contient une liste de `page`, chaque `page` porte un `string` (libellé de l'onglet) et une liste `children` d'éléments de layout **quelconques** :
+**Déclaration** : deux nouveaux types de `LayoutElement` (`GenericForm.vue`), au même niveau que `field`/`group`/`separator`/`newline` — un `notebook` contient une liste de `page`, chaque `page` porte un `label` (libellé de l'onglet ; `string` avant l'audit GEN-4) et une liste `children` d'éléments de layout **quelconques** :
 ```json
 {
   "type": "notebook",
   "children": [
-    { "type": "page", "string": "État civil", "children": [ { "type": "group", "children": [...] } ] },
-    { "type": "page", "string": "Dossier administratif", "children": [ ... ] }
+    { "type": "page", "label": "État civil", "children": [ { "type": "group", "children": [...] } ] },
+    { "type": "page", "label": "Dossier administratif", "children": [ ... ] }
   ]
 }
 ```
@@ -5011,7 +5086,7 @@ saisie des vœux (`useTimetableLists.ts`).
 | Socle | Module |
 |---|---|
 | `services/api.ts` : API générique seulement | `timetable_base/api.ts` : gestes de la grille (méthodes de `Course`) et emploi du temps d'un élève, seule route `/api/timetable/*` |
-| `types/index.ts` : descripteur de panneau | `timetable_base/types.ts` : enseignants, salles, classes, créneaux, cours… |
+| `types/index.ts` : panneau (`PanelConfig` + droits) ; `types/ui.ts` : écrans (§ 28.R) ; `types/api.ts` : API (§ 5.J) | `timetable_base/types.ts` : enseignants, salles, classes, créneaux, cours… (schémas de lecture générés) |
 | — | `timetable_base/stores/data.ts`, `stores/grid.ts`, `composables/useTimeslotGrid.ts`, `components/BaseGrid.vue` |
 | `utils/resourceDrag.ts` : glisser d'une étiquette de ressource | `timetable_base/resourceNames.ts` : noms des ressources de la grille (ex-`utils/resourceFormatters.ts`, qui lisait le magasin de données de la grille et était importé par des widgets génériques) |
 | `composables/useDurationStep.ts` : pas du champ « durée », 30 minutes par défaut | branchement `durationStep` : le pas de la grille (`STANDARD_TIMESLOT_DURATION`, `timetable_base/durationStep.ts`, lu dans la même entrée de cache que `useTimeslotGrid`, par un observateur créé au premier besoin) |
@@ -5123,7 +5198,7 @@ limité (`scoped`), sans changement de comportement :
 | `form/useFormActions.ts` | actions du modèle, impression, duplication, suppression ; assistant ouvert ; ouverture d'office (`autoOpenActionId`) |
 | `form/formLayout.ts` | analyse de la mise en page (`buildLayoutTree`) et fonctions pures sur l'arbre (requis, réglages actifs, champs modifiés, résumé d'un pli) |
 | `form/formContext.ts` | contexte de la fiche (`FORM_CONTEXT`) : identifiants du DOM, erreurs, plis ouverts, onglet actif de chaque notebook, écriture d'un champ, enregistrement(s) affiché(s) |
-| `form/formTypes.ts` | `FormField`, `LayoutElement`, `FormConfig` (en attendant les types partagés de GEN-4) |
+| `form/formTypes.ts` | `LayoutElement` (nœud de mise en page analysé) ; `FieldDef` et `FormConfig` viennent de `types/ui.ts` (GEN-4, § 28.R) |
 
 - **Contexte plutôt que fermeture.** L'ancien `FormLayoutGrid` lisait l'état de la fiche par
   fermeture (il était défini dans son `<script setup>`). Les composants de la grille le lisent
@@ -5167,7 +5242,7 @@ inchangés ; les dix-sept fichiers `GenericList.*.test.ts` passent sans retouche
 | `list/useListTotals.ts` | colonnes à totaliser, agrégat (somme, moyenne), pied de total, sous-totaux affichés |
 | `list/useListDataExchange.ts` | droits du compte, export (direct, colonnes choisies), assistant d'import, Ctrl+C vers un tableur, Ctrl+V vers l'import (§ 29) |
 | `list/useListActions.ts` | menu « Actions » (actions groupées, rapports, import/export, Dupliquer, Supprimer) et actions par ligne |
-| `list/useListFields.ts`, `list/listTypes.ts` | définition d'un champ, widget d'une cellule, valeur affichée ; types (`ListField`, `ListConfig`, props et évènements) |
+| `list/useListFields.ts`, `list/listTypes.ts` | définition d'un champ, widget d'une cellule, valeur affichée ; types (props et évènements ; `FieldDef`, `ListConfig`, `ColumnConfig` viennent de `types/ui.ts`, § 28.R) |
 
 - **Ordre de création.** Les watchers déclenchés par un même changement s'exécutent dans l'ordre où ils
   ont été créés : l'orchestrateur garde celui d'avant le découpage (colonnes, regroupement, champs lus
@@ -8258,7 +8333,7 @@ ou `formConfig.fields` (`ui.json`) :
 ```json
 "listConfig": { "columns": {
   "code": { "visibleByDefault": true },
-  "create_user_id": { "visibleByDefault": true, "overrideLabel": "Créé par" },
+  "create_user_id": { "visibleByDefault": true, "label": "Créé par" },
   "write_date": { "visibleByDefault": true }
 }}
 ```
@@ -11212,6 +11287,89 @@ Frontend : `utils/tiles.test.ts` (calculs, dont la moyenne sur toute la populati
 `components/GenericDashboard.test.ts` (chargement unique par ressource, disposition, état des étapes,
 filtre par étape, lien vers la liste filtrée, tuile en échec isolée).
 
+### R. Schéma des `ui.json` et clés canoniques (`core/modules/ui_schema.py`, 2026-12-30)
+
+Audit d'architecture GEN-4. Avant, `UiAssembler.validate()` ne vérifiait que l'unicité des
+identifiants : une faute de frappe dans un `ui.json` était ignorée en silence, les types `ListConfig`
+et `FormConfig` étaient déclarés dans les `.vue`, `FormField` deux fois avec des écarts (`FormField`
+de la fiche, `ListField` de la liste, `ScreenFieldType` en prenant l'intersection), et des clés lues
+par le code manquaient aux types (`listConfig.filterByField`, `listConfig.filters`,
+`formConfig.fixedFields`).
+
+**Une seule définition : des modèles Pydantic** (`ui_schema.py`, `extra="forbid"`) pour chaque
+élément d'un écran — `MenuNode`, `MenuAction`, `PanelConfig`, `ListConfig`, `ColumnConfig`,
+`PredefinedFilter`, `RowAction`, `FormConfig`, `FieldRef`, `LayoutNode`, `PanelElement` (les
+éléments de `formConfig.fields` forment une union étiquetée : nom de champ seul, référence de
+champ, nœud de mise en page, panneau de module), `WidgetParams`, `RelationColumn`,
+`DynamicOptionsFilter`, `GridConfig`, `PivotConfig`, `TileConfig`, et `Domain` / `Condition` (un
+domaine est vérifié jusqu'à ses opérateurs : `["state", "==", "past"]` est refusé). Ils servent trois
+fois :
+
+1. **au démarrage** : `UiAssembler.validate()` → `validate_schema()` vérifie l'arbre **assemblé**
+   de tous les modules (chaque fragment inséré y a trouvé sa place, donc son type), et `assemble()`
+   l'enveloppe de chaque opération (`UiOperation` : `menu`, `panel`, `path`, `insert`,
+   `before_field`…) avant de l'appliquer. Le message dit où (`« ressources_root » › children ›
+   « divisions_setting » › panels › « divisions_form » › formConfig › fields › …`), quelle clé,
+   propose la plus proche (« Vouliez-vous dire « editableInline » ? ») et liste les clés permises ;
+   les branches d'une union (booléen ou domaine) sont réunies en un message. Le chemin nomme le
+   module qui a créé le menu ou le panneau ; quand la faute vient d'un autre module (une colonne
+   ajoutée à l'écran d'un autre), l'arbre est réassemblé module par module pour nommer **le module
+   qui l'a écrite** (seulement en cas d'échec : `ui.py::_culprit`). Coût : une validation par
+   ensemble de modules actifs, l'arbre étant mis en cache (`assembled_ui`).
+2. **pour les éditeurs** : `ui.schema.json`, à côté, est le JSON Schema 2020-12 produit par ces
+   modèles (`python -m backend.app.core.modules.ui_schema`, ou `npm run api:types`) : un fichier est
+   une liste d'`UiOperation`, `$defs` décrit chaque élément. Générateur dédié (`_UiJsonSchema`) :
+   une clé facultative s'omet, `null` n'est proposé que là où il a un sens (`FieldRef.label`), ni
+   titre ni défaut générés.
+3. **pour l'interface** : `frontend/src/types/ui.generated.ts` est généré depuis ce JSON Schema par
+   `openapi-typescript` (présenté comme les schémas d'un document OpenAPI 3.1, qui SONT du JSON
+   Schema) — même outil, même script et même vérification que le contrat de l'API (§ 5.J) ; aucune
+   troisième définition. `types/ui.ts` reprend ces types sous leurs noms et y ajoute ce que
+   l'interface en fait à l'exécution : **`FieldDef`** (le champ reçu par la fiche, la liste et les
+   widgets : schéma du modèle + surcharges de l'écran — `FormField` et `ListField` fusionnés),
+   **`FieldType`** (types du registre des widgets ; `ScreenFieldType` retiré), `ListConfig` (+ la
+   fiche parente des décorations, posée par le code), `FormElement`. Sur ces types reposent
+   désormais `Panel` (types/index.ts, + les droits ajoutés par `/api/ui/menus`), `NotebookNode`
+   (menuTree.ts), `TileConfig` et `GuidedMenuNode` (utils/tiles.ts), la configuration de
+   `GenericPivot`, `RelationColumn` (utils/relationColumns.ts), `RowAction`, `ProjectedListConfig`
+   (utils/listFields.ts) ; `form/formTypes.ts` ne garde que le nœud de mise en page **analysé**
+   (`LayoutElement`) et `list/listTypes.ts` les props et évènements de la liste.
+
+**Libellés : une seule clé, `label`** (décision du 2026-12-30). Trois synonymes coexistaient :
+`string` (131 occurrences : titre d'un groupe, d'un onglet, d'un séparateur — le nom d'Odoo dans ses
+vues), `overrideLabel` (118 : surcharge du libellé d'un champ, d'une colonne, d'une dimension de
+tableau croisé) et `label` (56 : colonnes des widgets relationnels, tuiles, champs d'assistant, et
+déjà accepté en second recours sur un champ). Odoo écrit `string` partout dans ses vues, mais ici le
+modèle déclare ses libellés par `info={"label": …}`, le schéma de l'API les publie sous `label` et
+l'interface les lit sous `label` (`FieldDef.label`) : **`label` domine et devient le seul nom**, pour
+le titre d'un nœud de mise en page comme pour la surcharge d'un libellé (`null` : aucun libellé, le
+widget prend la place, § 15). `title` reste le titre d'un menu, d'un panneau ou d'une tuile. Migrés :
+les 249 occurrences des `ui.json` (cinq modules), les mises en page des assistants Python
+(`eleves_import`, `sts_import`, `course_placement`, `optimize_timetable`), le front
+(`formLayout.ts`, `FormLayoutGrid.vue`, `FormNotebook.vue`, `GenericForm.vue`, `SingleRecordForm.vue`,
+`GenericPivot.vue`, `useListColumns.ts`, `relationColumns.ts`) et les tests. `string` et
+`overrideLabel` sont retirés des clés traduites (`DISPLAY_KEYS`) ; une ancienne clé est refusée au
+démarrage avec la nouvelle (« la clé « overrideLabel » n'existe plus, écrire « label » »). Les
+catalogues n'ont pas bougé (mêmes textes : seule la clé change ; références de lignes seulement).
+
+**Clés réellement lues.** Le schéma a été construit en validant les `ui.json` réels et en relisant le
+code qui lit chaque objet ; il en a révélé quatre que les types ignoraient : `filterByField`,
+`filters` (filtres d'égalité de la liste maître), `fixedFields` (valeurs imposées à une création) et
+`resource` / `type` / `emptyText` sur une colonne de widget relationnel (lues par
+`Many2ManyOrderedList.vue` et `OwnedRelationField.vue`). Les clés `*Expr` (`readOnlyExpr`,
+`invisibleExpr`…) restent acceptées à côté de `readOnly` / `invisible` (compatibilité du § 5.F) ; les
+`widgetParams` des champs déclarés par les modèles Python ne passent pas par ce schéma (seuls ceux
+des `ui.json`).
+
+**Ajouter une clé** : la déclarer dans le modèle de `ui_schema.py` (avec une `description` si son
+sens n'est pas évident : elle devient la documentation du type TypeScript), lancer `npm run
+api:types`, commiter les fichiers régénérés.
+
+**Tests** : `backend/tests/test_ui_schema.py` (tous les `ui.json` des modules, chargés ou non, pour
+l'enveloppe ; l'arbre assemblé ; schéma commité à jour ; faute de frappe, synonyme retiré, libellé
+nul, domaine mal formé, clé d'opération inconnue, module fautif nommé ; aucun synonyme restant),
+`frontend/src/types/codegen.test.ts`.
+
 ---
 
 ## 29. Import et Export Génériques (`core/data_exchange/`)
@@ -11476,7 +11634,7 @@ de l'API, du solveur, sans régler le cas des fichiers d'un autre logiciel).
   (liste que l'utilisateur vient de toucher, pas de champ de saisie) plus la capacité `import`.
   `pasteToImportUpload` transforme le collage en fichier texte séparé par des tabulations dont
   l'en-tête porte les **noms techniques** des colonnes visibles — que `suggest_mapping` reconnaît à
-  coup sûr, là où les libellés d'écran (`overrideLabel`) peuvent différer de ceux du modèle. Une
+  coup sûr, là où les libellés d'écran (`label` d'une colonne) peuvent différer de ceux du modèle. Une
   première ligne égale aux en-têtes de la liste est retirée. Le fichier est passé à l'assistant **à son
   ouverture** (`openImportWizard({data_file})`) : `GenericWizard.vue` ne lit son état initial qu'une
   fois, à sa création.

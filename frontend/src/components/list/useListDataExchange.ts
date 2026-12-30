@@ -13,7 +13,7 @@ import type { DropdownMenuItem } from '../DropdownMenuButton.vue';
 import type { ListData } from '../../composables/listData';
 import type { ServerListSource } from '../../composables/useServerListData';
 import { isEditableTarget } from './useListKeyboard';
-import type { ListColumn, ListConfig, ListField, ListItem } from './listTypes';
+import type { ListColumn, ListConfig, FieldDef, ListItem } from './listTypes';
 
 export interface ListDataExchangeSource {
   title: string;
@@ -28,7 +28,7 @@ export interface ListDataExchangeOptions {
   loadedRowsById: ComputedRef<Map<unknown, ListItem>>;
   listData: ListData;
   visibleColumns: ComputedRef<ListColumn[]>;
-  getFieldDef: (key: string) => ListField | undefined;
+  getFieldDef: (key: string) => FieldDef | undefined;
   getDisplayValue: (item: ListItem, key: string) => string;
 }
 

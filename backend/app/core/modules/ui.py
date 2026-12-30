@@ -57,6 +57,10 @@ class _Root:
     """Racine du document : une liste de menus de premier niveau."""
 
 
+class UiSchemaError(ModuleError):
+    """L'arbre assemblé ne suit pas le schéma des écrans (ui_schema.py)."""
+
+
 # --------------------------------------------------------------------------------------------
 # Normalisation (entrée) et nettoyage (sortie)
 # --------------------------------------------------------------------------------------------
@@ -562,10 +566,24 @@ class UiAssembler:
                     )
                 seen[ident] = tile.get(MODULE_KEY)
         walk(self.root, "racine")
+        self.validate_schema()
+
+    def validate_schema(self) -> None:
+        """Schéma des écrans (audit GEN-4, ui_schema.py) : toute clé inconnue, faute de frappe ou
+        valeur du mauvais type de l'arbre assemblé empêche le démarrage, avec le chemin de
+        l'élément, le module qui l'a déclaré et les clés permises."""
+        from backend.app.core.modules.ui_schema import validate_ui_tree
+
+        errors = validate_ui_tree(self.root)
+        if errors:
+            more = f"\n(et {len(errors) - 10} autres erreurs)" if len(errors) > 10 else ""
+            raise UiSchemaError("\n".join(errors[:10]) + more)
 
 
 def assemble(modules: list[tuple[str, list]]) -> list:
     """`modules` : [(nom du module, opérations de son ui.json)], dans l'ordre des dépendances."""
+    from backend.app.core.modules.ui_schema import validate_operation
+
     assembler = UiAssembler()
     for module, operations in modules:
         if not isinstance(operations, list):
@@ -573,10 +591,31 @@ def assemble(modules: list[tuple[str, list]]) -> list:
         for op in operations:
             if not isinstance(op, dict):
                 raise ModuleError(f"Module « {module} » : opération invalide dans ui.json : {op!r}.")
+            errors = validate_operation(op, module)
+            if errors:
+                raise ModuleError("\n".join(errors))
             assembler.apply(op, module)
     assembler.order()
-    assembler.validate()
+    try:
+        assembler.validate()
+    except UiSchemaError as error:
+        raise UiSchemaError(f"{error}{_culprit(modules)}") from None
     return assembler.root
+
+
+def _culprit(modules: list[tuple[str, list]]) -> str:
+    """Module dont les opérations ont introduit l'erreur de schéma : le chemin d'une erreur nomme le
+    module qui a créé le menu ou le panneau, pas forcément celui qui y a ajouté la clé fautive.
+    Réassemble module par module (seulement en cas d'échec) jusqu'à la première erreur."""
+    from backend.app.core.modules.ui_schema import validate_ui_tree
+
+    assembler = UiAssembler()
+    for module, operations in modules:
+        for op in operations:
+            assembler.apply(op, module)
+        if validate_ui_tree(assembler.root):
+            return f"\n(erreur introduite par le ui.json du module « {module} »)"
+    return ""
 
 
 _ASSEMBLED: dict = {}

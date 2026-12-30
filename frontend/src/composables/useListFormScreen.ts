@@ -31,6 +31,7 @@ import { getModuleHooks, isModulePage } from '../modules/registry';
 import { parseLocationPath, parseLocationListState, syncUrl, buildUrl, type UrlListState } from '../services/urlState';
 import { confirmLeave, discardUnsavedChanges } from './useUnsavedChanges';
 import type { NotebookNode } from '../components/menuTree';
+import type { PanelConfig } from '../types/ui';
 import {
   accessAwareFormConfig, buildColumnsConfig, buildFormFields, configuredColumnKeys, configuredFieldKeys,
   type ScreenField, type ScreenPanelConfig, type ScreenRecord,
@@ -68,11 +69,8 @@ export interface RecordDialog {
 // rechargent par l'invalidation de la ressource.
 export interface DeleteTarget { resource: string; list: Ref<ScreenRecord[]>; isMain: boolean; server?: boolean }
 
-// Ce que la liste détail lit de son panneau (ui.json).
-interface DetailPanelLike {
-  resourceKey?: string;
-  listConfig?: { filterFromMasterField?: string; filterByField?: string };
-}
+// Ce que la liste détail lit de son panneau (ui.json, types/ui.ts).
+type DetailPanelLike = Pick<PanelConfig, 'resourceKey' | 'listConfig'>;
 
 const FULL_READ_CHUNK = 200;
 

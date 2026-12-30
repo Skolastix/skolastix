@@ -10,11 +10,11 @@ import { $gettext } from '../../i18n';
 import { DEFAULT_RECORD_COLOR } from '../../utils/recordColors';
 import { RELATION_NAMES_KEY } from '../../utils/relationNames';
 import { findFirstInvalidRequiredField, isValueEmpty, type LayoutPathStep } from './formLayout';
-import type { FormConfig, FormField, FormRecord, LayoutElement } from './formTypes';
+import type { FormConfig, FieldDef, FormRecord, LayoutElement } from './formTypes';
 
 /** Ce que l'état lit des propriétés de la fiche. */
 export interface FormStateSource {
-  fields: FormField[];
+  fields: FieldDef[];
   modelValue: FormRecord;
   selectedRecords?: FormRecord[];
   resourceKey?: string;

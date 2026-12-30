@@ -1,5 +1,5 @@
 /**
- * Texte long (`FormField.multiline`, colonne `Text`, generic.py) : une zone sur plusieurs lignes
+ * Texte long (`FieldDef.multiline`, colonne `Text`, generic.py) : une zone sur plusieurs lignes
  * dans la fiche, qui garde les retours à la ligne ; un texte court reste sur une ligne.
  */
 import { describe, it, expect, vi } from 'vitest';

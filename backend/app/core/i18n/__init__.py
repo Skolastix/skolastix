@@ -36,7 +36,9 @@ CORE_I18N_DIR = Path(__file__).parent
 
 # Clés des structures JSON (menus, écrans, schéma, actions) dont la valeur est un texte affiché.
 DISPLAY_KEYS = frozenset({
-    "title", "label", "help", "placeholder", "placeholderText", "string", "overrideLabel",
+    # `label` : libellé d'un champ, d'une colonne, d'un groupe ou d'un onglet — seul nom depuis la
+    # suppression des synonymes `string` et `overrideLabel` (audit GEN-4, core/modules/ui_schema.py).
+    "title", "label", "help", "placeholder", "placeholderText",
     "description", "confirm", "confirmMessage", "subtitle", "emptyText", "buttonLabel", "tooltip",
     # Résumé d'un groupe repliable et unité d'un champ nombre (GenericForm). Pas `unit` : les tuiles
     # du tableau de bord l'emploient comme code (« minutes »), pas comme texte.

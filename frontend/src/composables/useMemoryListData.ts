@@ -14,7 +14,7 @@ import {
   type ListGroupNode, type ListRow, type TreeMeta,
 } from './listData';
 
-/** Ce que la source mémoire lit d'un champ (FormField de GenericList). */
+/** Ce que la source mémoire lit d'un champ (FieldDef de GenericList). */
 export interface MemoryFieldInfo {
   key: string;
   type?: string;

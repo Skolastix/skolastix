@@ -75,7 +75,7 @@ function initWidths() {
 
 function itemStyle(panel: Panel, index: number): Record<string, string> {
   if (stacked.value) return { width: '100%' };
-  if (!horizontal.value) return { width: widths.value[index] || panel.width };
+  if (!horizontal.value) return { width: widths.value[index] || panel.width || '' };
   const height = widths.value[index];
   // Le dernier panneau prend toujours le reste (aucun vide sous lui, quelle que soit la marge du
   // conteneur) ; sans hauteur déclarée ni glissée, les panneaux se partagent la place.

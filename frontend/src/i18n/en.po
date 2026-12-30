@@ -731,7 +731,7 @@ msgstr "Name"
 
 #: src/components/GenericListModal.vue:426
 #: src/components/GenericListModal.vue:461
-#: src/composables/useListFormScreen.ts:1190
+#: src/composables/useListFormScreen.ts:1188
 #: src/composables/useRelationAutocomplete.ts:180
 msgid "Échec de l'enregistrement."
 msgstr "Failed to save."
@@ -773,25 +773,25 @@ msgstr "Delete “%{name}”"
 msgid "Aucune donnée."
 msgstr "No data."
 
-#: src/components/GenericPivot.vue:317
+#: src/components/GenericPivot.vue:303
 msgid "%{count} valeur(s)"
 msgid_plural "%{count} valeur(s)"
 msgstr[0] "%{count} value"
 msgstr[1] "%{count} values"
 
-#: src/components/GenericPivot.vue:370
+#: src/components/GenericPivot.vue:356
 msgid "%{count} ligne sélectionnée"
 msgid_plural "%{count} lignes sélectionnées"
 msgstr[0] "%{count} row selected"
 msgstr[1] "%{count} rows selected"
 
-#: src/components/GenericPivot.vue:395
+#: src/components/GenericPivot.vue:381
 #: src/components/list/useListActions.ts:175
 #: src/components/list/useListActions.ts:200
 msgid "Échec de l'action."
 msgstr "Action failed."
 
-#: src/components/GenericPivot.vue:510
+#: src/components/GenericPivot.vue:496
 msgid "Erreur lors du chargement du pivot."
 msgstr "Error loading the pivot."
 
@@ -1143,7 +1143,7 @@ msgid "Modifications enregistrées."
 msgstr "Changes saved."
 
 #: src/components/SingleRecordForm.vue:95
-#: src/composables/useListFormScreen.ts:681
+#: src/composables/useListFormScreen.ts:679
 msgid "Impossible d'enregistrer la ressource."
 msgstr "Unable to save the resource."
 
@@ -1706,105 +1706,105 @@ msgstr "W%{week} %{year}"
 msgid "%{year} - T%{quarter}"
 msgstr "%{year} - Q%{quarter}"
 
-#: src/composables/useListFormScreen.ts:173
-#: src/composables/useListFormScreen.ts:519
+#: src/composables/useListFormScreen.ts:171
+#: src/composables/useListFormScreen.ts:517
 msgid "Modifier l'élément"
 msgstr "Edit the item"
 
-#: src/composables/useListFormScreen.ts:173
-#: src/composables/useListFormScreen.ts:459
+#: src/composables/useListFormScreen.ts:171
+#: src/composables/useListFormScreen.ts:457
 msgid "Ajouter un élément"
 msgstr "Add an item"
 
-#: src/composables/useListFormScreen.ts:356
+#: src/composables/useListFormScreen.ts:354
 msgid "Erreur lors du chargement des ressources"
 msgstr "Error loading the resources"
 
-#: src/composables/useListFormScreen.ts:613
+#: src/composables/useListFormScreen.ts:611
 msgid "Aucun champ modifié n'a été détecté."
 msgstr "No modified field was detected."
 
-#: src/composables/useListFormScreen.ts:628
+#: src/composables/useListFormScreen.ts:626
 msgid "Ressources modifiées en masse avec succès !"
 msgstr "Resources successfully modified in bulk!"
 
-#: src/composables/useListFormScreen.ts:639
-#: src/composables/useListFormScreen.ts:1185
+#: src/composables/useListFormScreen.ts:637
+#: src/composables/useListFormScreen.ts:1183
 msgid "Ressource modifiée avec succès !"
 msgstr "Resource successfully modified!"
 
-#: src/composables/useListFormScreen.ts:662
-#: src/composables/useListFormScreen.ts:1185
+#: src/composables/useListFormScreen.ts:660
+#: src/composables/useListFormScreen.ts:1183
 msgid "Ressource créée avec succès !"
 msgstr "Resource successfully created!"
 
-#: src/composables/useListFormScreen.ts:703
-#: src/composables/useListFormScreen.ts:1061
+#: src/composables/useListFormScreen.ts:701
+#: src/composables/useListFormScreen.ts:1059
 msgid "Élément créé directement !"
 msgstr "Item created directly!"
 
-#: src/composables/useListFormScreen.ts:708
-#: src/composables/useListFormScreen.ts:1065
+#: src/composables/useListFormScreen.ts:706
+#: src/composables/useListFormScreen.ts:1063
 msgid "Élément mis à jour directement !"
 msgstr "Item updated directly!"
 
-#: src/composables/useListFormScreen.ts:712
-#: src/composables/useListFormScreen.ts:1069
+#: src/composables/useListFormScreen.ts:710
+#: src/composables/useListFormScreen.ts:1067
 msgid "Échec de l'enregistrement en ligne."
 msgstr "Inline save failed."
 
-#: src/composables/useListFormScreen.ts:735
+#: src/composables/useListFormScreen.ts:733
 msgid "cet élément"
 msgstr "this item"
 
-#: src/composables/useListFormScreen.ts:777
+#: src/composables/useListFormScreen.ts:775
 msgid ""
 "Voulez-vous vraiment supprimer ces %{count} éléments ? Cette action est "
 "irréversible."
 msgstr ""
 "Do you really want to delete these %{count} items? This cannot be undone."
 
-#: src/composables/useListFormScreen.ts:778
+#: src/composables/useListFormScreen.ts:776
 msgid ""
 "Voulez-vous vraiment supprimer « %{name} » ? Cette action est irréversible."
 msgstr "Do you really want to delete “%{name}”? This action cannot be undone."
 
-#: src/composables/useListFormScreen.ts:782
+#: src/composables/useListFormScreen.ts:780
 msgid "%{count} éléments supprimés avec succès !"
 msgstr "%{count} items deleted successfully!"
 
-#: src/composables/useListFormScreen.ts:783
+#: src/composables/useListFormScreen.ts:781
 msgid "Ressource supprimée avec succès !"
 msgstr "Resource successfully deleted!"
 
-#: src/composables/useListFormScreen.ts:810
-#: src/composables/useListFormScreen.ts:836
+#: src/composables/useListFormScreen.ts:808
+#: src/composables/useListFormScreen.ts:834
 msgid "Échec de l'opération de suppression."
 msgstr "Deletion failed."
 
-#: src/composables/useListFormScreen.ts:878
+#: src/composables/useListFormScreen.ts:876
 msgid "%{count} éléments dupliqués."
 msgstr "%{count} items duplicated."
 
-#: src/composables/useListFormScreen.ts:879
+#: src/composables/useListFormScreen.ts:877
 msgid "Élément dupliqué."
 msgstr "Item duplicated."
 
-#: src/composables/useListFormScreen.ts:890
+#: src/composables/useListFormScreen.ts:888
 msgid "Impossible de dupliquer."
 msgstr "Could not duplicate."
 
-#: src/composables/useListFormScreen.ts:962
-#: src/composables/useListFormScreen.ts:993
+#: src/composables/useListFormScreen.ts:960
+#: src/composables/useListFormScreen.ts:991
 msgid "Erreur lors du chargement de la liste détaillée"
 msgstr "Error loading the detailed list"
 
-#: src/composables/useListFormScreen.ts:1148
-#: src/composables/useListFormScreen.ts:1151
+#: src/composables/useListFormScreen.ts:1146
+#: src/composables/useListFormScreen.ts:1149
 msgid "Élément introuvable."
 msgstr "Item not found."
 
-#: src/composables/useListFormScreen.ts:1161
+#: src/composables/useListFormScreen.ts:1159
 msgid "Créer : %{screen}"
 msgstr "Create: %{screen}"
 
@@ -2361,7 +2361,7 @@ msgstr ""
 msgid "Erreur lors de la récupération de la liste des bases."
 msgstr "Error retrieving the list of databases."
 
-#: src/services/api.ts:76
+#: src/services/api.ts:77
 msgid ""
 "Un autre onglet a ouvert une autre base : revenez à la base de cet onglet "
 "pour enregistrer."
@@ -2369,19 +2369,19 @@ msgstr ""
 "Another tab has opened a different database: return to this tab's database "
 "to save."
 
-#: src/services/api.ts:92
+#: src/services/api.ts:93
 msgid "Calcul sans nouvelles"
 msgstr "Calculation not responding"
 
-#: src/services/api.ts:95
+#: src/services/api.ts:96
 msgid "Continuer et annuler ce calcul"
 msgstr "Continue and cancel this calculation"
 
-#: src/services/api.ts:500
+#: src/services/api.ts:501
 msgid "Enregistrement annulé."
 msgstr "Save cancelled."
 
-#: src/services/api.ts:527
+#: src/services/api.ts:528
 msgid "Suppression annulée."
 msgstr "Deletion cancelled."
 

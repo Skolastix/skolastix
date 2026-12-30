@@ -66,7 +66,7 @@ import { evaluateCondition } from '../../utils/fieldExpressions';
 import { renderMarkdown } from '../../utils/markdown';
 import { fieldLabel, isActiveValue, isFieldModified, resolveLabel } from './formLayout';
 import { FORM_CONTEXT } from './formContext';
-import type { FormField, FormRecord, LayoutElement } from './formTypes';
+import type { FieldDef, FormRecord, LayoutElement } from './formTypes';
 
 const props = defineProps<{
   elem: LayoutElement;
@@ -81,7 +81,7 @@ const props = defineProps<{
 
 const form = inject(FORM_CONTEXT)!;
 
-const field = computed(() => props.elem.originalField as FormField);
+const field = computed(() => props.elem.originalField as FieldDef);
 const key = computed(() => props.elem.key as string);
 const scope = computed(() => ({ model: props.localModel }));
 const value = computed(() => props.localModel[key.value]);
@@ -251,7 +251,7 @@ function setValue(next: unknown) {
   gap: 4px;
 }
 
-/* Case en ligne (FormField.labelInline) : case, libellé, aide en clair dessous. */
+/* Case en ligne (FieldDef.labelInline) : case, libellé, aide en clair dessous. */
 .form-check-inline {
   display: flex;
   align-items: flex-start;

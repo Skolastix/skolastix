@@ -20,8 +20,8 @@ const CHAMPS: any[] = [
   { key: 'numerotation', label: 'Numérotation', type: 'text' },
 ];
 const LAYOUT = [
-  { id: 'g1', type: 'group', string: 'Année scolaire', col: 1, children: [{ key: 'annee' }] },
-  { id: 'g2', type: 'group', string: 'Nommage des groupes', col: 1, children: [{ key: 'separateur' }, { key: 'numerotation' }] },
+  { id: 'g1', type: 'group', label: 'Année scolaire', col: 1, children: [{ key: 'annee' }] },
+  { id: 'g2', type: 'group', label: 'Nommage des groupes', col: 1, children: [{ key: 'separateur' }, { key: 'numerotation' }] },
 ];
 
 async function monter(formConfig: any) {

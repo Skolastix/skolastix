@@ -1188,7 +1188,7 @@ Concernant le composant `GenericList`, il doit offrir nativement les fonctionnal
       - `allowMultiSelect` : booléen permettant ou non d'activer la multisélection/les cases à cocher (par défaut `true`).
       - `columns` : configuration fine pour chaque colonne, comprenant :
         - `visibleByDefault` : booléen (par défaut `true`) coché par défaut dans le sélecteur de colonnes.
-        - `overrideLabel` : intitulé optionnel surchargé (s'il est spécifié).
+        - `label` : intitulé optionnel surchargé (s'il est spécifié).
         - `readOnly` : booléen (par défaut `false`) pour rendre un champ ou une colonne non modifiable en ligne.
         - `required` : booléen (par défaut `false`) indiquant si la saisie est obligatoire pour cette colonne lors de l'édition en ligne.
         - `help` : texte d'aide au format Markdown décrivant le rôle ou le fonctionnement de la colonne.
@@ -1201,9 +1201,9 @@ Concernant le composant `GenericForm`, il doit offrir les fonctionnalités suiva
          - `key` : clé de l'attribut (ex: `code`, `last_name`).
          - `readOnly` : booléen (par défaut `false`) indiquant si l'attribut est en lecture seule dans le formulaire.
          - `required` : booléen (par défaut `false`) indiquant si la saisie de l'attribut est obligatoire dans le formulaire.
-         - `overrideLabel` : intitulé textuel optionnel pour surcharger l'étiquette par défaut.
+         - `label` : intitulé textuel optionnel pour surcharger l'étiquette par défaut (`null` : aucun libellé, le champ prend toute la largeur).
          - `help` : texte d'aide au format Markdown pour décrire le rôle ou le fonctionnement du champ.
-       - **Structure `group`** : Définit un conteneur organisant ses enfants sous forme de colonnes (par exemple un layout sur 2 colonnes ou plus, avec un alignement soigné des étiquettes et des champs). Un groupe peut éventuellement porter une étiquette de titre (`string`). Les éléments enfants (`children`) d'un groupe peuvent être des champs ou d'autres sous-structures.
+       - **Structure `group`** : Définit un conteneur organisant ses enfants sous forme de colonnes (par exemple un layout sur 2 colonnes ou plus, avec un alignement soigné des étiquettes et des champs). Un groupe peut éventuellement porter une étiquette de titre (`label`). Les éléments enfants (`children`) d'un groupe peuvent être des champs ou d'autres sous-structures.
        - **Balise `separator`** : Ajoute un séparateur visuel horizontal (`<hr>`) accompagné d'un titre optionnel, idéal pour structurer les différentes sections logiques d'un formulaire dense.
        - **Balise `newline`** : Force un saut de ligne dans le layout en cours, permettant aux éléments suivants de commencer sur une nouvelle ligne de la grille (utile dans les mises en page multi-colonnes).
   3. **Comportement en Multi-sélection (Édition en masse)** : Lorsque plusieurs ressources sont sélectionnées dans la liste associée, le formulaire s'affiche en mode d'édition groupée :
@@ -2785,6 +2785,15 @@ La structure générale de l'interface de l'application est définie par un arbr
         *   `TimetableGrid` : La grille métier de l'emploi du temps.
         *   `PreferenceGrid` : La grille de saisie des vœux et indisponibilités tricolores.
     *   `resourceKey` : Clé d'entité pour les composants génériques (`GenericList` ou `GenericForm`), désignant l'entité à charger (ex: "teachers", "classrooms").
+
+**Toute la structure est vérifiée au démarrage** (audit d'architecture GEN-4, 2026-12-30) : chaque clé
+de chaque niveau (menus, panneaux, listes, colonnes, fiches, tuiles…) est déclarée une fois, avec son
+type, dans le schéma des écrans (`architecture.md` § 28.R). Une clé inconnue — une faute de frappe —,
+une valeur du mauvais type ou un domaine mal formé empêche l'application de démarrer, avec un
+message qui dit où (menu, panneau, champ), quel module l'a écrite, et propose la clé la plus proche.
+Avant, une faute de frappe était ignorée en silence. Un libellé s'écrit toujours `label` (titre d'un
+groupe ou d'un onglet, libellé d'un champ ou d'une colonne) ; `title` reste le titre d'un menu, d'un
+panneau ou d'une tuile.
 
 **Exemple de structure de configuration JSON par défaut de l'application :**
 ```json

@@ -52,7 +52,7 @@ describe('OwnedRelationField — étiquettes et fenêtre de liste', () => {
     await w.find('button.btn-edit-related').trigger('click');
     const config = w.findComponent({ name: 'GenericListModal' }).props('listConfig');
     expect(Object.keys(config.columns)).toEqual(['mef_id', 'last_name', 'age']);
-    expect(config.columns.mef_id).toEqual({ visibleByDefault: true, overrideLabel: 'MEF' });
+    expect(config.columns.mef_id).toEqual({ visibleByDefault: true, label: 'MEF' });
     expect(config.columns.age.visibleByDefault).toBe(false);
   });
 

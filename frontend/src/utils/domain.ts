@@ -48,7 +48,7 @@ export interface DomainContext {
   isDateTime?: (field: string) => boolean;
 }
 
-// Opérateurs pertinents selon le type de champ (voir FormField.type, GenericList.vue) — pilote le
+// Opérateurs pertinents selon le type de champ (voir FieldDef.type, GenericList.vue) — pilote le
 // sélecteur d'opérateur du constructeur de domaine (GenericListDomainGroupEditor.vue).
 export function operatorsForFieldType(type: string): DomainOperator[] {
   switch (type) {

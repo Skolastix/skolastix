@@ -2,7 +2,7 @@
   <!-- Tableau croisé générique (architecture.md § 15.L) : entièrement piloté par resourceKey +
        pivotConfig, sans état d'écran (mêmes principes d'autonomie que GenericListModal). -->
   <section class="admin-main-content">
-    <GenericPivot :resourceKey="panel.resourceKey || ''" :pivotConfig="panel.pivotConfig" />
+    <GenericPivot v-if="panel.pivotConfig" :resourceKey="panel.resourceKey || ''" :pivotConfig="panel.pivotConfig" />
   </section>
 </template>
 

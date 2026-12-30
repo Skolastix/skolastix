@@ -2060,3 +2060,131 @@ préalable par `ensure_database_ready`, avec sauvegarde) :
   - le collage réel (Ctrl+V depuis un tableur) et la copie effective n'ont pas pu être faits dans le
     navigateur intégré (presse-papiers refusé) : couverts par `GenericList.dataExchange.test.ts` ;
   - suite complète du back non lancée (consigne).
+
+### 24. SEP-3 points 1 et 2 (contrat typé de l'API, types générés, corps Pydantic), GEN-4 (schéma des `ui.json`, une seule définition des types d'écran, synonymes de libellé supprimés) — vague 2 — fait
+
+- **SEP-3 point 1 — types générés** (architecture.md § 5.J). `openapi-typescript` **7.13.0** en dépendance
+  de développement, version épinglée (pas de nouvelle vulnérabilité à `npm audit` : les 5 modérées
+  restantes sont celles, antérieures, de `vue3-gettext`). Le schéma complet (3 Mo, 1 516 routes) n'est pas
+  généré tel quel : `backend/app/core/api/contract.py::build_contract` en tire le **contrat**
+  (`frontend/src/types/api.contract.json`, 92 ko, 46 routes, 53 schémas) — routes spécifiques (hors
+  `/api/generic/`), schémas de lecture des ressources « cœur » (`TYPED_RESOURCES` : les 11 de
+  `timetable_base/types.ts`), corps communs des routes génériques (`SHARED_SCHEMAS`) — sans textes des
+  routes, titres, défauts, réponses d'erreur ni clés d'interface. Trois précisions sur les schémas de
+  lecture typés : colonne `nullable: false` → obligatoire et non nulle ; relation possédée → identifiants ;
+  champ calculé → type de l'annotation de retour de sa méthode. **Le schéma vivant n'est pas changé** :
+  typer ses champs calculés (essayé puis retiré) changeait le rendu d'une vingtaine de champs
+  (`interfaceTypeOf` : nombre, case à cocher, `array` sans widget…) — décision d'apparence, non prise.
+  `npm run api:types` (`frontend/scripts/api-types.mjs`, sur l'environnement Python du dépôt) écrit le
+  contrat et le JSON Schema des écrans, puis `src/types/api.generated.ts` et `src/types/ui.generated.ts`
+  (`src/types/codegen.ts`, API Node d'openapi-typescript, `rootTypes`, `defaultNonNullable: false`).
+  **Vérification de fraîcheur, la plus légère** : en deux moitiés dans les suites existantes, aucune
+  étape de CI ajoutée (seulement documentée en tête de `ci.yml`) — `backend/tests/test_api_contract.py`
+  compare le contrat commité au code (ignoré dans la passe « sans module », `x-skolastix-modules`),
+  `src/types/codegen.test.ts` (Vitest, environnement node) régénère les types depuis les JSON commités.
+  Le bundle ne contient pas openapi-typescript (vérifié).
+- **Types écrits à la main remplacés** : `modules/timetable_base/types.ts` n'est plus que des alias des
+  schémas de lecture générés (`ReadRecord<'teachers'>`…), précisés pour la grille par `Present` (relations
+  de la projection `grid`) et `Provided` (`timeslot_id`), plus `student_piece` (propre à l'interface) et la
+  forme de `underventilated_resource_ids`. **Dérives corrigées** : `Teacher.name` n'existait pas (seul
+  `data.shallow.test.ts` l'employait, passé à `last_name`), `Group.school_id` non plus, `display_name` de
+  `Group` / `ClassPart` déclaré obligatoire (le schéma le dit facultatif) ; `week_type`, `duration_minutes`, `is_pinned`
+  correctement obligatoires. `types/index.ts` : `Panel` = `PanelConfig` généré + droits du serveur. Nouveau
+  `types/api.ts` (`ApiSchema`, `ReadRecord`, `Present`, `Provided`). `timetable_solver/api.ts` : corps et
+  réponses des 7 routes du calcul navigateur typés par le contrat (`SolverProblemKind` dérivé de
+  l'énumération du serveur) ; `services/api.ts` : `CallPayload` pour `callInstanceMethod` /
+  `callClassMethod` (deux `any` de moins).
+- **SEP-3 point 2 — plus de `dict` libre** : `POST /api/solver/{kind}/result` reçoit `SolverResultBody`
+  (`schedule`, `id_by_index` obligatoires ; `lease_id` facultatif dans le corps pour garder
+  `SOLVE_LEASE_REQUIRED`) ; un corps incomplet ou mal typé est un 422 `VALIDATION_ERROR` avant toute
+  écriture (avant : `KeyError` → 422 au message propre, `course_ids` converti à la main). Les 7 routes
+  `/api/solver/*` du calcul navigateur déclarent leur réponse (`response_model`), `ClientSolveKind`
+  (énumération) et `ReleaseBody.outcome` (énumération au lieu d'un motif). `simulate` / `apply` n'existent
+  plus (entrée 8). **`args: Any` → `JsonValue`** : `CallPayload.args: List[JsonValue]`, `kwargs: Dict[str,
+  JsonValue]` (la signature de chaque méthode reste son propre contrat : un type par méthode, non fait).
+  `test_no_free_dict_request_body_left` vérifie qu'aucune route n'a plus de corps sans modèle nommé.
+  Catalogue `timetable_solver` : le message « Champ manquant dans le corps de la requête » disparaît
+  (132 → 131 textes).
+- **GEN-4 — une seule définition** (architecture.md § 28.R). Modèles Pydantic `extra="forbid"`
+  (`backend/app/core/modules/ui_schema.py`) pour chaque élément d'un écran, `Domain` / `Condition`
+  vérifiés jusqu'aux opérateurs. Pas de bibliothèque JSON Schema ajoutée côté Python (`jsonschema`
+  n'est pas installé) : **le JSON Schema est produit par ces modèles** (`ui.schema.json`, à côté de
+  `ui.py`, générateur dédié sans `null` ni titres ni défauts parasites) et la validation est faite par
+  les mêmes modèles — une seule source, pas de troisième définition : les types TypeScript sont générés
+  depuis ce JSON Schema par le même openapi-typescript (présenté comme schémas d'un document OpenAPI
+  3.1). `UiAssembler.validate()` → `validate_schema()` sur l'arbre **assemblé** ; `assemble()` vérifie
+  l'enveloppe de chaque opération avant de l'appliquer. Messages : chemin lisible (ids des menus,
+  panneaux, clés), module, clé, « Vouliez-vous dire … ? », clés permises, branches d'une union réunies,
+  et le **module qui a écrit la faute** quand ce n'est pas celui de l'écran (réassemblage module par
+  module, seulement en cas d'échec). Front : `types/ui.ts` reprend les types générés et définit
+  **`FieldDef`** (`FormField` et `ListField` fusionnés ; 22 fichiers l'emploient), **`FieldType`**
+  (`ScreenFieldType` retiré), `ListConfig` (+ `decorationParent`), `FormElement` ; reposent désormais sur
+  le généré : `Panel`, `NotebookNode`, `TileConfig` (son `[key: string]: any` disparaît), `GuidedMenuNode`,
+  la configuration de `GenericPivot`, `RelationColumn` (idem), `RowAction`, `ProjectedListConfig`,
+  `ScreenPanelConfig`, `DetailPanelLike`. `formTypes.ts` ne garde que `LayoutElement` (nœud analysé),
+  `listTypes.ts` les props et évènements.
+- **Clés réellement lues** : le schéma a été construit en validant les `ui.json` réels et en relisant
+  les lecteurs ; il ajoute aux types `filterByField`, `filters` (`listConfig`), `fixedFields`
+  (`formConfig`), `rowActions` (déclarés par des modèles Python), `resource` / `type` / `emptyText` sur une
+  colonne de widget relationnel (lus par `Many2ManyOrderedList` et `OwnedRelationField`, 23 + 1 + 1
+  occurrences jusque-là hors de tout type). Aucune faute de frappe trouvée dans les `ui.json` livrés.
+- **Synonymes supprimés — décision : `label`.** Odoo écrit `string` dans ses vues, mais ici le modèle
+  déclare `info={"label": …}`, le schéma de l'API publie `label`, l'interface lit `FieldDef.label`, les
+  colonnes des widgets et les tuiles disaient déjà `label` (et `label` était accepté en second recours sur
+  un champ) : `label` domine. **249 occurrences migrées** (`string` 131, `overrideLabel` 118) dans les cinq
+  `ui.json`, les mises en page Python de 4 assistants (`"label": N_(…)`), le test de
+  `test_modules_mechanism.py`, le front (`formLayout.ts`, `FormLayoutGrid.vue`, `FormNotebook.vue`,
+  `GenericForm.vue`, `SingleRecordForm.vue`, `GenericPivot.vue`, `useListColumns.ts`,
+  `relationColumns.ts`) et 9 fichiers de tests. `string` / `overrideLabel` retirés de `DISPLAY_KEYS` ; une
+  ancienne clé est refusée au démarrage avec la nouvelle. **Catalogues** : back (`python -m
+  backend.app.core.i18n extract`) core 340/340, timetable_base 652/652 — mêmes textes, références
+  seulement ; front (`npm run i18n:extract`) commun 563, timetable_base 287 — mêmes textes, références
+  seulement (aucun texte retiré ni ajouté). `title` reste le titre des menus, panneaux et tuiles ; les
+  clés `*Expr` restent acceptées (compatibilité de l'entrée 8).
+- **Documentation** : architecture.md § 5.J (nouveau, contrat typé), § 28.R (nouveau, schéma des
+  `ui.json`, clés canoniques, ajouter une clé), exemples passés à `label` (§ 5, § 15 : libellé nul, groupe
+  repliable, onglets, colonnes de la fenêtre de liste, tableau croisé, champs techniques, collage),
+  tableau de la structure du front (§ 15.AV/AX/AY) ; spec.md (§ 16 : structure vérifiée au démarrage,
+  `label` ; clés de `listConfig` / `formConfig`) ; en-tête de `.github/workflows/ci.yml`.
+- **Tests** : back — nouveaux `tests/test_ui_schema.py` (10 : tous les `ui.json` des modules, chargés ou
+  non ; arbre assemblé ; schéma commité à jour ; faute de frappe avec chemin, suggestion et clés
+  permises ; deux synonymes ; libellé nul permis, nombre refusé ; domaine mal formé ; clé d'opération ;
+  module fautif nommé ; aucun synonyme restant), `tests/test_api_contract.py` (6), `test_client_solve_lease.py`
+  (+1 : corps validé par son modèle, puis enregistré) ; `test_untranslated_texts.py` (2 titres de schéma
+  admis). Lancés : `test_ui_json`, `test_ui_schema`, `test_api_contract`, `test_modules_mechanism`,
+  `test_modules_activation`, `test_modules_upgrade`, `test_i18n`, `test_untranslated_texts`,
+  `test_ui_conditions`, `test_ui_menu_access`, `test_ui_schema_cache`, `test_menu_help_links`,
+  `test_settings_form`, `test_api`, `test_generic`, `test_error_codes`, `test_error_handlers`,
+  `test_query_budgets`, `test_wizard_html_escaping`, `test_client_solve_lease` : **421 réussis** (dont
+  `test_untranslated_texts` relancé seul après l'ajout du titre du contrat : 16 réussis) ;
+  `test_solver_config`, `test_wasm_score_parity`, `test_access_control` : **76 réussis**. Front —
+  nouveau `src/types/codegen.test.ts` (2) ; tests adaptés (`GenericForm.*`, `GenericWizard`,
+  `OwnedRelationField`, `data.shallow`, `listFields`, `tiles`, `screenFields`, `useListFormScreen`).
+  **Vitest : 1 000 réussis, 167 fichiers ; typecheck OK.** `vite build` (dans un dossier à part) puis bout
+  en bout du bundle (`SKOLASTIX_E2E_BUNDLE=1 SKOLASTIX_E2E_DIST=<ce bundle>`) : **1 réussi**. Cliquet :
+  ruff 1 121, mypy 203, knip 0 (inchangés) ; **ESLint 1 061 → 1 047** (référence resserrée ; « hausse »
+  sur `types/ui.ts` : les deux `any` de `FieldDef` — `widgetParams`, valeur d'une option —, déplacés de
+  `formTypes.ts` / `listTypes.ts`).
+- **Vérifié dans le navigateur** (copie de la base de démo dans le dossier temporaire de la session,
+  bundle construit à part, uvicorn seul sur la copie, port 8768, administrateur local ajouté à la copie ;
+  serveur arrêté ensuite, celui du port 8000 jamais touché) : fiche MEF (groupes « Identification »,
+  « Effectifs », onglets « Services MEF » / « Classes liées » — anciens `string` ; liste intégrée des
+  services sans libellé, pleine largeur — ancien `overrideLabel: null`) ; tableau croisé « Heures par
+  professeur / division » (en-têtes « Professeur », « Matière », « Temps / élève hebdo » — anciens
+  `overrideLabel` de `row` et `columns`) ; TRMD (23 en-têtes de colonnes, sur-en-têtes compris — anciens
+  `overrideLabel` de colonnes) ; assistant « Optimiser l'emploi du temps » (groupe repliable « Paramètres
+  avancés » d'un assistant Python, ancien `string`), fermé sans lancer. Aucune erreur de console liée au
+  changement (seules celles d'avant la connexion).
+- **Écarts et restes** :
+  - champs calculés non typés dans le schéma **vivant** (seulement dans le contrat) : les typer changerait
+    le rendu d'une vingtaine de champs, décision d'apparence à prendre ;
+  - les réponses des autres routes spécifiques (`whoami`, console d'instance, assistant IA, PDF…) n'ont pas
+    de `response_model` : leurs types générés valent `unknown`. Leurs corps (`LocalLoginPayload`,
+    `ChatPayload`…) sont générés mais pas encore employés par leurs appelants ;
+  - l'appel de méthode reste typé « valeurs JSON » ; un type par méthode demanderait de publier chaque
+    signature ;
+  - les `widgetParams` déclarés par les modèles Python (`info={"widgetParams": …}`) ne passent pas par le
+    schéma des écrans (seuls ceux des `ui.json`) ; les mises en page des assistants Python non plus ;
+  - les messages de Pydantic dans les erreurs de type (« Input should be a valid boolean… ») restent en
+    anglais (message de développeur, au démarrage) ;
+  - suite complète du back non lancée (consigne).

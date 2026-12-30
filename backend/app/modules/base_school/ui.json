@@ -40,7 +40,7 @@
                     {
                       "id": "group_identification",
                       "type": "group",
-                      "string": "Identification",
+                      "label": "Identification",
                       "col": 1,
                       "children": [
                         {
@@ -60,7 +60,7 @@
                     {
                       "id": "group_effectifs",
                       "type": "group",
-                      "string": "Effectifs",
+                      "label": "Effectifs",
                       "col": 2,
                       "children": [
                         {
@@ -80,24 +80,24 @@
                         {
                           "id": "page_services",
                           "type": "page",
-                          "string": "Services MEF",
+                          "label": "Services MEF",
                           "children": [
                             {
                               "key": "mef_service_ids",
                               "readOnly": false,
-                              "overrideLabel": null
+                              "label": null
                             }
                           ]
                         },
                         {
                           "id": "page_classes",
                           "type": "page",
-                          "string": "Classes liées",
+                          "label": "Classes liées",
                           "children": [
                             {
                               "key": "division_link_ids",
                               "readOnly": false,
-                              "overrideLabel": null
+                              "label": null
                             }
                           ]
                         }
@@ -184,12 +184,12 @@
                         {
                           "id": "page_etat_civil",
                           "type": "page",
-                          "string": "État civil",
+                          "label": "État civil",
                           "children": [
                             {
                               "id": "group_etat_civil",
                               "type": "group",
-                              "string": "État civil",
+                              "label": "État civil",
                               "col": 2,
                               "children": [
                                 {
@@ -209,7 +209,7 @@
                             {
                               "id": "group_photo",
                               "type": "group",
-                              "string": "Photo",
+                              "label": "Photo",
                               "col": 2,
                               "children": [
                                 {
@@ -223,7 +223,7 @@
                             {
                               "id": "group_compte",
                               "type": "group",
-                              "string": "Compte et documents",
+                              "label": "Compte et documents",
                               "col": 2,
                               "children": [
                                 {
@@ -239,12 +239,12 @@
                         {
                           "id": "page_scolarite",
                           "type": "page",
-                          "string": "Scolarité",
+                          "label": "Scolarité",
                           "children": [
                             {
                               "id": "group_scolarite",
                               "type": "group",
-                              "string": "Suivi",
+                              "label": "Suivi",
                               "col": 2,
                               "children": [
                                 {
@@ -258,7 +258,7 @@
                             {
                               "id": "group_demi_pension",
                               "type": "group",
-                              "string": "Demi-pension",
+                              "label": "Demi-pension",
                               "col": 2,
                               "children": [
                                 {
@@ -272,7 +272,7 @@
                             {
                               "id": "group_entree_sortie",
                               "type": "group",
-                              "string": "Entrée et sortie",
+                              "label": "Entrée et sortie",
                               "col": 2,
                               "children": [
                                 {
@@ -289,7 +289,7 @@
                             {
                               "id": "group_annee_precedente",
                               "type": "group",
-                              "string": "Année précédente",
+                              "label": "Année précédente",
                               "col": 2,
                               "children": [
                                 {
@@ -303,24 +303,24 @@
                             {
                               "id": "group_voeux",
                               "type": "group",
-                              "string": "Vœux de spécialité et options",
+                              "label": "Vœux de spécialité et options",
                               "col": 1,
                               "children": [
                                 {
                                   "key": "specialty_choice_ids",
-                                  "overrideLabel": null
+                                  "label": null
                                 }
                               ]
                             },
                             {
                               "id": "group_parties_de_classe",
                               "type": "group",
-                              "string": "Parties de classe",
+                              "label": "Parties de classe",
                               "col": 1,
                               "children": [
                                 {
                                   "key": "class_part_link_ids",
-                                  "overrideLabel": null
+                                  "label": null
                                 }
                               ]
                             }
@@ -329,7 +329,7 @@
                         {
                           "id": "page_responsables",
                           "type": "page",
-                          "string": "Responsables",
+                          "label": "Responsables",
                           "children": [
                             {
                               "id": "group_responsables",
@@ -338,7 +338,7 @@
                               "children": [
                                 {
                                   "key": "parent_link_ids",
-                                  "overrideLabel": null
+                                  "label": null
                                 }
                               ]
                             }
@@ -347,17 +347,17 @@
                         {
                           "id": "page_accompagnement",
                           "type": "page",
-                          "string": "Accompagnement",
+                          "label": "Accompagnement",
                           "children": [
                             {
                               "id": "group_projets_accompagnement",
                               "type": "group",
-                              "string": "Projets d'accompagnement",
+                              "label": "Projets d'accompagnement",
                               "col": 1,
                               "children": [
                                 {
                                   "key": "accompaniment_project_ids",
-                                  "overrideLabel": null
+                                  "label": null
                                 }
                               ]
                             }
@@ -432,7 +432,7 @@
                     {
                       "id": "group_identite",
                       "type": "group",
-                      "string": "Identité",
+                      "label": "Identité",
                       "col": 2,
                       "children": [
                         {
@@ -452,7 +452,7 @@
                     {
                       "id": "group_annee",
                       "type": "group",
-                      "string": "Année scolaire",
+                      "label": "Année scolaire",
                       "col": 2,
                       "children": [
                         {
@@ -468,7 +468,7 @@
                     {
                       "id": "group_adresse",
                       "type": "group",
-                      "string": "Adresse",
+                      "label": "Adresse",
                       "col": 2,
                       "children": [
                         {
@@ -492,7 +492,7 @@
                     {
                       "id": "group_contact",
                       "type": "group",
-                      "string": "Contact",
+                      "label": "Contact",
                       "col": 2,
                       "children": [
                         {
@@ -749,13 +749,13 @@
                             {
                               "id": "group_identite",
                               "type": "group",
-                              "string": "Identité",
+                              "label": "Identité",
                               "col": 2,
                               "children": [
                                 {
                                   "key": "name",
                                   "readOnly": false,
-                                  "overrideLabel": "Nom"
+                                  "label": "Nom"
                                 },
                                 {
                                   "key": "long_name",
@@ -770,7 +770,7 @@
                             {
                               "id": "group_adresse",
                               "type": "group",
-                              "string": "Adresse",
+                              "label": "Adresse",
                               "col": 1,
                               "children": [
                                 {
@@ -802,7 +802,7 @@
                             {
                               "id": "group_contact",
                               "type": "group",
-                              "string": "Contact",
+                              "label": "Contact",
                               "col": 2,
                               "children": [
                                 {
@@ -1035,12 +1035,12 @@
                         {
                           "id": "page_general",
                           "type": "page",
-                          "string": "Général",
+                          "label": "Général",
                           "children": [
                             {
                               "id": "group_identification",
                               "type": "group",
-                              "string": "Identification",
+                              "label": "Identification",
                               "col": 2,
                               "children": [
                                 {
@@ -1064,7 +1064,7 @@
                             {
                               "id": "group_encadrement",
                               "type": "group",
-                              "string": "Encadrement",
+                              "label": "Encadrement",
                               "col": 2,
                               "children": [
                                 {
@@ -1078,12 +1078,12 @@
                         {
                           "id": "page_effectifs",
                           "type": "page",
-                          "string": "Effectifs",
+                          "label": "Effectifs",
                           "children": [
                             {
                               "id": "group_effectifs",
                               "type": "group",
-                              "string": "Effectifs",
+                              "label": "Effectifs",
                               "col": 3,
                               "children": [
                                 {
@@ -1092,12 +1092,12 @@
                                 },
                                 {
                                   "key": "total_forecast_student_count",
-                                  "overrideLabel": "Total prévu (MEF)",
+                                  "label": "Total prévu (MEF)",
                                   "readOnly": true
                                 },
                                 {
                                   "key": "total_computed_student_count",
-                                  "overrideLabel": "Total calculé (MEF)",
+                                  "label": "Total calculé (MEF)",
                                   "readOnly": true
                                 }
                               ]
@@ -1105,13 +1105,13 @@
                             {
                               "id": "group_effectifs_par_mef",
                               "type": "group",
-                              "string": "Effectifs par MEF",
+                              "label": "Effectifs par MEF",
                               "col": 1,
                               "children": [
                                 {
                                   "key": "mef_link_ids",
                                   "readOnly": false,
-                                  "overrideLabel": null,
+                                  "label": null,
                                   "fullWidth": true
                                 }
                               ]
@@ -1119,7 +1119,7 @@
                             {
                               "id": "group_mef_services",
                               "type": "group",
-                              "string": "MEF et services",
+                              "label": "MEF et services",
                               "col": 1,
                               "children": [
                                 {
@@ -1137,18 +1137,18 @@
                         {
                           "id": "page_eleves",
                           "type": "page",
-                          "string": "Élèves",
+                          "label": "Élèves",
                           "children": [
                             {
                               "id": "group_partitions",
                               "type": "group",
-                              "string": "Partitions",
+                              "label": "Partitions",
                               "col": 1,
                               "children": [
                                 {
                                   "key": "partition_ids",
                                   "readOnly": false,
-                                  "overrideLabel": null,
+                                  "label": null,
                                   "fullWidth": true,
                                   "widgetParams": {
                                     "columns": [
@@ -1173,13 +1173,13 @@
                             {
                               "id": "group_eleves",
                               "type": "group",
-                              "string": "Élèves",
+                              "label": "Élèves",
                               "col": 1,
                               "children": [
                                 {
                                   "key": "student_ids",
                                   "readOnly": true,
-                                  "overrideLabel": null,
+                                  "label": null,
                                   "fullWidth": true,
                                   "widgetParams": {
                                     "columns": [
@@ -1267,12 +1267,12 @@
                         {
                           "id": "page_general",
                           "type": "page",
-                          "string": "Général",
+                          "label": "Général",
                           "children": [
                             {
                               "id": "group_identification",
                               "type": "group",
-                              "string": "Identification",
+                              "label": "Identification",
                               "col": 2,
                               "children": [
                                 {
@@ -1292,7 +1292,7 @@
                             {
                               "id": "group_effectif",
                               "type": "group",
-                              "string": "Effectif",
+                              "label": "Effectif",
                               "col": 2,
                               "children": [
                                 {
@@ -1308,7 +1308,7 @@
                             {
                               "id": "group_parties_de_classe",
                               "type": "group",
-                              "string": "Parties de classe",
+                              "label": "Parties de classe",
                               "col": 1,
                               "children": [
                                 {
@@ -1352,14 +1352,14 @@
                     },
                     "last_name": {
                       "visibleByDefault": true,
-                      "overrideLabel": "Nom"
+                      "label": "Nom"
                     },
                     "first_name": {
                       "visibleByDefault": true
                     },
                     "subject_ids": {
                       "visibleByDefault": true,
-                      "overrideLabel": "Matières"
+                      "label": "Matières"
                     }
                   }
                 }
@@ -1379,17 +1379,17 @@
                         {
                           "id": "page_etat_civil_coordonnees",
                           "type": "page",
-                          "string": "État civil & Coordonnées",
+                          "label": "État civil & Coordonnées",
                           "children": [
                             {
                               "id": "group_etat_civil",
                               "type": "group",
-                              "string": "État Civil",
+                              "label": "État Civil",
                               "col": 2,
                               "children": [
                                 {
                                   "key": "code",
-                                  "overrideLabel": "Code",
+                                  "label": "Code",
                                   "required": true,
                                   "readOnly": false
                                 },
@@ -1424,7 +1424,7 @@
                             {
                               "id": "group_photo",
                               "type": "group",
-                              "string": "Photo",
+                              "label": "Photo",
                               "col": 2,
                               "children": [
                                 {
@@ -1440,7 +1440,7 @@
                             {
                               "id": "group_coordonnees",
                               "type": "group",
-                              "string": "Coordonnées",
+                              "label": "Coordonnées",
                               "col": 2,
                               "children": [
                                 {
@@ -1452,7 +1452,7 @@
                                     {
                                       "id": "group_telephone",
                                       "type": "group",
-                                      "string": "Téléphone",
+                                      "label": "Téléphone",
                                       "col": 1,
                                       "span": 1,
                                       "children": [
@@ -1463,14 +1463,14 @@
                                         {
                                           "key": "phone_diffusion_authorized",
                                           "readOnly": false,
-                                          "overrideLabel": "Diffusion autorisée"
+                                          "label": "Diffusion autorisée"
                                         }
                                       ]
                                     },
                                     {
                                       "id": "group_email",
                                       "type": "group",
-                                      "string": "Email",
+                                      "label": "Email",
                                       "col": 1,
                                       "span": 1,
                                       "children": [
@@ -1481,7 +1481,7 @@
                                         {
                                           "key": "email_diffusion_authorized",
                                           "readOnly": false,
-                                          "overrideLabel": "Diffusion autorisée"
+                                          "label": "Diffusion autorisée"
                                         }
                                       ]
                                     }
@@ -1490,7 +1490,7 @@
                                 {
                                   "id": "group_adresse_postale",
                                   "type": "group",
-                                  "string": "Adresse postale",
+                                  "label": "Adresse postale",
                                   "col": 1,
                                   "span": 1,
                                   "children": [
@@ -1535,17 +1535,17 @@
                         {
                           "id": "page_enseignements",
                           "type": "page",
-                          "string": "Enseignements",
+                          "label": "Enseignements",
                           "children": [
                             {
                               "id": "group_contrat_rattachement",
                               "type": "group",
-                              "string": "Contrat & Rattachement",
+                              "label": "Contrat & Rattachement",
                               "col": 2,
                               "children": [
                                 {
                                   "key": "school_id",
-                                  "overrideLabel": "Établissement principal",
+                                  "label": "Établissement principal",
                                   "required": true,
                                   "readOnly": false
                                 }
@@ -1554,7 +1554,7 @@
                             {
                               "id": "group_matieres",
                               "type": "group",
-                              "string": "Matières",
+                              "label": "Matières",
                               "col": 2,
                               "children": [
                                 {
@@ -1566,7 +1566,7 @@
                             {
                               "id": "group_donnees_administratives",
                               "type": "group",
-                              "string": "Données administratives",
+                              "label": "Données administratives",
                               "col": 2,
                               "children": [
                                 {
@@ -1585,7 +1585,7 @@
                             {
                               "id": "group_donnees_propres_a_l_enseignement",
                               "type": "group",
-                              "string": "Données propres à l'enseignement",
+                              "label": "Données propres à l'enseignement",
                               "col": 2,
                               "children": []
                             }
@@ -1594,17 +1594,17 @@
                         {
                           "id": "page_volumes_horaires_annexes",
                           "type": "page",
-                          "string": "Volumes horaires annexes",
+                          "label": "Volumes horaires annexes",
                           "children": [
                             {
                               "id": "group_volumes_horaires_annexes",
                               "type": "group",
-                              "string": "Volumes horaires annexes",
+                              "label": "Volumes horaires annexes",
                               "col": 1,
                               "children": [
                                 {
                                   "key": "discipline_line_ids",
-                                  "overrideLabel": "Volumes par discipline",
+                                  "label": "Volumes par discipline",
                                   "readOnly": false,
                                   "widgetParams": {
                                     "columns": [
@@ -1687,12 +1687,12 @@
                         {
                           "id": "page_general",
                           "type": "page",
-                          "string": "Général",
+                          "label": "Général",
                           "children": [
                             {
                               "id": "group_identite",
                               "type": "group",
-                              "string": "Identité",
+                              "label": "Identité",
                               "col": 2,
                               "children": [
                                 {
@@ -1712,7 +1712,7 @@
                             {
                               "id": "group_photo",
                               "type": "group",
-                              "string": "Photo",
+                              "label": "Photo",
                               "col": 2,
                               "children": [
                                 {
@@ -1726,7 +1726,7 @@
                             {
                               "id": "group_fonction",
                               "type": "group",
-                              "string": "Fonction",
+                              "label": "Fonction",
                               "col": 2,
                               "children": [
                                 {
@@ -1742,7 +1742,7 @@
                             {
                               "id": "group_compte_documents",
                               "type": "group",
-                              "string": "Compte et documents",
+                              "label": "Compte et documents",
                               "col": 2,
                               "children": [
                                 {
@@ -1867,12 +1867,12 @@
                             {
                               "id": "page_general",
                               "type": "page",
-                              "string": "Général",
+                              "label": "Général",
                               "children": [
                                 {
                                   "id": "group_identification",
                                   "type": "group",
-                                  "string": "Identification",
+                                  "label": "Identification",
                                   "col": 2,
                                   "children": [
                                     {
@@ -1896,7 +1896,7 @@
                                 {
                                   "id": "group_classement",
                                   "type": "group",
-                                  "string": "Classement",
+                                  "label": "Classement",
                                   "col": 2,
                                   "children": [
                                     {
@@ -1912,7 +1912,7 @@
                                 {
                                   "id": "group_caracteristiques",
                                   "type": "group",
-                                  "string": "Caractéristiques",
+                                  "label": "Caractéristiques",
                                   "col": 2,
                                   "children": [
                                     {
@@ -1926,12 +1926,12 @@
                             {
                               "id": "page_services_mef",
                               "type": "page",
-                              "string": "Services MEF",
+                              "label": "Services MEF",
                               "children": [
                                 {
                                   "key": "mef_service_ids",
                                   "readOnly": false,
-                                  "overrideLabel": null,
+                                  "label": null,
                                   "fullWidth": true,
                                   "widgetParams": {
                                     "columns": [

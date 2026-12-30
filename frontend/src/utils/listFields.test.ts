@@ -36,7 +36,7 @@ describe('listReadFields', () => {
         groupBy: ['create_date:month'],
         defaultOrder: 'start_date desc, id',
         decorations: { muted: [['state', '=', 'past']] },
-        rowActions: [{ domain: [['can_split', '=', true]] }],
+        rowActions: [{ id: 'split', label: 'Scinder', method: 'split', domain: [['can_split', '=', true]] }],
       },
       state: { domain: [['division_ids', 'in', [1]]], groupBy: ['week_type'], order: [{ key: 'duration_minutes' }] },
       conditions: [[['status', '!=', 'PLACED']]],

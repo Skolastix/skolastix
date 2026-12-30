@@ -23,7 +23,7 @@
         class="form-notebook-tab"
         :class="{ 'form-notebook-tab-active': i === activeIndex }"
         @click.prevent="activeIndex = i"
-      >{{ page.string || $gettext('Onglet %{number}', { number: i + 1 }) }}<span
+      >{{ page.label || $gettext('Onglet %{number}', { number: i + 1 }) }}<span
         v-if="activeCounts[i] > 0"
         class="form-notebook-tab-count"
         :aria-label="$ngettext('%{count} réglage actif', '%{count} réglages actifs', activeCounts[i], { count: activeCounts[i] })"

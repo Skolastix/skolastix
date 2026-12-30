@@ -5,16 +5,16 @@
 import { computed, ref, watch, type ComputedRef } from 'vue';
 import { conditionOf, evaluateCondition } from '../../utils/fieldExpressions';
 import { isFieldFilterableInDomain } from '../../utils/domain';
-import type { ListColumn, ListConfig, ListField, ListItem } from './listTypes';
+import type { ListColumn, ListConfig, FieldDef, ListItem } from './listTypes';
 
 export interface ListColumnsSource {
   columns: ListColumn[];
-  fields?: ListField[];
+  fields?: FieldDef[];
   listConfig?: ListConfig;
 }
 
 export interface ListColumnsOptions {
-  getFieldDef: (key: string) => ListField | undefined;
+  getFieldDef: (key: string) => FieldDef | undefined;
   isServerList: ComputedRef<boolean>;
   isMultiSelectAllowed: ComputedRef<boolean>;
 }
@@ -30,7 +30,7 @@ export function useListColumns(props: ListColumnsSource, options: ListColumnsOpt
   // Largeur par défaut pour un type de colonne intrinsèquement étroit (voir totalTableWidth/
   // startResize : sans width explicite, une colonne retombe sur un partage ~150px, beaucoup trop
   // large pour un simple nombre ou un bouton d'icône) — seulement un repli, une largeur explicite
-  // (ui.json ListColumnConfig.width, ou déjà posée sur la colonne d'origine) garde toujours priorité.
+  // (ui.json ColumnConfig.width, ou déjà posée sur la colonne d'origine) garde toujours priorité.
   function defaultColumnWidth(key: string): number | undefined {
     const fieldDef = getFieldDef(key);
     if (!fieldDef) return undefined;
@@ -63,7 +63,7 @@ export function useListColumns(props: ListColumnsSource, options: ListColumnsOpt
           const isVisible = colConf.visibleByDefault !== undefined ? colConf.visibleByDefault : true;
           mapped.push({
             ...originalCol,
-            label: colConf.overrideLabel || originalCol.label,
+            label: colConf.label || originalCol.label,
             width: colConf.width || originalCol.width || defaultColumnWidth(key) || undefined,
             visible: isVisible,
             help: colConf.help || originalCol.help,

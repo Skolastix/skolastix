@@ -67,7 +67,7 @@ class WizardOptimizeTimetable(TransientModel):
                     {"key": "half_board_html", "type": "html", "label": None},
                     # Les deux durées sont des réglages du moteur : repliées, avec leurs valeurs en
                     # résumé — combien de temps le calcul peut tourner reste lisible sans déplier.
-                    {"type": "group", "string": N_("Paramètres avancés"), "foldable": True, "col": 1,
+                    {"type": "group", "label": N_("Paramètres avancés"), "foldable": True, "col": 1,
                      "summary": N_("jusqu'à {max_compute_seconds}, arrêt après {max_no_progress_seconds} sans amélioration"),
                      "children": [
                          {"key": "max_compute_seconds", "label": N_("Durée de calcul maximale"), "type": "number",

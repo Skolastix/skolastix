@@ -55,17 +55,17 @@ describe('GenericForm — libellé nul', () => {
     expect(colonnesDuWidget(w)).toBe('span 2');
   });
 
-  it('masque le label quand ui.json surcharge overrideLabel à null', () => {
-    const w = monter([CHAMP_NOM], { fields: [{ key: 'nom', overrideLabel: null }] });
+  it('masque le label quand ui.json surcharge label à null', () => {
+    const w = monter([CHAMP_NOM], { fields: [{ key: 'nom', label: null }] });
     expect(w.findAll('label.form-label')).toHaveLength(0);
     expect(colonnesDuWidget(w)).toBe('span 2');
   });
 
   it('une surcharge à null gagne contre le libellé du modèle', () => {
-    // Le piège que ce test verrouille : `elem.overrideLabel || original.label` retombait sur le
+    // Le piège que ce test verrouille : `elem.label || original.label` retombait sur le
     // libellé du modèle, `null` étant falsy — la surcharge était donc ignorée.
     const w = monter([{ ...CHAMP_NOM, label: 'Libellé du modèle' }], {
-      fields: [{ key: 'nom', overrideLabel: null }],
+      fields: [{ key: 'nom', label: null }],
     });
     expect(w.text()).not.toContain('Libellé du modèle');
   });

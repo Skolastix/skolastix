@@ -84,7 +84,7 @@ export function jsonTypeOf(prop: SchemaProperty | null | undefined): { type?: st
 }
 
 /**
- * Type d'interface d'un champ (celui de `FormField.type`) : `text`, `number`, `boolean`, `date`,
+ * Type d'interface d'un champ (celui de `FieldDef.type`) : `text`, `number`, `boolean`, `date`,
  * `select` (liste fixe ou relation simple), `multiselect` (relation multiple, ou choix multiple
  * déclaré), ou le `ui_type` publié (durée, couleur, temps…). `resource` : la ressource liée.
  */

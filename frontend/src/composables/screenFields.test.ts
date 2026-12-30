@@ -52,11 +52,11 @@ describe('champs et colonnes tirés du schéma', () => {
   it('clés demandées par les panneaux, droits fusionnés dans la configuration', () => {
     const panels = [
       { listConfig: { columns: { id: {}, name: {} } } },
-      { formConfig: { fields: [{ key: 'name' }, { children: ['external_id'] }] } },
+      { formConfig: { fields: [{ key: 'name' }, { type: 'group' as const, children: ['external_id'] }] } },
     ];
     expect([...configuredColumnKeys(panels)]).toEqual(['id', 'name']);
     expect([...configuredFieldKeys(panels)]).toEqual(['name', 'external_id']);
     expect(accessAwareListConfig({ listConfig: { editableInline: true }, access: { readOnly: true } })).toMatchObject({ editableInline: false, disableAdd: true });
-    expect(accessAwareFormConfig({ formConfig: { a: 1 } })).toEqual({ a: 1 });
+    expect(accessAwareFormConfig({ formConfig: { editableForm: true } })).toEqual({ editableForm: true });
   });
 });

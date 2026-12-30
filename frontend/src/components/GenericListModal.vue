@@ -117,7 +117,7 @@ const props = defineProps<{
   readOnly?: boolean;
   // listConfig complet (même structure que celui d'un panneau GenericList classique — columns,
   // editableInline, disableAdd, ...) déclaré dans ui.json sur la colonne _ids déclenchante et
-  // transmis tel quel jusqu'ici — voir list/listTypes.ts::ListColumnConfig.listConfig. Facultatif : sans
+  // transmis tel quel jusqu'ici — voir list/listTypes.ts::ColumnConfig.listConfig. Facultatif : sans
   // lui, la popin affiche par défaut tous les champs de la ressource enfant.
   listConfig?: Record<string, any>;
   // Widget "relation_browser" (voir widgets/RelationBrowserField.vue, architecture.md section

@@ -4,16 +4,16 @@
 // de GenericList.vue (audit d'architecture GEN-1, étape 3) sans changement de comportement.
 import { computed, ref, watch, type ComputedRef } from 'vue';
 import type { DateGroupGranularity, GroupByLevel, ListGroupNode } from '../../composables/listData';
-import type { ListConfig, ListField, ListItem } from './listTypes';
+import type { ListConfig, FieldDef, ListItem } from './listTypes';
 
 export interface ListGroupingSource {
-  fields?: ListField[];
+  fields?: FieldDef[];
   listConfig?: ListConfig;
 }
 
 export interface ListGroupingOptions {
-  getFieldDef: (key: string) => ListField | undefined;
-  isDateGroupField: (field: ListField | undefined) => boolean;
+  getFieldDef: (key: string) => FieldDef | undefined;
+  isDateGroupField: (field: FieldDef | undefined) => boolean;
   isServerList: ComputedRef<boolean>;
 }
 
@@ -21,7 +21,7 @@ export interface ListGroupingOptions {
 // capacité publiée pour chaque champ (generic.py::_publish_capabilities, comme `groupable` chez
 // Odoo) — ni un one2many, ni un JSON, ni un fichier, ni un texte long. Un many2many l'est : il met
 // la ligne dans chacun de ses groupes.
-function isFieldGroupable(field: ListField): boolean {
+function isFieldGroupable(field: FieldDef): boolean {
   return field.groupable !== false;
 }
 

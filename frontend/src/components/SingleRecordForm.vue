@@ -58,7 +58,7 @@ const generatedLayout = computed(() => {
       continue;
     }
     if (!groups.has(field.formGroup)) {
-      groups.set(field.formGroup, { id: `group_${groups.size + 1}`, type: 'group', string: field.formGroup, col: 1, children: [] });
+      groups.set(field.formGroup, { id: `group_${groups.size + 1}`, type: 'group', label: field.formGroup, col: 1, children: [] });
     }
     groups.get(field.formGroup).children.push({ key: field.key });
   }

@@ -1,6 +1,6 @@
 /**
  * Titre de groupe servant de libellé : un groupe titré dont le seul élément est un champ sans
- * libellé (`overrideLabel: null`, typiquement une liste pleine largeur) affiche l'aide « ? » de ce
+ * libellé (`label: null`, typiquement une liste pleine largeur) affiche l'aide « ? » de ce
  * champ à côté de son titre — sans quoi elle disparaissait avec le libellé (fiche Élève, onglet
  * Accompagnement).
  */
@@ -27,7 +27,7 @@ function monter(groupe: any) {
       fields: CHAMPS,
       modelValue: { id: 1, notes: '', nom: '' },
       inline: true,
-      formConfig: { fields: [{ id: 'g', type: 'group', string: 'Notes de suivi', col: 1, ...groupe }] },
+      formConfig: { fields: [{ id: 'g', type: 'group', label: 'Notes de suivi', col: 1, ...groupe }] },
     },
     global: { stubs: { BaseModal: true, GenericWizard: true, ReportPrintMenu: true } },
   });
@@ -35,7 +35,7 @@ function monter(groupe: any) {
 
 describe('GenericForm — aide dans le titre de groupe', () => {
   it("affiche l'aide du champ sans libellé à côté du titre, hors du titre lui-même", () => {
-    const w = monter({ children: [{ key: 'notes', overrideLabel: null }] });
+    const w = monter({ children: [{ key: 'notes', label: null }] });
     const row = w.find('.group-title-row');
     expect(row.exists()).toBe(true);
     expect(row.find('h3.group-title').text()).toBe('Notes de suivi');
@@ -54,7 +54,7 @@ describe('GenericForm — aide dans le titre de groupe', () => {
   });
 
   it('garde un titre simple quand le groupe contient plusieurs éléments', () => {
-    const w = monter({ children: [{ key: 'notes', overrideLabel: null }, { key: 'nom' }] });
+    const w = monter({ children: [{ key: 'notes', label: null }, { key: 'nom' }] });
     expect(w.find('.group-title-row').exists()).toBe(false);
   });
 });

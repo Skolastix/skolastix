@@ -155,7 +155,7 @@
    "@typescript-eslint/no-explicit-any": 2
   },
   "frontend/src/components/form/formTypes.ts": {
-   "@typescript-eslint/no-explicit-any": 7
+   "@typescript-eslint/no-explicit-any": 3
   },
   "frontend/src/components/genericListGroupContext.ts": {
    "@typescript-eslint/no-explicit-any": 2
@@ -164,7 +164,7 @@
    "@typescript-eslint/no-explicit-any": 20
   },
   "frontend/src/components/list/listTypes.ts": {
-   "@typescript-eslint/no-explicit-any": 2
+   "@typescript-eslint/no-explicit-any": 1
   },
   "frontend/src/components/tiles/CounterTile.vue": {
    "@typescript-eslint/no-explicit-any": 2
@@ -528,7 +528,7 @@
    "@typescript-eslint/no-explicit-any": 4
   },
   "frontend/src/services/api.ts": {
-   "@typescript-eslint/no-explicit-any": 26
+   "@typescript-eslint/no-explicit-any": 22
   },
   "frontend/src/services/reportPrint.ts": {
    "@typescript-eslint/no-explicit-any": 1
@@ -536,7 +536,7 @@
   "frontend/src/services/screens.ts": {
    "@typescript-eslint/no-explicit-any": 4
   },
-  "frontend/src/types/index.ts": {
+  "frontend/src/types/ui.ts": {
    "@typescript-eslint/no-explicit-any": 2
   },
   "frontend/src/utils/dataExchange.test.ts": {
@@ -558,7 +558,7 @@
    "@typescript-eslint/no-explicit-any": 23
   },
   "frontend/src/utils/relationColumns.ts": {
-   "@typescript-eslint/no-explicit-any": 12
+   "@typescript-eslint/no-explicit-any": 9
   },
   "frontend/src/utils/relationNames.ts": {
    "@typescript-eslint/no-explicit-any": 2
@@ -567,12 +567,12 @@
    "@typescript-eslint/no-explicit-any": 3
   },
   "frontend/src/utils/tiles.ts": {
-   "@typescript-eslint/no-explicit-any": 11
+   "@typescript-eslint/no-explicit-any": 9
   },
   "frontend/src/utils/touchDragBridge.test.ts": {
    "@typescript-eslint/no-explicit-any": 2
   }
  },
  "tool": "eslint",
- "total": 1061
+ "total": 1047
 }

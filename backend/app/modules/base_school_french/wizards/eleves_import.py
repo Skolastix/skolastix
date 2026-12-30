@@ -762,7 +762,7 @@ class WizardElevesImport(TransientModel):
                     {"key": "parents_file", "label": N_("Fichier responsables (ResponsablesAvecAdresses)"), "type": "binary", "required": True},
                     {
                         "type": "group",
-                        "string": N_("Périmètre de l'import"),
+                        "label": N_("Périmètre de l'import"),
                         "children": [
                             {"key": "import_students", "label": N_("Importer les élèves (identité et scolarité)"), "type": "boolean"},
                             {"key": "import_groups", "label": N_("Importer la répartition des élèves dans les groupes"), "type": "boolean"},

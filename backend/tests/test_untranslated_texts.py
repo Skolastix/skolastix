@@ -55,6 +55,10 @@ EXCLUDED_NAMES = frozenset({"__manifest__.py", "__main__.py"})
 
 # Exceptions ponctuelles : (chemin relatif, texte) → raison.
 ALLOWED: dict[tuple[str, str], str] = {
+    ("core/modules/ui_schema.py", "ui.json d'un module Skolastix"):
+        "titre du JSON Schema des ui.json, lu par les éditeurs de code, jamais affiché aux utilisateurs",
+    ("core/api/contract.py", "Skolastix — contrat de l'API pour l'interface"):
+        "titre du contrat d'où sont générés les types TypeScript, jamais affiché aux utilisateurs",
     ("modules/timetable_base/models/time_utils.py", "{} min"):
         "unité identique dans les langues proposées, options évaluées au chargement",
     ("modules/base_school/models/group.py", "SPEC_{}"):

@@ -62,7 +62,7 @@ describe('GenericForm — accessibilité des champs', () => {
     const w = monter(
       [{ key: 'nom', label: 'Nom', type: 'text' }],
       { id: 1, nom: 'Test' },
-      { fields: [{ id: 'g', type: 'group', string: 'Identification', children: ['nom'] }] },
+      { fields: [{ id: 'g', type: 'group', label: 'Identification', children: ['nom'] }] },
     );
     const group = w.find('[role="group"]');
     const title = w.find('h3.group-title');
@@ -76,8 +76,8 @@ describe('GenericForm — accessibilité des champs', () => {
       [{ key: 'nom', label: 'Nom', type: 'text' }, { key: 'note', label: 'Note', type: 'text' }],
       { id: 1, nom: 'A', note: 'B' },
       { fields: [{ id: 'nb', type: 'notebook', children: [
-        { id: 'p1', type: 'page', string: 'Général', children: ['nom'] },
-        { id: 'p2', type: 'page', string: 'Détails', children: ['note'] },
+        { id: 'p1', type: 'page', label: 'Général', children: ['nom'] },
+        { id: 'p2', type: 'page', label: 'Détails', children: ['note'] },
       ] }] },
     );
     const tabs = () => w.findAll('[role="tab"]');

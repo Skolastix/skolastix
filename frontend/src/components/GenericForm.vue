@@ -150,7 +150,7 @@ import { FORM_CONTEXT } from './form/formContext';
 import { buildLayoutTree, containsRequired, isFieldModified, layoutFieldKeys } from './form/formLayout';
 import { useFormState } from './form/useFormState';
 import { useFormActions } from './form/useFormActions';
-import type { FormConfig, FormField, LayoutElement } from './form/formTypes';
+import type { FormConfig, FieldDef, LayoutElement } from './form/formTypes';
 import { useDialogFocus } from '../composables/useDialogFocus';
 import { setPageRecord } from '../composables/usePageTitle';
 import { registerUnsavedChanges } from '../composables/useUnsavedChanges';
@@ -159,7 +159,7 @@ import { $gettext, $ngettext } from '../i18n';
 
 const props = defineProps<{
   title: string;
-  fields: FormField[];
+  fields: FieldDef[];
   modelValue: Record<string, any>;
   inline?: boolean;
   formConfig?: FormConfig;
@@ -291,10 +291,10 @@ const activeOutlineId = ref<string | null>(null);
 const outlineGroups = computed(() => {
   if (props.formConfig?.outline !== true) return [];
   return layoutTree.value
-    .filter((elem) => elem.type === 'group' && elem.string)
+    .filter((elem) => elem.type === 'group' && elem.label)
     .map((elem) => ({
       id: groupDomId(elem),
-      label: elem.string as string,
+      label: elem.label as string,
       modified: layoutFieldKeys(elem.children).filter((key) => isFieldModified(localModel.value, pristineValues.value, key)).length,
     }));
 });

@@ -54,8 +54,8 @@
           @dragover.prevent="emit('drag-over', $event)"
           @drop="emit('drop', cell.index)"
         >
-          <!-- Tri (sauf si isColumnSortable renvoie false — voir ListField.sortable /
-               ListColumnConfig.sortable) : un vrai <button> pour le clavier et les lecteurs
+          <!-- Tri (sauf si isColumnSortable renvoie false — voir FieldDef.sortable /
+               ColumnConfig.sortable) : un vrai <button> pour le clavier et les lecteurs
                d'écran (audit RGAA § 2.2), annoncé « Nom, bouton, tri croissant » grâce à
                l'aria-sort du <th>. La souris passe par le <div> qui l'entoure (même
                toggleSort, qu'Entrée/Espace sur le bouton atteignent aussi par remontée du

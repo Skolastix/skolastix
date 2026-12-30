@@ -6,6 +6,7 @@ import { ApiError, isApiError } from '../../services/apiError';
 import { getSelectedDatabase } from '../../services/dbSession';
 import { markNewVersionAvailable } from '../../services/appVersion';
 import type { ProgressMetrics, SolverReport, StopRule } from './progress';
+import type { ApiSchema } from '../../types/api';
 
 /**
  * Refus du serveur sur un calcul : une `ApiError` (services/apiError.ts), levée par `apiFetch`, avec
@@ -101,7 +102,12 @@ export async function fetchCourseHeatmap(courseId: number): Promise<Record<strin
 // chemin serveur par défaut inchangé sinon.
 // ==========================================
 
-export async function fetchSolverMode(): Promise<{ execution_mode: 'server' | 'client' }> {
+// Corps et réponses des routes /api/solver/* : types GÉNÉRÉS depuis le contrat du serveur (audit
+// d'architecture SEP-3, types/api.generated.ts).
+export type SolverResultBody = ApiSchema<'SolverResultBody'>;
+export type SolverResultResponse = ApiSchema<'SolverResultResponse'>;
+
+export async function fetchSolverMode(): Promise<ApiSchema<'SolverModeResponse'>> {
   const response = await solverFetch('/api/solver/mode');
   return response.json();
 }
@@ -110,7 +116,7 @@ export async function fetchSolverMode(): Promise<{ execution_mode: 'server' | 'c
 // interprété ici, seulement transmis au Worker puis réexpédié tel quel (éventuellement muté par
 // le solve) à `postSolverResult`. `id_by_index` : à réexpédier tel quel également, voir
 // solver_endpoints.py — ni l'un ni l'autre n'a de sens à retraiter côté TypeScript.
-export type SolverProblemKind = 'COURSE_PLACEMENT' | 'CLASSROOM_ASSIGNMENT' | 'OPTIMIZE_COURSE_PLACEMENT' | 'OPTIMIZE_CLASSROOM_ASSIGNMENT';
+export type SolverProblemKind = ApiSchema<'SolverNext'>['kind'];
 
 export async function fetchSolverProblem(
   kind: SolverProblemKind,
@@ -136,7 +142,7 @@ export async function fetchSolverProblem(
   // Le problème d'un calcul se lit sous bail (`lease`, rendu par `claimSolve`), verrou posé ;
   // `preview` : lecture sans bail, pour l'aide au placement et le score locaux (useLocalHeatmap.ts).
   access: { lease?: string; preview?: boolean } = {},
-): Promise<{ schedule: Record<string, unknown>; id_by_index: number[] }> {
+): Promise<ApiSchema<'SolverProblemResponse'>> {
   const params = new URLSearchParams();
   if (access.lease) params.set('lease', access.lease);
   else if (access.preview) params.set('preview', 'true');
@@ -158,11 +164,12 @@ export async function fetchSolverProblem(
 /** Prise du verrou avant de lire le problème ; `engineVersion` : `rules_version()` du moteur WASM. */
 export async function claimSolve(
   kind: SolverProblemKind, engineVersion: string, params: Record<string, unknown> = {},
-): Promise<{ lease_id: string; lease_seconds: number; renew_seconds: number }> {
+): Promise<ApiSchema<'SolverClaimResponse'>> {
+  const body: ApiSchema<'ClaimBody'> = { engine_version: engineVersion, params };
   const response = await solverFetch(`/api/solver/${kind}/claim`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ engine_version: engineVersion, params }),
+    body: JSON.stringify(body),
   });
   return response.json();
 }
@@ -175,7 +182,8 @@ export function leaseRenewRequest(leaseId: string): { url: string; headers: Reco
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   const database = getSelectedDatabase();
   if (database) headers['X-Skolastix-Database'] = database;
-  return { url: LEASE_RENEW_URL, headers, body: JSON.stringify({ lease_id: leaseId }) };
+  const body: ApiSchema<'LeaseBody'> = { lease_id: leaseId };
+  return { url: LEASE_RENEW_URL, headers, body: JSON.stringify(body) };
 }
 
 /** Renouvelle le bail depuis la page (reprise d'un calcul : le bail est vérifié avant de relancer le
@@ -192,13 +200,13 @@ export async function renewSolveLease(leaseId: string): Promise<void> {
  * `SOLVER_ENGINE_OUTDATED` (409, verrou rendu), `SOLVE_RESUME_FORBIDDEN` (403, calcul d'un autre).
  */
 export async function resumeSolveLease(leaseId: string, engineVersion: string): Promise<
-  | { status: 'resumed'; lease_id: string; lease_seconds: number; renew_seconds: number; kind: SolverProblemKind; params: Record<string, unknown> }
-  | { status: 'already_saved' }
+  ApiSchema<'SolverResumedResponse'> | ApiSchema<'SolverAlreadySavedResponse'>
 > {
+  const body: ApiSchema<'ResumeBody'> = { lease_id: leaseId, engine_version: engineVersion };
   const response = await solverFetch('/api/solver/lease/resume', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ lease_id: leaseId, engine_version: engineVersion }),
+    body: JSON.stringify(body),
   });
   return response.json();
 }
@@ -206,11 +214,12 @@ export async function resumeSolveLease(leaseId: string, engineVersion: string): 
 /** Rend le verrou sans résultat (échec, abandon ; `interrupted` : calcul interrompu par la fermeture
  *  de son onglet, que son auteur abandonne). Ne lève jamais : au pire, le bail échoira. */
 export async function releaseSolveLease(leaseId: string, outcome: 'failed' | 'stopped' | 'interrupted' = 'failed'): Promise<void> {
+  const body: ApiSchema<'ReleaseBody'> = { lease_id: leaseId, outcome };
   try {
     await solverFetch('/api/solver/lease/release', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ lease_id: leaseId, outcome }),
+      body: JSON.stringify(body),
     });
   } catch {
     // Réseau absent : le bail échoira de lui-même, et le premier qui a besoin de la base le reprendra.
@@ -235,12 +244,9 @@ export async function postSolverResult(
   // (passe souple d'un placement de sélection), le verrou est gardé ; `cancelled` : arrêté par
   // l'utilisateur, meilleur résultat enregistré ; `step` : rang du calcul sous ce bail (un renvoi
   // d'une étape déjà enregistrée reçoit `status: "already_saved"`, avec le `next` d'alors).
-  body: {
-    schedule: Record<string, unknown>; id_by_index: number[]; replace_rooms_with_groups?: boolean; course_ids?: number[]; soft_freeze?: boolean;
-    lease_id?: string; engine_version?: string; keep_lease?: boolean; cancelled?: boolean; step?: number;
-  },
+  body: SolverResultBody,
   schoolId?: number | null,
-): Promise<{ status: string; hard_score?: number; medium_score?: number; soft_score?: number; next?: { kind: SolverProblemKind } }> {
+): Promise<SolverResultResponse> {
   const params = schoolId != null ? `?school_id=${schoolId}` : '';
   const response = await solverFetch(`/api/solver/${kind}/result${params}`, {
     method: 'POST',

@@ -4,13 +4,13 @@
 // composant : GenericForm.vue, useFormState.ts et FormLayoutGrid.vue s'en servent.
 import { conditionOf, evaluateCondition } from '../../utils/fieldExpressions';
 import { formatFieldValue } from '../widgets/fieldDisplay';
-import type { FormField, FormRecord, LayoutElement } from './formTypes';
+import type { FieldDef, FormRecord, LayoutElement } from './formTypes';
 
 /**
  * Libellé effectif d'un champ : la surcharge du layout si elle est déclarée, sinon celui du modèle.
  *
  * `undefined` (clé absente) et `null` (surcharge explicite) sont deux choses différentes, d'où le
- * test sur `undefined` plutôt qu'un `||` : `overrideLabel: null` doit GAGNER contre le libellé du
+ * test sur `undefined` plutôt qu'un `||` : `label: null` doit GAGNER contre le libellé du
  * modèle, là où `||` retomberait dessus. `null` en sortie signifie « aucun libellé » et fait
  * disparaître la colonne du label au profit du widget (voir FormFieldCells).
  */
@@ -19,7 +19,7 @@ export function resolveLabel(override: unknown, inherited: string | null | undef
 }
 
 /** Libellé du modèle, `null` si le backend l'a explicitement supprimé (info={"label": None}). */
-export function fieldLabel(field: FormField | undefined): string | null | undefined {
+export function fieldLabel(field: FieldDef | undefined): string | null | undefined {
   if (!field) return undefined;
   return field.labelHidden ? null : field.label;
 }
@@ -37,7 +37,7 @@ export function fieldLabel(field: FormField | undefined): string | null | undefi
 const LAYOUT_NODE_TYPES = new Set(['field', 'group', 'separator', 'newline', 'notebook', 'page', 'panel']);
 
 /** Élément d'un champ tel que le modèle le déclare (référence par son seul nom, ou fiche sans mise en page). */
-function plainFieldElement(field: FormField): LayoutElement {
+function plainFieldElement(field: FieldDef): LayoutElement {
   return {
     type: 'field',
     key: field.key,
@@ -62,7 +62,7 @@ function plainFieldElement(field: FormField): LayoutElement {
  * champs dans un layout plat. Les identifiants générés (onglets, groupes repliables) repartent de
  * zéro à chaque appel : stables pour une même mise en page.
  */
-export function buildLayoutTree(fields: FormField[], layout: any[] | undefined): LayoutElement[] {
+export function buildLayoutTree(fields: FieldDef[], layout: any[] | undefined): LayoutElement[] {
   let notebookIdCounter = 0;
   let foldIdCounter = 0;
   const findField = (key: string) => {
@@ -89,7 +89,7 @@ export function buildLayoutTree(fields: FormField[], layout: any[] | undefined):
       return {
         type: 'field',
         key: elem.key,
-        label: resolveLabel(elem.overrideLabel !== undefined ? elem.overrideLabel : elem.label, fieldLabel(original)),
+        label: resolveLabel(elem.label, fieldLabel(original)),
         required: elem.required === true || original.required === true,
         requiredExpr: conditionOf(elem.required) ?? conditionOf(elem.requiredExpr) ?? original.requiredExpr,
         // `original.readOnly` : readOnly STATIQUE déclaré côté backend (info={"readOnly": True},
@@ -110,7 +110,7 @@ export function buildLayoutTree(fields: FormField[], layout: any[] | undefined):
     if (elem.type === 'group') {
       return {
         type: 'group',
-        string: elem.string,
+        label: elem.label,
         col: elem.col || 2,
         span: elem.span,
         highlightActive: elem.highlightActive === true,
@@ -124,7 +124,7 @@ export function buildLayoutTree(fields: FormField[], layout: any[] | undefined):
       };
     }
 
-    if (elem.type === 'separator') return { type: 'separator', string: elem.string };
+    if (elem.type === 'separator') return { type: 'separator', label: elem.label };
     if (elem.type === 'newline') return { type: 'newline' };
 
     // Layout à onglets façon Odoo (voir architecture.md) : un 'notebook' contient une liste de
@@ -147,7 +147,7 @@ export function buildLayoutTree(fields: FormField[], layout: any[] | undefined):
     if (elem.type === 'page') {
       return {
         type: 'page',
-        string: elem.string,
+        label: elem.label,
         highlightActive: elem.highlightActive === true,
         children: parseChildren(elem.children),
       };

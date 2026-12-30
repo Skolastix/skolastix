@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from datetime import datetime, date
 from typing import Collection, Dict, Any, List, Optional, Union
 import inspect
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, JsonValue
 
 from backend.app.core.database import get_db
 from backend.app.core.modules import field_order, load_modules, ordered_names
@@ -986,8 +986,13 @@ def make_bulk_delete_endpoint(model, resource_name: str):
 
 
 class CallPayload(BaseModel):
-    args: Optional[List[Any]] = []
-    kwargs: Optional[Dict[str, Any]] = {}
+    """
+    Appel d'une méthode d'un modèle (`/call/{method}`). Arguments positionnels et nommés : des
+    valeurs JSON (audit SEP-3 : plus un `Any` dans le contrat) ; la méthode les reçoit telles
+    quelles, sa signature reste son propre contrat (`db` est fourni par la route).
+    """
+    args: Optional[List[JsonValue]] = []
+    kwargs: Optional[Dict[str, JsonValue]] = {}
 
 def serialize_execution_result_guard(result) -> None:
     """
@@ -1075,7 +1080,8 @@ def make_class_call_endpoint(model):
         _check_rpc_access(model, method_name, func, db)
 
         args = payload.args or []
-        kwargs = payload.kwargs or {}
+        # Valeurs JSON reçues, plus la session, fournie par la route.
+        kwargs: Dict[str, Any] = dict(payload.kwargs or {})
         
         try:
             sig = inspect.signature(func)
@@ -1116,7 +1122,8 @@ def make_instance_call_endpoint(model):
         _check_rpc_access(model, method_name, func, db)
 
         args = payload.args or []
-        kwargs = payload.kwargs or {}
+        # Valeurs JSON reçues, plus la session, fournie par la route.
+        kwargs: Dict[str, Any] = dict(payload.kwargs or {})
         
         try:
             sig = inspect.signature(func)

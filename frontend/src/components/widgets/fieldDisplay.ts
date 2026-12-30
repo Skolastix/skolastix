@@ -9,7 +9,7 @@
 import { $gettext } from '../../i18n';
 import { relationNameOf } from '../../utils/relationNames';
 
-/** Ce que l'afficheur lit d'un champ (FormField de la fiche, colonne, propriété du schéma). */
+/** Ce que l'afficheur lit d'un champ (FieldDef de la fiche, colonne, propriété du schéma). */
 export interface DisplayField {
   key?: string;
   type?: string;

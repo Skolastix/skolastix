@@ -161,7 +161,7 @@ describe('menu guidé (rubrique `guided`)', () => {
   const root: GuidedMenuNode = {
     id: 'prerentree_root', guided: true, children: [
       { id: 'structure', step: 'mefs', children: [{ id: 'mefs_setting' }] },
-      { id: 'services_group', step: 'services', children: [{ id: 'services_list_setting' }, { id: 'assign_teachers_action', action: {} }] },
+      { id: 'services_group', step: 'services', children: [{ id: 'services_list_setting' }, { id: 'assign_teachers_action', action: { resourceKey: 'services', actionId: 'assign_teachers' } }] },
       { id: 'controls', children: [{ id: 'trmd_setting' }] },
       { id: 'students', step: 'inconnue', children: [{ id: 'students_setting' }] },
     ],

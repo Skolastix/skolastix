@@ -48,7 +48,7 @@ const masterDetailLeaf = {
   id: 'services_by_teacher', title: 'Services par enseignant',
   panels: [
     { id: 'teachers_list', component: 'GenericList', resourceKey: 'teachers' },
-    { id: 'services_list', component: 'GenericList', role: 'detail', resourceKey: 'services', listConfig: { filterFromMasterField: 'service_ids', filterByField: 'id' } },
+    { id: 'services_list', component: 'GenericList', role: 'detail' as const, resourceKey: 'services', listConfig: { filterFromMasterField: 'service_ids', filterByField: 'id' } },
   ],
 };
 

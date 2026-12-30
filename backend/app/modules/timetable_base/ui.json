@@ -82,12 +82,12 @@
                         {
                           "id": "page_general",
                           "type": "page",
-                          "string": "Général",
+                          "label": "Général",
                           "children": [
                             {
                               "id": "group_identification",
                               "type": "group",
-                              "string": "Identification",
+                              "label": "Identification",
                               "col": 2,
                               "children": [
                                 {
@@ -111,7 +111,7 @@
                             {
                               "id": "group_emplacement",
                               "type": "group",
-                              "string": "Emplacement",
+                              "label": "Emplacement",
                               "col": 2,
                               "children": [
                                 {
@@ -133,7 +133,7 @@
                         {
                           "id": "page_contraintes_fixes",
                           "type": "page",
-                          "string": "Contraintes fixes",
+                          "label": "Contraintes fixes",
                           "children": [
                             {
                               "id": "classrooms_preference_grid",
@@ -149,11 +149,11 @@
                         {
                           "id": "page_cours",
                           "type": "page",
-                          "string": "Cours",
+                          "label": "Cours",
                           "children": [
                             {
                               "key": "classroom_requirement_ids",
-                              "overrideLabel": null,
+                              "label": null,
                               "fullWidth": true,
                               "readOnly": true,
                               "widget": "one2many",
@@ -176,7 +176,7 @@
                         {
                           "id": "page_emploi_du_temps",
                           "type": "page",
-                          "string": "Emploi du temps",
+                          "label": "Emploi du temps",
                           "children": [
                             {
                               "id": "classrooms_timetable_grid",
@@ -240,12 +240,12 @@
                         {
                           "id": "page_general",
                           "type": "page",
-                          "string": "Général",
+                          "label": "Général",
                           "children": [
                             {
                               "id": "group_identification",
                               "type": "group",
-                              "string": "Identification",
+                              "label": "Identification",
                               "col": 2,
                               "children": [
                                 {
@@ -267,11 +267,11 @@
                         {
                           "id": "page_cours",
                           "type": "page",
-                          "string": "Cours",
+                          "label": "Cours",
                           "children": [
                             {
                               "key": "course_ids",
-                              "overrideLabel": null,
+                              "label": null,
                               "fullWidth": true,
                               "readOnly": true,
                               "widget": "many2many",
@@ -424,7 +424,7 @@
                             {
                               "id": "page_ressources",
                               "type": "page",
-                              "string": "Ressources",
+                              "label": "Ressources",
                               "children": [
                                 {
                                   "id": "group",
@@ -447,7 +447,7 @@
                             {
                               "id": "page_placement",
                               "type": "page",
-                              "string": "Placement",
+                              "label": "Placement",
                               "children": [
                                 {
                                   "id": "group_2",
@@ -470,7 +470,7 @@
                             {
                               "id": "page_contraintes_fixes",
                               "type": "page",
-                              "string": "Contraintes fixes",
+                              "label": "Contraintes fixes",
                               "children": [
                                 {
                                   "id": "courses_preference_grid",
@@ -488,11 +488,11 @@
                             {
                               "id": "page_contraintes",
                               "type": "page",
-                              "string": "Contraintes",
+                              "label": "Contraintes",
                               "children": [
                                 {
                                   "key": "course_constraint_ids",
-                                  "overrideLabel": null,
+                                  "label": null,
                                   "fullWidth": true,
                                   "readOnly": true,
                                   "widget": "many2many",
@@ -519,7 +519,7 @@
                             {
                               "id": "page_decomposition",
                               "type": "page",
-                              "string": "Décomposition",
+                              "label": "Décomposition",
                               "children": [
                                 {
                                   "id": "group_3",
@@ -537,7 +537,7 @@
                             {
                               "id": "page_administratif",
                               "type": "page",
-                              "string": "Administratif",
+                              "label": "Administratif",
                               "children": [
                                 {
                                   "id": "group_4",
@@ -556,7 +556,7 @@
                             {
                               "id": "page_eleves",
                               "type": "page",
-                              "string": "Élèves",
+                              "label": "Élèves",
                               "children": [
                                 "student_previews"
                               ]
@@ -616,7 +616,7 @@
                             "is_optional"
                           ],
                           "type": "group",
-                          "string": "Paramètres Généraux"
+                          "label": "Paramètres Généraux"
                         },
                         {
                           "id": "group_comportement_temporel",
@@ -626,7 +626,7 @@
                             "custom_half_days"
                           ],
                           "type": "group",
-                          "string": "Comportement temporel"
+                          "label": "Comportement temporel"
                         },
                         {
                           "id": "group_cours_impliques",
@@ -659,7 +659,7 @@
                             }
                           ],
                           "type": "group",
-                          "string": "Cours impliqués",
+                          "label": "Cours impliqués",
                           "col": 1
                         }
                       ]
@@ -731,7 +731,7 @@
                     {
                       "id": "group_amenagement",
                       "type": "group",
-                      "string": "Aménagement",
+                      "label": "Aménagement",
                       "col": 1,
                       "children": [
                         {
@@ -755,7 +755,7 @@
                     {
                       "id": "group_periode",
                       "type": "group",
-                      "string": "Période",
+                      "label": "Période",
                       "col": 2,
                       "children": [
                         {
@@ -786,13 +786,13 @@
                     {
                       "id": "group_commentaire",
                       "type": "group",
-                      "string": "Commentaire",
+                      "label": "Commentaire",
                       "col": 1,
                       "children": [
                         {
                           "key": "comment",
                           "readOnly": false,
-                          "overrideLabel": null
+                          "label": null
                         }
                       ]
                     }
@@ -874,12 +874,12 @@
                 {
                   "id": "group_nature",
                   "type": "group",
-                  "string": "Nature de la contrainte",
+                  "label": "Nature de la contrainte",
                   "col": 1,
                   "children": [
                     {
                       "key": "summary",
-                      "overrideLabel": null,
+                      "label": null,
                       "readOnly": true,
                       "fullWidth": true
                     }
@@ -906,7 +906,7 @@
                     }
                   ],
                   "type": "group",
-                  "string": "Cible et Périmètre",
+                  "label": "Cible et Périmètre",
                   "col": 2
                 },
                 {
@@ -916,7 +916,7 @@
                     {
                       "id": "page_incompatibilites",
                       "type": "page",
-                      "string": "Incompatibilités",
+                      "label": "Incompatibilités",
                       "highlightActive": true,
                       "children": [
                         {
@@ -947,7 +947,7 @@
                     {
                       "id": "page_succession",
                       "type": "page",
-                      "string": "Succession",
+                      "label": "Succession",
                       "highlightActive": true,
                       "children": [
                         {
@@ -970,7 +970,7 @@
                     {
                       "id": "page_horaires",
                       "type": "page",
-                      "string": "Horaires max.",
+                      "label": "Horaires max.",
                       "highlightActive": true,
                       "children": [
                         {
@@ -993,7 +993,7 @@
                     {
                       "id": "page_ordre",
                       "type": "page",
-                      "string": "Ordre",
+                      "label": "Ordre",
                       "highlightActive": true,
                       "children": [
                         {
@@ -1047,11 +1047,11 @@
       {
         "id": "page_cours",
         "type": "page",
-        "string": "Cours",
+        "label": "Cours",
         "children": [
           {
             "key": "course_ids",
-            "overrideLabel": null,
+            "label": null,
             "fullWidth": true,
             "readOnly": true,
             "widget": "many2many",
@@ -1099,32 +1099,32 @@
       {
         "id": "page_contraintes_mobiles",
         "type": "page",
-        "string": "Contraintes mobiles",
+        "label": "Contraintes mobiles",
         "children": [
           {
             "id": "group_max_horaire_m",
             "children": [
               {
                 "key": "max_hours_per_day",
-                "overrideLabel": "Journée",
+                "label": "Journée",
                 "readOnly": false,
                 "help": "Nombre maximum d'heures de cours qu'un enseignant peut effectuer par jour.\n- **Valeur type** : 6 à 8 heures.\n- **Impact** : Règle dure dans le solveur."
               },
               {
                 "key": "max_hours_per_am",
-                "overrideLabel": "Matin",
+                "label": "Matin",
                 "readOnly": false,
                 "help": "Volume d'heures maximum autorisées en matinée (avant 12h).\n- **Impact** : Permet de préserver la fatigue matinale."
               },
               {
                 "key": "max_hours_per_pm",
-                "overrideLabel": "Après-midi",
+                "label": "Après-midi",
                 "readOnly": false,
                 "help": "Volume d'heures maximum autorisées l'après-midi (à partir de 12h).\n- **Impact** : Permet d'éviter les surcharges de fin de journée."
               }
             ],
             "type": "group",
-            "string": "Max Horaire [M]",
+            "label": "Max Horaire [M]",
             "col": 3
           },
           {
@@ -1132,17 +1132,17 @@
             "children": [
               {
                 "key": "max_presence_days_per_week",
-                "overrideLabel": "Jours max / sem.",
+                "label": "Jours max / sem.",
                 "readOnly": false
               },
               {
                 "key": "max_presence_hours_per_day",
-                "overrideLabel": "Journées d'au plus (h)",
+                "label": "Journées d'au plus (h)",
                 "readOnly": false
               }
             ],
             "type": "group",
-            "string": "Maximum Présentiel [P]",
+            "label": "Maximum Présentiel [P]",
             "col": 2
           },
           {
@@ -1150,27 +1150,27 @@
             "children": [
               {
                 "key": "late_start_days_per_week",
-                "overrideLabel": "Commencer",
+                "label": "Commencer",
                 "readOnly": false
               },
               {
                 "key": "late_start_time",
-                "overrideLabel": "jours/sem. au plus tôt à",
+                "label": "jours/sem. au plus tôt à",
                 "readOnly": false
               },
               {
                 "key": "early_end_days_per_week",
-                "overrideLabel": "Terminer",
+                "label": "Terminer",
                 "readOnly": false
               },
               {
                 "key": "early_end_time",
-                "overrideLabel": "jours/sem. au plus tard à",
+                "label": "jours/sem. au plus tard à",
                 "readOnly": false
               }
             ],
             "type": "group",
-            "string": "Horaires Aménagés [A]",
+            "label": "Horaires Aménagés [A]",
             "col": 2
           },
           {
@@ -1178,17 +1178,17 @@
             "children": [
               {
                 "key": "min_free_days_per_week",
-                "overrideLabel": "Garantir (journées)",
+                "label": "Garantir (journées)",
                 "readOnly": false
               },
               {
                 "key": "min_free_half_days_per_week",
-                "overrideLabel": "Demi-journées libres",
+                "label": "Demi-journées libres",
                 "readOnly": false
               }
             ],
             "type": "group",
-            "string": "Plages Libres Garanties [G]",
+            "label": "Plages Libres Garanties [G]",
             "col": 2
           },
           {
@@ -1196,23 +1196,23 @@
             "children": [
               {
                 "key": "max_worked_am_per_week",
-                "overrideLabel": "Matin",
+                "label": "Matin",
                 "readOnly": false
               },
               {
                 "key": "max_worked_pm_per_week",
-                "overrideLabel": "Après-midi",
+                "label": "Après-midi",
                 "readOnly": false
               },
               {
                 "key": "only_one_half_day_per_day",
-                "overrideLabel": "Ne travailler \n qu'1/2 j. par j.",
+                "label": "Ne travailler \n qu'1/2 j. par j.",
                 "readOnly": false,
                 "help": "Interdire strictement d'avoir des cours prévus à la fois le matin et l'après-midi sur un même jour.\n- **Impact** : Règle dure du solveur."
               }
             ],
             "type": "group",
-            "string": "Maximum de demi-journées de travail [J]",
+            "label": "Maximum de demi-journées de travail [J]",
             "col": 2
           },
           {
@@ -1220,12 +1220,12 @@
             "children": [
               {
                 "key": "max_gap_hours_per_week",
-                "overrideLabel": "Nombre d'heures de trous tolérées",
+                "label": "Nombre d'heures de trous tolérées",
                 "readOnly": false
               }
             ],
             "type": "group",
-            "string": "Préférences d'Optimisation",
+            "label": "Préférences d'Optimisation",
             "col": 2
           },
           {
@@ -1237,7 +1237,7 @@
               }
             ],
             "type": "group",
-            "string": "Demi-pension",
+            "label": "Demi-pension",
             "col": 2
           },
           {
@@ -1245,17 +1245,17 @@
             "children": [
               {
                 "key": "max_site_changes_per_day",
-                "overrideLabel": "Par jour",
+                "label": "Par jour",
                 "readOnly": false
               },
               {
                 "key": "max_site_changes_per_week",
-                "overrideLabel": "Par semaine",
+                "label": "Par semaine",
                 "readOnly": false
               }
             ],
             "type": "group",
-            "string": "Changements de site maximum",
+            "label": "Changements de site maximum",
             "col": 2
           }
         ]
@@ -1263,7 +1263,7 @@
       {
         "id": "page_contraintes_fixes",
         "type": "page",
-        "string": "Contraintes fixes",
+        "label": "Contraintes fixes",
         "children": [
           {
             "id": "teachers_preference_grid",
@@ -1295,7 +1295,7 @@
       {
         "id": "page_contraintes_fixes",
         "type": "page",
-        "string": "Contraintes fixes",
+        "label": "Contraintes fixes",
         "children": [
           {
             "id": "non_teaching_staffs_preference_grid",
@@ -1311,11 +1311,11 @@
       {
         "id": "page_cours",
         "type": "page",
-        "string": "Cours",
+        "label": "Cours",
         "children": [
           {
             "key": "course_ids",
-            "overrideLabel": null,
+            "label": null,
             "fullWidth": true,
             "readOnly": true,
             "widget": "many2many",
@@ -1378,32 +1378,32 @@
       {
         "id": "page_contraintes_mobiles",
         "type": "page",
-        "string": "Contraintes mobiles",
+        "label": "Contraintes mobiles",
         "children": [
           {
             "id": "group_max_horaire_m",
             "children": [
               {
                 "key": "max_hours_per_day",
-                "overrideLabel": "Journée",
+                "label": "Journée",
                 "readOnly": false,
                 "help": "Nombre maximum d'heures de cours d'une classe par jour.\n- **Valeur type** : 6 à 8 heures."
               },
               {
                 "key": "max_hours_per_am",
-                "overrideLabel": "Matin",
+                "label": "Matin",
                 "readOnly": false,
                 "help": "Volume d'heures maximum autorisées en matinée (avant 12h)."
               },
               {
                 "key": "max_hours_per_pm",
-                "overrideLabel": "Après-midi",
+                "label": "Après-midi",
                 "readOnly": false,
                 "help": "Volume d'heures maximum autorisées l'après-midi (à partir de 12h)."
               }
             ],
             "type": "group",
-            "string": "Max Horaire [M]",
+            "label": "Max Horaire [M]",
             "col": 3
           },
           {
@@ -1411,27 +1411,27 @@
             "children": [
               {
                 "key": "late_start_days_per_week",
-                "overrideLabel": "Commencer",
+                "label": "Commencer",
                 "readOnly": false
               },
               {
                 "key": "late_start_time",
-                "overrideLabel": "jours/sem. au plus tôt à",
+                "label": "jours/sem. au plus tôt à",
                 "readOnly": false
               },
               {
                 "key": "early_end_days_per_week",
-                "overrideLabel": "Terminer",
+                "label": "Terminer",
                 "readOnly": false
               },
               {
                 "key": "early_end_time",
-                "overrideLabel": "jours/sem. au plus tard à",
+                "label": "jours/sem. au plus tard à",
                 "readOnly": false
               }
             ],
             "type": "group",
-            "string": "Horaires Aménagés [A]",
+            "label": "Horaires Aménagés [A]",
             "col": 2
           },
           {
@@ -1439,22 +1439,22 @@
             "children": [
               {
                 "key": "max_worked_am_per_week",
-                "overrideLabel": "Matin",
+                "label": "Matin",
                 "readOnly": false
               },
               {
                 "key": "max_worked_pm_per_week",
-                "overrideLabel": "Après-midi",
+                "label": "Après-midi",
                 "readOnly": false
               },
               {
                 "key": "only_one_half_day_per_day",
-                "overrideLabel": "N'avoir cours\n qu'1/2 j. par j.",
+                "label": "N'avoir cours\n qu'1/2 j. par j.",
                 "readOnly": false
               }
             ],
             "type": "group",
-            "string": "Maximum de demi-journées de cours [J]",
+            "label": "Maximum de demi-journées de cours [J]",
             "col": 2
           },
           {
@@ -1462,12 +1462,12 @@
             "children": [
               {
                 "key": "max_gap_hours_per_week",
-                "overrideLabel": "Nombre d'heures de trous tolérées",
+                "label": "Nombre d'heures de trous tolérées",
                 "readOnly": false
               }
             ],
             "type": "group",
-            "string": "Préférences d'Optimisation",
+            "label": "Préférences d'Optimisation",
             "col": 2
           },
           {
@@ -1479,7 +1479,7 @@
               }
             ],
             "type": "group",
-            "string": "Demi-pension",
+            "label": "Demi-pension",
             "col": 2
           },
           {
@@ -1487,17 +1487,17 @@
             "children": [
               {
                 "key": "max_site_changes_per_day",
-                "overrideLabel": "Par jour",
+                "label": "Par jour",
                 "readOnly": false
               },
               {
                 "key": "max_site_changes_per_week",
-                "overrideLabel": "Par semaine",
+                "label": "Par semaine",
                 "readOnly": false
               }
             ],
             "type": "group",
-            "string": "Changements de site maximum",
+            "label": "Changements de site maximum",
             "col": 2
           }
         ]
@@ -1505,7 +1505,7 @@
       {
         "id": "page_contraintes_fixes",
         "type": "page",
-        "string": "Contraintes fixes",
+        "label": "Contraintes fixes",
         "children": [
           {
             "id": "divisions_preference_grid",
@@ -1521,11 +1521,11 @@
       {
         "id": "page_cours",
         "type": "page",
-        "string": "Cours",
+        "label": "Cours",
         "children": [
           {
             "key": "course_ids",
-            "overrideLabel": null,
+            "label": null,
             "fullWidth": true,
             "readOnly": true,
             "widget": "many2many",
@@ -1583,11 +1583,11 @@
       {
         "id": "page_cours",
         "type": "page",
-        "string": "Cours",
+        "label": "Cours",
         "children": [
           {
             "key": "course_ids",
-            "overrideLabel": null,
+            "label": null,
             "fullWidth": true,
             "readOnly": true,
             "widget": "one2many",
@@ -1616,11 +1616,11 @@
       {
         "id": "page_contraintes",
         "type": "page",
-        "string": "Contraintes",
+        "label": "Contraintes",
         "children": [
           {
             "key": "subject_constraint_ids",
-            "overrideLabel": null,
+            "label": null,
             "fullWidth": true,
             "readOnly": true,
             "widget": "many2many",
@@ -2042,24 +2042,24 @@
       {
         "id": "group_emploi_du_temps_amenage",
         "type": "group",
-        "string": "Emploi du temps aménagé",
+        "label": "Emploi du temps aménagé",
         "col": 1,
         "children": [
           {
             "key": "course_adjustment_ids",
-            "overrideLabel": null
+            "label": null
           }
         ]
       },
       {
         "id": "group_cours_sans_accompagnant",
         "type": "group",
-        "string": "Cours sans accompagnant",
+        "label": "Cours sans accompagnant",
         "col": 1,
         "children": [
           {
             "key": "unaccompanied_courses",
-            "overrideLabel": null
+            "label": null
           }
         ]
       }
@@ -2073,7 +2073,7 @@
       {
         "id": "page_emploi_du_temps",
         "type": "page",
-        "string": "Emploi du temps",
+        "label": "Emploi du temps",
         "children": [
           {
             "id": "teachers_timetable_grid",
@@ -2093,7 +2093,7 @@
       {
         "id": "page_emploi_du_temps",
         "type": "page",
-        "string": "Emploi du temps",
+        "label": "Emploi du temps",
         "children": [
           {
             "id": "non_teaching_staffs_timetable_grid",
@@ -2113,7 +2113,7 @@
       {
         "id": "page_emploi_du_temps",
         "type": "page",
-        "string": "Emploi du temps",
+        "label": "Emploi du temps",
         "children": [
           {
             "id": "divisions_timetable_grid",
@@ -2133,7 +2133,7 @@
       {
         "id": "page_emploi_du_temps",
         "type": "page",
-        "string": "Emploi du temps",
+        "label": "Emploi du temps",
         "children": [
           {
             "id": "groups_timetable_grid",
@@ -2153,7 +2153,7 @@
       {
         "id": "page_emploi_du_temps",
         "type": "page",
-        "string": "Emploi du temps",
+        "label": "Emploi du temps",
         "children": [
           {
             "id": "students_timetable_grid",
@@ -2171,23 +2171,23 @@
       {
         "id": "group_poids_pedagogique",
         "type": "group",
-        "string": "Poids pédagogique maximal",
+        "label": "Poids pédagogique maximal",
         "col": 3,
         "children": [
           {
             "key": "max_pedagogic_weight_per_day",
             "readOnly": false,
-            "overrideLabel": "Par jour"
+            "label": "Par jour"
           },
           {
             "key": "max_pedagogic_weight_per_morning",
             "readOnly": false,
-            "overrideLabel": "Par matinée"
+            "label": "Par matinée"
           },
           {
             "key": "max_pedagogic_weight_per_afternoon",
             "readOnly": false,
-            "overrideLabel": "Par après-midi"
+            "label": "Par après-midi"
           }
         ]
       }

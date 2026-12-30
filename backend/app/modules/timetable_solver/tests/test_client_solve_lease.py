@@ -253,6 +253,22 @@ def test_result_without_lease_is_refused(db):
     assert not _placed(db)
 
 
+def test_result_body_is_validated_by_its_model(db):
+    # Corps typé (audit SEP-3, `SolverResultBody`) : un champ manquant ou du mauvais type est refusé
+    # par la validation, avec l'enveloppe d'erreur commune, avant toute écriture.
+    lease = _claim().json()["lease_id"]
+    payload = _solved(lease)
+    missing = _post_result({key: value for key, value in payload.items() if key != "id_by_index"})
+    assert missing.status_code == 422 and missing.json()["code"] == "VALIDATION_ERROR"
+    wrong = _post_result({**payload, "course_ids": "4,9"})
+    assert wrong.status_code == 422 and wrong.json()["code"] == "VALIDATION_ERROR"
+    assert not _placed(db)
+    # Le bail est toujours là : le bon corps est ensuite enregistré.
+    saved = _post_result(payload)
+    assert saved.status_code == 200 and saved.json()["status"] == "success"
+    assert set(saved.json()) <= {"status", "hard_score", "medium_score", "soft_score", "next"}
+
+
 def test_result_of_another_engine_is_refused_and_the_lock_given_back(db):
     lease = _claim().json()["lease_id"]
     refused = _post_result({**_solved(lease), "engine_version": "0.0.0+ancien"})

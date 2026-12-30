@@ -10,20 +10,13 @@
 // ce qu'elle lit (GenericList.vue, `needed-fields`), et l'écran redemande les lignes avec ce champ
 // en plus (App.vue). Une liste sans colonnes déclarées montre tous les champs : pas de projection.
 import type { DomainNode } from './domain';
+import type { ListConfig } from '../types/ui';
 import { domainFieldNames } from './fieldExpressions';
 import { thumbnailVersionKey } from './avatarUrl';
 
-/** Ce qu'une liste lit d'une ligne (sous-ensemble de `ListConfig`, GenericList.vue). */
-export interface ProjectedListConfig {
-  columns?: Record<string, { readOnly?: unknown; visibleByDefault?: boolean }>;
-  treeBy?: string;
-  groupBy?: Array<string | { key: string }>;
-  defaultOrder?: string;
-  decorations?: Record<string, unknown>;
-  // Actions par ligne : la ligne doit satisfaire leur `domain` pour montrer le bouton.
-  rowActions?: Array<{ domain?: DomainNode }>;
-  predefinedFilters?: Array<{ domain?: DomainNode }>;
-}
+/** Ce qu'une liste lit d'une ligne : une partie de ses réglages (`ListConfig`, types/ui.ts). */
+export type ProjectedListConfig = Pick<ListConfig, 'columns' | 'treeBy' | 'groupBy' | 'defaultOrder' | 'decorations'
+  | 'rowActions' | 'predefinedFilters'>;
 
 /** Ce que la liste lit d'un champ, hors sa valeur : ses conditions, sa vignette. */
 export interface ProjectedField {
@@ -75,7 +68,7 @@ export function listReadFields(params: {
     if (field?.type === 'binary' && field.widget === 'image') names.add(thumbnailVersionKey(key));
   }
   if (config.treeBy) names.add(config.treeBy);
-  for (const level of config.groupBy || []) names.add(fieldOfSpec(typeof level === 'string' ? level : level.key));
+  for (const level of config.groupBy || []) names.add(fieldOfSpec(level));
   for (const part of (config.defaultOrder || '').split(',')) if (part.trim()) names.add(fieldOfSpec(part));
   Object.values(config.decorations || {}).forEach(addCondition);
   (config.rowActions || []).forEach((action) => addCondition(action.domain));

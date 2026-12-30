@@ -1,108 +1,36 @@
 // Types métier de l'emploi du temps (enseignants, salles, classes, créneaux, cours…), propres au module
 // timetable_base (audit d'architecture MOD-2 : le socle du front ne connaît plus ces types).
+//
+// Audit d'architecture SEP-3 : ce sont les schémas de lecture GÉNÉRÉS depuis le contrat du serveur
+// (types/api.generated.ts, `npm run api:types`), plus écrits à la main — la dérive relevée par l'audit
+// (`Teacher.name`, qui n'existe pas) ne peut plus se reproduire. Seul ce que la lecture de la grille
+// garantit (relations toujours présentes, projection `grid` de Course) et ce que l'interface ajoute
+// (morceau d'emploi du temps d'un élève) est précisé ici.
+import type { Present, Provided, ReadRecord } from '../../types/api';
 
-export interface Teacher {
-  id: number;
-  name: string;
-  // Calculé côté backend (base.py, CRUDMixin — exposé sur tout modèle), pas stocké — présent sur
-  // toute ressource générique renvoyée par l'API, voir resourceFormatters.ts.
-  display_name?: string;
-  school_id: number;
-  // Compte rattaché (enseignant qui se connecte) : le visualiseur s'ouvre sur son emploi du temps.
-  user_id?: number | null;
-}
+export type Teacher = ReadRecord<'teachers'>;
+export type NonTeachingStaff = ReadRecord<'non_teaching_staffs'>;
+export type Classroom = ReadRecord<'classrooms'>;
+export type Division = ReadRecord<'divisions'>;
+export type Timeslot = ReadRecord<'timeslots'>;
+export type Group = ReadRecord<'groups'>;
+export type ClassPart = ReadRecord<'class_parts'>;
+export type Material = ReadRecord<'materials'>;
+export type Period = ReadRecord<'periods'>;
+export type CourseClassroomRequirement = ReadRecord<'course_classroom_requirements'>;
 
-export interface NonTeachingStaff {
-  id: number;
-  first_name: string;
-  last_name: string;
-  role: string;
-  display_name?: string;
-  school_id: number;
-}
+// Relations d'un cours lues par la grille (projection `grid`) : des listes, jamais absentes.
+type GridCourseRelations = 'teacher_ids' | 'non_teaching_staff_ids' | 'division_ids' | 'classroom_requirement_ids'
+  | 'group_ids';
 
-export interface Classroom {
-  id: number;
-  name: string;
-  capacity: number;
-  display_name?: string;
-  school_id: number;
-}
-
-export interface Division {
-  id: number;
-  name: string;
-  display_name?: string;
-  school_id: number;
-}
-
-export interface Timeslot {
-  id: number;
-  day_of_week: number;
-  day_of_week_str?: string;
-  minutes_from_midnight: number;
-}
-
-export interface Group {
-  id: number;
-  display_name: string;
-  school_id?: number;
-}
-
-export interface ClassPart {
-  id: number;
-  display_name: string;
-}
-
-export interface Material {
-  id: number;
-  name: string;
-  display_name?: string;
-}
-
-export interface Period {
-  id: number;
-  code: string;
-  name: string;
-  period_type_id: number;
-}
-
-export interface Course {
-  id: number;
-  subject_id?: number | null;
-  teacher_ids: number[];
-  non_teaching_staff_ids: number[];
-  division_ids: number[];
-  timeslot_id: number | null;
-  // Ids des lignes CourseClassroomRequirement du cours (voir plan salles §1.4/§1.5) — PAS des ids
-  // de Classroom directement (chaque ligne peut pointer vers une salle précise OU un groupe, avec
-  // une quantity). Pour la salle/le groupe réel, voir CourseClassroomRequirement / dataStore
-  // courseClassroomIdsMap (course_id -> classroom_id[] résolus, pour l'affichage/filtrage grille).
-  classroom_requirement_ids: number[];
-  group_ids: number[];
-  class_part_ids?: number[];
-  material_ids?: number[];
-  period_ids?: number[];
-  period_type_id?: number | null;
-  is_pinned: boolean;
-  duration_minutes: number;
-  week_type: 'A' | 'B' | 'W' | 'Q';
-  parent_id?: number | null;
-  is_composed?: boolean;
-  children_ids?: number[];
-  decomposition_status?: string | null;
-  // classroom_requirement_ids : dict {classroom_id: quantité restante}, pas un tableau plat comme
-  // les 6 autres relations (voir plan salles §1.5) — CourseClassroomRequirement.quantity oblige.
+// Créneau : toujours lu par la grille, `null` pour un cours non placé.
+export type Course = Omit<Provided<Present<ReadRecord<'courses'>, GridCourseRelations>, 'timeslot_id'>, 'underventilated_resource_ids'> & {
+  // `classroom_requirement_ids` : dict {classroom_id: quantité restante}, pas une liste plate comme
+  // les autres relations (voir plan salles §1.5) — CourseClassroomRequirement.quantity oblige. Le
+  // schéma le publie en objet libre.
   underventilated_resource_ids?: (Record<string, number[]> & { classroom_requirement_ids?: Record<string, number> }) | null;
   // Morceau de l'emploi du temps effectif d'un élève (filtre « Élèves » du visualiseur) : copie du
   // cours avec l'heure, la durée et les semaines du morceau. `id` reste celui du vrai cours, que la
-  // fiche T et le glisser-déposer déplacent en entier.
+  // fiche T et le glisser-déposer déplacent en entier. Propre à l'interface (studentTimetables.ts).
   student_piece?: { student_id: number; key: string; partial: boolean };
-}
-
-export interface CourseClassroomRequirement {
-  id: number;
-  course_id: number;
-  classroom_id: number;
-  quantity: number;
-}
+};

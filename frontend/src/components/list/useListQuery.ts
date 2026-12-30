@@ -10,7 +10,7 @@ import { pickListData, serverDomainOf, type GroupByLevel, type ListData, type Li
 import { useMemoryListData } from '../../composables/useMemoryListData';
 import { useServerListData, type ServerListSource } from '../../composables/useServerListData';
 import type { DomainNode } from '../../utils/domain';
-import type { ListConfig, ListField, ListItem } from './listTypes';
+import type { ListConfig, FieldDef, ListItem } from './listTypes';
 
 export interface ListQuerySource {
   items?: ListItem[];
@@ -21,7 +21,7 @@ export interface ListQuerySource {
 
 export interface ListQueryOptions {
   isServerList: ComputedRef<boolean>;
-  getFieldDef: (key: string) => ListField | undefined;
+  getFieldDef: (key: string) => FieldDef | undefined;
   getDisplayValue: (item: ListItem, key: string) => string;
   isColumnSortable: (key: string) => boolean;
   activeDomain: ComputedRef<DomainNode>;

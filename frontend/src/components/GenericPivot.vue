@@ -25,7 +25,7 @@
           <thead>
             <tr>
               <th v-for="(dim, i) in rowDims" :key="'dim-' + i">{{ dimHeaderLabel(dim) }}</th>
-              <th v-for="col in fixedColumns" :key="col.key">{{ col.overrideLabel || fieldLabel(col.field) }}</th>
+              <th v-for="col in fixedColumns" :key="col.key">{{ col.label || fieldLabel(col.field) }}</th>
               <th v-for="colVal in sortedColValues" :key="colVal">{{ colLabel(colVal) }}</th>
             </tr>
           </thead>
@@ -110,33 +110,19 @@ import { formatDuration, formatNumber } from '../utils/format';
 import { $gettext, $ngettext } from '../i18n';
 import { selectionConditionMet } from '../utils/fieldExpressions';
 import { fallbackRelationLabel, relationNamesOf } from '../utils/relationNames';
+import type { PivotConfig, PivotDimension } from '../types/ui';
 
 const queryClient = useQueryClient();
 
-interface RowDim {
-  field: string;
-  explode?: boolean;
-  overrideLabel?: string;
-}
+type RowDim = PivotDimension;
 
+// Réglages du tableau croisé : une seule définition, celle du ui.json (types/ui.ts, PivotConfig) —
+// `allowSelection` (vrai par défaut) : case à cocher et barre d'actions groupées ; `selectionLabel` :
+// texte du compteur de sélection, `%{count}` remplacé par le nombre d'enregistrements choisis, traduit
+// par le serveur comme les autres libellés.
 const props = defineProps<{
   resourceKey: string;
-  pivotConfig: {
-    row: RowDim | RowDim[];
-    columns?: Array<{ key: string; field: string; agg: string; overrideLabel?: string }>;
-    matrix: { field: string; cell: { type: 'aggregate' | 'list'; field: string; agg?: string } };
-    colorField?: string;
-    // Case à cocher + barre d'actions groupées (ex: Aligner/Désaligner) — true par défaut. À
-    // désactiver explicitement (false) pour un pivot purement informatif où sélectionner une
-    // cellule n'a pas de sens métier (ex: "Heures par discipline / MEF", qui ne fait que sommer
-    // par discipline/MEF, sans axe permettant de choisir QUELS services associer entre eux).
-    allowSelection?: boolean;
-    // Texte du compteur de sélection, `%{count}` remplacé par le nombre d'enregistrements choisis
-    // (ex. « Services sélectionnés : %{count} »). Clé de libellé du ui.json, traduite par le
-    // serveur comme les autres (DISPLAY_KEYS). Sans elle : texte neutre, le pivot pouvant porter
-    // sur n'importe quelle ressource (audit GEN-6 point 5).
-    selectionLabel?: string;
-  };
+  pivotConfig: PivotConfig;
 }>();
 
 const resourceSchema = useResourceSchema();
@@ -181,7 +167,7 @@ function fieldLabel(field: string): string {
 }
 
 function dimHeaderLabel(dim: RowDim): string {
-  return dim.overrideLabel || fieldLabel(dim.field);
+  return dim.label || fieldLabel(dim.field);
 }
 
 function nameOf(field: string, value: unknown): string {

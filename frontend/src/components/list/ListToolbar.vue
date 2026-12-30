@@ -92,7 +92,7 @@ import GenericListFilterPicker from '../GenericListFilterPicker.vue';
 import { useCompactToolbar } from '../../composables/useCompactToolbar';
 import type { DateGroupGranularity, GroupByLevel } from '../../composables/listData';
 import type { DomainNode } from '../../utils/domain';
-import type { CustomFilterRecord, ListField } from './listTypes';
+import type { CustomFilterRecord, FieldDef } from './listTypes';
 
 defineProps<{
   multiSelect: boolean;
@@ -102,7 +102,7 @@ defineProps<{
   total: number;
   showGroupBy: boolean;
   groupBy: GroupByLevel[];
-  groupableFields: ListField[];
+  groupableFields: FieldDef[];
   granularities: DateGroupGranularity[];
   showFilter: boolean;
   predefinedFilters: Array<{ name: string; domain: DomainNode }>;

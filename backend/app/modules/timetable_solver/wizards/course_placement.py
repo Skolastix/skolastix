@@ -94,7 +94,7 @@ class WizardCoursePlacement(TransientModel):
                     {"key": "info_html", "type": "html", "label": None},
                     # Réglage du moteur, replié (archive/proposition_assistants_calcul.md) ; hors sélection,
                     # son seul champ est invisible et le pli n'est pas affiché du tout.
-                    {"type": "group", "string": N_("Paramètres avancés"), "foldable": True, "col": 1,
+                    {"type": "group", "label": N_("Paramètres avancés"), "foldable": True, "col": 1,
                      "summary": N_("arrêt après {max_no_progress_seconds} sans amélioration"),
                      "children": [
                          {"key": "max_no_progress_seconds", "label": N_("Arrêt si aucune amélioration pendant"), "type": "number",

@@ -3,7 +3,7 @@
 // de GenericList.vue (audit d'architecture GEN-1, étape 3) sans changement de comportement.
 import { computed, type ComputedRef } from 'vue';
 import { formatDuration, formatNumber } from '../../utils/format';
-import type { ListColumn, ListConfig, ListField, ListItem } from './listTypes';
+import type { ListColumn, ListConfig, FieldDef, ListItem } from './listTypes';
 
 export interface ListTotalsSource {
   items?: ListItem[];
@@ -11,7 +11,7 @@ export interface ListTotalsSource {
 }
 
 export interface ListTotalsOptions {
-  getFieldDef: (key: string) => ListField | undefined;
+  getFieldDef: (key: string) => FieldDef | undefined;
   isServerList: ComputedRef<boolean>;
   visibleColumns: ComputedRef<ListColumn[]>;
   // Lignes affichées (useListQuery.ts), lues seulement quand le pied de tableau est rendu.
@@ -27,7 +27,7 @@ export function useListTotals(props: ListTotalsSource, options: ListTotalsOption
   // numériques : ce sont les deux seuls types où une déclaration de champ fait autorité contre le
   // typeof runtime (une relation sans "type" explicite retombe sur 'text' par défaut — un défaut de
   // rendu de formulaire, pas une vraie déclaration — donc le repli typeof doit rester actif pour ne
-  // pas cesser de sommer un champ related réellement numérique). ListColumnConfig.hideTotal exclut une
+  // pas cesser de sommer un champ related réellement numérique). ColumnConfig.hideTotal exclut une
   // colonne précise même si elle est numérique. Réutilisé par columnTotals (pied de page) ET par les
   // sous-totaux de groupe — même règle "colonne numérique", ensembles de lignes différents.
   function isSummableColumn(key: string): boolean {
@@ -47,7 +47,7 @@ export function useListTotals(props: ListTotalsSource, options: ListTotalsOption
     .map(col => col.key)
     .filter(key => isSummableColumn(key) && (!isServerList.value || !!getFieldDef(key)?.aggregator)));
 
-  // Agrégat d'une colonne (ListColumnConfig.aggregator, sur le panneau ou sur la colonne d'un widget
+  // Agrégat d'une colonne (ColumnConfig.aggregator, sur le panneau ou sur la colonne d'un widget
   // relationnel) : somme par défaut, ou moyenne des valeurs renseignées.
   function columnAggregator(key: string): 'sum' | 'avg' {
     return (props.listConfig?.columns?.[key]?.aggregator ?? getFieldDef(key)?.aggregator) === 'avg' ? 'avg' : 'sum';

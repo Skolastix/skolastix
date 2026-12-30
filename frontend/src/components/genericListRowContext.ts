@@ -1,21 +1,13 @@
 import type { InjectionKey } from 'vue';
-import type { DomainNode } from '../utils/domain';
+import type { RowAction } from '../types/ui';
 import type { ResolvedWidget } from './widgets/registry';
 
 // Bouton d'action sur chaque ligne d'une liste (listConfig.rowActions, architecture.md « Actions
 // par ligne des listes ») : appelle la méthode `method` du modèle par l'appel générique de méthode
 // (droits habituels). Dans une liste de ressource, sur l'enregistrement de la ligne ; dans une
 // liste intégrée (list_preview), sur l'enregistrement de la fiche, avec la ligne en paramètre
-// `row` (ListPreviewField.vue). `domain` : la ligne doit le satisfaire pour montrer le bouton (même
-// évaluateur que les filtres) ; `confirm` : question posée avant l'appel.
-export interface RowAction {
-  id: string;
-  label: string;
-  method: string;
-  icon?: string;
-  domain?: DomainNode;
-  confirm?: string;
-}
+// `row` (ListPreviewField.vue). Défini avec les autres clés des écrans (types/ui.ts, GEN-4).
+export type { RowAction };
 
 // Contexte partagé entre GenericList.vue (racine, propriétaire de tout l'état) et les composants de
 // ligne qu'il instancie — GenericListRow.vue (ligne de donnée) et GenericListGroupHeaderRow.vue

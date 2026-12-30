@@ -1018,7 +1018,7 @@ class WizardStsImport(TransientModel):
                     {"key": "sts_file", "label": N_("Fichier STS-web"), "type": "binary"},
                     {
                     "type": "group",
-                    "string": N_("Périmètre de l'import"),
+                    "label": N_("Périmètre de l'import"),
                     "children": [
                         {"key": "import_school", "label": N_("Importer les données communes de l'établissement (nom, académie, adresse, coordonnées…)"), "type": "boolean"},
                         {"key": "import_disciplines", "label": N_("Importer les disciplines"), "type": "boolean"},
