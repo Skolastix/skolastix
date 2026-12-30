@@ -5,7 +5,7 @@ proposition_pre_rentree.md, décision 4, lot 4, étape 3).
 Ouvert depuis le menu Actions de l'écran « 1. Besoins › Groupes de spécialité », sur les lignes de
 seuils sélectionnées (action `bulk_wizard` de SpecialtyGroupConfig, `active_ids`). Pour chaque ligne,
 il crée les groupes nécessaires, **vides** (aucune partie de classe : les élèves y entrent au second
-temps, « Ranger les élèves dans les groupes »), chacun avec son effectif prévu et **un service de
+temps, « Répartir les élèves dans les groupes »), chacun avec son effectif prévu et **un service de
 groupe**, rattaché à la ligne de MEF de la spécialité passée à « pas de service par classe » — le
 besoin est ainsi chiffré dans le TRMD dès la phase 1, sans aucun service en classe entière (cause 1
 du double comptage, constat C7).
@@ -27,7 +27,7 @@ from backend.app.modules.timetable_preparation.models.specialty_group_config imp
 INTRO = N_(
     "<p>Crée, pour chaque spécialité sélectionnée, les groupes nécessaires, <b>vides</b>, avec leur "
     "effectif prévu et un service chacun : le besoin compte dans le TRMD dès maintenant. Les élèves "
-    "y entreront plus tard, avec « Ranger les élèves dans les groupes » (2. Élèves).</p>"
+    "y entreront plus tard, avec « Répartir les élèves dans les groupes » (2. Élèves).</p>"
     "<p>Une spécialité qui a déjà des groupes les voit <b>remplacés</b> : l'aperçu dit ce qui "
     "disparaît.</p>"
 )
@@ -44,7 +44,7 @@ def _group_sizes(config: SpecialtyGroupConfig) -> list[int]:
 
 
 def _existing_footprint(db: Session, group_ids: list[int]) -> dict:
-    """Ce que remplacer ces groupes fait disparaître : élèves rangés, cours générés, dont placés."""
+    """Ce que remplacer ces groupes fait disparaître : élèves répartis, cours générés, dont placés."""
     from backend.app.modules.base_school.models.group import Group
     from backend.app.modules.timetable_base.models.course import Course
     if not group_ids:
@@ -287,7 +287,7 @@ class WizardSpecialtyGroupCreation(TransientModel):
         if result["replaced_groups"]:
             lines.append(ngettext("{count} groupe précédent remplacé.", "{count} groupes précédents remplacés.",
                                   result["replaced_groups"], count=result["replaced_groups"]))
-        lines.append(_("Les élèves y entreront avec « Ranger les élèves dans les groupes » (2. Élèves)."))
+        lines.append(_("Les élèves y entreront avec « Répartir les élèves dans les groupes » (2. Élèves)."))
         return {
             "result_html": "".join(f"<p>{esc(line)}</p>" for line in lines),
             "mutated_resources": ["specialty_group_configs", "groups", "services", "mef_services", "courses"],

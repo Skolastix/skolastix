@@ -653,13 +653,13 @@ L'alignement quitte les tableaux de contrôle pour l'écran de saisie des besoin
 | Sous-groupe | B. Par phase, retenu (14 entrées, avec la décision 4) | B + P7, moins d'entrées (11) — écarté | Étape portée (pastille) |
 |---|---|---|---|
 | 1. Besoins (nov. – mars) | MEF · Services par classe · Tous les services (alignements) · Heures par discipline / MEF · Répartitions par discipline / division · Groupes de spécialité · TRMD et dotation | MEF · Services par classe · Tous les services (alignements) · Contrôle des besoins · TRMD et dotation | MEF |
-| 2. Élèves (juin) | Élèves à regrouper / séparer · ▶ Affecter les élèves aux classes · ▶ Ranger les élèves dans les groupes | Élèves à regrouper / séparer · ▶ Affecter les élèves aux classes · ▶ Générer les groupes de spécialité (seuils dans l'assistant) | Élèves |
+| 2. Élèves (juin) | Élèves à regrouper / séparer · ▶ Affecter les élèves aux classes · ▶ Répartir les élèves dans les groupes | Élèves à regrouper / séparer · ▶ Affecter les élèves aux classes · ▶ Générer les groupes de spécialité (seuils dans l'assistant) | Élèves |
 | 3. Équipes (juillet) | ▶ Affecter les professeurs · Heures par professeur / division · Professeurs par discipline / division | ▶ Affecter les professeurs · Contrôle des équipes | Services (services pourvus) |
 | 4. Cours (juillet) | ▶ Générer les cours | ▶ Générer les cours | Cours |
 
 **Ajusté le 30 décembre 2026 (forme de la décision 4, déjà reporté dans la colonne B)** : « 1. Besoins » gagne « Groupes de
 spécialité » (avant « TRMD et dotation », qu'il alimente) ; « 2. Élèves » remplace « Seuils de
-spécialité » et « ▶ Générer les groupes de spécialité » par « ▶ Ranger les élèves dans les
+spécialité » et « ▶ Générer les groupes de spécialité » par « ▶ Répartir les élèves dans les
 groupes ». Le menu retenu compte 14 entrées (figure 5, colonne B).
 
 Précisions :
@@ -1107,7 +1107,7 @@ est dessiné à la même échelle avec des valeurs illustratives ; le texte prim
 | [p6-tableaux-croises.png](proposition_pre_rentree/p6-tableaux-croises.png) | 6 | P7 : les quatre tableaux croisés actuels, puis « Contrôle des besoins » avec son choix de vue (écarté, décision 3) |
 | [p7-seuils.png](proposition_pre_rentree/p7-seuils.png) | 7 | P7 : « Seuils de spécialité » et l'assistant actuels, puis l'assistant avec les seuils dans sa première étape (écarté le 30 décembre, décision 4) |
 | [p8-liens-trmd.png](proposition_pre_rentree/p8-liens-trmd.png) | 8 | Décision 5 revue : la loupe du TRMD avec « Ouvrir dans l'écran Enseignants », puis l'écran Enseignants ouvert sur ces enseignants |
-| [p9-groupes-specialite.png](proposition_pre_rentree/p9-groupes-specialite.png) | 9 | Décision 4 : l'écran de génération des groupes d'EDT redessiné, l'écran « 1. Besoins › Groupes de spécialité » et l'assistant « 2. Élèves › ▶ Ranger les élèves dans les groupes » |
+| [p9-groupes-specialite.png](proposition_pre_rentree/p9-groupes-specialite.png) | 9 | Décision 4 : l'écran de génération des groupes d'EDT redessiné, l'écran « 1. Besoins › Groupes de spécialité » et l'assistant « 2. Élèves › ▶ Répartir les élèves dans les groupes » |
 | [p10-liens-parties.png](proposition_pre_rentree/p10-liens-parties.png) | 10 | P10 : l'affichage « Liens entre parties » d'EDT redessiné, puis l'onglet « Liens entre parties » de la fiche Classe et l'action « Supprimer les liens facultatifs » |
 
 Les captures d'Index Éducation ne sont pas recopiées dans le dépôt (elles appartiennent à Index,
@@ -1131,7 +1131,7 @@ points 2 à 4.
 
 *Proposition d'origine ; la forme retenue (décision 4, plus bas) diffère : pas de services
 prévisionnels à remplacer — « ▶ Créer les groupes » crée dès la phase 1 les groupes et leurs
-services, et le second temps ne fait que ranger les élèves.*
+services, et le second temps ne fait que répartir les élèves.*
 
 1. **Besoins** : le nombre de groupes par spécialité et par niveau (saisi, ou calculé depuis les
    vœux et les seuils) alimente les services prévisionnels et donc le TRMD.
@@ -1161,7 +1161,7 @@ se fait sans classes, c'est la **structure** (combien de groupes, quels aligneme
 à chiffrer les besoins.
 
 *Ce que fait Skolastix* : un seul geste, après les classes. L'assistant calcule les groupes, crée
-une partition « SPEC_<matière> » et ses parties dans chaque classe, y range les élèves, assemble les
+une partition « SPEC_<matière> » et ses parties dans chaque classe, y répartit les élèves, assemble les
 groupes à partir de ces parties et crée un service par groupe. Dans le modèle, un élève n'appartient
 à un groupe **qu'au travers des parties de sa classe** (`Group.class_parts`,
 `StudentClassPartLink`) : un groupe sans classes n'a pas d'élèves. Les élèves sans classe sont
@@ -1178,7 +1178,7 @@ parties de leur ancienne classe.
   groupes (vides, avec leur effectif prévu) et leurs services à partir des vœux et des seuils, ce
   qui chiffre les besoins dans le TRMD dès la phase 1 (P6, premier temps) sans aucun service de
   classe (la cause du bug C7 disparaît) ; (2) **affectation des élèves aux groupes** après les
-  classes, qui crée les parties de classe et y range les élèves. Le modèle le permet (un groupe peut
+  classes, qui crée les parties de classe et y répartit les élèves. Le modèle le permet (un groupe peut
   exister avant ses parties), mais l'assistant est à refaire en deux, et les écrans comme le calcul
   doivent supporter un groupe sans parties pendant la préparation. Coût moyen à élevé.
 - **C. Générer les groupes sans aucune classe** (appartenance directe d'un élève à un groupe) :
@@ -1217,7 +1217,7 @@ affichages, sur des données qui restent.
 - **Un assistant à deux modes** (« structure » ou « élèves ») : un seul nom pour deux gestes séparés
   de trois mois ; on ne sait pas lequel lancer. Écarté.
 - **Deux assistants** : « ▶ Créer les groupes de spécialité » (seuils dans sa première étape, comme
-  décidé d'abord en P7 — décision 3, depuis ajustée) puis « ▶ Ranger les élèves dans les groupes ». Simple, mais le résultat du premier
+  décidé d'abord en P7 — décision 3, depuis ajustée) puis « ▶ Répartir les élèves dans les groupes ». Simple, mais le résultat du premier
   disparaît avec lui : pour revoir le nombre de groupes, un seuil, ou désigner un enseignant, il
   faut relancer ou chercher les groupes dans Ressources ; et les seuils, saisis dans un brouillon,
   n'ont pas d'écran où on les relit.
@@ -1234,13 +1234,13 @@ affichages, sur des données qui restent.
        relancer sur une ligne remplace ses groupes (avec l'avertissement de P8 s'il y a des cours
        placés). **Actions › « Ajouter les spécialités demandées »** crée les lignes des spécialités
        qui ont des vœux sans seuil (valeur par défaut) : fini l'aller-retour décrit en P7.
-  2. **« 2. Élèves › ▶ Ranger les élèves dans les groupes »** (juin), juste après « ▶ Affecter les
+  2. **« 2. Élèves › ▶ Répartir les élèves dans les groupes »** (juin), juste après « ▶ Affecter les
      élèves aux classes » : choix du niveau, aperçu (élèves sans classe signalés et laissés de côté,
-     spécialités demandées sans groupe, parties de classe à créer), puis rangement : chaque élève
+     spécialités demandées sans groupe, parties de classe à créer), puis répartition : chaque élève
      dans un groupe de chacune de ses spécialités, sans dépasser l'effectif prévu ; les parties de
      classe et leurs liens sont créés à ce moment ; option « Supprimer les parties restées vides »
      (EDT les garde « potentielles » pour faciliter les changements de classe, puis propose de les
-     supprimer). Relancer remplace le rangement précédent.
+     supprimer). Relancer remplace la répartition précédente.
 
 *Pourquoi cette forme.*
 - **Les seuils ont un écran qui reste.** Ils sont enregistrés (`SpecialtyGroupConfig`), relus et
@@ -1248,7 +1248,7 @@ affichages, sur des données qui restent.
   l'objection du 30 décembre — des seuils saisis dans un assistant, modèle transitoire, ne se
   relisent nulle part — et **remplace la partie « seuils dans l'assistant » de la décision 3**.
 - **La structure est une donnée de travail, pas le résultat d'un calcul jetable** : on y désigne les
-  enseignants (facultatif, comme EDT), on la corrige, on la relit en juin avant de ranger les élèves.
+  enseignants (facultatif, comme EDT), on la corrige, on la relit en juin avant de répartir les élèves.
 - **Deux moments, deux entrées, chacune dans sa phase** : le besoin en février, les élèves en juin.
 - **Rien de propre à cet écran** : une liste avec des champs calculés non stockés et deux champs
   modifiables dans la ligne, un détail filtré par la ligne choisie (`role: "detail"`), le menu
@@ -1271,7 +1271,7 @@ affichages, sur des données qui restent.
 aujourd'hui des parties) ; le lien entre une ligne de seuils et ses groupes (les groupes n'ont pas
 de matière, seules leurs parties en ont : passer par leurs services, ou ajouter le lien).
 
-![Figure 9 — décision 4 : l'écran de génération d'EDT (redessiné), l'écran « Groupes de spécialité » et l'assistant « Ranger les élèves dans les groupes » (retenus, décision 4)](proposition_pre_rentree/p9-groupes-specialite.png)
+![Figure 9 — décision 4 : l'écran de génération d'EDT (redessiné), l'écran « Groupes de spécialité » et l'assistant « Répartir les élèves dans les groupes » (retenus, décision 4)](proposition_pre_rentree/p9-groupes-specialite.png)
 
 ### P7. Moins d'entrées (C8)
 
@@ -1535,9 +1535,9 @@ STS reste gouvernée par son propre champ, indépendant.
    sont de la même classe — à imposer) et un champ calculé `common_student_count`.
 2. **Ressources › Classes › Actions › « Supprimer les liens facultatifs »**, sur les classes
    sélectionnées : ôte les liens sans élève commun, avec un aperçu du nombre par classe. Proposé
-   aussi en option à la fin de « ▶ Ranger les élèves dans les groupes » (décision 4), comme le fait
+   aussi en option à la fin de « ▶ Répartir les élèves dans les groupes » (décision 4), comme le fait
    EDT après « Affecter les élèves aux groupes ».
-3. **Le lien suit les élèves** : ranger un élève dans une partie **recrée** le lien avec chaque
+3. **Le lien suit les élèves** : mettre un élève dans une partie **recrée** le lien avec chaque
    partie de sa classe où il est déjà, s'il avait été ôté. Sans cela, ôter des liens deviendrait
    dangereux.
 
@@ -1616,8 +1616,8 @@ un lien depuis la fenêtre de conflit du visualiseur, comme le mode diagnostic d
 |---|---|---|
 | 1 | Garder les retouches locales des services (P3) ? | **Décidé le 29 décembre 2026 : C, champ par champ, comme EDT**, avec les trois compléments (ne recopier que les champs modifiés, « Réinitialiser depuis le MEF » et colonne « Conforme au MEF », alignements traités en bloc) |
 | 2 | Place d'« Élèves » dans Ressources (P2) ? | **Décidé le 29 décembre 2026 : après « Groupes »** |
-| 3 | Réorganiser le menu par phase (P4) ? | **Décidé le 29 décembre 2026 : B + seuils dans l'assistant, 13 entrées** ; *ajusté le 30 décembre 2026 par la forme de la décision 4* : les seuils ne vont pas dans l'assistant mais dans l'écran « 1. Besoins › Groupes de spécialité », et « ▶ Générer les groupes de spécialité » devient « 2. Élèves › ▶ Ranger les élèves dans les groupes » — **14 entrées** (figure 5) — menu par phase, les quatre tableaux croisés gardés séparés dans leur phase (éventuellement renommés selon leur usage), « Seuils de spécialité » remplacé par l'écran « Groupes de spécialité » ; fusion des tableaux croisés écartée |
-| 4 | Groupes de spécialité et classes (P6) ? *Reformulée le 30 décembre 2026 : même EDT n'affecte les élèves aux groupes qu'une fois dans leurs classes ; seule la structure des groupes se fait avant.* | **Décidé le 30 décembre 2026 : B, deux temps comme EDT** — (1) structure des groupes et leurs services, à partir des vœux et des seuils, avant les classes (besoins chiffrés dans le TRMD dès la phase 1, plus de service de classe pour une spécialité) ; (2) élèves rangés dans les groupes après l'affectation aux classes (parties de classe créées alors). P1 (bug C7) est réalisé dans le même lot 4, comme exigence de la nouvelle action « ▶ Créer les groupes ». Le critère « parcours de spécialités » dans l'affectation aux classes (option A) peut s'y ajouter. Groupes sans classes (C) écartés. **Forme décidée le 30 décembre 2026 : écran puis assistant** — écran de travail « 1. Besoins › Groupes de spécialité » (seuils modifiables dans la ligne, groupes, besoin, Actions › ▶ Créer les groupes) puis assistant « 2. Élèves › ▶ Ranger les élèves dans les groupes » (figure 9) ; effectif max proposé pour une spécialité sans seuil : **un réglage** (35 au départ) ; seuil laissé vide : **spécialité ignorée et signalée** |
+| 3 | Réorganiser le menu par phase (P4) ? | **Décidé le 29 décembre 2026 : B + seuils dans l'assistant, 13 entrées** ; *ajusté le 30 décembre 2026 par la forme de la décision 4* : les seuils ne vont pas dans l'assistant mais dans l'écran « 1. Besoins › Groupes de spécialité », et « ▶ Générer les groupes de spécialité » devient « 2. Élèves › ▶ Répartir les élèves dans les groupes » — **14 entrées** (figure 5) — menu par phase, les quatre tableaux croisés gardés séparés dans leur phase (éventuellement renommés selon leur usage), « Seuils de spécialité » remplacé par l'écran « Groupes de spécialité » ; fusion des tableaux croisés écartée |
+| 4 | Groupes de spécialité et classes (P6) ? *Reformulée le 30 décembre 2026 : même EDT n'affecte les élèves aux groupes qu'une fois dans leurs classes ; seule la structure des groupes se fait avant.* | **Décidé le 30 décembre 2026 : B, deux temps comme EDT** — (1) structure des groupes et leurs services, à partir des vœux et des seuils, avant les classes (besoins chiffrés dans le TRMD dès la phase 1, plus de service de classe pour une spécialité) ; (2) élèves répartis dans les groupes après l'affectation aux classes (parties de classe créées alors). P1 (bug C7) est réalisé dans le même lot 4, comme exigence de la nouvelle action « ▶ Créer les groupes ». Le critère « parcours de spécialités » dans l'affectation aux classes (option A) peut s'y ajouter. Groupes sans classes (C) écartés. **Forme décidée le 30 décembre 2026 : écran puis assistant** — écran de travail « 1. Besoins › Groupes de spécialité » (seuils modifiables dans la ligne, groupes, besoin, Actions › ▶ Créer les groupes) puis assistant « 2. Élèves › ▶ Répartir les élèves dans les groupes » (figure 9) ; effectif max proposé pour une spécialité sans seuil : **un réglage** (35 au départ) ; seuil laissé vide : **spécialité ignorée et signalée** |
 | 5 | Dotation et provisoires modifiables dans le TRMD (P5) ? | **Décidé le 30 décembre 2026 (après réexamen) : dotation oui, moyens provisoires non.** La dotation se saisit dans le panneau de dotation de l'écran « TRMD et dotation » (décisions 9 à 13) ; le TRMD est entièrement en consultation ; les moyens provisoires se saisissent dans Ressources › Enseignants (enseignant « provisoire » et ses heures par discipline), avec des liens génériques depuis le TRMD : « Ouvrir la fiche » sur chaque ligne des fenêtres « N éléments », « Ouvrir dans l'écran Enseignants » en pied de fenêtre (figure 8, lot 6), et une action de ligne qui renvoie une ouverture calculée par le serveur |
 | 6 | Que devient la dotation par discipline (`TrmdBudget`) ? *Reformulée le 30 décembre 2026* : c'est la **ventilation validée** de la DHG (TRM, EPP), contrôlée par STS-web (C9, correction). | **Décidé le 30 décembre 2026 : ne rien changer pour l'instant, et laisser la saisie dans la fiche Discipline** (pas de retrait du bloc « Budgets TRMD »). Cible pour plus tard, avec l'encadré de DHG et le TRMD par établissement (décisions 9 à 13, C11), qui touchent les mêmes calculs : **la ventilation s'affiche dans le panneau de dotation en haut à droite, pas dans le TRMD** (précisé le 30 décembre) — lignes « Ventilé » (Σ `TrmdBudget` de l'établissement) et « Reste à ventiler », voir « DHG et ventilation » sous P5 ; un point à traiter signale une somme ventilée au-delà de la DHG (l'« écart TRMD » de STS-web) ; le point à traiter par discipline existant (« HSA nécessaires au-delà des HSA allouées », le contrôle des HSA par discipline de STS-web) reste, calculé établissement par établissement. Le TRMD lui-même n'ajoute pas de colonne. Défauts connus en attendant : HSA additionnées sur tous les établissements, heures postes et postes non lus. **DHG et ventilation ne sont pas deux sources d'une même vérité** (examiné le 30 décembre) : voir « DHG et ventilation » sous P5. |
 | 7 | Désactiver un service (P9) ? | **Décidé le 30 décembre 2026 : non, pas d'état « désactivé »** (trop de lecteurs à filtrer, risque d'incohérence, nouvel état à expliquer). Un enseignement non ouvert dans une classe se met à **0 h** (retouche locale conservée, décision 1 ; « Réinitialiser depuis le MEF » la rétablit) ; deux retouches d'affichage dans `ui.json` : ligne d'un service à 0 h grisée, « Services sans enseignant » limité aux services qui ont des heures ; une phrase dans le guide. « Exclure de la remontée STS » reste indépendant |
@@ -1641,8 +1641,8 @@ vérification dans le navigateur quand l'écran change, un commit par étape tes
 | 1. Intégrité du placement et vue des classes | Le placement à la main raisonne en parties de classe : classe entière contre groupe, même groupe, même partie, parties liées refusés ; enfants alignés d'un cours composé acceptés ensemble. La vue d'une classe et l'impression de son emploi du temps montrent aussi les cours de ses groupes et de ses parties. | C13, C14 ; décisions 8 et 15 (contrôle au placement) | — | **Réalisé le 30 décembre 2026** (commits `a56c056a`, `debb3437`, `1f025423`) |
 | 2. Menu et rangement | Menu de la pré-rentrée par phase (1. Besoins, 2. Élèves, 3. Équipes, 4. Cours), tableaux croisés rangés dans leur phase, frise du tableau de bord dans le même ordre (MEF → Élèves → Services → Cours). « Élèves » dans Ressources, après « Groupes », avec Liste · Projets d'accompagnement · Aménagements. Services à 0 h : ligne grisée (`decorations`), « Services sans enseignant » limité aux services qui ont des heures, phrase du guide. Les entrées des spécialités restent celles d'aujourd'hui jusqu'au lot 4. | P2, P4 ; décisions 2, 3, 7 ; figure 5 | — | **Réalisé le 30 décembre 2026** (menu en quatre phases, Ressources › Élèves, services à 0 h grisés et hors du point à traiter, frise réordonnée ; Salles, Matériels et Aménagements déclarés directement dans Ressources) |
 | 3. Recopie du MEF champ par champ | Modifier une ligne de MEF ne recopie que les champs modifiés, et seulement dans les services qui ne les ont pas retouchés ; alignements traités en bloc ; colonne « Conforme au MEF » ; action « Réinitialiser depuis le MEF ». Rend sûr le geste « mettre à 0 h » de la décision 7. | P3 (C2) ; décision 1 | — | **Réalisé le 30 décembre 2026** (recopie champ par champ, règle des alignements, colonnes « Services retouchés » et « Conforme au MEF », action « Réinitialiser depuis le MEF » dans Services par classe et Tous les services (alignements) ; le message après enregistrement prévu par P3 est remplacé par la colonne « Services retouchés », faute de mécanisme générique) |
-| 4. Groupes de spécialité en deux temps | Écran « 1. Besoins › Groupes de spécialité » (seuils modifiables dans la ligne, vœux, groupes, besoin, créés ; Actions › « Créer les groupes », « Ajouter les spécialités demandées » ; réglage « Effectif max. d'un groupe de spécialité par défaut », 35 ; seuil vide : spécialité ignorée et signalée) ; assistant « 2. Élèves › Ranger les élèves dans les groupes ». Exigences de P1 : aucune ligne de MEF de spécialité ne crée de service de classe, relancer remplace groupes et services, test qui compte tous les services et cours. Protection des cours placés avant « Générer les cours » (P8). Menu ajusté (14 entrées). | P6, P7 (écarté ; son aller-retour réglé par « Ajouter les spécialités demandées »), P1 (bug C7), P8 ; décisions 3 (ajustée), 4 ; figures 5, 9 | 2 (menu), 3 (services) | À faire |
-| 5. Liens entre parties de classe | Onglet « Liens entre parties » de la fiche Classe (`division_id` stocké sur le lien, champ calculé « Élèves en commun ») ; règles d'ajout (même classe, paire remise dans l'ordre, lien saisi marqué non automatique, refus si des cours des deux parties sont déjà placés ensemble) ; action « Supprimer les liens facultatifs », proposée aussi à la fin de « Ranger les élèves dans les groupes » ; lien recréé quand un élève entre dans deux parties non liées. | P10 (C12) ; décision 15 ; figure 10 | 1 (contrôle au placement), 4 (assistant de rangement) | À faire |
+| 4. Groupes de spécialité en deux temps | Écran « 1. Besoins › Groupes de spécialité » (seuils modifiables dans la ligne, vœux, groupes, besoin, créés ; Actions › « Créer les groupes », « Ajouter les spécialités demandées » ; réglage « Effectif max. d'un groupe de spécialité par défaut », 35 ; seuil vide : spécialité ignorée et signalée) ; assistant « 2. Élèves › Répartir les élèves dans les groupes ». Exigences de P1 : aucune ligne de MEF de spécialité ne crée de service de classe, relancer remplace groupes et services, test qui compte tous les services et cours. Protection des cours placés avant « Générer les cours » (P8). Menu ajusté (14 entrées). | P6, P7 (écarté ; son aller-retour réglé par « Ajouter les spécialités demandées »), P1 (bug C7), P8 ; décisions 3 (ajustée), 4 ; figures 5, 9 | 2 (menu), 3 (services) | À faire |
+| 5. Liens entre parties de classe | Onglet « Liens entre parties » de la fiche Classe (`division_id` stocké sur le lien, champ calculé « Élèves en commun ») ; règles d'ajout (même classe, paire remise dans l'ordre, lien saisi marqué non automatique, refus si des cours des deux parties sont déjà placés ensemble) ; action « Supprimer les liens facultatifs », proposée aussi à la fin de « Répartir les élèves dans les groupes » ; lien recréé quand un élève entre dans deux parties non liées. | P10 (C12) ; décision 15 ; figure 10 | 1 (contrôle au placement), 4 (assistant de répartition) | À faire |
 | 6. TRMD par établissement et dotation | Écran « TRMD et dotation » en panneaux imbriqués (liste des établissements, fiche de dotation, TRMD de l'établissement choisi) ; modèle de synthèse de la dotation, trois valeurs saisies sur l'établissement, IMP en heures ; sélection d'office d'une liste à une seule ligne (générique) ; imbrication de panneaux (générique) ; TRMD en consultation, liens « Ouvrir dans l'écran Enseignants » ; loupes du TRMD (colonnes, ouverture d'une fiche ou d'un écran depuis une ligne). | P5 (C3, C9, C11) ; décisions 5, 9 à 14 ; figures 2 bis, 4, 8 | 2 (entrée de menu) | À faire |
 
 ### Plan détaillé du lot 4 (30 décembre 2026)
@@ -1661,7 +1661,7 @@ Choix pris avec l'utilisateur au lancement du lot, après lecture des fiches 162
   réversibles par « Réinitialiser depuis le MEF » ; c'est l'équivalent de la désactivation d'EDT ;
 - **relancer « Créer les groupes »** sur une spécialité qui a déjà des groupes **remplace**, comme EDT
   (« les groupes et parties créés lors d'une génération précédente seront supprimés ») : l'aperçu
-  annonce ce qui disparaît (groupes, élèves rangés, cours générés, dont placés), puis remplace après
+  annonce ce qui disparaît (groupes, élèves répartis, cours générés, dont placés), puis remplace après
   confirmation.
 
 Étapes, un commit par étape testée :
@@ -1676,15 +1676,16 @@ Choix pris avec l'utilisateur au lancement du lot, après lecture des fiches 162
    création de groupes vides avec leur effectif prévu et un service chacun, sur la ligne de MEF de la
    spécialité passée à « pas de service par classe » ; remplacement à la relance. Exigences de P1 et
    test qui compte tous les services et cours.
-4. *Assistant « 2. Élèves › ▶ Ranger les élèves dans les groupes »* : par niveau, élèves sans classe
-   et spécialités sans groupe signalés, rangement sans dépasser l'effectif prévu, parties de classe
-   créées à ce moment (une par classe et par groupe), option « Supprimer les parties restées vides » ;
-   relancer remplace le rangement.
+4. *Assistant « 2. Élèves › ▶ Répartir les élèves dans les groupes »* : **l'ancien assistant « ▶ Générer
+   les groupes de spécialité », transformé** (précisé le 30 décembre 2026 : on garde son choix du
+   niveau, son aperçu, la création des parties de classe par classe et le nettoyage de la répartition
+   précédente) ; il ne crée plus ni groupe ni service, il répartit les élèves dans les groupes créés à
+   l'étape 3, sans dépasser leur effectif prévu. Élèves sans classe et spécialités sans groupe
+   signalés ; option « Supprimer les parties restées vides » ; relancer remplace la répartition.
 5. *Protection des cours placés (P8)* dans « ▶ Générer les cours » : les cours placés qui vont
    disparaître sont comptés et nommés, confirmation explicite.
-6. *Menu et nettoyage* : « Groupes de spécialité » dans 1. Besoins (avant TRMD), « ▶ Ranger les élèves
-   dans les groupes » dans 2. Élèves ; « Seuils de spécialité » et l'ancien assistant « ▶ Générer les
-   groupes de spécialité » retirés ; documentation (spec.md, guide) et jeu de démonstration (seuils
+6. *Menu et nettoyage* : « Groupes de spécialité » dans 1. Besoins (avant TRMD), « ▶ Répartir les élèves
+   dans les groupes » dans 2. Élèves ; « Seuils de spécialité » retiré (fait à l'étape 2) ; documentation (spec.md, guide) et jeu de démonstration (seuils
    semés).
 
 **Reporté, hors lots** : la cible de la décision 6 (ventilation par discipline affichée dans le
