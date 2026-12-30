@@ -11,7 +11,7 @@
       :divisions="divisions"
       :timeslots="timeslots"
       :courses="courses"
-      :schools="host.schools.value"
+      :schools="schoolsList"
       :resourceTypeProp="resourceType"
       :resourceIdProp="resourceId"
       :resourceIdsProp="resourceIds"
@@ -25,13 +25,15 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent } from 'vue';
 import { getAppHost } from '../registry';
-import { courses, timeslots, teachers, nonTeachingStaffs, divisions, classrooms } from './timetable';
+import { courses, timeslots, teachers, nonTeachingStaffs, divisions, classrooms, schoolsList } from './timetable';
+import { useSchoolsList } from './useTimetableLists';
 
 const props = defineProps<{ panel: any }>();
 
 const PreferenceGrid = defineAsyncComponent(() => import('./components/PreferenceGrid.vue'));
 
 const host = getAppHost();
+useSchoolsList();
 const { resourceKey: selectionResourceKey, selectedIds, record } = host.selection;
 
 type ResourceType = 'Teacher' | 'NonTeachingStaff' | 'Classroom' | 'Division' | 'Course';

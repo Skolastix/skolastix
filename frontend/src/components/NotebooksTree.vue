@@ -163,7 +163,7 @@ import type { GuidedMenuNode } from '../utils/tiles';
 import MenuEntry from './MenuEntry.vue';
 import MenuBranch from './MenuBranch.vue';
 import MenuCollapse from './MenuCollapse.vue';
-import { MENU_TREE_KEY, findLocation, firstLeaf, isGroup, pathIds, type NotebookNode } from './menuTree';
+import { MENU_TREE_KEY, autoOpenActionNodes, findLocation, firstLeaf, isGroup, pathIds, type NotebookNode } from './menuTree';
 import { useViewport } from '../composables/useViewport';
 
 const moduleTopbarItems = getModuleTopbarItems();
@@ -365,35 +365,22 @@ function selectLeaf(leaf: NotebookNode, ancestors: NotebookNode[]) {
   emit('change-leaf', leaf, pathIds({ leaf, ancestors }));
 }
 
-// Recherche en profondeur d'une feuille "action" par resourceKey — utilisé uniquement pour
-// l'auto-lancement du wizard de grille horaire ci-dessous (voir onMounted). L'arbre reçu de
-// fetchMenus() est déjà filtré par droits côté backend (filter_menu_for_user, ui_endpoints.py) :
-// un nœud "action" n'y survit que si l'utilisateur a le droit d'ÉCRITURE sur son resourceKey —
-// donc le trouver ici suffit à prouver ce droit, sans second appel réseau dédié.
-function findActionNode(nodes: NotebookNode[], resourceKey: string): NotebookNode | null {
-  for (const node of nodes) {
-    if (node.action?.resourceKey === resourceKey) return node;
-    if (node.children) {
-      const found = findActionNode(node.children, resourceKey);
-      if (found) return found;
+// Actions qui s'ouvrent d'elles-mêmes tant qu'une ressource est vide (`action.autoOpenWhenEmpty`,
+// menuTree.ts::autoOpenActionNodes) : la première dont la ressource est vide s'ouvre (une seule à la
+// fois) — best-effort : une vérification qui échoue (ressource illisible pour une autre raison)
+// n'ouvre rien et ne bloque jamais le montage normal du menu.
+async function autoOpenActions() {
+  for (const node of autoOpenActionNodes(config.value)) {
+    const action = node.action!;
+    try {
+      const { total } = await fetchGenericList(action.autoOpenWhenEmpty!, 0, 1);
+      if (total === 0) {
+        emit('trigger-action', { resourceKey: action.resourceKey, actionId: action.actionId });
+        return;
+      }
+    } catch {
+      // Best-effort : pas d'ouverture forcée si la vérification elle-même échoue.
     }
-  }
-  return null;
-}
-
-// Auto-lancement du wizard de paramétrage de grille horaire (voir wizard_grid_settings.py) tant
-// qu'aucun Timeslot n'existe — best-effort, ne bloque jamais le montage normal du menu si le
-// contrôle échoue (ex: ressource "timeslots" inaccessible en lecture pour une autre raison).
-async function maybeAutoLaunchGridWizard() {
-  const actionNode = findActionNode(config.value, 'wizard_grid_settings');
-  if (!actionNode?.action) return;
-  try {
-    const { total } = await fetchGenericList('timeslots', 0, 1);
-    if (total === 0) {
-      emit('trigger-action', actionNode.action);
-    }
-  } catch {
-    // Best-effort : pas de wizard forcé si la vérification elle-même échoue.
   }
 }
 
@@ -433,7 +420,7 @@ onMounted(async () => {
       const location = (props.initialPath ? findLocation(config.value, props.initialPath) : null) ?? firstLeaf(config.value[0]);
       selectLeaf(location.leaf, location.ancestors);
     }
-    maybeAutoLaunchGridWizard();
+    autoOpenActions();
   } catch (e) {
     console.error("Failed to load menus from backend:", e);
   }

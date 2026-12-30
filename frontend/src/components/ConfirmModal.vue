@@ -1,6 +1,6 @@
 <!--
   Confirmation générique (Annuler / Confirmer) sur BaseModal — remplace window.confirm() partout où
-  une simple question oui/non suffit (voir App.vue::deleteRecords). Pour détailler un impact (liste
+  une simple question oui/non suffit (voir composables/useListFormScreen.ts::deleteRecords). Pour détailler un impact (liste
   d'éléments touchés, choix à faire), le serveur répond 409 `confirmation_required` et c'est
   SaveConfirmationDialog.vue qui s'ouvre (voir composables/useSaveConfirmation.ts).
 -->

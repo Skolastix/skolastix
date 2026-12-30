@@ -1,0 +1,112 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Skolastix\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: \n"
+"PO-Revision-Date: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: src/modules/base_school/PeriodTransitionManager.vue:4
+msgid "Calendrier des Périodes"
+msgstr "Period calendar"
+
+#: src/modules/base_school/PeriodTransitionManager.vue:7
+msgid "Établissement :"
+msgstr "School:"
+
+#: src/modules/base_school/PeriodTransitionManager.vue:16
+msgid "Année scolaire :"
+msgstr "School year:"
+
+#: src/modules/base_school/PeriodTransitionManager.vue:16
+msgid "au"
+msgstr "to"
+
+#: src/modules/base_school/PeriodTransitionManager.vue:22
+msgid ""
+"Sélectionnez un type de période à gauche pour configurer son calendrier."
+msgstr "Select a period type on the left to configure its calendar."
+
+#: src/modules/base_school/PeriodTransitionManager.vue:27
+msgid ""
+"Renseignez d'abord les dates de rentrée et de sortie dans la fiche "
+"établissement."
+msgstr ""
+"First fill in the start and end dates of the school year in the school "
+"record."
+
+#: src/modules/base_school/PeriodTransitionManager.vue:34
+msgid "Code"
+msgstr "Code"
+
+#: src/modules/base_school/PeriodTransitionManager.vue:35
+msgid "Nom de la période"
+msgstr "Period name"
+
+#: src/modules/base_school/PeriodTransitionManager.vue:36
+msgid "Date Début"
+msgstr "Start date"
+
+#: src/modules/base_school/PeriodTransitionManager.vue:37
+msgid "Date Fin (Transition)"
+msgstr "End date (Transition)"
+
+#: src/modules/base_school/PeriodTransitionManager.vue:44
+msgid "ex: S1"
+msgstr "e.g. S1"
+
+#: src/modules/base_school/PeriodTransitionManager.vue:47
+msgid "ex: Semestre 1"
+msgstr "e.g. Semester 1"
+
+#: src/modules/base_school/PeriodTransitionManager.vue:51
+msgid "(Rentrée - Verrouillée)"
+msgstr "(Start - Locked)"
+
+#: src/modules/base_school/PeriodTransitionManager.vue:59
+msgid "(Sortie - Verrouillée)"
+msgstr "(End - Locked)"
+
+#: src/modules/base_school/PeriodTransitionManager.vue:77
+msgid "Supprimer (fusionne l'intervalle)"
+msgstr "Delete (merges the interval)"
+
+#: src/modules/base_school/PeriodTransitionManager.vue:88
+msgid ""
+"Aucune période définie. Cliquez sur \"Ajouter une période\" pour commencer."
+msgstr "No period defined. Click “Add a period” to get started."
+
+#: src/modules/base_school/PeriodTransitionManager.vue:97
+msgid "Ajouter une période"
+msgstr "Add a period"
+
+#: src/modules/base_school/PeriodTransitionManager.vue:104
+msgid "Enregistrement..."
+msgstr "Saving..."
+
+#: src/modules/base_school/PeriodTransitionManager.vue:104
+msgid "Enregistrer"
+msgstr "Save"
+
+#: src/modules/base_school/PeriodTransitionManager.vue:244
+#: src/modules/base_school/PeriodTransitionManager.vue:274
+msgid "Période %{number}"
+msgstr "Period %{number}"
+
+#: src/modules/base_school/PeriodTransitionManager.vue:259
+msgid "La période est trop courte pour être divisée."
+msgstr "The period is too short to be split."
+
+#: src/modules/base_school/PeriodTransitionManager.vue:314
+msgid "Calendrier des périodes enregistré."
+msgstr "Period calendar saved."
+
+#: src/modules/base_school/PeriodTransitionManager.vue:321
+msgid "Erreur : %{message}"
+msgstr "Error: %{message}"

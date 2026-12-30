@@ -7,7 +7,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { ref } from 'vue';
 import { mount } from '@vue/test-utils';
 
-vi.mock('../../composables/useTimeslotGrid', () => ({
+vi.mock('../composables/useTimeslotGrid', () => ({
   useTimeslotGrid: () => ({ currentStandardDuration: ref(30) }),
 }));
 

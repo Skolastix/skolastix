@@ -189,7 +189,7 @@ const props = withDefaults(defineProps<{
   placeholder?: string;
   required?: boolean;
   inline?: boolean;
-  // false uniquement pour une colonne SQL nullable=False (voir App.vue::getFormFieldsConfig) :
+  // false uniquement pour une colonne SQL nullable=False (voir composables/useListFormScreen.ts::getFormFieldsConfig) :
   // effacer un tel champ vers null est un no-op silencieux côté backend (CRUDMixin.clean_payload),
   // donc le bouton "×" ne doit pas être proposé — seule une vraie option (ex: "Aucune") est valide.
   nullable?: boolean;

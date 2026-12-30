@@ -12,9 +12,9 @@
       :divisions="divisions"
       :classrooms="classrooms"
       :subjects="subjectsList"
-      :schools="host.schools.value"
+      :schools="schoolsList"
       v-model:placementAssistantActive="placementAssistantActive"
-      :periodTypes="host.periodTypes.value"
+      :periodTypes="periodTypesList"
       :periods="periodsList"
       :loading="host.loading.value"
       :scoreData="scoreData"
@@ -51,10 +51,10 @@ import { computed, defineAsyncComponent, onMounted, onUnmounted, watch } from 'v
 import type { Ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { getAppHost } from '../registry';
-import { useGridStore } from '../../stores/grid';
-import type { GridLayoutMode } from '../../stores/grid';
+import { useGridStore } from './stores/grid';
+import type { GridLayoutMode } from './stores/grid';
 import {
-  courses, timeslots, teachers, nonTeachingStaffs, divisions, classrooms, subjectsList, periodsList,
+  courses, timeslots, teachers, nonTeachingStaffs, divisions, classrooms, subjectsList, periodsList, schoolsList, periodTypesList,
   schoolId, selectedTeacherIds, selectedNonTeachingStaffIds, selectedDivisionIds, selectedClassroomIds,
   weekType, periodTypeId, periodIds, scoreData, scoreAvailable, heatmapProvider,
   onMoveCourse, onUnassignCourse, onTogglePinCourse, toggleCourseSelection, clearCourseSelection, onReset,

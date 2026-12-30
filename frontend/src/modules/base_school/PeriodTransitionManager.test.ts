@@ -13,18 +13,18 @@ const callInstanceMethod = vi.fn();
 const createGenericItem = vi.fn();
 const updateGenericItem = vi.fn();
 const deleteGenericItem = vi.fn();
-vi.mock('../services/api', () => ({
+vi.mock('../../services/api', () => ({
   callInstanceMethod: (...args: unknown[]) => callInstanceMethod(...args),
   createGenericItem: (...args: unknown[]) => createGenericItem(...args),
   updateGenericItem: (...args: unknown[]) => updateGenericItem(...args),
   deleteGenericItem: (...args: unknown[]) => deleteGenericItem(...args),
 }));
-vi.mock('../composables/useGenericCache', () => ({
+vi.mock('../../composables/useGenericCache', () => ({
   useGenericCache: () => ({ items: computed(() => periods.value) }),
 }));
 
 import PeriodTransitionManager from './PeriodTransitionManager.vue';
-import { useNotificationStore } from '../stores/notifications';
+import { useNotificationStore } from '../../stores/notifications';
 
 const school = { id: 1, name: 'Collège', uai: '0750001A', student_start_date: '2026-09-02', student_end_date: '2027-07-04' };
 

@@ -6,7 +6,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { nextTick } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
-import { setSelectedDatabase } from '../services/dbSession';
+import { setSelectedDatabase } from '../../../services/dbSession';
 import { useGridStore, gridPreferencesKey, readGridPreferences, writeGridPreferences, GRID_PREFERENCE_DEFAULTS } from './grid';
 
 describe('réglages mémorisés de la grille', () => {

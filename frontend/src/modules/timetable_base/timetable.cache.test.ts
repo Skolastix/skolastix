@@ -16,11 +16,14 @@ vi.mock('../registry', async (importOriginal) => ({
 
 vi.mock('../../services/api', async (importOriginal) => ({
   ...(await importOriginal<any>()),
+  fetchAllGenericItems: vi.fn(async () => ({ items: [] })),
+}));
+vi.mock('./api', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   updateCourse: vi.fn(async (id: number, timeslotId: number | null) => ({ courses: [{ id, timeslot_id: timeslotId, week_type: 'A', duration_minutes: 60 }] })),
   resizeCourse: vi.fn(async (id: number, duration: number) => ({ courses: [{ id, timeslot_id: 12, week_type: 'A', duration_minutes: duration }] })),
   swapCourseWeeks: vi.fn(async (ids: number[]) => ({ courses: ids.map((id) => ({ id, timeslot_id: 12, week_type: 'B', duration_minutes: 60 })) })),
   resetTimetable: vi.fn(async () => ({ status: 'success' })),
-  fetchAllGenericItems: vi.fn(async () => ({ items: [] })),
 }));
 
 import { setAppHost } from '../registry';

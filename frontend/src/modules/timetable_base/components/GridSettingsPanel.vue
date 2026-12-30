@@ -191,8 +191,8 @@ import { storeToRefs } from 'pinia';
 import BaseIcon from '../../../components/BaseIcon.vue';
 import BaseToggle from '../../../components/BaseToggle.vue';
 import { useFloatingDropdown } from '../../../composables/useFloatingDropdown';
-import { useGridStore, GRID_PREFERENCE_DEFAULTS, type CourseColorMode, type GridLayoutMode, type UnplacedPanelMode } from '../../../stores/grid';
-import { useDataStore } from '../../../stores/data';
+import { useGridStore, GRID_PREFERENCE_DEFAULTS, type CourseColorMode, type GridLayoutMode, type UnplacedPanelMode } from '../stores/grid';
+import { useDataStore } from '../stores/data';
 import { $gettext } from '../../../i18n';
 
 const props = withDefaults(defineProps<{

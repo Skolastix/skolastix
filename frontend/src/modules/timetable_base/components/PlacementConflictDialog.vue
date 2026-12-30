@@ -57,7 +57,7 @@ import { computed, ref, watch } from 'vue';
 import BaseModal from '../../../components/BaseModal.vue';
 import BaseButton from '../../../components/BaseButton.vue';
 import BaseIcon from '../../../components/BaseIcon.vue';
-import type { Course, Timeslot } from '../../../types';
+import type { Course, Timeslot } from '../types';
 import type { PendingConflict } from '../timetable';
 import { dayOfWeekLabel } from '../../../utils/date';
 import { formatTime } from '../../../utils/format';

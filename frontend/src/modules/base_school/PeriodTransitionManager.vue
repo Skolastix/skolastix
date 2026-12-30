@@ -109,13 +109,13 @@
 </template>
 
 <script setup lang="ts">
-import BaseIcon from './BaseIcon.vue';
+import BaseIcon from '../../components/BaseIcon.vue';
 import { ref, computed, watch } from 'vue';
-import * as api from '../services/api';
-import { useGenericCache } from '../composables/useGenericCache';
-import { $gettext } from '../i18n';
-import { useNotificationStore } from '../stores/notifications';
-import { formatDate } from '../utils/format';
+import * as api from '../../services/api';
+import { useGenericCache } from '../../composables/useGenericCache';
+import { $gettext } from '../../i18n';
+import { useNotificationStore } from '../../stores/notifications';
+import { formatDate } from '../../utils/format';
 
 interface School {
   id: number;

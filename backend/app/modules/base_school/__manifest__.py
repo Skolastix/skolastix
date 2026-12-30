@@ -10,5 +10,7 @@
         "périodes, vacances et nomenclatures générales."
     ),
     "depends": [],
+    # Dossier frontend/src/modules/base_school/ : calendrier des périodes (panneau de module).
+    "frontend_depends": ["base_school"],
     "extracted_from": {"module": "timetable_base", "version": "1.5.0"},
 }

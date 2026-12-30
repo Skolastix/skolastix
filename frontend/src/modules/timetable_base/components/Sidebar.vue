@@ -64,11 +64,11 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
-import { Course, Teacher, Division, Classroom } from '../../../types';
+import { Course, Teacher, Division, Classroom } from '../types';
 import CourseCard from './CourseCard.vue';
 import BaseIcon from '../../../components/BaseIcon.vue';
-import { useTimeslotGrid } from '../../../composables/useTimeslotGrid';
-import { useDataStore } from '../../../stores/data';
+import { useTimeslotGrid } from '../composables/useTimeslotGrid';
+import { useDataStore } from '../stores/data';
 import { useVirtualList } from '../../../composables/useVirtualList';
 import { gridCellHeightPx } from '../../../composables/gridCellHeight';
 import { $gettext } from '../../../i18n';
@@ -179,7 +179,7 @@ watch(selectedUnassignedIds, async (ids, previous) => {
 });
 
 
-import { getTeacherName as _getTeacherName, getDivisionName as _getDivisionName, getClassroomName as _getClassroomName, onCourseDragStart } from '../../../utils/resourceFormatters';
+import { getTeacherName as _getTeacherName, getDivisionName as _getDivisionName, getClassroomName as _getClassroomName, onCourseDragStart } from '../resourceNames';
 
 function getTeacherName(id: number) {
   return _getTeacherName(props.teachers, id);

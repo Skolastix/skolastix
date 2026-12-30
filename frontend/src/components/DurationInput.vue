@@ -18,7 +18,7 @@
 // get_duration_options) — jamais de saisie libre, une durée ne peut être qu'un multiple exact du
 // créneau (contrainte imposée côté backend, voir validate_multiple_of_standard_timeslot).
 import { computed } from 'vue';
-import { useTimeslotGrid } from '../composables/useTimeslotGrid';
+import { useDurationStep } from '../composables/useDurationStep';
 import { getDurationOptions } from '../utils/duration';
 import { formatDuration } from '../utils/format';
 
@@ -40,9 +40,11 @@ const emit = defineEmits<{
   (e: 'change', value: number | null): void;
 }>();
 
-const { currentStandardDuration } = useTimeslotGrid();
+// Pas des durées proposées : fourni par un module (le pas de la grille horaire, module timetable_base),
+// sinon 30 minutes (composables/useDurationStep.ts).
+const durationStep = useDurationStep();
 
-const options = computed(() => getDurationOptions(currentStandardDuration.value, props.includeZero, props.max));
+const options = computed(() => getDurationOptions(durationStep.value, props.includeZero, props.max));
 
 function onChange(event: Event) {
   const raw = (event.target as HTMLSelectElement).value;

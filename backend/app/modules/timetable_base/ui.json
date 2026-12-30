@@ -1655,7 +1655,8 @@
         "title": "Grille horaire",
         "action": {
           "resourceKey": "wizard_grid_settings",
-          "actionId": "configure_grid"
+          "actionId": "configure_grid",
+          "autoOpenWhenEmpty": "timeslots"
         }
       },
       {

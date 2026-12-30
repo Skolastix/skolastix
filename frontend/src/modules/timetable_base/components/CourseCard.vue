@@ -76,11 +76,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue';
 import BaseIcon from '../../../components/BaseIcon.vue';
-import { Course } from '../../../types';
+import { Course } from '../types';
 import { $gettext } from '../../../i18n';
 import { formatDuration, formatTime } from '../../../utils/format';
-import { useDataStore } from '../../../stores/data';
-import { useGridStore } from '../../../stores/grid';
+import { useDataStore } from '../stores/data';
+import { useGridStore } from '../stores/grid';
 
 const props = defineProps<{
   course: Course;

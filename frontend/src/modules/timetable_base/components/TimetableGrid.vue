@@ -169,20 +169,20 @@ import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { storeToRefs } from 'pinia';
 import BaseIcon from '../../../components/BaseIcon.vue';
 import HeatmapTooltip, { type HeatmapTooltipInfo, type HeatmapTooltipReason } from './HeatmapTooltip.vue';
-import { useGridStore } from '../../../stores/grid';
+import { useGridStore } from '../stores/grid';
 import { groupsList } from '../timetable';
 import { dayOfWeekLabel } from '../../../utils/date';
 import { formatDuration, formatTime } from '../../../utils/format';
 import { fetchResourceAccess } from '../../../services/access';
-import { Course, Timeslot, Teacher, NonTeachingStaff, Division, Classroom } from '../../../types';
-import type { StudentTimetable } from '../../../services/api';
-import BaseGrid from '../../../components/BaseGrid.vue';
+import { Course, Timeslot, Teacher, NonTeachingStaff, Division, Classroom } from '../types';
+import type { StudentTimetable } from '../api';
+import BaseGrid from './BaseGrid.vue';
 import BaseTooltip from '../../../components/BaseTooltip.vue';
 import BaseButton from '../../../components/BaseButton.vue';
 import GridContainer from './GridContainer.vue';
 import Sidebar from './Sidebar.vue';
 import CourseCard from './CourseCard.vue';
-import { useTimeslotGrid, getTimeslotHour } from '../../../composables/useTimeslotGrid';
+import { useTimeslotGrid, getTimeslotHour } from '../composables/useTimeslotGrid';
 import { $gettext } from '../../../i18n';
 
 const props = defineProps<{
@@ -357,7 +357,7 @@ const HEATMAP_SPINNER_DELAY_MS = 300;
 let heatmapSpinnerTimer: ReturnType<typeof setTimeout> | null = null;
 
 import { watch } from 'vue';
-import { useDataStore } from '../../../stores/data';
+import { useDataStore } from '../stores/data';
 const dataStore = useDataStore();
 // Cours dont la carte de chaleur est affichée : celui qu'on glisse (même non sélectionné), sinon
 // l'unique cours sélectionné ; aucun sinon, et la grille reste blanche (spec.md, § 5).
@@ -910,7 +910,7 @@ function getCoursesAt(day: number, hour: number, resource?: { type: string, id: 
   return resource ? result.filter(c => belongsTo(c, resource)) : result;
 }
 
-import { getTeacherName as _getTeacherName, getDivisionName as _getDivisionName, getClassroomName as _getClassroomName, getNonTeachingStaffName as _getNonTeachingStaffName, onCourseDragStart } from '../../../utils/resourceFormatters';
+import { getTeacherName as _getTeacherName, getDivisionName as _getDivisionName, getClassroomName as _getClassroomName, getNonTeachingStaffName as _getNonTeachingStaffName, onCourseDragStart } from '../resourceNames';
 import { $ngettext } from '../../../i18n';
 
 function getTeacherName(id: number) {

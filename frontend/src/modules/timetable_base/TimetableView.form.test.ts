@@ -9,7 +9,7 @@ import { ref } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 
-vi.mock('../../services/api', async (importOriginal) => ({
+vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<any>()),
   fetchStudentTimetable: vi.fn(async (id: number) => ({
     student: { id, name: 'Paul Martin', division: '4B', groups: [] }, date: '2026-12-28',
@@ -25,7 +25,7 @@ vi.mock('./components/PlacementConflictDialog.vue', () => ({ __esModule: true, d
 vi.mock('./components/QuickCourseDialog.vue', () => ({ __esModule: true, default: { template: '<div />' } }));
 
 import { setAppHost } from '../registry';
-import { useGridStore } from '../../stores/grid';
+import { useGridStore } from './stores/grid';
 import TimetableView from './TimetableView.vue';
 import { courses, selectedTeacherIds, selectedDivisionIds, selectedStudentIds, setupTimetable } from './timetable';
 
@@ -33,7 +33,7 @@ const notify = vi.fn();
 
 beforeEach(() => {
   setActivePinia(createPinia());
-  const host = { notify, schools: ref([]), periodTypes: ref([]), loading: ref(false) } as any;
+  const host = { notify, loading: ref(false) } as any;
   setAppHost(host);
   setupTimetable(host);
   selectedTeacherIds.value = [];

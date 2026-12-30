@@ -24,7 +24,6 @@ import SecretField from './SecretField.vue';
 import ImageField from './ImageField.vue';
 import RelationBrowserField from './RelationBrowserField.vue';
 import ListPreviewField from './ListPreviewField.vue';
-import TimeslotPickerField from './TimeslotPickerField.vue';
 import ClockTimeField from './ClockTimeField.vue';
 import RadioGroupField from './RadioGroupField.vue';
 import OwnedRelationField from './OwnedRelationField.vue';
@@ -203,9 +202,8 @@ const REGISTRY: Record<string, WidgetRegistryEntry> = {
   // ListPreviewField.vue. 'form' uniquement : utilisé comme champ d'étape de wizard
   // (GenericWizard.vue délègue déjà à GenericForm, même contrat que tout autre widget de champ).
   list_preview: { component: ListPreviewField, contexts: ['form'] },
-  // Voir wizard_grid_settings.py — 'list' pour les colonnes de day_rows/display_rows (cellules
-  // éditées inline dans un list_preview), 'form' pour les champs de récréation du wizard lui-même.
-  timeslot_picker: { component: TimeslotPickerField, contexts: ['list', 'form'] },
+  // `timeslot_picker` (horaire choisi parmi les créneaux du pas de la grille) est fourni par le module
+  // timetable_base (modules/timetable_base/index.ts, `widgets`) : il dépend de la grille horaire.
   clock_time: { component: ClockTimeField, contexts: ['list', 'form'] },
   // Champ à options (select) affiché en boutons radio, toutes les options visibles — voir
   // RadioGroupField.vue. 'form' uniquement : une cellule de liste garde la liste déroulante.

@@ -11,14 +11,14 @@ import { createPinia, setActivePinia } from 'pinia';
 vi.mock('../../../services/access', () => ({
   fetchResourceAccess: vi.fn(async () => ({ read: true, create: false, write: false, unlink: false })),
 }));
-vi.mock('../../../composables/useTimeslotGrid', async (importOriginal) => ({
+vi.mock('../composables/useTimeslotGrid', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useTimeslotGrid: () => ({ currentStandardDuration: ref(60), getCellKey: (day: number, hour: number) => `${day}-${hour}` }),
 }));
 
 import TimetableGrid from './TimetableGrid.vue';
-import { useDataStore } from '../../../stores/data';
-import type { Course, Timeslot } from '../../../types';
+import { useDataStore } from '../stores/data';
+import type { Course, Timeslot } from '../types';
 
 const TIMESLOTS = [
   { id: 12, day_of_week: 1, minutes_from_midnight: 480 },

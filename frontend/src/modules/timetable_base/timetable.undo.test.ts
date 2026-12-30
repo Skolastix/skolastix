@@ -6,13 +6,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 
-vi.mock('../../services/api', async (importOriginal) => ({
+vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<any>()),
   updateCourse: vi.fn(async (id: number) => ({ courses: [{ id, timeslot_id: null, week_type: 'A', duration_minutes: 90 }] })),
   restoreCoursePlaces: vi.fn(async (places: any[]) => ({ courses: places })),
 }));
 
-import * as api from '../../services/api';
+import * as timetableApi from './api';
 import { setAppHost } from '../registry';
 import { courses, timeslots, setupTimetable, onUnassignCourse, undoLast, lastUndo } from './timetable';
 
@@ -23,7 +23,7 @@ beforeEach(() => {
   setActivePinia(createPinia());
   notify.mockClear();
   dismissNotification.mockClear();
-  vi.mocked(api.restoreCoursePlaces).mockClear();
+  vi.mocked(timetableApi.restoreCoursePlaces).mockClear();
   const host = { notify, dismissNotification } as any;
   setAppHost(host);
   setupTimetable(host);
@@ -39,7 +39,7 @@ describe('Annuler un geste sur la grille', () => {
     expect(message).toContain('retiré');
     expect(options.action.label).toBe('Annuler');
     options.action.handler();
-    await vi.waitFor(() => expect(api.restoreCoursePlaces).toHaveBeenCalledWith([
+    await vi.waitFor(() => expect(timetableApi.restoreCoursePlaces).toHaveBeenCalledWith([
       { id: 7, timeslot_id: 12, week_type: 'A', duration_minutes: 90 },
     ]));
     await vi.waitFor(() => expect(courses.value[0].timeslot_id).toBe(12));
@@ -53,9 +53,9 @@ describe('Annuler un geste sur la grille', () => {
     expect(lastUndo.value).not.toBeNull();
     await undoLast();
     expect(dismissNotification).toHaveBeenCalledWith(41);
-    expect(api.restoreCoursePlaces).toHaveBeenCalledTimes(1);
+    expect(timetableApi.restoreCoursePlaces).toHaveBeenCalledTimes(1);
     expect(lastUndo.value).toBeNull();
     await undoLast();
-    expect(api.restoreCoursePlaces).toHaveBeenCalledTimes(1);
+    expect(timetableApi.restoreCoursePlaces).toHaveBeenCalledTimes(1);
   });
 });

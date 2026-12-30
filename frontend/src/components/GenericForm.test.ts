@@ -8,7 +8,7 @@
  *   - `null`   : aucun libellé, la colonne du label disparaît au profit du widget.
  *
  * La règle ne vaut QUE pour la fiche : les colonnes de liste continuent de retomber sur le nom du
- * champ (voir App.vue::buildColumnsConfig), une colonne sans en-tête n'ayant pas de sens.
+ * champ (voir composables/screenFields.ts::buildColumnsConfig), une colonne sans en-tête n'ayant pas de sens.
  */
 import { describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';

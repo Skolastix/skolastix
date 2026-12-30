@@ -53,7 +53,7 @@ import BaseModal from '../../../components/BaseModal.vue';
 import BaseButton from '../../../components/BaseButton.vue';
 import SearchableSelect from '../../../components/SearchableSelect.vue';
 import SearchableMultiSelect from '../../../components/SearchableMultiSelect.vue';
-import type { Timeslot } from '../../../types';
+import type { Timeslot } from '../types';
 import type { PendingCreation } from '../timetable';
 import { dayOfWeekLabel } from '../../../utils/date';
 import { formatDuration, formatTime } from '../../../utils/format';

@@ -6,13 +6,15 @@
 import { computed, ref, toRaw, watch } from 'vue';
 import type { AppHooks, AppHost, TimetableScore } from '../registry';
 import { getAppHost, getModuleHooks } from '../registry';
-import type { Course, CourseClassroomRequirement, Timeslot, Teacher, NonTeachingStaff, Division, Classroom } from '../../types';
+import type { Course, CourseClassroomRequirement, Timeslot, Teacher, NonTeachingStaff, Division, Classroom } from './types';
 import * as api from '../../services/api';
+import * as timetableApi from './api';
+import { standardTimeslotStep } from './durationStep';
 import type { ApiError } from '../../services/apiError';
-import { useDataStore } from '../../stores/data';
-import { useGridStore, readGridPreferences, writeGridPreferences } from '../../stores/grid';
+import { useDataStore } from './stores/data';
+import { useGridStore, readGridPreferences, writeGridPreferences } from './stores/grid';
 import { genericCacheKey } from '../../composables/useGenericCache';
-import { getTimeslotHour } from '../../composables/useTimeslotGrid';
+import { getTimeslotHour } from './composables/useTimeslotGrid';
 import { $gettext, $ngettext } from '../../i18n';
 import { dayNameInSentence, timeInputValueToMinutes } from '../../utils/date';
 import { formatTime } from '../../utils/format';
@@ -56,6 +58,14 @@ export function resetWeekAndPeriod() {
 export const schoolId = ref<number | null>(null);
 
 // Listes chargées pendant l'affichage de la grille (voir TimetableView.vue).
+/** Enregistrement d'une liste de choix (établissement, type de période) : identifiant et nom. */
+type NamedRecord = { id: number; name?: string; [key: string]: unknown };
+
+// Établissements et types de période (filtres de la grille, saisie des vœux, établissement d'un cours
+// créé sur la grille) : chargés par le module (useTimetableLists.ts), et non plus par l'application
+// (audit d'architecture MOD-2).
+export const schoolsList = ref<NamedRecord[]>([]);
+export const periodTypesList = ref<NamedRecord[]>([]);
 export const periodsList = ref<any[]>([]);
 export const groupsList = ref<any[]>([]);
 export const classPartsList = ref<any[]>([]);
@@ -475,7 +485,7 @@ function notifyWithUndo(type: Parameters<AppHost['notify']>[0], message: string,
 }
 
 // Place d'un cours avant le geste, avec son nom pour le message d'annulation.
-type NotedPlace = api.CoursePlace & { label: string };
+type NotedPlace = timetableApi.CoursePlace & { label: string };
 
 /** Place actuelle des cours (pour la leur rendre). */
 function snapshotPlaces(ids: number[]): NotedPlace[] {
@@ -527,7 +537,7 @@ function restorePlacesUndo(places: NotedPlace[], gesture: PlaceGesture): UndoEnt
   return {
     message: placeGestureMessage(gesture, describePlaces(places)),
     run: async () => {
-      const response = await api.restoreCoursePlaces(places.map(({ label: _label, ...place }) => place));
+      const response = await timetableApi.restoreCoursePlaces(places.map(({ label: _label, ...place }) => place));
       applyServerCourses(response.courses);
     },
   };
@@ -586,7 +596,7 @@ export async function onMoveCourse(courseId: number, timeslotId: number, weekTyp
   const rollback = patchCourseOptimistically(courseId, weekType ? { timeslot_id: timeslotId, week_type: weekType } : { timeslot_id: timeslotId });
 
   try {
-    const response = await api.updateCourse(courseId, timeslotId, undefined, weekType);
+    const response = await timetableApi.updateCourse(courseId, timeslotId, undefined, weekType);
 
     // Mettre à jour tous les cours impactés (le parent + les enfants)
     if (response.courses) applyServerCourses(response.courses);
@@ -636,7 +646,7 @@ export interface PendingConflict {
   // Changement de durée (bords haut et bas du cours, ou fiche du cours) : la nouvelle durée, placée
   // avec le cours.
   durationMinutes?: number;
-  conflicts: api.PlacementConflict[];
+  conflicts: timetableApi.PlacementConflict[];
 }
 
 /** Dépôt refusé pour chevauchement, en attente de la décision de l'utilisateur. */
@@ -650,8 +660,8 @@ export const pendingConflict = ref<PendingConflict | null>(null);
  * demandée (un simple message est alors affiché).
  */
 export function openPlacementConflict(error: ApiError): boolean {
-  const course = error.details.course as api.PlacementConflictCourse & { name?: string } | undefined;
-  const conflicts = error.details.conflicts as api.PlacementConflict[] | undefined;
+  const course = error.details.course as timetableApi.PlacementConflictCourse & { name?: string } | undefined;
+  const conflicts = error.details.conflicts as timetableApi.PlacementConflict[] | undefined;
   if (!course || course.timeslot_id == null || !Array.isArray(conflicts) || !conflicts.length) return false;
   const known = courseById.value.get(course.id);
   pendingConflict.value = {
@@ -718,7 +728,7 @@ export async function resolveConflictByDisplacing(replaceAutomatically: boolean)
   const displaceIds = pending.conflicts.map(c => c.course_id);
   const before = snapshotPlaces([pending.courseId, ...displaceIds]);
   try {
-    const response = await api.placeCourseDisplacing(pending.courseId, pending.timeslotId, displaceIds, pending.weekType, pending.durationMinutes);
+    const response = await timetableApi.placeCourseDisplacing(pending.courseId, pending.timeslotId, displaceIds, pending.weekType, pending.durationMinutes);
     pendingConflict.value = null;
     applyServerCourses(response.courses);
     // Listes et fiches de cours (le conflit a pu venir du formulaire générique) : à relire.
@@ -743,7 +753,7 @@ export async function resolveConflictBySwap() {
   const oldScore = scoreData.value ? { ...scoreData.value } : null;
   const before = snapshotPlaces([pending.courseId, pending.conflicts[0].course_id]);
   try {
-    const response = await api.swapCourses(pending.courseId, pending.conflicts[0].course_id, pending.timeslotId, pending.weekType);
+    const response = await timetableApi.swapCourses(pending.courseId, pending.conflicts[0].course_id, pending.timeslotId, pending.weekType);
     pendingConflict.value = null;
     applyServerCourses(response.courses);
     void host().invalidateResource('courses');
@@ -775,7 +785,7 @@ export async function onResizeCourse(courseId: number, edge: 'top' | 'bottom', d
   const oldScore = scoreData.value ? { ...scoreData.value } : null;
   const before = snapshotPlaces([courseId]);
   try {
-    const response = await api.resizeCourse(courseId, duration, timeslotId);
+    const response = await timetableApi.resizeCourse(courseId, duration, timeslotId);
     applyServerCourses(response.courses);
     await refreshScoreAndNotify(oldScore, $gettext('La durée du cours a été modifiée.'), restorePlacesUndo(before, 'resize'));
   } catch (err: unknown) {
@@ -822,7 +832,7 @@ function creationSchoolId(values: PendingCreation['defaults']): number | null {
   const teacher = teachers.value.find(t => values.teacher_ids.includes(t.id)) as any;
   if (teacher?.school_id) return teacher.school_id;
   if (schoolId.value !== null) return schoolId.value;
-  const schools = host().schools.value || [];
+  const schools = schoolsList.value || [];
   return schools.length === 1 ? schools[0].id : null;
 }
 
@@ -865,7 +875,7 @@ export async function swapCourseWeeks(courseIds: number[]) {
   const oldScore = scoreData.value ? { ...scoreData.value } : null;
   const before = snapshotPlaces(courseIds);
   try {
-    const response = await api.swapCourseWeeks(courseIds);
+    const response = await timetableApi.swapCourseWeeks(courseIds);
     applyServerCourses(response.courses);
     await refreshScoreAndNotify(oldScore, $gettext('Les semaines A et B ont été inversées.'), restorePlacesUndo(before, 'swapWeeks'));
   } catch (err: any) {
@@ -878,7 +888,7 @@ export async function onUnassignCourse(courseId: number) {
   const rollback = patchCourseOptimistically(courseId, { timeslot_id: null });
 
   try {
-    const response = await api.updateCourse(courseId, null);
+    const response = await timetableApi.updateCourse(courseId, null);
 
     if (response.courses) applyServerCourses(response.courses);
     notifyWithUndo('success', $gettext('Le cours a été retiré de la grille.'), restorePlacesUndo(before, 'unassign'));
@@ -913,7 +923,7 @@ export async function onTogglePinCourse(courseId: number) {
   const rollback = patchCourseOptimistically(courseId, { is_pinned: newPinState });
 
   try {
-    const response = await api.updateCourse(courseId, course.timeslot_id, newPinState);
+    const response = await timetableApi.updateCourse(courseId, course.timeslot_id, newPinState);
 
     if (response.courses) replaceCourses(response.courses);
     // Ni delta ni vidage des caches des modules : le verrou ne change pas le score (il ne fige le
@@ -1003,7 +1013,7 @@ export async function onReset() {
   host().loading.value = true;
   const oldScore = scoreData.value ? { ...scoreData.value } : null;
   try {
-    await api.resetTimetable();
+    await timetableApi.resetTimetable();
     // Tous les cours quittent la grille : les caches des modules sont vidés plutôt que de déclarer
     // un delta par cours (le vidage peut porter sur des cours que la grille n'a pas chargés).
     notifyDataChanged();
@@ -1056,7 +1066,7 @@ function formTimeOptions() {
   return timeOptions;
 }
 
-export function setupTimetable(_appHost: AppHost): AppHooks {
+export function setupTimetable(appHost: AppHost): AppHooks {
   dataStore = useDataStore();
   gridStore = useGridStore();
 
@@ -1110,6 +1120,8 @@ export function setupTimetable(_appHost: AppHost): AppHooks {
     // Visualiseur, plutôt que de rester affichée avec une sélection obsolète derrière un autre menu.
     leafChanged: () => gridStore.clearCourseSelection(),
     formTimeOptions,
+    // Pas des durées des formulaires génériques : celui de la grille (durationStep.ts).
+    durationStep: () => standardTimeslotStep(appHost.queryClient),
     errorBehaviors: { PLACEMENT_CONFLICT: openPlacementConflict },
   };
 }

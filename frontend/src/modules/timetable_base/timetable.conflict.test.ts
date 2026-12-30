@@ -10,20 +10,23 @@ import { createPinia, setActivePinia } from 'pinia';
 
 vi.mock('../../services/api', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  updateCourse: vi.fn(),
-  placeCourseDisplacing: vi.fn(),
   fetchAllGenericItems: vi.fn(async () => ({ total: 0, items: [] })),
   fetchWhoAmICached: vi.fn(async () => ({ id: 1 })),
+}));
+vi.mock('./api', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  updateCourse: vi.fn(),
+  placeCourseDisplacing: vi.fn(),
 }));
 vi.mock('../../services/access', () => ({
   fetchResourceAccess: vi.fn(async () => ({ read: true, create: true, write: true, unlink: true })),
 }));
 
-import * as api from '../../services/api';
+import * as timetableApi from './api';
 import { ApiError } from '../../services/apiError';
 import { registerErrorBehaviors, resetErrorBehaviors, runErrorBehavior } from '../../services/errorBehaviors';
 import { setAppHost, type AppHost } from '../registry';
-import type { Course } from '../../types';
+import type { Course } from './types';
 import { courses, setupTimetable, onMoveCourse, pendingConflict, resolveConflictByDisplacing, cancelConflict } from './timetable';
 
 const course = (id: number, fields: Record<string, unknown> = {}) => ({
@@ -61,7 +64,7 @@ beforeEach(() => {
 
 describe('PLACEMENT_CONFLICT', () => {
   it('un dépôt refusé pour chevauchement ouvre la fenêtre, sans notification d’erreur', async () => {
-    vi.mocked(api.updateCourse).mockRejectedValue(conflictError());
+    vi.mocked(timetableApi.updateCourse).mockRejectedValue(conflictError());
     await onMoveCourse(1, 14);
     expect(pendingConflict.value).toEqual({ courseId: 1, courseName: 'Cours 1', timeslotId: 14, weekType: undefined, durationMinutes: undefined, conflicts: [blocking] });
     expect(notify).not.toHaveBeenCalled();
@@ -74,14 +77,14 @@ describe('PLACEMENT_CONFLICT', () => {
   });
 
   it('sans place demandée (cours en cours de création), un simple message', async () => {
-    vi.mocked(api.updateCourse).mockRejectedValue(conflictError(null));
+    vi.mocked(timetableApi.updateCourse).mockRejectedValue(conflictError(null));
     await onMoveCourse(1, 14);
     expect(pendingConflict.value).toBeNull();
     expect(notify).toHaveBeenCalledWith('error', 'Conflit : enseignant occupé');
   });
 
   it('une autre erreur reste une notification', async () => {
-    vi.mocked(api.updateCourse).mockRejectedValue(new ApiError('Créneau invalide', { status: 400, code: 'VALIDATION_ERROR' }));
+    vi.mocked(timetableApi.updateCourse).mockRejectedValue(new ApiError('Créneau invalide', { status: 400, code: 'VALIDATION_ERROR' }));
     await onMoveCourse(1, 14);
     expect(pendingConflict.value).toBeNull();
     expect(notify).toHaveBeenCalledWith('error', 'Créneau invalide');
@@ -89,16 +92,16 @@ describe('PLACEMENT_CONFLICT', () => {
 
   it('« Retirer et placer » : une transaction, les listes de cours relues ; encore un conflit rouvre la fenêtre', async () => {
     runErrorBehavior(conflictError());
-    vi.mocked(api.placeCourseDisplacing).mockResolvedValueOnce({ status: 'success', courses: [course(1, { timeslot_id: 14 }), course(2, { timeslot_id: null })] as unknown as Course[] });
+    vi.mocked(timetableApi.placeCourseDisplacing).mockResolvedValueOnce({ status: 'success', courses: [course(1, { timeslot_id: 14 }), course(2, { timeslot_id: null })] as unknown as Course[] });
     await resolveConflictByDisplacing(false);
-    expect(api.placeCourseDisplacing).toHaveBeenCalledWith(1, 14, [2], undefined, undefined);
+    expect(timetableApi.placeCourseDisplacing).toHaveBeenCalledWith(1, 14, [2], undefined, undefined);
     expect(pendingConflict.value).toBeNull();
     expect(invalidateResource).toHaveBeenCalledWith('courses');
     expect(courses.value.map(c => c.timeslot_id)).toEqual([14, null]);
 
     runErrorBehavior(conflictError());
     const still = { ...blocking, course_id: 3, name: 'Français 6A' };
-    vi.mocked(api.placeCourseDisplacing).mockRejectedValueOnce(new ApiError('Conflit', {
+    vi.mocked(timetableApi.placeCourseDisplacing).mockRejectedValueOnce(new ApiError('Conflit', {
       status: 409, code: 'PLACEMENT_CONFLICT', details: { conflicts: [still], course: { id: 1, timeslot_id: 14, week_type: 'W', duration_minutes: 60 } },
     }));
     await resolveConflictByDisplacing(false);

@@ -31,14 +31,14 @@ function monter(props: any) {
       formConfig: { fields: [PANNEAU] },
       ...props,
     },
-    global: { stubs: { BaseModal: true, GenericWizard: true, ReportPrintMenu: true, ModulePanel: true } },
+    global: { stubs: { BaseModal: true, GenericWizard: true, ReportPrintMenu: true, ScreenView: true } },
   });
 }
 
 describe('GenericForm — nœud panel', () => {
   it("transmet au panneau sa définition et l'enregistrement ouvert", () => {
     const w = monter({ modelValue: { id: 7, nom: 'Teacher_7' } });
-    const panel = w.findComponent({ name: 'ModulePanel' }).props('panel');
+    const panel = w.findComponent({ name: 'ScreenView' }).props('panel');
     expect(panel.component).toBe('PreferenceGrid');
     expect(panel.gridConfig).toEqual({ hideSelectors: true });
     expect(panel.context).toEqual({ resourceKey: 'teachers', recordIds: [7] });
@@ -46,12 +46,12 @@ describe('GenericForm — nœud panel', () => {
 
   it("transmet tous les enregistrements d'une édition groupée", () => {
     const w = monter({ modelValue: {}, selectedRecords: [{ id: 2 }, { id: 5 }] });
-    expect(w.findComponent({ name: 'ModulePanel' }).props('panel').context.recordIds).toEqual([2, 5]);
+    expect(w.findComponent({ name: 'ScreenView' }).props('panel').context.recordIds).toEqual([2, 5]);
   });
 
   it("affiche un message tant que l'enregistrement n'existe pas (création)", () => {
     const w = monter({ modelValue: { nom: '' }, formConfig: { fields: [{ ...PANNEAU, placeholderText: 'Enregistrez d’abord.' }] } });
-    expect(w.findComponent({ name: 'ModulePanel' }).exists()).toBe(false);
+    expect(w.findComponent({ name: 'ScreenView' }).exists()).toBe(false);
     expect(w.find('.form-panel-placeholder').text()).toBe('Enregistrez d’abord.');
   });
 

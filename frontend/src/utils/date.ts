@@ -23,7 +23,7 @@ export function dayOfWeekLabel(dayOfWeek: number): string {
 }
 
 // Mirroir exact de day_of_week_sort_key (backend) : position 0-based d'un jour dans une semaine
-// d'affichage qui commence à `firstDayOfWeek` — voir useTimeslotGrid.ts (seul consommateur actuel).
+// d'affichage qui commence à `firstDayOfWeek` — voir modules/timetable_base/composables/useTimeslotGrid.ts (seul consommateur actuel).
 export function dayOfWeekSortKey(dayOfWeek: number, firstDayOfWeek: number): number {
   return ((dayOfWeek - firstDayOfWeek) % 7 + 7) % 7;
 }

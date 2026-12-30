@@ -130,7 +130,7 @@ import BaseIcon from '../../../components/BaseIcon.vue';
 import GridSettingsPanel from './GridSettingsPanel.vue';
 import ResourceFilterPicker from './ResourceFilterPicker.vue';
 import { $gettext } from '../../../i18n';
-import { useGridStore } from '../../../stores/grid';
+import { useGridStore } from '../stores/grid';
 
 const gridStore = useGridStore();
 

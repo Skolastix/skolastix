@@ -130,14 +130,14 @@
 </template>
 
 <script setup lang="ts">
-import BaseIcon from './BaseIcon.vue';
-import { gridCellHeightPx as sharedGridCellHeightPx } from '../composables/gridCellHeight';
+import BaseIcon from '../../../components/BaseIcon.vue';
+import { gridCellHeightPx as sharedGridCellHeightPx } from '../../../composables/gridCellHeight';
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { useTimeslotGrid } from '../composables/useTimeslotGrid';
-import { $gettext } from '../i18n';
-import { formatTime } from '../utils/format';
-import ResizeHandle from './ResizeHandle.vue';
-import { useDragResize } from '../composables/useDragResize';
+import { $gettext } from '../../../i18n';
+import { formatTime } from '../../../utils/format';
+import ResizeHandle from '../../../components/ResizeHandle.vue';
+import { useDragResize } from '../../../composables/useDragResize';
 
 const props = withDefaults(defineProps<{
   timeslots: any[];

@@ -12,152 +12,24 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/App.vue:12 src/App.vue:41 src/components/GenericDashboard.vue:63
-#: src/components/GenericList.vue:299 src/components/GenericList.vue:323
-#: src/components/GenericListGroupHeaderRow.vue:81
-#: src/components/SingleRecordForm.vue:8 src/pages/NotificationSettings.vue:7
-msgid "Chargement en cours..."
-msgstr "Loading..."
-
-#: src/App.vue:16 src/App.vue:99
-msgid "Sélectionnez un élément"
-msgstr "Select an item"
-
-#: src/App.vue:18 src/App.vue:101
-msgid "Veuillez choisir un élément dans la liste de gauche."
-msgstr "Please choose an item from the list on the left."
-
-#: src/App.vue:201
-msgid "Confirmer la suppression"
-msgstr "Confirm deletion"
-
-#: src/App.vue:203 src/components/GenericForm.vue:149
-#: src/components/GenericForm.vue:311 src/components/GenericListRow.vue:286
-#: src/components/widgets/ImageField.vue:58 src/pages/AdminConsole.vue:43
-#: src/pages/AdminConsole.vue:168
-msgid "Supprimer"
-msgstr "Delete"
-
-#: src/App.vue:227
+#: src/App.vue:61
 msgid "Alerte"
 msgstr "Warning"
 
-#: src/App.vue:227
+#: src/App.vue:61
 msgid "Info"
 msgstr "Info"
 
-#: src/App.vue:227
+#: src/App.vue:61
 msgid "Succès"
 msgstr "Success"
 
-#: src/App.vue:232 src/components/BaseModal.vue:23
+#: src/App.vue:66 src/components/BaseModal.vue:23
 #: src/components/GenericForm.vue:80
 msgid "Fermer"
 msgstr "Close"
 
-#: src/App.vue:390 src/App.vue:1004
-msgid "Modifier l'élément"
-msgstr "Edit the item"
-
-#: src/App.vue:390 src/App.vue:929
-msgid "Ajouter un élément"
-msgstr "Add an item"
-
-#: src/App.vue:767
-msgid "Erreur lors du chargement des ressources"
-msgstr "Error loading the resources"
-
-#: src/App.vue:1119
-msgid "Aucun champ modifié n'a été détecté."
-msgstr "No modified field was detected."
-
-#: src/App.vue:1145
-msgid "Ressources modifiées en masse avec succès !"
-msgstr "Resources successfully modified in bulk!"
-
-#: src/App.vue:1162 src/App.vue:2085
-msgid "Ressource modifiée avec succès !"
-msgstr "Resource successfully modified!"
-
-#: src/App.vue:1197 src/App.vue:2085
-msgid "Ressource créée avec succès !"
-msgstr "Resource successfully created!"
-
-#: src/App.vue:1229 src/components/SingleRecordForm.vue:95
-msgid "Impossible d'enregistrer la ressource."
-msgstr "Unable to save the resource."
-
-#: src/App.vue:1254 src/App.vue:1751
-msgid "Élément créé directement !"
-msgstr "Item created directly!"
-
-#: src/App.vue:1265 src/App.vue:1757
-msgid "Élément mis à jour directement !"
-msgstr "Item updated directly!"
-
-#: src/App.vue:1272 src/App.vue:1763
-msgid "Échec de l'enregistrement en ligne."
-msgstr "Inline save failed."
-
-#: src/App.vue:1300
-msgid "cet élément"
-msgstr "this item"
-
-#: src/App.vue:1360
-msgid ""
-"Voulez-vous vraiment supprimer ces %{count} éléments ? Cette action est "
-"irréversible."
-msgstr ""
-"Do you really want to delete these %{count} items? This cannot be undone."
-
-#: src/App.vue:1361
-msgid ""
-"Voulez-vous vraiment supprimer « %{name} » ? Cette action est irréversible."
-msgstr "Do you really want to delete “%{name}”? This action cannot be undone."
-
-#: src/App.vue:1365
-msgid "%{count} éléments supprimés avec succès !"
-msgstr "%{count} items deleted successfully!"
-
-#: src/App.vue:1366
-msgid "Ressource supprimée avec succès !"
-msgstr "Resource successfully deleted!"
-
-#: src/App.vue:1421
-msgid "%{count} éléments dupliqués."
-msgstr "%{count} items duplicated."
-
-#: src/App.vue:1422
-msgid "Élément dupliqué."
-msgstr "Item duplicated."
-
-#: src/App.vue:1435
-msgid "Impossible de dupliquer."
-msgstr "Could not duplicate."
-
-#: src/App.vue:1450 src/App.vue:2142
-msgid "Échec de l'opération de suppression."
-msgstr "Deletion failed."
-
-#: src/App.vue:1621 src/App.vue:1656
-msgid "Erreur lors du chargement de la liste détaillée"
-msgstr "Error loading the detailed list"
-
-#: src/App.vue:2048 src/App.vue:2051
-msgid "Élément introuvable."
-msgstr "Item not found."
-
-#: src/App.vue:2061
-msgid "Créer : %{screen}"
-msgstr "Create: %{screen}"
-
-#: src/App.vue:2090 src/components/GenericListModal.vue:426
-#: src/components/GenericListModal.vue:461
-#: src/composables/useRelationAutocomplete.ts:180
-msgid "Échec de l'enregistrement."
-msgstr "Failed to save."
-
-#: src/App.vue:2156
+#: src/App.vue:239
 msgid ""
 "Le module « %{module} » attend des composants absents de cette interface (%"
 "{missing}). Recompiler l'interface avec ces dossiers frontend."
@@ -165,7 +37,7 @@ msgstr ""
 "The module “%{module}” expects components that are missing from this "
 "interface (%{missing}). Rebuild the interface with these frontend folders."
 
-#: src/App.vue:2193
+#: src/App.vue:270
 msgid ""
 "Les données ont été modifiées entre-temps (ex: une résolution automatique "
 "vient de se terminer). Votre action n'a pas été appliquée — les données à "
@@ -175,41 +47,13 @@ msgstr ""
 "finished). Your action was not applied — the up-to-date data has been "
 "reloaded, please try again."
 
-#: src/App.vue:2202
+#: src/App.vue:276
 msgid ""
 "Les données ont été mises à jour en arrière-plan (ex: une résolution "
 "automatique vient de se terminer) et ont été rechargées."
 msgstr ""
 "The data was updated in the background (e.g. an automatic solve has just "
 "finished) and has been reloaded."
-
-#: src/components/BaseGrid.vue:6
-msgid "Horaire"
-msgstr "Time"
-
-#: src/components/BaseGrid.vue:84
-msgid "Semaine A"
-msgstr "Week A"
-
-#: src/components/BaseGrid.vue:92
-msgid "Semaine B"
-msgstr "Week B"
-
-#: src/components/BaseGrid.vue:110
-msgid "Récréation du matin"
-msgstr "Morning break"
-
-#: src/components/BaseGrid.vue:116
-msgid "Récréation de l'après-midi"
-msgstr "Afternoon break"
-
-#: src/components/BaseGrid.vue:122
-msgid "Aucun créneau horaire configuré"
-msgstr "No time slots configured"
-
-#: src/components/BaseGrid.vue:123
-msgid "Veuillez configurer les créneaux horaires afin d'afficher la grille."
-msgstr "Please configure the time slots to display the grid."
 
 #: src/components/BaseTooltip.vue:61
 msgid "Aide : %{label}"
@@ -409,7 +253,6 @@ msgstr "Shared"
 
 #: src/components/DataExportDialog.vue:81 src/components/GenericForm.vue:71
 #: src/components/GenericForm.vue:179
-#: src/components/PeriodTransitionManager.vue:104
 #: src/components/SaveConfirmationDialog.vue:36
 #: src/components/UnsavedChangesDialog.vue:27 src/pages/AdminConsole.vue:82
 msgid "Enregistrer"
@@ -496,6 +339,14 @@ msgid_plural "+ %{count} points dans les autres étapes"
 msgstr[0] "+ %{count} issue in other steps"
 msgstr[1] "+ %{count} issues in other steps"
 
+#: src/components/GenericDashboard.vue:63 src/components/GenericList.vue:299
+#: src/components/GenericList.vue:323
+#: src/components/GenericListGroupHeaderRow.vue:81
+#: src/components/panels/ListPanel.vue:6 src/components/panels/ListPanel.vue:29
+#: src/components/SingleRecordForm.vue:8 src/pages/NotificationSettings.vue:7
+msgid "Chargement en cours..."
+msgstr "Loading..."
+
 #: src/components/GenericDashboard.vue:134
 msgid "Type de tuile inconnu : %{type}"
 msgstr "Unknown tile type: %{type}"
@@ -553,6 +404,13 @@ msgid "%{count} réglage modifié"
 msgid_plural "%{count} réglages modifiés"
 msgstr[0] "%{count} changed setting"
 msgstr[1] "%{count} changed settings"
+
+#: src/components/GenericForm.vue:149 src/components/GenericForm.vue:311
+#: src/components/GenericListRow.vue:286 src/components/ScreenDialogs.vue:46
+#: src/components/widgets/ImageField.vue:58 src/pages/AdminConsole.vue:43
+#: src/pages/AdminConsole.vue:168
+msgid "Supprimer"
+msgstr "Delete"
 
 #: src/components/GenericForm.vue:292 src/components/GenericList.vue:1653
 #: src/components/widgets/ReportPrintMenu.vue:26
@@ -1079,6 +937,13 @@ msgstr "Add (%{n})"
 msgid "Nom"
 msgstr "Name"
 
+#: src/components/GenericListModal.vue:426
+#: src/components/GenericListModal.vue:461
+#: src/composables/useListFormScreen.ts:1190
+#: src/composables/useRelationAutocomplete.ts:180
+msgid "Échec de l'enregistrement."
+msgstr "Failed to save."
+
 #: src/components/GenericListModal.vue:485
 msgid "Échec de la suppression."
 msgstr "Failed to delete."
@@ -1229,104 +1094,21 @@ msgstr "This space is empty for now."
 msgid "Chargement de la vue..."
 msgstr "Loading the view..."
 
-#: src/components/PeriodTransitionManager.vue:4
-msgid "Calendrier des Périodes"
-msgstr "Period calendar"
+#: src/components/panels/PanelPlaceholder.vue:5
+msgid "Sélectionnez un élément"
+msgstr "Select an item"
 
-#: src/components/PeriodTransitionManager.vue:7
-msgid "Établissement :"
-msgstr "School:"
-
-#: src/components/PeriodTransitionManager.vue:16
-msgid "Année scolaire :"
-msgstr "School year:"
-
-#: src/components/PeriodTransitionManager.vue:16
-msgid "au"
-msgstr "to"
-
-#: src/components/PeriodTransitionManager.vue:22
-msgid ""
-"Sélectionnez un type de période à gauche pour configurer son calendrier."
-msgstr "Select a period type on the left to configure its calendar."
-
-#: src/components/PeriodTransitionManager.vue:27
-msgid ""
-"Renseignez d'abord les dates de rentrée et de sortie dans la fiche "
-"établissement."
-msgstr ""
-"First fill in the start and end dates of the school year in the school "
-"record."
-
-#: src/components/PeriodTransitionManager.vue:34
-msgid "Code"
-msgstr "Code"
-
-#: src/components/PeriodTransitionManager.vue:35
-msgid "Nom de la période"
-msgstr "Period name"
-
-#: src/components/PeriodTransitionManager.vue:36
-msgid "Date Début"
-msgstr "Start date"
-
-#: src/components/PeriodTransitionManager.vue:37
-msgid "Date Fin (Transition)"
-msgstr "End date (Transition)"
-
-#: src/components/PeriodTransitionManager.vue:44
-msgid "ex: S1"
-msgstr "e.g. S1"
-
-#: src/components/PeriodTransitionManager.vue:47
-msgid "ex: Semestre 1"
-msgstr "e.g. Semester 1"
-
-#: src/components/PeriodTransitionManager.vue:51
-msgid "(Rentrée - Verrouillée)"
-msgstr "(Start - Locked)"
-
-#: src/components/PeriodTransitionManager.vue:59
-msgid "(Sortie - Verrouillée)"
-msgstr "(End - Locked)"
-
-#: src/components/PeriodTransitionManager.vue:77
-msgid "Supprimer (fusionne l'intervalle)"
-msgstr "Delete (merges the interval)"
-
-#: src/components/PeriodTransitionManager.vue:88
-msgid ""
-"Aucune période définie. Cliquez sur \"Ajouter une période\" pour commencer."
-msgstr "No period defined. Click “Add a period” to get started."
-
-#: src/components/PeriodTransitionManager.vue:97
-msgid "Ajouter une période"
-msgstr "Add a period"
-
-#: src/components/PeriodTransitionManager.vue:104
-msgid "Enregistrement..."
-msgstr "Saving..."
-
-#: src/components/PeriodTransitionManager.vue:244
-#: src/components/PeriodTransitionManager.vue:274
-msgid "Période %{number}"
-msgstr "Period %{number}"
-
-#: src/components/PeriodTransitionManager.vue:259
-msgid "La période est trop courte pour être divisée."
-msgstr "The period is too short to be split."
-
-#: src/components/PeriodTransitionManager.vue:314
-msgid "Calendrier des périodes enregistré."
-msgstr "Period calendar saved."
-
-#: src/components/PeriodTransitionManager.vue:321
-msgid "Erreur : %{message}"
-msgstr "Error: %{message}"
+#: src/components/panels/PanelPlaceholder.vue:7
+msgid "Veuillez choisir un élément dans la liste de gauche."
+msgstr "Please choose an item from the list on the left."
 
 #: src/components/SaveConfirmationDialog.vue:11
 msgid "Confirmer l'enregistrement"
 msgstr "Confirm save"
+
+#: src/components/ScreenDialogs.vue:44
+msgid "Confirmer la suppression"
+msgstr "Confirm deletion"
 
 #: src/components/SearchableMultiSelect.vue:16
 #: src/components/SearchableSelect.vue:24
@@ -1398,6 +1180,11 @@ msgstr "Unable to load the record."
 #: src/components/SingleRecordForm.vue:89
 msgid "Modifications enregistrées."
 msgstr "Changes saved."
+
+#: src/components/SingleRecordForm.vue:95
+#: src/composables/useListFormScreen.ts:681
+msgid "Impossible d'enregistrer la ressource."
+msgstr "Unable to save the resource."
 
 #: src/components/SplitPanel.vue:6
 msgid "Retour à la liste"
@@ -1827,10 +1614,6 @@ msgstr "No value saved"
 msgid "Enregistrée (%{mask}) : saisir pour remplacer"
 msgstr "Saved (%{mask}): type to replace"
 
-#: src/components/widgets/TimeslotPickerField.vue:4 src/utils/duration.ts:25
-msgid "Aucune"
-msgstr "None"
-
 #: src/components/widgets/WebcamCaptureModal.vue:59
 msgid "Placez votre visage dans l'ovale, regard vers l'objectif."
 msgstr "Place your face inside the oval, looking at the lens."
@@ -1927,6 +1710,108 @@ msgstr "W%{week} %{year}"
 msgid "%{year} - T%{quarter}"
 msgstr "%{year} - Q%{quarter}"
 
+#: src/composables/useListFormScreen.ts:173
+#: src/composables/useListFormScreen.ts:519
+msgid "Modifier l'élément"
+msgstr "Edit the item"
+
+#: src/composables/useListFormScreen.ts:173
+#: src/composables/useListFormScreen.ts:459
+msgid "Ajouter un élément"
+msgstr "Add an item"
+
+#: src/composables/useListFormScreen.ts:356
+msgid "Erreur lors du chargement des ressources"
+msgstr "Error loading the resources"
+
+#: src/composables/useListFormScreen.ts:613
+msgid "Aucun champ modifié n'a été détecté."
+msgstr "No modified field was detected."
+
+#: src/composables/useListFormScreen.ts:628
+msgid "Ressources modifiées en masse avec succès !"
+msgstr "Resources successfully modified in bulk!"
+
+#: src/composables/useListFormScreen.ts:639
+#: src/composables/useListFormScreen.ts:1185
+msgid "Ressource modifiée avec succès !"
+msgstr "Resource successfully modified!"
+
+#: src/composables/useListFormScreen.ts:662
+#: src/composables/useListFormScreen.ts:1185
+msgid "Ressource créée avec succès !"
+msgstr "Resource successfully created!"
+
+#: src/composables/useListFormScreen.ts:703
+#: src/composables/useListFormScreen.ts:1061
+msgid "Élément créé directement !"
+msgstr "Item created directly!"
+
+#: src/composables/useListFormScreen.ts:708
+#: src/composables/useListFormScreen.ts:1065
+msgid "Élément mis à jour directement !"
+msgstr "Item updated directly!"
+
+#: src/composables/useListFormScreen.ts:712
+#: src/composables/useListFormScreen.ts:1069
+msgid "Échec de l'enregistrement en ligne."
+msgstr "Inline save failed."
+
+#: src/composables/useListFormScreen.ts:735
+msgid "cet élément"
+msgstr "this item"
+
+#: src/composables/useListFormScreen.ts:777
+msgid ""
+"Voulez-vous vraiment supprimer ces %{count} éléments ? Cette action est "
+"irréversible."
+msgstr ""
+"Do you really want to delete these %{count} items? This cannot be undone."
+
+#: src/composables/useListFormScreen.ts:778
+msgid ""
+"Voulez-vous vraiment supprimer « %{name} » ? Cette action est irréversible."
+msgstr "Do you really want to delete “%{name}”? This action cannot be undone."
+
+#: src/composables/useListFormScreen.ts:782
+msgid "%{count} éléments supprimés avec succès !"
+msgstr "%{count} items deleted successfully!"
+
+#: src/composables/useListFormScreen.ts:783
+msgid "Ressource supprimée avec succès !"
+msgstr "Resource successfully deleted!"
+
+#: src/composables/useListFormScreen.ts:810
+#: src/composables/useListFormScreen.ts:836
+msgid "Échec de l'opération de suppression."
+msgstr "Deletion failed."
+
+#: src/composables/useListFormScreen.ts:878
+msgid "%{count} éléments dupliqués."
+msgstr "%{count} items duplicated."
+
+#: src/composables/useListFormScreen.ts:879
+msgid "Élément dupliqué."
+msgstr "Item duplicated."
+
+#: src/composables/useListFormScreen.ts:890
+msgid "Impossible de dupliquer."
+msgstr "Could not duplicate."
+
+#: src/composables/useListFormScreen.ts:962
+#: src/composables/useListFormScreen.ts:993
+msgid "Erreur lors du chargement de la liste détaillée"
+msgstr "Error loading the detailed list"
+
+#: src/composables/useListFormScreen.ts:1148
+#: src/composables/useListFormScreen.ts:1151
+msgid "Élément introuvable."
+msgstr "Item not found."
+
+#: src/composables/useListFormScreen.ts:1161
+msgid "Créer : %{screen}"
+msgstr "Create: %{screen}"
+
 #: src/composables/useMemoryListData.ts:127
 #: src/composables/useServerListData.ts:185
 msgid "Aucune valeur"
@@ -1955,10 +1840,6 @@ msgstr "%{name} dropped, position %{position} of %{total}."
 #: src/composables/useServerListData.ts:84
 msgid "Erreur lors du chargement de la liste."
 msgstr "Error loading the list."
-
-#: src/composables/useTimeslotGrid.ts:103 src/utils/date.ts:22
-msgid "Jour %{day}"
-msgstr "Day %{day}"
 
 #: src/pages/AdminConsole.vue:4
 msgid "Skolastix — Console d'administration"
@@ -2472,7 +2353,7 @@ msgstr ""
 msgid "Erreur lors de la récupération de la liste des bases."
 msgstr "Error retrieving the list of databases."
 
-#: src/services/api.ts:77
+#: src/services/api.ts:76
 msgid ""
 "Un autre onglet a ouvert une autre base : revenez à la base de cet onglet "
 "pour enregistrer."
@@ -2480,23 +2361,23 @@ msgstr ""
 "Another tab has opened a different database: return to this tab's database "
 "to save."
 
-#: src/services/api.ts:93
+#: src/services/api.ts:92
 msgid "Calcul sans nouvelles"
 msgstr "Calculation not responding"
 
-#: src/services/api.ts:96
+#: src/services/api.ts:95
 msgid "Continuer et annuler ce calcul"
 msgstr "Continue and cancel this calculation"
 
-#: src/services/api.ts:606
+#: src/services/api.ts:500
 msgid "Enregistrement annulé."
 msgstr "Save cancelled."
 
-#: src/services/api.ts:633
+#: src/services/api.ts:527
 msgid "Suppression annulée."
 msgstr "Deletion cancelled."
 
-#: src/services/apiError.ts:69
+#: src/services/apiError.ts:72
 msgid "La requête a échoué (%{status})."
 msgstr "The request failed (%{status})."
 
@@ -2586,6 +2467,14 @@ msgstr "Saturday"
 msgid "dimanche"
 msgstr "Sunday"
 
+#: src/utils/date.ts:22
+msgid "Jour %{day}"
+msgstr "Day %{day}"
+
+#: src/utils/duration.ts:25
+msgid "Aucune"
+msgstr "None"
+
 #: src/utils/format.ts:39
 msgid "%{h}h"
 msgstr "%{h}h"
@@ -2654,25 +2543,114 @@ msgstr "Custom (%{code})"
 msgid "Élément n° %{id}"
 msgstr "Item #%{id}"
 
-#: src/utils/resourceFormatters.ts:6
-msgid "Enseignant inconnu"
-msgstr "Unknown teacher"
+#~ msgid "Horaire"
+#~ msgstr "Time"
 
-#: src/utils/resourceFormatters.ts:11
-msgid "Classe inconnue"
-msgstr "Unknown class"
+#~ msgid "Semaine A"
+#~ msgstr "Week A"
 
-#: src/utils/resourceFormatters.ts:15
-msgid "Non affectée"
-msgstr "Unassigned"
+#~ msgid "Semaine B"
+#~ msgstr "Week B"
 
-#: src/utils/resourceFormatters.ts:17
-msgid "Salle inconnue"
-msgstr "Unknown room"
+#~ msgid "Récréation du matin"
+#~ msgstr "Morning break"
 
-#: src/utils/resourceFormatters.ts:41
-msgid "Personnel inconnu"
-msgstr "Unknown staff member"
+#~ msgid "Récréation de l'après-midi"
+#~ msgstr "Afternoon break"
+
+#~ msgid "Aucun créneau horaire configuré"
+#~ msgstr "No time slots configured"
+
+#~ msgid "Veuillez configurer les créneaux horaires afin d'afficher la grille."
+#~ msgstr "Please configure the time slots to display the grid."
+
+#~ msgid "Calendrier des Périodes"
+#~ msgstr "Period calendar"
+
+#~ msgid "Établissement :"
+#~ msgstr "School:"
+
+#~ msgid "Année scolaire :"
+#~ msgstr "School year:"
+
+#~ msgid "au"
+#~ msgstr "to"
+
+#~ msgid ""
+#~ "Sélectionnez un type de période à gauche pour configurer son calendrier."
+#~ msgstr "Select a period type on the left to configure its calendar."
+
+#~ msgid ""
+#~ "Renseignez d'abord les dates de rentrée et de sortie dans la fiche "
+#~ "établissement."
+#~ msgstr ""
+#~ "First fill in the start and end dates of the school year in the school "
+#~ "record."
+
+#~ msgid "Code"
+#~ msgstr "Code"
+
+#~ msgid "Nom de la période"
+#~ msgstr "Period name"
+
+#~ msgid "Date Début"
+#~ msgstr "Start date"
+
+#~ msgid "Date Fin (Transition)"
+#~ msgstr "End date (Transition)"
+
+#~ msgid "ex: S1"
+#~ msgstr "e.g. S1"
+
+#~ msgid "ex: Semestre 1"
+#~ msgstr "e.g. Semester 1"
+
+#~ msgid "(Rentrée - Verrouillée)"
+#~ msgstr "(Start - Locked)"
+
+#~ msgid "(Sortie - Verrouillée)"
+#~ msgstr "(End - Locked)"
+
+#~ msgid "Supprimer (fusionne l'intervalle)"
+#~ msgstr "Delete (merges the interval)"
+
+#~ msgid ""
+#~ "Aucune période définie. Cliquez sur \"Ajouter une période\" pour "
+#~ "commencer."
+#~ msgstr "No period defined. Click “Add a period” to get started."
+
+#~ msgid "Ajouter une période"
+#~ msgstr "Add a period"
+
+#~ msgid "Enregistrement..."
+#~ msgstr "Saving..."
+
+#~ msgid "Période %{number}"
+#~ msgstr "Period %{number}"
+
+#~ msgid "La période est trop courte pour être divisée."
+#~ msgstr "The period is too short to be split."
+
+#~ msgid "Calendrier des périodes enregistré."
+#~ msgstr "Period calendar saved."
+
+#~ msgid "Erreur : %{message}"
+#~ msgstr "Error: %{message}"
+
+#~ msgid "Enseignant inconnu"
+#~ msgstr "Unknown teacher"
+
+#~ msgid "Classe inconnue"
+#~ msgstr "Unknown class"
+
+#~ msgid "Non affectée"
+#~ msgstr "Unassigned"
+
+#~ msgid "Salle inconnue"
+#~ msgstr "Unknown room"
+
+#~ msgid "Personnel inconnu"
+#~ msgstr "Unknown staff member"
 
 #~ msgid "Erreur lors de la création."
 #~ msgstr "Error during creation."

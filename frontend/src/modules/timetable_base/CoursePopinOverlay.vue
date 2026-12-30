@@ -33,7 +33,7 @@
 import { defineAsyncComponent } from 'vue';
 import { storeToRefs } from 'pinia';
 import { getAppHost } from '../registry';
-import { useGridStore } from '../../stores/grid';
+import { useGridStore } from './stores/grid';
 import {
   courses, teachers, nonTeachingStaffs, divisions, classrooms, timeslots, groupsList, classPartsList,
   materialsList, periodsList, subjectsList, onCoursePopinCourseUpdated, clearCourseSelection,

@@ -2,7 +2,7 @@
 // fonctions pures, sans dépendance Vue, pour que le type de champ générique "duration"
 // (GenericList.vue/GenericForm.vue) affiche et édite une durée en minutes sans jamais faire de
 // requête réseau par champ (le pas de créneau, seule donnée externe nécessaire, est lu une fois
-// via useTimeslotGrid().currentStandardDuration, voir DurationInput.vue).
+// par useDurationStep(), voir DurationInput.vue).
 import { $gettext } from '../i18n';
 import { formatDuration, formatMinutes } from './format';
 

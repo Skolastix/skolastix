@@ -163,7 +163,7 @@
 </template>
 
 <script setup lang="ts">
-import { startResourceDrag } from '../utils/resourceFormatters';
+import { startResourceDrag } from '../utils/resourceDrag';
 import BaseIcon from './BaseIcon.vue';
 import { ref, computed, watch, onMounted, onUnmounted, useId } from 'vue';
 import { fetchGenericList } from '../services/api';

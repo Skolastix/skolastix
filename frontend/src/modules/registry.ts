@@ -74,9 +74,6 @@ export interface AppHost {
   /** Schéma de l'interface (`/api/ui/schema`, traduit, sans les modules inactifs), chargé une seule
    *  fois par page et partagé avec l'application (services/uiSchema.ts, audit FRONT-6 point 2). */
   loadUiSchema: () => Promise<Record<string, unknown>>;
-  /** Établissements et types de période, chargés par l'application. */
-  schools: Readonly<Ref<any[]>>;
-  periodTypes: Readonly<Ref<any[]>>;
   selection: AppSelection;
   /** Ouvre une adresse de l'application (chemin de menu, `?id=`, `?domain=`…) sans recharger la
    *  page, comme le ferait l'utilisateur (voir services/urlState.ts, « URLs profondes »). */
@@ -180,6 +177,10 @@ export interface AppHooks {
   leafChanged?: () => void;
   /** Options des champs horaires (`type: time`) des formulaires génériques. */
   formTimeOptions?: () => { value: string; label: string }[];
+  /** Pas des durées proposées par le champ générique « durée », en minutes ; `null` : pas encore
+   *  connu (composables/useDurationStep.ts, 30 minutes sans module qui en fournit un). Lu dans un
+   *  `computed` : une valeur réactive suffit à le tenir à jour. */
+  durationStep?: () => number | null;
   /** Comportements par code d'erreur de l'API (audit SEP-6 point 4) : ex. `PLACEMENT_CONFLICT`
    *  ouvre la fenêtre de conflit, d'où que vienne l'erreur (grille, formulaire générique…). Lancés par
    *  `AppHost.notifyError` ; enregistrés à l'activation du module (services/errorBehaviors.ts). */
@@ -220,7 +221,13 @@ export function availableFrontendModules(loaders: Record<string, Loader> = LOADE
   return Object.keys(loaders).map(moduleName).sort();
 }
 
+// Registre UNIQUE des panneaux d'écran (audit d'architecture GEN-1) : ceux du socle (liste, fiche,
+// tableau croisé, tableau de bord… — components/panels/index.ts, enregistrés par App.vue) et ceux des
+// modules (`panels` de leur définition) s'y enregistrent de la même façon ; ScreenView.vue y cherche
+// le composant de tout panneau d'un écran (`component` dans ui.json). Un nom déjà pris est refusé : le
+// premier enregistré gagne (le socle, enregistré avant l'activation des modules).
 const panels = shallowReactive<Record<string, Component>>({});
+const panelOwners: Record<string, string> = {};
 const widgets: Record<string, { component: Component; contexts: WidgetContext[] }> = {};
 const overlays = shallowReactive<Record<string, Component>>({});
 const tiles = shallowReactive<Record<string, Component>>({});
@@ -231,6 +238,23 @@ const hooks = shallowReactive<AppHooks[]>([]);
 const llmToolLoaders: Record<string, () => Promise<{ default: LlmTool[] }>> = {};
 const activated = new Set<string>();
 let appHost: AppHost | null = null;
+
+/**
+ * Enregistre des panneaux d'écran au nom de `owner` (« socle » ou le nom d'un module). Chaque panneau
+ * est chargé à la demande, à son premier affichage. Un nom déjà enregistré par un autre est refusé et
+ * signalé dans la console.
+ */
+export function registerPanels(owner: string, definitions: Record<string, () => Promise<any>>): void {
+  for (const [panelName, load] of Object.entries(definitions)) {
+    const current = panelOwners[panelName];
+    if (current && current !== owner) {
+      console.warn(`Panneau « ${panelName} » déjà enregistré par ${current} : celui de ${owner} est ignoré.`);
+      continue;
+    }
+    panelOwners[panelName] = owner;
+    panels[panelName] = defineAsyncComponent(load);
+  }
+}
 
 /** Déclare l'hôte transmis au `setup` des modules — par App.vue, avant `activateModules`. */
 export function setAppHost(host: AppHost): void {
@@ -255,9 +279,7 @@ export async function activateModules(names: string[], loaders: Record<string, L
     // Le catalogue de traduction du module arrive avec lui (rien en français, voir i18n.ts).
     const [loaded] = await Promise.all([byName[name](), loadModuleCatalog(name)]);
     const definition = loaded.default || {};
-    for (const [panelName, load] of Object.entries(definition.panels || {})) {
-      panels[panelName] = defineAsyncComponent(load);
-    }
+    registerPanels(name, definition.panels || {});
     for (const [widgetName, entry] of Object.entries(definition.widgets || {})) {
       widgets[widgetName] = { component: defineAsyncComponent(entry.component), contexts: entry.contexts || ['form'] };
     }
@@ -327,8 +349,8 @@ export async function loadModuleLlmTools(): Promise<LlmTool[]> {
   return [...byName.values()];
 }
 
-/** Composant d'un panneau fourni par un module, ou null (App.vue n'en connaît pas le nom). */
-export function getModulePanel(name: string | undefined): Component | null {
+/** Composant d'un panneau d'écran (socle ou module), ou null si aucun ne porte ce nom. */
+export function getPanel(name: string | undefined): Component | null {
   return (name && panels[name]) || null;
 }
 
@@ -364,6 +386,7 @@ export function missingFrontendModules(serverModules: ServerModule[], available:
 /** Pour les tests : remet le registre à zéro. */
 export function resetModuleRegistry(): void {
   for (const key of Object.keys(panels)) delete panels[key];
+  for (const key of Object.keys(panelOwners)) delete panelOwners[key];
   for (const key of Object.keys(widgets)) delete widgets[key];
   for (const key of Object.keys(overlays)) delete overlays[key];
   for (const key of Object.keys(tiles)) delete tiles[key];

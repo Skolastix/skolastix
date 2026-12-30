@@ -37,7 +37,7 @@ export interface RelatedFilterField {
   filterable?: boolean;
   options?: Array<{ value: any; label: string }>;
 }
-/** Champs d'une autre ressource (App.vue::getFormFieldsConfig), pour le sous-filtre d'un `any`. */
+/** Champs d'une autre ressource (composables/useListFormScreen.ts::getFormFieldsConfig), pour le sous-filtre d'un `any`. */
 export type ResolveResourceFields = (resource: string) => RelatedFilterField[] | undefined;
 
 // Contexte d'évaluation : seulement la nature date-heure d'un champ.

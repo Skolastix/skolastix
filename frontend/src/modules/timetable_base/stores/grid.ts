@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { ref, watch } from 'vue';
-import { getSelectedDatabase } from '../services/dbSession';
+import { getSelectedDatabase } from '../../../services/dbSession';
 
 // Mise en page de la grille (voir spec.md, « Filtres Cumulatifs » § 5).
 export type GridLayoutMode = 'merged' | 'resource_columns' | 'resource_grids';

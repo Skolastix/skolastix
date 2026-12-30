@@ -199,13 +199,13 @@ import { computed, ref } from 'vue';
 import { $gettext, $ngettext } from '../../../i18n';
 import BaseIcon from '../../../components/BaseIcon.vue';
 import SearchableSelect from '../../../components/SearchableSelect.vue';
-import { RESOURCE_DRAG_MIME } from '../../../utils/resourceFormatters';
+import { RESOURCE_DRAG_MIME } from '../../../utils/resourceDrag';
 import GridFilterBar from './GridFilterBar.vue';
 import BrushPalette from './BrushPalette.vue';
-import BaseGrid from '../../../components/BaseGrid.vue';
+import BaseGrid from './BaseGrid.vue';
 import ResizeHandle from '../../../components/ResizeHandle.vue';
 import { useResizableWidth } from '../../../composables/useDragResize';
-import { useGridStore } from '../../../stores/grid';
+import { useGridStore } from '../stores/grid';
 import { storeToRefs } from 'pinia';
 
 const gridStore = useGridStore();

@@ -12,6 +12,12 @@ export default {
   },
   // La grille occupe toute sa page (sa feuille n'est pas un écran de liste et de formulaire).
   pages: ['TimetableGrid'],
+  widgets: {
+    // Horaire choisi parmi les créneaux du pas de la grille (wizard_grid_settings.py, demi-pension) :
+    // 'list' pour les colonnes de day_rows/display_rows (cellules éditées dans un list_preview),
+    // 'form' pour les champs de récréation de l'assistant.
+    timeslot_picker: { component: () => import('./components/TimeslotPickerField.vue'), contexts: ['list', 'form'] },
+  },
   overlays: {
     CoursePopin: () => import('./CoursePopinOverlay.vue'),
     // Fenêtre de conflit au dépôt : montée à la racine, pour s'ouvrir d'où que vienne le refus

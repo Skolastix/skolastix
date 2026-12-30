@@ -127,7 +127,7 @@ import { $gettext } from '../../i18n';
 import { relationColumns, listConfigFromColumns, handleColumn, x2manyListConfig } from '../../utils/relationColumns';
 import { contextDefaults, sortByOrder } from '../../utils/fieldExpressions';
 import { useRowReorder } from '../../composables/useRowReorder';
-import { startResourceDrag } from '../../utils/resourceFormatters';
+import { startResourceDrag } from '../../utils/resourceDrag';
 
 const props = withDefaults(defineProps<{
   modelValue: any[];

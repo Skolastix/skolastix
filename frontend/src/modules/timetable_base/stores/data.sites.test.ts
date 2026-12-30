@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
-import { setSelectedDatabase } from '../services/dbSession';
+import { setSelectedDatabase } from '../../../services/dbSession';
 import { useDataStore } from './data';
 import { useGridStore, GRID_PREFERENCE_DEFAULTS, gridPreferencesKey } from './grid';
 

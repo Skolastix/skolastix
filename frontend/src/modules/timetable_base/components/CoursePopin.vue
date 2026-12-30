@@ -206,14 +206,14 @@ import ConsolidatedChip from './ConsolidatedChip.vue';
 import SearchableSelect from '../../../components/SearchableSelect.vue';
 import SearchableMultiSelect from '../../../components/SearchableMultiSelect.vue';
 import OwnedRelationField from '../../../components/widgets/OwnedRelationField.vue';
-import { Course, Teacher, NonTeachingStaff, Division, Classroom, Timeslot, Group, ClassPart, Material, Period } from '../../../types';
-import { getTeacherName, getDivisionName, getClassroomName, getNonTeachingStaffName } from '../../../utils/resourceFormatters';
-import { useDataStore } from '../../../stores/data';
+import { Course, Teacher, NonTeachingStaff, Division, Classroom, Timeslot, Group, ClassPart, Material, Period } from '../types';
+import { getTeacherName, getDivisionName, getClassroomName, getNonTeachingStaffName } from '../resourceNames';
+import { useDataStore } from '../stores/data';
 import { useGenericCache } from '../../../composables/useGenericCache';
 import * as api from '../../../services/api';
 import { FULL_ACCESS, fetchResourceAccess, type ResourceAccess } from '../../../services/access';
 import ConfirmModal from '../../../components/ConfirmModal.vue';
-import { useTimeslotGrid } from '../../../composables/useTimeslotGrid';
+import { useTimeslotGrid } from '../composables/useTimeslotGrid';
 import { $gettext, $ngettext } from '../../../i18n';
 import { formatDuration } from '../../../utils/format';
 

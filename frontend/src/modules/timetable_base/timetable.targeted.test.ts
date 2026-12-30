@@ -12,21 +12,25 @@ import { createPinia, setActivePinia } from 'pinia';
 
 vi.mock('../../services/api', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  updateCourse: vi.fn(),
   copyGenericItems: vi.fn(),
   createGenericItem: vi.fn(),
   deleteGenericItems: vi.fn(async () => ({})),
   fetchAllGenericItems: vi.fn(async () => ({ total: 0, items: [] })),
   fetchWhoAmICached: vi.fn(async () => ({ id: 1 })),
 }));
+vi.mock('./api', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  updateCourse: vi.fn(),
+}));
 vi.mock('../../services/access', () => ({
   fetchResourceAccess: vi.fn(async () => ({ read: false, create: false, write: false, unlink: false })),
 }));
 
 import * as api from '../../services/api';
+import * as timetableApi from './api';
 import { setAppHost, type AppHost } from '../registry';
-import type { Course } from '../../types';
-import { useDataStore } from '../../stores/data';
+import type { Course } from './types';
+import { useDataStore } from './stores/data';
 import {
   courses, setupTimetable, onMoveCourse, onUnassignCourse, onTogglePinCourse, duplicateCourses, undoLast,
   loadData, GRID_RELOAD_ON_MUTATION,
@@ -60,7 +64,7 @@ describe('FRONT-3 — mise à jour optimiste sans copie de tous les cours', () =
   it('un dépôt refusé remet le cours tel quel, sans toucher aux autres', async () => {
     const before = courses.value.map(c => toRaw(c));
     let reject!: (e: Error) => void;
-    vi.mocked(api.updateCourse).mockReturnValue(new Promise<{ status: string; courses: Course[] }>((_, r) => { reject = r; }));
+    vi.mocked(timetableApi.updateCourse).mockReturnValue(new Promise<{ status: string; courses: Course[] }>((_, r) => { reject = r; }));
 
     const pending = onMoveCourse(1, 14, 'A');
     // Pendant la requête : le cours est déjà à sa nouvelle place (copie modifiée)…
@@ -78,7 +82,7 @@ describe('FRONT-3 — mise à jour optimiste sans copie de tous les cours', () =
   });
 
   it('un dépôt accepté prend les cours renvoyés par le serveur', async () => {
-    vi.mocked(api.updateCourse).mockResolvedValue({ status: 'success', courses: [course(1, { timeslot_id: 14 })] as unknown as Course[] });
+    vi.mocked(timetableApi.updateCourse).mockResolvedValue({ status: 'success', courses: [course(1, { timeslot_id: 14 })] as unknown as Course[] });
     await onMoveCourse(1, 14);
     expect(courses.value[0].timeslot_id).toBe(14);
     expect(courses.value).toHaveLength(3);
@@ -86,7 +90,7 @@ describe('FRONT-3 — mise à jour optimiste sans copie de tous les cours', () =
 
   it('un retrait ou un verrou refusé est annulé de la même façon', async () => {
     const before = courses.value.map(c => toRaw(c));
-    vi.mocked(api.updateCourse).mockRejectedValue(new Error('refus'));
+    vi.mocked(timetableApi.updateCourse).mockRejectedValue(new Error('refus'));
     await onUnassignCourse(2);
     await onTogglePinCourse(1);
     expect(courses.value.map(c => toRaw(c))).toEqual(before);

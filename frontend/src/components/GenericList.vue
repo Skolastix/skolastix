@@ -190,7 +190,7 @@
                     </span>
                     <!-- Pas de placeholder ↕ tant que la colonne n'est pas triée : inutile de
                          réserver sa place, le libellé profite de l'espace libéré (la largeur de la
-                         colonne, elle, reste calculée comme avant — voir App.vue::buildColumnsConfig,
+                         colonne, elle, reste calculée comme avant — voir composables/screenFields.ts::buildColumnsConfig,
                          qui prévoit déjà une marge pour cet indicateur qu'il soit affiché ou non). -->
                     <!-- Flèche de tri : pleine sur la colonne triée ; sur une autre colonne triable,
                          au survol seulement (indice du clic possible), sans réserver sa place. -->
@@ -540,7 +540,7 @@ interface FormField {
   durationIncludeZero?: boolean;
   // Texte long (colonne `Text`, generic.py) : cellule multiligne (InlineTextArea.vue).
   multiline?: boolean;
-  // Date-heure affichée comme texte (champs techniques, App.vue::technicalFieldDef) : regroupée par
+  // Date-heure affichée comme texte (champs techniques, composables/screenFields.ts::technicalFieldDef) : regroupée par
   // jour, semaine, mois… comme une date (isDateGroupField).
   dateTime?: boolean;
   // Capacité publiée par le modèle (generic.py::_publish_capabilities) ; sortable et filterable
@@ -1057,7 +1057,7 @@ function getFieldDef(key: string): FormField | undefined {
 }
 
 // Champ découpé par jour, semaine, mois… au regroupement : une date, ou une date-heure (`dateTime`,
-// champs techniques — voir App.vue::technicalFieldDef).
+// champs techniques — voir composables/screenFields.ts::technicalFieldDef).
 function isDateGroupField(field: FormField | undefined): boolean {
   return field?.type === 'date' || field?.dateTime === true;
 }
@@ -1440,7 +1440,7 @@ function resolveListPrintIds(): number[] {
 // utilisateur, sans code spécifique à écrire pour ces cas.
 const hasAppliedInitialSelection = ref(false);
 // Le parent peut aussi demander une sélection en cours de route — ex. les copies juste créées par
-// « Dupliquer » (App.vue::duplicateRecords, architecture.md § 15.AM) : un nouveau
+// « Dupliquer » (composables/useListFormScreen.ts::duplicateRecords, architecture.md § 15.AM) : un nouveau
 // initialSelectedIds non vide réarme la restauration, appliquée aussitôt sur les lignes affichées.
 watch(() => props.initialSelectedIds, (ids, previous) => {
   if (!ids || ids.length === 0 || ids === previous) return;
@@ -1513,7 +1513,7 @@ const activePredefinedNames = ref<Set<string>>(new Set());
 const activeCustomIds = ref<Set<number>>(new Set());
 const adhocCustomDomain = ref<DomainNode>([]);
 const showCustomFilterModal = ref(false);
-// Champs d'une autre ressource (App.vue::getFormFieldsConfig) : sous-filtre d'un `any` sur une liste
+// Champs d'une autre ressource (composables/useListFormScreen.ts::getFormFieldsConfig) : sous-filtre d'un `any` sur une liste
 // multiple (« correspond à »). Proposé seulement pour une liste servie par le serveur, qui l'évalue
 // (le navigateur n'évalue plus que des conditions simples, sur des lignes en mémoire) ; absent hors
 // de l'application (tests, aperçus).
@@ -1955,7 +1955,7 @@ const PER_PAGE_OPTIONS = [10, 20, 30, 50, 100, PAGINATION_ALL];
 // la page restaurée pendant que le bloc ci-dessous assigne ces mêmes refs en une fois.
 const isApplyingInitialListState = ref(false);
 
-// Restauration depuis l'URL (voir App.vue::initialListState, urlState.ts::UrlListState) + chargement
+// Restauration depuis l'URL (voir composables/useListFormScreen.ts::urlListState, urlState.ts::UrlListState) + chargement
 // des CustomFilter de cette ressource — un seul watcher pour garantir que la restauration (§1,
 // synchrone) s'applique AVANT que l'auto-application des filtres (§3) ne décide s'il reste quelque
 // chose à faire, plutôt que deux watchers dont l'ordre d'exécution relatif ne serait pas garanti.
@@ -2614,7 +2614,7 @@ watch([activeDomain, perPage, internalGroupBy], () => {
   currentPage.value = 1;
 }, { deep: true });
 
-// Reflète domaine/regroupement/tri/pagination dans l'URL (voir App.vue::onListStateChange,
+// Reflète domaine/regroupement/tri/pagination dans l'URL (voir composables/useListFormScreen.ts::onListStateChange,
 // services/urlState.ts) — même principe que le watch(selectedIds) plus haut pour selection-change.
 // PAS absorbé par isApplyingInitialListState (contrairement au watcher de reset de page ci-dessus) :
 // l'émission doit au contraire refléter l'état qui vient d'être restauré (ou remis à défaut pour une

@@ -1778,7 +1778,7 @@ générique, un import ou l'assistant IA pouvaient écrire un calendrier troué.
   complet le font sous `period_calendar_batch`.
 - Tests : `backend/tests/test_period_calendar.py` (code par calendrier, règles, suppression, cascade,
   `set_calendar` direct et par la route — refus sans écriture partielle —, dates de l'établissement,
-  migration et rejeu) ; `frontend/src/components/PeriodTransitionManager.test.ts`.
+  migration et rejeu) ; `frontend/src/modules/base_school/PeriodTransitionManager.test.ts` (panneau du module frontend `base_school` depuis l'audit MOD-2, § 15.AV).
 
 ---
 
@@ -2021,7 +2021,7 @@ graph TD
 Le frontend a été réarchitecturé pour garantir des performances d'affichage (60 FPS) même avec de gros volumes de données, tout en réduisant la dette technique.
 
 ### A. Gestion d'État Centralisée (Pinia)
-Les ressources métiers de base (Cyles, Classes, Enseignants, Salles, etc.) sont chargées une seule fois via l'API et stockées dans des stores Pinia (`stores/data.ts`).
+Les ressources métiers de base (Cyles, Classes, Enseignants, Salles, etc.) sont chargées une seule fois via l'API et stockées dans des stores Pinia (`modules/timetable_base/stores/data.ts` depuis l'audit MOD-2, § 15.AV).
 - **Indexation O(1)** : Plutôt que de rechercher dans des listes via `Array.find()` (complexité O(N)), le store maintient des index sous forme de dictionnaires ou de `Map` indexés par ID. Cela accélère de manière exponentielle le rendu des grosses grilles.
 - **Réactivité Ciblée** : Les composants ne s'abonnent qu'aux fragments d'état nécessaires.
 
@@ -2805,7 +2805,7 @@ l'ancien écran « Cours › Vœux », retiré (2026-12-23) ; la liste des cours
 consultation (40 %, `editableInline: false`), l'édition se fait dans la fiche (60 %).
 
 Même définition qu'un panneau d'écran (`component`, et les réglages du composant comme
-`gridConfig`), rendue par `ModulePanel` comme tout panneau de module. Le nœud n'est adossé à aucun
+`gridConfig`), rendue par `ScreenView` (ex-`ModulePanel`, § 15.AV) comme tout panneau. Le nœud n'est adossé à aucun
 champ : `FormLayoutGrid` ajoute à la définition un `context: {resourceKey, recordIds}` — la
 ressource du formulaire et l'enregistrement **ouvert** (tous ceux d'une édition groupée, même source
 que l'impression, `resolvePrintIds`). Contexte explicite plutôt que la sélection de l'écran, que le
@@ -3980,7 +3980,7 @@ Revue d'ergonomie du 2026-12-23, maquettes dans [`archive/visualiseur_ergonomie/
   d'un panneau qui porte `"bare": true` (en plus de `GenericDashboard`, nu par nature). Le
   visualiseur (`timetable_base.main_grid`) l'utilise : c'est un poste de travail, chaque pixel de
   grille compte. Un autre écran de grille peut l'adopter en une ligne, sans toucher au CSS.
-- **Réglages de la grille mémorisés** (`stores/grid.ts`) : mise en page, cours composés
+- **Réglages de la grille mémorisés** (`modules/timetable_base/stores/grid.ts`) : mise en page, cours composés
   (compact/détaillé), ciblage auto, placement assisté, volet des cours à placer, semaines affichées
   et période sont lus au démarrage et réécrits à chaque changement dans `localStorage`, sous une
   clé par base (`skolastix.timetableGrid.<base>`) : une période n'a de sens que dans sa base. Une
@@ -4395,7 +4395,7 @@ appliqués en lot (`applyServerCourses` / `replaceCourses`, une seule table d'in
   colonnes : `fields` porte les options de toutes les relations).
 - `shallowRef` pour `genericItems`, `openApiSpec` et `fkOptionsCache` (`App.vue` ; `fkOptionsCache`
   supprimé depuis, § 15.AS) et pour les
-  collections de `stores/data.ts`. Règle : **une collection n'est jamais modifiée sur place, elle est
+  collections de `modules/timetable_base/stores/data.ts`. Règle : **une collection n'est jamais modifiée sur place, elle est
   remplacée** (`setGenericItemAt`, `set…` du store, entrée de `fkOptionsCache` réécrite avec l'objet
   entier). La requête TanStack du panneau maître est `shallow: true` : son résultat n'est plus
   enveloppé dans `readonly(reactive(…))`.
@@ -4952,6 +4952,89 @@ formulaire, sans `details.course`, « Retirer et placer », conflit restant),
 `modules/timetable_solver/api.test.ts` (moteur périmé). Tests de bout en bout adaptés :
 `e2e/mobile.spec.ts` (le geste appelle `set_placement`), `e2e/detached-students.spec.ts` (enveloppe
 `CONFIRMATION_REQUIRED`).
+
+### AV. Contrôleur d'écran, registre unique des panneaux, structure du front et règle des imports (audit GEN-1 étape 2 et MOD-2, 2026-12-30)
+
+**Le constat.** `App.vue` (2 451 lignes) était le contrôleur de tous les écrans génériques (conversion
+du schéma en champs et en colonnes, maître/détail, suppression avec impact, duplication, état d'URL,
+fiches en fenêtre) et choisissait les panneaux du socle par une cascade de `v-if`, alors que ceux des
+modules passaient par un registre. Le socle du front contenait aussi du métier « emploi du temps »
+(magasins de données et de réglages de la grille, composable de la grille horaire, types, appels
+`/api/timetable/*`), sans aucun garde-fou contre un import d'un module.
+
+**1. Le contrôleur d'écran** (`composables/useListFormScreen.ts`). Un composable, créé une fois par
+`App.vue` (`useListFormScreen({ resourceSchema, modulesActivated, reloadModuleData })`) et posé pour
+les descendants par une clé d'injection typée (`LIST_FORM_SCREEN_KEY`) ; un panneau du socle le lit
+par `useScreen()`. Il porte tout l'état de l'écran affiché : feuille et classement page de module /
+écran générique, liste maître (source serveur ou mémoire, projection, brouillons), fiche (création,
+modification, modification groupée, relation liée `relationName`), liste détail filtrée par le maître
+ou annexe, suppression (confirmation, impact annoncé par le serveur, promesse rendue à un module par
+`deleteRecordsFor`), duplication, état d'URL (§ 15.S : écriture, restauration, retour navigateur),
+fiches ouvertes par les widgets de relation (§ 31.E). La conversion du schéma en champs de fiche et en
+colonnes de liste est faite par des fonctions pures, testées seules (`composables/screenFields.ts` :
+`buildFormFields`, `buildColumnsConfig`, champs techniques, `accessAwareListConfig` /
+`accessAwareFormConfig`). Les fenêtres du contrôleur (fiche de repli, fiches des relations,
+confirmation de suppression) sont montées à la racine par `components/ScreenDialogs.vue`.
+
+`App.vue` (305 lignes) ne garde que la coquille : barre et menu (`NotebooksTree`), montages racine
+(couches des modules, assistant lancé depuis le menu, boîtes de confirmation, notifications),
+chargement du schéma, activation des modules et hôte qui leur est prêté (`AppHost`, dont la sélection
+vient du contrôleur), évènements globaux (`write-token:stale`, `resource:mutated`, `popstate`). Aucun
+comportement visible n'a changé.
+
+**2. Un registre de panneaux unique** (`modules/registry.ts::registerPanels`, `getPanel`). Le socle et
+les modules y enregistrent leurs panneaux de la même façon : le socle par
+`components/panels/index.ts::registerCorePanels` (appelé par `App.vue` avant l'activation des
+modules), un module par les `panels` de sa définition. Chaque panneau est chargé à son premier
+affichage. Un nom déjà pris est refusé avec un avertissement en console : le premier enregistré gagne
+(le socle). `components/ScreenView.vue` (ex-`ModulePanel.vue`) rend le composant nommé par
+`component` dans `ui.json`, pour les panneaux d'un écran comme pour ceux d'un onglet de fiche
+(`GenericForm`). Panneaux du socle (`components/panels/`) :
+
+| `component` (ui.json) | Composant | Rôle |
+|---|---|---|
+| `GenericList` | `ListPanel.vue` | liste maître, ou liste détail (`role: "detail"`) |
+| `GenericForm` | `FormPanel.vue` | fiche à côté de la liste (ou fiche d'un singleton) |
+| `SingleRecordForm` | `SingleRecordPanel.vue` | fiche d'un enregistrement unique (réglages) |
+| `GenericPivot` | `PivotPanel.vue` | tableau croisé (§ 15.L) |
+| `GenericDashboard` | `DashboardPanel.vue` | tableau de bord (§ 28.Q) |
+
+Le calendrier des périodes (`PeriodTransitionManager`) n'est plus codé en dur : c'est un panneau du
+module frontend `base_school` (`modules/base_school/`, `frontend_depends` de son manifeste), qui lit
+la sélection de l'écran par l'hôte, charge lui-même les établissements et relit la liste voisine après
+l'enregistrement. `App.vue` ne charge plus `schools` ni `period_types` ; l'hôte ne les prête plus
+(`AppHost.schools` / `periodTypes` retirés) : le module `timetable_base` les charge pour sa grille et sa
+saisie des vœux (`useTimetableLists.ts`).
+
+**3. Structure du front.** Le socle (`src/` hors `src/modules/<module>/`) ne contient plus de métier :
+
+| Socle | Module |
+|---|---|
+| `services/api.ts` : API générique seulement | `timetable_base/api.ts` : gestes de la grille (méthodes de `Course`) et emploi du temps d'un élève, seule route `/api/timetable/*` |
+| `types/index.ts` : descripteur de panneau | `timetable_base/types.ts` : enseignants, salles, classes, créneaux, cours… |
+| — | `timetable_base/stores/data.ts`, `stores/grid.ts`, `composables/useTimeslotGrid.ts`, `components/BaseGrid.vue` |
+| `utils/resourceDrag.ts` : glisser d'une étiquette de ressource | `timetable_base/resourceNames.ts` : noms des ressources de la grille (ex-`utils/resourceFormatters.ts`, qui lisait le magasin de données de la grille et était importé par des widgets génériques) |
+| `composables/useDurationStep.ts` : pas du champ « durée », 30 minutes par défaut | branchement `durationStep` : le pas de la grille (`STANDARD_TIMESLOT_DURATION`, `timetable_base/durationStep.ts`, lu dans la même entrée de cache que `useTimeslotGrid`, par un observateur créé au premier besoin) |
+| — | widget `timeslot_picker` (`timetable_base/components/TimeslotPickerField.vue`), déclaré dans les `widgets` du module |
+| `menuTree.ts::autoOpenActionNodes` : action ouverte d'office tant qu'une ressource est vide (`action.autoOpenWhenEmpty` dans `ui.json`) | l'assistant « Grille horaire » le déclare (`autoOpenWhenEmpty: "timeslots"`, `timetable_base/ui.json`) ; `NotebooksTree.vue` ne nomme plus `wizard_grid_settings` |
+
+Les données de la grille sont toujours chargées au démarrage (branchement `reloadData`, inchangé).
+
+**4. La règle des imports, testée** (`src/architecture.test.ts`, pendant de
+`backend/tests/test_architecture.py`, § 28.J) : le socle n'importe jamais `modules/<module>/` ; un
+module n'importe que lui-même et les modules dont il dépend, directement ou non (`depends` des
+manifestes du serveur, lus par le test) ; tout dossier de module du front a son module serveur.
+`modules/registry.ts` appartient au socle. Sont analysés le code et les tests : `import`, `export …
+from`, `import()` et `vi.mock()`. Les découvertes par motif (`import.meta.glob` des `index.ts` des
+modules et de leurs catalogues) ne sont pas des imports : c'est ce qui rend un module optionnel. La
+liste d'exceptions du socle (`CORE_EXCEPTIONS`) est **vide** ; le test vérifie aussi qu'aucune
+exception inutile n'y reste.
+
+Tests : `composables/useListFormScreen.test.ts` (classement de la feuille, liste maître et champs,
+maître/détail, fiche relue puis création, suppression confirmée, brouillon retiré, suppression pour un
+module, duplication, URL et retour navigateur), `composables/screenFields.test.ts`,
+`modules/registry.test.ts` (panneau du socle par le même registre, nom déjà pris refusé),
+`composables/useDurationStep.test.ts`, `components/menuTree.autoOpen.test.ts`, `src/architecture.test.ts`.
 
 ## 16. Architecture Multi-Base et Routage HTTP
 
@@ -8389,7 +8472,7 @@ lot 2, 2026-12-24 ; les contraintes des moteurs viennent aux lots 3 et 4).
   visualiseur (`timetable.ts`, facultatif : sans droit de lecture, la grille s'affiche sans) et
   calcule le site d'un cours par `dataStore.courseSiteId` (site commun des salles demandées, même
   règle que la collecte). `CourseCard.vue` lit directement les réglages `courseColorMode` et
-  `showSiteOnCards` (`stores/grid.ts`, mémorisés dans le navigateur, proposés dans
+  `showSiteOnCards` (`modules/timetable_base/stores/grid.ts`, mémorisés dans le navigateur, proposés dans
   `GridSettingsPanel.vue` seulement s'il existe au moins deux sites) ; la Fiche T
   (`CoursePopin.vue`) affiche une ligne « Site » en lecture seule.
 
@@ -9853,9 +9936,9 @@ forme un fichier séparé, téléchargé seulement si le serveur l'annonce comme
   modules chargés et leurs `frontend_depends`. Au démarrage, `App.vue` active les modules annoncés
   (`activateModules`) et signale par une notification tout dossier frontend attendu mais absent de
   l'interface compilée (`missingFrontendModules`).
-- **Panneaux** : `App.vue` délègue à `components/ModulePanel.vue` tout panneau dont il ne connaît pas
-  le composant ; les panneaux existants ne changent pas. Un module ajoute donc un type de panneau
-  sans toucher `App.vue`.
+- **Panneaux** : un registre unique pour le socle et les modules (§ 15.AV) ; `components/ScreenView.vue`
+  (ex-`ModulePanel.vue`) rend tout panneau d'après son nom. Un module ajoute donc un type de panneau
+  sans toucher `App.vue` ; un nom déjà pris (par le socle ou un autre module) est refusé.
 - **Widgets** : `components/widgets/registry.ts::getWidgetForContext` cherche dans le registre des
   modules un widget qu'il ne connaît pas.
 - **Couches** (`overlays`, lot 7) : composants sans propriétés, montés en permanence à la racine
@@ -9873,9 +9956,12 @@ forme un fichier séparé, téléchargé seulement si le serveur l'annonce comme
   sélection par `triggerAction` ; avec `silent`, le calcul part sans assistant, dans le mode
   d'exécution courant, par le même chemin que l'assistant — `rpcOverride`, sinon le RPC puis
   `backgroundJobStarted`). Sans module qui les fournit, l'application fait sans. App.vue active les modules **avant** le premier
-  chargement des données, dont le score dépend. L'hôte prête aussi le cache des requêtes, les
-  établissements et types de période, et la sélection en cours (ressource, lignes, enregistrement,
-  feuille).
+  chargement des données, dont le score dépend. L'hôte prête aussi le cache des requêtes et la
+  sélection en cours (ressource, lignes, enregistrement, feuille) ; depuis l'audit MOD-2, plus les
+  établissements ni les types de période, qu'un module charge lui-même (§ 15.AV). Branchement
+  `durationStep` (MOD-2) : le pas du champ générique « durée ».
+- **Règle des imports** (audit MOD-2, `src/architecture.test.ts`) : le socle n'importe aucun module ; un
+  module n'importe que ses dépendances (`depends` des manifestes du serveur). Voir § 15.AV.
 - **Pages** (`pages`, lot 8) : panneaux qui occupent toute leur page (la grille). Leur feuille n'est pas
   un écran générique de liste et de formulaire ; App.vue recharge les données des modules quand on y
   revient.
@@ -10125,16 +10211,18 @@ celui d'avant (comparaison à la référence). Avec `base_school` seul : « Éta
 
 **Interface : module frontend `timetable_base`** (`frontend/src/modules/timetable_base/`). La grille
 d'emploi du temps et la saisie des vœux ont quitté `App.vue` (environ 440 lignes) : panneaux
-`TimetableGrid` et `PreferenceGrid` (mêmes noms dans `ui.json`, rendus par `ModulePanel`), Fiche T en
+`TimetableGrid` et `PreferenceGrid` (mêmes noms dans `ui.json`, rendus par `ModulePanel`, devenu
+`ScreenView` avec le registre unique des panneaux, § 15.AV), Fiche T en
 couche (`overlays`), état et placement à la main dans `timetable.ts` (cours, créneaux, ressources,
 filtres, sélection, score, déplacer, retirer, verrouiller, réinitialiser), listes propres à la grille
 chargées pendant son affichage (`useTimetableLists.ts`), composants dans `components/`. `App.vue` ne
 connaît plus l'emploi du temps : il appelle les branchements du module (rechargement, ressource
 modifiée, changement de feuille, impact d'une suppression, options des champs horaires) et lui prête,
-par l'hôte, son cache de requêtes, les établissements et types de période, et la sélection en cours
-dans les écrans génériques. Sans le module (`base_school` seul), rien de l'emploi du temps n'est
+par l'hôte, son cache de requêtes, les établissements et types de période (depuis l'audit MOD-2, le
+module les charge lui-même, § 15.AV), et la sélection en cours dans les écrans génériques. Sans le module (`base_school` seul), rien de l'emploi du temps n'est
 téléchargé ni appelé. La page d'accueil est la première feuille du menu ; l'assistant de grille horaire
-n'est lancé d'office que si son menu existe.
+n'est lancé d'office que si son menu existe (depuis l'audit MOD-2, déclaré dans `ui.json` :
+`action.autoOpenWhenEmpty`, § 15.AV).
 
 **Tests.** La suite se lance avec `base_school` seul (252 tests), avec `base_school` et
 `timetable_base`, puis avec tous les modules. Les données de départ des tests qui ne dépendent pas de

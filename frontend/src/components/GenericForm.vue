@@ -222,7 +222,7 @@ import GenericWizard from './widgets/GenericWizard.vue';
 import BinaryFileField from './widgets/BinaryFileField.vue';
 import ReportPrintMenu from './widgets/ReportPrintMenu.vue';
 import DropdownMenuButton, { type DropdownMenuItem } from './DropdownMenuButton.vue';
-import ModulePanel from './ModulePanel.vue';
+import ScreenView from './ScreenView.vue';
 import { resolveWidget, widgetAlignsLabelTop } from './widgets/registry';
 import { decorateHtmlIcons } from '../utils/htmlIcons';
 import { useNotificationStore } from '../stores/notifications';
@@ -903,7 +903,7 @@ const layoutTree = computed<LayoutElement[]>(() => {
   // calculé qui n'existe que pour nourrir le readOnlyExpr d'un AUTRE champ ne doit jamais devenir
   // son propre champ de formulaire, qu'il ait été filtré en amont par l'appelant ou non — ce
   // composant ne doit pas dépendre de la discipline de CHAQUE appelant pour rester correct.
-  // Les champs techniques (audit, `technical` : App.vue::getFormFieldsConfig) sont des champs du
+  // Les champs techniques (audit, `technical` : composables/useListFormScreen.ts::getFormFieldsConfig) sont des champs du
   // modèle, pas des saisies : une fiche ne les montre que si sa mise en page les nomme.
   return props.fields.filter(f => !f.hidden && !(f as any).technical).map(f => ({
     type: 'field',
@@ -1118,7 +1118,7 @@ const FormLayoutGrid: any = defineComponent({
             // ligne sélectionnée n'est pas l'enregistrement affiché.
             const recordIds = currentRecordIds.value;
             const content = recordIds.length
-              ? h(ModulePanel, { panel: { ...elem.panel, context: { resourceKey: props.resourceKey, recordIds } } })
+              ? h(ScreenView, { panel: { ...elem.panel, context: { resourceKey: props.resourceKey, recordIds } } })
               : h('div', { class: 'form-panel-placeholder' },
                   elem.panel.placeholderText || $gettext("Enregistrez d'abord l'élément pour accéder à ce panneau."));
             return [ h('div', { class: 'form-layout-panel', style: { gridColumn: '1 / -1', minWidth: '0' } }, [content]) ];

@@ -35,7 +35,7 @@ function monter(props: any = {}) {
       ...props,
     },
     attachTo: document.body,
-    global: { stubs: { BaseModal: true, GenericWizard: true, ModulePanel: true } },
+    global: { stubs: { BaseModal: true, GenericWizard: true, ScreenView: true } },
   });
   return wrapper;
 }

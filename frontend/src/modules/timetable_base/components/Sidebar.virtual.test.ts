@@ -8,7 +8,7 @@ import { nextTick } from 'vue';
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import Sidebar from './Sidebar.vue';
-import type { Course } from '../../../types';
+import type { Course } from '../types';
 import { computeVirtualWindow } from '../../../composables/useVirtualList';
 import { gridCellHeightPx, DEFAULT_GRID_CELL_HEIGHT } from '../../../composables/gridCellHeight';
 

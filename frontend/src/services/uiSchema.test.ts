@@ -13,8 +13,6 @@ vi.mock('./api', () => ({
 
 import * as api from './api';
 import { loadUiSchema, uiSchemaUrl, UI_SCHEMA_QUERY_KEY } from './uiSchema';
-import { setAppHost, type AppHost } from '../modules/registry';
-import { loadSchema } from '../modules/llm_base/context';
 
 let queryClient: QueryClient;
 beforeEach(() => {
@@ -44,11 +42,6 @@ describe('schéma de l\'interface', () => {
     await loadUiSchema(queryClient);
     expect(vi.mocked(api.apiFetch).mock.calls[0][0]).toBe('/api/ui/schema');
   });
-
-  it('l\'assistant IA lit le schéma de l\'application, par l\'hôte', async () => {
-    const shared = await loadUiSchema(queryClient);
-    setAppHost({ loadUiSchema: () => loadUiSchema(queryClient) } as unknown as AppHost);
-    expect(await loadSchema()).toBe(shared);
-    expect(api.apiFetch).toHaveBeenCalledTimes(1);
-  });
+  // L'assistant IA lit ce même schéma par l'hôte : modules/llm_base/context.test.ts (le socle
+  // n'importe aucun module, audit MOD-2).
 });

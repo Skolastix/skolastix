@@ -22,9 +22,9 @@
 // enregistrée hors de cette plage (ou hors du pas) reste affichée, ajoutée à sa place dans la
 // liste : jamais effacée en silence.
 import { computed } from 'vue';
-import { useTimeslotGrid } from '../../composables/useTimeslotGrid';
-import { formatTime } from '../../utils/format';
-import { $gettext } from '../../i18n';
+import { useTimeslotGrid } from '../composables/useTimeslotGrid';
+import { formatTime } from '../../../utils/format';
+import { $gettext } from '../../../i18n';
 
 const props = defineProps<{
   modelValue?: number | null;

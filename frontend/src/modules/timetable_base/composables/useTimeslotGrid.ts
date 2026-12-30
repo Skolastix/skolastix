@@ -1,7 +1,7 @@
 import { computed, Ref } from 'vue';
-import { useGenericCache } from './useGenericCache';
-import { dayOfWeekSortKey } from '../utils/date';
-import { $gettext } from '../i18n';
+import { useGenericCache } from '../../../composables/useGenericCache';
+import { dayOfWeekSortKey } from '../../../utils/date';
+import { $gettext } from '../../../i18n';
 
 // Exports de plain functions (pas dans la closure du composable ci-dessous) : appelables
 // n'importe où — store Pinia, autre composable... — sans dépendre d'un contexte Vue setup()

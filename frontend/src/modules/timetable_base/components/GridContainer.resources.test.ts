@@ -7,7 +7,7 @@ import { describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import GridContainer from './GridContainer.vue';
-import { useGridStore } from '../../../stores/grid';
+import { useGridStore } from '../stores/grid';
 
 const res = (type: string, id: number, name: string) => ({ type, id, display_name: name });
 const OPTIONS = [

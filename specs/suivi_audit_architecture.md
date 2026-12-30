@@ -1782,3 +1782,96 @@ préalable par `ensure_database_ready`, avec sauvegarde) :
   - `details.fields` n'est pas encore affiché champ par champ par `GenericForm` (le message reste la liste
     des phrases) ;
   - suite complète du back non lancée (le coordinateur la lance).
+
+### 21. GEN-1, première partie (étape 2 : contrôleur d'écran sorti d'App.vue, registre de panneaux unique), MOD-2 (métier sorti du socle front, test des imports) — vague 2 — fait
+
+- **Contrôleur d'écran** (`composables/useListFormScreen.ts`, nouveau ; architecture.md § 15.AV) : tout ce
+  qu'`App.vue` tenait pour les écrans génériques — feuille et classement page de module / écran générique,
+  liste maître (source serveur ou mémoire, projection, brouillons), fiche (création, modification,
+  modification groupée, `relationName`), liste détail ou annexe, suppression (confirmation, impact,
+  `deleteRecordsFor` pour `AppHost.deleteRecords`), duplication, état d'URL et retour navigateur, fiches
+  ouvertes par les relations. Créé une fois par `App.vue`, posé par une clé typée (`LIST_FORM_SCREEN_KEY`),
+  lu par `useScreen()`. Conversion du schéma en champs et colonnes en fonctions pures
+  (`composables/screenFields.ts` : `buildFormFields`, `buildColumnsConfig`, champs techniques, droits
+  fusionnés). Fenêtres du contrôleur montées à la racine par `components/ScreenDialogs.vue`. Code repris à
+  l'identique (mêmes watchers, `flush: 'sync'` compris) ; deux nettoyages sans effet : `schoolOptions` /
+  `periodTypeOptions` calculés et jamais utilisés supprimés, une centaine de lignes de styles d'`App.vue` qui ne visaient
+  aucun élément supprimées. **`App.vue` : 2 451 → 305 lignes** (coquille : `NotebooksTree`, couches,
+  assistant lancé du menu, boîtes de confirmation, notifications, schéma, activation des modules, `AppHost`,
+  évènements globaux).
+- **Registre de panneaux unique** (`modules/registry.ts::registerPanels`, `getPanel` — `getModulePanel`
+  renommé) : le socle s'y enregistre comme un module (`components/panels/index.ts::registerCorePanels`,
+  appelé par `App.vue` avant l'activation des modules) ; un nom déjà pris est refusé (avertissement, le
+  premier gagne). Panneaux du socle : `ListPanel.vue` (`GenericList`, maître ou détail), `FormPanel.vue`,
+  `SingleRecordPanel.vue`, `PivotPanel.vue`, `DashboardPanel.vue`, plus `PanelPlaceholder.vue` (« Sélectionnez
+  un élément », auparavant écrit deux fois). La cascade de `v-if` a disparu ; `ModulePanel.vue` devient
+  `ScreenView.vue` (rend tout panneau d'après son nom, dans un écran comme dans un onglet de fiche —
+  `GenericForm.vue` : import et `h()` seulement).
+- **MOD-2 — le métier quitte le socle** :
+  - vers `modules/timetable_base/` : `stores/data.ts`, `stores/grid.ts` (et leurs tests),
+    `composables/useTimeslotGrid.ts`, `components/BaseGrid.vue` (seule la grille s'en servait) ; types
+    métier de `types/index.ts` → `types.ts` (le socle garde le descripteur de panneau) ; gestes de la grille
+    et emploi du temps d'un élève de `services/api.ts` → `api.ts` (après l'entrée 20 il restait 8 fonctions,
+    dont la seule route `/api/timetable/*`) ; `utils/resourceFormatters.ts` scindé : noms des ressources de la
+    grille → `resourceNames.ts` (lisent le magasin du module), glisser d'une étiquette → `utils/resourceDrag.ts`
+    (socle, sans `useDataStore`) ; widget `timeslot_picker` (`TimeslotPickerField.vue`) déclaré dans les
+    `widgets` du module et retiré du registre du socle ;
+  - `DurationInput.vue` (socle) ne lit plus le pas de la grille : `composables/useDurationStep.ts` (30 min
+    par défaut) et nouveau branchement `AppHooks.durationStep`, fourni par `timetable_base`
+    (`durationStep.ts` : `STANDARD_TIMESLOT_DURATION`, même entrée de cache que `useTimeslotGrid`, lue par
+    un `QueryObserver` créé au premier besoin) ;
+  - **`PeriodTransitionManager`** : son module réel est `base_school` (panneau de son `ui.json`) → nouveau
+    module frontend `modules/base_school/` (`index.ts`, `PeriodTransitionPanel.vue` qui lit la sélection par
+    l'hôte, charge les établissements et relit la liste voisine après l'enregistrement),
+    `"frontend_depends": ["base_school"]` ajouté au manifeste (sans changement de version : rien en base).
+    `App.vue` ne charge plus `schools` ni `period_types` ; `AppHost.schools` / `periodTypes` retirés, chargés
+    par `timetable_base` (`useTimetableLists.ts` : `useSchoolsList`, types de période pendant l'affichage
+    de la grille, comme avant) ;
+  - **`NotebooksTree.vue`** ne nomme plus `wizard_grid_settings` : mécanisme déclaratif
+    `action.autoOpenWhenEmpty: "<ressource>"` dans `ui.json` (`timetable_base/ui.json` :
+    `"timeslots"`), `menuTree.ts::autoOpenActionNodes`.
+  - Les données de la grille restent chargées au démarrage (branchement `reloadData`, inchangé).
+- **Test des imports** (`src/architecture.test.ts`, pendant de `test_architecture.py`) : le socle n'importe
+  jamais `modules/<x>/` ; un module n'importe que lui et ses dépendances transitives (`depends` lus dans les
+  manifestes du serveur) ; tout dossier de module du front a son module serveur ; code et tests analysés
+  (`import`, `export … from`, `import()`, `vi.mock()`), `import.meta.glob` exclu (mécanisme d'optionnalité).
+  **Liste d'exceptions vide** : le seul import restant du socle vers un module (`services/uiSchema.test.ts` →
+  `llm_base/context`) a été déplacé dans `modules/llm_base/context.test.ts`. Le test a été éprouvé par deux
+  violations volontaires (socle → module, `timetable_base` → `timetable_solver`), détectées puis retirées.
+- **Tests** : nouveaux `composables/useListFormScreen.test.ts` (9 : classement de la feuille, liste maître et
+  champs, maître/détail relu par identifiant, fiche relue puis création, suppression confirmée, brouillon,
+  suppression pour un module, duplication, URL et retour navigateur), `composables/screenFields.test.ts` (3),
+  `composables/useDurationStep.test.ts` (2), `components/menuTree.autoOpen.test.ts` (1),
+  `src/architecture.test.ts` (5), `modules/llm_base/context.test.ts` (1, déplacé) ; `modules/registry.test.ts`
+  (+2 : panneau du socle par le même registre, nom déjà pris refusé) ; tests des gestes de la grille
+  (`timetable.*.test.ts`, `TimetableView.form.test.ts`) : simulation de `./api` au lieu de `services/api`.
+  **Vitest : 969 réussis, 161 fichiers ; typecheck OK.** `vite build` (dans un dossier à part) puis bout en
+  bout du bundle (`SKOLASTIX_E2E_BUNDLE=1 SKOLASTIX_E2E_DIST=<ce bundle>`) : **1 réussi**. Back (manifeste et
+  `ui.json` seulement) : `test_architecture.py`, `test_modules_activation.py`, `test_modules_mechanism.py`
+  (85 réussis), `test_ui_menu_access.py` (13 réussis). Catalogues : 23 textes passent au nouveau catalogue
+  `base_school`, ceux de la grille au catalogue `timetable_base`, traductions reprises de l'ancien catalogue
+  (6 traductions devinées par `msgmerge`, fausses, remplacées par les bonnes ; aucune entrée `fuzzy`).
+  Cliquet : ruff 1 121, mypy 203, knip 0 (inchangés) ; **ESLint 1 358 → 1 245** (référence resserrée ; les
+  « hausses » signalées sont les fichiers déplacés, mêmes erreurs sous un autre chemin, et l'alias
+  `ScreenRecord` qui remplace une centaine de `any` d'`App.vue`).
+- **Vérifié dans le navigateur** (copie de la base de démo dans le dossier temporaire de la session, bundle
+  construit à part, uvicorn seul sur la copie, port 8765, administrateur local ajouté à la copie ; serveur
+  arrêté ensuite) : tableau de bord ; Enseignants (liste, fiche ouverte depuis une ligne, onglet « Emploi du
+  temps » de la fiche — panneau de module dans un onglet, `BaseGrid` déplacée) ; Services par classe (maître
+  puis détail filtré, 15 services de 6E1) ; Paramètres › Périodes (calendrier « Semestre » affiché,
+  « Enregistrer » → `set_calendar` 200 puis liste des types de période relue) ; Visualiseur (grille,
+  cours à placer). Aucune erreur de console liée au changement (seul l'enregistrement du service worker
+  échoue dans le navigateur intégré, sans rapport).
+- **Documentation** : `architecture.md` § 15.AV (nouveau : contrôleur, registre unique, structure du front,
+  règle des imports) ; renvois mis à jour § 15.A, § 15.P, § 15.AL, § 15.AQ, § 28.G (panneaux, hôte,
+  branchement `durationStep`, règle des imports), § 28.J, test du calendrier des périodes (§ GEN-6).
+- **Écarts et restes** :
+  - `GenericList.vue` et `GenericForm.vue` ne sont pas découpés (étapes suivantes de GEN-1) ; seuls des
+    commentaires qui renvoyaient à `App.vue::…` et l'import de `ScreenView` y ont changé ;
+  - les types de champ restent définis deux fois (`FormField` de `GenericList` et de `GenericForm`) ;
+    `ScreenFieldType` en prend l'intersection en attendant GEN-4 ;
+  - le pas des durées n'a pas pu être observé dans le navigateur (aucune cellule de durée ouverte pendant
+    la vérification) : couvert par `useDurationStep.test.ts` ; l'ouverture d'office de l'assistant « Grille
+    horaire » non plus (la démo a des créneaux) : couverte par `menuTree.autoOpen.test.ts` ;
+  - les déplacements faits par `git mv` sont **indexés** (non commités) ;
+  - suite complète du back non lancée (consigne).
