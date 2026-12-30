@@ -53,6 +53,10 @@ if (doReel) {
     { id: 'reel-8-professeurs-discipline-division', url: '/prerentree_root/prerentree_controls/services_by_discipline_division_teachers', wait: 'table' },
     { id: 'reel-9-seuils-specialite', url: '/prerentree_root/prerentree_students/specialty_group_configs_setting', wait: 'table' },
     { id: 'reel-10-assistant-specialites', url: '/prerentree_root/prerentree_students/generate_specialty_groups_action', wait: 'text=Niveau' },
+    // Figure 8 : la loupe « Moyens définitifs » du français dans le TRMD, et l'écran Enseignants.
+    { id: 'reel-11-trmd-loupe', url: '/prerentree_root/prerentree_controls/trmd_setting', wait: 'text=Besoins issus des services prévisionnels',
+      before: async () => { await page.locator('tr', { hasText: 'FRANCAIS' }).first().locator('button.btn-relation-browser').nth(1).click(); await page.waitForSelector('[role=dialog]', { timeout: 15000 }); await page.waitForTimeout(3000); } },
+    { id: 'reel-12-enseignants', url: '/ressources_root/teachers_setting', wait: 'table' },
   ];
   const only = (args.find((a) => a.startsWith('--only=')) || '').slice('--only='.length).split(',').filter(Boolean);
   for (const shot of shots.filter((s) => !only.length || only.includes(s.id))) {

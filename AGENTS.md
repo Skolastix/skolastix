@@ -20,11 +20,13 @@ Contexte du projet, à lire avant d'intervenir :
     plan d'action par vagues qui range chaque recommandation ; maquettes dans
     [audit_architecture/](specs/audit_architecture/) ;
   - [proposition_pre_rentree.md](specs/proposition_pre_rentree.md) — proposition en cours sur la
-    rubrique Pré-rentrée (décisions 1, 2, 3, 5 et 9 à 14 prises le 2026-12-29, rien
-    d'implémenté) : enchaînement des écrans et des assistants, comparaison avec le module
-    Prérentrée d'EDT, constats dont le double comptage des spécialités (bug à corriger plus tard),
-    menu par phase, dotation de l'établissement sous le TRMD, recopie champ par champ du MEF ;
-    maquettes dans [proposition_pre_rentree/](specs/proposition_pre_rentree/) ;
+    rubrique Pré-rentrée (décisions 1 à 7 et 9 à 15 prises les 2026-12-29 et 30, la 8 en partie ;
+    seule la correction C13 est implémentée) : enchaînement des écrans et des assistants,
+    comparaison avec le module Prérentrée d'EDT, constats dont le double comptage des spécialités
+    (bug à corriger plus tard) et le placement à la main qui ignorait les parties de classe (C13,
+    corrigé le 2026-12-30), menu par phase, dotation de l'établissement sous le TRMD, recopie champ
+    par champ du MEF, groupes de spécialité en deux temps, liens entre parties de classe ; maquettes
+    dans [proposition_pre_rentree/](specs/proposition_pre_rentree/) ;
   - [archive/](specs/archive/) — documents de chantiers terminés ou de réflexion, dont
     [plan_migration_multi_solver.md](specs/archive/plan_migration_multi_solver.md) (migration vers
     SolverForge, distribution Windows, déploiement…),

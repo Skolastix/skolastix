@@ -1,7 +1,7 @@
 # Pré-rentrée : comprendre l'enchaînement et simplifier le menu — proposition
 
-*Statut : **proposition en cours de travail, ouverte le 29 décembre 2026** (décisions prises : n° 1, 2,
-3, 5, 9 à 14 ; rien n'est implémenté). Elle porte sur la rubrique **Pré-rentrée** du menu (module `timetable_preparation`,
+*Statut : **proposition en cours de travail, ouverte le 29 décembre 2026** (décisions prises : n° 1 à 7
+(la 5 revue, la 6 reportée, la 7 : pas d'état « désactivé »), 9 à 15 ; seule la correction C13 est implémentée). Elle porte sur la rubrique **Pré-rentrée** du menu (module `timetable_preparation`,
 `backend/app/modules/timetable_preparation/ui.json`), ses écrans et ses quatre assistants
 (`wizards/`), et sur les règles de propagation MEF → services (`base_school/models/mef.py`,
 `service.py`). Fonctionnel actuel : `spec.md`, « Menu de la pré-rentrée : un parcours guidé » et
@@ -9,7 +9,7 @@
 
 *Point de départ : la rubrique a été écrite en s'inspirant du module **Prérentrée** d'EDT (Index
 Éducation), mais on s'y perd. Ce document explique comment les écrans s'enchaînent, quand utiliser
-lequel, le compare à EDT, liste ce qui rend le parcours confus (dont un bug, à corriger plus tard)
+lequel, le compare à EDT, liste ce qui rend le parcours confus (dont deux bugs : le double comptage des spécialités, à corriger plus tard, et le placement à la main qui ignore les liens entre parties, premier lot)
 et propose des simplifications. Les décisions à prendre sont rassemblées en section 7.*
 
 **Sources.**
@@ -27,7 +27,15 @@ et propose des simplifications. Les décisions à prendre sont rassemblées en s
   [6892 Écart entre besoins et DHG](https://docs.index-education.com/docs_fr/fr-sp-99-6892.php),
   [6895 Nombre maximum d'élèves par structure](https://docs.index-education.com/docs_fr/fr-sp-99-6895.php),
   [6897 Répartition par les enseignants](https://docs.index-education.com/docs_fr/fr-sp-99-6897.php),
-  [392 Élèves non affectés](https://docs.index-education.com/docs_fr/fr-sp-99-392.php).
+  [392 Élèves non affectés](https://docs.index-education.com/docs_fr/fr-sp-99-392.php) ; lues le
+  30 décembre 2026 (section « Spécialités et besoins » et « Groupes ») :
+  [32-212 Générer les parcours](https://docs.index-education.com/docs_fr/fr-sp-32-212.php),
+  [32-213 Générer les groupes et les cours de spécialité](https://docs.index-education.com/docs_fr/fr-sp-32-213.php),
+  [32-10040 Groupes de besoins au collège](https://docs.index-education.com/docs_fr/fr-sp-32-10040.php),
+  [32-1039](https://docs.index-education.com/docs_fr/fr-sp-32-1039.php),
+  [32-1040](https://docs.index-education.com/docs_fr/fr-sp-32-1040.php),
+  [32-1034](https://docs.index-education.com/docs_fr/fr-sp-32-1034.php),
+  [53-5097 Gérer les liens entre parties](https://docs.index-education.com/docs_fr/fr-sp-53-5097.php).
 - Code au 29 décembre 2026 (branche `005-improve-ui`).
 
 ## 1. Comment fonctionne la pré-rentrée aujourd'hui
@@ -200,6 +208,8 @@ points que le texte ne dit pas, ou peu :
   (M + D + R), Bilan (écart, HSA), IMP ; et l'encadré de dotation de l'établissement, avec pour
   chaque ligne (Global, Heures postes, HSA, IMP) la dotation, le besoin et l'écart.
 
+![Figure 3 — l'équivalent EDT redessiné (encadré de dotation, ligne de discipline du TRMD)](proposition_pre_rentree/p3-edt.png)
+
 ### 2.4 Correspondance
 
 | EDT | Skolastix aujourd'hui |
@@ -211,7 +221,7 @@ points que le texte ne dit pas, ou peu :
 | Besoins prévisionnels › Prévision par matière (alignement, nombre de groupes) | « Aligner » dans les tableaux croisés de 3. Contrôler ; nombre de groupes calculé, non modifiable |
 | Besoins prévisionnels › TRMD (dotation globale de l'établissement, moyens provisoires) | 3. Contrôler › TRMD (lecture seule) ; dotation **par discipline** dans la fiche Discipline (`TrmdBudget` : heures postes, HSA, postes) ; provisoires dans la fiche Enseignant |
 | MEF › Services, sélection de plusieurs MEF (matières communes) | MEF par MEF |
-| Boule verte : service désactivé | Aucun équivalent : un service ne se désactive ni ne se supprime |
+| Boule verte : service désactivé | Aucun équivalent : un service ne se désactive ni ne se supprime ; *décision 7 : on le met à 0 h, ligne grisée* |
 | Détailler le service (sous-services) | Aucun équivalent : un seul service par ligne de MEF et par classe |
 | Spécialités et besoins | Seuils de spécialité + ▶ Générer les groupes de spécialité (qui crée aussi les services) |
 | Répartition des élèves | Élèves à regrouper / séparer + ▶ Affecter les élèves aux classes |
@@ -245,7 +255,7 @@ n'est pas recopié mais lu en direct sur la ligne de MEF, il ne peut donc pas di
 
 ### C3. Des écrans de la préparation sont rangés ailleurs
 
-Dotation (fiche Discipline), heures dues, ARE, statut provisoire et préférences d'affectation
+Dotation (fiche Discipline — *la ventilation par discipline y reste, décision 6*), heures dues, ARE, statut provisoire et préférences d'affectation
 (fiche Enseignant), plafond de vœux (référentiel des niveaux), critères de répartition (fiche
 Élève). EDT met Matières et Professeurs dans le module, et saisit la dotation et les moyens
 provisoires dans le TRMD lui-même.
@@ -308,6 +318,27 @@ l'assistant.
 
 ### C9. La dotation se saisit discipline par discipline
 
+> **Corrigé le 30 décembre 2026 — le besoin couvert par `TrmdBudget`.** La première analyse
+> ci-dessous (C9 du 29 décembre) jugeait la dotation par discipline sans équivalent et à supprimer.
+> C'était une erreur : elle correspond à une donnée officielle. Dans le système d'information de
+> l'Éducation nationale, l'établissement **ventile** sa dotation par discipline dans l'application
+> **TRM** (« Ventilation de la dotation », « Propositions de modifications de supports »), les
+> services académiques la traitent, et la ventilation retenue devient une donnée **EPP** ; **STS-web**
+> s'en sert à la rentrée pour le **« Contrôle des HSA – par discipline »** : *besoin en heures pour
+> la discipline (ventilation, donnée EPP) − (heures poste + HSA support)*, écart non bloquant ; et
+> pour le **« Contrôle avec la dotation globale »** : *écart TRMD = (heures poste + HSA support) −
+> dotation*, qui doit être ≤ 0, **bloquant** pour la validation des HSA (support « Formation STS WEB
+> 2025 (pour les CE) », `edt_analysis/STS et TSM-TRM/`). `TrmdBudget` (heures postes, HSA, postes
+> par discipline et par établissement) est donc la **ventilation validée de la DHG**, telle que
+> l'académie la connaît : une donnée d'un autre moment que le TRMD de préparation (février – mars,
+> chez EDT comme ici), et la référence contre laquelle STS-web contrôlera les services remontés.
+> EDT n'en a pas l'équivalent ; Skolastix, qui fait aussi la remontée STS-web, en a besoin pour
+> anticiper ces contrôles. **Le défaut n'est pas l'objet mais son usage** : seules ses HSA sont lues,
+> additionnées sur tous les établissements, et le TRMD ne la montre pas. Sa saisie **reste dans la
+> fiche Discipline** (décidé le 30 décembre 2026). Voir la décision 6.
+
+*Analyse initiale du 29 décembre (conservée pour mémoire, à lire avec la correction ci-dessus) :*
+
 EDT demande la dotation **une fois pour l'établissement** (heures globales, HSA, IMP), dans
 l'écran du TRMD, et compare au besoin total. Ici, `TrmdBudget` demande des heures postes, des HSA
 et des postes **pour chaque discipline**, dans la fiche Discipline ; le tableau de bord additionne
@@ -351,6 +382,22 @@ répartition est votée en conseil d'administration, puis le TRMD remonte à l'a
 qui s'en sert pour créer ou supprimer des postes et pourvoir les blocs provisoires. Les moyens
 définitifs D sont donc une donnée subie à court terme ; R et H sont des propositions.
 
+À ne pas confondre (précisé le 30 décembre 2026) : **`TrmdBudget`** (`trmd_budgets`) est un
+modèle **stocké**, saisi dans la fiche Discipline (bloc « Budgets TRMD ») et semé par le jeu de
+démonstration (28 lignes) ; **`TrmdLine`** (`trmd_syntheses`) est le modèle **transitoire calculé**,
+en lecture seule, qui forme les lignes du TRMD.
+
+Usages exacts de `TrmdBudget` (recensés le 30 décembre 2026) : **affiché** seulement dans la fiche
+Discipline (bloc « Budgets TRMD », relation `trmd_budgets` ajoutée par `timetable_preparation`,
+colonne masquée dans la liste des disciplines ; aucune entrée de menu) ; **lu** seulement par
+`TrmdLine.read`, qui additionne `allocated_hsa` par discipline **sur tous les établissements** pour
+en tirer deux champs masqués du TRMD, `allocated_hsa_duration_minutes` et `hsa_over_budget` (HSA
+nécessaires > HSA allouées, strictement ; sans budget, toute HSA dépasse) ; ces deux champs
+nourrissent le point à traiter « Disciplines dont les HSA nécessaires dépassent la dotation » (le
+compteur orange « 18 » sur l'entrée TRMD du menu dans la démonstration) et la ligne « HSA
+nécessaires : … / … allouées » de l'anneau du tableau de bord. `allocated_hp`, `allocated_posts` et
+`school_id` ne servent à aucun calcul. Semé par `init_demo.py` (2 h d'HSA par ligne).
+
 État exact du modèle (vérifié le 29 décembre 2026) : ni l'établissement (`School`), ni les
 réglages (`timetable_preparation/models/settings.py`) ne portent de DHG. La seule dotation est
 `TrmdBudget` (établissement × discipline) : heures postes, HSA, postes (ETP) — **pas d'IMP**. Le
@@ -380,6 +427,70 @@ Côté EDT, une base gère jusqu'à trois établissements (fiche
 connaissance ne disent comment le TRMD les sépare : les captures de la fiche 389 ne montrent
 qu'un encadré de dotation et aucun choix d'établissement (seulement « Calcul » et « Choix du
 niveau »). Non vérifié, donc.
+
+### C12. Les liens entre parties de classe sont invisibles
+
+Un **lien entre deux parties de classe** (`ClassPartLink`) dit qu'elles ne peuvent pas avoir cours
+en même temps, parce qu'elles ont, ou peuvent avoir, des élèves en commun. Par précaution, une
+partie créée est liée à chaque partie des **autres partitions** de sa classe
+(`ClassPart._auto_generate_links`) ; le calcul de l'emploi du temps s'en sert (règle d'incompatibilité
+transitive de `spec.md`). Un lien ne se modifie pas ; sa suppression est refusée si les deux
+parties ont un élève en commun.
+
+Mais **aucun écran ne les montre** : la ressource n'est déclarée dans aucun `ui.json` (le bloc
+« Parties de classe » de la fiche Élève montre les parties de l'élève, pas ces liens). Dans la
+démonstration, **628 liens**, tous créés automatiquement ; **465** sont justifiés par au moins un
+élève commun, **163 ne le sont pas** (par exemple, en 6E3, ALL1 de la partition LV1 et EMUGT
+d'une autre partition) : ils interdisent sans raison de placer deux cours en même temps, et
+personne ne peut les voir ni les ôter.
+
+Et l'inverse n'est pas protégé : si un lien était ôté, rien ne le recréerait quand un élève entre
+dans les deux parties ; les deux cours pourraient alors tomber en même temps pour cet élève.
+
+### C13. Bug : le placement à la main ignore les parties de classe (cours de groupe, liens) — *corrigé le 30 décembre 2026*
+
+`Course.validate_placement_conflicts` (`timetable_base/models/course.py`), le contrôle de tout
+placement ou déplacement d'un cours, ne refuse un chevauchement que sur l'enseignant, le personnel,
+la salle, la classe et les élèves détachés. Il **ne regarde pas les liens entre parties de classe**
+(`ClassPartLink`) : deux cours de parties liées — donc qui ont, ou peuvent avoir, des élèves en
+commun — se placent à la main au même créneau. Vérifié le 30 décembre 2026 sur une copie de la base
+de démonstration (6E2, ALLEMAND LV1 et HANDBALL, voir P10). La grille montre le conflit pendant le
+glisser (carte de chaleur, contrainte « Conflit entre groupes d'élèves » du moteur) et le rapport de
+qualité le compte, mais rien ne l'empêche : c'est contraire au principe d'intégrité (« un emploi du
+temps ne peut jamais être enregistré avec un chevauchement strict sur une ressource »).
+
+**Corrigé le 30 décembre 2026** (`Course._collect_class_part_conflicts`, appelé par
+`_resource_conflicts` ; `class_part_ids` et `group_ids` ajoutés aux champs qui relancent le
+contrôle ; règle dans `spec.md` BR-001, « Contrôle immédiat au placement à la main » ; tests
+`timetable_base/tests/test_placement_class_parts.py` : classe entière et groupe dans les deux sens,
+même groupe, même partie, parties liées refusés ; même partition, lien ôté, créneaux disjoints
+acceptés ; déplacement et ajout d'un groupe à un cours placé contrôlés). La fenêtre de conflit
+affiche la partie en cause (type `class_part`).
+
+*Décision d'origine* : **à corriger dans le premier lot, ultra prioritaire**, avant le reste
+de la proposition et indépendamment de l'écran des liens (P10). Le contrôle refuse le placement,
+avec la fenêtre de conflit habituelle (cours gênants listés, proposition de les retirer), quand un
+cours placé au même moment porte une partie liée à l'une des parties du cours déplacé — parties
+prises directement ou au travers de ses groupes, comme le fait le moteur. À examiner dans le même
+lot, puisque c'est la même fonction, **les cours de groupe en général**.
+
+*Précisé le 30 décembre 2026.* Qu'un cours de groupe ne porte pas de classe est **normal** : il
+vise un groupe (des parties de classe, d'une ou plusieurs classes), c'est tout l'usage des groupes,
+comme dans EDT. Le défaut est dans le contrôle : côté élèves, il ne connaît que la ressource
+« classe » (`Course.divisions`), qu'un cours de groupe n'a pas. Il ne voit donc pas qu'un cours de
+groupe occupe les élèves de ses parties. Le moteur, lui, raisonne en **parties de classe** : un
+cours de classe entière occupe toutes les parties de sa classe, un cours de groupe celles de son
+groupe ; deux cours se gênent s'ils ont une partie en commun (« Conflit de partie de classe ») ou
+deux parties liées (« Conflit entre groupes d'élèves »). Le contrôle à la main doit faire de même.
+
+Vérifié sur une copie de la base de démonstration : **un cours de classe entière et un cours de
+groupe qui contient une partie de cette classe sont acceptés au même créneau** (FRANCAIS 6E1 et
+ALLEMAND LV1, groupe 6LV1ALL1, enseignants différents) — les germanistes de 6E1 auraient deux cours
+à la fois. Deux cours d'un même groupe n'ont pas pu être testés dans la démonstration (ils y ont
+toujours le même enseignant, que le contrôle voit) ; à la lecture du code, ils ne seraient pas
+refusés non plus. Tests : un test par cas (classe entière et groupe, même groupe, même partie,
+parties liées), et le même jeu que le moteur pour que placement à la main et calcul disent la même
+chose.
 
 ## 4. Propositions
 
@@ -501,6 +612,11 @@ L'alignement quitte les tableaux de contrôle pour l'écran de saisie des besoin
 | 3. Équipes (juillet) | ▶ Affecter les professeurs · Heures par professeur / division · Professeurs par discipline / division | ▶ Affecter les professeurs · Contrôle des équipes | Services (services pourvus) |
 | 4. Cours (juillet) | ▶ Générer les cours | ▶ Générer les cours | Cours |
 
+**Ajusté le 30 décembre 2026 (forme de la décision 4)** : « 1. Besoins » gagne « Groupes de
+spécialité » (avant « TRMD et dotation », qu'il alimente) ; « 2. Élèves » remplace « Seuils de
+spécialité » et « ▶ Générer les groupes de spécialité » par « ▶ Ranger les élèves dans les
+groupes ». Le menu retenu compte 14 entrées (figure 5, colonne B).
+
 Précisions :
 - **La liste des élèves** quitte la pré-rentrée pour Ressources › Élèves (décision 2) ; « 2. Élèves »
   ne garde que le travail de la campagne.
@@ -521,6 +637,8 @@ Précisions :
   › TRMD »), le guide (`user_doc/chef_etablissement_doc.md` § 6) et `spec.md` (« Menu de la
   pré-rentrée »).
 
+![Figure 5 — le menu : aujourd'hui, par phase (B, retenu, avec la décision 4), par phase avec P7 complet (écarté)](proposition_pre_rentree/p5-menu.png)
+
 ### P5. Ramener la saisie de la campagne dans la rubrique (C3)
 
 - Dotation et moyens provisoires **modifiables depuis le TRMD** (comme EDT), la fiche Discipline
@@ -535,6 +653,8 @@ Précisions :
   discipline devient facultative, ou disparaît (décision 6).
 
 #### L'encadré « Gestion de la dotation » sous le TRMD
+
+![Figure 1 — aujourd'hui : le TRMD, les budgets par discipline de la fiche Discipline, l'anneau du tableau de bord](proposition_pre_rentree/p1-aujourdhui.png)
 
 Proposé le 29 décembre 2026, sur le modèle de la capture de la fiche 389 (étape 4, point 3).
 L'écran TRMD passe en panneaux empilés (`layout: "HORIZONTAL"`, `architecture.md` § « Panneaux
@@ -583,16 +703,20 @@ S1 n'utilise que des mécanismes livrés, ne demande aucun clic, et montre la do
 scolaire entière ; il perd seulement la disposition exacte d'EDT (lignes Dotation / Besoins / Écart),
 remplacée par trois sur-en-têtes de colonnes. S2 garde la grille d'EDT au prix d'un clic.
 
-**Décidé le 29 décembre 2026 (décision 11) : S2, en trois panneaux empilés** — la liste des
-établissements (très peu haute, une ligne par établissement, avec ses chiffres clés), le TRMD de
-l'établissement choisi, la fiche de sa dotation ; changer la ligne du haut recharge les deux
-panneaux du bas. Montage :
+![Figure 2 — première disposition du montage S2, en trois bandes empilées (non retenue)](proposition_pre_rentree/p2-demain.png)
+
+**Décidé le 29 décembre 2026 (décision 11) : le montage S2** — trois panneaux : la liste des
+établissements, le TRMD de l'établissement choisi, la fiche de sa dotation ; changer
+d'établissement dans la liste recharge les deux autres panneaux. **Leur disposition a été revue
+ensuite (décision 13) : panneaux imbriqués** (liste des établissements et fiche de dotation côte à
+côte en haut, TRMD en bas, figure 2 bis), et non les trois bandes empilées d'abord dessinées
+(figure 2). Montage :
 
 | Panneau | Composant | Ressource | Lien |
 |---|---|---|---|
-| Haut : établissements | `GenericList` (liste principale) | `trmd_dotations` | — |
-| Milieu : TRMD | `GenericList`, `role: "detail"` | `trmd_syntheses` | `filterFromMasterField: "school_id"`, `filterByField: "school_id"` |
-| Bas : dotation | `GenericForm` | `trmd_dotations` | l'enregistrement choisi en haut (fonctionnement liste + fiche) |
+| Établissements (haut gauche) | `GenericList` (liste principale) | `trmd_dotations` | — |
+| Dotation (haut droite) | `GenericForm` | `trmd_dotations` | l'enregistrement choisi dans la liste (fonctionnement liste + fiche) |
+| TRMD (bas) | `GenericList`, `role: "detail"` | `trmd_syntheses` | `filterFromMasterField: "school_id"`, `filterByField: "school_id"` |
 
 Point à vérifier à la réalisation : aucun écran n'associe encore liste principale, liste de
 détail et fiche (chaque paire existe et marche).
@@ -658,6 +782,135 @@ disposition change. L'imbrication de panneaux est donc à réaliser d'abord, com
 générique du cadre d'écrans, documentée dans `architecture.md` (section « Panneaux empilés ») et
 couverte par des tests du frontend.
 
+![Figure 2 bis — retenue (décision 13) : établissements et dotation côte à côte en haut, TRMD en bas](proposition_pre_rentree/p2b-demain-imbrique.png)
+
+**Saisir les moyens provisoires dans le TRMD : réexamen du 30 décembre 2026.** La décision 5
+prévoyait de rendre la colonne « Provisoires (R) » du TRMD modifiable. À l'examen, c'est une
+mauvaise idée :
+- **R est un total.** C'est la somme des heures des enseignants « provisoires » de la discipline
+  (`TrmdLine.temp_*`, calculé depuis `Teacher.is_temporary_support` et les lignes d'heures par
+  discipline). Le modifier oblige à décider à quels enregistrements réels l'écriture s'applique :
+  aucun enseignant provisoire (en créer un : quel nom, quel code — obligatoire et unique —, quel
+  établissement ?), un seul (changer ses heures), plusieurs (lequel ? répartir ?), une valeur à 0
+  (supprimer ?). C'est le « réajustement » d'une cellule agrégée qu'`architecture.md` § 15.L a
+  déjà écarté pour le tableau croisé (« ne jamais éditer une cellule agrégée directement ») : du
+  code propre à ce modèle, l'inverse du moteur générique.
+- **Le TRMD est un modèle transitoire** : y écrire demande une surcharge d'écriture propre
+  (comme `SystemSettingsForm.update`), qui doit en plus revérifier les droits d'écriture sur les
+  enseignants — un chemin de plus à sécuriser.
+- **Des enseignants créés sans qu'on les voie.** Un enseignant provisoire n'est pas qu'un chiffre :
+  il apparaît dans la liste des enseignants, l'affectation automatique des professeurs, le calcul
+  de l'emploi du temps, les compteurs de sous-service, la remontée STS-web. Le créer d'un chiffre
+  saisi dans un tableau cache tout cela ; le créer dans l'écran Enseignants le montre.
+- **Un enseignant provisoire sur plusieurs disciplines** (fréquent pour un bloc de moyens
+  provisoires) n'a pas de sens « ligne par ligne » : modifier R en mathématiques change aussi son
+  service total, donc ses heures supplémentaires.
+
+**Recommandation : le TRMD entièrement en consultation, avec des liens génériques vers les écrans
+de saisie** (proposé par l'utilisateur) :
+- **Créer ou modifier un moyen provisoire** se fait dans Ressources › Enseignants : un enseignant
+  marqué « provisoire » (`is_temporary_support`, déjà dans sa fiche), avec ses heures par
+  discipline. C'est d'ailleurs ce que fait EDT : la saisie de moyens provisoires y **crée** des
+  professeurs « provisoires », qu'on retrouve et complète dans la liste des professeurs.
+- **Les liens existent presque** : le cadre sait déjà ouvrir un écran sur une liste filtrée ou sur
+  des enregistrements précis (`screenUrl(screen, {domain, ids})` et `navigate`,
+  `frontend/src/services/screens.ts`), ce que font les points à traiter du tableau de bord et
+  l'ouverture d'une fiche depuis un champ de relation. Deux usages génériques à ajouter :
+  1. **Dans la fenêtre « N éléments »** (`GenericListModal`, ouverte par les boutons 🔍 du TRMD) :
+     un bouton « Ouvrir dans l'écran » (l'écran qui affiche cette ressource,
+     `screenForResource`), sur les enregistrements listés, et l'ouverture d'une ligne dans sa
+     fiche. Valable pour toutes ces fenêtres, partout. Depuis « Moyens provisoires » d'une
+     discipline : l'écran Enseignants sur ces enseignants.
+  2. **Un lien par ligne vers un écran filtré** (`listConfig`, lien dont le filtre reprend des
+     champs de la ligne, par exemple `[["discipline_line_ids.discipline_id", "=", "$discipline_id"]]`)
+     : « Enseignants de la discipline », « Services de la discipline » (vers « Tous les
+     services »). À spécifier ; à défaut, le seul point 1 suffit.
+- **Le retour sur le TRMD le recharge** (changement d'écran) : plus besoin que le TRMD signale ses
+  modifications à la fiche de dotation. Seul reste le sens fiche de dotation → TRMD, qui marche
+  déjà.
+
+**Décidé le 30 décembre 2026 (décision 5, après réexamen) : moyens provisoires saisis dans Ressources › Enseignants, liens génériques depuis le TRMD ; le TRMD est entièrement en consultation.**
+Maquette : figure [p8-liens-trmd.png](proposition_pre_rentree/p8-liens-trmd.png).
+
+![Figure 8 — de la loupe du TRMD à l'écran Enseignants (décision 5 revue)](proposition_pre_rentree/p8-liens-trmd.png)
+
+**Défaut existant relevé en la préparant** (30 décembre 2026) : les fenêtres loupe du TRMD
+(« Besoins », « Moyens définitifs », « Moyens provisoires ») n'ont pas de colonnes déclarées et
+affichent **tous** les champs de la ressource — 87 pour un enseignant. La colonne « Cours », qui
+liste tous ses cours, fait monter chaque ligne à plus de 330 pixels : sur 11 enseignants, on n'en
+voit qu'un. Correction ciblée : déclarer les colonnes de ces trois champs dans
+`timetable_preparation/ui.json` (nom, prénom, statut, heures dans la discipline, service total
+pour les enseignants ; service, découpage, heures pour les besoins).
+
+**« Ouvrir la fiche » sur chaque ligne d'une loupe : un mécanisme générique** (conçu le 30 décembre
+2026). Deux mécanismes existent déjà ; il suffit de les réunir :
+- **Les actions par ligne** (`listConfig.rowActions`, `architecture.md` § « Actions par ligne des
+  listes », type `RowAction` validé par `core/modules/ui_schema.py`) : un bouton par ligne, visible
+  selon un `domain`, qui appelle une **méthode du serveur** (`method`, obligatoire aujourd'hui).
+  Premier usage : « Affecter » sur les cours sans accompagnant.
+- **L'ouverture d'un enregistrement** des widgets de relation (`useRelationAutocomplete.ts::openRecord`,
+  option `openTarget`) : en fenêtre (`new`, `AppHost.openRecordForm`) ou sur l'écran de la ressource
+  (`current`, `screenForResource` + `navigate`), comme le `target` des actions d'Odoo.
+
+Évolution : une action par ligne peut **ouvrir l'enregistrement de la ligne** au lieu d'appeler une
+méthode — `{"id": "open", "label": "Ouvrir la fiche", "open": "current"}` (`open` : `new` ou
+`current`, exclusif de `method`, l'un des deux obligatoire, contrôlé par le schéma). Le clic
+réutilise `openRecord` ; rien n'est propre aux enseignants ni au TRMD : toute liste (écran, liste
+intégrée, fenêtre de liste) peut déclarer cette action. Pour les loupes, les `rowActions` se
+déclarent avec leurs colonnes dans les `widgetParams` du champ (`listConfigFromColumns` les
+transmet à la fenêtre).
+
+Dans les loupes du TRMD, la cible est **`current`** (l'écran Enseignants) : le retour sur le TRMD
+le recharge. Une fiche en fenêtre (`new`) laisserait le TRMD périmé après enregistrement (voir
+« Rafraîchissement entre les panneaux »).
+
+Le bouton de pied « Ouvrir dans l'écran Enseignants » (tous les enregistrements de la fenêtre)
+reste à concevoir à part ; « Ouvrir la fiche » sur chaque ligne suffit pour commencer.
+
+**Comment fait Odoo** (sources d'Odoo 18, `/home/ubuntu/odoo18`, vérifiées le 30 décembre 2026) :
+- **Clic sur une ligne** : dans une liste principale, il ouvre la fiche à la place de la liste ; dans
+  une liste liée non modifiable (`x2many`), il ouvre la fiche **en fenêtre**.
+- **`open_form_view="True"`** sur une liste liée modifiable (`list_arch_parser.js`,
+  `x2many_field.js::switchToForm`) : un bouton par ligne qui enregistre la fiche parente puis ouvre
+  la fiche complète de la ligne **à la place de l'écran** (`ir.actions.act_window`, `res_id`), avec
+  un fil d'Ariane pour revenir. Déclaratif, sans code serveur — c'est l'équivalent de l'option
+  `open` proposée ci-dessus, qui y ajoute le choix de la cible (`new` / `current`).
+- **Bouton `type="object"`** dans une ligne : il appelle une méthode Python qui **renvoie une
+  action** (`ir.actions.act_window` : modèle, `res_id` ou `domain`, vues, `target` `current` ou
+  `new`) que le client exécute — par exemple `stock.move.action_open_reference`, qui ouvre le
+  bon de transfert de la ligne. Ouvrir *un autre* enregistrement, ou une liste filtrée calculée
+  par le serveur, passe par là.
+- **Boutons intelligents** (`oe_stat_button`, par exemple « Factures » d'un partenaire,
+  `account/views/partner_view.xml`) : un compteur dans la fiche, qui ouvre **directement** la liste
+  filtrée à la place de l'écran, sans fenêtre intermédiaire ; le fil d'Ariane ramène à la fiche,
+  rechargée.
+
+**Ce qu'on en retient :**
+- l'option déclarative `open` (comme `open_form_view`, avec la cible) couvre « ouvrir la fiche de
+  cette ligne », sans code serveur ;
+- **en plus, à la façon d'Odoo**, une méthode appelée par une action (par ligne ou groupée) peut
+  **renvoyer une ouverture** — `{"open": {"resource", "ids" ou "domain", "target"}}`, à côté du
+  `{"mutated": [...]}` déjà accepté —, que le client exécute avec le même code. C'est la voie
+  générique pour « les enseignants de cette discipline » ou « les services de cette discipline » :
+  elle **remplace le lien à filtre écrit dans `ui.json`** envisagé plus haut (point 2), le filtre
+  étant calculé par le serveur ;
+- **la loupe est gardée** (décidé le 30 décembre 2026). Précision : dans le TRMD, c'est le widget
+  `relation_browser` des champs « Besoins », « Moyens définitifs », « Moyens provisoires »
+  (`TrmdLine._field_info`), le même que dans la fiche Enseignant (« Incompatibilités ») ; dans les
+  tableaux croisés, le crayon d'une cellule « liste » ouvre **la même fenêtre** (`GenericListModal`).
+  Son équivalent chez Odoo n'est pas le bouton intelligent mais le **clic sur une cellule du tableau
+  croisé** (`pivot_renderer.js::openView`), qui ouvre directement la liste des enregistrements de la
+  cellule à la place de l'écran, sans fenêtre de coup d'œil. Une évolution de `GenericListModal`
+  (« Ouvrir la fiche » par ligne, « Ouvrir dans l'écran ») profite donc aux loupes **et** aux
+  crayons des tableaux croisés ;
+- le retour : Odoo recharge la vue précédente par son fil d'Ariane ; Skolastix la recharge au
+  changement d'écran et au retour arrière du navigateur — même effet pour le TRMD.
+
+À faire, dans l'ordre du cycle d'une évolution : `architecture.md` (§ « Actions par ligne »),
+schéma `RowAction` (`open`, règle d'exclusion), `useListActions.ts::onRowAction`,
+`listConfigFromColumns`, colonnes et action des trois loupes dans `timetable_preparation/ui.json`,
+tests (schéma, `GenericList.rowActions.test.ts`).
+
 **Rafraîchissement entre les panneaux** (examiné le 29 décembre 2026). Mécanisme actuel
 (`App.vue`, `refreshActiveGenericPanelIfMatches`) : toute modification émet l'événement
 `resource:mutated` avec le nom de la ressource modifiée ; l'écran recharge la liste principale **et
@@ -695,7 +948,9 @@ la fiche** si c'est leur ressource, sinon seulement la liste de détail si c'est
   écran par écran. La clé `invalidates` reste utile pour les cas que le modèle ne peut pas prévoir.
 - **Retenu avec la décision 14** : le TRMD restant en consultation sauf les moyens provisoires, la
   correction minimale ci-dessous suffit ; les dépendances déclarées par le modèle restent une piste
-  pour plus tard, si d'autres saisies arrivent dans le TRMD.
+  pour plus tard, si d'autres saisies arrivent dans le TRMD. *La décision 5 revue retenant la
+  saisie dans Enseignants, le TRMD n'a plus aucune saisie : cette correction devient inutile pour
+  lui.*
 - **Correction générique minimale** : la clé `invalidates`, qui existe déjà pour la fiche unique
   (`SingleRecordForm` : après enregistrement, les ressources listées reçoivent aussi
   `resource:mutated`), devient valable pour **tout panneau** — liste principale, liste de détail,
@@ -735,7 +990,11 @@ Raisons de l'écarter :
 - ~~unité des IMP~~ : **décidé le 29 décembre 2026 (décision 10), en heures.** EDT les compte en
   nombre (« 55,00 », sans « h ») ; Skolastix garde une durée, comme la colonne IMP du TRMD (la
   somme des missions particulières des enseignants), pour la dotation, le besoin et l'écart ;
-- **la dotation par discipline** (`TrmdBudget`) : supprimée, ou gardée facultative (décision 6) ;
+- ~~la dotation par discipline~~ : **décidé le 30 décembre 2026 (décision 6) : rien ne change pour
+  l'instant** ; ce qui suit est l'analyse d'origine, gardée pour mémoire.
+  **La dotation par discipline** (`TrmdBudget`) — *réexaminé le 30 décembre (voir C9, correction) :
+  c'est la ventilation validée de la DHG (TRM, EPP), contrôlée par STS-web ; les trois options
+  ci-dessous sont remplacées par celles de la décision 6 reformulée* : supprimée, ou gardée facultative (décision 6) ;
   le tableau de bord (anneau, « HSA nécessaires / allouées », point à traiter des HSA) lirait
   alors la HSA de l'encadré. **Si l'on garde les deux, ils peuvent se contredire** (la somme des
   HSA par discipline différente des HSA de la DHG). Trois façons de l'éviter :
@@ -761,6 +1020,24 @@ Raisons de l'écarter :
   pas dans `GenericForm` ; trois groupes titrés (Dotation, Besoins, Écart) de quatre champs chacun
   en donnent une version proche sans nouveau mécanisme.
 
+**DHG et ventilation : deux données, pas deux sources** (examiné le 30 décembre 2026, avec la
+décision 6). L'encadré porte la **DHG** de l'établissement (heures globales, dont HSA, et IMP) ;
+`TrmdBudget` porte sa **ventilation** par discipline (heures postes, HSA, postes). Ce ne sont pas deux
+saisies d'une même valeur, mais une enveloppe et sa répartition, saisies à deux moments : la DHG est
+notifiée en premier (janvier – février) et sert dès la préparation ; la ventilation se construit
+ensuite dans TRM et devient la référence validée (EPP). STS-web les tient aussi pour deux données et
+les **compare** : « écart TRMD = (heures poste + HSA support) − dotation », qui doit rester ≤ 0. Ce
+qu'il faut, c'est rendre leur accord visible :
+- **une ligne « Ventilé »** dans l'encadré, sous « Dotation » : Σ `TrmdBudget` de l'établissement
+  (heures postes + HSA en « Global », HSA en « HSA » ; pas d'IMP, non ventilées par discipline), et
+  **« Reste à ventiler »** = dotation − ventilé, colonne par colonne ;
+- **un point à traiter** quand la ventilation dépasse la DHG (« Ventilation au-delà de la DHG »,
+  l'écart TRMD bloquant de STS-web), un autre, à vérifier, quand il reste des heures à ventiler ;
+- **aucun recalcul de l'une par l'autre** : la DHG n'est pas la somme de la ventilation (elle
+  existe avant), et la ventilation n'est pas déduite de la DHG (c'est un choix par discipline).
+Cette ligne arrive avec la cible de la décision 6 ; tant que rien ne change, l'écart n'est pas
+affiché.
+
 **Maquettes** ([proposition_pre_rentree/](proposition_pre_rentree/) : `maquettes.html` et les
 images `p1` à `p4`, qu'on recapture avec `node specs/proposition_pre_rentree/capture.mjs` ; les
 « aujourd'hui » sont des captures de l'écran réel, base de démonstration, 1280 × 800 ; « demain »
@@ -769,30 +1046,33 @@ est dessiné à la même échelle avec des valeurs illustratives ; le texte prim
 | Image | Contenu |
 |---|---|
 | [p1-aujourdhui.png](proposition_pre_rentree/p1-aujourdhui.png) | Le TRMD actuel (début et fin du tableau), les « Budgets TRMD » de la fiche Discipline, l'anneau du tableau de bord |
-| [p2-demain.png](proposition_pre_rentree/p2-demain.png) | Montage S2 (décision 11) : les établissements en haut, le TRMD de l'établissement choisi au milieu, sa dotation en bas |
+| [p2-demain.png](proposition_pre_rentree/p2-demain.png) | Montage S2 (décision 11) dans sa première disposition, en trois bandes empilées, **non retenue** (voir figure 2 bis, décision 13) |
 | [p2b-demain-imbrique.png](proposition_pre_rentree/p2b-demain-imbrique.png) | Variante à panneaux imbriqués : établissements et dotation côte à côte en haut, TRMD en bas (décision 13) |
 | [p3-edt.png](proposition_pre_rentree/p3-edt.png) | L'équivalent EDT redessiné, avec le renvoi à chaque capture de la base de connaissance |
-| [p4-modele.png](proposition_pre_rentree/p4-modele.png) | Le modèle de données, avant et après |
-| [p5-menu.png](proposition_pre_rentree/p5-menu.png) | Le menu de la pré-rentrée : aujourd'hui, par phase (B), par phase avec moins d'entrées (B + P7) |
+| [p4-modele.png](proposition_pre_rentree/p4-modele.png) | Le modèle de données, avant et après, selon les décisions prises (`TrmdBudget` conservé, décision 6 ; cible de la décision 6 en gris) |
+| [p5-menu.png](proposition_pre_rentree/p5-menu.png) | Le menu de la pré-rentrée : aujourd'hui, par phase (B, retenu, avec la décision 4), par phase avec moins d'entrées (B + P7, écarté) |
 | [p6-tableaux-croises.png](proposition_pre_rentree/p6-tableaux-croises.png) | P7 : les quatre tableaux croisés actuels, puis « Contrôle des besoins » avec son choix de vue |
-| [p7-seuils.png](proposition_pre_rentree/p7-seuils.png) | P7 : « Seuils de spécialité » et l'assistant actuels, puis l'assistant avec les seuils dans sa première étape |
+| [p7-seuils.png](proposition_pre_rentree/p7-seuils.png) | P7 : « Seuils de spécialité » et l'assistant actuels, puis l'assistant avec les seuils dans sa première étape (écarté le 30 décembre, décision 4) |
+| [p8-liens-trmd.png](proposition_pre_rentree/p8-liens-trmd.png) | Décision 5 revue : la loupe du TRMD avec « Ouvrir dans l'écran Enseignants », puis l'écran Enseignants ouvert sur ces enseignants |
+| [p10-liens-parties.png](proposition_pre_rentree/p10-liens-parties.png) | P10 : l'affichage « Liens entre parties » d'EDT redessiné, puis l'onglet « Liens entre parties » de la fiche Classe et l'action « Supprimer les liens facultatifs » |
+| [p9-groupes-specialite.png](proposition_pre_rentree/p9-groupes-specialite.png) | Décision 4 : l'écran de génération des groupes d'EDT redessiné, l'écran « 1. Besoins › Groupes de spécialité » et l'assistant « 2. Élèves › ▶ Ranger les élèves dans les groupes » |
 
 Les captures d'Index Éducation ne sont pas recopiées dans le dépôt (elles appartiennent à Index,
 et le dépôt est public) : la figure 3 en reprend la structure et renvoie à la fiche 389, étape 4,
 points 2 à 4.
 
-![Demain : établissements, TRMD et dotation (montage S2)](proposition_pre_rentree/p2-demain.png)
-
-**Changements du modèle de données** (si la décision 6 retient l'option 1) :
+**Changements du modèle de données** (selon les décisions prises ; la décision 6 garde `TrmdBudget`) :
 
 | Objet | Aujourd'hui | Demain |
 |---|---|---|
 | `School` | — | **+ 3 colonnes**, ajoutées par `timetable_preparation` (extension `SchoolPreparation`, comme `SchoolTimetable`) : `dhg_total_minutes`, `dhg_hsa_minutes`, `dhg_imp_minutes` — les seules données stockées nouvelles |
-| `TrmdDotation` | — | **Nouveau modèle transitoire**, une ligne par établissement : `school_id`, `dotation_total/_hp/_hsa/_imp`, `need_total/_hp/_hsa/_imp`, `gap_total/_hp/_hsa/_imp`, `hsa_over_dhg`. Ses 3 champs saisis sont lus et écrits sur `School` (patron de la page Réglages) |
-| `TrmdLine` | Une ligne par discipline, toute la base | **+ `school_id`** : une ligne par établissement × discipline ; `allocated_hsa_duration_minutes` et `hsa_over_budget` passent à `TrmdDotation` |
-| `TrmdBudget` | Établissement × discipline : `allocated_hp`, `allocated_hsa`, `allocated_posts` | **Supprimé** (table `trmd_budgets`), avec la relation `Discipline.trmd_budgets` et son bloc dans la fiche Discipline |
-| Tableau de bord | Anneau et « HSA nécessaires / allouées » sur `trmd_syntheses` + `TrmdBudget` ; point à traiter par discipline | Lit `TrmdDotation` ; point à traiter « Établissements dont les HSA nécessaires dépassent la DHG » |
-| Mise à niveau | — | Migration du module : ajout des 3 colonnes, reprise possible de la somme des HSA de `TrmdBudget` par établissement comme valeur de départ, puis suppression de la table ; `init_demo.py` sème la DHG |
+| `TrmdDotation` | — | **Nouveau modèle transitoire**, une ligne par établissement : `school_id`, `dotation_total/_hp/_hsa/_imp`, `need_total/_hp/_hsa/_imp`, `gap_total/_hp/_hsa/_imp`, `hsa_over_dhg` ; cible de la décision 6 : `ventilated_total/_hsa` (Σ `TrmdBudget`) et `to_ventilate_total/_hsa` (« Reste à ventiler »). Ses 3 champs saisis sont lus et écrits sur `School` (patron de la page Réglages) |
+| `TrmdLine` | Une ligne par discipline, toute la base | **+ `school_id`** : une ligne par établissement × discipline ; `allocated_hsa_duration_minutes` lit le `TrmdBudget` du **même** établissement (et non plus la somme de tous) ; `hsa_over_budget` et son point à traiter par discipline sont gardés  (la ventilation s'affiche dans le panneau de dotation, pas dans le TRMD) |
+| `TrmdBudget` | Établissement × discipline : `allocated_hp`, `allocated_hsa`, `allocated_posts` | **Inchangé** (décision 6 du 30 décembre : c'est la ventilation validée de la DHG ; saisie gardée dans la fiche Discipline). Ce tableau supposait d'abord sa suppression |
+| Tableau de bord | Anneau et « HSA nécessaires / allouées » sur `trmd_syntheses` + `TrmdBudget` ; point à traiter par discipline | L'anneau lit `TrmdDotation` (DHG par établissement) ; le point à traiter par discipline reste, calculé par établissement ; s'ajoute « Établissements dont les HSA nécessaires dépassent la DHG » |
+| Mise à niveau | — | Migration du module : ajout des 3 colonnes ; `init_demo.py` sème la DHG en plus des budgets par discipline |
+
+![Figure 4 — le modèle de données, avant et après, selon les décisions prises](proposition_pre_rentree/p4-modele.png)
 
 ### P6. Les spécialités en deux temps (C5)
 
@@ -801,8 +1081,140 @@ points 2 à 4.
 2. **Groupes** : l'assistant crée les groupes depuis les vœux et **remplace** ces services
    prévisionnels par les services de groupe.
 
-Question ouverte : faut-il, comme EDT, générer les groupes sans élèves dans les classes
-(décision 4) ?
+~~Question ouverte : faut-il, comme EDT, générer les groupes sans élèves dans les classes ?~~
+Tranchée par la décision 4 (deux temps), ci-dessous.
+
+**Examen de la décision 4 (30 décembre 2026).**
+
+*Ce que fait EDT* (guide p. 71-80) : il sépare trois gestes.
+1. **Générer la structure des groupes** à partir des vœux : nombre de groupes par spécialité,
+   effectifs min / max, alignements (trois modes : groupes répartis sur x alignements, créneau
+   réservé au tronc commun, liens minimisés), et les parties de classe « potentielles » dans
+   chaque classe — **sans** avoir affecté les élèves aux classes (« conformément à l'esprit de la
+   réforme »).
+2. **Affecter les élèves aux classes** : librement, ou selon les regroupements proposés par le mode
+   « créneau réservé au tronc commun » ; une optimisation peut limiter le nombre de classes par
+   groupe et par enseignant.
+3. **Affecter les élèves aux groupes** selon leurs vœux — « avant d'affecter les élèves aux
+   groupes, vous devez avoir affecté les élèves aux classes » ; les parties restées vides se
+   suppriment ensuite.
+
+Donc même chez EDT, **les élèves n'entrent dans les groupes qu'une fois dans leurs classes** ; ce qui
+se fait sans classes, c'est la **structure** (combien de groupes, quels alignements), qui sert aussi
+à chiffrer les besoins.
+
+*Ce que fait Skolastix* : un seul geste, après les classes. L'assistant calcule les groupes, crée
+une partition « SPEC_<matière> » et ses parties dans chaque classe, y range les élèves, assemble les
+groupes à partir de ces parties et crée un service par groupe. Dans le modèle, un élève n'appartient
+à un groupe **qu'au travers des parties de sa classe** (`Group.class_parts`,
+`StudentClassPartLink`) : un groupe sans classes n'a pas d'élèves. Les élèves sans classe sont
+ignorés et signalés. Relancer l'affectation aux classes après les groupes déplace des élèves hors des
+parties de leur ancienne classe.
+
+*Options :*
+- **A. Garder l'ordre actuel (classes, puis groupes en un geste)**, avec deux améliorations : un
+  critère « Parcours de spécialités » dans l'affectation aux classes (« Regrouper » : moins de
+  classes par groupe, l'effet de l'optimisation d'EDT) — aujourd'hui exclu volontairement ; et un
+  avertissement quand on relance l'affectation aux classes alors que des groupes existent. Coût
+  faible.
+- **B. Faire comme EDT, en deux temps** : (1) **structure** avant les classes — l'assistant crée les
+  groupes (vides, avec leur effectif prévu) et leurs services à partir des vœux et des seuils, ce
+  qui chiffre les besoins dans le TRMD dès la phase 1 (P6, premier temps) sans aucun service de
+  classe (la cause du bug C7 disparaît) ; (2) **affectation des élèves aux groupes** après les
+  classes, qui crée les parties de classe et y range les élèves. Le modèle le permet (un groupe peut
+  exister avant ses parties), mais l'assistant est à refaire en deux, et les écrans comme le calcul
+  doivent supporter un groupe sans parties pendant la préparation. Coût moyen à élevé.
+- **C. Générer les groupes sans aucune classe** (appartenance directe d'un élève à un groupe) :
+  écarté — EDT ne le fait pas non plus, et tout Skolastix (calcul, emploi du temps des élèves,
+  export SIECLE des groupes) passe par les parties de classe.
+
+**Décidé le 30 décembre 2026 (décision 4) : B, deux temps.**
+
+**Précision du 30 décembre 2026 : sous quelle forme ? — Décidé le même jour : écran puis assistant**
+(la forme recommandée ci-dessous ; figure
+[p9-groupes-specialite.png](proposition_pre_rentree/p9-groupes-specialite.png))
+
+*Ce que fait EDT* (guide p. 71-82 ; fiches 32-212, 32-213, 32-1034, 32-1039, 32-1040, 32-10040 de
+la base de connaissance). Pas d'assistant : un **onglet « Spécialités et besoins »** de deux
+affichages, sur des données qui restent.
+- **« Liste des offres proposées »** : une offre par niveau (ses MEF) et ses spécialités ; les
+  **parcours** (couples ou trios de spécialités) se génèrent depuis les vœux, avec leurs effectifs
+  (« mode cumulé » : nombre d'élèves par spécialité, par couple).
+- **« Génération des groupes de parcours »**, un seul écran de travail en panneaux :
+  - « Besoins en groupes par matière » : effectif, **eff. min. et eff. max. saisis**, nombre de
+    groupes recalculé (forçable groupe par groupe), total en rouge s'il ne couvre pas l'effectif ;
+  - « Génération des groupes » : trois modes (groupes répartis sur x alignements, créneau réservé
+    au tronc commun, liens minimisés), « Prédéfinir les alignements », « Tester », puis **« Générer
+    les groupes nécessaires »** — qui supprime ceux d'une génération précédente ;
+  - « Groupes nécessaires » : nom, alignement, effectif prévu, nombre d'élèves, **professeurs**
+    (saisis ici, facultatifs : « cela permet de créer des cours prêts à être placés ») ; « Limiter le
+    nombre de classes par groupe » ;
+  - en bas, **« Affecter les élèves aux groupes selon leur choix d'options »**, possible seulement
+    une fois les élèves dans leurs classes, et « Créer les cours des groupes sélectionnés » ; clic
+    droit : « Supprimer des groupes les parties sans élèves ».
+- Entre les deux temps, l'affectation aux classes se fait **ailleurs** (Élèves › Liste ou Classes ›
+  Élèves), sauf avec le mode « créneau réservé », où l'écran propose lui-même les classes.
+- Le même écran sert aux **groupes de besoins du collège** (français, mathématiques ; fiche 32-10040).
+
+*Trois formes possibles chez nous.*
+- **Un assistant à deux modes** (« structure » ou « élèves ») : un seul nom pour deux gestes séparés
+  de trois mois ; on ne sait pas lequel lancer. Écarté.
+- **Deux assistants** : « ▶ Créer les groupes de spécialité » (seuils dans sa première étape, comme
+  décidé en P7) puis « ▶ Ranger les élèves dans les groupes ». Simple, mais le résultat du premier
+  disparaît avec lui : pour revoir le nombre de groupes, un seuil, ou désigner un enseignant, il
+  faut relancer ou chercher les groupes dans Ressources ; et les seuils, saisis dans un brouillon,
+  n'ont pas d'écran où on les relit.
+- **Recommandé : un écran de travail puis un assistant**, comme EDT.
+  1. **« 1. Besoins › Groupes de spécialité »** (février – mars), deux panneaux maître et détail :
+     - à gauche, une ligne par spécialité et par niveau — c'est `SpecialtyGroupConfig`, l'écran
+       « Seuils de spécialité » actuel, enrichi : **vœux**, élèves max par groupe et groupes max
+       (saisis dans la ligne), **groupes** (calculé, en rouge s'il ne couvre pas les vœux), **besoin**
+       en heures (groupes × horaire de la spécialité), **créés** ;
+     - à droite, les groupes de la spécialité choisie : effectif prévu, élèves (vide jusqu'au
+       deuxième temps), enseignant(s) ;
+     - **Actions › « ▶ Créer les groupes »** sur les lignes sélectionnées : crée les groupes vides,
+       avec leur effectif prévu (`Group.student_count`, existant), et **leurs services** ; le TRMD compte les heures dès ce moment ;
+       relancer sur une ligne remplace ses groupes (avec l'avertissement de P8 s'il y a des cours
+       placés). **Actions › « Ajouter les spécialités demandées »** crée les lignes des spécialités
+       qui ont des vœux sans seuil (valeur par défaut) : fini l'aller-retour décrit en P7.
+  2. **« 2. Élèves › ▶ Ranger les élèves dans les groupes »** (juin), juste après « ▶ Affecter les
+     élèves aux classes » : choix du niveau, aperçu (élèves sans classe signalés et laissés de côté,
+     spécialités demandées sans groupe, parties de classe à créer), puis rangement : chaque élève
+     dans un groupe de chacune de ses spécialités, sans dépasser l'effectif prévu ; les parties de
+     classe et leurs liens sont créés à ce moment ; option « Supprimer les parties restées vides »
+     (EDT les garde « potentielles » pour faciliter les changements de classe, puis propose de les
+     supprimer). Relancer remplace le rangement précédent.
+
+*Pourquoi cette forme.*
+- **Les seuils ont un écran qui reste.** Ils sont enregistrés (`SpecialtyGroupConfig`), relus et
+  corrigés là où l'on voit leur effet (groupes, besoin), sans lancer d'assistant. Cela répond à
+  l'objection du 30 décembre — des seuils saisis dans un assistant, modèle transitoire, ne se
+  relisent nulle part — et **remplace la partie « seuils dans l'assistant » de la décision 3**.
+- **La structure est une donnée de travail, pas le résultat d'un calcul jetable** : on y désigne les
+  enseignants (facultatif, comme EDT), on la corrige, on la relit en juin avant de ranger les élèves.
+- **Deux moments, deux entrées, chacune dans sa phase** : le besoin en février, les élèves en juin.
+- **Rien de propre à cet écran** : une liste avec des champs calculés non stockés et deux champs
+  modifiables dans la ligne, un détail filtré par la ligne choisie (`role: "detail"`), le menu
+  Actions qui ouvre un assistant sur la sélection (§ 15.AK, existant), un assistant à étapes.
+- **Laissé de côté pour l'instant** : les modes de génération d'EDT et les alignements prédéfinis
+  (notre assistant d'alignements et le calcul s'en chargent), « Limiter le nombre de classes par
+  groupe » (à voir avec le critère « parcours » dans l'affectation aux classes), les parcours comme
+  objet (un tableau croisé des vœux par couple suffirait).
+
+**Deux choix pris avec la forme (30 décembre 2026).**
+- **Effectif max proposé pour une spécialité sans seuil** (action « Ajouter les spécialités
+  demandées ») : **un réglage** de Paramètres › Réglages, « Effectif max. d'un groupe de spécialité
+  par défaut », 35 au départ (`max_students_per_group` vaut 0 par défaut, ce que la règle refuse).
+- **Seuil laissé vide** : la spécialité est **ignorée et signalée** — aucun groupe créé, ses vœux
+  listés comme non servis (dans l'écran, colonne « Groupes », et dans l'aperçu de « Ranger les
+  élèves »), comme aujourd'hui.
+
+*Points à vérifier à la réalisation* : un groupe sans parties de classe pendant la préparation
+(écrans, calcul, export SIECLE) ; le nom des groupes créés vides (`compute_group_name` le tire
+aujourd'hui des parties) ; le lien entre une ligne de seuils et ses groupes (les groupes n'ont pas
+de matière, seules leurs parties en ont : passer par leurs services, ou ajouter le lien).
+
+![Figure 9 — décision 4 : l'écran de génération d'EDT (redessiné), l'écran « Groupes de spécialité » et l'assistant « Ranger les élèves dans les groupes » (recommandés)](proposition_pre_rentree/p9-groupes-specialite.png)
 
 ### P7. Moins d'entrées (C8)
 
@@ -834,6 +1246,12 @@ Avec P4 et P7, on passe de quinze entrées à une dizaine.
   tableau ; la vue choisie est retenue dans l'adresse ; sélection, crayon et actions groupées
   (« Aligner ») inchangés. Un tableau sans `views` reste tel quel. Coût modeste.
 
+![Figure 6 — P7, fusion des tableaux croisés (écartée à la réévaluation)](proposition_pre_rentree/p6-tableaux-croises.png)
+
+*Écarté le 30 décembre 2026 : avec la forme retenue pour la décision 4, les seuils vivent dans l'écran
+« 1. Besoins › Groupes de spécialité ». L'analyse ci-dessous reste pour mémoire ; ses arguments (voir
+l'effet en saisissant, plus d'aller-retour) valent pour cet écran.*
+
 **Pourquoi mettre les seuils de spécialité dans l'assistant** (figure
 [p7-seuils.png](proposition_pre_rentree/p7-seuils.png)) :
 - **Ils ne servent qu'à lui.** Un seuil (élèves max par groupe, groupes max, pour une spécialité et
@@ -851,8 +1269,10 @@ Avec P4 et P7, on passe de quinze entrées à une dizaine.
 - **Comment** : l'étape 1 de l'assistant porte, sous le choix du niveau, une liste modifiable des
   seuils (lignes pré-remplies avec le seuil connu, ou une valeur par défaut) ; ils sont enregistrés
   dans `SpecialtyGroupConfig`, inchangé, et resservent au lancement suivant. L'entrée « Seuils de
-  spécialité » quitte le menu. À vérifier à la réalisation : une liste modifiable dans une étape
-  d'assistant (les étapes sont des `GenericForm`, qui portent déjà des listes intégrées).
+  spécialité » quitte le menu. Faisabilité vérifiée le 30 décembre 2026 (voir « Vérifié dans le
+  code » ci-dessous).
+
+![Figure 7 — P7, les seuils de spécialité dans l'assistant (retenu le 29 décembre, écarté le 30 par la forme de la décision 4)](proposition_pre_rentree/p7-seuils.png)
 
 **Réévaluation du 29 décembre 2026 (générique, compréhension, pratique d'EDT).**
 
@@ -863,9 +1283,36 @@ Avec P4 et P7, on passe de quinze entrées à une dizaine.
 - **Seuils dans l'assistant** : les briques existent. Une étape d'assistant est un `GenericForm`, qui
   sait porter une liste intégrée modifiable ; le mécanisme `@onchange` (façon Odoo, sur un
   brouillon, `base.py`) recalcule « Groupes » à chaque saisie ; un `TransientModel` peut écrire
-  ailleurs en surchargeant `update`, comme la page Réglages (`SystemSettingsForm.update`). Reste à
-  vérifier : les lignes d'une spécialité qui n'a pas encore de seuil (à créer à l'enregistrement de
-  l'étape).
+  ailleurs en surchargeant `update`, comme la page Réglages (`SystemSettingsForm.update`). Les deux points
+  restés ouverts sont vérifiés ci-dessous.
+
+  **Vérifié dans le code le 30 décembre 2026.**
+  1. *Une étape d'assistant porte une liste modifiable* : **oui, déjà en service**. Le widget
+     `list_preview` (`ListPreviewField.vue`) affiche des lignes en mémoire, modifiables dans la
+     cellule avec `listConfig.editableInline: true` et `"editable": true` par colonne ; une colonne
+     numérique prend le champ nombre (`registry.ts`, type déduit de la valeur). Les lignes sont
+     remplies par l'appel de l'étape précédente et renvoyées, modifiées, à l'appel suivant par
+     `rpcParams`. Deux assistants le font : l'import STS, étape « 2. Correspondances » (niveau d'un
+     MEF, discipline d'une matière, choisis dans la ligne puis enregistrés à l'import), et les
+     réglages de la grille (heures par jour). Seule différence : `@onchange` n'est employé par aucun
+     assistant ; les lignes de seuils se remplissent donc par l'appel de l'étape « Niveau », d'où
+     une étape de plus (1. Niveau, 2. Seuils, 3. Aperçu, 4. Résultat).
+  2. *Créer les seuils manquants à l'enregistrement de l'étape* : **rien à inventer**. L'appel de
+     l'étape « Seuils » (méthode `rpc_…` décorée `@requires_access`) reçoit les lignes et, pour
+     chacune, met à jour le `SpecialtyGroupConfig` existant ou le crée. Le `create` de l'ORM vérifie
+     le droit de création de l'utilisateur sur les seuils (`_check_class_access`), et les règles du
+     modèle s'appliquent comme à l'écran : matière marquée spécialité, effectif max > 0, un seul
+     seuil par spécialité et niveau (`_unique`). Deux choix restent à faire : la **valeur
+     proposée** pour une spécialité sans seuil (`max_students_per_group` vaut 0 par défaut, refusé
+     par la règle : proposer 35, ou un réglage), et ce que devient une ligne **laissée vide**
+     (spécialité ignorée et signalée, comme aujourd'hui).
+
+  *Avec la forme recommandée le 30 décembre pour la décision 4* (écran « Groupes de spécialité »,
+  figure 9), les seuils ne sont plus dans un assistant : ils se modifient dans la liste de l'écran,
+  comme toute ressource, et le point 1 disparaît. Le point 2 devient l'action « Ajouter les
+  spécialités demandées » : le menu Actions n'ouvre que des assistants (`type: "wizard"`) ou des
+  impressions, c'est donc un assistant d'une étape (aperçu des spécialités demandées sans seuil, puis
+  création avec la valeur proposée), même mécanisme de création.
 
 *Compréhension pour l'utilisateur.*
 - **Seuils dans l'assistant : oui, nettement.** Une condition cachée (sans seuil, une spécialité est
@@ -890,8 +1337,9 @@ Avec P4 et P7, on passe de quinze entrées à une dizaine.
   onglets, à un clic, mis à jour en direct.
 
 **Décidé le 29 décembre 2026 (décision 3)**, selon la recommandation révisée ci-dessous : menu
-par phase B, moins « Seuils de spécialité » (13 entrées). La figure 5 le montre en colonne B, sans
-la ligne « Seuils de spécialité ».
+par phase B, moins « Seuils de spécialité » (13 entrées) — *ajusté le 30 décembre par la forme de
+la décision 4 : 14 entrées, voir P4*. La figure 5 le montre en colonne B, à jour
+de la décision 4.
 
 **Recommandation révisée** : garder les quatre tableaux croisés séparés, rangés dans leur phase
 (B), éventuellement renommés par leur usage ; ne retenir de P7 que les seuils dans l'assistant.
@@ -906,10 +1354,189 @@ génération en une fois.
 
 ### P9. Désactiver un service (C10)
 
+*Proposition d'origine, écartée le 30 décembre 2026 (décision 7, voir la fin de P9) : pas d'état
+« désactivé », le service se met à 0 h.*
+
 Un service (ou une ligne de MEF) peut être **désactivé** : il reste visible, grisé, mais ne compte
 ni dans les besoins ni dans la génération des cours. Utile pour le CNED, et pour les spécialités
 (P6) : on garde le chiffrage sans générer de cours en classe entière. Le découpage en sous-services
 (« Détailler le service ») est noté en section 5, à plus long terme.
+
+**Examen de la décision 7 (30 décembre 2026).**
+
+*Ce que fait EDT* (guide p. 243 et 245) : une boule verte devant chaque service, au MEF comme dans
+une classe prévisionnelle ; un double-clic l'active ou le désactive. « Désactiver un service
+permet de ne pas le compter dans les besoins prévisionnels, sans pour autant le supprimer (utile
+pour faire les remontées des cours suivis par le CNED ou dans un autre établissement). » Le
+service désactivé reste donc dans la liste, et dans les remontées.
+
+*Aujourd'hui dans Skolastix* : pas d'équivalent. Un service naît du MEF et ne se supprime pas ; les
+contournements abîment la donnée — mettre ses durées à 0 perd les heures, retirer la ligne du MEF
+la retire de toutes les classes. Pas d'archivage générique façon Odoo (`active`) non plus, et ce ne
+serait pas le bon outil : un enregistrement archivé disparaît des listes, alors qu'un service
+désactivé doit rester visible. Deux briques existent déjà :
+- le champ **« Exclure de la remontée STS »** (`is_excluded_from_sts`, module `timetable_french`),
+  recopié du MEF vers les services comme les autres champs miroirs — le même genre d'interrupteur,
+  sur un autre axe ;
+- les **décorations de ligne** des listes (`listConfig.decorations`, comme `decoration-muted`
+  d'Odoo) : une ligne grisée selon une condition, sans code propre à l'écran.
+
+*Proposé* (option « oui ») :
+- un champ **« Compté dans les besoins »** (oui par défaut) sur la ligne de MEF et sur le service,
+  ajouté aux champs miroirs : désactivé au MEF, il l'est dans toutes les classes, sauf celles qui
+  l'ont retouché (recopie champ par champ, décision 1) ; désactivé dans une seule classe, il le
+  reste quand le MEF change ;
+- dans les listes (MEF › services, Services par classe, Tous les services), la ligne **grisée**
+  par une décoration, et un filtre « Désactivés » ; le service reste modifiable ;
+- un service désactivé **ne compte nulle part dans le calcul** : ni dans le TRMD et les tableaux
+  croisés de besoins, ni dans les heures et les HSA des enseignants, ni dans l'affectation des
+  enseignants (ignoré), ni dans la génération des cours (aucun cours), ni dans les points à traiter
+  (« Services sans enseignant ») ;
+- la **remontée STS** reste gouvernée par son propre champ : les deux interrupteurs sont
+  indépendants (désactivé et remonté, comme EDT pour le CNED ; ou compté et non remonté). À vérifier
+  à la réalisation : ce que STS-web attend pour un enseignement suivi au CNED, qui n'a pas
+  d'enseignant de l'établissement.
+
+*Ce qui change depuis la décision 4* : l'usage « spécialités » cité plus haut tombe — avec les deux
+temps, les spécialités n'ont plus de service de classe à garder pour le chiffrage. Restent le CNED,
+les enseignements suivis dans un autre établissement, et une option ouverte au MEF mais pas cette
+année dans une classe.
+
+*Coût* : moyen — un champ miroir, une décoration, et un filtre « compté » à poser dans chaque
+lecteur des services (TRMD, tableaux croisés, heures des enseignants, affectation, génération des
+cours, points à traiter).
+
+**Réexamen du 30 décembre 2026 (crainte de l'utilisateur : trop de complexité, dans le code et pour
+l'utilisateur).** La crainte est fondée :
+- *Code* : un état « désactivé » doit être filtré **partout** où l'on lit des services ou leurs
+  répartitions — une dizaine d'endroits côté serveur (TRMD, `service_planning`, heures des
+  enseignants, solveur et assistant d'affectation, génération des cours, demi-pension, audit et
+  import STS…) et les sept écrans, tableaux croisés et points à traiter qui portent sur les
+  services. Un lecteur oublié compte en silence ce qui ne devrait pas l'être : c'est exactement
+  l'incohérence redoutée. Odoo s'en sort avec `active` parce que son ORM filtre d'office ; notre
+  socle n'a pas ce mécanisme, et il cacherait la ligne, ce qu'on ne veut pas.
+- *Utilisateur* : un nouvel état, avec ses cas limites à expliquer (service désactivé qui a un
+  enseignant, des cours déjà générés, un alignement, un groupe réduit partagé).
+
+**Ce qui existe déjà couvre le besoin**, vérifié dans le code :
+- un service **à 0 h n'est compté nulle part** : le TRMD somme des besoins nuls, l'affectation des
+  enseignants ignore les services sans besoin (`teacher_assignment_solver.py`, « besoin > 0 »), la
+  génération des cours ne crée rien sans répartition, les heures des enseignants restent nulles ;
+- avec la **décision 1** (recopie champ par champ), mettre à 0 h le service d'**une** classe est une
+  retouche locale **conservée** quand le MEF change, et l'action « **Revenir au MEF** » rend les
+  heures du MEF quand l'option rouvre — l'aller-retour est donc sûr et réversible ;
+- pour un **MEF entier**, la limite : mettre la ligne du MEF à 0 h efface ses heures (il n'y a pas
+  de niveau au-dessus pour les rendre) ; il faudra les ressaisir à la réouverture. Cas rare, accepté ;
+- le **CNED pour quelques élèves** relève des aménagements et élèves détachés (livrés le 24 décembre),
+  pas d'un service ; la **remontée STS** garde son propre interrupteur (« Exclure de la remontée
+  STS »), indépendant.
+
+**Recommandation révisée : non, pas d'état « désactivé »** ; deux retouches d'affichage seulement,
+dans `ui.json`, sans code : la ligne d'un service à 0 h **grisée** par une décoration (comme la boule
+d'EDT éteinte : on distingue d'un coup d'œil un enseignement fermé cette année d'un service ordinaire ;
+mécanisme générique `listConfig.decorations`, `decoration-*` d'Odoo, déjà employé pour griser les
+élèves sortis — `{"muted": [["total_weekly_duration_minutes", "=", 0]]}`), et le point à traiter « Services sans enseignant » limité aux services qui ont des
+heures (aujourd'hui un service à 0 h y serait compté). Le guide explique le geste : « pour ne pas
+ouvrir un enseignement cette année dans une classe, mettez ses heures à 0 ; “Revenir au MEF” les
+rétablit ».
+
+**Décidé le 30 décembre 2026 (décision 7) : cette recommandation révisée** — pas d'état
+« désactivé », le service à 0 h, les deux retouches d'affichage et la phrase du guide. La remontée
+STS reste gouvernée par son propre champ, indépendant.
+
+### P10. Voir et ôter les liens entre parties de classe (C12)
+
+**Ce que fait EDT** (guide p. 109-110 et 135 ; fiches
+[53-5097](https://docs.index-education.com/docs_fr/fr-sp-53-5097.php) et
+[52-9947](https://docs.index-education.com/docs_fr/fr-sp-52-9947.php)) :
+- **même règle par précaution** : chaque partie liée aux parties des autres partitions de la
+  classe (« un hispaniste peut potentiellement être aussi latiniste ») ;
+- un affichage **« Emploi du temps › Classes › Liens entre parties »** (« interdisent des cours
+  simultanés ») : à gauche les parties, par classe et par partition ; à droite les autres parties
+  de la classe, par partition, avec deux colonnes, **Parties** (le lien, ôté d'un double-clic) et
+  **Élèves** (le nombre d'élèves en commun) ; des cases filtrent : ayant un lien, ayant des élèves
+  en commun, sans lien ;
+- **« Éditer › Supprimer les liens facultatifs »** ôte d'un coup les liens qu'aucun élève commun ne
+  justifie. Tant que les élèves ne sont pas dans les groupes, « vous seul savez quels liens sont
+  inutiles » : on les ôte à la main ; après, la commande le fait ;
+- **depuis l'emploi du temps** : en mode diagnostic, sur la fiche du cours en conflit, clic droit
+  sur le lien › « Supprimer le lien » ;
+- un lien qui a des élèves communs **n'est plus facultatif** et ne se supprime pas ; pour quelques
+  élèves, on les détache vers l'autre cours.
+
+**Proposé** (figure [p10-liens-parties.png](proposition_pre_rentree/p10-liens-parties.png)) :
+1. **Un onglet « Liens entre parties » dans la fiche Classe** (Ressources › Classes), à côté des
+   partitions, qui s'y saisissent déjà : une ligne par lien — partie A, partie B (avec leur
+   partition), **élèves en commun** (calculé), « créé automatiquement ». Ôter une ligne ôte le lien
+   (refusé s'il a des élèves communs, règle existante) ; en ajouter une le recrée. Il faut au
+   modèle de quoi rattacher un lien à sa classe : un champ `division_id` (les deux parties d'un lien
+   sont de la même classe — à imposer) et un champ calculé `common_student_count`.
+2. **Ressources › Classes › Actions › « Supprimer les liens facultatifs »**, sur les classes
+   sélectionnées : ôte les liens sans élève commun, avec un aperçu du nombre par classe. Proposé
+   aussi en option à la fin de « ▶ Ranger les élèves dans les groupes » (décision 4), comme le fait
+   EDT après « Affecter les élèves aux groupes ».
+3. **Le lien suit les élèves** : ranger un élève dans une partie **recrée** le lien avec chaque
+   partie de sa classe où il est déjà, s'il avait été ôté. Sans cela, ôter des liens deviendrait
+   dangereux.
+
+**Ajouter et ôter un lien à la main, dans l'onglet (précisé le 30 décembre 2026).** Dans EDT, un
+double-clic dans la colonne « Parties » pose ou ôte le lien. Chez nous, **pas de double-clic** :
+aucun écran générique n'en gère (rien dans `frontend/src`), et ce ne serait pas découvrable. On
+prend les gestes ordinaires de la liste intégrée, déjà génériques (figure 10) : la croix de la ligne
+ôte le lien, « + Ajouter » en crée un (partie A, partie B choisies dans la ligne). Règles, vérifiées
+dans le code (`ClassPartLink`, `group.py`) :
+- **Ôter** : déjà en place — refusé si les deux parties ont un élève en commun aujourd'hui
+  (rattachements en cours) ; un élève passé de l'une à l'autre à des dates différentes n'empêche
+  rien.
+- **Ajouter** : un lien ne fait que **restreindre** le placement ; aucun élève ne peut donc
+  l'interdire. Contrôles existants : deux parties d'une même partition ne se lient pas (elles sont
+  disjointes), un seul lien par paire (`_unique`). **À ajouter** :
+  - les deux parties doivent être de la **même classe** (rien ne l'impose aujourd'hui, et un élève
+    n'appartient qu'aux parties de sa classe) ;
+  - l'**ordre de la paire** remis d'office (la base exige A < B ; `create` ne le fait pas, seule la
+    création automatique le fait) ;
+  - un lien saisi à la main marqué **« créé automatiquement » = non** (le défaut du champ est
+    « oui ») ; « Supprimer les liens facultatifs » ne touche qu'aux liens automatiques — un lien
+    posé à la main est une décision de l'utilisateur ;
+  - si des cours des deux parties sont **déjà placés en même temps**, l'ajout est refusé avec la
+    liste des cours en cause, comme le placement refuse un chevauchement (principe d'intégrité).
+- **Constat lié** : le contrôle immédiat d'un placement à la main (`Course.validate_placement_conflicts`)
+  porte sur l'enseignant, le personnel, la salle, la classe et les élèves détachés, **pas sur les
+  liens entre parties** : seul le calcul les respecte. Un lien posé n'empêche donc pas de placer à
+  la main deux cours liés en même temps. **Corrigé le 30 décembre 2026 (C13)**, sans attendre l'écran
+  des liens.
+  *Vérifié le 30 décembre 2026* : sur une copie de la base de démonstration, deux cours de parties
+  liées de 6E2 (ALLEMAND LV1, partie ALL1 ; HANDBALL, partie HANDB) ont été placés au même créneau
+  par `Course.update` sans refus. Pendant le glisser, la carte de chaleur de la grille montre bien
+  le conflit (elle vient du moteur, contrainte dure « Conflit entre groupes d'élèves »), et le
+  rapport de qualité le compte ensuite ; mais le dépôt n'est pas bloqué (`TimetableGrid.vue::onDrop`
+  envoie le déplacement sans condition, et le serveur ne regarde pas les liens). Plus largement, les
+  cours de groupe n'ont aucune ligne de classe (199 sur 199 dans la démonstration) : le contrôle
+  « classe » du serveur ne les voit pas ; deux cours d'une même partie ne sont, à la lecture du code,
+  pas refusés non plus (contrainte « Conflit de partie de classe », calcul seulement) — non testé.
+
+**Branchement sur les contrôles existants (précisé le 30 décembre 2026)** — rien n'est remplacé,
+tout part des deux contrôles déjà en place :
+- `ClassPartLink.delete` (`group.py`) calcule déjà les **élèves en commun** des deux parties
+  (rattachements en cours) pour refuser la suppression — le cas « un hispaniste est aussi
+  latiniste ». Cette requête devient **une seule fonction** du lien, appelée à trois endroits :
+  `delete` (refus inchangé), le champ calculé `common_student_count` (calculé pour toute la liste en
+  une requête groupée, pas une par ligne), et l'action « Supprimer les liens facultatifs » (liens
+  automatiques à 0 élève commun, ôtés un par un par `delete`, qui revérifie). Une seule définition
+  de « élève en commun » : la colonne, le filtre, l'action et le refus ne peuvent pas diverger.
+- `StudentClassPartLink._check_coherence_when_active` (`student.py`) parcourt déjà, quand un élève
+  entre dans une partie, ses **autres parties en cours**, pour refuser deux parties d'une même
+  partition. La recréation du lien suit ce même parcours : pour chaque autre partie (forcément
+  d'une autre partition), s'assurer que le lien existe, sinon le créer (paire remise dans l'ordre,
+  « créé automatiquement »). Écrite après l'enregistrement du rattachement (surcharge de
+  `create` / `update`), pas dans le `@constrains`, qui ne fait que vérifier.
+- La classe d'un lien se lit déjà par ses parties (`ClassPart.division_id`, champ relié à la
+  partition) ; le `division_id` stocké sur le lien ne sert qu'à porter la liste de l'onglet de la
+  fiche Classe (`one2many`), et à imposer « même classe » à la création.
+
+*Générique* : un `one2many` en liste intégrée dans une fiche, un champ calculé, une action de liste
+qui ouvre un assistant sur la sélection (§ 15.AK) ; rien de propre à cet écran. *Plus tard* : ôter
+un lien depuis la fenêtre de conflit du visualiseur, comme le mode diagnostic d'EDT.
 
 ## 5. Ce qu'EDT fait et que Skolastix ne fait pas encore
 
@@ -936,15 +1563,16 @@ ni dans les besoins ni dans la génération des cours. Utile pour le CNED, et po
 |---|---|---|
 | 1 | Garder les retouches locales des services (P3) ? | **Décidé le 29 décembre 2026 : C, champ par champ, comme EDT**, avec les trois compléments (ne recopier que les champs modifiés, « Revenir au MEF » et colonne « Conforme au MEF », alignements traités en bloc) |
 | 2 | Place d'« Élèves » dans Ressources (P2) ? | **Décidé le 29 décembre 2026 : après « Groupes »** |
-| 3 | Réorganiser le menu par phase (P4) ? | **Décidé le 29 décembre 2026 : B + seuils dans l'assistant, 13 entrées** — menu par phase, les quatre tableaux croisés gardés séparés dans leur phase (éventuellement renommés selon leur usage), « Seuils de spécialité » intégré à l'assistant ; fusion des tableaux croisés écartée |
-| 4 | Groupes de spécialité sans élèves dans les classes (P6) ? | Oui, comme EDT / Non, élèves d'abord |
-| 5 | Dotation et provisoires modifiables dans le TRMD (P5) ? | **Décidé le 29 décembre 2026 : oui.** La dotation dans l'encadré (décisions 9 à 13) ; les moyens provisoires dans la colonne R du TRMD, dont la saisie crée ou met à jour un enseignant « provisoire » de la discipline, comme les blocs de moyens provisoires d'EDT (détail à spécifier) |
-| 6 | Dotation saisie une fois par établissement de la base, TRMD lu établissement par établissement (P5, C9, C11) ? | Oui, la dotation par discipline disparaît (1, recommandé) / Oui, la dotation par discipline reste une ventilation facultative, la DHG faisant foi (2) / Non, la DHG est la somme des dotations par discipline (3) |
-| 7 | Désactiver un service (P9) ? | Oui / Non |
-| 8 | Ordre de réalisation | P1 d'abord, puis le reste |
+| 3 | Réorganiser le menu par phase (P4) ? | **Décidé le 29 décembre 2026 : B + seuils dans l'assistant, 13 entrées** ; *ajusté le 30 décembre 2026 par la forme de la décision 4* : les seuils ne vont pas dans l'assistant mais dans l'écran « 1. Besoins › Groupes de spécialité », et « ▶ Générer les groupes de spécialité » devient « 2. Élèves › ▶ Ranger les élèves dans les groupes » — **14 entrées** (figure 5) — menu par phase, les quatre tableaux croisés gardés séparés dans leur phase (éventuellement renommés selon leur usage), « Seuils de spécialité » intégré à l'assistant ; fusion des tableaux croisés écartée |
+| 4 | Groupes de spécialité et classes (P6) ? *Reformulée le 30 décembre 2026 : même EDT n'affecte les élèves aux groupes qu'une fois dans leurs classes ; seule la structure des groupes se fait avant.* | **Décidé le 30 décembre 2026 : B, deux temps comme EDT** — (1) structure des groupes et leurs services, à partir des vœux et des seuils, avant les classes (besoins chiffrés dans le TRMD dès la phase 1, plus de service de classe pour une spécialité) ; (2) élèves rangés dans les groupes après l'affectation aux classes (parties de classe créées alors). À réaliser après P1, qui touche le même assistant. Le critère « parcours de spécialités » dans l'affectation aux classes (option A) peut s'y ajouter. Groupes sans classes (C) écartés. **Forme décidée le 30 décembre 2026 : écran puis assistant** — écran de travail « 1. Besoins › Groupes de spécialité » (seuils modifiables dans la ligne, groupes, besoin, Actions › ▶ Créer les groupes) puis assistant « 2. Élèves › ▶ Ranger les élèves dans les groupes » (figure 9) ; effectif max proposé pour une spécialité sans seuil : **un réglage** (35 au départ) ; seuil laissé vide : **spécialité ignorée et signalée** |
+| 5 | Dotation et provisoires modifiables dans le TRMD (P5) ? | **Décidé le 30 décembre 2026 (après réexamen) : dotation oui, moyens provisoires non.** La dotation se saisit dans l'encadré sous le TRMD (décisions 9 à 13) ; le TRMD est entièrement en consultation ; les moyens provisoires se saisissent dans Ressources › Enseignants (enseignant « provisoire » et ses heures par discipline), avec des liens génériques depuis le TRMD (« Ouvrir dans l'écran » dans les fenêtres « N éléments » ; lien par ligne vers un écran filtré, à spécifier) |
+| 6 | Que devient la dotation par discipline (`TrmdBudget`) ? *Reformulée le 30 décembre 2026* : c'est la **ventilation validée** de la DHG (TRM, EPP), contrôlée par STS-web (C9, correction). | **Décidé le 30 décembre 2026 : ne rien changer pour l'instant, et laisser la saisie dans la fiche Discipline** (pas de retrait du bloc « Budgets TRMD »). Cible pour plus tard, avec l'encadré de DHG et le TRMD par établissement (décisions 9 à 13, C11), qui touchent les mêmes calculs : **la ventilation s'affiche dans le panneau de dotation en haut à droite, pas dans le TRMD** (précisé le 30 décembre) — lignes « Ventilé » (Σ `TrmdBudget` de l'établissement) et « Reste à ventiler », voir « DHG et ventilation » sous P5 ; un point à traiter signale une somme ventilée au-delà de la DHG (l'« écart TRMD » de STS-web) ; le point à traiter par discipline existant (« HSA nécessaires au-delà des HSA allouées », le contrôle des HSA par discipline de STS-web) reste, calculé établissement par établissement. Le TRMD lui-même n'ajoute pas de colonne. Défauts connus en attendant : HSA additionnées sur tous les établissements, heures postes et postes non lus. **DHG et ventilation ne sont pas deux sources d'une même vérité** (examiné le 30 décembre) : voir « DHG et ventilation » sous P5. |
+| 7 | Désactiver un service (P9) ? | **Décidé le 30 décembre 2026 : non, pas d'état « désactivé »** (trop de lecteurs à filtrer, risque d'incohérence, nouvel état à expliquer). Un enseignement non ouvert dans une classe se met à **0 h** (retouche locale conservée, décision 1 ; « Revenir au MEF » la rétablit) ; deux retouches d'affichage dans `ui.json` : ligne d'un service à 0 h grisée, « Services sans enseignant » limité aux services qui ont des heures ; une phrase dans le guide. « Exclure de la remontée STS » reste indépendant |
+| 8 | Ordre de réalisation | **En partie décidé le 30 décembre 2026 : premier lot, ultra prioritaire = correction du placement à la main pour qu'il tienne compte des parties de classe (C13 : cours de groupe, même partie, parties liées) — réalisé le 30 décembre 2026.** Le reste de l'ordre est à décider (P1 — bug C7, reporté —, puis le reste) |
 | 9 | Encadré de dotation sous le TRMD (P5) : où calculer ? | **Décidé le 29 décembre 2026 : modèle de synthèse transitoire (B)**, les 3 valeurs saisies rangées sur l'établissement |
 | 10 | Unité des IMP dans l'encadré (P5) ? | **Décidé le 29 décembre 2026 : en heures**, comme la colonne IMP actuelle du TRMD |
-| 11 | Montage de l'écran TRMD + dotation (P5) ? | **Décidé le 29 décembre 2026 : S2 en trois panneaux empilés** (établissements, TRMD, dotation) ; sélecteur d'établissement global écarté |
+| 11 | Montage de l'écran TRMD + dotation (P5) ? | **Décidé le 29 décembre 2026 : montage S2** (liste des établissements, fiche de dotation, TRMD de l'établissement choisi), disposé en panneaux imbriqués (décision 13) ; sélecteur d'établissement global écarté |
 | 12 | Avec un seul établissement, sélectionner d'office l'unique ligne du haut (P5) ? | **Décidé le 29 décembre 2026 : oui, par un mécanisme entièrement générique** (toute liste principale qui pilote d'autres panneaux et n'a qu'une ligne) |
 | 13 | Disposition de l'écran TRMD + dotation (P5) ? | **Décidé le 29 décembre 2026 : panneaux imbriqués** (figure 2 bis) ; l'imbrication de panneaux devient une évolution générique du cadre d'écrans |
-| 14 | Depuis le TRMD, ouvrir et modifier la fiche d'un enseignant, d'un service ou d'une répartition listés derrière « N éléments » ? | **Décidé le 29 décembre 2026 : non, consultation seule, comme EDT** ; seule saisie dans le TRMD : les moyens provisoires (décision 5) |
+| 14 | Depuis le TRMD, ouvrir et modifier la fiche d'un enseignant, d'un service ou d'une répartition listés derrière « N éléments » ? | **Décidé le 29 décembre 2026 : non, consultation seule, comme EDT** ; les moyens provisoires se saisissent dans Enseignants, avec des liens depuis le TRMD (décision 5, revue le 30 décembre) |
+| 15 | Voir et ôter les liens entre parties de classe (P10) ? | **Décidé le 30 décembre 2026 : complet** — onglet « Liens entre parties » dans la fiche Classe (ajouter, ôter, champ calculé « Élèves en commun », `common_student_count`), action « Supprimer les liens facultatifs », lien recréé quand un élève entre dans les deux parties, règles d'ajout de P10. **Contrôle des liens au placement à la main : oui, premier lot (C13, décision 8), réalisé le 30 décembre 2026** |
