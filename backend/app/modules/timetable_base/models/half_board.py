@@ -11,7 +11,7 @@ l'assistant « Grille horaire » (avec la grille qu'il s'apprête à appliquer) 
 """
 from typing import Optional
 
-from sqlalchemy import JSON, Boolean, Integer, String, true as sa_true
+from sqlalchemy import JSON, Boolean, Integer, String, func, true as sa_true
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from backend.app.core.i18n import _, N_
@@ -97,7 +97,8 @@ class HalfBoardService(Base):
 
     __default_order__ = "start_minutes_after_midnight"
 
-    @exposed
+    # Expression SQL : l'heure de fin se trie et se filtre au serveur (architecture.md § 5.I).
+    @exposed(sql=lambda cls: func.coalesce(cls.start_minutes_after_midnight, 0) + func.coalesce(cls.duration_minutes, 0))
     @property
     def end_minutes_after_midnight(self) -> int:
         return (self.start_minutes_after_midnight or 0) + (self.duration_minutes or 0)

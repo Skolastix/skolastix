@@ -13,40 +13,74 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.19.0\n"
 
-#: backend/app/core/access_control.py:191
+#: backend/app/core/access_control.py:160
+#, python-brace-format
+msgid "Valeur « {value} » inconnue pour ce champ."
+msgstr "Unknown value “{value}” for this field."
+
+#: backend/app/core/access_control.py:173
+#, python-brace-format
+msgid "Valeur « {value} » invalide pour ce champ (date ou heure attendue)."
+msgstr "Invalid value “{value}” for this field (a date or a time is expected)."
+
+#: backend/app/core/access_control.py:296
 #, python-brace-format
 msgid "La recherche par nom n'est pas disponible sur {name}."
 msgstr "Name search is not available on {name}."
 
-#: backend/app/core/access_control.py:205
+#: backend/app/core/access_control.py:307
+msgid "L'opérateur « any » attend un domaine (une liste)."
+msgstr "The “any” operator expects a domain (a list)."
+
+#: backend/app/core/access_control.py:312
 #, python-brace-format
 msgid "Opérateur « {op} » non supporté sur la relation « {field} » : utiliser sa colonne."
 msgstr "Operator “{op}” is not supported on the relation “{field}”: use its column."
 
-#: backend/app/core/access_control.py:215
+#: backend/app/core/access_control.py:322
 #, python-brace-format
 msgid "Opérateur « {op} » non supporté sur la liste « {field} »."
 msgstr "Operator “{op}” is not supported on the list “{field}”."
 
-#: backend/app/core/access_control.py:225
+#: backend/app/core/access_control.py:338
 #, python-brace-format
 msgid "« {value} » n'existe pas sur {name} (chemin de domaine invalide)."
 msgstr "“{value}” does not exist on {name} (invalid domain path)."
 
-#: backend/app/core/access_control.py:227
+#: backend/app/core/access_control.py:340
+#, python-brace-format
+msgid "« {field} » est calculé : il ne se filtre pas côté serveur."
+msgstr "“{field}” is computed: it cannot be filtered on the server."
+
+#: backend/app/core/access_control.py:343
 #, python-brace-format
 msgid "L'opérateur « any » s'applique à une relation, pas à « {field} »."
 msgstr "The “any” operator applies to a relation, not to “{field}”."
 
-#: backend/app/core/access_control.py:236
+#: backend/app/core/access_control.py:365
 #, python-brace-format
 msgid "« {head} » n'est pas une relation de {name} (chemin de domaine invalide)."
 msgstr "“{head}” is not a relation of {name} (invalid domain path)."
 
-#: backend/app/core/access_control.py:259
+#: backend/app/core/access_control.py:374
+msgid "Domaine incomplet : un opérateur « & », « | » ou « ! » attend une condition."
+msgstr "Incomplete domain: an “&”, “|” or “!” operator expects a condition."
+
+#: backend/app/core/access_control.py:388
+#, python-brace-format
+msgid "Terme de domaine invalide : {term}"
+msgstr "Invalid domain term: {term}"
+
+#: backend/app/core/access_control.py:392
 #, python-brace-format
 msgid "Opérateur de domaine non supporté : {op}"
 msgstr "Unsupported domain operator: {op}"
+
+#: backend/app/core/access_control.py:425
+#: backend/app/core/access_control.py:429
+#: backend/app/core/api/read_group.py:309
+msgid "Le paramètre « domain » doit être un domaine JSON (une liste)."
+msgstr "The “domain” parameter must be a JSON domain (a list)."
 
 #: backend/app/core/api/auth_endpoints.py:102
 msgid "Identifiant ou mot de passe incorrect."
@@ -90,95 +124,100 @@ msgstr "No image."
 msgid "Ressource '{resource_name}' non supportée."
 msgstr "Resource '{resource_name}' is not supported."
 
-#: backend/app/core/api/generic.py:547
+#: backend/app/core/api/generic.py:590
 msgid "Les paramètres « fields » et « projection » ne se combinent pas."
 msgstr "The “fields” and “projection” parameters cannot be combined."
 
-#: backend/app/core/api/generic.py:551
+#: backend/app/core/api/generic.py:594
 #, python-brace-format
 msgid "Projection « {projection} » inconnue pour cette ressource."
 msgstr "Unknown projection “{projection}” for this resource."
 
-#: backend/app/core/api/generic.py:562
+#: backend/app/core/api/generic.py:605
 #, python-brace-format
 msgid "Champs inconnus : {fields}."
 msgstr "Unknown fields: {fields}."
 
-#: backend/app/core/api/generic.py:638
+#: backend/app/core/api/generic.py:684
 msgid "Le paramètre 'ids' doit être une liste d'entiers séparés par des virgules."
 msgstr "The 'ids' parameter must be a comma-separated list of integers."
 
-#: backend/app/core/api/generic.py:660
+#: backend/app/core/api/generic.py:706
 #, python-brace-format
 msgid "La ressource « {resource} » ne se trie pas côté serveur."
 msgstr "The resource “{resource}” cannot be sorted on the server."
 
-#: backend/app/core/api/generic.py:693 backend/app/core/api/generic.py:776
-#: backend/app/core/api/generic.py:892
+#: backend/app/core/api/generic.py:714
+#, python-brace-format
+msgid "La ressource « {resource} » ne se filtre pas côté serveur."
+msgstr "The resource “{resource}” cannot be filtered on the server."
+
+#: backend/app/core/api/generic.py:748 backend/app/core/api/generic.py:832
+#: backend/app/core/api/generic.py:948
 msgid "Élément introuvable."
 msgstr "Item not found."
 
-#: backend/app/core/api/generic.py:735
+#: backend/app/core/api/generic.py:791
 msgid "Le paramètre « domain » doit être un domaine JSON."
 msgstr "The “domain” parameter must be a JSON domain."
 
-#: backend/app/core/api/generic.py:896
+#: backend/app/core/api/generic.py:952
 #, python-brace-format
 msgid "Élément {id} de {resource} supprimé avec succès."
 msgstr "Item {id} of {resource} deleted successfully."
 
-#: backend/app/core/api/generic.py:982
+#: backend/app/core/api/generic.py:1038
 #, python-brace-format
 msgid "Méthode '{method_name}' non autorisée en appel distant (méthode interne)."
 msgstr "Method '{method_name}' is not allowed as a remote call (internal method)."
 
-#: backend/app/core/api/generic.py:998
+#: backend/app/core/api/generic.py:1054
 #, python-brace-format
 msgid "Méthode '{method_name}' non autorisée en appel distant (non décorée @requires_access)."
 msgstr "Method '{method_name}' is not allowed as a remote call (not decorated with @requires_access)."
 
-#: backend/app/core/api/generic.py:1002
+#: backend/app/core/api/generic.py:1058
 #, python-brace-format
 msgid "Droit « {required_operation} » refusé sur {tablename}."
 msgstr "“{required_operation}” permission denied on {tablename}."
 
-#: backend/app/core/api/generic.py:1012
+#: backend/app/core/api/generic.py:1068
 #, python-brace-format
 msgid "Méthode '{method_name}' introuvable sur le modèle {name}."
 msgstr "Method '{method_name}' not found on model {name}."
 
-#: backend/app/core/api/generic.py:1016 backend/app/core/api/generic.py:1057
+#: backend/app/core/api/generic.py:1072 backend/app/core/api/generic.py:1113
 #, python-brace-format
 msgid "L'attribut '{method_name}' n'est pas exécutable."
 msgstr "Attribute '{method_name}' is not callable."
 
-#: backend/app/core/api/generic.py:1050
+#: backend/app/core/api/generic.py:1106
 msgid "Instance introuvable."
 msgstr "Instance not found."
 
-#: backend/app/core/api/generic.py:1053
+#: backend/app/core/api/generic.py:1109
 #, python-brace-format
 msgid "Méthode '{method_name}' introuvable sur l'instance."
 msgstr "Method '{method_name}' not found on the instance."
 
-#: backend/app/core/api/generic.py:1111
+#: backend/app/core/api/generic.py:1167
 #: backend/app/core/data_exchange/wizard.py:74
 #, python-brace-format
 msgid "Droit refusé : il faut appartenir au groupe « {group} »."
 msgstr "Access denied: you must belong to the \"{group}\" group."
 
-#: backend/app/core/api/generic.py:1136
+#: backend/app/core/api/generic.py:1192
 #: backend/app/core/data_exchange/importer.py:478
 #: backend/app/core/data_exchange/wizard.py:64
 msgid "Cette liste ne peut pas être importée."
 msgstr "This list cannot be imported."
 
-#: backend/app/core/api/generic.py:1156
+#: backend/app/core/api/generic.py:1212
 #, python-brace-format
 msgid "Format d'export non pris en charge : {fmt}."
 msgstr "Unsupported export format: {fmt}."
 
-#: backend/app/core/api/generic.py:1158
+#: backend/app/core/api/generic.py:1214
 msgid "Aucune colonne à exporter."
 msgstr "No column to export."
 
@@ -240,6 +279,51 @@ msgstr "Skolastix"
 msgid "Les notifications fonctionnent sur cet appareil."
 msgstr "Notifications work on this device."
 
+#: backend/app/core/api/read_group.py:116
+#: backend/app/core/api/read_group.py:120
+#: backend/app/core/api/read_group.py:133
+#, python-brace-format
+msgid "Regroupement impossible sur « {field} »."
+msgstr "Cannot group by “{field}”."
+
+#: backend/app/core/api/read_group.py:129
+#: backend/app/core/api/read_group.py:140
+#, python-brace-format
+msgid "« {spec} » : seule une date se regroupe par période."
+msgstr "“{spec}”: only a date can be grouped by period."
+
+#: backend/app/core/api/read_group.py:144
+#, python-brace-format
+msgid "Période de regroupement inconnue : « {granularity} » (day, week, month, year)."
+msgstr "Unknown grouping period: “{granularity}” (day, week, month, year)."
+
+#: backend/app/core/api/read_group.py:153
+msgid "Un même regroupement est demandé deux fois."
+msgstr "The same grouping is requested twice."
+
+#: backend/app/core/api/read_group.py:169
+#, python-brace-format
+msgid "« {field} » n'est pas un champ agrégeable."
+msgstr "“{field}” is not an aggregatable field."
+
+#: backend/app/core/api/read_group.py:172
+#, python-brace-format
+msgid "Agrégat inconnu : « {function} » (sum, avg, min, max, count)."
+msgstr "Unknown aggregate: “{function}” (sum, avg, min, max, count)."
+
+#: backend/app/core/api/read_group.py:175
+msgid "Un même agrégat est demandé deux fois."
+msgstr "The same aggregate is requested twice."
+
+#: backend/app/core/api/read_group.py:214
+msgid "Le paramètre « groupby » est obligatoire."
+msgstr "The “groupby” parameter is required."
+
+#: backend/app/core/api/read_group.py:252
+#, python-brace-format
+msgid "Ordre des groupes invalide : « {order} »."
+msgstr "Invalid group order: “{order}”."
+
 #: backend/app/core/api/report.py:77
 #, python-brace-format
 msgid "Rapport « {report_name} » inconnu."
@@ -252,6 +336,16 @@ msgstr "The “ids” parameter must be a comma-separated list of integers."
 #: backend/app/core/api/report.py:89
 msgid "Le paramètre « params » doit être un objet JSON valide."
 msgstr "The “params” parameter must be a valid JSON object."
+
+#: backend/app/core/api/search.py:82
+#, python-brace-format
+msgid "Le champ « {field} » ne se filtre pas côté serveur."
+msgstr "The field “{field}” cannot be filtered on the server."
+
+#: backend/app/core/api/search.py:108
+#, python-brace-format
+msgid "Tri impossible sur « {key} » : ce champ ne se trie pas."
+msgstr "Cannot sort on “{key}”: this field cannot be sorted."
 
 #: backend/app/core/api/ui_endpoints.py:24
 #, python-brace-format
@@ -313,8 +407,8 @@ msgstr "The \"{label}\" field cannot be exported."
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:131
 #: backend/app/modules/timetable_base/models/course.py:555
 #: backend/app/modules/timetable_base/models/ref_classroom_type.py:12
-#: backend/app/modules/timetable_preparation/models/service_planning.py:359
-#: backend/app/modules/timetable_preparation/models/service_planning.py:499
+#: backend/app/modules/timetable_preparation/models/service_planning.py:360
+#: backend/app/modules/timetable_preparation/models/service_planning.py:500
 #: backend/app/modules/timetable_preparation/models/student_grouping_constraint.py:40
 #: backend/app/modules/timetable_solver/models/timetable_quality.py:124
 msgid "Nom"
@@ -404,7 +498,7 @@ msgstr "Unreadable Excel workbook: {error}"
 #: backend/app/core/data_exchange/importer.py:122
 #: backend/app/core/data_exchange/importer.py:126
 #: backend/app/core/data_exchange/importer.py:136
-#: backend/app/core/models/base.py:1497 backend/app/core/models/user.py:185
+#: backend/app/core/models/base.py:1507 backend/app/core/models/user.py:185
 msgid "Identifiant externe"
 msgstr "External identifier"
 
@@ -1018,67 +1112,67 @@ msgstr "“{operation}” permission denied on {tablename}."
 msgid "Droit « {operation} » refusé sur cet enregistrement de {tablename}."
 msgstr "“{operation}” permission denied on this {tablename} record."
 
-#: backend/app/core/models/base.py:879 backend/app/core/models/base.py:882
+#: backend/app/core/models/base.py:881 backend/app/core/models/base.py:884
 #, python-brace-format
 msgid "Ordre de tri invalide : « {order} »."
 msgstr "Invalid sort order: “{order}”."
 
-#: backend/app/core/models/base.py:884
+#: backend/app/core/models/base.py:886
 #, python-brace-format
 msgid "Tri impossible sur « {key} » : ce n'est pas une colonne de {tablename}."
 msgstr "Cannot sort on “{key}”: it is not a column of {tablename}."
 
-#: backend/app/core/models/base.py:978
+#: backend/app/core/models/base.py:986
 #, python-brace-format
 msgid "Certains enregistrements demandés de {tablename} sont inaccessibles ou n'existent plus."
 msgstr "Some of the requested {tablename} records are inaccessible or no longer exist."
 
-#: backend/app/core/models/base.py:1289
+#: backend/app/core/models/base.py:1299
 #, python-brace-format
 msgid "Impossible de supprimer : au moins un enregistrement dans « {name} » y fait encore référence."
 msgstr "Cannot delete: at least one record in “{name}” still references it."
 
-#: backend/app/core/models/base.py:1410
+#: backend/app/core/models/base.py:1420
 msgid "(copie)"
 msgstr "(copy)"
 
-#: backend/app/core/models/base.py:1412
+#: backend/app/core/models/base.py:1422
 #, python-brace-format
 msgid "(copie {number})"
 msgstr "(copy {number})"
 
-#: backend/app/core/models/base.py:1417
+#: backend/app/core/models/base.py:1427
 #, python-brace-format
 msgid "Impossible de trouver une valeur libre pour la copie de « {value} »."
 msgstr "No free value found for the copy of \"{value}\"."
 
-#: backend/app/core/models/base.py:1461
+#: backend/app/core/models/base.py:1471
 msgid "Créé par"
 msgstr "Created by"
 
-#: backend/app/core/models/base.py:1468
+#: backend/app/core/models/base.py:1478
 msgid "Dernière modification par"
 msgstr "Last modified by"
 
-#: backend/app/core/models/base.py:1473
+#: backend/app/core/models/base.py:1483
 msgid "Créé le"
 msgstr "Created on"
 
-#: backend/app/core/models/base.py:1478
+#: backend/app/core/models/base.py:1488
 msgid "Dernière modification le"
 msgstr "Last modified on"
 
-#: backend/app/core/models/base.py:1801
+#: backend/app/core/models/base.py:1996
 #, python-brace-format
 msgid "La création n'est pas supportée pour la ressource transitoire {value}."
 msgstr "Creation is not supported for the transient resource {value}."
 
-#: backend/app/core/models/base.py:1804
+#: backend/app/core/models/base.py:1999
 #, python-brace-format
 msgid "La mise à jour n'est pas supportée pour la ressource transitoire {value}."
 msgstr "Update is not supported for the transient resource {value}."
 
-#: backend/app/core/models/base.py:1807
+#: backend/app/core/models/base.py:2002
 #, python-brace-format
 msgid "La suppression n'est pas supportée pour la ressource transitoire {value}."
 msgstr "Deletion is not supported for the transient resource {value}."

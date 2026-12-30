@@ -529,402 +529,402 @@ msgstr "Max gap hours per week"
 msgid "Contraintes de {resource}"
 msgstr "Constraints of {resource}"
 
-#: backend/app/modules/timetable_base/models/constraint.py:269
+#: backend/app/modules/timetable_base/models/constraint.py:270
 msgid "Matière A"
 msgstr "Subject A"
 
-#: backend/app/modules/timetable_base/models/constraint.py:270
+#: backend/app/modules/timetable_base/models/constraint.py:271
 msgid "Matière B"
 msgstr "Subject B"
 
-#: backend/app/modules/timetable_base/models/constraint.py:272
+#: backend/app/modules/timetable_base/models/constraint.py:273
 #: backend/app/modules/timetable_base/ui.json:512
 msgid "Optionnelle"
 msgstr "Optional"
 
-#: backend/app/modules/timetable_base/models/constraint.py:272
+#: backend/app/modules/timetable_base/models/constraint.py:273
 msgid "Si coché, la contrainte est traitée comme un vœu (soft) plutôt que stricte (hard)."
 msgstr "If ticked, the constraint is treated as a preference (soft) rather than strict (hard)."
 
-#: backend/app/modules/timetable_base/models/constraint.py:274
+#: backend/app/modules/timetable_base/models/constraint.py:275
 msgid "Interdire la même demi-journée"
 msgstr "Forbid the same half-day"
 
-#: backend/app/modules/timetable_base/models/constraint.py:274
+#: backend/app/modules/timetable_base/models/constraint.py:275
 msgid "Les deux matières ne peuvent pas avoir lieu lors de la même demi-journée."
 msgstr "The two subjects cannot take place during the same half-day."
 
-#: backend/app/modules/timetable_base/models/constraint.py:275
+#: backend/app/modules/timetable_base/models/constraint.py:276
 msgid "Interdire le même jour"
 msgstr "Forbid the same day"
 
-#: backend/app/modules/timetable_base/models/constraint.py:275
+#: backend/app/modules/timetable_base/models/constraint.py:276
 msgid "Les deux matières ne peuvent pas avoir lieu le même jour."
 msgstr "The two subjects cannot take place on the same day."
 
-#: backend/app/modules/timetable_base/models/constraint.py:276
+#: backend/app/modules/timetable_base/models/constraint.py:277
 msgid "Interdire sur 2 jours consécutifs"
 msgstr "Forbid on 2 consecutive days"
 
-#: backend/app/modules/timetable_base/models/constraint.py:276
+#: backend/app/modules/timetable_base/models/constraint.py:277
 msgid "Les deux matières ne peuvent pas avoir lieu sur deux jours qui se suivent."
 msgstr "The two subjects cannot take place on two consecutive days."
 
-#: backend/app/modules/timetable_base/models/constraint.py:277
+#: backend/app/modules/timetable_base/models/constraint.py:278
 msgid "Demi-journées d'écart minimum"
 msgstr "Minimum half-day gap"
 
-#: backend/app/modules/timetable_base/models/constraint.py:277
+#: backend/app/modules/timetable_base/models/constraint.py:278
 msgid "Nombre entier de demi-journées qui doivent obligatoirement séparer les deux matières."
 msgstr "Whole number of half-days that must separate the two subjects."
 
-#: backend/app/modules/timetable_base/models/constraint.py:279
+#: backend/app/modules/timetable_base/models/constraint.py:280
 msgid "Interdire B suivant A"
 msgstr "Forbid B following A"
 
-#: backend/app/modules/timetable_base/models/constraint.py:279
+#: backend/app/modules/timetable_base/models/constraint.py:280
 msgid "La matière B ne doit jamais suivre immédiatement la matière A."
 msgstr "Subject B must never immediately follow subject A."
 
-#: backend/app/modules/timetable_base/models/constraint.py:280
+#: backend/app/modules/timetable_base/models/constraint.py:281
 msgid "Interdire A suivant B"
 msgstr "Forbid A following B"
 
-#: backend/app/modules/timetable_base/models/constraint.py:280
+#: backend/app/modules/timetable_base/models/constraint.py:281
 msgid "La matière A ne doit jamais suivre immédiatement la matière B."
 msgstr "Subject A must never immediately follow subject B."
 
-#: backend/app/modules/timetable_base/models/constraint.py:282
+#: backend/app/modules/timetable_base/models/constraint.py:283
 msgid "Max heures par jour"
 msgstr "Max hours per day"
 
-#: backend/app/modules/timetable_base/models/constraint.py:282
+#: backend/app/modules/timetable_base/models/constraint.py:283
 msgid "Nombre maximum d'heures par jour pour cette ressource."
 msgstr "Maximum number of hours per day for this resource."
 
-#: backend/app/modules/timetable_base/models/constraint.py:283
+#: backend/app/modules/timetable_base/models/constraint.py:284
 msgid "Max heures par demi-journée"
 msgstr "Max hours per half-day"
 
-#: backend/app/modules/timetable_base/models/constraint.py:283
+#: backend/app/modules/timetable_base/models/constraint.py:284
 msgid "Nombre maximum d'heures par demi-journée pour cette ressource."
 msgstr "Maximum number of hours per half-day for this resource."
 
-#: backend/app/modules/timetable_base/models/constraint.py:285
+#: backend/app/modules/timetable_base/models/constraint.py:286
 msgid "Ordre hebdomadaire (A/B)"
 msgstr "Weekly order (A/B)"
 
-#: backend/app/modules/timetable_base/models/constraint.py:285
+#: backend/app/modules/timetable_base/models/constraint.py:286
 msgid "Séquencement imposé de A et B dans la même semaine."
 msgstr "Imposed sequencing of A and B within the same week."
 
-#: backend/app/modules/timetable_base/models/constraint.py:285
 #: backend/app/modules/timetable_base/models/constraint.py:286
 #: backend/app/modules/timetable_base/models/constraint.py:287
+#: backend/app/modules/timetable_base/models/constraint.py:288
 msgid "Aucun"
 msgstr "None"
 
-#: backend/app/modules/timetable_base/models/constraint.py:285
+#: backend/app/modules/timetable_base/models/constraint.py:286
 msgid "A avant B"
 msgstr "A before B"
 
-#: backend/app/modules/timetable_base/models/constraint.py:285
+#: backend/app/modules/timetable_base/models/constraint.py:286
 msgid "B avant A"
 msgstr "B before A"
 
-#: backend/app/modules/timetable_base/models/constraint.py:286
+#: backend/app/modules/timetable_base/models/constraint.py:287
 msgid "Ordre cours de groupe"
 msgstr "Group lesson order"
 
-#: backend/app/modules/timetable_base/models/constraint.py:286
+#: backend/app/modules/timetable_base/models/constraint.py:287
 msgid "Exigences de placement par rapport aux cours d'un groupe."
 msgstr "Placement requirements relative to the lessons of a group."
 
-#: backend/app/modules/timetable_base/models/constraint.py:286
+#: backend/app/modules/timetable_base/models/constraint.py:287
 msgid "Groupe avant"
 msgstr "Group before"
 
-#: backend/app/modules/timetable_base/models/constraint.py:286
+#: backend/app/modules/timetable_base/models/constraint.py:287
 msgid "Groupe après"
 msgstr "Group after"
 
-#: backend/app/modules/timetable_base/models/constraint.py:286
+#: backend/app/modules/timetable_base/models/constraint.py:287
 msgid "Groupe aux extrémités"
 msgstr "Group at the ends"
 
-#: backend/app/modules/timetable_base/models/constraint.py:286
+#: backend/app/modules/timetable_base/models/constraint.py:287
 msgid "Extrémités (Quinzaine)"
 msgstr "Ends (fortnight)"
 
-#: backend/app/modules/timetable_base/models/constraint.py:287
+#: backend/app/modules/timetable_base/models/constraint.py:288
 msgid "Espacement maximum (Même matière)"
 msgstr "Maximum spacing (same subject)"
 
-#: backend/app/modules/timetable_base/models/constraint.py:287
+#: backend/app/modules/timetable_base/models/constraint.py:288
 msgid "Empêche d'espacer deux cours d'une même matière de plus d'un certain seuil (ex: une demi-journée)."
 msgstr "Prevents spacing two lessons of the same subject further apart than a given threshold (e.g. one half-day)."
 
-#: backend/app/modules/timetable_base/models/constraint.py:287
+#: backend/app/modules/timetable_base/models/constraint.py:288
 msgid "Jours successifs"
 msgstr "Successive days"
 
-#: backend/app/modules/timetable_base/models/constraint.py:287
+#: backend/app/modules/timetable_base/models/constraint.py:288
 msgid "Demi-journées successives"
 msgstr "Successive half-days"
 
-#: backend/app/modules/timetable_base/models/constraint.py:294
+#: backend/app/modules/timetable_base/models/constraint.py:295
 #: backend/app/modules/timetable_base/ui.json:1636
 msgid "Classes concernées"
 msgstr "Classes concerned"
 
-#: backend/app/modules/timetable_base/models/constraint.py:294
+#: backend/app/modules/timetable_base/models/constraint.py:295
 msgid "Si vide, la contrainte s'applique à toutes les classes. Sinon, uniquement aux classes sélectionnées."
 msgstr "If empty, the constraint applies to all classes. Otherwise, only to the selected classes."
 
-#: backend/app/modules/timetable_base/models/constraint.py:307
+#: backend/app/modules/timetable_base/models/constraint.py:308
 #: backend/app/modules/timetable_base/ui.json:877
 msgid "Nature de la contrainte"
 msgstr "Constraint summary"
 
-#: backend/app/modules/timetable_base/models/constraint.py:324
+#: backend/app/modules/timetable_base/models/constraint.py:325
 #, python-brace-format
 msgid "pas deux cours de {a} la même demi-journée"
 msgstr "no two {a} lessons in the same half-day"
 
-#: backend/app/modules/timetable_base/models/constraint.py:325
+#: backend/app/modules/timetable_base/models/constraint.py:326
 #, python-brace-format
 msgid "{a} et {b} pas la même demi-journée"
 msgstr "{a} and {b} not in the same half-day"
 
-#: backend/app/modules/timetable_base/models/constraint.py:327
+#: backend/app/modules/timetable_base/models/constraint.py:328
 #, python-brace-format
 msgid "pas deux cours de {a} le même jour"
 msgstr "no two {a} lessons on the same day"
 
-#: backend/app/modules/timetable_base/models/constraint.py:328
+#: backend/app/modules/timetable_base/models/constraint.py:329
 #, python-brace-format
 msgid "{a} et {b} pas le même jour"
 msgstr "{a} and {b} not on the same day"
 
-#: backend/app/modules/timetable_base/models/constraint.py:330
+#: backend/app/modules/timetable_base/models/constraint.py:331
 #, python-brace-format
 msgid "pas de {a} deux jours de suite"
 msgstr "no {a} on two consecutive days"
 
-#: backend/app/modules/timetable_base/models/constraint.py:331
+#: backend/app/modules/timetable_base/models/constraint.py:332
 #, python-brace-format
 msgid "{a} et {b} pas deux jours de suite"
 msgstr "{a} and {b} not on two consecutive days"
 
-#: backend/app/modules/timetable_base/models/constraint.py:334
+#: backend/app/modules/timetable_base/models/constraint.py:335
 #, python-brace-format
 msgid "au moins {count} demi-journée libre entre deux cours de {a}"
 msgid_plural "au moins {count} demi-journées libres entre deux cours de {a}"
 msgstr[0] "at least {count} free half-day between two {a} lessons"
 msgstr[1] "at least {count} free half-days between two {a} lessons"
 
-#: backend/app/modules/timetable_base/models/constraint.py:336
+#: backend/app/modules/timetable_base/models/constraint.py:337
 #, python-brace-format
 msgid "au moins {count} demi-journée libre entre {a} et {b}"
 msgid_plural "au moins {count} demi-journées libres entre {a} et {b}"
 msgstr[0] "at least {count} free half-day between {a} and {b}"
 msgstr[1] "at least {count} free half-days between {a} and {b}"
 
-#: backend/app/modules/timetable_base/models/constraint.py:341
+#: backend/app/modules/timetable_base/models/constraint.py:342
 #, python-brace-format
 msgid "pas deux cours de {a} à la suite"
 msgstr "no two {a} lessons back to back"
 
-#: backend/app/modules/timetable_base/models/constraint.py:343
+#: backend/app/modules/timetable_base/models/constraint.py:344
 #, python-brace-format
 msgid "pas {a} et {b} à la suite"
 msgstr "{a} and {b} never back to back"
 
-#: backend/app/modules/timetable_base/models/constraint.py:345
+#: backend/app/modules/timetable_base/models/constraint.py:346
 #, python-brace-format
 msgid "pas {b} juste après {a}"
 msgstr "no {b} right after {a}"
 
-#: backend/app/modules/timetable_base/models/constraint.py:347
+#: backend/app/modules/timetable_base/models/constraint.py:348
 #, python-brace-format
 msgid "pas {a} juste après {b}"
 msgstr "no {a} right after {b}"
 
-#: backend/app/modules/timetable_base/models/constraint.py:351
+#: backend/app/modules/timetable_base/models/constraint.py:352
 #, python-brace-format
 msgid "au plus {h} de {a} par jour"
 msgstr "at most {h} of {a} per day"
 
-#: backend/app/modules/timetable_base/models/constraint.py:352
+#: backend/app/modules/timetable_base/models/constraint.py:353
 #, python-brace-format
 msgid "au plus {h} cumulées de {a} et {b} par jour"
 msgstr "at most {h} of {a} and {b} combined per day"
 
-#: backend/app/modules/timetable_base/models/constraint.py:354
+#: backend/app/modules/timetable_base/models/constraint.py:355
 #, python-brace-format
 msgid "au plus {h} de {a} par demi-journée"
 msgstr "at most {h} of {a} per half-day"
 
-#: backend/app/modules/timetable_base/models/constraint.py:355
+#: backend/app/modules/timetable_base/models/constraint.py:356
 #, python-brace-format
 msgid "au plus {h} cumulées de {a} et {b} par demi-journée"
 msgstr "at most {h} of {a} and {b} combined per half-day"
 
-#: backend/app/modules/timetable_base/models/constraint.py:359
+#: backend/app/modules/timetable_base/models/constraint.py:360
 #, python-brace-format
 msgid "{a} avant {b} dans la semaine"
 msgstr "{a} before {b} in the week"
 
-#: backend/app/modules/timetable_base/models/constraint.py:361
+#: backend/app/modules/timetable_base/models/constraint.py:362
 #, python-brace-format
 msgid "{b} avant {a} dans la semaine"
 msgstr "{b} before {a} in the week"
 
-#: backend/app/modules/timetable_base/models/constraint.py:363
+#: backend/app/modules/timetable_base/models/constraint.py:364
 #, python-brace-format
 msgid "cours de groupe de {a} avant la classe entière"
 msgstr "{a} group lessons before the whole-class lesson"
 
-#: backend/app/modules/timetable_base/models/constraint.py:365
+#: backend/app/modules/timetable_base/models/constraint.py:366
 #, python-brace-format
 msgid "cours de groupe de {a} après la classe entière"
 msgstr "{a} group lessons after the whole-class lesson"
 
-#: backend/app/modules/timetable_base/models/constraint.py:367
+#: backend/app/modules/timetable_base/models/constraint.py:368
 #, python-brace-format
 msgid "cours de groupe de {a} tous avant ou tous après la classe entière"
 msgstr "{a} group lessons all before or all after the whole-class lesson"
 
-#: backend/app/modules/timetable_base/models/constraint.py:369
+#: backend/app/modules/timetable_base/models/constraint.py:370
 #, python-brace-format
 msgid "cours de groupe de {a} en miroir sur la quinzaine"
 msgstr "{a} group lessons mirrored over the fortnight"
 
-#: backend/app/modules/timetable_base/models/constraint.py:371
+#: backend/app/modules/timetable_base/models/constraint.py:372
 #, python-brace-format
 msgid "cours de {a} sur des jours successifs"
 msgstr "{a} lessons on successive days"
 
-#: backend/app/modules/timetable_base/models/constraint.py:373
+#: backend/app/modules/timetable_base/models/constraint.py:374
 #, python-brace-format
 msgid "cours de {a} sur des demi-journées successives"
 msgstr "{a} lessons on successive half-days"
 
-#: backend/app/modules/timetable_base/models/constraint.py:376
+#: backend/app/modules/timetable_base/models/constraint.py:377
 msgid "Aucune règle active"
 msgstr "No active rule"
 
-#: backend/app/modules/timetable_base/models/constraint.py:379
+#: backend/app/modules/timetable_base/models/constraint.py:380
 #, python-brace-format
 msgid "Vœu — {rules}"
 msgstr "Preference — {rules}"
 
-#: backend/app/modules/timetable_base/models/constraint.py:424
+#: backend/app/modules/timetable_base/models/constraint.py:425
 msgid "target_subject_b_id est obligatoire."
 msgstr "target_subject_b_id is required."
 
-#: backend/app/modules/timetable_base/models/constraint.py:457
-#: backend/app/modules/timetable_base/models/constraint.py:459
+#: backend/app/modules/timetable_base/models/constraint.py:458
+#: backend/app/modules/timetable_base/models/constraint.py:460
 msgid "Il n'est pas possible de modifier les matières associées après création."
 msgstr "The associated subjects cannot be changed after creation."
 
-#: backend/app/modules/timetable_base/models/constraint.py:482
+#: backend/app/modules/timetable_base/models/constraint.py:483
 msgid "Type de contrainte"
 msgstr "Constraint type"
 
-#: backend/app/modules/timetable_base/models/constraint.py:483
+#: backend/app/modules/timetable_base/models/constraint.py:484
 msgid "Forcer dans le même périmètre"
 msgstr "Force within the same scope"
 
-#: backend/app/modules/timetable_base/models/constraint.py:484
+#: backend/app/modules/timetable_base/models/constraint.py:485
 msgid "Interdire dans le même périmètre"
 msgstr "Forbid within the same scope"
 
-#: backend/app/modules/timetable_base/models/constraint.py:485
+#: backend/app/modules/timetable_base/models/constraint.py:486
 msgid "Imposer un ordre"
 msgstr "Impose an order"
 
-#: backend/app/modules/timetable_base/models/constraint.py:486
+#: backend/app/modules/timetable_base/models/constraint.py:487
 msgid "Interdire qu'ils soient consécutifs"
 msgstr "Forbid them from being consecutive"
 
-#: backend/app/modules/timetable_base/models/constraint.py:491
+#: backend/app/modules/timetable_base/models/constraint.py:492
 msgid "Périmètre"
 msgstr "Scope"
 
-#: backend/app/modules/timetable_base/models/constraint.py:491
+#: backend/app/modules/timetable_base/models/constraint.py:492
 msgid "Ex: Journée, Demi-journée"
 msgstr "E.g. Day, Half-day"
 
-#: backend/app/modules/timetable_base/models/constraint.py:492
+#: backend/app/modules/timetable_base/models/constraint.py:493
 msgid "Même créneau"
 msgstr "Same time slot"
 
-#: backend/app/modules/timetable_base/models/constraint.py:493
+#: backend/app/modules/timetable_base/models/constraint.py:494
 msgid "Même journée"
 msgstr "Same day"
 
-#: backend/app/modules/timetable_base/models/constraint.py:494
+#: backend/app/modules/timetable_base/models/constraint.py:495
 msgid "Même demi-journée"
 msgstr "Same half-day"
 
-#: backend/app/modules/timetable_base/models/constraint.py:495
+#: backend/app/modules/timetable_base/models/constraint.py:496
 msgid "Même quinzaine (A/B)"
 msgstr "Same fortnight (A/B)"
 
-#: backend/app/modules/timetable_base/models/constraint.py:496
+#: backend/app/modules/timetable_base/models/constraint.py:497
 msgid "Fenêtre de N demi-journées"
 msgstr "Window of N half-days"
 
-#: backend/app/modules/timetable_base/models/constraint.py:501
+#: backend/app/modules/timetable_base/models/constraint.py:502
 msgid "Nombre de demi-journées personnalisées"
 msgstr "Number of custom half-days"
 
-#: backend/app/modules/timetable_base/models/constraint.py:501
+#: backend/app/modules/timetable_base/models/constraint.py:502
 msgid "Ex: 3"
 msgstr "E.g. 3"
 
-#: backend/app/modules/timetable_base/models/constraint.py:505
+#: backend/app/modules/timetable_base/models/constraint.py:506
 msgid "Libellé de la contrainte"
 msgstr "Constraint label"
 
-#: backend/app/modules/timetable_base/models/constraint.py:505
+#: backend/app/modules/timetable_base/models/constraint.py:506
 msgid "Ex: Pas de math après sport"
 msgstr "E.g. No maths after sport"
 
-#: backend/app/modules/timetable_base/models/constraint.py:509
+#: backend/app/modules/timetable_base/models/constraint.py:510
 msgid "Est optionnel"
 msgstr "Is optional"
 
-#: backend/app/modules/timetable_base/models/constraint.py:509
+#: backend/app/modules/timetable_base/models/constraint.py:510
 msgid "Si coché, la contrainte sera pénalisée sans empêcher la résolution."
 msgstr "If ticked, the constraint will be penalised without preventing resolution."
 
-#: backend/app/modules/timetable_base/models/constraint.py:516
+#: backend/app/modules/timetable_base/models/constraint.py:517
 msgid "Cours concernés"
 msgstr "Lessons concerned"
 
-#: backend/app/modules/timetable_base/models/constraint.py:543
+#: backend/app/modules/timetable_base/models/constraint.py:544
 msgid "Le périmètre (scope) est obligatoire pour les types FORCE_SAME_SCOPE et FORBID_SAME_SCOPE."
 msgstr "The scope is required for the FORCE_SAME_SCOPE and FORBID_SAME_SCOPE types."
 
-#: backend/app/modules/timetable_base/models/constraint.py:546
+#: backend/app/modules/timetable_base/models/constraint.py:547
 msgid "Le périmètre (scope) est interdit pour ce type de contrainte."
 msgstr "The scope is not allowed for this constraint type."
 
-#: backend/app/modules/timetable_base/models/constraint.py:551
+#: backend/app/modules/timetable_base/models/constraint.py:552
 msgid "Le nombre de demi-journées personnalisées est obligatoire lorsque le périmètre est CUSTOM_HALF_DAYS."
 msgstr "The number of custom half-days is required when the scope is CUSTOM_HALF_DAYS."
 
-#: backend/app/modules/timetable_base/models/constraint.py:554
+#: backend/app/modules/timetable_base/models/constraint.py:555
 msgid "Le nombre de demi-journées personnalisées est interdit pour ce périmètre."
 msgstr "The number of custom half-days is not allowed for this scope."
 
-#: backend/app/modules/timetable_base/models/constraint.py:564
+#: backend/app/modules/timetable_base/models/constraint.py:565
 msgid "Il n'est pas possible de modifier le type après création."
 msgstr "The type cannot be changed after creation."
 
-#: backend/app/modules/timetable_base/models/constraint.py:566
+#: backend/app/modules/timetable_base/models/constraint.py:567
 msgid "Il n'est pas possible de modifier le périmètre (scope) après création."
 msgstr "The scope cannot be changed after creation."
 
@@ -1506,55 +1506,55 @@ msgstr "Capacity (students)"
 msgid "Nombre maximal d'élèves accueillis par ce service. Vide : pas de limite."
 msgstr "Maximum number of students this service can seat. Empty: no limit."
 
-#: backend/app/modules/timetable_base/models/half_board.py:112
+#: backend/app/modules/timetable_base/models/half_board.py:113
 msgid "Conforme à la grille"
 msgstr "Matches the timetable grid"
 
-#: backend/app/modules/timetable_base/models/half_board.py:136
+#: backend/app/modules/timetable_base/models/half_board.py:137
 msgid "Service"
 msgstr "Teaching assignment"
 
-#: backend/app/modules/timetable_base/models/half_board.py:142
+#: backend/app/modules/timetable_base/models/half_board.py:143
 #, python-brace-format
 msgid "Le service « {name} » doit avoir un début et une durée."
 msgstr "The service “{name}” must have a start and a duration."
 
-#: backend/app/modules/timetable_base/models/half_board.py:144
+#: backend/app/modules/timetable_base/models/half_board.py:145
 #, python-brace-format
 msgid "La durée du service « {name} » doit être strictement positive."
 msgstr "The duration of the service “{name}” must be strictly positive."
 
-#: backend/app/modules/timetable_base/models/half_board.py:146
+#: backend/app/modules/timetable_base/models/half_board.py:147
 #, python-brace-format
 msgid "Le service « {name} » doit être ouvert au moins un jour."
 msgstr "The service “{name}” must be open at least one day."
 
-#: backend/app/modules/timetable_base/models/half_board.py:148
+#: backend/app/modules/timetable_base/models/half_board.py:149
 #, python-brace-format
 msgid "Les jours du service « {name} » doivent être compris entre 1 (lundi) et 7 (dimanche)."
 msgstr "The days of the service “{name}” must be between 1 (Monday) and 7 (Sunday)."
 
-#: backend/app/modules/timetable_base/models/half_board.py:150
+#: backend/app/modules/timetable_base/models/half_board.py:151
 #, python-brace-format
 msgid "Le service « {name} » doit accueillir les classes, les enseignants, ou les deux."
 msgstr "The service “{name}” must welcome classes, teachers, or both."
 
-#: backend/app/modules/timetable_base/models/half_board.py:155
+#: backend/app/modules/timetable_base/models/half_board.py:156
 #, python-brace-format
 msgid "Le début et la durée du service « {name} » doivent être des multiples du pas horaire ({step} minutes)."
 msgstr "The start and duration of the service “{name}” must be multiples of the time step ({step} minutes)."
 
-#: backend/app/modules/timetable_base/models/half_board.py:165
+#: backend/app/modules/timetable_base/models/half_board.py:166
 #, python-brace-format
 msgid "Le service « {name} » est ouvert le {day}, jour où l'établissement est fermé."
 msgstr "The service “{name}” is open on {day}, when the school is closed."
 
-#: backend/app/modules/timetable_base/models/half_board.py:167
+#: backend/app/modules/timetable_base/models/half_board.py:168
 #, python-brace-format
 msgid "Le service « {name} » déborde des heures d'ouverture du {day}."
 msgstr "The service “{name}” goes beyond the opening hours on {day}."
 
-#: backend/app/modules/timetable_base/models/half_board.py:194
+#: backend/app/modules/timetable_base/models/half_board.py:195
 #, python-brace-format
 msgid "Le calcul ne peut pas démarrer : {count} service(s) de demi-pension ne sont pas conformes à la grille horaire. {details} Corrigez-les dans Paramètres › Demi-pension."
 msgstr "The calculation cannot start: {count} half-board service(s) do not match the timetable grid. {details} Fix them in Settings › Half board."

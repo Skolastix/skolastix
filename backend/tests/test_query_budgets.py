@@ -103,6 +103,13 @@ BUDGETS: dict[str, Budget] = {
     # Projection légère de la grille (`?projection=grid`, architecture.md § 5.H) : 34 + 0, contre
     # 50 + 0 pour la liste complète.
     "liste courses (projection grid)": Budget(fixed=37, per_unit=0.5),
+    # Recherche au serveur (SEP-5 temps 2, architecture.md § 5.I) : liste filtrée par un domaine
+    # (relation traversée, recherche par nom d'un lien) et triée sur le nom d'un lien ; groupes
+    # d'un many2one et d'un many2many avec agrégat. Aucune pente : une requête groupée, les noms
+    # des groupes en une requête par modèle cible. Mesuré le 2026-12-30 : 22 + 0, 15 + 0 et 15 + 0.
+    "liste courses (domaine et tri)": Budget(fixed=25, per_unit=0.5),
+    "read_group courses (many2one)": Budget(fixed=18, per_unit=0.5),
+    "read_group courses (many2many)": Budget(fixed=18, per_unit=0.5),
     # Calcul.
     "score": Budget(fixed=51, per_unit=0.5),
     "problème du solveur": Budget(fixed=58, per_unit=0.5),
@@ -267,6 +274,24 @@ def test_grid_projection_query_budget(client):
     (élèves, contraintes entre cours, durées pondérées…), à utiliser par la grille (SEP-5 temps 1)."""
     small, large = _measure(client, lambda school_id: "/api/generic/courses?skip=0&limit=500&projection=grid")
     _check("liste courses (projection grid)", small, large)
+
+
+def test_filtered_list_query_budget(client):
+    """`?domain=` et `order=` (SEP-5 temps 2) : la liste filtrée et triée au serveur, sans N+1."""
+    # Tous les cours vérifient le domaine : la page grandit avec l'établissement.
+    domain = '[["teacher_ids.first_name", "ilike", "prof"], ["subject_id", "ilike", "a"]]'
+    small, large = _measure(client, lambda school_id: (
+        f"/api/generic/courses?skip=0&limit=500&order=subject_id%20desc&domain={domain}"
+        "&fields=subject_id,teacher_ids,division_ids,display_name"))
+    _check("liste courses (domaine et tri)", small, large)
+
+
+@pytest.mark.parametrize("groupby, name", [("subject_id", "many2one"), ("teacher_ids", "many2many")])
+def test_read_group_query_budget(client, groupby, name):
+    """`read_group` (SEP-5 temps 2) : groupes, effectifs et somme des durées, sans N+1."""
+    small, large = _measure(client, lambda school_id: (
+        f"/api/generic/courses/read_group?groupby={groupby}&fields=duration_minutes:sum"))
+    _check(f"read_group courses ({name})", small, large)
 
 
 def test_score_query_budget(client):

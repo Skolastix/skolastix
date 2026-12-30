@@ -267,12 +267,14 @@ def _apply_label(info, field_kwargs: dict, json_schema_extra: dict):
 
 
 def _publish_capabilities(json_schema_extra: dict, *, multiple: bool = False, owned: bool = False,
-                          blob: bool = False, long_text: bool = False) -> None:
+                          blob: bool = False, long_text: bool = False, sql: bool = True,
+                          name_search: bool = False) -> None:
     """
     Capacités d'un champ dans une liste — `sortable`, `filterable`, `groupable` —, publiées pour
     CHAQUE champ, comme `fields_get` d'Odoo (`sortable`, `searchable`, `groupable`) : l'interface
     les lit telles quelles, sans règle à elle (GenericList.vue). Déduites de la nature du champ ;
-    un `info={"sortable": …}` du modèle, déjà recopié dans `json_schema_extra`, l'emporte toujours.
+    un `info={"sortable": …}` du modèle, déjà recopié dans `json_schema_extra`, l'emporte, sauf
+    pour rendre capable un champ qui ne l'est pas au serveur (voir `sql`).
 
     - relation multiple (`multiple`, one2many comme many2many) : pas d'ordre, donc jamais triable ;
     - one2many (`owned`) : ni filtrable ni regroupable ; un many2many est regroupable (une ligne dans
@@ -280,13 +282,41 @@ def _publish_capabilities(json_schema_extra: dict, *, multiple: bool = False, ow
     - JSON, fichier (`blob`) : rien ;
     - texte long ou mis en forme (`long_text`) : triable et filtrable, pas regroupable (Odoo ne
       regroupe ni un `text` ni un `html`).
-
-    Écart voulu avec Odoo : un champ calculé non stocké reste triable et regroupable, nos listes
-    triant et regroupant en mémoire, sur toutes les lignes chargées (architecture.md § 15.X).
+    - champ calculé **sans expression SQL** (`sql=False`, voir `models/base.py::field_sql_expression`) :
+      ni triable, ni filtrable, ni regroupable, comme un champ calculé non stocké d'Odoo — la liste
+      trie, filtre et regroupe au serveur (audit SEP-5 temps 2, architecture.md § 5.I). Exception,
+      `name_search` : le nom d'usage (`display_name`) d'un modèle qui a des colonnes de nom reste
+      filtrable, par `ilike`/`like` (recherche par nom).
     """
+    if not sql:
+        json_schema_extra["sortable"] = False
+        json_schema_extra["filterable"] = name_search and json_schema_extra.get("filterable", True) is not False
+        json_schema_extra["groupable"] = False
+        json_schema_extra.pop("aggregator", None)
+        return
     json_schema_extra.setdefault("sortable", not (multiple or blob))
     json_schema_extra.setdefault("filterable", not (owned or blob))
     json_schema_extra.setdefault("groupable", not (owned or blob or long_text))
+
+
+def _default_aggregator(column) -> Optional[str]:
+    """
+    Agrégat par défaut d'une colonne dans un regroupement (`aggregator`, le `aggregator` d'un
+    champ d'Odoo, lu par `read_group`) : la somme pour un nombre qui n'est ni l'identifiant, ni une
+    clé étrangère, ni un booléen ; rien sinon. `info={"aggregator": None}` le retire,
+    `info={"aggregator": "avg"}` en choisit un autre.
+    """
+    if column.name == "id" or column.foreign_keys:
+        return None
+    try:
+        python_type = column.type.python_type
+    except NotImplementedError:
+        return None
+    from decimal import Decimal
+
+    if python_type is bool or not issubclass(python_type, (int, float, Decimal)):
+        return None
+    return "sum"
 
 
 def _is_blob_info(info) -> bool:
@@ -396,6 +426,8 @@ def make_pydantic_model(model, all_optional=False, include_id=False, binaries=Tr
             blob=isinstance(column.type, (SqlJSON, SqlLargeBinary)) or _is_blob_info(column.info),
             long_text=isinstance(column.type, (SqlText, RichText)),
         )
+        if "aggregator" not in json_schema_extra and _default_aggregator(column) is not None:
+            json_schema_extra["aggregator"] = _default_aggregator(column)
 
         # Nullabilité RÉELLE de la colonne SQL (distincte du wrapping Optional[...] ci-dessous,
         # qui ne reflète que "peut être omis d'un payload partiel" dès qu'une colonne a un default
@@ -452,7 +484,14 @@ def make_pydantic_model(model, all_optional=False, include_id=False, binaries=Tr
             _apply_label(info, field_kwargs, json_schema_extra)
             if "type" in info:
                 json_schema_extra["ui_type"] = info["type"]
-        _publish_capabilities(json_schema_extra, multiple=(info or {}).get("type") == "multiselect", blob=_is_blob_info(info))
+        # Champ calculé : capable au serveur seulement s'il a une expression SQL (architecture.md § 5.I).
+        from backend.app.core.access_control import name_searchable
+        from backend.app.core.models.base import field_sql_expression
+        _publish_capabilities(
+            json_schema_extra, multiple=(info or {}).get("type") == "multiselect", blob=_is_blob_info(info),
+            sql=field_sql_expression(model, field) is not None,
+            name_search=field == "display_name" and name_searchable(model),
+        )
         field_kwargs["json_schema_extra"] = json_schema_extra
         fields[field] = (Optional[field_type], Field(None, **field_kwargs))
         
@@ -524,12 +563,16 @@ MAX_LIST_LIMIT = 1000
 
 
 # Paramètres de la route de liste qui ne sont jamais des filtres.
-_LIST_PARAMS = ("skip", "limit", "order", "school_id", "ids", "fields", "projection")
+_LIST_PARAMS = ("skip", "limit", "order", "school_id", "ids", "fields", "projection", "domain")
 
 _FIELDS_DESCRIPTION = (
     "Projection, comme le `read(fields)` d'Odoo : noms des champs à renvoyer, séparés par des virgules. "
     "Un champ calculé non demandé n'est pas évalué ; `id` et `relation_names` (noms des liens demandés) "
     "sont toujours fournis. Sans ce paramètre : tous les champs."
+)
+_DOMAIN_DESCRIPTION = (
+    "Domaine de recherche JSON à la façon d'Odoo (`[[\"name\", \"ilike\", \"dup\"]]`), compilé au serveur "
+    "comme les droits : champs publiés filtrables seulement (architecture.md § 5.I). Se combine aux autres filtres."
 )
 _PROJECTION_DESCRIPTION = (
     "Projection nommée déclarée par le modèle (`_projections`, ex. `grid` pour les cours de la grille), "
@@ -607,11 +650,14 @@ def make_list_endpoint(model, allowed_fields: Collection[str] = ()):
         school_id: Optional[int] = None,
         skip: int = Query(0, ge=0),
         limit: int = Query(100, ge=1, le=MAX_LIST_LIMIT),
-        order: Optional[str] = Query(None, description="Ordre de tri à la façon d'Odoo (« name, start_date desc »), à la place de l'ordre du modèle."),
+        order: Optional[str] = Query(None, description="Ordre de tri à la façon d'Odoo (« name, start_date desc »), à la place de l'ordre du modèle : champs publiés triables seulement ; un lien se trie sur le nom de l'enregistrement lié."),
         fields: Optional[str] = Query(None, description=_FIELDS_DESCRIPTION),
         projection: Optional[str] = Query(None, description=_PROJECTION_DESCRIPTION),
+        search_domain: Optional[str] = Query(None, alias="domain", description=_DOMAIN_DESCRIPTION),
         db: Session = Depends(get_db)
     ):
+        from backend.app.core.api.search import check_order, search_clause
+
         wanted = requested_fields(model, fields, projection, allowed_fields)
         # Un champ est "filtrable" s'il correspond à un attribut de classe réel (colonne, related_field,
         # relation...) ou à un champ déclaré par un TransientModel (_fields) — une seule condition
@@ -658,14 +704,23 @@ def make_list_endpoint(model, allowed_fields: Collection[str] = ()):
         if order is not None:
             if not hasattr(model, "order_clauses"):
                 raise ValueError(_("La ressource « {resource} » ne se trie pas côté serveur.", resource=getattr(model, "__tablename__", model.__name__)))
-            model.order_clauses(order)  # valide l'ordre avant tout comptage : 400 sur une clé inconnue
+            check_order(model, order)  # valide l'ordre avant tout comptage : 400 sur une clé inconnue
             read_kwargs["order"] = order
+        # `domain` : domaine de recherche compilé au serveur (architecture.md § 5.I) ; une ressource
+        # virtuelle calcule ses lignes elle-même et n'a pas de requête SQL à filtrer.
+        where = None
+        if search_domain:
+            if not hasattr(model, "order_clauses"):
+                raise ValueError(_("La ressource « {resource} » ne se filtre pas côté serveur.", resource=getattr(model, "__tablename__", model.__name__)))
+            where = search_clause(db, model, search_domain)
+        if where is not None:
+            read_kwargs["where"] = where
         # Collections (listes `*_ids`) et relations lues par les champs calculés et liés, des seuls
         # champs demandés : chargées en une requête par relation pour toute la page.
         options = serialization_loader_options(model, wanted)
         if options:
             read_kwargs["options"] = options
-        total = model.count(db, domain)
+        total = model.count(db, domain, where=where) if where is not None else model.count(db, domain)
         items = model.read(db, domain=domain, limit=limit, offset=skip, **read_kwargs)
         from backend.app.core.system_mode import prefetch_for_serialization
         prefetch_for_serialization(db, items)
@@ -1196,6 +1251,8 @@ def make_copy_endpoint(model):
 # Génération dynamique des routes explicites et typées au chargement pour toutes les ressources.
 # Chaque route refuse l'accès si le module de la ressource est désactivé dans la base (lot 10,
 # voir core/modules/activation.py).
+from backend.app.core.api.read_group import make_read_group_endpoint  # noqa: E402
+from backend.app.core.api.search import register_capabilities  # noqa: E402
 from backend.app.core.modules.activation import resource_guard  # noqa: E402
 
 for resource_name, model in MODEL_MAP.items():
@@ -1212,6 +1269,10 @@ for resource_name, model in MODEL_MAP.items():
         items=(List[row_schema], ...)
     )
     
+    # Capacités publiées (triable, filtrable, regroupable, agrégat), lues par la recherche au serveur
+    # (core/api/search.py, architecture.md § 5.I) sur ce même schéma de ligne.
+    register_capabilities(model, row_schema)
+
     # Champs qu'une projection (`?fields=`) peut demander : ceux du schéma de la réponse.
     row_fields = [name for name in row_schema.model_fields if name != "relation_names"]
     read_fields = [name for name in read_schema.model_fields if name != "relation_names"]
@@ -1247,6 +1308,17 @@ for resource_name, model in MODEL_MAP.items():
             methods=["GET"],
             response_model=List[List[Union[int, str]]],
             summary=f"Rechercher des {resource_name} par leur nom ([id, nom])",
+            tags=[resource_name],
+            dependencies=guard,
+        )
+        # Groupes, effectifs et agrégats calculés par la base (architecture.md § 5.I) — avant
+        # `/{item_id}`, pour la même raison.
+        router.add_api_route(
+            path=f"/{resource_name}/read_group",
+            endpoint=make_read_group_endpoint(model),
+            methods=["GET"],
+            response_model=Dict[str, Any],
+            summary=f"Regrouper des {resource_name} (effectifs et agrégats)",
             tags=[resource_name],
             dependencies=guard,
         )

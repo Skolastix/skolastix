@@ -5,9 +5,9 @@ import types
 import unicodedata
 import weakref
 from contextlib import contextmanager
-from typing import Iterator, Optional
+from typing import Any, Iterator, Optional
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, declared_attr, mapped_column
-from sqlalchemy import Column, DateTime, ForeignKey, Index, String, Table, UniqueConstraint, event, select, func
+from sqlalchemy import Column, DateTime, Enum as SqlEnum, ForeignKey, Index, String, Table, UniqueConstraint, event, select, func
 from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.ext.hybrid import hybrid_property
 from datetime import date, datetime, timezone
@@ -864,9 +864,11 @@ class CRUDMixin:
     def parse_order(cls, order: Optional[str]) -> list[tuple[str, bool]]:
         """
         Clés d'un ordre de tri écrit comme le `_order` d'Odoo (`"name, start_date desc"`) :
-        liste de couples (colonne, décroissant). Chaque clé doit être une colonne du modèle (les
-        champs dérivés et les chemins `relation.champ` ne se trient pas en SQL) ; un sens autre que
-        `asc`/`desc` ou une clé inconnue lève ValueError (400 à travers l'API).
+        liste de couples (champ, décroissant). Chaque clé doit être un champ qui se trie en SQL : une
+        colonne du modèle, ou un champ calculé qui a une expression SQL (`field_sql_expression` :
+        champ lié, `@exposed(sql=…)`, `display_name` d'un modèle nommé par sa colonne `name`). Les
+        chemins `relation.champ` ne se trient pas. Un sens autre que `asc`/`desc` ou une clé inconnue
+        lève ValueError (400 à travers l'API).
         """
         if not order or not order.strip():
             return []
@@ -880,7 +882,7 @@ class CRUDMixin:
             key, direction = words[0], (words[1].lower() if len(words) > 1 else "asc")
             if len(words) > 2 or direction not in ("asc", "desc"):
                 raise ValueError(_("Ordre de tri invalide : « {order} ».", order=order))
-            if key not in columns:
+            if key not in columns and field_sql_expression(cls, key) is None:
                 raise ValueError(_("Tri impossible sur « {key} » : ce n'est pas une colonne de {tablename}.", key=key, tablename=cls.__tablename__))
             keys.append((key, direction == "desc"))
         return keys
@@ -895,6 +897,9 @@ class CRUDMixin:
           `UNACCENTED_COLLATION`) : « Égypte » avant « Espagne », pas après « Zimbabwe ».
         - Les valeurs vides vont en dernier, dans les deux sens, comme dans les listes de
           l'interface (`utils/fieldExpressions.ts::compareValues`).
+        - Un lien (clé étrangère, ou champ lié qui désigne un enregistrement d'une ressource) se trie
+          sur le **nom** de l'enregistrement lié, comme le fait la liste du navigateur et comme Odoo
+          trie un many2one sur l'ordre de sa cible : voir `name_order_expressions`.
         - L'id départage toujours en dernier : sans lui, deux lignes de même nom pourraient
           changer de place d'une page à l'autre, et un chargement par paquets (`skip`/`limit`)
           sauter ou répéter une ligne.
@@ -904,15 +909,13 @@ class CRUDMixin:
             keys.append(("id", False))
         clauses = []
         for key, desc in keys:
-            column = getattr(cls, key)
-            if isinstance(column.type, String):
-                column = column.collate(UNACCENTED_COLLATION)
-            clauses.append((column.desc() if desc else column.asc()).nulls_last())
+            for expression in sort_expressions(cls, key):
+                clauses.append((expression.desc() if desc else expression.asc()).nulls_last())
         return clauses
 
     @classmethod
     def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None, order: Optional[str] = None,
-             options: tuple = ()):
+             options: tuple = (), where=None):
         """
         Lit des enregistrements à partir de la base de données.
         Retourne une liste d'instances Python du modèle.
@@ -922,12 +925,17 @@ class CRUDMixin:
 
         `options` : options de chargement de SQLAlchemy ajoutées à la requête (`selectinload`…),
         ex. les collections que la liste générique va sérialiser.
+
+        `where` : condition SQL en plus de `domain`, ex. un domaine de recherche compilé par
+        `access_control.compile_search_domain` (liste générique, `?domain=`).
         """
         query = select(cls)
         if options:
             query = query.options(*options)
         if domain:
             query = cls._apply_domain(query, domain)
+        if where is not None:
+            query = query.where(where)
         query = cls._apply_access_read_filter(db, query)
         # Tri toujours explicite : sans lui, l'ordre de retour n'est garanti par aucun SGBD (il
         # « semble » suivre l'ordre d'insertion sur SQLite, mais c'est un hasard d'implémentation,
@@ -983,15 +991,17 @@ class CRUDMixin:
         return [by_id[identifier] for identifier in ids]
 
     @classmethod
-    def count(cls, db: Session, domain: dict = None) -> int:
+    def count(cls, db: Session, domain: dict = None, where=None) -> int:
         """
         Pendant de read() pour le total non paginé (utilisé par l'endpoint liste générique). Une
         méthode dédiée plutôt qu'un simple len(read(...)) : éviter de charger tous les
-        enregistrements juste pour les compter.
+        enregistrements juste pour les compter. `where` : comme pour read().
         """
         query = select(func.count()).select_from(cls)
         if domain:
             query = cls._apply_domain(query, domain)
+        if where is not None:
+            query = query.where(where)
         query = cls._apply_access_read_filter(db, query)
         return db.scalar(query)
 
@@ -1497,7 +1507,7 @@ class Base(DeclarativeBase, CRUDMixin):
             info={"label": N_("Identifiant externe"), "readOnly": True},
         )
 
-def exposed(attr=None, *, info=None, depends=None, batch=None):
+def exposed(attr=None, *, info=None, depends=None, batch=None, sql=None):
     """
     Décorateur pour exposer un champ virtuel (@property ou @hybrid_property) dans la
     sérialisation automatique du CRUDMixin / API générique. Utilisable nu (@exposed) ou avec
@@ -1518,8 +1528,17 @@ def exposed(attr=None, *, info=None, depends=None, batch=None):
       même méthode peut servir plusieurs champs, calculés à partir du même résultat : `fields` dit
       lesquels sont demandés). La sérialisation l'appelle une fois par page ; la propriété, elle,
       l'appelle pour son seul enregistrement (`batch_value`).
+
+    Et une troisième, pour la recherche au serveur (audit SEP-5 temps 2, architecture.md § 5.I) :
+
+    - `sql=lambda cls: …` : l'expression SQL qui vaut le champ, construite sur la classe (le
+      `store`/`search` d'un champ calculé d'Odoo, en plus simple). Avec elle, le champ se trie, se
+      filtre et se regroupe au serveur ; sans elle, il n'est ni triable, ni filtrable, ni
+      regroupable (capacités publiées, `generic.py::_publish_capabilities`), comme un champ calculé
+      non stocké d'Odoo. L'expression doit rendre **la même valeur** que la propriété : elle ne lit
+      que les colonnes de la ligne (ou des champs liés), jamais des lignes soumises aux droits.
     """
-    meta = {"depends": tuple(depends or ()), "batch": batch}
+    meta = {"depends": tuple(depends or ()), "batch": batch, "sql": sql}
     if attr is not None:
         return _exposed_impl(attr, info, meta)
 
@@ -1531,7 +1550,7 @@ def exposed(attr=None, *, info=None, depends=None, batch=None):
 def _exposed_impl(attr, info, meta=None):
     from sqlalchemy.ext.hybrid import hybrid_property
 
-    meta = meta or {"depends": (), "batch": None}
+    meta = meta or {"depends": (), "batch": None, "sql": None}
 
     # 1. Si c'est un property natif (qui n'autorise pas les attributs dynamiques en C)
     if isinstance(attr, property) and not type(attr).__name__.endswith("exposed_property"):
@@ -1539,7 +1558,7 @@ def _exposed_impl(attr, info, meta=None):
             _is_exposed = True
         result = custom_exposed_property(attr.fget, attr.fset, attr.fdel, attr.__doc__)
         result.info = info or {}
-        result.depends, result.batch = meta["depends"], meta["batch"]
+        result.depends, result.batch, result.sql = meta["depends"], meta["batch"], meta["sql"]
         return result
 
     # 2. Si c'est une hybrid_property
@@ -1560,7 +1579,7 @@ def _exposed_impl(attr, info, meta=None):
     if callable(attr):
         attr._is_exposed = True
         attr.info = info or {}
-        attr.depends, attr.batch = meta["depends"], meta["batch"]
+        attr.depends, attr.batch, attr.sql = meta["depends"], meta["batch"], meta["sql"]
         return attr
 
     # 4. Par défaut, on tente de poser l'attribut
@@ -1574,7 +1593,7 @@ def _exposed_impl(attr, info, meta=None):
 
 def field_declaration(model: type, name: str, key: str):
     """
-    Déclaration `key` (`depends`, `batch`) d'un champ dérivé de `model` : portée par le descripteur
+    Déclaration `key` (`depends`, `batch`, `sql`) d'un champ dérivé de `model` : portée par le descripteur
     (`@exposed` au-dessus de `@property`) ou par sa fonction de lecture (`@exposed` en dessous).
     Lue sur la classe, sans jamais exécuter le champ.
     """
@@ -1652,6 +1671,143 @@ def batch_value(record, field: str, default=None):
         return default
     values = compute_batch(type(record), session, [record], (field,))
     return values.get(field, {}).get(record.id, default)
+
+
+def _static_descriptor(model: type, name: str):
+    """Ce que la classe déclare sous `name` (sans exécuter de propriété ni de descripteur)."""
+    import inspect as py_inspect
+
+    return py_inspect.getattr_static(model, name, None)
+
+
+def field_sql_expression(model: Any, name: str):
+    """
+    Expression SQL qui vaut le champ `name` de `model`, ou None s'il n'en a pas — la question que
+    se pose la recherche au serveur (audit SEP-5 temps 2, architecture.md § 5.I) : seul un champ qui
+    en a une se trie, se filtre et se regroupe dans une requête.
+
+    - une colonne : elle-même ;
+    - un champ lié (`related_field`) : la valeur de sa cible, en sous-requête corrélée
+      (`related_field.sql_expression`), lue sans les droits comme le champ lui-même (D11, § 18.M) ;
+    - un champ exposé qui déclare `@exposed(sql=…)` : l'expression déclarée ;
+    - une `hybrid_property` qui a une expression (`@x.expression`) : celle-ci ;
+    - `display_name` d'un modèle qui garde le nom générique et a une colonne `name` : `name` ;
+    - tout autre champ calculé : None (calculé en Python, comme un champ non stocké d'Odoo).
+    """
+    from sqlalchemy import inspect as sa_inspect
+
+    mapper: Any = sa_inspect(model, raiseerr=False)
+    if mapper is None or not hasattr(mapper, "column_attrs"):
+        return None
+    if name in mapper.column_attrs:
+        return getattr(model, name)
+    descriptor = _static_descriptor(model, name)
+    if isinstance(descriptor, related_field):
+        return descriptor.sql_expression(model)
+    if name == "display_name":
+        if descriptor is CRUDMixin.__dict__["display_name"] and "name" in mapper.column_attrs:
+            return getattr(model, "name")
+        return None
+    declared = field_declaration(model, name, "sql")
+    if callable(declared):
+        return declared(model)
+    if isinstance(descriptor, hybrid_property) and descriptor.expr is not None:
+        return getattr(model, name)
+    return None
+
+
+def name_order_keys(model: Any) -> list[str]:
+    """
+    Colonnes sur lesquelles se trie le **nom** d'un enregistrement de `model` (son `display_name`,
+    calculé en Python) : `name` pour un modèle qui garde le nom générique, sinon les colonnes
+    directes de `_rec_names_search` (« last_name, first_name » d'un professeur), sinon
+    `__default_order__`, sinon rien (l'appelant départage par l'id).
+    """
+    from sqlalchemy import inspect as sa_inspect
+
+    columns: set[str] = set(sa_inspect(model).column_attrs.keys())
+    if getattr(model, "display_name", None) is CRUDMixin.__dict__["display_name"] and "name" in columns:
+        return ["name"]
+    searched = list(getattr(model, "_rec_names_search", None) or [])
+    if searched and all(path in columns for path in searched):
+        return searched
+    return [key for key, _desc in model.parse_order(getattr(model, "__default_order__", None))]
+
+
+def _collated(expression):
+    """Le texte se trie sans accents ni casse (`UNACCENTED_COLLATION`, voir order_clauses). Pas une
+    énumération : sous PostgreSQL, un type énuméré natif n'accepte pas de collation (et se trie dans
+    l'ordre de ses valeurs)."""
+    column_type = getattr(expression, "type", None)
+    if isinstance(column_type, String) and not isinstance(column_type, SqlEnum):
+        return expression.collate(UNACCENTED_COLLATION)
+    return expression
+
+
+def name_order_expressions(target: Any, id_expression) -> list:
+    """
+    Expressions de tri d'un lien vers `target` dont la valeur (l'identifiant lié) est
+    `id_expression` : le nom de l'enregistrement lié (`name_order_keys`), lu en sous-requête
+    corrélée, puis l'identifiant (deux cibles de même nom restent groupées). Le tri d'un many2one
+    d'Odoo sur l'ordre de sa cible, appliqué à son nom : l'ordre que montre la liste.
+
+    La cible est lue sur un alias de sa TABLE, pas de son modèle : les règles de lecture de l'ORM
+    (`system_mode`) ne s'y appliquent pas, comme le nom d'un enregistrement lié reste visible dans
+    une ligne (§ 18.D) — sans quoi un utilisateur qui ne lit pas la cible verrait les noms, mais
+    triés dans l'ordre des identifiants.
+    """
+    from sqlalchemy import inspect as sa_inspect
+
+    alias = target.__table__.alias()
+    attributes: Any = sa_inspect(target).column_attrs
+    expressions = [
+        _collated(
+            select(alias.corresponding_column(attributes[key].columns[0]))
+            .where(alias.c.id == id_expression).correlate_except(alias).scalar_subquery()
+        )
+        for key in name_order_keys(target)
+    ]
+    return expressions + [id_expression]
+
+
+def link_target(model: Any, name: str) -> Optional[type]:
+    """
+    Modèle désigné par le champ `name` de `model` quand sa valeur est l'identifiant d'un
+    enregistrement (clé étrangère, ou champ lié qui recopie une clé étrangère et publie sa
+    `resource`) ; None sinon. Sert au tri sur le nom et au regroupement « avec nom ».
+    """
+    from sqlalchemy import inspect as sa_inspect
+
+    mapper: Any = sa_inspect(model, raiseerr=False)
+    if mapper is None or not hasattr(mapper, "column_attrs"):
+        return None
+    table = getattr(model, "__table__", None)
+    column = table.columns.get(name) if table is not None else None
+    target_table = None
+    if column is not None:
+        foreign_keys = list(column.foreign_keys)
+        target_table = foreign_keys[0].column.table if foreign_keys else None
+    else:
+        descriptor = _static_descriptor(model, name)
+        if isinstance(descriptor, related_field):
+            target_column = descriptor.target_column(model)
+            foreign_keys = list(target_column.foreign_keys) if target_column is not None else []
+            target_table = foreign_keys[0].column.table if foreign_keys else None
+    if target_table is None:
+        return None
+    for candidate in mapper.registry.mappers:
+        if getattr(candidate.class_, "__table__", None) is target_table:
+            return candidate.class_
+    return None
+
+
+def sort_expressions(model: Any, key: str) -> list:
+    """Expressions ORDER BY du champ `key` (déjà validé par parse_order) : voir order_clauses."""
+    expression = field_sql_expression(model, key)
+    target = link_target(model, key)
+    if target is not None:
+        return name_order_expressions(target, expression)
+    return [_collated(expression)]
 
 
 def _write_related_values(db: Session, related_obj, values: dict) -> None:
@@ -1747,6 +1903,45 @@ class related_field(property):
             return None
         candidates = typing.get_args(returned) or (returned,)
         return next((c for c in candidates if isinstance(c, type) and c in mapped.values()), None)
+
+    def sql_expression(self, owner):
+        """
+        Expression SQL de ce champ sur le modèle `owner` (voir `field_sql_expression`) : la valeur
+        de la cible, en sous-requête scalaire corrélée sur la relation (`SELECT cible.champ FROM
+        cible WHERE <jointure de la relation>`), sa valeur par défaut quand il n'y a pas de cible.
+        La jointure est celle de la relation, critères compris (la ligne de contraintes d'une
+        ressource se rejoint sur son type ET son identifiant). La cible est lue sous un alias de sa
+        TABLE : jamais corrélée par erreur à la même table d'une requête englobante, et lue sans les
+        règles de lecture de l'ORM, comme le champ lié lui-même (D11). None : relation multiple,
+        propriété Python, relation sur le modèle lui-même, ou cible sans expression SQL.
+        """
+        from sqlalchemy import inspect as sa_inspect
+        from sqlalchemy.sql.util import ClauseAdapter
+
+        mapper = sa_inspect(owner, raiseerr=False)
+        relationships = getattr(mapper, "relationships", None)
+        rel = relationships.get(self.relation_name) if relationships is not None else None
+        if rel is None or rel.uselist:
+            return None
+        target = rel.mapper.class_
+        if target is owner or rel.mapper.local_table is mapper.local_table:
+            return None
+        inner = field_sql_expression(target, self.target_field)
+        if inner is None:
+            return None
+        if hasattr(inner, "__clause_element__"):
+            inner = inner.__clause_element__()
+        alias = rel.mapper.local_table.alias()
+        adapter = ClauseAdapter(alias)
+        expression = (
+            select(adapter.traverse(inner))
+            .where(adapter.traverse(rel.primaryjoin))
+            .correlate_except(alias)
+            .scalar_subquery()
+        )
+        if self.default is not None:
+            expression = func.coalesce(expression, self.default)
+        return expression
 
     def target_column(self, owner):
         """Colonne SQL recopiée par ce champ (voir target_model), ou None si elle n'en est pas une.

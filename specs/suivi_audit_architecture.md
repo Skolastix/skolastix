@@ -1437,3 +1437,98 @@ préalable par `ensure_database_ready`, avec sauvegarde) :
     par identifiants en plus, seulement pour les widgets avatar) ;
   - `GenericPivot` et les tuiles lisent toujours des ressources entières (hors périmètre de FRONT-1) ;
   - suite complète du back non lancée (back non touché, consigne).
+
+### 18. SEP-5 temps 2 (côté serveur) : `?domain=` et `order=` sur la liste, `read_group`, inventaire des champs calculés — vague 2 — fait
+
+- **Domaine de recherche sur la route de liste** (`?domain=<json>`, `core/api/search.py`,
+  `access_control.compile_search_domain`) : même compilateur que les droits, avec une garde
+  (`ListDomainGuard`) : champs **publiés filtrables** seulement (capacités relevées sur le schéma de la
+  ligne de liste, `register_capabilities`) — un champ privé (`password_hash`), non publié ou calculé
+  sans expression SQL est refusé (400) ; une relation traversée (`a.b`, `any`, recherche par nom d'un
+  lien) est limitée aux lignes lisibles de la cible. **Constat en chemin** : les règles de lecture de
+  l'ORM (`system_mode`, § 18.M) ne filtrent pas les sous-requêtes `EXISTS` (`any`/`has`) — sans la
+  garde, un utilisateur qui ne lit pas la matière LATIN trouvait les enseignants de latin par
+  `subject_ids any [["code", "=", "LATIN"]]` (test). Combiné à `ids`, `school_id`, aux égalités, à
+  `fields`/`projection`, `order`, `limit` (≤ 1 000), `skip` ; `total` exact. Ajouts au langage :
+  many2one désigné par sa clé étrangère (`subject_id.name`, `subject_id any …`, `subject_id ilike …`
+  = recherche par nom), champs calculés à expression SQL, `display_name ilike` (recherche par nom),
+  valeurs converties (date, date-heure, heure, énumération), domaine mal formé → 400 (plus d'erreur
+  interne : terme incomplet, `any` sans liste…). Ressource virtuelle : `domain` refusé (400).
+- **Ordre** (`parse_order`, `order_clauses`, `search.check_order`) : champs publiés triables (colonne ou
+  champ calculé à expression SQL) ; un lien (clé étrangère, champ lié qui en recopie une) se trie sur
+  le **nom** de l'enregistrement lié (`name_order_keys` : `name`, sinon colonnes directes de
+  `_rec_names_search`, sinon `__default_order__`), lu sur un alias de table hors règles de lecture
+  (le nom reste visible, § 18.D) ; vides en dernier, `id` départage. **Bogue corrigé** : une
+  énumération recevait la collation du texte, refusée par PostgreSQL (`order=gender` échouait).
+- **`read_group`** (`core/api/read_group.py`, `GET /api/generic/{ressource}/read_group`) : `groupby`
+  (lien → `[id, nom]`, many2many par la table d'association puis la cible, date `:day|week|month|year`
+  — mois par défaut, semaine du lundi —, booléen vide = faux, valeur vide = groupe `null`), `fields`
+  (`champ` ou `champ:sum|avg|min|max|count`, champs déclarés agrégeables : capacité `aggregator`
+  publiée, `sum` par défaut pour une colonne numérique hors clé et identifiant), `orderby`
+  (regroupement, `__count`, agrégat), `lazy` (vrai : premier regroupement seulement), `limit` (≤ 1 000,
+  défaut 1 000), `offset`, `length` ; `__domain` de chaque groupe (rejoué par les tests : il rend
+  exactement les lignes comptées). Une requête groupée (regroupement par position, pour PostgreSQL),
+  une pour le nombre de groupes, une par modèle cible pour les noms. Droits ordinaires.
+- **Champs calculés** (`models/base.py::field_sql_expression`) : expression SQL pour une colonne, un
+  champ lié (sous-requête scalaire corrélée sur la relation, jointure complète, alias de table : hors
+  règles de lecture comme le champ lié, D11), `@exposed(sql=lambda cls: …)` (nouveau), une
+  `hybrid_property` à expression, le `display_name` générique (colonne `name`). **Sans expression
+  SQL : ni triable, ni filtrable, ni regroupable** (`_publish_capabilities(…, sql=False)`, un `info`
+  ne peut pas le rendre capable ; `display_name` reste filtrable par nom). Inventaire complet dans
+  `architecture.md` § 5.I : 42 champs liés (expression automatique), 3 `sql=` déclarés
+  (`total_weekly_duration_minutes` des services et gabarits, avec agrégat `sum` ;
+  `end_minutes_after_midnight` des services de demi-pension), `display_name` générique de 44 modèles ;
+  43 champs calculés et 49 `display_name` redéfinis sans capacité (effectifs des classes et liens
+  MEF : lignes soumises aux droits ; résumé d'une règle entre matières : texte traduit ; dates et
+  état des aménagements : projet soumis aux droits et jour courant ; listes calculées ; heures des
+  enseignants, durées pondérées des cours, créneaux, calendrier). Ressources virtuelles inchangées.
+- **Mesures** (copie de la base de démo dans le dossier temporaire de la session, administrateur de
+  test, à chaud) : cours filtrés `subject_id ilike "fran"`, triés sur la matière (118) : 12 requêtes,
+  10 ms ; `read_group` des cours par matière + somme des durées (31 groupes) : 12 requêtes, 11 ms ; par
+  enseignant (85 groupes) : 12 ; services par classe (champ lié) + somme : 12.
+- **Budgets** (`test_query_budgets.py`) : liste des cours filtrée (relation traversée, recherche par nom
+  d'un lien) et triée sur un lien 22 + 0 (borne 25) ; `read_group` many2one et many2many 15 + 0 (borne
+  18). Bornes existantes inchangées (mesures identiques).
+- **Tests :** nouveau `backend/tests/test_generic_search.py` (79) : le jeu commun
+  `domain_parity_cases.json` rejoué **à travers la route de liste** (34), combinaison avec les autres
+  filtres, many2one par sa clé, `display_name`, dates, champ lié (filtre, tri, regroupement), 9
+  domaines mal formés, champ privé et non publié, ressource virtuelle, tri (vides en dernier, lien sur
+  le nom, 4 refus), pagination stable et total exact, `read_group` (many2one avec noms et `__domain`,
+  agrégats, many2many, date ×4 et période par défaut, `lazy`, ordre, limite, domaine, 9 refus), droits
+  (liste, `read_group`, relations traversées, noms visibles, sans droit → aucun groupe), capacités
+  publiées des champs calculés, et **invariant sur tous les modèles** : tout champ publié triable se
+  trie, filtrable se filtre, regroupable se regroupe, agrégeable s'agrège, au serveur. **79 réussis sous
+  SQLite et sous PostgreSQL.** Lots ciblés (pytest, un à la fois) : recherche, budgets, projection,
+  capacités, noms des liens, filtres enregistrés, conditions d'interface, types des champs liés,
+  règles de lecture de l'ORM, listes restreintes, préchargement, ordre par défaut, parité, relations
+  des domaines, droits, textes non traduits, i18n, cache du schéma : **362 réussis** ; `test_api.py`,
+  `test_generic.py`, demi-pension, architecture, mécanisme des modules, champs d'audit, noms d'usage,
+  erreurs, validation, enseignants, `ui.json`, cliquet, import/export (4), impact des suppressions,
+  duplication, modèles d'export, activation des modules, aménagements, sites, identifiants externes,
+  texte mis en forme, réglages, résumé des contraintes, nom des cours, tests de
+  `timetable_preparation` : **642 réussis, 1 ignoré** ; ordre par défaut, parité et capacités sous
+  PostgreSQL : 54 réussis. Front non touché (consigne) : vitest et typecheck non relancés, jeu commun
+  inchangé. Catalogue anglais du socle : 19 messages. Cliquet : ruff 1 131, mypy 203, ESLint 1 393,
+  knip 0 (inchangés).
+- **Documentation :** `architecture.md` nouveau § 5.I (domaine, ordre, `read_group`, champs calculés,
+  inventaire, mesures), § 5.B (routes), § 9.L (budgets), § 15.X (capacités d'un champ calculé : comme
+  Odoo désormais, l'écart voulu est abandonné), § 15.AO (domaine de recherche côté serveur).
+- **Écarts et restes :**
+  - **effet visible dès maintenant**, avant le mode serveur du front : les colonnes calculées sans
+    expression SQL ne se trient plus au clic, ne sont plus proposées au filtre personnalisé ni au
+    regroupement (effectifs des classes, colonnes par défaut de Classes ; résumé des règles entre
+    matières ; heures des enseignants) — conséquence voulue de la consigne « une colonne non triable au
+    serveur ne se présente plus comme triable ». Un filtre enregistré qui porterait sur un tel champ
+    sera refusé (400) par le serveur en mode serveur ;
+  - **front non touché** : `GenericList` filtre, trie et regroupe encore en mémoire (étape suivante :
+    mode serveur unique, `read_group` pour les groupes, les tuiles et le tableau croisé) ;
+  - **date-heure** comparée en UTC au serveur ; le front devra envoyer les bornes du jour local ;
+  - **ressources virtuelles** (TRMD…) : ni `domain`, ni `order`, ni `read_group` — elles restent une
+    autre source de données (décision à confirmer à l'étape du front) ;
+  - pas de regroupement par trimestre, ni d'agrégat `count_distinct`, ni de regroupement sur un chemin
+    (`subject_id.discipline_id`) ; `lazy` ne renvoie pas de contexte des regroupements restants ;
+  - effectifs des classes et liens MEF sans capacité : les stocker si le tri par effectif est demandé ;
+  - le jeu de cas commun n'a pas de cas pour `any`, la recherche par nom ni les clés étrangères :
+    l'évaluateur du navigateur a besoin d'un contexte pour eux (`DomainContext`) ; ils sont couverts
+    côté serveur par `test_generic_search.py` ;
+  - suite complète du back non lancée (consigne : le coordinateur la lance une fois par vague).

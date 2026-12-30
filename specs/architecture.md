@@ -224,7 +224,7 @@ Au démarrage du serveur, tous les modèles Python du dossier `backend/app/core/
 ### B. Schémas Pydantic et Endpoints CRUD Déclarés à la Volée
 Pour chaque ressource détectée dans `MODEL_MAP` :
 - Le moteur génère dynamiquement deux schémas Pydantic V2 distincts (`CreatePayload` et `UpdatePayload`) via `pydantic.create_model` en introspectant le type de chaque colonne SQL.
-- Le moteur enregistre automatiquement auprès de FastAPI les routes CRUD standards : `GET /api/generic/{resource_name}` (liste), `GET /{id}` (lecture), `POST` (création), `PATCH /{id}` (modification partielle : seuls les champs envoyés changent) et `DELETE /{id}`, plus les routes annexes (`/actions`, `/copy`, import et export) déclarées dans `generic.py`. Il n'y a pas de `PUT` : le code réel fait foi, la liste complète se lit dans `/api/openapi.json`.
+- Le moteur enregistre automatiquement auprès de FastAPI les routes CRUD standards : `GET /api/generic/{resource_name}` (liste), `GET /{id}` (lecture), `POST` (création), `PATCH /{id}` (modification partielle : seuls les champs envoyés changent) et `DELETE /{id}`, plus les routes annexes (`/actions`, `/copy`, `/name_search`, `/read_group`, import et export) déclarées dans `generic.py`. Il n'y a pas de `PUT` : le code réel fait foi, la liste complète se lit dans `/api/openapi.json`.
 - Les `TransientModel` sont intégrés de manière transparente pour les opérations de lecture (`GET`), mais lèvent automatiquement une exception `405 Method Not Allowed` pour les requêtes d'écriture.
 
 **Polymorphisme plutôt que branchement par type (`if issubclass(model, TransientModel)`)** : les endpoints génériques (`generic.py`) ne testent jamais le type concret du modèle pour décider quoi faire — ils appellent uniformément `model.read()`, `model.count()`, `model.clean_payload()`, `model.create()`/`instance.update()`/`instance.delete()`, et laissent chaque classe fournir sa propre implémentation :
@@ -576,6 +576,163 @@ l'octet avant et après) :
 Reste sur la page 1 des élèves le calcul des cours sans accompagnant (`unaccompanied_courses`,
 heures accompagnées), une quarantaine de requêtes par élève accompagné (deux dans la base de
 démo) : la projection l'évite dans une liste qui ne l'affiche pas. Budgets : § 9.L.
+
+### I. Recherche au serveur : `domain=`, `order=`, `read_group`, champs calculés (2026-12-30)
+
+Audit d'architecture du 2026-12-29, [SEP-5](audit_architecture.md#sep-5) temps 2, **côté serveur**.
+Le serveur sait désormais filtrer, trier, paginer et regrouper toute ressource lui-même, avec le
+langage de domaines des droits ; l'étape suivante fait passer `GenericList` en mode serveur unique
+(le navigateur ne filtre, ne trie ni ne regroupe plus en TypeScript). Le code : `core/api/search.py`
+(capacités publiées, garde des domaines), `core/api/read_group.py`, `access_control.py`
+(`compile_search_domain`), `models/base.py` (`field_sql_expression`, ordre).
+
+**1. Domaine de recherche sur la route de liste.** `GET /api/generic/{ressource}?domain=<json>` : un
+domaine à la façon d'Odoo (`[["name", "ilike", "dup"], ["step", ">", 3]]`), compilé en SQL par le
+même compilateur que les droits (`access_control.compile_search_domain`), avec une **garde**
+(`search.ListDomainGuard`) qu'un domaine d'administrateur n'a pas :
+- seuls les champs que le modèle **publie filtrables** entrent dans un domaine (capacités relevées sur
+  le schéma de la ligne de liste, `register_capabilities`) : un champ privé (`password_hash`), un
+  champ non publié ou un champ calculé sans expression SQL est refusé (400) ;
+- une relation traversée (`subject_ids.code`, `any`, recherche par nom d'un lien) ne teste que les
+  lignes de la cible que l'utilisateur **lit** : la condition de lecture de la cible est ajoutée dans
+  la sous-requête. C'est nécessaire, et vérifié par un test : les règles de lecture de l'ORM
+  (§ 18.M) filtrent les entités d'une requête, pas celles d'une sous-requête `EXISTS`.
+
+Le domaine se combine aux autres paramètres : `ids`, `school_id`, filtres d'égalité, `fields` ou
+`projection`, `order`, `limit` (1 000 au plus) et `skip` ; `total` compte exactement les lignes
+lisibles qui le vérifient (même condition que la page). La sémantique est celle du navigateur : le
+jeu de cas commun (`domain_parity_cases.json`) est rejoué **à travers la route de liste**
+(`test_generic_search.py`), en plus du compilateur seul (`test_domain_parity.py`) et de
+l'évaluateur du navigateur (`domain.parity.test.ts`). Ajouts au langage, côté serveur :
+- un **many2one se désigne par sa clé étrangère**, comme chez Odoo : `["subject_id.name", "=", …]`,
+  `["subject_id", "any", [...]]`, et `["subject_id", "ilike", "math"]` cherche dans le nom de la
+  matière (comme une liste multiple, § 15.AO) ;
+- un **champ calculé qui a une expression SQL** se filtre comme une colonne (point 4) ;
+- `["display_name", "ilike", …]` cherche dans les colonnes de nom (`_rec_names_search`, à défaut
+  `name`) quand le nom d'usage est calculé en Python (seuls `like` et `ilike` y ont un sens) ;
+- les valeurs sont **converties** au type de la colonne : une date, une date-heure, une heure ou une
+  valeur d'énumération arrivent en texte dans le JSON (`"1980-01-16"`, `"PLACED"`) ;
+- un domaine mal formé (JSON invalide, terme incomplet, opérateur inconnu, `any` sans liste, date
+  illisible) est refusé en 400, jamais en erreur interne.
+
+Une **date-heure** (`create_date`…) se compare sur sa valeur stockée, en UTC : la liste du navigateur
+compare le **jour local** (§ 15.AO) ; en mode serveur, le navigateur enverra les bornes du jour
+(`>=` et `<`) plutôt qu'une égalité. Une **ressource virtuelle** (`TransientModel`, ex. la TRMD)
+calcule ses lignes en Python : `domain` et `order` y sont refusés (400).
+
+**2. Ordre.** `order=` accepte les champs **publiés triables** : une colonne, ou un champ calculé qui a
+une expression SQL (`parse_order`, `search.check_order`). Un **lien** (clé étrangère, ou champ lié
+qui recopie une clé étrangère) se trie sur le **nom** de l'enregistrement lié, comme la liste du
+navigateur (§ 15.X) et comme Odoo trie un many2one sur l'ordre de sa cible : `name_order_keys` prend
+la colonne `name` d'un modèle au nom générique, sinon les colonnes directes de `_rec_names_search`
+(« nom, prénom »), sinon `__default_order__` ; la cible est lue sur un alias de sa **table**, hors
+règles de lecture, puisque son nom reste visible dans une ligne (§ 18.D). Les règles de
+`order_clauses` s'appliquent toujours : texte sans accents ni casse, valeurs vides en dernier, `id`
+pour départager — une pagination par `skip`/`limit` ne saute ni ne répète aucune ligne. Une
+énumération n'a plus de collation (`_collated`) : sous PostgreSQL, un type énuméré natif la refuse,
+et `order=gender` y échouait (erreur trouvée par le test des capacités, passé sous PostgreSQL).
+
+**3. `read_group`.** `GET /api/generic/{ressource}/read_group?domain=&groupby=&fields=&orderby=&lazy=&limit=&offset=`
+(route déclarée avant `/{id}`, absente d'une ressource virtuelle), le `read_group` d'Odoo : les
+groupes, leur effectif et leurs agrégats sont calculés par la base, en **une requête groupée**, plus
+une requête pour le nombre de groupes et une par modèle cible pour les noms (15 requêtes en tout sur
+l'établissement des budgets, quelle que soit sa taille).
+
+```json
+{"length": 31, "groups": [
+  {"subject_id": [5, "ALLEMAND LV1"], "__count": 13, "duration_minutes": 780,
+   "__domain": [["subject_id", "=", 5]]}
+]}
+```
+
+- `groupby` : champs publiés **regroupables**. Un lien donne `[id, nom]` (nom lu comme dans une
+  ligne) ; une liste multiple (many2many) met chaque ligne dans le groupe de chacune de ses valeurs
+  (jointure de la table d'association puis de la cible, quelle que soit la forme de l'association) ;
+  une date se regroupe par jour, semaine (du lundi), mois (par défaut) ou année : `birth_date:week`,
+  clé `"1980-01-14"` (début de la période ; `date_trunc` sous PostgreSQL, modificateurs de `date()`
+  sous SQLite) ; un booléen vide compte comme faux ; une valeur vide forme son propre groupe (`null`).
+- `fields` : `champ` (son agrégat déclaré) ou `champ:sum|avg|min|max|count`, sur un champ **déclaré
+  agrégeable** — capacité `aggregator` publiée dans le schéma, comme l'`aggregator` d'un champ
+  d'Odoo : `sum` par défaut pour une colonne numérique qui n'est ni l'identifiant, ni une clé
+  étrangère, ni un booléen (`generic.py::_default_aggregator`) ; `info={"aggregator": None}` le
+  retire, `info={"aggregator": "avg"}` en choisit un autre ; un champ calculé le déclare dans son
+  `info`. La clé de la réponse est la demande telle quelle (`step:avg`). `__count` est toujours là.
+- `orderby` : un regroupement demandé, `__count` ou un agrégat demandé, `asc` ou `desc` ; par défaut
+  les regroupements dans l'ordre, un lien trié sur le nom de la cible. Départage par les clés.
+- `lazy` (vrai par défaut) : seul le premier regroupement est fait, les suivants se demandent en
+  dépliant un groupe ; `lazy=false` : tous à la fois (une ligne par combinaison).
+- `__domain` : le domaine des lignes du groupe (le domaine demandé, puis la condition du groupe :
+  `= valeur`, `= false` pour le groupe vide, `>=`/`<` pour une période). La liste le reprend tel quel
+  pour charger les lignes d'un groupe déplié ; le test vérifie qu'il rend exactement les lignes
+  comptées.
+- `limit` (1 000 au plus, et par défaut) et `offset` : une page de groupes ; `length` les compte tous.
+- Droits : ceux d'une lecture ordinaire (filtre de lecture de l'utilisateur, garde du domaine) ; un
+  utilisateur sans droit de lecture reçoit `{"length": 0, "groups": []}`.
+
+**4. Champs calculés : une expression SQL, ou aucune capacité.** Le serveur ne trie, ne filtre et ne
+regroupe que ce qu'il peut écrire en SQL. Comme pour un champ calculé non stocké d'Odoo, un champ
+calculé **sans expression SQL** est désormais publié **ni triable, ni filtrable, ni regroupable**
+(`_publish_capabilities(…, sql=False)` ; un `info` du modèle ne peut pas le rendre capable) : une
+colonne qui ne se trie pas au serveur ne se présente plus comme triable. `field_sql_expression(modèle,
+champ)` dit si un champ en a une :
+- une **colonne** : elle-même ;
+- un **champ lié** (`related_field`) : la valeur de la cible en **sous-requête scalaire corrélée**
+  sur la relation, critères de la jointure compris (la ligne de contraintes d'un enseignant se
+  rejoint sur son type et son identifiant), sa valeur par défaut sans cible ; une chaîne de champs
+  liés (`School.academie_id` → ville → département) s'emboîte. La cible est lue sur un alias de sa
+  table, hors règles de lecture, comme le champ lié lui-même (D11, § 18.M) ; une relation sur le
+  modèle lui-même ou vers une propriété Python n'a pas d'expression ;
+- un champ exposé qui déclare **`@exposed(sql=lambda cls: …)`** : l'expression déclarée, qui doit
+  rendre la même valeur que la propriété et ne lire que des colonnes de la ligne (ou des champs liés),
+  jamais des lignes soumises aux droits ;
+- une `hybrid_property` qui a une expression (`@x.expression`) ;
+- `display_name` d'un modèle qui garde le nom générique (`CRUDMixin.display_name`) et a une colonne
+  `name` : cette colonne. Un nom redéfini en Python n'est ni triable ni regroupable ; il reste
+  **filtrable** (par `ilike`, recherche par nom) si le modèle a des colonnes de nom.
+
+Un test parcourt **tous les modèles** de l'instance et exécute, pour chaque champ, le tri s'il est
+publié triable, un filtre `!= false` s'il est publié filtrable, un `read_group` s'il est publié
+regroupable et l'agrégat s'il est déclaré (`test_every_published_capability_works_on_the_server`) :
+une capacité publiée est une capacité réelle du serveur. Le fichier passe sous SQLite et sous
+PostgreSQL (`SKOLASTIX_TEST_DB_BACKEND=postgres`).
+
+**Inventaire des champs calculés** (relevé le 2026-12-30 sur tous les modèles de l'instance ; « en
+liste » : colonne déclarée par un écran, affichée par défaut ou masquée ; toute autre colonne reste
+proposée par le sélecteur de colonnes) :
+
+| Modèle | Champ(s) | En liste | Décision |
+|---|---|---|---|
+| `teachers` (18), `divisions` (14) | contraintes horaires recopiées (`max_hours_per_day`…, `HasResourceConstraint`) | — | champ lié : expression SQL automatique |
+| `services` | `division_id`, `reduced_group_student_count` | par défaut | champ lié : expression SQL automatique |
+| `services`, `class_parts`, `mef_services`, `ref_cities`, `schools`, `service_repartitions` | `mef_id`, `ref_grade_id`, `alignment_color`, `division_id`, `academie_id`, `mef_service_id` | — | champ lié : expression SQL automatique |
+| `services`, `mef_services` | `total_weekly_duration_minutes` | par défaut (services) | `sql=` : somme des trois durées de la ligne ; agrégat `sum` (tableau croisé des services) |
+| `half_board_services` | `end_minutes_after_midnight` | — | `sql=` : début + durée |
+| 44 modèles au nom générique | `display_name` | — | la colonne `name` |
+| 49 modèles au nom redéfini (`teachers`, `students`, `courses`…) | `display_name` | — | ni triable ni regroupable ; filtrable par nom (`ilike`) pour 14 d'entre eux |
+| `divisions` | `total_forecast_student_count`, `total_computed_student_count` | par défaut | aucune capacité : somme et comptage sur des lignes soumises aux droits (liens MEF, élèves) ; une expression SQL les lirait sans droits. À stocker si le tri est demandé |
+| `mef_divisions` | `computed_student_count` | — | aucune capacité (comptage d'élèves, même raison) |
+| `subject_to_subject_constraints` | `summary` | par défaut | aucune capacité : texte traduit, composé en Python |
+| `student_course_adjustments` | `effective_begin_date`, `effective_end_date`, `state` | masquées | aucune capacité : lisent le projet d'accompagnement (droits) ; `state` dépend du jour |
+| `alternations`, `courses`, `subjects` | `week_calendar_ids`, `course_constraint_ids`, `student_ids`, `student_previews`, `subject_constraint_ids` | masquée (alternances) | aucune capacité : listes calculées |
+| `teachers` | 9 durées (`discipline_duration_minutes`, `hsa_duration_minutes`…) | — | aucune capacité : sommes sur les cours, services et missions |
+| `courses` | `weighted_duration_minutes`, `weekly_average_duration_minutes`, `unassigned_classroom_count`, `composition_mode`, `composition_mapping`, `has_heterogeneous_weighting`, `is_exported_to_sts` | — | aucune capacité : calcul Python sur les relations et les réglages |
+| autres | `classroom_is_group`, `is_conform`, `is_synced_with_mef_service`, 5 champs des projets d'accompagnement, `unaccompanied_courses`, `criterion_city_id`, 4 champs des créneaux, `week_calendars.end_date` | — | aucune capacité : calcul Python (réglages, calendrier, relations) |
+
+Les ressources virtuelles (`TransientModel`) gardent leurs capacités : leurs lignes sont calculées en
+Python, elles restent une autre source de données pour la liste (SEP-5 : comme les lignes d'un
+assistant).
+
+**Ce que voit l'utilisateur dès maintenant.** Le navigateur lit ces capacités telles quelles
+(§ 15.X) : les colonnes calculées sans expression SQL (effectifs des classes, heures des
+enseignants, résumé d'une règle entre matières…) ne se trient plus au clic, ne se proposent plus
+dans le filtre personnalisé ni dans le regroupement, alors que la liste du navigateur les triait
+encore en mémoire.
+
+**Mesures** (copie de la base de démo, administrateur de test, à chaud) : cours filtrés par
+`subject_id ilike "fran"` et triés sur le nom de la matière, 118 lignes : 12 requêtes, 10 ms ;
+`read_group` des cours par matière avec somme des durées (31 groupes) : 12 requêtes, 11 ms ; par
+enseignant (many2many, 85 groupes) : 12 requêtes ; des services par classe (champ lié) avec la somme
+des durées : 12 requêtes. Budgets (§ 9.L) : liste filtrée et triée 22 + 0, `read_group` 15 + 0.
 
 ---
 
@@ -1348,6 +1505,12 @@ pente**, toutes bornées à 0,5 par unité. Mesures (fixe + par unité) : `teach
 projection de la grille (`courses?projection=grid`), 34 + 0. Score 48 + 0 et problème 55 + 0
 (bornes 51 et 58). Contre-épreuve : sans le calcul par lot (chaque ligne calcule ses champs), la
 liste `courses` échoue (« N+1 ? … par unité 50 ; budget 0,5 »), comme `divisions` (1 par unité).
+
+**Recherche au serveur** (SEP-5 temps 2, § 5.I, 2026-12-30) : trois routes de plus, sans pente. La
+liste des cours filtrée par un domaine (relation traversée `teacher_ids.first_name`, recherche par
+nom d'un lien `subject_id ilike`) et triée sur le nom de la matière : 22 + 0 (borne 25) ;
+`read_group` des cours par matière (many2one) et par enseignant (many2many), avec la somme des
+durées : 15 + 0 chacun (borne 18).
 
 ### M. Analyseurs statiques : un cliquet, seules les nouvelles erreurs bloquent (2026-12-29)
 
@@ -3079,22 +3242,25 @@ l'interface les lit telles quelles, sans aucune règle à elle sur le type du ch
 
 | Champ | triable | filtrable | regroupable |
 |---|---|---|---|
-| colonne ordinaire, many2one, champ calculé, champ d'audit | oui | oui | oui |
+| colonne ordinaire, many2one, champ d'audit, champ calculé **qui a une expression SQL** (§ 5.I) | oui | oui | oui |
+| champ calculé **sans expression SQL** (§ 5.I) | non | non (sauf `display_name` : recherche par nom) | non |
 | many2many | non (pas d'ordre) | oui | oui (une ligne dans le groupe de chacune de ses valeurs) |
 | one2many (relation possédée, `parentField`) | non | non (ses lignes ne sont pas chargées avec la liste) | non |
 | JSON, fichier (`type: json/binary`) | non | non | non |
 | texte long (`Text`), texte mis en forme (`RichText`) | oui | oui | non (comme le `text` et le `html` d'Odoo) |
 
 **Surchargeables** : une clé `info={"sortable": False}` (ou `filterable`, `groupable`) du modèle
-l'emporte toujours — elle est recopiée telle quelle dans le schéma avant que les défauts ne
-s'appliquent (`setdefault`). Un panneau peut encore surcharger le tri et le filtre d'une colonne
+l'emporte — elle est recopiée telle quelle dans le schéma avant que les défauts ne s'appliquent
+(`setdefault`) —, sauf pour rendre capable un champ calculé qui n'a pas d'expression SQL. Un panneau peut encore surcharger le tri et le filtre d'une colonne
 (`listConfig.columns[key].sortable` / `.filterable`, prioritaires : `isColumnSortable`,
 `isColumnFilterable`).
 
-**Écart voulu avec Odoo** : Odoo refuse de trier ou de regrouper un champ calculé non stocké, parce
-qu'il le fait en SQL. Nos listes trient et regroupent en mémoire, sur toutes les lignes chargées :
-un total calculé (heures de la TRMD) reste triable et regroupable. Les capacités suivent la nature
-de la VALEUR, pas son stockage.
+**Comme Odoo, depuis le 2026-12-30** (audit SEP-5 temps 2, § 5.I) : un champ calculé non stocké ne
+se trie, ne se filtre et ne se regroupe que s'il a une expression SQL, parce que la liste le fait au
+serveur. Avant, nos listes triaient et regroupaient en mémoire, sur toutes les lignes chargées, et
+tout champ calculé était capable (écart voulu avec Odoo, abandonné). L'inventaire des champs
+calculés et la décision prise pour chacun sont au § 5.I. Le schéma publie aussi l'agrégat d'un
+champ dans un regroupement (`aggregator`, § 5.I point 3).
 
 **Lecture côté interface** : `App.vue::getFormFieldsConfig` (comme `GenericListModal` et la liste
 intégrée d'`OwnedRelationField`) recopie les trois capacités sur chaque `FormField` ;
@@ -4080,8 +4246,12 @@ domaines de droits), mêmes sens :
   `!` + `=`. `like` est sensible à la casse dans le navigateur et sous PostgreSQL, pas sous SQLite.
 
 Le jeu de cas `backend/tests/domain_parity_cases.json`, rejoué contre le serveur
-(`test_domain_parity.py`) et contre le navigateur (`utils/domain.parity.test.ts`), tient les deux
-évaluateurs d'accord (§ 5.F, « Conditions d'interface déclaratives »).
+(`test_domain_parity.py`, et à travers la route de liste `?domain=` par `test_generic_search.py`) et
+contre le navigateur (`utils/domain.parity.test.ts`), tient les deux évaluateurs d'accord (§ 5.F,
+« Conditions d'interface déclaratives »). Depuis le 2026-12-30, la route de liste et `read_group`
+acceptent un domaine de recherche (§ 5.I) : un many2one s'y désigne aussi par sa clé étrangère
+(`subject_id.name`, `subject_id any …`, `subject_id ilike …`), les valeurs de date et d'énumération
+sont converties, et les champs non publiés filtrables sont refusés.
 
 Les sous-listes (one2many possédées, « Salles requises ») restent hors de ce mécanisme : leurs
 lignes ne sont pas chargées avec la liste. Les filtrer suppose de confier le filtre au serveur

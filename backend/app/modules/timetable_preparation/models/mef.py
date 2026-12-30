@@ -1,11 +1,21 @@
 """Durées, effectif réduit et pondération des gabarits MefService (module timetable_preparation)."""
-from sqlalchemy import ForeignKey, Integer
+from sqlalchemy import ForeignKey, Integer, func
 from sqlalchemy.orm import Session, mapped_column, relationship
 
 from backend.app.core.modules import ModelExtension
 from backend.app.core.models.base import constrains, exposed
 from backend.app.modules.base_school.models.mef import MefService
 from backend.app.core.i18n import N_
+
+
+def total_weekly_duration_sql(cls):
+    """Durée hebdomadaire totale en SQL (gabarit MEF et service) : la somme des trois durées de la
+    ligne, comme la propriété `total_weekly_duration_minutes` (architecture.md § 5.I)."""
+    return (
+        func.coalesce(cls.weekly_duration_full_class_minutes, 0)
+        + func.coalesce(cls.weekly_duration_reduced_minutes, 0)
+        + func.coalesce(cls.weekly_duration_split_minutes, 0)
+    )
 
 
 class MefServicePlanning(ModelExtension):
@@ -25,7 +35,10 @@ class MefServicePlanning(ModelExtension):
     # porte elle-même une colonne du même nom).
     weighting_coefficient_ref = relationship("RefWeightingCoefficient", info={"after": None})
 
-    @exposed(info={"type": "duration", "readOnly": True, "after": "display_name"})
+    # Expression SQL (tri, filtre, regroupement et somme au serveur, architecture.md § 5.I) : la même
+    # somme, sur les colonnes de la ligne.
+    @exposed(info={"type": "duration", "readOnly": True, "after": "display_name", "aggregator": "sum"},
+             sql=lambda cls: total_weekly_duration_sql(cls))
     @property
     def total_weekly_duration_minutes(self) -> int:
         return (self.weekly_duration_full_class_minutes or 0) \
