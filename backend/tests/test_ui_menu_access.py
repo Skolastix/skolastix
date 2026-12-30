@@ -193,7 +193,7 @@ class TestRealUiJsonWithAdminGroup:
 
 class TestResourceAccess:
     """GET /api/ui/access (ui_endpoints.py::resource_access) : droits par opération, lus par les
-    widgets de relation pour masquer la création et l'ouverture (architecture.md § 31.F)."""
+    widgets de relation pour masquer la création et l'ouverture (architecture.md § 31.E)."""
 
     def test_operations_follow_access_rows(self, db_session):
         from backend.app.core.api.ui_endpoints import resource_access

@@ -43,7 +43,7 @@ vide (`python -m backend.app.core.init_db`). Tout est détaillé dans le
 | comprendre le fonctionnel (règles métier, modèle de données) | [specs/](specs/) — [spec.md](specs/spec.md), [roadmap.md](specs/roadmap.md) |
 | comprendre l'architecture technique | [specs/architecture.md](specs/architecture.md) |
 | contribuer (principes, consignes aux agents de code) | [AGENTS.md](AGENTS.md) |
-| modifier le site web public | [site/](site/) — VitePress, publié par GitHub Pages ; voir [architecture.md](specs/architecture.md) §27.G |
+| modifier le site web public | [site/](site/) — VitePress, publié par GitHub Pages ; voir [architecture.md § 27.G](specs/architecture/27-deploiement.md) |
 
 Les documents de chantiers terminés ou de réflexion sont conservés dans
 [specs/archive/](specs/archive/).

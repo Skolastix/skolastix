@@ -1,0 +1,675 @@
+[Architecture technique](../architecture.md) › § 5
+
+## 5. Moteur d'API Générique Dynamique et RPC
+
+Pour accélérer le développement et supprimer le code chaudière (boilerplate), Skolastix utilise un moteur d'API 100% dynamique et réfléchi dans [generic.py](../../backend/app/core/api/generic.py).
+
+### A. Découverte et Cartographie Automatique (MODEL_MAP)
+Au démarrage du serveur, tous les modèles Python du dossier `backend/app/core/models` sont importés dynamiquement via `pkgutil` et `importlib`. Le moteur introspecte ensuite :
+1. **Les modèles physiques SQL** : En lisant le registre des mappers de `Base.registry.mappers` et leurs propriétés `__tablename__`.
+2. **Les modèles virtuels transitoires (`TransientModel`)** : En découvrant récursivement toutes les sous-classes de `TransientModel` pour les ajouter à la cartographie `MODEL_MAP`.
+
+### B. Schémas Pydantic et Endpoints CRUD Déclarés à la Volée
+Pour chaque ressource détectée dans `MODEL_MAP` :
+- Le moteur génère dynamiquement deux schémas Pydantic V2 distincts (`CreatePayload` et `UpdatePayload`) via `pydantic.create_model` en introspectant le type de chaque colonne SQL.
+- Le moteur enregistre automatiquement auprès de FastAPI les routes CRUD standards : `GET /api/generic/{resource_name}` (liste), `GET /{id}` (lecture), `POST` (création), `PATCH /{id}` (modification partielle : seuls les champs envoyés changent) et `DELETE /{id}`, plus les routes annexes (`/actions`, `/copy`, `/name_search`, `/read_group`, import et export) déclarées dans `generic.py`. Il n'y a pas de `PUT` : le code réel fait foi, la liste complète se lit dans `/api/openapi.json`.
+- Les `TransientModel` sont intégrés de manière transparente pour les opérations de lecture (`GET`), mais lèvent automatiquement une exception `405 Method Not Allowed` pour les requêtes d'écriture.
+
+**Polymorphisme plutôt que branchement par type (`if issubclass(model, TransientModel)`)** : les endpoints génériques (`generic.py`) ne testent jamais le type concret du modèle pour décider quoi faire — ils appellent uniformément `model.read()`, `model.count()`, `model.clean_payload()`, `model.create()`/`instance.update()`/`instance.delete()`, et laissent chaque classe fournir sa propre implémentation :
+- `CRUDMixin` (modèles réels) implémente ces méthodes avec de vraies requêtes SQL.
+- `TransientModel` fournit ses propres versions : `count()` retombe sur `len(read(...))`, `clean_payload()` renvoie le payload tel quel (pas de colonne SQL à typer), et `create()`/`update()`/`delete()` lèvent `UnsupportedOperationError` — que `generic.py` traduit en `405` (à distinguer du `400` générique réservé aux erreurs de validation métier `ValueError`).
+- **Limite connue, acceptée** : `update`/`delete` sur un `TransientModel` dont `read()` exige un domaine précis (ex: `TrmdSynthesis`, qui exige `school_id`) renvoient `404` ("introuvable") plutôt que `405` ("non supporté") si l'enregistrement n'est pas trouvable sans ce domaine — l'endpoint cherche l'enregistrement par `id` seul avant d'appeler `update()`/`delete()`, qui ne sont donc jamais atteints pour lever `UnsupportedOperationError`. Non corrigé délibérément : quand cette limite a été relevée, `trmd_syntheses` n'était appelé nulle part dans le frontend pour une écriture, et les autres `TransientModel` (assistants, ressources virtuelles comme `CompositionModeOption`, leur nombre augmente avec les modules : la liste est générée dans [`reference-genere.md`](reference-genere.md)) ne reçoivent pas d'écriture générique — corriger un code HTTP sur un chemin inatteignable en pratique ne justifiait pas le code supplémentaire (une méthode `supports_write()` sur les deux classes + deux gardes dans `generic.py`, testée puis retirée après discussion).
+- Le filtre `?ids=1,2,3` (section 15.L) est lui aussi devenu générique à ce niveau : une valeur liste sur la clé `"id"` d'un `domain` est reconnue comme un `IN(...)` par `CRUDMixin._apply_domain`, au lieu d'une branche dédiée dans l'endpoint liste.
+
+Seul le point d'entrée `make_pydantic_model` (génération du schéma OpenAPI, section B) garde un test de type explicite : il n'a pas de colonnes SQL à introspecter pour un `TransientModel`, ce qui est une différence structurelle (schéma vs CRUD à l'exécution), pas la même préoccupation.
+
+**Nullabilité réelle vs. "Optional" du schéma (piège du bouton "effacer")** : `make_pydantic_model` enveloppe en `Optional[type]` tout champ possédant un default Python (pour permettre son omission d'un payload de mise à jour partiel), y compris des colonnes SQL déclarées `nullable=False` avec `default=0` (ex: `Service.weekly_duration_split_minutes`). Le JSON Schema résultant (`anyOf: [type, null]`) ne dit donc **pas** si `null` est une valeur de domaine valide — seulement si le champ peut être omis. Pour cette information réelle, chaque propriété de colonne porte désormais un champ `nullable` distinct, copié directement depuis `column.nullable` (pas déduit du wrapping `Optional`). Le frontend (`App.vue::getFormFieldsConfig`) le propage sur chaque définition de champ et les widgets `SearchableSelect.vue`/le `<select>` natif de `GenericForm.vue` n'affichent leur option/bouton "effacer" (→ `null`) que si `field.nullable !== false` — un champ non-nullable n'expose que ses vraies options (ex: l'entrée "Aucune" à `0` injectée par `get_duration_options(include_zero=True)`), qui est sa véritable représentation d'"absence" au niveau métier.
+
+Côté écriture, `CRUDMixin.clean_payload(payload_dict, allow_null=False)` ignore par défaut toute valeur `None` du payload (utile en création : laisser les defaults SQL s'appliquer). `make_update_endpoint` appelle `clean_payload(..., allow_null=True)` : les éditeurs génériques (édition en ligne de `GenericList.vue`, formulaire de `GenericForm.vue`) renvoient l'enregistrement complet, donc un champ que l'utilisateur vient d'effacer arrive à `None` dans ce payload précis — le filtrer silencieusement rendait le bouton "×" inopérant sans aucun retour visible. Avec `allow_null=True`, ce `None` atteint réellement `instance.update()` ; s'il cible une colonne `NOT NULL`, l'`IntegrityError` SQL remonte normalement en `400` — un vrai message d'erreur plutôt qu'un silence trompeur, filet de sécurité pour tout champ dont le frontend aurait, par erreur, quand même proposé l'effacement.
+
+### C. Moteur RPC Générique (Appels de Méthodes)
+N'importe quelle méthode métier (de classe ou d'instance) déclarée sur un modèle peut être invoquée directement par le frontend via :
+- **Méthodes de classe** : `POST /api/generic/{resource_name}/call/{method_name}`
+- **Méthodes d'instance** : `POST /api/generic/{resource_name}/{item_id}/call/{method_name}`
+
+```mermaid
+sequenceDiagram
+    participant Client as Frontend (Vue 3)
+    participant API as generic.py (FastAPI)
+    participant Model as Modèle Python (ex: School)
+    participant DB as Session SQLAlchemy
+
+    Client->>API: POST /api/generic/schools/1/call/test_instance_method <br> Payload: {"args": [], "kwargs": {"prefix": "Bienvenue"}}
+    API->>DB: Récupération de l'instance par ID (1)
+    API->>API: Introspection de la signature (inspect.signature)
+    Note over API: Détection & Injection de la session 'db' active
+    API->>Model: exécution: school.test_instance_method(db=db, prefix="Bienvenue")
+    Model-->>API: Retourne le résultat ("Bienvenue à Ecole Test")
+    API->>API: Sérialisation récursive (sqla_to_dict)
+    API-->>Client: Réponse JSON ("Bienvenue à Ecole Test")
+```
+
+- **Injection Automatique de Session** : Le moteur utilise `inspect.signature` pour détecter si la méthode attend l'argument nommé `db` (Session). Si c'est le cas, la session active du pool de connexions est injectée automatiquement.
+- **Sérialisation Récursive** : Le résultat de l'exécution est sérialisé dynamiquement (objets SQLAlchemy ou `TransientModel` individuels ou en listes, types primitifs), éliminant le besoin de schémas de sortie codés en dur.
+
+### D. Abstraction ORM et Validation Métier (`CRUDMixin` & `@constrains`)
+Le routeur d'API générique délègue l'intégralité de sa logique de persistance à une classe utilitaire fondamentale : le `CRUDMixin`. Hérité par l'ensemble des modèles SQLAlchemy du projet, ce mixin joue le rôle d'un composant intelligent agissant comme pont entre le JSON brut et l'ORM.
+
+**1. Traitement Intelligent des Payloads (Relations N-à-N)**
+- Plutôt que d'assigner manuellement chaque champ, l'API invoque simplement `Model.create(db, payload)` ou `instance.update(db, payload)`.
+- Le `CRUDMixin` inspecte dynamiquement la requête. S'il détecte un attribut se terminant par `_ids` (ex: `teacher_ids`), il comprend automatiquement qu'il s'agit d'une relation *Many-to-Many*. Il exécute de lui-même les requêtes pour récupérer les objets cibles et met à jour les liaisons (rattachement ou détachement) sans aucune ligne de code supplémentaire dans les contrôleurs.
+  - **Ordre des Collections (Nouveau)** : Si la relation `Many-to-Many` porte la métadonnée `"ordered_by": "sequence_order"` dans son dictionnaire `info`, le `CRUDMixin` respecte scrupuleusement l'ordre des `ids` envoyés par le frontend. Il mettra à jour automatiquement la colonne `sequence_order` de la table d'association `secondary` pour persister cet ordre.
+
+**2. Validation Métier Déclarative (`@constrains`)**
+Pour garantir l'intégrité métier des données avant leur enregistrement en base, le `CRUDMixin` intègre nativement un moteur de validation déclaratif (inspiré d'Odoo) qui s'exécute juste avant la fin de l'opération :
+- **Déclaration sur le modèle** : Les règles d'intégrité strictes (ex: "impossible de lier deux parties de classe d'une même partition") sont codées sous forme de méthodes directement dans la classe du modèle SQLAlchemy (ex: `ClassPartLink`), annotées avec le décorateur `@constrains("champ_a", "champ_b")`.
+- **Exécution automatique** : Lors d'un `.create()` ou d'un `.update()`, le `CRUDMixin` filtre les méthodes annotées par `@constrains`. Si les champs modifiés par le payload font partie de ceux surveillés par le décorateur, la méthode est automatiquement invoquée.
+- **Sécurité et Feedback UI** : Si la règle métier est violée, la méthode lève explicitement une `ValueError`. Cette exception remonte jusqu'au gestionnaire de transaction (`get_db`) qui exécute un `db.rollback()` pour annuler l'intégralité des modifications. L'erreur est finalement transmise au frontend sous forme de code `HTTP 400 Bad Request`, affichant le texte de l'erreur directement dans le composant `GenericForm.vue` de l'utilisateur.
+- **Génération automatique de relations/données dérivées** : Les méthodes de contraintes ou événements de cycle de vie sont également utilisés pour propager automatiquement des modifications de structure. Par exemple, la création d'une `ClassPart` au sein d'une partition engendre automatiquement la création de liens `ClassPartLink` d'exclusion avec toutes les autres parties de classe des autres partitions de la même division.
+- **Piège découvert : un `create()` surchargé qui ne passe jamais par `CRUDMixin.create()` ne déclenche JAMAIS `@constrains`** (`ResourcePreference.create()`, `backend/app/modules/timetable_base/models/preference.py`, voir `attribution_week_type_auto.md` Échange 9). Certains modèles ont une logique de création trop spécifique pour la boucle générique (ici : upsert, scission et fusion de plages A/B/W en une grille de préférences) — leur `create()` construit alors les instances `cls(...)` directement et fait `db.add()`/`db.flush()` sans jamais appeler `super().create()`. Comme le dispatch `@constrains` vit *dans* `CRUDMixin.create()`/`update()`, un tel `create()` personnalisé ne le traverse jamais : une règle purement déclarée en `@constrains` y reste silencieusement lettre morte, sans erreur ni avertissement à l'écriture de la méthode. Le correctif générique n'est pas d'éviter ce pattern (l'upsert/scission reste le plus clair pour ce cas), mais de **valider explicitement en tête d'un tel `create()` personnalisé**, en plus (pas à la place) du `@constrains` classique qui continue de couvrir `update()` — une méthode statique partagée entre les deux évite la duplication de la règle elle-même. Avant de faire confiance à un `@constrains` sur un modèle donné, vérifier que son `create()` (s'il est surchargé) appelle bien `super().create()` quelque part.
+
+**3. Alternative native : `@validates` (SQLAlchemy), quand `@constrains` arrive trop tard**
+
+`@constrains` est un mécanisme entièrement maison ; `sqlalchemy.orm.validates` est natif, et répond à un besoin différent : comparer fiablement l'ANCIENNE et la NOUVELLE valeur d'un attribut précis au moment exact où il change, plutôt que de valider l'état final une fois tous les champs déjà posés.
+
+```python
+from sqlalchemy.orm import validates
+
+@validates('classroom_id')
+def _validate_classroom_id_immutable(self, key, value):
+    if sa_inspect(self).transient:
+        return value  # première affectation, à la création : toujours autorisée
+    if self.classroom_id == value:
+        return value  # valeur resoumise identique : rien à rejeter
+    raise ValueError("...")
+```
+
+- **Timing radicalement différent** : `@constrains` s'exécute TARD — `CRUDMixin.create()`/`update()` applique d'abord TOUS les `setattr()` des `vals` soumis, puis boucle sur `dir(instance)` (ordre alphabétique) pour invoquer chaque méthode `@constrains` concernée. `@validates`, lui, s'exécute de façon SYNCHRONE, à l'instant précis du `setattr` — avant même que le reste de la boucle de `create()`/`update()` ne continue.
+- **Piège concret qui a motivé ce choix** (`CourseClassroomRequirement._validate_classroom_id_immutable`, plan salles) : `_cascade_decrement_parent_group_line` (`@constrains`, nom commençant par 'c') s'exécutait AVANT le contrôle d'immuabilité (nom commençant par 'v') dans l'ordre alphabétique de la boucle — et cette première méthode fait sa propre requête, ce qui déclenche un autoflush SQLAlchemy qui écrit la nouvelle valeur en base avant même que le contrôle d'immuabilité ne tourne. Conséquence vérifiée empiriquement : `get_history(passive=PASSIVE_OFF)` retombait à `has_changes()=False` juste après cet autoflush intermédiaire, rendant impossible de distinguer "valeur inchangée" de "valeur changée puis déjà flushée" — un changement réel aurait été laissé passer. En passant à `@validates`, `self.classroom_id` vaut encore l'ANCIENNE valeur au moment de la comparaison avec `value` (la nouvelle), quel que soit l'ordre des autres méthodes ou un flush intermédiaire ailleurs.
+- **Signature et portée différentes** : `@validates` reçoit `(self, key, value)` — pas de `db` en paramètre direct (accessible via `object_session(self)` si vraiment nécessaire, mais rarement utile pour ce genre de contrôle). Il se déclenche sur **n'importe quel** `setattr` Python de l'attribut concerné, y compris une écriture directe qui bypass `Course.update()`/`CRUDMixin` entièrement (ex: un write-back solveur qui fait `db_course.timeslot_id = ...` en direct, voir section 15.G) — contrairement à `@constrains`, qui ne se déclenche QUE via la boucle interne de `CRUDMixin.create()`/`update()`.
+- **Pas un remplaçant général de `@constrains`** : `@constrains` reste le choix par défaut de ce projet pour toute logique métier multi-étapes (requêtes, cascades, création/modification d'autres enregistrements) — un `@validates` n'a que `(key, value)`, mal adapté à ce genre de logique. `@validates` n'est le bon outil que pour ce cas précis et étroit : détecter fiablement un changement réel de valeur, immunisé contre l'ordre d'exécution d'autres méthodes ou un autoflush intermédiaire.
+
+### E. Formulaires Réactifs et Pattern `@onchange` (Draft in-memory)
+Pour offrir une expérience utilisateur ultra-réactive sans pour autant dupliquer la logique métier entre le frontend et le backend, Skolastix implémente un pattern inspiré de l'ORM Odoo : l'évaluation en mémoire des brouillons (Drafts) via le décorateur `@onchange`.
+
+**1. Logique Backend Centralisée**
+Les règles de synchronisation des champs (ex: décocher automatiquement "même journée" si l'utilisateur coche "demi-journées d'écart") sont écrites directement sur le modèle SQLAlchemy sous forme de méthodes de classe annotées avec `@onchange('champ_declencheur')`.
+- Lorsqu'une modification intervient côté frontend, l'API générique (endpoint `POST /api/generic/{resource}/onchange`) est appelée avec les valeurs brutes du formulaire (le Draft) et le nom du champ modifié.
+- Le `CRUDMixin` instancie alors un objet en mémoire (sans aucune transaction en base de données), peuple ses attributs, exécute dynamiquement les méthodes `@onchange` rattachées au champ déclencheur, puis calcule un "diff" des champs qui ont été altérés par la logique métier.
+- Ce delta est renvoyé instantanément au frontend.
+
+### F. Mécanisme des Actions Personnalisées (`__actions__`)
+Skolastix permet d'enrichir les interfaces génériques (`GenericForm.vue`, `GenericList.vue`) en injectant des boutons d'actions contextuels directement pilotés par le modèle backend.
+
+**Déclaration sur le modèle**
+L'attribut de classe `__actions__` définit la liste des actions disponibles pour la ressource. L'API générique lit cet attribut et l'envoie au frontend en même temps que le schéma.
+```python
+    __actions__ = [
+        {
+            "id": "compose_course",
+            "label": "Décomposer le cours",
+            "type": "wizard",
+            "component": "CourseCompositionWizard",
+            "icon": "fa-sitemap",
+            "condition": "record.is_composed === true && record.status !== 'COMPLETELY_PLACED'"
+        }
+    ]
+```
+
+**Types d'actions supportées**
+- **Type `api`** : Déclenche un appel RPC asynchrone vers une méthode backend d'instance via l'endpoint générique `POST /api/generic/.../call/{id}`. C'est idéal pour un bouton d'action simple ("Valider", "Générer", etc.).
+- **Type `wizard`** : Ouvre une modale contenant soit un composant Vue.js bespoke (déclaré via `component`, échappatoire pour un besoin qui ne rentrerait pas dans le moule générique), soit — cas par défaut quand `component` est absent — `GenericWizard.vue`, piloté par une liste `steps` déclarée sur l'action elle-même. Voir section 15.M pour le détail du mécanisme `steps`.
+- **Type `bulk_api`** : appelle une méthode de classe sur la sélection d'une liste ou d'un pivot, avec le paramètre `ids` (section 15.L, § 15.AK).
+- **Type `bulk_wizard`** : ouvre, depuis le menu « Actions » d'une liste, l'assistant d'une **autre** ressource en lui transmettant la sélection — l'équivalent des `active_ids` d'Odoo. Voir § 15.AK.
+- **Type `report`** : imprime la sélection ou l'enregistrement affiché (section 22.D).
+
+**Affichage dynamique (Condition)**
+La clé `condition` déclare quand l'action est proposée, sous forme **déclarative** (audit
+d'architecture du 2026-12-29, SEP-2 ; voir le point 3 ci-dessous), évaluée sur la **sélection** —
+l'enregistrement affiché pour une fiche, les lignes cochées pour une liste ou un tableau croisé
+(`utils/fieldExpressions.ts::selectionConditionMet`) :
+- un **domaine** : l'action est proposée si au moins un enregistrement sélectionné le vérifie
+  (`[["status", "!=", "PLACED"]]` sur un cours, `[["is_pinned", "=", false]]` pour « Placer
+  automatiquement la sélection ») ;
+- un **objet** `{"domain": …, "min_records": 2, "max_records": …}` quand le nombre
+  d'enregistrements compte (`{"min_records": 2}` pour « Aligner ») ;
+- absente : toujours proposée.
+C'est un filtre d'affichage : la méthode appelée refait ses contrôles.
+
+**2. Synchronisation Frontend Debouncée**
+Côté Vue 3 (`GenericForm.vue`), un `watcher` intelligent observe les modifications locales du formulaire (`localModel`). Pour éviter de surcharger le réseau lors d'une saisie rapide, l'appel à l'API `/onchange` est "debouncé" (ex: 250ms). Dès réception de la réponse, le frontend fusionne le diff, ce qui déclenche la mise à jour réactive de l'interface (cases qui se cochent/décochent, valeurs forcées) sans aucun enregistrement manuel de la part de l'utilisateur.
+
+**3. Conditions d'interface déclaratives (`readOnlyExpr`, `requiredExpr`, `invisibleExpr`)**
+Griser un champ, le rendre obligatoire ou le masquer selon les valeurs de la fiche ne demande pas
+d'aller-retour avec le serveur : la condition est déclarée dans l'`info` du champ (modèle Python) ou
+dans `ui.json`, et évaluée par le navigateur à chaque rendu.
+
+**Une condition est un booléen ou un DOMAINE** (même langage que les filtres et les droits, § 15.AO),
+évalué sur l'enregistrement par `utils/fieldExpressions.ts::evaluateCondition` — comme les attributs
+`invisible`, `required` et `readonly` des vues d'Odoo :
+- `"invisibleExpr": [["scope", "!=", "CUSTOM_HALF_DAYS"]]` ;
+- `"readOnlyExpr": ["|", ["class_part_ids", "!=", false], ["division_targets", "!=", false]]` ;
+- comparaison entre deux champs de la même fiche : la valeur `{"field": "model.<champ>"}`
+  (`[["target_subject_a_id", "=", {"field": "model.target_subject_b_id"}]]`).
+
+Ce que voit un domaine de condition (`conditionRecord`) — trois ajouts propres à l'interface, jamais
+envoyés au serveur : `parent.<champ>` (un champ de la fiche qui contient une liste intégrée, le
+`parent` d'Odoo) ; `<champ>.count` (nombre d'éléments d'une liste : `[["subject_ids.count", "=", 1]]`) ;
+une ligne pas encore enregistrée (identifiant provisoire « new_… ») a `id` faux, et un texte vide vaut
+une valeur vide — `[["id", "!=", false]]` se lit « déjà enregistré ».
+
+**Pourquoi plus de JavaScript.** Ces conditions étaient des expressions JavaScript évaluées par
+`new Function`, interdit par la politique de sécurité du contenu de production
+(`script-src 'self' 'wasm-unsafe-eval'`, § 23.C, sans `'unsafe-eval'`, qu'on n'ajoute pas) : en
+production, elles échouaient en silence (champ jamais masqué, action jamais proposée), alors que le
+serveur de développement, qui ne pose aucune politique, les évaluait. Une expression JavaScript
+(chaîne) n'est plus jamais évaluée : signalée une fois dans la console, elle vaut « faux » — ce
+qu'elle valait déjà en production. Un module tiers la remplace par un domaine.
+`backend/tests/test_ui_conditions.py` vérifie qu'aucun `ui.json`, aucune `info` de champ, aucune
+action ni aucun assistant des modules chargés n'en déclare encore, et que chaque domaine est bien
+formé. `backend/tests/test_spa_bundle_e2e.py` vérifie, sur le bundle construit et servi par
+`core/spa.py` avec sa politique, dans Chromium, qu'une condition s'applique et suit la saisie (§ 23.C).
+
+**Noms des clés.**
+- **Dans les modèles Python (`info`)** : les clés suffixées `readOnlyExpr`, `requiredExpr`,
+  `invisibleExpr` sont **obligatoires** : `readOnly` et `required` sont des mots-clés du schéma
+  OpenAPI, typés booléens ; un domaine y casserait la génération du schéma.
+- **Dans `ui.json`** : `readOnly`, `required` et `invisible` acceptent directement un booléen ou un
+  domaine (`"readOnly": [["id", "!=", false]]`) ; les clés `*Expr` restent lues.
+
+**Un seul langage, deux évaluateurs.** Le domaine d'une condition porte sur un enregistrement en
+mémoire, pas encore enregistré : il ne peut pas être envoyé au serveur. L'évaluateur du navigateur
+(`utils/domain.ts`) reste donc, pour cet usage (voir SEP-5 dans l'audit : les listes passeront, elles,
+par le serveur). Un jeu de cas commun, `backend/tests/domain_parity_cases.json`, est rejoué contre
+le compilateur SQL du serveur (`test_domain_parity.py`) et contre le navigateur
+(`utils/domain.parity.test.ts`) : une divergence fait échouer l'un des deux. Il a conduit à aligner
+le serveur sur la sémantique d'Odoo des valeurs vides (`access_control._scalar_clause`, § 15.AO).
+
+**4. Composants Widgets Spécifiques (ex: `many2many`)**
+L'interface `GenericForm.vue` prend en charge l'attribut optionnel `widget` (et `widgetParams`) dans `ui.json` ou dans les informations du modèle.
+- **Widget `many2many`** (`Many2ManyOrderedList.vue` ; nommé `many2many_ordered_list` jusqu'au 2026-12-28) : Conçu spécifiquement pour les champs "Many-to-Many". Ce widget remplace le champ multi-sélection classique par une mini-vue liste. 
+  - Il permet de visualiser plusieurs colonnes d'informations en interrogeant la propriété `rawData` injectée côté frontend.
+  - Les colonnes FK (ex. `subject_id`, `teacher_ids`) affichent un libellé seulement si leur ressource est connue : déclarer `"resource": "subjects"` sur la colonne fait charger ses options par le widget lui-même. Sans cela, il ne trouve le libellé que si cette ressource est déjà dans le cache du formulaire actif, sinon il affiche l'identifiant brut.
+  - **Liste en consultation dont l'édition se fait ailleurs** (`widgetParams.openScreen`, id d'une feuille de menu) : chaque ligne ouvre cet écran sur son enregistrement (son id en paramètre), et un lien « Ouvrir dans son écran » ouvre l'écran tel quel, sans liste d'ids (`services/screens.ts` : `screenById`, `screenUrl`, puis `getAppHost().navigate`, comme les tuiles du tableau de bord ; sans effet si l'écran n'est pas accessible). Ex. l'onglet « Contraintes » de la fiche Matière, qui liste `Subject.subject_constraint_ids` — champ **calculé** (`@exposed` avec `"resource"` et `"type": "multiselect"`, voir `Alternation.week_calendar_ids`) des contraintes 2 à 2 où la matière figure en A ou en B — et renvoie à l'écran « Contraintes 2 à 2 ».
+  - Une colonne peut déclarer `emptyText`, affiché quand sa valeur est vide parce que le vide a un sens (ex. « Toutes » pour une contrainte sans classe désignée) ; un booléen s'affiche « Oui »/« Non » ; un champ à liste de choix (`options` dans le schéma publié du modèle cible, ex. le `type` d'une contrainte entre cours) affiche le libellé du choix, pas sa valeur technique.
+  - En lecture seule (`"readOnly": true`), le widget n'affiche aucun contrôle (ni ajout, ni retrait ✕, ni flèches) : c'est une simple table de consultation. Pour lui donner toute la largeur sans étiquette à gauche, déclarer `"label": null` (un libellé nul masque l'étiquette et le widget récupère sa colonne).
+  - Il peut inclure une **poignée** pour ordonner les éléments de l'association : elle ne s'affiche que si une colonne déclare `"widget": "handle"` en nommant (`key`) la colonne de la table d'association qui porte l'ordre (et jamais en lecture seule) ; son `invisibleExpr` (domaine sur la fiche, `[["type", "!=", "ORDER"]]`) la masque quand l'ordre ne compte pas (cours d'une contrainte : seulement pour « Imposer un ordre »). Sans elle, réordonner ne changerait que l'affichage local et serait perdu à l'enregistrement — d'où leur absence par défaut. Les modifications d'ordre modifient l'ordre du tableau envoyé au backend.
+  - Côté backend, grâce à la généricité du `CRUDMixin`, il suffit d'ajouter `"ordered_by": "sequence_order"` dans le dictionnaire `info` du modèle Python pour que ce nouvel ordre soit sauvegardé silencieusement dans la table d'association `secondary`. Les deux réglages vont ensemble : `ordered_by` (modèle) enregistre l'ordre, la colonne `handle` (vue) l'expose (ex. `CourseToCourseConstraint.courses`).
+
+- **Mode association (`widgetParams.pickResource`) — retiré le 2026-12-28.** Il servait aux
+  relations one2many vers un objet de liaison possédé (ex. `MefDivision`, qui porte
+  `forecast_student_count`) et écrivait chaque ligne au serveur aussitôt (POST, DELETE, PATCH par
+  cellule). Ces neuf tables de liaison (responsables, vœux de spécialité, MEF d'une classe…)
+  s'affichent désormais par le widget `one2many`, défaut d'une relation possédée dans une fiche
+  (§ 31.E) : l'objet de liaison est une ligne de la liste intégrée, l'élément choisi un many2one en
+  cellule, et tout s'enregistre avec la fiche. Les doublons qu'écartait la liste de choix sont
+  refusés par le serveur (`@constrains` d'unicité de chaque modèle de liaison, dont
+  `MefDivision._check_unique_mef_division`). Voir archive/proposition_widgets_relationnels.md.
+
+### G. Garde-fou de Réentrance sur Cascades ORM (drapeau ambiant sur `db`, pendant du contexte Odoo)
+
+> Ces drapeaux ambiants sont recopiés sur la seconde session de `sudo(db)` à chaque entrée dans
+> un bloc système (§ 18.M) : une garde de réentrance posée par l'appelant reste vue du code
+> système (contrôles et cascades, qui tournent en mode système depuis le lot 0 du chantier
+> import/export).
+Certains `@constrains` (section D) déclenchent, en cascade, des écritures sur d'AUTRES enregistrements du même modèle (ex: propager une modification vers des enregistrements liés). Or ces écritures repassent elles-mêmes par `create()`/`update()`/`delete()`, donc redéclenchent potentiellement le même `@constrains` — boucle infinie, ou pire, un calcul dérivé exécuté sur un état intermédiaire (incomplet) d'une cascade encore en cours plutôt que sur son état final.
+
+**1. Le mécanisme : un attribut dynamique posé sur l'objet `Session`**
+Python autorise à poser n'importe quel attribut sur n'importe quel objet — `db._nom_du_drapeau = True` fonctionne sans déclaration préalable, purement en mémoire. Puisque `db` (la `Session` SQLAlchemy) est déjà systématiquement passée en paramètre à chaque `create()`/`update()`/`delete()`/méthode `@constrains` de ce code, l'accrocher directement dessus évite d'introduire un second paramètre de contexte partout :
+```python
+def _fonction_sensible_a_la_reentrance(db: Session, ...):
+    if getattr(db, "_drapeau", False):
+        return  # une cascade équivalente est déjà en cours plus haut dans la pile
+    db._drapeau = True
+    try:
+        ...  # écritures qui peuvent redéclencher cette même fonction, en toute sécurité
+    finally:
+        db._drapeau = False
+```
+Le `try`/`finally` garantit que le drapeau retombe même si une exception interrompt la cascade.
+
+**2. Portée : la durée de vie de `db`, jamais partagée entre utilisateurs**
+`get_db()` (`backend/app/core/database.py`) crée une instance de `Session` **par requête HTTP** et la détruit à la fin (`finally: db.close()`). Le drapeau ne vit donc que le temps d'une requête, sur l'objet `db` de cette requête précise — deux utilisateurs (ou deux onglets) travaillant en parallèle ont chacun leur propre `db`, donc leur propre drapeau, sans aucune interférence possible. C'est l'équivalent fonctionnel du dictionnaire de contexte d'Odoo (`self.env.context`), lui-même scopé à l'`Environment`/transaction courante — la différence est le support : Odoo transporte un `context` explicite en paramètre de chaque appel ORM, alors qu'ici on réutilise `db`, déjà omniprésent, plutôt que d'ajouter un paramètre dédié partout.
+
+**3. Variante : identifiant plutôt que booléen, pour de la réentrance imbriquée mais distincte**
+Un simple booléen bloque *toute* réentrance, y compris légitime (ex: une cascade sur le service A qui doit normalement continuer à déclencher un traitement sur un service B différent). Quand il faut distinguer "je suis en train de traiter CET enregistrement précis" de "un traitement quelconque est en cours ailleurs", on stocke un identifiant plutôt qu'un booléen, avec sauvegarde/restauration de la valeur précédente (pile implicite via une variable locale) :
+```python
+if getattr(db, "_traitement_en_cours_pour_id", None) == self.id:
+    return
+precedent = getattr(db, "_traitement_en_cours_pour_id", None)
+db._traitement_en_cours_pour_id = self.id
+try:
+    ...
+finally:
+    db._traitement_en_cours_pour_id = precedent
+```
+Ceci autorise un traitement imbriqué sur un AUTRE enregistrement (id différent) à s'exécuter normalement, tout en bloquant la boucle immédiate sur le même enregistrement.
+
+**4. Piège associé : ne pas laisser un recalcul dérivé s'exécuter sur un état intermédiaire**
+Quand une cascade fait plusieurs écritures successives (ex: supprimer puis recréer plusieurs lignes liées) et qu'une fonction dérivée dépend de l'ENSEMBLE de ces lignes, la garder « auto-déclenchée » à chaque écriture individuelle expose des états transitoires incomplets (ex: 0 ligne juste après la suppression, 1 ligne sur 2 après la première recréation). La garde de réentrance suffit à éviter la boucle infinie, mais pas ce problème-là : il faut en plus **suspendre totalement** le recalcul dérivé pendant toute la durée de la cascade, puis l'appeler explicitement **une seule fois**, une fois la cascade stabilisée — plutôt que de compter sur ses déclenchements automatiques.
+
+**Implémentation de référence** : `_sync_aligned_repartitions` / `_recompute_service_weekly_durations` (`backend/app/modules/base_school/models/service.py`) combinent les trois techniques ci-dessus — garde par identifiant (`db._weekly_duration_sync_service_id`) pour la réentrance directe, garde booléenne (`db._syncing_alignment_repartitions`) pour suspendre un recalcul dérivé pendant toute une cascade multi-écritures, puis appel explicite unique de ce recalcul une fois la cascade terminée.
+
+### H. Projection `fields=`, champs calculés par lot, recherche par nom (2026-12-30)
+
+Audit d'architecture du 2026-12-29, [SEP-5](../audit_architecture.md#sep-5) temps 1,
+[BACK-2](../audit_architecture.md#back-2), [FRONT-1](../audit_architecture.md#front-1) (côté serveur) et
+[GEN-6](../audit_architecture.md#gen-6) point 3. Le but : rendre chaque lecture bon marché, quelle que
+soit la taille de la page — c'est le préalable du mode serveur unique des listes (SEP-5 temps 2).
+
+**1. Projection, comme le `read(fields)` d'Odoo.** `GET /api/generic/{ressource}?fields=a,b,c` et
+`GET /api/generic/{ressource}/{id}?fields=a,b,c` :
+- ne sérialisent **que** les champs demandés, et un champ calculé non demandé **n'est pas évalué** ;
+  les collections (`*_ids`) non demandées ne sont même pas chargées ;
+- renvoient toujours `id`, et `relation_names` limité aux liens demandés (`{}` sans lien demandé,
+  § 18.D) ;
+- refusent un nom inconnu (400, jamais ignoré en silence) : les noms valides sont ceux du schéma de
+  la réponse (la ligne de liste n'a pas de colonne binaire, la fiche oui) ;
+- sans `fields`, la réponse est **inchangée**, à l'octet (vérifié sur la base de démo pour les
+  listes des cours, professeurs, classes, élèves, liens MEF–classe et salles demandées).
+
+Une lecture projetée n'est pas validée par le schéma complet de la ressource, qui exigerait ses
+champs obligatoires et remettrait à `null` tous les autres : elle est encodée telle quelle
+(`_projected_response`), après validation des noms. `requested_fields`, `serialization_loader_options`
+et `serialize_records(…, fields=…)` (`core/api/generic.py`) portent le mécanisme ; `fields` et les
+filtres (`?ids=`, égalités, `order`) se combinent.
+
+**2. Projections nommées.** Un modèle déclare `_projections = {"nom": (champs…)}`, demandé par
+`?projection=nom` (400 si inconnu, ou combiné à `fields`). `Course._projections["grid"]` est la
+projection légère de la grille : placement, durée, semaines et périodes, ressources, statut, nom —
+ni les élèves, ni les contraintes entre cours, ni les durées pondérées ni les champs STS. Sur la
+base de démo, les 827 cours passent de 3,6 Mo à 680 ko et de 74 à 48 requêtes. **Un champ dont la
+grille a besoin s'ajoute à cette liste.** La grille la lit depuis le 2026-12-30 (§ 15.AS, point 6),
+et les listes du front demandent leurs champs (`?fields=`, § 15.AS, point 5).
+
+**3. La règle : une propriété exposée ne fait pas de requête.** Elle lit des relations, que
+SQLAlchemy garde en mémoire et que la liste charge en lot, ou elle passe par une méthode « par lot ».
+Pas de cache maison (décision du 2026-12-29, BACK-2 : la mémoïsation par requête est écartée) :
+SQLAlchemy garde déjà chaque enregistrement une fois par clé et chaque relation chargée. Deux
+déclarations de `@exposed` (`core/models/base.py`) :
+
+- **`depends=("courses.children", "courses.periods")`** — les chemins des relations que lit la
+  propriété, comme le `@api.depends` d'Odoo. La liste les ajoute à sa requête (`selectinload`, une
+  requête par relation pour toute la page) ; un champ lié (`related_field`) dépend de sa relation
+  sans rien déclarer, `display_name` de `display_name_depends`. Un chemin qui ne désigne pas une
+  relation est ignoré. Exemples : heures enseignées d'un professeur (`courses.children`,
+  `courses.periods`, `courses.period_type.periods`, `courses.weighting_coefficient_ref`), salles à
+  attribuer d'un cours, ville du responsable d'un élève (`parent_links.parent`).
+- **`batch="_compute_x"`** — un champ calculé **par lot** : une méthode de **classe**
+  `(cls, db, records, fields)` qui reçoit **toutes** les lignes de la page et renvoie
+  `{champ: {id: valeur}}`. Une même méthode peut servir plusieurs champs, calculés à partir du même
+  résultat (`fields` dit lesquels sont demandés). `serialize_records` l'appelle **une fois par
+  page**, avant les lignes (`compute_batch`) ; la propriété, pour un enregistrement isolé (fiche,
+  appel interne), appelle la même méthode pour ce seul enregistrement (`batch_value(self, champ,
+  défaut)`) : **une seule implémentation** du calcul. Une `AccessDeniedError` levée pendant le calcul
+  d'une page fait retomber chaque ligne sur sa propriété, qui rend une valeur vide pour la seule
+  ligne concernée (§ 18.M). Champs par lot : `Course.student_ids` et `Course.student_previews`
+  (`_compute_rosters`, sur `student_timetable.effective_rosters` : élèves de la structure de tous
+  les cours en une requête, lignes d'aménagement de ces élèves en une, élèves détachés en une),
+  `Course.course_constraint_ids`, `Division.total_computed_student_count` et
+  `MefDivision.computed_student_count` (une requête groupée par classe et MEF).
+
+**4. Recherche par nom.** `GET /api/generic/{ressource}/name_search?q=&limit=&domain=` renvoie les
+`[id, display_name]` des enregistrements **lisibles** dont le nom correspond — le `name_search`
+d'Odoo, pour les listes de choix d'une relation, sans télécharger toute la ressource liée (FRONT-1 ;
+utilisée par les widgets de relation depuis le 2026-12-30, § 15.AS). Chaque mot de `q` doit figurer (casse ignorée) dans au
+moins une des colonnes de nom (`_rec_names_search`, à défaut `name` ; « dupont jean » trouve
+« DUPONT Jean »). `domain` : un domaine JSON en plus (le `domain` d'un champ many2one), compilé par
+`access_control` comme les droits. `limit` : 20 par défaut, 1 000 au plus. Ordre : celui du modèle.
+Les droits sont ceux d'une lecture ordinaire (filtre de lecture de l'utilisateur ; sans droit de
+lecture, une liste vide, comme la route de liste) ; le nom se lit comme les noms des liens d'une
+ligne (§ 18.D : en lot, traduit). Un modèle sans colonne de nom filtre sur son `display_name`,
+calculé en Python, parmi ses enregistrements lisibles — réservé de fait aux petites tables de
+liaison. Route déclarée avant `/{id}` ; absente d'une ressource virtuelle (`TransientModel`).
+
+**5. Ligne de contraintes d'une ressource : `HasResourceConstraint`**
+(`timetable_base/models/constraint.py`, GEN-6 point 3). L'enseignant et la classe recopiaient 18 et
+14 champs liés vers `ResourceConstraint`, et une propriété `constraint_record` qui refaisait sa
+requête à chaque lecture (18 requêtes par professeur d'une liste). Le mixin porte une seule fois :
+- la **relation** `constraint_record` (`viewonly`, `uselist=False`, jointure sur `resource_type` et
+  `resource_id`, sans clé étrangère), chargée en lot par les listes ;
+- les **champs liés**, générés à partir des colonnes de `ResourceConstraint` marquées
+  `info={"resources": ("Teacher", "Division")}`, dans l'ordre de la table, avec leur libellé propre
+  (`info["related_info"]`, à défaut celui de la colonne) — ajouter une contrainte horaire, c'est
+  ajouter une colonne marquée ; ces deux clés ne sont pas publiées dans le schéma ;
+- la **création** de la ligne (`_ensure_constraint_record`, appelée avant d'écrire un champ lié) ;
+- sa **suppression** avec la ressource (écouteur `after_delete` de l'ORM, même transaction, quel que
+  soit le chemin). Risque vérifié : la ligne restait orpheline, et SQLite réattribue l'identifiant
+  le plus haut une fois libéré — l'enseignant créé ensuite en héritait. La migration
+  `timetable_base` 1.12.0 (`pre_delete_orphan_resource_constraints`) retire les orphelines déjà
+  présentes et les doublons (la plus ancienne ligne est gardée) ; une orpheline dont l'identifiant a
+  déjà été réattribué n'est plus reconnaissable.
+
+S'utilise sur l'extension d'un modèle : `class TeacherTimetable(HasResourceConstraint,
+ModelExtension)` avec `_resource_type = "Teacher"`. Une extension n'apporte au modèle que ce
+qu'elle définit elle-même (`core/modules/extension.py`) : le mixin pose donc ses membres sur la
+classe de l'extension à sa déclaration (`__init_subclass__`). Schéma publié inchangé (vérifié :
+schémas de lecture, création et modification des professeurs, classes et contraintes identiques).
+`CRUDMixin._required_relation_keys` ne retient plus que les vrais many2one (une relation un-à-un
+« inverse » a la clé primaire pour colonne locale).
+
+**Mesures** (copie de la base de démo, administrateur de test, à chaud ; réponses identiques à
+l'octet avant et après) :
+
+| Liste | Avant | Après |
+|---|---|---|
+| `courses`, page 1 (500 lignes) | 3 854 requêtes, 1,27 s | 58, 0,19 s |
+| `courses`, page 2 (327 lignes ; audit : 2 368, 15 s) | 2 374, 1,01 s | 57, 0,15 s |
+| `teachers` (89 ; audit : 3 292) | 3 291, 0,55 s | 40, 0,07 s |
+| `divisions` (33) | 544, 0,15 s | 43, 0,09 s |
+| `students`, page 1 (500) | 682, 0,22 s | 183, 0,14 s |
+| `students`, page 2 (457) | 489, 0,19 s | 35, 0,12 s |
+| `mef_divisions` (41) | 109 | 23 |
+
+Reste sur la page 1 des élèves le calcul des cours sans accompagnant (`unaccompanied_courses`,
+heures accompagnées), une quarantaine de requêtes par élève accompagné (deux dans la base de
+démo) : la projection l'évite dans une liste qui ne l'affiche pas. Budgets : § 9.L.
+
+### I. Recherche au serveur : `domain=`, `order=`, `read_group`, champs calculés (2026-12-30)
+
+Audit d'architecture du 2026-12-29, [SEP-5](../audit_architecture.md#sep-5) temps 2, **côté serveur**.
+Le serveur sait désormais filtrer, trier, paginer et regrouper toute ressource lui-même, avec le
+langage de domaines des droits ; depuis le temps 2 côté front (§ 15.AT), toute liste d'une ressource
+passe par lui (le navigateur ne filtre, ne trie ni ne regroupe plus en TypeScript). Le code : `core/api/search.py`
+(capacités publiées, garde des domaines), `core/api/read_group.py`, `access_control.py`
+(`compile_search_domain`), `models/base.py` (`field_sql_expression`, ordre).
+
+**1. Domaine de recherche sur la route de liste.** `GET /api/generic/{ressource}?domain=<json>` : un
+domaine à la façon d'Odoo (`[["name", "ilike", "dup"], ["step", ">", 3]]`), compilé en SQL par le
+même compilateur que les droits (`access_control.compile_search_domain`), avec une **garde**
+(`search.ListDomainGuard`) qu'un domaine d'administrateur n'a pas :
+- seuls les champs que le modèle **publie filtrables** entrent dans un domaine (capacités relevées sur
+  le schéma de la ligne de liste, `register_capabilities`) : un champ privé (`password_hash`), un
+  champ non publié ou un champ calculé sans expression SQL est refusé (400) ;
+- une relation traversée (`subject_ids.code`, `any`, recherche par nom d'un lien) ne teste que les
+  lignes de la cible que l'utilisateur **lit** : la condition de lecture de la cible est ajoutée dans
+  la sous-requête. C'est nécessaire, et vérifié par un test : les règles de lecture de l'ORM
+  (§ 18.M) filtrent les entités d'une requête, pas celles d'une sous-requête `EXISTS`.
+
+Le domaine se combine aux autres paramètres : `ids`, `school_id`, filtres d'égalité, `fields` ou
+`projection`, `order`, `limit` (1 000 au plus) et `skip` ; `total` compte exactement les lignes
+lisibles qui le vérifient (même condition que la page). La sémantique est celle du navigateur : le
+jeu de cas commun (`domain_parity_cases.json`) est rejoué **à travers la route de liste**
+(`test_generic_search.py`), en plus du compilateur seul (`test_domain_parity.py`) et de
+l'évaluateur du navigateur (`domain.parity.test.ts`). Ajouts au langage, côté serveur :
+- un **many2one se désigne par sa clé étrangère**, comme chez Odoo : `["subject_id.name", "=", …]`,
+  `["subject_id", "any", [...]]`, et `["subject_id", "ilike", "math"]` cherche dans le nom de la
+  matière (comme une liste multiple, § 15.AO) ;
+- un **champ calculé qui a une expression SQL** se filtre comme une colonne (point 4) ;
+- `["display_name", "ilike", …]` cherche dans les colonnes de nom (`_rec_names_search`, à défaut
+  `name`) quand le nom d'usage est calculé en Python (seuls `like` et `ilike` y ont un sens) ;
+- les valeurs sont **converties** au type de la colonne : une date, une date-heure, une heure ou une
+  valeur d'énumération arrivent en texte dans le JSON (`"1980-01-16"`, `"PLACED"`) ;
+- un domaine mal formé (JSON invalide, terme incomplet, opérateur inconnu, `any` sans liste, date
+  illisible) est refusé en 400, jamais en erreur interne.
+
+Une **date-heure** (`create_date`…) se compare sur sa valeur stockée, en UTC : le navigateur envoie
+les bornes du **jour local** (`>=` et `<`, `listData.ts::serverDomainOf`, § 15.AT) plutôt qu'une
+égalité, comme l'évaluateur en mémoire compare le jour local (§ 15.AO). Une **ressource virtuelle** (`TransientModel`, ex. la TRMD)
+calcule ses lignes en Python : `domain` et `order` y sont refusés (400).
+
+**2. Ordre.** `order=` accepte les champs **publiés triables** : une colonne, ou un champ calculé qui a
+une expression SQL (`parse_order`, `search.check_order`). Un **lien** (clé étrangère, ou champ lié
+qui recopie une clé étrangère) se trie sur le **nom** de l'enregistrement lié, comme la liste du
+navigateur (§ 15.X) et comme Odoo trie un many2one sur l'ordre de sa cible : `name_order_keys` prend
+la colonne `name` d'un modèle au nom générique, sinon les colonnes directes de `_rec_names_search`
+(« nom, prénom »), sinon `__default_order__` ; la cible est lue sur un alias de sa **table**, hors
+règles de lecture, puisque son nom reste visible dans une ligne (§ 18.D). Les règles de
+`order_clauses` s'appliquent toujours : texte sans accents ni casse, valeurs vides en dernier, `id`
+pour départager — une pagination par `skip`/`limit` ne saute ni ne répète aucune ligne. Une
+énumération n'a plus de collation (`_collated`) : sous PostgreSQL, un type énuméré natif la refuse,
+et `order=gender` y échouait (erreur trouvée par le test des capacités, passé sous PostgreSQL).
+
+**3. `read_group`.** `GET /api/generic/{ressource}/read_group?domain=&groupby=&fields=&orderby=&lazy=&limit=&offset=`
+(route déclarée avant `/{id}`, absente d'une ressource virtuelle), le `read_group` d'Odoo : les
+groupes, leur effectif et leurs agrégats sont calculés par la base, en **une requête groupée**, plus
+une requête pour le nombre de groupes et une par modèle cible pour les noms (15 requêtes en tout sur
+l'établissement des budgets, quelle que soit sa taille).
+
+```json
+{"length": 31, "groups": [
+  {"subject_id": [5, "ALLEMAND LV1"], "__count": 13, "duration_minutes": 780,
+   "__domain": [["subject_id", "=", 5]]}
+]}
+```
+
+- `groupby` : champs publiés **regroupables**. Un lien donne `[id, nom]` (nom lu comme dans une
+  ligne) ; une liste multiple (many2many) met chaque ligne dans le groupe de chacune de ses valeurs
+  (jointure de la table d'association puis de la cible, quelle que soit la forme de l'association) ;
+  une date se regroupe par jour, semaine (du lundi), mois (par défaut) ou année : `birth_date:week`,
+  clé `"1980-01-14"` (début de la période ; `date_trunc` sous PostgreSQL, modificateurs de `date()`
+  sous SQLite) ; un booléen vide compte comme faux ; une valeur vide forme son propre groupe (`null`).
+- `fields` : `champ` (son agrégat déclaré) ou `champ:sum|avg|min|max|count`, sur un champ **déclaré
+  agrégeable** — capacité `aggregator` publiée dans le schéma, comme l'`aggregator` d'un champ
+  d'Odoo : `sum` par défaut pour une colonne numérique qui n'est ni l'identifiant, ni une clé
+  étrangère, ni un booléen (`generic.py::_default_aggregator`) ; `info={"aggregator": None}` le
+  retire, `info={"aggregator": "avg"}` en choisit un autre ; un champ calculé le déclare dans son
+  `info`. La clé de la réponse est la demande telle quelle (`step:avg`). `__count` est toujours là.
+- `orderby` : un regroupement demandé, `__count` ou un agrégat demandé, `asc` ou `desc` ; par défaut
+  les regroupements dans l'ordre, un lien trié sur le nom de la cible. Départage par les clés.
+- `lazy` (vrai par défaut) : seul le premier regroupement est fait, les suivants se demandent en
+  dépliant un groupe ; `lazy=false` : tous à la fois (une ligne par combinaison).
+- `__domain` : le domaine des lignes du groupe (le domaine demandé, puis la condition du groupe :
+  `= valeur`, `= false` pour le groupe vide, `>=`/`<` pour une période). La liste le reprend tel quel
+  pour charger les lignes d'un groupe déplié ; le test vérifie qu'il rend exactement les lignes
+  comptées.
+- `limit` (1 000 au plus, et par défaut) et `offset` : une page de groupes ; `length` les compte tous.
+- Droits : ceux d'une lecture ordinaire (filtre de lecture de l'utilisateur, garde du domaine) ; un
+  utilisateur sans droit de lecture reçoit `{"length": 0, "groups": []}`.
+
+**4. Champs calculés : une expression SQL, ou aucune capacité.** Le serveur ne trie, ne filtre et ne
+regroupe que ce qu'il peut écrire en SQL. Comme pour un champ calculé non stocké d'Odoo, un champ
+calculé **sans expression SQL** est désormais publié **ni triable, ni filtrable, ni regroupable**
+(`_publish_capabilities(…, sql=False)` ; un `info` du modèle ne peut pas le rendre capable) : une
+colonne qui ne se trie pas au serveur ne se présente plus comme triable. `field_sql_expression(modèle,
+champ)` dit si un champ en a une :
+- une **colonne** : elle-même ;
+- un **champ lié** (`related_field`) : la valeur de la cible en **sous-requête scalaire corrélée**
+  sur la relation, critères de la jointure compris (la ligne de contraintes d'un enseignant se
+  rejoint sur son type et son identifiant), sa valeur par défaut sans cible ; une chaîne de champs
+  liés (`School.academie_id` → ville → département) s'emboîte. La cible est lue sur un alias de sa
+  table, hors règles de lecture, comme le champ lié lui-même (D11, § 18.M) ; une relation sur le
+  modèle lui-même ou vers une propriété Python n'a pas d'expression ;
+- un champ exposé qui déclare **`@exposed(sql=lambda cls: …)`** : l'expression déclarée, qui doit
+  rendre la même valeur que la propriété et ne lire que des colonnes de la ligne (ou des champs liés),
+  jamais des lignes soumises aux droits ;
+- une `hybrid_property` qui a une expression (`@x.expression`) ;
+- `display_name` d'un modèle qui garde le nom générique (`CRUDMixin.display_name`) et a une colonne
+  `name` : cette colonne. Un nom redéfini en Python n'est ni triable ni regroupable ; il reste
+  **filtrable** (par `ilike`, recherche par nom) si le modèle a des colonnes de nom.
+
+Un test parcourt **tous les modèles** de l'instance et exécute, pour chaque champ, le tri s'il est
+publié triable, un filtre `!= false` s'il est publié filtrable, un `read_group` s'il est publié
+regroupable et l'agrégat s'il est déclaré (`test_every_published_capability_works_on_the_server`) :
+une capacité publiée est une capacité réelle du serveur. Le fichier passe sous SQLite et sous
+PostgreSQL (`SKOLASTIX_TEST_DB_BACKEND=postgres`).
+
+**Inventaire des champs calculés** (relevé le 2026-12-30 sur tous les modèles de l'instance ; « en
+liste » : colonne déclarée par un écran, affichée par défaut ou masquée ; toute autre colonne reste
+proposée par le sélecteur de colonnes) :
+
+| Modèle | Champ(s) | En liste | Décision |
+|---|---|---|---|
+| `teachers` (18), `divisions` (14) | contraintes horaires recopiées (`max_hours_per_day`…, `HasResourceConstraint`) | — | champ lié : expression SQL automatique |
+| `services` | `division_id`, `reduced_group_student_count` | par défaut | champ lié : expression SQL automatique |
+| `services`, `class_parts`, `mef_services`, `ref_cities`, `schools`, `service_repartitions` | `mef_id`, `ref_grade_id`, `alignment_color`, `division_id`, `academie_id`, `mef_service_id` | — | champ lié : expression SQL automatique |
+| `services`, `mef_services` | `total_weekly_duration_minutes` | par défaut (services) | `sql=` : somme des trois durées de la ligne ; agrégat `sum` (tableau croisé des services) |
+| `half_board_services` | `end_minutes_after_midnight` | — | `sql=` : début + durée |
+| 44 modèles au nom générique | `display_name` | — | la colonne `name` |
+| 49 modèles au nom redéfini (`teachers`, `students`, `courses`…) | `display_name` | — | ni triable ni regroupable ; filtrable par nom (`ilike`) pour 14 d'entre eux |
+| `divisions` | `total_forecast_student_count`, `total_computed_student_count` | par défaut | aucune capacité : somme et comptage sur des lignes soumises aux droits (liens MEF, élèves) ; une expression SQL les lirait sans droits. À stocker si le tri est demandé |
+| `mef_divisions` | `computed_student_count` | — | aucune capacité (comptage d'élèves, même raison) |
+| `subject_to_subject_constraints` | `summary` | par défaut | aucune capacité : texte traduit, composé en Python |
+| `student_course_adjustments` | `effective_begin_date`, `effective_end_date`, `state` | masquées | aucune capacité : lisent le projet d'accompagnement (droits) ; `state` dépend du jour |
+| `alternations`, `courses`, `subjects` | `week_calendar_ids`, `course_constraint_ids`, `student_ids`, `student_previews`, `subject_constraint_ids` | masquée (alternances) | aucune capacité : listes calculées |
+| `teachers` | 9 durées (`discipline_duration_minutes`, `hsa_duration_minutes`…) | — | aucune capacité : sommes sur les cours, services et missions |
+| `courses` | `weighted_duration_minutes`, `weekly_average_duration_minutes`, `unassigned_classroom_count`, `composition_mode`, `composition_mapping`, `has_heterogeneous_weighting`, `is_exported_to_sts` | — | aucune capacité : calcul Python sur les relations et les réglages |
+| autres | `classroom_is_group`, `is_conform`, `is_synced_with_mef_service`, 5 champs des projets d'accompagnement, `unaccompanied_courses`, `criterion_city_id`, 4 champs des créneaux, `week_calendars.end_date` | — | aucune capacité : calcul Python (réglages, calendrier, relations) |
+
+Les ressources virtuelles (`TransientModel`) gardent leurs capacités : leurs lignes sont calculées en
+Python, elles restent une autre source de données pour la liste (SEP-5 : comme les lignes d'un
+assistant).
+
+**Ce que voit l'utilisateur dès maintenant.** Le navigateur lit ces capacités telles quelles
+(§ 15.X) : les colonnes calculées sans expression SQL (effectifs des classes, heures des
+enseignants, résumé d'une règle entre matières…) ne se trient plus au clic, ne se proposent plus
+dans le filtre personnalisé ni dans le regroupement, alors que la liste du navigateur les triait
+encore en mémoire.
+
+**Mesures** (copie de la base de démo, administrateur de test, à chaud) : cours filtrés par
+`subject_id ilike "fran"` et triés sur le nom de la matière, 118 lignes : 12 requêtes, 10 ms ;
+`read_group` des cours par matière avec somme des durées (31 groupes) : 12 requêtes, 11 ms ; par
+enseignant (many2many, 85 groupes) : 12 requêtes ; des services par classe (champ lié) avec la somme
+des durées : 12 requêtes. Budgets (§ 9.L) : liste filtrée et triée 22 + 0, `read_group` 15 + 0.
+
+### J. Contrat typé de l'API : types TypeScript générés (`core/api/contract.py`, 2026-12-30)
+
+Audit d'architecture SEP-3 (points 1 et 2 ; le point 3, bandeau de nouvelle version, est au § 32.D).
+Les types de l'interface qui décrivent une réponse ou un corps de requête ne s'écrivent plus à la
+main : ils sont **générés depuis le schéma OpenAPI** de l'application par `openapi-typescript`
+(dépendance de développement, version épinglée). La dérive mesurée par l'audit (`Teacher.name`,
+déclaré au front, absent du serveur ; `Group.school_id` de même) ne peut plus se reproduire.
+
+**Le contrat, pas tout le schéma.** `/api/openapi.json` pèse 3 Mo (1 516 routes, dont 1 470 routes
+génériques par ressource). `contract.py::build_contract` en tire un document OpenAPI réduit,
+`frontend/src/types/api.contract.json` (92 ko) :
+
+- **les routes spécifiques** (tout ce qui n'est pas `/api/generic/…`) : paramètres, corps et
+  réponses en succès ;
+- **les modèles « cœur »** (`TYPED_RESOURCES`) : le schéma de lecture `<ressource>_ReadPayload` des
+  ressources que l'interface manipule dans son propre code (enseignants, salles, classes, créneaux,
+  cours…, ceux de `modules/timetable_base/types.ts`). En ajouter une quand le front a besoin de son
+  type ;
+- **les corps communs des routes génériques** (`SHARED_SCHEMAS`) : `CallPayload`,
+  `BulkDeletePayload`, `CopyPayload`, `ExportPayload`, `OnchangePayload`, `DefaultsPayload`.
+
+En sont retirés les textes des routes, les titres (libellés d'interface, qui changent sans changer le
+contrat), les valeurs par défaut (avec `defaultNonNullable`, une clé à défaut deviendrait
+obligatoire dans un corps), les réponses d'erreur (toujours l'enveloppe du § 18.J, lue par
+`ApiError`) et les clés propres à l'interface (`filterable`, `resource`, `ui_type`…). Trois
+précisions, sur les seuls schémas de lecture des ressources typées :
+
+- une colonne qui refuse `null` (`nullable: false`, publié par `generic.py`) est **obligatoire et
+  non nulle** : le schéma la dit facultative parce qu'une création peut l'omettre (valeur par
+  défaut), une lecture complète la fournit toujours ;
+- une relation possédée se lit en **identifiants** (les commandes `{id?, …}` du § 15.J ne servent
+  qu'à l'écriture) ;
+- un **champ calculé** prend le type de l'annotation de retour de sa méthode (`def display_name(self)
+  -> str`), comme un champ d'Odoo déclare le sien. Le schéma *vivant* ne change pas : il pilote le
+  rendu des champs (`interfaceTypeOf`), et typer ses champs calculés aurait changé l'affichage d'une
+  vingtaine d'entre eux (nombre aligné à droite, case à cocher, liste au lieu d'un texte…) — décision
+  d'apparence non prise.
+
+**Génération et vérification.** `npm run api:types` (`frontend/scripts/api-types.mjs`) fait écrire
+au serveur le contrat et le schéma des écrans (§ 28.R), puis en génère `src/types/api.generated.ts`
+et `src/types/ui.generated.ts` (`src/types/codegen.ts`, options : un type exporté par schéma sous
+son nom, `defaultNonNullable: false`). Les quatre fichiers sont commités. Leur fraîcheur est vérifiée
+en deux moitiés, sans outil de plus en CI : `backend/tests/test_api_contract.py` compare le contrat
+commité à celui que tire le code (ignoré si l'instance ne charge pas tous les modules du contrat :
+passe « sans module » du § 28.D, `x-skolastix-modules`), `src/types/codegen.test.ts` (Vitest)
+régénère les types depuis les deux JSON commités et les compare aux fichiers.
+
+**Côté interface.** `types/api.ts` nomme les types générés : `ApiSchema<'SolverResultBody'>`,
+`ReadRecord<'teachers'>`, et deux précisions pour une lecture qui garantit plus que le schéma :
+`Present<T, K>` (toujours là, jamais nul : les relations lues par la projection `grid`) et
+`Provided<T, K>` (toujours là, `null` possible : le créneau d'un cours non placé).
+`modules/timetable_base/types.ts` n'est plus que ces alias. `timetable_solver/api.ts` type ses corps
+et réponses (`ClaimBody`, `LeaseBody`, `ResumeBody`, `ReleaseBody`, `SolverResultBody`,
+`SolverClaimResponse`…), `services/api.ts` l'appel de méthode (`CallPayload`).
+
+**Plus de corps en `dict` libre** (point 2). `POST /api/solver/{kind}/result` reçoit un
+`SolverResultBody` (`schedule`, `id_by_index` obligatoires ; `lease_id`, `engine_version`, `step`,
+`course_ids`, `soft_freeze`, `replace_rooms_with_groups`, `keep_lease`, `cancelled`) ; un champ
+manquant ou mal typé est un 422 `VALIDATION_ERROR` avant toute écriture (`lease_id` reste
+facultatif dans le corps : son absence garde son code, `SOLVE_LEASE_REQUIRED`). Les routes du calcul
+dans le navigateur déclarent leurs réponses (`response_model` : `SolverClaimResponse`,
+`SolverRenewResponse`, `SolverResumedResponse | SolverAlreadySavedResponse`,
+`SolverReleaseResponse`, `SolverModeResponse`, `SolverProblemResponse`, `SolverResultResponse`) ;
+le type de calcul est une énumération (`ClientSolveKind`), dont l'interface tire `SolverProblemKind`.
+`simulate-change` et `apply-change` n'existent plus (SEP-4). L'appel de méthode (`CallPayload`)
+prend des **valeurs JSON** (`args: List[JsonValue]`, `kwargs: Dict[str, JsonValue]`) au lieu
+d'`Any` ; la signature de la méthode reste son propre contrat (un type par méthode demanderait de
+publier chaque signature : non fait). `test_api_contract.py::test_no_free_dict_request_body_left`
+vérifie qu'aucune route n'a plus de corps sans modèle nommé.
+
+**Reste** : les réponses des autres routes spécifiques (`whoami`, console d'instance, assistant IA…)
+n'ont pas de `response_model` — leurs types générés sont `unknown` ; les en déclarer un est le moyen
+de les typer au front. Les corps de ces routes (`LocalLoginPayload`, `ChatPayload`…) sont générés mais
+pas encore employés par leurs appelants.
+
+### K. Unicité déclarative : `_unique`, l'équivalent des `_sql_constraints` d'Odoo (`core/models/unique.py`, 2026-12-30)
+
+Audit d'architecture GEN-6 point 2. Avant, une règle d'unicité s'écrivait à la main dans un
+`@constrains` : une requête qui cherche un doublon, puis une `ValueError`. Une requête de plus à chaque
+écriture, et aucune protection contre deux écritures simultanées (chacune vérifie, ne voit rien,
+écrit). À l'inverse, les contraintes en base existantes (`UniqueConstraint`) protégeaient, mais leur
+violation donnait le message générique « Cette opération viole une contrainte d'unicité… ».
+
+**La déclaration.** Un modèle déclare ses règles une fois, avec leur message :
+
+```python
+class MefService(Base):
+    _unique = [
+        ("uq_mef_services_mef_subject", ("mef_id", "subject_id"),
+         N_("Un MefService existe déjà pour ce couple MEF/matière.")),
+    ]
+```
+
+- **Une contrainte en base nommée.** `Base.__init_subclass__` ajoute `UniqueConstraint(*colonnes,
+  name=nom)` au `__table_args__` de la classe **avant** que SQLAlchemy ne construise la table : la
+  règle est connue de l'indexation automatique des clés étrangères (§ 9, BACK-3), qui ne pose pas
+  d'index sur une clé étrangère placée en tête d'une règle (l'index de la règle sert aux mêmes
+  lectures). C'est la base qui tient la règle, pour toute écriture (API, import, assistant, script,
+  assistant IA) et contre deux écritures simultanées. **Plus aucune requête de vérification.**
+- **Le message.** `CRUDMixin.create()`/`update()` lèvent, à la place de l'`IntegrityError` du moteur,
+  une `UniqueViolationError` (code `UNIQUE_VIOLATION`, 400 comme les autres refus de validation ;
+  `details.constraint` et `details.columns`) qui porte le message traduit de la règle. Elle hérite
+  aussi de `ValueError` : un assistant ou un import qui relève les `ValueError` la relève avec son
+  message. Le gestionnaire d'`IntegrityError` de l'API (§ 18.J) et l'import générique (§ 29)
+  traduisent de même une violation survenue à une autre écriture (vidage de session ailleurs).
+- **Reconnaître la règle violée, sous les deux moteurs.** PostgreSQL donne le nom de la contrainte
+  (diagnostic de psycopg, état `23505`), sa table et sa clé (`Key (a, b)=(…)`) ; SQLite ne donne que la
+  table et les colonnes (`UNIQUE constraint failed: t.a, t.b`), ou le nom pour un index sur une
+  expression. Chaque règle est donc inscrite par son nom **et** par sa table et l'ensemble de ses
+  colonnes ; deux règles d'une même table sur les mêmes colonnes sont refusées à la déclaration.
+  Une violation d'une unicité non déclarée (colonne `unique=True`, comme un code ou l'identifiant
+  externe) reçoit un message tiré du libellé de ses champs (« La valeur du champ « Code de la classe »
+  est déjà utilisée par un autre enregistrement. ») ; à défaut de modèle, la description du code. Une
+  autre violation (clé étrangère, `NOT NULL`, `CHECK`) garde `INTEGRITY_ERROR`.
+- **NULL.** SQLite et PostgreSQL tiennent deux `NULL` pour distincts : une règle ne vaut que pour les
+  lignes dont toutes les colonnes sont renseignées. L'enseignant sans date de naissance n'était déjà
+  pas contrôlé ; un enseignant sans prénom, une ville sans code postal ne le sont plus (voir spec.md).
+- **Limites.** Une règle porte sur des colonnes de sa propre table : une unicité calculée ou
+  conditionnelle reste un `@constrains`. La paire de sites (`SiteTravelTime`) garde son contrôle, qui
+  donne le même message avant l'écriture (exception de l'audit) ; la base tient en plus la règle
+  `uq_site_travel_pair`. Un module ne déclare pas de règle sur le modèle d'un autre
+  (`ModelExtension` refuse `_unique`) : une contrainte en base vaut pour toute la base, alors qu'un
+  module s'active base par base (§ 28.M).
+
+**Les bases existantes** (§ 28.C, `core/modules/schema.py`). L'ajout automatique du schéma crée la
+contrainte manquante sous la forme d'un **index unique du même nom** (SQLite n'ajoute pas de
+contrainte à une table existante sans la recréer) : une base neuve a une contrainte de table, une base
+mise à niveau un index unique, même nom, même effet. Une contrainte est présente si la base a une
+contrainte ou un index unique de ce nom, ou sur les mêmes colonnes (`missing_schema` la signale sinon,
+la mise à niveau se déclenche). **Avant d'en créer une seule**, toutes les tables concernées sont
+examinées : si l'une a déjà des doublons, la mise à niveau est refusée (`DuplicateRowsError`) avec la
+liste des lignes en double — table, colonnes, nombre et identifiants, jamais les valeurs (elles
+peuvent être personnelles, et finissent dans le message d'indisponibilité de la base). La base est
+restaurée ; l'administrateur corrige les doublons, puis relance `python -m backend.app.core.modules
+sync`. Rien n'est supprimé d'office, sauf les doublons de lignes de contraintes horaires, retirés
+depuis `timetable_base` 1.12.0 (script passé de `post_` à `pre_` pour s'exécuter avant). Les
+migrations `base_school` 1.13.0 et `timetable_preparation` 1.1.0 retirent ensuite les index de clé
+étrangère que les nouvelles règles rendent redondants (`drop_index_covered_by_unique`).
+
+**Règles livrées** (25) : les 14 contraintes déjà en base, qui gardent leur nom et reçoivent un message
+(filtres personnels, modèles d'export, correspondances d'import, identités de connexion, liens de
+parties de classe, contraintes entre matières, salles demandées, réglages d'un jour, paire de sites,
+créneaux, pondérations d'un intervenant, préférences de niveau, budgets TRMD) et l'index unique du code
+de période par calendrier (§ 10.E) ; les 8 contrôles écrits à la main de l'audit (MEF et matière,
+service MEF et lien MEF/classe, identité d'un enseignant, répartition d'un service, seuil d'une
+spécialité, ville — les deux contrôles, celui de `base_school_french` compris) et 4 autres du même
+patron (MEF et classe, vœu de spécialité, responsable d'un élève, rattachement à une partie de
+classe) ; la ligne de contraintes horaires d'une ressource (GEN-6 point 3). Tests :
+`backend/tests/test_unique_constraints.py` (déclaration, chaque règle reconnue sous les deux moteurs
+et traduite, ORM, API, import, écritures simultanées, mise à niveau SQLite et PostgreSQL), et les
+migrations dans les dossiers de tests des modules.

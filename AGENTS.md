@@ -1,7 +1,7 @@
 Contexte du projet, à lire avant d'intervenir :
 
 - [specs/architecture.md](specs/architecture.md) — architecture technique : 3 tiers, moteurs de résolution,
-  frontend, sécurité, déploiement.
+  frontend, sécurité, déploiement ; un sommaire, chaque section dans `specs/architecture/` (numéros inchangés).
 - [specs/](specs/) — corpus fonctionnel UNIQUE, mis à jour au fil des évolutions (pas un dossier
   par fonctionnalité) :
   - [spec.md](specs/spec.md) — spécification fonctionnelle de référence ;

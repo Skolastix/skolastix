@@ -10,6 +10,8 @@
 #   backend     pytest, deux passes : « complet » (tous les modules d'instance.example.yaml) et
 #               « socle » (base_school et timetable_base seulement : la passe « sans module » du
 #               § 28.D, qui prouve que le socle tourne sans les modules optionnels) ;
+#               la passe « complet » vérifie aussi le dossier d'architecture (test_architecture_docs.py :
+#               renvois « architecture.md § N.X », chemins cités, référence générée à jour, § 9.O) ;
 #   bundle-e2e  l'IHM construite (vite build), servie par le process FastAPI avec la politique de
 #               sécurité du contenu de production, pilotée par Chromium (test_spa_bundle_e2e.py) ;
 #   frontend    vue-tsc (npm run typecheck) et Vitest (npm run test:unit) ;

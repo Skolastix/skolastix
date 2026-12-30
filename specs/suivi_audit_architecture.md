@@ -2471,3 +2471,66 @@ préalable par `ensure_database_ready`, avec sauvegarde) :
   - la passe PostgreSQL complète de la suite n'a pas été lancée ; les tests PostgreSQL du mécanisme
     créent leur propre base jetable ;
   - suite complète du back non lancée (consigne) ; navigateur non utilisé.
+
+### 27. TRANS-2 point 3 — `architecture.md` découpé sans renuméroter, test des renvois, listes générées — vague 2 — fait
+
+- **Découpage.** `specs/architecture/` : 34 fichiers, un par section (`01-vision.md` … `34-jeu-demonstration.md`,
+  noms courts sans accents, numéro sur deux chiffres pour l'ordre), coupés par script aux titres `## N.` hors
+  des blocs de code ; contenu **identique** (vérifié : la concaténation des fichiers redonne l'ancien texte,
+  aux seuls séparateurs `---` entre sections près), plus une ligne de retour au sommaire en tête de chaque
+  fichier. `specs/architecture.md` (87 lignes au lieu de 12 886) : en-tête, vue d'ensemble, mode de lecture
+  (on suit le numéro), une ligne « par numéro » (1 à 34), puis les sections par thème, comme l'audit —
+  vue d'ensemble §§ 1, 2, 7, 23 ; socle §§ 5, 11, 16 à 19, 24, 25, 28, 29 ; calcul §§ 4, 8, 10, 12 à 14,
+  20, 21, 26 ; interface §§ 6, 15, 30 à 32 ; exploitation §§ 3, 9, 22, 27 ; métier §§ 33, 34 (les 34
+  sections existantes, aucune oubliée). **Liens** : aucun lien `#ancre` interne ni entrant
+  (`architecture.md#…`) dans le dépôt ; les liens relatifs des sections (autres specs, archive, audit,
+  `generic.py`) préfixés de `../`, tous vérifiés. Liens entrants vers `specs/architecture.md` (README,
+  AGENTS, `user_doc/`, site, code) : toujours justes (le sommaire) ; README § 27.G pointe désormais
+  sur `27-deploiement.md`. Le site VitePress ne dépend pas de `specs/` (seulement un lien GitHub vers
+  `architecture.md`, toujours valide) ; l'assistant IA n'indexe que `user_doc/`. Aucun test ne lisait
+  `architecture.md`.
+- **Test des renvois** — `backend/tests/test_architecture_docs.py` (pytest, donc en CI sans étape de plus ;
+  ~6 s) : (1) un fichier par numéro, titre `## N.` conforme, tous cités au sommaire, liens du sommaire
+  valides ; (2) chaque « architecture.md § N » / « § N.X » (lettres, `J.1`, `C bis`) des fichiers suivis
+  ou nouveaux non ignorés — code, tests, documents, archive comprise ; « audit_architecture.md § » exclu —
+  renvoie à une section et une sous-section `### X.` existantes : **1 102 renvois dans 549 fichiers, un seul
+  cassé** (`test_ui_menu_access.py` : § 31.F → § 31.E, corrigé) ; (3) chaque chemin cité entre accents graves
+  dans `specs/architecture/*.md` (2 143 cités) existe, en chemin complet ou en fin de chemin, `x.py` pouvant
+  être un paquet et `backend/requirements` la paire `.in`/`.txt` ; dossiers produits à l'exécution ou à la
+  construction ignorés (`logs/`, `run/`, `dist/`, `pkg/`…). **49 chemins distincts introuvables au départ**, puis
+  **corrigés** dans le texte : `backend/tests/conftest.py` → `backend/conftest.py`, tests des moteurs
+  passés dans `timetable_solver/tests/`, `wizard_*.py` → `wizards/*.py` (5 assistants, dont un titre de
+  § 21.C/D), `backend/app/models/wizard_teacher_assignment.py`, `timefold_engine/constraints.py`,
+  `scoreComparison.ts`, `user_accounts.py` (`base_school`), gabarit `timetable_base/reports/timetable.html`,
+  fixtures STS (`base_school_french/tests/fixtures/`), renvoi « §22 » → § 20 ; § 15.T décrivait encore
+  `WriteTokenMiddleware` comme actuel (remplacé par `check_write_token`, § 16.A) et § 12 `solver.py` comme
+  actuel (précisés) ; le renvoi à un fichier de mémoire d'agent hors du dépôt (`project_service_layer.md`)
+  retiré. **Reste : 28 exceptions commentées** (`CITED_PATH_EXCEPTIONS`), toutes présentées comme telles par
+  le texte : 19 anciens noms ou fichiers supprimés (« ex- », « supprimé », « anciennement »), 9 hors du
+  dépôt (fichier d'Odoo, outil `coverage.py`, fichiers publiés par le site ou la version, gabarit de nom,
+  exemple de lien). (4) une exception devenue inutile fait échouer le test. Ce n'est pas une exception
+  temporaire : aucun renvoi cassé n'est toléré. **Non fait** : les **noms de fonctions** cités (la
+  recommandation de l'audit les mentionne) — trop ambigus à vérifier sans faux positifs (méthodes d'Odoo,
+  de SQLAlchemy, de Vue citées pour comparaison).
+- **Listes générées** — `tools/docs/architecture_reference.py` écrit `specs/architecture/reference-genere.md`
+  (commité, 171 lignes) : modules et dépendances, routes génériques (modèles de chemin communs aux 114
+  ressources) et spécifiques par module, les 21 `TransientModel` (ressource, classe, module, fichier),
+  les 24 paramètres système dans l'ordre de la page Réglages (type, rubrique, module, libellé). Fraîcheur
+  vérifiée par le même test (`render()` comparé au fichier, ~5 s pour charger l'application), sautée si les
+  modules chargés diffèrent de ceux notés dans le fichier (passe « socle » de la CI), comme le contrat de
+  l'API (entrée 24). Le texte renvoie à la référence au lieu de compter : § 5.B (« leur nombre augmente
+  avec les modules ») et § 28.Q (« Trois `TransientModel` » → ceux du tableau de bord, liste complète
+  dans la référence).
+- **Les trois dérives citées par l'audit** : vérifiées corrigées (entrée 15) — § 5.B : `GET`/`POST`/`PATCH`/
+  `DELETE`, « il n'y a pas de `PUT` » (la référence générée le montre) ; plus d'affirmation d'un
+  `TransientModel` unique ; § 18.D : « Historique : la route supprimée », usage par le front daté.
+- **Documentation** : `architecture.md` (sommaire), § 9.O (nouveau : découpage, test, référence générée),
+  en-tête de `ci.yml` (une ligne), `AGENTS.md` (une ligne), index de la mémoire du dépôt.
+- **Tests** : `test_architecture_docs.py` 5 réussis ; avec `test_untranslated_texts.py`,
+  `test_architecture.py`, `test_ui_menu_access.py` : **39 réussis**. `ratchet.py all` : ruff 1 108, mypy 203,
+  ESLint 1 047, knip 0 — tous égaux à la référence. Suite complète non lancée (consigne).
+- **Écarts et restes** : renvois **internes** « § N.X » sans « architecture.md » (entre sections) non
+  vérifiés — beaucoup visent `spec.md` ou un plan, l'ambiguïté donnerait des faux positifs ; un renvoi
+  suspect vu au passage (§ 3.C « voir §20.B », pas de CI pour PostgreSQL) laissé tel quel. Le découpage
+  rend les sections longues (§ 15 : 3 200 lignes, § 28 : 1 735) plus faciles à ouvrir mais pas plus
+  courtes : les découper davantage changerait les lettres, donc non fait.
