@@ -2819,7 +2819,7 @@ Rien n'a changé à l'écran. La question, pour chacun : faut-il l'activer ?
 | N° | Sujet | Choix retenu | Entrée |
 |---|---|---|---|
 | 4 | Opérateurs `!=` et `not in` | Ils incluent les valeurs vides, comme dans Odoo, règles de droits comprises — **validé le 2026-12-30** | 8 |
-| 5 | Colonnes calculées sans expression SQL | Elles ne se trient plus et n'ont plus de sous-total | 18-19 |
+| 5 | Colonnes calculées sans expression SQL | Elles ne se trient plus et n'ont plus de sous-total — **décidé le 2026-12-30 : pas de doublon Python/SQL.** (1) Arithmétique sur les colonnes de la ligne : `hybrid_property`, un seul calcul valable en Python et en SQL (remplace les deux `sql=` existants, `total_weekly_duration_minutes` et `end_minutes_after_midnight`). (2) Champs calculés **stockés** (le `store=True` d'Odoo) comme mécanisme générique du socle, recalculés quand leurs `depends=` changent, activés champ par champ : effectifs des classes, heures des enseignants, et les cinq champs du n° 19. Chantier à concevoir avant d'écrire du code (recalcul, migration de remplissage, écritures SQL brutes des données de démonstration) | 18-19 |
 | 6 | Unicité et valeurs vides | Deux valeurs vides sont distinctes (ville sans code postal, enseignant sans prénom) ; le code INSEE ne fait plus partie de la règle des villes ; un lien MEF/classe ne se duplique plus seul — **validé le 2026-12-30** | 26 |
 | 7 | Base qui contient des doublons | Sa mise à niveau est refusée, avec la liste des doublons ; la correction se fait en SQL, l'application n'a pas d'outil | 26 |
 | 8 | Nom du libellé dans les `ui.json` | `label` seul ; `string` et `overrideLabel` sont refusés au démarrage | 24 |
