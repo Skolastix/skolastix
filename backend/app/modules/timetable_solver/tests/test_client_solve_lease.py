@@ -184,6 +184,25 @@ def test_grid_gesture_keeps_the_exclusive_mode_and_the_write_token(db):
     assert not _placed(db)
 
 
+def test_place_displacing_with_form_values_keeps_the_exclusive_mode_and_the_write_token(db):
+    """« Retirer et placer » depuis une fiche (place et champs de la fiche, `values`) : même appel
+    générique, mêmes garde-fous que les gestes de la grille ; rien n'est écrit."""
+    course_id = db.query(Course).one().id
+    timeslot_id = db.query(Timeslot).order_by(Timeslot.id).first().id
+    call = f"/api/generic/courses/{course_id}/call/place_displacing"
+    kwargs = {"timeslot_id": timeslot_id, "displace_ids": [], "values": {"is_co_teaching": True}}
+
+    stale = client.post(call, headers=_as("martin", **{"X-Write-Token": "jeton-perime"}), json={"kwargs": kwargs})
+    assert stale.status_code == 409 and stale.json()["code"] == "WRITE_TOKEN_STALE"
+
+    assert _claim().status_code == 200
+    refused = client.post(call, headers=_as("martin"), json={"kwargs": kwargs})
+    assert refused.status_code == 423 and refused.json()["code"] == "SOLVE_IN_PROGRESS"
+    assert not _placed(db)
+    db.expire_all()
+    assert db.query(Course).one().is_co_teaching is False
+
+
 def test_engine_of_another_version_is_refused_before_anything_is_locked(db):
     refused = _claim(engine_version="0.0.0+ancien")
     assert refused.status_code == 409

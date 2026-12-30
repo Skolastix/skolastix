@@ -38,7 +38,44 @@ export function runErrorBehavior(error: unknown): boolean {
   return true;
 }
 
+// --- Rattrapage d'un enregistrement refusé ---
+//
+// Un comportement agit APRÈS coup : l'enregistrement a échoué, la fiche reste « modifiée ». Pour
+// certains refus, l'utilisateur peut régler le problème et enregistrer quand même : un chevauchement
+// (`PLACEMENT_CONFLICT`) se règle en retirant les cours qui gênent, et la saisie de la fiche part
+// avec la place, dans la même transaction (Course.place_displacing, `values`). Le rattrapage est
+// lancé par `updateGenericItem` (services/api.ts), comme la confirmation à l'enregistrement : la
+// promesse de l'enregistrement attend la décision de l'utilisateur, puis rend l'enregistrement relu
+// (la fiche n'est plus modifiée, la liste suit) ou échoue sans message (rien n'a été enregistré, la
+// fiche garde sa saisie). Les écrans n'en savent rien.
+
+/** Ce qu'envoyait l'enregistrement refusé (PATCH générique). */
+export interface RefusedWrite {
+  resource: string;
+  id: number;
+  values: Record<string, unknown>;
+}
+
+/** Rend `null` pour ne pas prendre le refus en charge (il est alors traité comme toute erreur) ;
+ *  sinon une promesse de l'enregistrement relu, ou de `null` si rien n'a été enregistré (fenêtre
+ *  fermée, autre choix, autre erreur — déjà affichée par le rattrapage). */
+export type WriteRecovery = (error: ApiError, write: RefusedWrite) => Promise<Record<string, unknown> | null> | null;
+
+const recoveries = new Map<string, WriteRecovery>();
+
+export function registerWriteRecoveries(map: Record<string, WriteRecovery>): void {
+  for (const [code, recovery] of Object.entries(map)) recoveries.set(code, recovery);
+}
+
+/** Lance le rattrapage enregistré pour le code de l'erreur ; `null` s'il n'y en a pas ou s'il ne
+ *  prend pas ce refus en charge. */
+export function runWriteRecovery(error: unknown, write: RefusedWrite): Promise<Record<string, unknown> | null> | null {
+  if (!(error instanceof ApiError) || error.handled) return null;
+  return recoveries.get(error.code)?.(error, write) ?? null;
+}
+
 /** Pour les tests. */
 export function resetErrorBehaviors(): void {
   behaviors.clear();
+  recoveries.clear();
 }

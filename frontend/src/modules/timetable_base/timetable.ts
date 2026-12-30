@@ -11,6 +11,7 @@ import * as api from '../../services/api';
 import * as timetableApi from './api';
 import { standardTimeslotStep } from './durationStep';
 import type { ApiError } from '../../services/apiError';
+import type { RefusedWrite } from '../../services/errorBehaviors';
 import { useDataStore } from './stores/data';
 import { useGridStore, readGridPreferences, writeGridPreferences } from './stores/grid';
 import { genericCacheKey } from '../../composables/useGenericCache';
@@ -666,10 +667,27 @@ export interface PendingConflict {
   // avec le cours.
   durationMinutes?: number;
   conflicts: timetableApi.PlacementConflict[];
+  /** Refus venu de l'enregistrement d'une fiche (formulaire générique, liste, Fiche T) : ce qu'elle
+   *  envoyait. « Retirer et placer » l'enregistre avec la place, dans la même transaction. */
+  values?: Record<string, unknown>;
 }
 
 /** Dépôt refusé pour chevauchement, en attente de la décision de l'utilisateur. */
 export const pendingConflict = ref<PendingConflict | null>(null);
+
+// Enregistrement de fiche en attente de la décision prise dans la fenêtre (`recoverCourseWrite`) :
+// reçoit l'enregistrement relu, ou `null` si rien n'a été enregistré.
+let waitingWrite: ((record: Record<string, unknown> | null) => void) | null = null;
+
+function currentConflict(): PendingConflict | null {
+  return pendingConflict.value;
+}
+
+function settleWrite(record: Record<string, unknown> | null) {
+  const settle = waitingWrite;
+  waitingWrite = null;
+  settle?.(record);
+}
 
 /**
  * Comportement du code `PLACEMENT_CONFLICT` (audit d'architecture SEP-6 point 4, enregistré par
@@ -679,6 +697,8 @@ export const pendingConflict = ref<PendingConflict | null>(null);
  * demandée (un simple message est alors affiché).
  */
 export function openPlacementConflict(error: ApiError): boolean {
+  // Une fiche attend déjà la décision de la fenêtre : pas de seconde fenêtre par-dessus (simple message).
+  if (waitingWrite && pendingConflict.value) return false;
   const course = error.details.course as timetableApi.PlacementConflictCourse & { name?: string } | undefined;
   const conflicts = error.details.conflicts as timetableApi.PlacementConflict[] | undefined;
   if (!course || course.timeslot_id == null || !Array.isArray(conflicts) || !conflicts.length) return false;
@@ -693,6 +713,24 @@ export function openPlacementConflict(error: ApiError): boolean {
     conflicts,
   };
   return true;
+}
+
+/**
+ * Rattrapage de `PLACEMENT_CONFLICT` à l'enregistrement d'une fiche de cours (suivi de l'audit,
+ * décision n° 11 ; services/errorBehaviors.ts) : la même fenêtre s'ouvre, et l'enregistrement de la
+ * fiche attend la décision. « Retirer N cours et placer » envoie la saisie de la fiche avec la place
+ * (`place_displacing`, `values`) : tout passe ou rien. Les autres issues (« Annuler », « Échanger »,
+ * autre erreur) n'enregistrent pas la fiche, qui garde sa saisie.
+ */
+export function recoverCourseWrite(error: ApiError, write: RefusedWrite): Promise<Record<string, unknown> | null> | null {
+  const course = error.details.course as { id?: number } | undefined;
+  if (write.resource !== 'courses' || course?.id !== write.id || waitingWrite) return null;
+  if (!openPlacementConflict(error) || !pendingConflict.value) return null;
+  // L'identifiant n'est pas un champ à écrire.
+  const values = { ...write.values };
+  delete values.id;
+  pendingConflict.value = { ...pendingConflict.value, values };
+  return new Promise(resolve => { waitingWrite = resolve; });
 }
 
 /** Cours renvoyés par le serveur après un geste : chacun remplace le sien dans la grille, et les
@@ -736,6 +774,7 @@ function patchCourseOptimistically(courseId: number, patch: Partial<Course>): ()
 
 export function cancelConflict() {
   pendingConflict.value = null;
+  settleWrite(null);
 }
 
 /** « Retirer N cours et placer » : une seule transaction côté serveur ; puis, si demandé, placement
@@ -746,22 +785,34 @@ export async function resolveConflictByDisplacing(replaceAutomatically: boolean)
   const oldScore = scoreData.value ? { ...scoreData.value } : null;
   const displaceIds = pending.conflicts.map(c => c.course_id);
   const before = snapshotPlaces([pending.courseId, ...displaceIds]);
+  const values = pending.values;
   try {
-    const response = await timetableApi.placeCourseDisplacing(pending.courseId, pending.timeslotId, displaceIds, pending.weekType, pending.durationMinutes);
+    const response = await timetableApi.placeCourseDisplacing(pending.courseId, pending.timeslotId, displaceIds, pending.weekType, pending.durationMinutes, values);
     pendingConflict.value = null;
     applyServerCourses(response.courses);
     // Listes et fiches de cours (le conflit a pu venir du formulaire générique) : à relire.
     void host().invalidateResource('courses');
+    // Fiche : sa saisie est enregistrée avec la place ; elle reçoit l'enregistrement relu.
+    if (waitingWrite) {
+      const placed = response.courses.find(c => c.id === pending.courseId) as Record<string, unknown> | undefined;
+      settleWrite(await api.fetchGenericItem('courses', pending.courseId).catch(() => placed ?? null));
+    }
+    // « Annuler » ne remet que des places : pas proposé quand la saisie d'une fiche est partie avec.
     await refreshScoreAndNotify(oldScore, $ngettext(
       'Cours placé ; %{count} cours retiré de la grille.',
       'Cours placé ; %{count} cours retirés de la grille.',
-      displaceIds.length, { count: displaceIds.length }), restorePlacesUndo(before, 'displace'));
+      displaceIds.length, { count: displaceIds.length }), values ? undefined : restorePlacesUndo(before, 'displace'));
     const [place] = getModuleHooks('placeCourses');
     if (replaceAutomatically && place) await place(displaceIds, { origin: 'conflict', silent: true, softFreeze: false });
   } catch (err: unknown) {
-    // Encore un conflit : la fenêtre se rouvre avec les cours qui gênent encore.
+    // Encore un conflit : la fenêtre se rouvre avec les cours qui gênent encore — et, venue d'une
+    // fiche, garde sa saisie (la fiche attend toujours). Autre erreur : message, rien d'enregistré.
     pendingConflict.value = null;
     host().notifyError(err, $gettext('Impossible de retirer les cours gênants.'));
+    // (Relu par une fonction : TypeScript croit encore la valeur à `null` après l'affectation.)
+    const reopened = currentConflict();
+    if (reopened && values) pendingConflict.value = { ...reopened, values };
+    else settleWrite(null);
   }
 }
 
@@ -772,6 +823,8 @@ export async function resolveConflictBySwap() {
   const oldScore = scoreData.value ? { ...scoreData.value } : null;
   const before = snapshotPlaces([pending.courseId, pending.conflicts[0].course_id]);
   try {
+    // L'échange ne pose que les places : une fiche en attente garde sa saisie, à enregistrer.
+    settleWrite(null);
     const response = await timetableApi.swapCourses(pending.courseId, pending.conflicts[0].course_id, pending.timeslotId, pending.weekType);
     pendingConflict.value = null;
     applyServerCourses(response.courses);
@@ -1142,5 +1195,6 @@ export function setupTimetable(appHost: AppHost): AppHooks {
     // Pas des durées des formulaires génériques : celui de la grille (durationStep.ts).
     durationStep: () => standardTimeslotStep(appHost.queryClient),
     errorBehaviors: { PLACEMENT_CONFLICT: openPlacementConflict },
+    writeRecoveries: { PLACEMENT_CONFLICT: recoverCourseWrite },
   };
 }

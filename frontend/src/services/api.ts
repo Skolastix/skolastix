@@ -3,6 +3,7 @@ import { askSaveConfirmation } from '../composables/useSaveConfirmation';
 import { getSelectedDatabase, clearSelectedDatabase, databaseChangedElsewhere } from './dbSession';
 import { BUILD_HEADER, checkServerBuild } from './appVersion';
 import { ApiError } from './apiError';
+import { runWriteRecovery } from './errorBehaviors';
 import type { ApiSchema } from '../types/api';
 
 export { ApiError, isApiError, errorMessage } from './apiError';
@@ -499,6 +500,16 @@ export async function updateGenericItem(resourceName: string, id: number, payloa
     });
     return await response.json();
   } catch (error) {
+    // Refus que l'utilisateur peut régler (services/errorBehaviors.ts, rattrapage) : ex. un
+    // chevauchement, réglé dans la fenêtre de conflit, qui enregistre alors la saisie avec la place.
+    // L'enregistrement attend sa décision ; abandonné, il échoue sans autre message.
+    const recovery = runWriteRecovery(error, { resource: resourceName, id, values: payload });
+    if (recovery) {
+      const record = await recovery;
+      if (record) return record;
+      (error as ApiError).handled = true;
+      throw error;
+    }
     // Confirmation à l'enregistrement (composables/useSaveConfirmation.ts) : le serveur demande des
     // choix avant d'écrire — boîte de dialogue, puis le même enregistrement rejoué avec les choix.
     const spec = confirmations ? null : confirmationSpec(error);

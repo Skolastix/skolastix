@@ -856,39 +856,75 @@ def make_create_endpoint(model, payload_schema):
         return sqla_to_dict(new_item)
     return create_endpoint
 
+# Schéma de mise à jour de chaque ressource (rempli avec les routes, en fin de fichier) : relu par
+# `form_update_values` pour valider des valeurs de fiche reçues hors du PATCH.
+UPDATE_SCHEMAS: Dict[type, type[BaseModel]] = {}
+
+
+def prepare_update_values(db: Session, item, payload: Dict[str, Any], confirmations: Optional[str] = None) -> Dict[str, Any]:
+    """
+    Chemin d'écriture d'une fiche (PATCH générique), de la charge utile validée par le schéma de
+    mise à jour jusqu'aux valeurs que reçoit `item.update()` : nettoyage (`clean_payload`), champs
+    d'un module désactivé, masques renvoyés tels quels, confirmation à l'enregistrement. Partagé par
+    le PATCH et par `form_update_values` (valeurs d'une fiche passées à une méthode, comme
+    `Course.place_displacing`) : une seule façon d'écrire ce qu'une fiche envoie.
+    """
+    from backend.app.core.modules.activation import inactive_modules, strip_inactive_fields
+    model = type(item)
+    # Champs d'un module désactivé dans cette base (lot 10) : ils gardent leur valeur.
+    cleaned_vals = strip_inactive_fields(model, model.clean_payload(payload, allow_null=True), inactive_modules(db))
+    # Masque renvoyé tel quel (le client n'a jamais eu la vraie valeur, voir sqla_to_dict) :
+    # valeur inchangée, retirée avant que le modèle et ses extensions ne la voient.
+    masked_values = getattr(item, "_api_masked_values", None)
+    if masked_values is not None:
+        for field_name, mask in masked_values().items():
+            if field_name in cleaned_vals and cleaned_vals[field_name] == mask:
+                del cleaned_vals[field_name]
+    # Confirmation à l'enregistrement (architecture.md, « Confirmation à l'enregistrement ») : un
+    # modèle qui déclare `save_confirmations(db, vals)` peut demander des choix avant d'écrire
+    # (ex. lignes datées hors des nouvelles dates d'un projet). Sans réponses : 409 avec les
+    # effets à confirmer ; avec `?confirmations=<json>` : les réponses sont posées sur
+    # l'enregistrement (`_save_confirmation_answers`), que son update() applique.
+    hook = getattr(item, "save_confirmations", None)
+    if callable(hook):
+        import json as _json
+        answers = _json.loads(confirmations) if confirmations else None
+        spec = hook(db, cleaned_vals)
+        if spec and spec.get("items"):
+            if answers is None:
+                raise ConfirmationRequiredError(spec)
+            item._save_confirmation_answers = answers
+    return cleaned_vals
+
+
+def form_update_values(db: Session, item, values: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Valeurs d'une fiche reçues en argument d'une méthode (`/call/…`) plutôt que par le PATCH —
+    « Retirer et placer » depuis la fiche d'un cours (`Course.place_displacing(values=…)`), qui
+    enregistre la place et la fiche dans la même transaction. Validées par le schéma de mise à jour
+    de la ressource (même 422 `VALIDATION_ERROR` champ par champ que le PATCH), puis
+    `prepare_update_values` ; l'appelant les passe à `item.update()` (droits d'écriture,
+    `@constrains`, champs stockés : ceux de toute écriture).
+    """
+    from fastapi.exceptions import RequestValidationError
+    from pydantic import ValidationError
+
+    model = type(item)
+    schema: type[BaseModel] = UPDATE_SCHEMAS.get(model) or make_pydantic_model(model, all_optional=True)
+    try:
+        payload = schema.model_validate(values).model_dump(exclude_unset=True)
+    except ValidationError as exc:
+        raise RequestValidationError(exc.errors()) from exc
+    return prepare_update_values(db, item, payload)
+
+
 def make_update_endpoint(model, payload_schema):
     def update_endpoint(item_id: int, payload: payload_schema, confirmations: Optional[str] = None, db: Session = Depends(get_db)):
         items = model.read(db, domain={"id": item_id})
         item = items[0] if items else None
         if not item:
             raise HTTPException(status_code=404, detail=_("Élément introuvable."))
-
-        from backend.app.core.modules.activation import inactive_modules, strip_inactive_fields
-        # Champs d'un module désactivé dans cette base (lot 10) : ils gardent leur valeur.
-        cleaned_vals = strip_inactive_fields(
-            model, model.clean_payload(payload.model_dump(exclude_unset=True), allow_null=True), inactive_modules(db)
-        )
-        # Masque renvoyé tel quel (le client n'a jamais eu la vraie valeur, voir sqla_to_dict) :
-        # valeur inchangée, retirée avant que le modèle et ses extensions ne la voient.
-        masked_values = getattr(item, "_api_masked_values", None)
-        if masked_values is not None:
-            for field_name, mask in masked_values().items():
-                if field_name in cleaned_vals and cleaned_vals[field_name] == mask:
-                    del cleaned_vals[field_name]
-        # Confirmation à l'enregistrement (architecture.md, « Confirmation à l'enregistrement ») : un
-        # modèle qui déclare `save_confirmations(db, vals)` peut demander des choix avant d'écrire
-        # (ex. lignes datées hors des nouvelles dates d'un projet). Sans réponses : 409 avec les
-        # effets à confirmer ; avec `?confirmations=<json>` : les réponses sont posées sur
-        # l'enregistrement (`_save_confirmation_answers`), que son update() applique.
-        hook = getattr(item, "save_confirmations", None)
-        if callable(hook):
-            import json as _json
-            answers = _json.loads(confirmations) if confirmations else None
-            spec = hook(db, cleaned_vals)
-            if spec and spec.get("items"):
-                if answers is None:
-                    raise ConfirmationRequiredError(spec)
-                item._save_confirmation_answers = answers
+        cleaned_vals = prepare_update_values(db, item, payload.model_dump(exclude_unset=True), confirmations)
         # Traduction des exceptions métier : core/error_handlers.py (voir create_endpoint).
         updated_item = item.update(db, cleaned_vals)
         if updated_item is None:
@@ -1298,6 +1334,7 @@ for resource_name, model in MODEL_MAP.items():
     guard = [Depends(resource_guard(resource_name))]
     create_schema = make_pydantic_model(model, all_optional=False)
     update_schema = make_pydantic_model(model, all_optional=True)
+    UPDATE_SCHEMAS[model] = update_schema
     read_schema = make_pydantic_model(model, include_id=True)
     # Ligne de liste : la fiche sans ses colonnes binaires (core/images.py), pour un modèle qui en a.
     row_schema = make_pydantic_model(model, include_id=True, binaries=False) if binary_columns(model) else read_schema

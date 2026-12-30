@@ -62,10 +62,12 @@ export interface PlacementConflictCourse {
 }
 
 /** Retire les cours gênants puis place le cours, en une seule transaction (tout ou rien) — avec
- *  sa nouvelle durée s'il s'agit d'un changement de durée à la souris. */
-export async function placeCourseDisplacing(courseId: number, timeslotId: number, displaceIds: number[], weekType?: 'A' | 'B', durationMinutes?: number) {
+ *  sa nouvelle durée s'il s'agit d'un changement de durée à la souris, et la saisie de sa fiche
+ *  (`values`) si le refus venait de son enregistrement. */
+export async function placeCourseDisplacing(courseId: number, timeslotId: number, displaceIds: number[], weekType?: 'A' | 'B', durationMinutes?: number, values?: Record<string, unknown>) {
   return callCourseMethod(courseId, 'place_displacing', {
     timeslot_id: timeslotId, displace_ids: displaceIds, week_type: weekType ?? null, duration_minutes: durationMinutes ?? null,
+    ...(values ? { values } : {}),
   });
 }
 

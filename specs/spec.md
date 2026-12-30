@@ -3033,11 +3033,24 @@ gênant, puisque le placement exige de les retirer tous.
 **La même fenêtre, d'où que vienne le refus** (2026-12-30). Le chevauchement est contrôlé par le
 serveur, quelle que soit la façon de modifier le cours : dépôt sur la grille, Fiche T (enseignant,
 salle, semaine…), ou **fiche du cours** (créneau, semaine, durée, enseignants, salles changés dans le
-formulaire puis enregistrés). Dans tous les cas, la même fenêtre s'ouvre, avec les mêmes choix. Depuis
-la fiche, « Retirer N cours et placer » pose le cours à la place demandée ; les autres modifications
-de la fiche restent affichées, à enregistrer de nouveau. Un cours **en cours de création** dont le
-créneau est pris n'ouvre pas la fenêtre (il n'existe pas encore) : un message dit quel conflit
-empêche l'enregistrement.
+formulaire puis enregistrés). Dans tous les cas, la même fenêtre s'ouvre, avec les mêmes choix. Un
+cours **en cours de création** dont le créneau est pris n'ouvre pas la fenêtre (il n'existe pas
+encore) : un message dit quel conflit empêche l'enregistrement.
+
+**Depuis une fiche : la saisie part avec la place** (décidé le 2026-12-30). Quand le refus vient de
+l'enregistrement d'une fiche — formulaire du cours, ligne d'une liste, champ de la Fiche T —,
+l'enregistrement attend la décision prise dans la fenêtre :
+*   **« Retirer N cours et placer »** retire les cours gênants, pose le cours à la place demandée **et
+    enregistre toutes les autres modifications de la fiche** (enseignants, salles, options…), en une
+    seule opération : **tout passe ou rien**. Si l'une de ces modifications est refusée (durée qui
+    n'est pas un multiple du créneau, valeur mal formée…), rien n'est enregistré — ni la fiche, ni la
+    place, ni le retrait des cours gênants — et le message s'affiche ; la fiche garde sa saisie. Si un
+    autre cours gêne encore, la fenêtre se rouvre avec lui, la saisie toujours en attente. Après
+    succès, la fiche n'est plus « modifiée » : elle montre l'enregistrement relu. La notification
+    n'offre pas « Annuler », qui ne saurait remettre que les places ;
+*   **« Échanger les deux cours »** ne pose que les places : la fiche reste « modifiée », ses autres
+    changements sont à enregistrer de nouveau ;
+*   **« Annuler »** : rien n'est enregistré, la fiche garde sa saisie.
 
 
 ### 8. Allonger ou raccourcir un cours

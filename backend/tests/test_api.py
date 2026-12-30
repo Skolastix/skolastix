@@ -477,6 +477,85 @@ def test_place_displacing_still_blocked_returns_409_and_rolls_back(db_session: S
     assert db_session.get(Course, maths_6b.id).timeslot_id == ts.id
 
 
+def test_place_displacing_saves_the_form_values_with_the_place(db_session: Session):
+    """« Retirer et placer » depuis une fiche (suivi de l'audit, décision n° 11) : les autres champs
+    de la fiche (`values`) sont écrits avec la place, dans la même transaction. La place demandée
+    l'emporte sur la même clé de `values`."""
+    ts, ts2, prof_a, d6a, maths_6b, francais_6a, maths_6a = _conflict_setup(db_session)
+    prof_b = francais_6a.teachers[0]
+    response = _call_course(client, maths_6a.id, "place_displacing", {
+        "timeslot_id": ts.id, "displace_ids": [maths_6b.id, francais_6a.id],
+        "values": {"id": maths_6a.id, "teacher_ids": [prof_a.id, prof_b.id], "is_co_teaching": True,
+                   "forbid_break_overlap": True, "timeslot_id": ts2.id, "display_name": "ignoré"},
+    })
+    assert response.status_code == 200, response.text
+    db_session.expire_all()
+    saved = db_session.get(Course, maths_6a.id)
+    assert (saved.timeslot_id, saved.is_co_teaching, saved.forbid_break_overlap) == (ts.id, True, True)
+    assert {t.id for t in saved.teachers} == {prof_a.id, prof_b.id}
+    assert db_session.get(Course, maths_6b.id).timeslot_id is None
+    assert db_session.get(Course, francais_6a.id).timeslot_id is None
+    by_id = {c["id"]: c for c in response.json()["courses"]}
+    assert by_id[maths_6a.id]["is_co_teaching"] is True
+
+
+def test_place_displacing_with_a_refused_form_value_writes_nothing(db_session: Session):
+    """Tout ou rien : une valeur de la fiche refusée — mal formée (422, champ par champ comme le
+    PATCH) ou par une règle du modèle (`@constrains`, 400) — et ni la fiche, ni la place, ni le
+    retrait des cours gênants ne sont enregistrés."""
+    ts, ts2, prof_a, d6a, maths_6b, francais_6a, maths_6a = _conflict_setup(db_session)
+    kwargs = {"timeslot_id": ts.id, "displace_ids": [maths_6b.id, francais_6a.id]}
+
+    malformed = _call_course(client, maths_6a.id, "place_displacing", {**kwargs, "values": {"is_co_teaching": True, "duration_minutes": "beaucoup"}})
+    assert malformed.status_code == 422, malformed.text
+    body = malformed.json()
+    assert body["code"] == "VALIDATION_ERROR"
+    assert [f["field"] for f in body["details"]["fields"]] == ["duration_minutes"]
+    assert body["details"]["fields"][0]["label"] == "Durée"
+
+    refused = _call_course(client, maths_6a.id, "place_displacing", {**kwargs, "values": {"is_co_teaching": True, "duration_minutes": 7}})
+    assert refused.status_code == 400, refused.text
+    assert refused.json()["code"] == "VALIDATION_ERROR"
+    assert "multiple" in refused.json()["message"]
+
+    db_session.expire_all()
+    course = db_session.get(Course, maths_6a.id)
+    assert (course.timeslot_id, course.is_co_teaching, course.duration_minutes) == (None, False, 60)
+    assert db_session.get(Course, maths_6b.id).timeslot_id == ts.id
+    assert db_session.get(Course, francais_6a.id).timeslot_id == ts.id
+
+
+def test_place_displacing_with_form_values_needs_the_write_right(db_session: Session):
+    """Droits : un lecteur ne peut ni placer ni écrire la fiche par ce chemin (403, rien d'écrit)."""
+    from fastapi import Depends
+
+    from backend.app.core.models.access import IrModelAccess, ResGroup
+    from backend.app.core.models.user import User
+
+    ts, ts2, prof_a, d6a, maths_6b, francais_6a, maths_6a = _conflict_setup(db_session)
+    reader = User.create(db_session, {"first_name": "Lecteur", "last_name": "Fiche", "email": None})
+    group = ResGroup.create(db_session, {"name": "Lecture des cours (fiche)"})
+    group.update(db_session, {"user_ids": [reader.id]})
+    IrModelAccess.create(db_session, {"model": "courses", "group_id": group.id, "perm_read": True, "perm_write": False})
+    db_session.commit()
+
+    def as_reader(db=Depends(get_db)):
+        db.skolastix_user_id = reader.id
+        return db.get(User, reader.id)
+
+    app.dependency_overrides[current_db_user] = as_reader
+    try:
+        response = _call_course(client, maths_6a.id, "place_displacing", {
+            "timeslot_id": ts.id, "displace_ids": [maths_6b.id, francais_6a.id], "values": {"is_co_teaching": True},
+        })
+    finally:
+        app.dependency_overrides[current_db_user] = make_admin_user_override(get_db)
+    assert response.status_code == 403, response.text
+    db_session.expire_all()
+    assert db_session.get(Course, maths_6a.id).is_co_teaching is False
+    assert db_session.get(Course, maths_6b.id).timeslot_id == ts.id
+
+
 def test_generic_patch_gives_the_same_conflict_as_the_grid(db_session: Session):
     """Audit SEP-6 point 4 : un même chevauchement donne la même erreur par la fiche du cours (PATCH
     générique) que par la grille — 409 `PLACEMENT_CONFLICT`, cours gênants et place demandée — pour

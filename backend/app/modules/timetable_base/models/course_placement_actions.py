@@ -89,18 +89,33 @@ class CoursePlacementActions:
 
     @requires_access("write")
     def place_displacing(self, db: Session, timeslot_id: int, displace_ids: list[int],
-                         week_type: Optional[str] = None, duration_minutes: Optional[int] = None) -> dict:
+                         week_type: Optional[str] = None, duration_minutes: Optional[int] = None,
+                         values: Optional[dict[str, Any]] = None) -> dict:
         """
         Retire de la grille les cours qui gênent, puis place celui-ci, en une seule transaction (tout
         ou rien : jamais d'état intermédiaire enregistré). Un cours épinglé n'est jamais retiré. S'il
         reste un conflit, rien n'est enregistré et `PLACEMENT_CONFLICT` liste les cours qui gênent
         encore.
+
+        `values` : les autres champs d'une fiche dont l'enregistrement a été refusé pour
+        chevauchement (formulaire générique, Fiche T, liste — spec.md, « La même fenêtre, d'où que
+        vienne le refus »). Ils sont écrits avec la place, par le même `update()` et dans la même
+        transaction : validés comme par le PATCH générique (`form_update_values` : schéma de mise à
+        jour, nettoyage, champs d'un module désactivé), puis droits d'écriture, `@constrains`, champs
+        stockés. Une erreur sur l'un d'eux n'enregistre rien, pas même le retrait des cours gênants.
+        La place demandée (`timeslot_id`, `week_type`, `duration_minutes`) l'emporte sur la même clé
+        de `values`.
         """
         displaced = [type(self)._readable(db, other_id) for other_id in dict.fromkeys(displace_ids) if other_id != self.id]
         pinned = [other.display_name for other in displaced if other.is_pinned]
         if pinned:
             raise ValueError(_("Impossible de retirer un cours épinglé : déverrouillez-le d'abord ({names}).", names=", ".join(pinned)))
-        vals: dict[str, Any] = {"timeslot_id": timeslot_id}
+        vals: dict[str, Any] = {}
+        if values:
+            # Validées AVANT tout retrait : une valeur mal formée est refusée sans rien toucher.
+            from backend.app.core.api.generic import form_update_values
+            vals.update(form_update_values(db, self, values))
+        vals["timeslot_id"] = timeslot_id
         if week_type:
             vals["week_type"] = week_type
         if duration_minutes:

@@ -2825,7 +2825,7 @@ Rien n'a changé à l'écran. La question, pour chacun : faut-il l'activer ?
 | 8 | Nom du libellé dans les `ui.json` | `label` seul ; `string` et `overrideLabel` sont refusés au démarrage — **validé le 2026-12-30** | 24 |
 | 9 | Journaux et calendrier des périodes | Journaux gardés 6 mois ; le calendrier des périodes ne s'importe plus ligne par ligne — **validé le 2026-12-30** | 14-15 |
 | 10 | Sessions | Chacun se reconnecte une fois au déploiement ; durée de vie absolue de 12 h ; avec la fenêtre d'une heure, 20 échecs sur un compte depuis plusieurs adresses le bloquent une heure — **validé le 2026-12-30** | 28-29 |
-| 11 | « Retirer et placer » depuis une fiche | Seule la place est posée (`place_displacing` : créneau, semaine, durée) ; les autres champs modifiés de la fiche (enseignant, salles…) restent à enregistrer de nouveau, au risque d'être perdus si l'on quitte la fiche — **à faire (décidé le 2026-12-30) : une seule transaction.** Le bouton envoie aussi ces champs, et le serveur pose la place et les enregistre dans la même transaction : tout passe ou rien. Élargir `place_displacing` ou en créer une variante pour la fiche ; mettre à jour `spec.md` (§ 7 de la grille) | 20 |
+| 11 | « Retirer et placer » depuis une fiche | Seule la place est posée (`place_displacing` : créneau, semaine, durée) ; les autres champs modifiés de la fiche (enseignant, salles…) restent à enregistrer de nouveau, au risque d'être perdus si l'on quitte la fiche — décidé le 2026-12-30 : une seule transaction, tout passe ou rien — **fait le 2026-12-30** (entrée 31) : `place_displacing` reçoit `values` (la saisie de la fiche), validées par le chemin du PATCH générique désormais partagé (`form_update_values`) et écrites avec la place par un seul `update()` ; côté front, l'enregistrement refusé attend la décision prise dans la fenêtre (rattrapage `writeRecoveries`) et rend la fiche relue, ou échoue sans rien écrire | 20, 31 |
 
 #### Non fait, à décider
 
@@ -3007,4 +3007,88 @@ Rien n'a changé à l'écran. La question, pour chacun : faut-il l'activer ?
     liste des classes avant 30 s) — comme avant, où l'effectif était calculé à la lecture ;
   - les colonnes des enseignants changent de place dans le schéma (fin des colonnes) : sans effet sur
     les écrans déclarés ;
+  - suite complète du back non lancée (consigne).
+
+### 31. Décision n° 11 — « Retirer et placer » depuis une fiche : la place et la saisie en une transaction — suites du bilan — fait
+
+- **Serveur — choix : élargir `place_displacing`** (`timetable_base/models/course_placement_actions.py`)
+  d'un argument facultatif `values`, plutôt qu'une variante pour la fiche : un seul chemin pour retirer
+  et placer ; la grille et la Fiche T l'appellent comme avant, sans `values`. `values` (ce qu'envoyait
+  le PATCH refusé) passe par `core/api/generic.py::form_update_values` : schéma de mise à jour de la
+  ressource (`UPDATE_SCHEMAS`, rempli avec les routes ; même 422 `VALIDATION_ERROR` champ par champ,
+  libellés compris, que le PATCH — une `pydantic.ValidationError` relevée en `RequestValidationError`),
+  puis **`prepare_update_values`, le chemin d'écriture du PATCH générique sorti de
+  `make_update_endpoint` et désormais partagé** (nettoyage `clean_payload`, champs d'un module
+  désactivé, masques renvoyés tels quels, confirmation à l'enregistrement : un modèle qui en demande
+  une la verrait refusée en 409 `CONFIRMATION_REQUIRED` ; `Course` n'en demande pas). Les valeurs sont
+  validées **avant** tout retrait, puis écrites avec la place par **un seul** `self.update()` (droits
+  d'écriture du domaine, `@constrains`, champs stockés) ; la place demandée l'emporte sur la même clé
+  de `values`. Une erreur annule toute la transaction (appel générique d'une méthode d'instance),
+  retrait des cours gênants compris. Jeton d'écriture et mode exclusif : ceux du routeur générique.
+  Signature publiée inchangée (corps `CallPayload` générique) : contrat typé non régénéré (test de
+  fraîcheur vert).
+- **Front — rattrapage d'un enregistrement refusé** (`services/errorBehaviors.ts`, nouveau registre à
+  côté des comportements par code ; branchement `writeRecoveries` d'`AppHooks`, enregistré par
+  `activateModules`). `updateGenericItem` (`services/api.ts`) le lance quand le PATCH est refusé, avec
+  `RefusedWrite {resource, id, values}`, comme il lance déjà la confirmation à l'enregistrement : la
+  promesse de l'enregistrement **attend** la décision de l'utilisateur. `timetable_base` enregistre
+  `PLACEMENT_CONFLICT → timetable.ts::recoverCourseWrite` (cours existant, `details.course.id` = id
+  écrit) : la fenêtre s'ouvre avec la saisie (`PendingConflict.values`, sans `id`). « Retirer N cours
+  et placer » appelle `placeCourseDisplacing(…, values)` puis rend la fiche relue (`fetchGenericItem`,
+  repli sur le cours rendu) : l'écran traite l'enregistrement comme réussi (fiche plus « modifiée »,
+  ligne de liste à jour, « Ressource modifiée avec succès ! »), sans « Annuler » dans la notification
+  (`restore_places` ne remettrait que des places). Conflit restant : la fenêtre se rouvre en gardant la
+  saisie. Autre erreur : son message, et l'enregistrement échoue avec l'erreur d'origine marquée
+  `handled` (aucun second message). « Annuler » et « Échanger » (qui ne pose que les places)
+  n'enregistrent pas la fiche, qui garde sa saisie. Une seule fiche attend à la fois : un second refus
+  pendant l'attente est un simple message. Les écrans (`useListFormScreen`, `SingleRecordForm`,
+  `GenericListModal`, Fiche T) n'ont pas changé.
+- **Changement de comportement visible** : tout enregistrement d'un cours existant par le PATCH générique
+  en profite — formulaire, ligne de liste, fenêtre d'une fiche, **et un champ changé dans la Fiche T**
+  (enseignant, salle… refusé pour chevauchement : « Retirer et placer » enregistre désormais ce champ,
+  au lieu de ne reposer que la place). Les gestes de la grille et de la Fiche T (`set_placement`,
+  `swap_with`…) ne changent pas.
+- **Tests** : back — `test_api.py` (+3 : place et champs de la fiche en une transaction, `id`,
+  `display_name` et place de `values` ignorés ou écrasés ; valeur mal formée → 422 `details.fields`
+  « Durée », `@constrains` → 400, et dans les deux cas ni fiche, ni place, ni retrait ; lecteur → 403,
+  rien d'écrit), `test_client_solve_lease.py` (+1 : `WRITE_TOKEN_STALE`, `SOLVE_IN_PROGRESS`, rien
+  d'écrit). Lancés : `test_api.py`, `test_client_solve_lease.py`, `test_error_handlers.py`,
+  `test_validation_errors.py`, `test_save_confirmations_api.py` **161 réussis** ; `test_generic.py`,
+  `test_modules_activation.py`, `test_secret_settings.py`, `test_settings_form.py`,
+  `test_stored_fields.py`, `test_unique_constraints.py`, `test_query_budgets.py`,
+  `test_access_control.py`, `test_architecture.py` (chemin du PATCH partagé : masques, modules
+  désactivés…) **214 réussis** ; `test_architecture_docs.py`, `test_api_contract.py`, `test_i18n.py`
+  **37 réussis**. Suite complète non lancée (consigne). Front — `timetable.conflict.test.ts` (+5,
+  « PLACEMENT_CONFLICT à l'enregistrement d'une fiche » : vrai `updateGenericItem` sur un `fetch`
+  simulé — saisie envoyée avec la place et fiche relue rendue ; autre erreur : un message, échec
+  `handled` ; conflit restant : saisie gardée puis enregistrée ; « Annuler », « Échanger » ; autre
+  ressource ou autre cours non rattrapés). **Vitest : 1 011 réussis (168 fichiers) ; typecheck sans
+  erreur.** Cliquet : mypy 203, ESLint 1 047, knip 0 (= références) ; ruff 1 108 pour 1 106 — les deux
+  `I001` de plus sont ceux de l'autre session relevés à l'entrée 30 (`course.py`,
+  `test_placement_class_parts.py`, fichiers non touchés ici).
+- **Vérifié dans le navigateur** (copie de la base de démo par l'API de sauvegarde de SQLite dans le
+  dossier temporaire de la session, bundle construit à part, uvicorn seul sur la copie, port 8771,
+  administrateur local de test ajouté à la copie ; serveur arrêté ensuite, celui du port 8000 jamais
+  touché) : fiche de « FRANCAIS - 3E1 - BOYER » (mardi 8h) — créneau passé à jeudi 8h **et**
+  « Co-enseignement » coché, Enregistrer → PATCH 409, fenêtre « Ce créneau est occupé » (le cours du
+  jeudi, enseignant et classe partagés), bouton Enregistrer en attente ; « Retirer 1 cours et placer »
+  (replacement automatique décoché) → `place_displacing` 200 puis `GET courses/2` 200 ; fiche plus
+  modifiée, « Ressource modifiée avec succès ! » ; en base : cours placé jeudi **avec** le
+  co-enseignement, cours du jeudi retiré. Second cours (vendredi → jeudi, co-enseignement coché) :
+  « Annuler » → fiche toujours modifiée, saisie gardée, rien en base ; puis « Retirer et placer » avec
+  une durée de 7 min glissée dans `values` (requête modifiée dans la page) → un seul message « La durée
+  du cours (7 min) doit être un multiple exact du créneau standard (30 min). », fiche toujours
+  modifiée, et en base **rien** : ni place, ni co-enseignement, ni retrait du cours gênant. Console :
+  seulement les 409/400 attendus. **Non vérifié** : le même chemin depuis la Fiche T et une ligne de
+  liste (couverts par le mécanisme commun et les tests).
+- **Documentation** : `spec.md` § 7 de la grille (« Depuis une fiche : la saisie part avec la place ») ;
+  architecture § 15.O bis (« Retirer et placer depuis une fiche », choix et chemin partagé ; tests) et
+  § 15.AU point 3 (rattrapage d'un enregistrement refusé, nouveau) ; ligne 11 du tableau des décisions.
+- **Écarts et restes** :
+  - « Échanger les deux cours » depuis une fiche ne pose toujours que les places (hors de la décision) :
+    la fiche reste « modifiée », ses autres champs à enregistrer de nouveau ;
+  - un modèle à confirmation à l'enregistrement n'est pas pris en charge par ce chemin (409
+    `CONFIRMATION_REQUIRED` affiché comme un message) — sans objet pour `Course` aujourd'hui ;
+  - l'édition groupée de plusieurs cours (`Promise.all`) : un seul conflit attend à la fois, les autres
+    restent des messages ;
   - suite complète du back non lancée (consigne).

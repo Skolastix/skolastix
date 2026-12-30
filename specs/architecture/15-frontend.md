@@ -657,15 +657,38 @@ TanStack Query passe à sa `queryFn`.
   (`PlacementConflictDialog.vue`, montée à la racine par la couche `PlacementConflictOverlay.vue`)
   avec `details.conflicts` et `details.course` — **que le refus vienne de la grille, de la Fiche T ou
   du formulaire générique d'un cours** (PATCH : même 409 qu'à la grille, depuis SEP-6). La règle
-  n'est jamais recopiée dans le navigateur. Depuis le formulaire, « Retirer et placer » pose le cours
-  à la place demandée ; les autres champs modifiés de la fiche restent à enregistrer (la fiche n'est
-  pas relue, la saisie n'est pas perdue).
+  n'est jamais recopiée dans le navigateur. Depuis une fiche, la saisie part avec la place : voir
+  « Retirer et placer depuis une fiche » ci-dessous.
 - **Retirer et placer** : `Course.place_displacing {timeslot_id, displace_ids, week_type?,
   duration_minutes?}` retire les cours puis place celui-ci dans la transaction de la requête
   (`update()` ne fait que des flush ; la transaction est annulée sur erreur). Un cours épinglé n'est
   jamais retiré (400). S'il reste un conflit : rien n'est enregistré, 409 avec ce qui gêne encore, et
   la fenêtre se rouvre. Le replacement des cours retirés passe par le branchement `placeCourses` en
   `silent`, gel strict.
+- **Retirer et placer depuis une fiche** (suivi de l'audit, décision n° 11, 2026-12-30) : la place
+  **et** la saisie de la fiche dans la même transaction, tout ou rien. Choix : **élargir
+  `place_displacing`** d'un argument facultatif `values` plutôt qu'une variante pour la fiche — un
+  seul chemin pour retirer et placer, la grille et la Fiche T l'appellent sans `values`, et la
+  validation des champs vient du socle. `values` (ce qu'envoyait le PATCH refusé) passe par
+  `core/api/generic.py::form_update_values` : schéma de mise à jour de la ressource
+  (`UPDATE_SCHEMAS`, même 422 `VALIDATION_ERROR` champ par champ que le PATCH), puis
+  `prepare_update_values`, **le chemin d'écriture du PATCH générique, désormais partagé** (nettoyage
+  `clean_payload`, champs d'un module désactivé, masques, confirmation à l'enregistrement — un modèle
+  qui en demande une la verrait refusée en 409 `CONFIRMATION_REQUIRED`, `Course` n'en demande pas).
+  Les valeurs sont validées **avant** tout retrait, puis écrites avec la place par **un seul**
+  `self.update()` (droits d'écriture du domaine, `@constrains`, champs stockés : ceux de toute
+  écriture) ; la place demandée l'emporte sur la même clé de `values`. Une erreur sur un champ annule
+  toute la transaction, retrait des cours gênants compris. Jeton d'écriture et mode exclusif : ceux
+  du routeur générique. **Front** : rattrapage d'un enregistrement refusé (§ 15.AU, point 3) —
+  `updateGenericItem` lance `timetable.ts::recoverCourseWrite`, qui ouvre la fenêtre avec la saisie
+  (`PendingConflict.values`, sans l'`id`) et fait **attendre** l'enregistrement de la fiche : après
+  « Retirer et placer » réussi, il rend la fiche relue (`fetchGenericItem`) — l'écran la traite comme
+  un enregistrement réussi (fiche plus « modifiée », ligne de liste à jour) ; un conflit restant
+  rouvre la fenêtre en gardant la saisie ; une autre erreur est affichée et l'enregistrement échoue
+  sans second message (`handled`) ; « Annuler » et « Échanger » (qui ne pose que les places)
+  n'enregistrent pas la fiche. La notification n'offre pas « Annuler » (`restore_places` ne remet
+  que des places). Concerne tout enregistrement par le PATCH générique d'un cours existant :
+  formulaire, ligne de liste, fenêtre d'une fiche, champ de la Fiche T.
 - **Échanger** : `Course.swap_with {other_id, timeslot_id, week_type?}` :
   l'autre cours est d'abord retiré, celui-ci posé à la place visée, puis l'autre posé à l'ancienne
   place de celui-ci (avec sa semaine, si les deux sont en quinzaine) — ou laissé dans les cours à
@@ -686,7 +709,11 @@ conflit restant annulé, échange, inversion des semaines, durée, même 409 par
 cours en création sans place à reprendre, droit d'écriture exigé) ;
 `test_client_solve_lease.py::test_grid_gesture_keeps_the_exclusive_mode_and_the_write_token` ;
 `PlacementConflictDialog.test.ts`, `timetable.conflict.test.ts`, `CourseCard.resize.test.ts`,
-`CoursePopin.footer.test.ts`.
+`CoursePopin.footer.test.ts`. Retirer et placer depuis une fiche : `test_api.py::
+test_place_displacing_saves_the_form_values_with_the_place`, `…_with_a_refused_form_value_writes_nothing`
+(422 et `@constrains`), `…_with_form_values_needs_the_write_right` ;
+`test_client_solve_lease.py::test_place_displacing_with_form_values_keeps_the_exclusive_mode_and_the_write_token` ;
+`timetable.conflict.test.ts` (« PLACEMENT_CONFLICT à l'enregistrement d'une fiche »).
 
 ### O ter. Grilles par ressource : ordre choisi, en-têtes, ressource glissée
 
@@ -2905,6 +2932,20 @@ La fenêtre de conflit est montée à la racine par une couche du module (`Place
 `overlays` de `timetable_base/index.ts`) et non plus par le visualiseur : elle s'ouvre aussi quand le
 refus vient d'un formulaire, hors de la grille. Après « Retirer et placer » ou « Échanger », les
 listes de cours sont marquées périmées (`invalidateResource('courses')`).
+
+**3. Rattrapage d'un enregistrement refusé** (`services/errorBehaviors.ts`, 2026-12-30). Un
+comportement agit après coup : l'enregistrement a échoué. Pour certains refus, l'utilisateur peut
+régler le problème et enregistrer quand même. Un module enregistre un **rattrapage** par code
+(`writeRecoveries` d'`AppHooks`) ; `updateGenericItem` (`services/api.ts`) le lance quand le PATCH
+générique est refusé, avec ce qu'il envoyait (`RefusedWrite {resource, id, values}`), comme il lance
+déjà la confirmation à l'enregistrement : la promesse de l'enregistrement **attend** la décision de
+l'utilisateur, puis rend l'enregistrement relu (l'écran le traite comme un enregistrement réussi) ou
+échoue avec l'erreur d'origine marquée `handled` (rien n'a été enregistré, la fiche garde sa saisie,
+aucun second message). Un rattrapage rend `null` pour ne pas prendre le refus en charge : l'erreur suit
+alors le chemin ordinaire (`showError`, comportement du code). Les écrans n'en savent rien. Seul
+rattrapage livré : `PLACEMENT_CONFLICT` sur un cours (`timetable.ts::recoverCourseWrite`, § 15.O bis,
+« Retirer et placer depuis une fiche »). Une seule fiche attend à la fois : un second refus pendant
+que la fenêtre attend est affiché comme un message.
 
 Tests : `services/apiError.test.ts` (chaque forme lue, comportements, `showError`),
 `services/api.test.ts` et `api.solveLease.test.ts` (`apiFetch` lève, redirections par code, jeton),

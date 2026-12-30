@@ -34,7 +34,7 @@ import { loadModuleCatalog } from '../i18n';
 import { defineAsyncComponent, shallowReactive } from 'vue';
 import type { Component, Ref } from 'vue';
 import type { QueryClient } from '@tanstack/vue-query';
-import { registerErrorBehaviors, type ApiErrorBehavior } from '../services/errorBehaviors';
+import { registerErrorBehaviors, registerWriteRecoveries, type ApiErrorBehavior, type WriteRecovery } from '../services/errorBehaviors';
 
 export type WidgetContext = 'list' | 'form';
 
@@ -185,6 +185,10 @@ export interface AppHooks {
    *  ouvre la fenêtre de conflit, d'où que vienne l'erreur (grille, formulaire générique…). Lancés par
    *  `AppHost.notifyError` ; enregistrés à l'activation du module (services/errorBehaviors.ts). */
   errorBehaviors?: Record<string, ApiErrorBehavior>;
+  /** Rattrapage d'un enregistrement de fiche refusé, par code d'erreur : ex. `PLACEMENT_CONFLICT`
+   *  depuis la fiche d'un cours, « Retirer et placer » enregistre la saisie avec la place. Lancés par
+   *  `updateGenericItem` (services/errorBehaviors.ts). */
+  writeRecoveries?: Record<string, WriteRecovery>;
 }
 
 export interface FrontendModuleDefinition {
@@ -305,6 +309,7 @@ export async function activateModules(names: string[], loaders: Record<string, L
       const moduleHooks = definition.setup(getAppHost());
       hooks.push(moduleHooks);
       if (moduleHooks.errorBehaviors) registerErrorBehaviors(moduleHooks.errorBehaviors);
+      if (moduleHooks.writeRecoveries) registerWriteRecoveries(moduleHooks.writeRecoveries);
     }
   }
 }
