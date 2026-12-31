@@ -1518,3 +1518,24 @@ msgstr[1] "{count} students without a class placed out of {total}."
 
 msgid "Détail"
 msgstr "Details"
+
+msgid "Enseignement"
+msgstr "Teaching"
+
+msgid "Volume horaire"
+msgstr "Weekly hours"
+
+msgid "Répartitions en cours"
+msgstr "Split into courses"
+
+msgid "Effectifs"
+msgstr "Headcounts"
+
+msgid "En effectif réduit"
+msgstr "In reduced group"
+
+msgid "Professeurs"
+msgstr "Teachers"
+
+msgid "Verrouillés"
+msgstr "Locked"
