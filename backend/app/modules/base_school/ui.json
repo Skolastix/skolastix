@@ -23,10 +23,35 @@
                 "listConfig": {
                   "editableInline": false,
                   "groupBy": [
-                    "school_id",
                     "ref_grade_id"
                   ],
-                  "autoExpandLevel": 2
+                  "autoExpandLevel": 1,
+                  "columns": {
+                    "school_id": {
+                      "visibleByDefault": false
+                    },
+                    "code_national": {
+                      "visibleByDefault": false
+                    },
+                    "name": {
+                      "visibleByDefault": true
+                    },
+                    "ref_grade_id": {
+                      "visibleByDefault": true
+                    },
+                    "forecast_student_count": {
+                      "visibleByDefault": true
+                    },
+                    "max_students_per_class": {
+                      "visibleByDefault": true
+                    },
+                    "mef_service_ids": {
+                      "visibleByDefault": false
+                    },
+                    "division_link_ids": {
+                      "visibleByDefault": false
+                    }
+                  }
                 }
               },
               {
