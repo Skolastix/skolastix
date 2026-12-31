@@ -225,17 +225,21 @@ class Course(CoursePlacementActions, Base):
             "steps": [
                 {
                     "id": "mapping",
-                    "title": N_("1. Mapping et mode de répartition"),
+                    "title": N_("1. Séances et organisation"),
                     "submitLabel": N_("Générer l'aperçu"),
                     "rpc": "rpc_preview_composition",
                     "rpcParams": {"mode": "composition_mode", "mapping": "composition_mapping"},
                     "fields": [
                         {
-                            "key": "composition_mapping", "label": N_("Répartition (mapping)"), "type": "text",
+                            "key": "composition_mapping", "label": N_("Séances"), "type": "text",
                             "widget": "list_preview", "fullWidth": True,
                             "widgetParams": {
                                 "columns": [
-                                    {"key": "teacher_ids", "label": N_("Professeurs"), "width": 200, "type": "multiselect", "resource": "teachers"},
+                                    # Listes limitées aux ressources du cours (D1, proposition_decomposition_cours.md
+                                    # P1-3) : la fiche du cours est le `parent` des colonnes (ListPreviewField.vue).
+                                    # Salles non limitées : la plupart des cours n'en déclarent aucune.
+                                    {"key": "teacher_ids", "label": N_("Professeurs"), "width": 200, "type": "multiselect", "resource": "teachers",
+                                     "domain": [["id", "in", {"field": "parent.teacher_ids"}]]},
                                     {
                                         "key": "subject_id", "label": N_("Matière"), "width": 160, "type": "select", "resource": "subjects",
                                         # Pré-remplissage depuis la matière préférée du 1er professeur choisi sur CETTE
@@ -246,14 +250,17 @@ class Course(CoursePlacementActions, Base):
                                     },
                                     {
                                         "key": "group_ids", "label": N_("Groupes"), "width": 160, "type": "multiselect", "resource": "groups",
+                                        "domain": [["id", "in", {"field": "parent.group_ids"}]],
                                         "readOnlyExpr": ["|", ["class_part_ids", "!=", False], ["division_targets", "!=", False]],
                                     },
                                     {
                                         "key": "class_part_ids", "label": N_("Parties de classe"), "width": 160, "type": "multiselect", "resource": "class_parts",
+                                        "domain": [["id", "in", {"field": "parent.class_part_ids"}]],
                                         "readOnlyExpr": ["|", ["group_ids", "!=", False], ["division_targets", "!=", False]],
                                     },
                                     {
                                         "key": "division_targets", "label": N_("Classes"), "width": 260, "type": "multiselect", "resource": "divisions",
+                                        "domain": [["id", "in", {"field": "parent.division_ids"}]],
                                         "readOnlyExpr": ["|", ["group_ids", "!=", False], ["class_part_ids", "!=", False]],
                                         # Sous-mode par classe ciblée (voir SearchableMultiSelect.vue::itemModeOptions) :
                                         # modelValue de cette colonne devient [{id, mode}] au lieu de [id]. "CLASS_PART"
@@ -270,7 +277,9 @@ class Course(CoursePlacementActions, Base):
                                     },
                                     {"key": "classroom_ids", "label": N_("Salles"), "width": 160, "type": "multiselect", "resource": "classrooms"},
                                 ],
-                                "listConfig": {"editableInline": True, "disableAdd": False, "disableDelete": False, "allowMultiSelect": False},
+                                # Ni filtres ni regroupement : une liste de quelques séances (P1-5).
+                                "listConfig": {"editableInline": True, "disableAdd": False, "disableDelete": False, "allowMultiSelect": False,
+                                               "showFilterWidget": False, "showGroupByWidget": False},
                                 # Règles de cohérence entre lignes (voir ListPreviewField.vue::applyCrossRowRules) :
                                 # pour un même id de la colonne division_targets, un seul mode à la fois à travers
                                 # tout le tableau (WHOLE_CLASS/CLASS_PART/dédoublement ne se mélangent jamais pour
@@ -284,8 +293,16 @@ class Course(CoursePlacementActions, Base):
                             },
                         },
                         {
-                            "key": "composition_mode", "label": N_("Mode de répartition temporelle"), "type": "select",
-                            "resource": "composition_mode_options", "fullWidth": True,
+                            # Boutons radio à pictogramme et explication (P1-4) : les organisations
+                            # possibles pour les séances saisies, lues dans la ressource
+                            # composition_mode_options (dynamicOptionsFilter) ; texte d'attente tant
+                            # qu'aucune ligne n'a de professeur et de public (P1-2, constat C1).
+                            "key": "composition_mode", "label": N_("Organisation dans le temps"), "type": "select",
+                            "resource": "composition_mode_options", "fullWidth": True, "widget": "radio",
+                            "widgetParams": {
+                                "optionColumns": 3,
+                                "emptyText": N_("Choisissez, sur chaque ligne, au moins un professeur et un public (groupe, partie de classe ou classe) : les organisations possibles s'affichent alors."),
+                            },
                             "dynamicOptionsFilter": {
                                 "filterQueryParam": "mapping", "sourceField": "composition_mapping",
                                 "recordIdQueryParam": "course_id",
@@ -295,7 +312,7 @@ class Course(CoursePlacementActions, Base):
                 },
                 {
                     "id": "preview",
-                    "title": N_("2. Aperçu des cours enfants (brouillon)"),
+                    "title": N_("2. Aperçu des séances"),
                     "submitLabel": N_("Valider"),
                     "rpc": "rpc_save_composition",
                     # mapping/mode : toujours le brouillon ORIGINAL saisi à l'étape 1
@@ -310,7 +327,7 @@ class Course(CoursePlacementActions, Base):
                     "isLast": True,
                     "fields": [
                         {
-                            "key": "children_vals", "label": N_("Cours enfants"), "type": "text",
+                            "key": "children_vals", "label": N_("Séances"), "type": "text",
                             "widget": "list_preview", "fullWidth": True,
                             "widgetParams": {
                                 "columns": [
@@ -325,7 +342,7 @@ class Course(CoursePlacementActions, Base):
                                         ],
                                     },
                                     {"key": "duration_minutes", "label": N_("Durée (min)"), "width": 110, "type": "number"},
-                                    {"key": "parent_timeslot_offset", "label": N_("Décalage"), "width": 100, "type": "number"},
+                                    {"key": "parent_timeslot_offset", "label": N_("Commence après (créneaux)"), "width": 120, "type": "number"},
                                     {"key": "period_ids", "label": N_("Périodes"), "width": 160, "type": "multiselect", "resource": "periods"},
                                     {"key": "teacher_ids", "label": N_("Professeurs"), "width": 180, "type": "multiselect", "resource": "teachers", "readOnly": True},
                                     {"key": "is_co_teaching", "label": N_("Co-enseignement"), "width": 120, "type": "boolean", "readOnly": True},
@@ -336,7 +353,8 @@ class Course(CoursePlacementActions, Base):
                                     {"key": "non_teaching_staff_ids", "label": N_("Personnel non enseignant"), "width": 180, "type": "multiselect", "resource": "non_teaching_staffs", "readOnly": True},
                                     {"key": "pending_summary", "label": N_("Ressources à créer"), "width": 220, "type": "text", "readOnly": True},
                                 ],
-                                "listConfig": {"editableInline": True, "disableAdd": True, "disableDelete": True, "allowMultiSelect": False},
+                                "listConfig": {"editableInline": True, "disableAdd": True, "disableDelete": True, "allowMultiSelect": False,
+                                               "showFilterWidget": False, "showGroupByWidget": False},
                             },
                         },
                     ]
@@ -659,6 +677,10 @@ class Course(CoursePlacementActions, Base):
         if self.composition_config and self.composition_config.get("mapping"):
             return self.composition_config["mapping"]
         from backend.app.modules.timetable_base.models.composition_mode import CompositionModes
+        # Séances déjà là sans passage par l'assistant (« Regrouper », démonstration) : on les
+        # montre, au lieu de repartir de zéro (proposition_decomposition_cours.md, P1-1).
+        if self.children:
+            return CompositionModes.mapping_from_children(self)
         return CompositionModes.default_mapping(self)
 
     @exposed(info={"label": N_("Mode de répartition (dernier utilisé)"), "readOnly": True})
@@ -673,6 +695,9 @@ class Course(CoursePlacementActions, Base):
         """
         if self.composition_config:
             return self.composition_config.get("mode")
+        if self.children:
+            from backend.app.modules.timetable_base.models.composition_mode import CompositionModes
+            return CompositionModes.mode_from_children(self)
         return None
 
     # Relations de ressources (hors matière) prises en compte pour la ventilation composé/enfants

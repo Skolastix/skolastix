@@ -257,7 +257,7 @@ const REGISTRY: Record<string, WidgetRegistryEntry> = {
   clock_time: { component: ClockTimeField, contexts: ['list', 'form'] },
   // Champ à options (select) affiché en boutons radio, toutes les options visibles — voir
   // RadioGroupField.vue. 'form' uniquement : une cellule de liste garde la liste déroulante.
-  radio: { component: RadioGroupField, contexts: ['form'], labelAlignTop: true },
+  radio: { component: RadioGroupField, contexts: ['form'], labelAlignTop: true, fieldState: true },
 
   // Types simples (audit GEN-3, fields/fieldWidget.ts) : le widget de chaque type de champ, choisi
   // d'office (TYPE_DEFAULTS), en fiche comme en cellule (`inline`). Même nom que le type.

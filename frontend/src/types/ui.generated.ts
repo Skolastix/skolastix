@@ -520,6 +520,10 @@ export interface components {
             crossRowMaxRowsByMode?: {
                 [key: string]: number;
             };
+            /** @description Texte affiché quand le widget n'a aucun choix à proposer (boutons radio). */
+            emptyText?: string;
+            /** @description Nombre de colonnes des choix (boutons radio en cartes). */
+            optionColumns?: number;
         };
     };
     responses: never;

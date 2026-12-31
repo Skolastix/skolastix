@@ -918,7 +918,8 @@ class TestCompositionModeOption:
         # "name" (jamais "label") : convention de libellé résolue par SearchableSelect.vue/
         # App.vue::fkOptionsCache (display_name || name || code || id) — voir CompositionModeOption.
         assert all(row.name for row in rows)
-        assert all(row.name.startswith(f"{row.id} - ") for row in rows)
+        # Libellés en mots de l'emploi du temps, sans le numéro d'EDT (proposition_decomposition_cours.md, P1-4).
+        assert all(row.name == CompositionModeOption.MODE_LABELS[row.id] for row in rows)
 
     def test_read_without_course_id_returns_empty(self, db_session):
         from backend.app.modules.timetable_base.models.composition_mode import CompositionModeOption

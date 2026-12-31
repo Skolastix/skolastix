@@ -81,7 +81,10 @@ const rawColumns = computed(() => props.widgetParams?.columns || []);
 // nom de chaque valeur — ces lignes en mémoire n'ont pas de `relation_names` — est lu par
 // identifiant, en lot pour toute la liste (services/relatedRecords.ts). Plus de ressource liée
 // chargée en entier.
-const columns = computed(() => rawColumns.value);
+// Fiche qui contient la liste : le `parent` du domaine et du contexte de chaque colonne (comme
+// OwnedRelationField.vue, widgets/registry.ts) — ex. les listes de l'assistant « Décomposer le cours »
+// limitées aux ressources du cours (`["id", "in", {"field": "parent.group_ids"}]`).
+const columns = computed(() => rawColumns.value.map((c: Record<string, unknown>) => ({ ...c, relationParent: props.parentRecord })));
 // GenericList lit width/label sur `columns` mais widget/type/options/readOnlyExpr sur `fields`
 // (deux props distinctes, voir list/useListFields.ts::getFieldDef) — un list_preview n'a pas de schéma
 // OpenAPI dont dériver `fields` séparément (contrairement à un panneau ui.json classique), donc le

@@ -868,15 +868,25 @@ voir §7.6), les **contraintes** (en consultation : les contraintes entre cours 
 données administratives et les élèves.
 
 **Décomposer un cours** (menu **Actions** de la fiche, disponible tant que le cours n'est pas encore placé) : un cours
-peut être « composé », c'est-à-dire regroupé plusieurs sous-enseignements sous un même cours
-parent (ex. un pôle de plusieurs matières positionnées ensemble) — seul le cours parent est
-positionné par le solveur, jamais les enfants séparément. L'assistant de décomposition se déroule
-en 2 étapes : répartition des enseignants/classes/groupes/salles vers des cours enfants (modes
-disponibles : partie de classe, classe entière, dédoublement F/G, dédoublement alpha, avec
-plusieurs modes de répartition temporelle), puis validation d'un aperçu des cours enfants
-générés. Un indicateur (« ventilé » / « partiellement ventilé » / « non ventilé ») signale si
-toutes les ressources du cours parent ont bien été réparties sur au moins un enfant. Un cours
-composé ne peut avoir qu'un seul niveau d'enfants (pas de sous-décomposition d'un enfant).
+peut être « composé », c'est-à-dire découpé en plusieurs séances qui ont lieu ensemble (une barrette
+de langues, un pôle de plusieurs matières) — seul le cours composé est placé par le calcul, ses
+séances suivent. L'assistant se déroule en 2 étapes :
+
+1. **Séances et organisation** : une ligne par séance — professeurs, matière, public (groupes,
+   parties de classe ou classes ; un seul type par ligne) et salles. Les listes ne proposent que les
+   professeurs, groupes, parties et classes **du cours** : pour en ajouter un, complétez d'abord la
+   fiche du cours. Si le cours a déjà des séances (par exemple après « Regrouper »), l'assistant les
+   reprend ; pour une barrette de groupes, chaque professeur reçoit le groupe de sa matière. Dessous,
+   l'**organisation dans le temps**, en cartes illustrées : « Côte à côte » (toutes les séances en
+   même temps), « Échange à mi-cours » (les professeurs échangent leurs groupes à la moitié du
+   cours), « Trois groupes pour deux classes », les variantes par quinzaine et par période. Tant
+   qu'aucune ligne n'a de professeur et de public, l'assistant vous dit de les choisir.
+2. **Aperçu des séances** : vérifiez et retouchez semaine, durée, « Commence après (créneaux) » et
+   périodes, puis **Valider**.
+
+Un indicateur (« ventilé » / « partiellement ventilé » / « non ventilé ») signale si toutes les
+ressources du cours composé ont bien été réparties sur au moins une séance. Un cours composé ne peut
+avoir qu'un seul niveau de séances (pas de sous-décomposition d'une séance).
 
 **Regrouper ou dissocier des cours depuis la liste** : cochez des cours puis ouvrez le menu
 **Actions** de la liste.
@@ -891,6 +901,13 @@ composé ne peut avoir qu'un seul niveau d'enfants (pas de sous-décomposition d
   être retiré de la grille.
 
 En vue arbre, les enfants s'affichent sous leur cours composé.
+
+**Nom d'un cours** (champ « Nom / Libellé », en tête de l'onglet Ressources de la fiche) : il est
+calculé d'après la matière, les classes, les groupes et les professeurs, et suit leurs
+modifications. Un cours composé sans matière propre (un pôle) est nommé d'après les matières de ses
+cours enfants, par exemple « Composé : Français / Histoire-géographie - 2D1 ». Vous pouvez saisir
+votre propre nom (« Pôle Sciences ») : il n'est alors plus recalculé. Effacez-le pour revenir au nom
+calculé.
 
 ## 7. Définir les vœux et contraintes (Étape 4)
 

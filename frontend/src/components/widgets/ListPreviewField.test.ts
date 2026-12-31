@@ -61,3 +61,11 @@ describe('ListPreviewField — lecture seule', () => {
     expect(emis[1][0]).toEqual([LIGNES[1]]);
   });
 });
+
+describe('ListPreviewField — fiche transmise aux colonnes', () => {
+  it('pose la fiche qui contient la liste sur chaque colonne (le `parent` des domaines)', () => {
+    const fiche = { id: 9, group_ids: [4, 5] };
+    const columns = monter({ parentRecord: fiche }).findComponent({ name: 'GenericList' }).props('columns') as Array<Record<string, unknown>>;
+    expect(columns[0].relationParent).toEqual(fiche);
+  });
+});

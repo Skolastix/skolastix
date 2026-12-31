@@ -367,7 +367,7 @@ class CompositionModes:
         cette même numérotation pour toute ligne ajoutée ensuite via "+ Ajouter une ligne".
         """
         default_division_targets = [{"id": d.id, "mode": "CLASS_PART"} for d in course.divisions]
-        return [
+        rows = [
             {
                 "id": index + 1,
                 "teacher_ids": [teacher.id],
@@ -376,6 +376,84 @@ class CompositionModes:
             }
             for index, teacher in enumerate(course.teachers)
         ]
+        # Cours sans classe mais avec des groupes ou des parties de classe (barrette de langues, de
+        # spécialités : proposition_decomposition_cours.md, C1) : chaque ligne reçoit le public de
+        # SA matière (celle du professeur), sinon aucune ligne n'aurait de public et la liste des
+        # organisations resterait vide. Un public ne va qu'à une ligne ; sans correspondance, la
+        # ligne reste à compléter.
+        if not course.divisions:
+            CompositionModes._assign_audience_by_subject(rows, course)
+        return rows
+
+    @staticmethod
+    def _audience_subject_ids(audience) -> set:
+        """Matière(s) d'un groupe (celles de ses parties de classe — un groupe n'a pas de matière
+        propre) ou d'une partie de classe."""
+        if hasattr(audience, 'class_parts'):
+            return {cp.subject_id for cp in audience.class_parts if cp.subject_id}
+        return {audience.subject_id} if getattr(audience, 'subject_id', None) else set()
+
+    @staticmethod
+    def _assign_audience_by_subject(rows: list[dict], course: Course) -> None:
+        """Donne à chaque ligne sans public le groupe (sinon la partie de classe) du cours dont la
+        matière est celle de la ligne — voir default_mapping."""
+        free_groups = list(course.groups)
+        free_parts = list(course.class_parts)
+        for row in rows:
+            subject_id = row.get("subject_id")
+            if not subject_id:
+                continue
+            for pool, key in ((free_groups, "group_ids"), (free_parts, "class_part_ids")):
+                match = next((a for a in pool if subject_id in CompositionModes._audience_subject_ids(a)), None)
+                if match is not None:
+                    row[key] = [match.id]
+                    pool.remove(match)
+                    break
+
+    @staticmethod
+    def mapping_from_children(course: Course) -> list[dict]:
+        """
+        Une ligne par séance déjà existante (professeurs, matière, groupes, parties de classe,
+        classes entières, salles), pour un cours composé qui a des enfants mais jamais décomposé par
+        l'assistant (regroupé par « Regrouper », jeu de démonstration…) : l'assistant montre ce qui
+        existe, et le valider sans rien changer recrée les mêmes séances — au lieu de repartir de
+        zéro et de supprimer les enfants à l'enregistrement (proposition_decomposition_cours.md, C1).
+        """
+        children = sorted(course.children, key=lambda c: (c.parent_timeslot_offset or 0, c.id))
+        rows = []
+        for index, child in enumerate(children):
+            # Une ligne n'a qu'un type de public (_validate : groupe, parties OU classes) ; une séance
+            # porte souvent un groupe ET ses parties de classe (cascade) : le groupe suffit, ses
+            # parties en découlent ; sinon les parties, sinon les classes entières.
+            group_ids = [g.id for g in child.groups]
+            class_part_ids = [] if group_ids else [cp.id for cp in child.class_parts]
+            division_targets = [] if (group_ids or class_part_ids) else [{"id": d.id, "mode": "WHOLE_CLASS"} for d in child.divisions]
+            rows.append({
+                "id": index + 1,
+                "teacher_ids": [t.id for t in child.teachers],
+                "subject_id": child.subject_id,
+                "group_ids": group_ids,
+                "class_part_ids": class_part_ids,
+                "division_targets": division_targets,
+                "classroom_ids": [r.classroom_id for r in child.classroom_requirements],
+            })
+        return rows
+
+    @staticmethod
+    def mode_from_children(course: Course) -> Optional[int]:
+        """Organisation déduite des séances existantes quand aucune n'a été choisie dans
+        l'assistant : « côte à côte » (mode 1) si toutes couvrent le cours entier, à la même semaine
+        que lui ; sinon rien (à choisir)."""
+        children = list(course.children)
+        if not children:
+            return None
+        parent_week = getattr(course.week_type, "value", course.week_type)
+        for child in children:
+            if (child.parent_timeslot_offset or 0) != 0 or child.duration_minutes != course.duration_minutes:
+                return None
+            if getattr(child.week_type, "value", child.week_type) != parent_week:
+                return None
+        return 1
 
     @staticmethod
     def _validate_division_target_coherence(mapping: list[dict]):
@@ -855,9 +933,11 @@ class CompositionModeOption(TransientModel):
     # différente). Une ressource virtuelle qui n'expose pas l'un de ces noms attendus retombe
     # silencieusement sur l'id nu, sans erreur visible — bug constaté ici (le select n'affichait que
     # le numéro du mode) avant ce renommage.
-    _fields = ["id", "name"]
+    _fields = ["id", "name", "help", "image"]
     _field_info = {
-        "name": {"label": N_("Mode de répartition temporelle"), "readOnly": True},
+        "name": {"label": N_("Organisation dans le temps"), "readOnly": True},
+        "help": {"label": N_("Explication"), "readOnly": True},
+        "image": {"label": N_("Pictogramme"), "readOnly": True},
     }
 
     # Absents de _fields (donc jamais exposés en sortie, voir sqla_to_dict) : présents uniquement
@@ -865,21 +945,65 @@ class CompositionModeOption(TransientModel):
     course_id = None
     mapping = None
 
+    # Libellé et phrase de chaque organisation, en mots de l'emploi du temps (le vocabulaire « côte
+    # à côte », proposition_decomposition_cours.md, P1-4) ; le numéro d'EDT reste dans l'id.
     MODE_LABELS = {
-        1: "1 séance par professeur",
-        2: "Alternance par quinzaine",
-        3: "Barrette (Rotation mi-cours)",
-        4: "Barrette + Alternance quinzaine",
-        5: "Rotation quinzaine croisée",
-        6: "Alternance tri-hebdomadaire",
-        7: "Périodes fixes (1 par période)",
-        8: "Barrette sur périodes multiples",
-        9: "Alternance profs / périodes",
+        1: N_("Côte à côte"),
+        2: N_("Côte à côte, par quinzaine"),
+        3: N_("Échange à mi-cours"),
+        4: N_("Échange à mi-cours, une semaine sur deux"),
+        5: N_("Échange de classes chaque quinzaine"),
+        6: N_("Trois groupes pour deux classes"),
+        7: N_("Un groupe par période"),
+        8: N_("Échange de groupes à chaque période"),
+        9: N_("Un professeur par période"),
+    }
+    MODE_HELPS = {
+        1: N_("Une séance par ligne, toutes en même temps, sur toute la durée du cours."),
+        2: N_("Chaque ligne a une séance en semaine A et une en semaine B, à préciser ensuite."),
+        3: N_("Les séances sont côte à côte ; à la moitié du cours, les professeurs échangent leurs groupes."),
+        4: N_("L'échange à mi-cours, en semaine A et en semaine B."),
+        5: N_("Les professeurs changent de classe d'une semaine sur l'autre."),
+        6: N_("Le premier groupe a cours chaque semaine, les deux autres une semaine sur deux."),
+        7: N_("Chaque séance n'a lieu que pendant une période (semestre, trimestre…)."),
+        8: N_("Les professeurs changent de groupe à chaque période."),
+        9: N_("Un seul groupe, qui change de professeur à chaque période."),
+    }
+    # Pictogramme de chaque organisation (comme ceux d'EDT) : un petit cadre de 46 × 34, le temps de
+    # haut en bas, une couleur par public ; (x, y, largeur, hauteur, couleur).
+    _COLORS = ("#5EEAD4", "#93C5FD", "#86EFAC", "#FCD34D")
+    _PICTOGRAMS = {
+        1: [(3, 3, 12, 28, 0), (17, 3, 12, 28, 1), (31, 3, 12, 28, 2)],
+        2: [(3, 3, 9, 28, 0), (13, 3, 9, 28, 0), (24, 3, 9, 28, 1), (34, 3, 9, 28, 1)],
+        3: [(3, 3, 19, 13, 0), (24, 3, 19, 13, 1), (3, 18, 19, 13, 1), (24, 18, 19, 13, 0)],
+        4: [(3, 3, 9, 13, 0), (13, 3, 9, 13, 1), (3, 18, 9, 13, 1), (13, 18, 9, 13, 0),
+            (24, 3, 9, 13, 1), (34, 3, 9, 13, 0), (24, 18, 9, 13, 0), (34, 18, 9, 13, 1)],
+        5: [(3, 3, 9, 28, 0), (13, 3, 9, 28, 1), (24, 3, 9, 28, 1), (34, 3, 9, 28, 0)],
+        6: [(3, 3, 19, 28, 0), (24, 3, 9, 28, 1), (34, 3, 9, 28, 2)],
+        7: [(3, 3, 19, 28, 0), (24, 3, 19, 28, 1)],
+        8: [(3, 3, 19, 13, 0), (24, 3, 19, 13, 1), (3, 18, 19, 13, 1), (24, 18, 19, 13, 0)],
+        9: [(3, 3, 12, 28, 0), (17, 3, 12, 28, 1), (31, 3, 12, 28, 2)],
     }
 
-    def __init__(self, id, name):
+    def __init__(self, id, name, help="", image=""):
         self.id = id
         self.name = name
+        self.help = help
+        self.image = image
+
+    @classmethod
+    def pictogram(cls, mode_id: int) -> str:
+        """Pictogramme d'une organisation, en image SVG intégrée (data URI) : affiché par le widget
+        des boutons radio (`options[].image`, RadioGroupField.vue)."""
+        from urllib.parse import quote
+        rects = "".join(
+            f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="2" fill="{cls._COLORS[c]}"/>'
+            for x, y, w, h, c in cls._PICTOGRAMS.get(mode_id, [])
+        )
+        svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="46" height="34" viewBox="0 0 46 34">'
+               '<rect x="0.5" y="0.5" width="45" height="33" rx="4" fill="#fff" stroke="#CBD8D5"/>'
+               f'{rects}</svg>')
+        return "data:image/svg+xml," + quote(svg)
 
     @classmethod
     def read(cls, db: Session, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None):
@@ -894,6 +1018,8 @@ class CompositionModeOption(TransientModel):
         mapping = json.loads(mapping_raw) if mapping_raw else []
         mode_ids = CompositionModes.get_available_modes(db, course, mapping)
         return [
-            cls(id=mode_id, name=f"{mode_id} - {cls.MODE_LABELS.get(mode_id, f'Mode {mode_id}')}")
+            cls(id=mode_id, name=_(cls.MODE_LABELS[mode_id]) if mode_id in cls.MODE_LABELS else f"Mode {mode_id}",
+                help=_(cls.MODE_HELPS[mode_id]) if mode_id in cls.MODE_HELPS else "",
+                image=cls.pictogram(mode_id))
             for mode_id in mode_ids
         ]

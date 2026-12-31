@@ -2932,13 +2932,9 @@ msgstr "No course will be unscheduled by this change."
 msgid "Grille horaire mise à jour."
 msgstr "Timetable grid updated."
 
-
-msgid ""
-"Impossible de lier ces parties : {count} paire de cours déjà placés en même "
-"temps ({names})."
-msgid_plural ""
-"Impossible de lier ces parties : {count} paires de cours déjà placés en même "
-"temps ({names})."
+#, python-brace-format
+msgid "Impossible de lier ces parties : {count} paire de cours déjà placés en même temps ({names})."
+msgid_plural "Impossible de lier ces parties : {count} paires de cours déjà placés en même temps ({names})."
 msgstr[0] "These parts cannot be linked: {count} pair of courses already placed at the same time ({names})."
 msgstr[1] "These parts cannot be linked: {count} pairs of courses already placed at the same time ({names})."
 
@@ -2961,3 +2957,93 @@ msgstr "Incomplete decomposition"
 #: backend/app/modules/timetable_base/ui.json
 msgid "Non placés"
 msgstr "Unplaced"
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:932
+#: backend/app/modules/timetable_base/models/course.py:300
+msgid "Organisation dans le temps"
+msgstr "Timing"
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:934
+msgid "Pictogramme"
+msgstr "Pictogram"
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:945
+msgid "Côte à côte"
+msgstr "Side by side"
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:946
+msgid "Côte à côte, par quinzaine"
+msgstr "Side by side, by fortnight"
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:947
+msgid "Échange à mi-cours"
+msgstr "Swap halfway"
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:948
+msgid "Échange à mi-cours, une semaine sur deux"
+msgstr "Swap halfway, every other week"
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:949
+msgid "Échange de classes chaque quinzaine"
+msgstr "Swap classes every fortnight"
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:950
+msgid "Trois groupes pour deux classes"
+msgstr "Three groups for two classes"
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:952
+msgid "Échange de groupes à chaque période"
+msgstr "Swap groups each period"
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:953
+msgid "Un professeur par période"
+msgstr "One teacher per period"
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:956
+msgid "Une séance par ligne, toutes en même temps, sur toute la durée du cours."
+msgstr "One session per row, all at the same time, for the whole lesson."
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:957
+msgid "Chaque ligne a une séance en semaine A et une en semaine B, à préciser ensuite."
+msgstr "Each row has one session in week A and one in week B, to be refined afterwards."
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:958
+msgid "Les séances sont côte à côte ; à la moitié du cours, les professeurs échangent leurs groupes."
+msgstr "Sessions run side by side; halfway through the lesson, teachers swap groups."
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:959
+msgid "L'échange à mi-cours, en semaine A et en semaine B."
+msgstr "The halfway swap, in week A and in week B."
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:960
+msgid "Les professeurs changent de classe d'une semaine sur l'autre."
+msgstr "Teachers swap classes from one week to the next."
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:961
+msgid "Le premier groupe a cours chaque semaine, les deux autres une semaine sur deux."
+msgstr "The first group has the lesson every week, the other two every other week."
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:962
+msgid "Chaque séance n'a lieu que pendant une période (semestre, trimestre…)."
+msgstr "Each session only takes place during one period (semester, term…)."
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:963
+msgid "Les professeurs changent de groupe à chaque période."
+msgstr "Teachers swap groups each period."
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:964
+msgid "Un seul groupe, qui change de professeur à chaque période."
+msgstr "A single group, whose teacher changes each period."
+
+#: backend/app/modules/timetable_base/models/course.py:228
+msgid "1. Séances et organisation"
+msgstr "1. Sessions and timing"
+
+#: backend/app/modules/timetable_base/models/course.py:304
+msgid "Choisissez, sur chaque ligne, au moins un professeur et un public (groupe, partie de classe ou classe) : les organisations possibles s'affichent alors."
+msgstr "On each row, choose at least one teacher and one audience (group, class part or class): the possible timings then appear."
+
+#: backend/app/modules/timetable_base/models/course.py:345
+msgid "Commence après (créneaux)"
+msgstr "Starts after (slots)"
+

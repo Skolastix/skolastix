@@ -230,6 +230,8 @@ class WidgetParams(UiModel):
     countLabel: Optional[str] = None
     crossRowExclusiveColumn: Optional[str] = None
     crossRowMaxRowsByMode: Optional[Dict[str, int]] = None
+    emptyText: Optional[str] = Field(None, description="Texte affiché quand le widget n'a aucun choix à proposer (boutons radio).")
+    optionColumns: Optional[int] = Field(None, description="Nombre de colonnes des choix (boutons radio en cartes).")
 
 
 # Nature d'un nœud de mise en page ; tout autre `type` posé sur un objet qui porte une `key` est le
