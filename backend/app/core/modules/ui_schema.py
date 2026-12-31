@@ -416,6 +416,8 @@ class TileConfig(UiModel):
     groups: Optional[List[str]] = Field(None, description="Balise de droits : groupes qui voient la tuile.")
     resourceKey: Optional[str] = None
     screen: Optional[str] = None
+    badge: Optional[bool] = Field(
+        None, description="false : le point à traiter ne compte pas dans le compteur du menu de son écran (il reste au tableau de bord, avec son lien).")
     domain: Optional[Domain] = None
     deferred: Optional[bool] = None
     step: Optional[str] = None

@@ -1024,6 +1024,10 @@
         "screen": {
           "type": "string"
         },
+        "badge": {
+          "description": "false : le point à traiter ne compte pas dans le compteur du menu de son écran (il reste au tableau de bord, avec son lien).",
+          "type": "boolean"
+        },
         "domain": {
           "$ref": "#/$defs/Domain"
         },

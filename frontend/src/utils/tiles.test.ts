@@ -193,12 +193,19 @@ describe('menu guidé (rubrique `guided`)', () => {
     expect(stepState(plan.steps.services_group, recordsCountOf({ services }), counters)).toBe('running');
   });
 
+  it('un point badge: false reste un compteur sans compter dans le compteur du menu de son écran', () => {
+    const quiet: TileConfig = { id: 'ventilation', type: 'counter', severity: 'warning', resourceKey: 'trmd_syntheses', screen: 'trmd_setting', badge: false };
+    const plan = guidedPlan(root, [...tiles, quiet]);
+    expect(plan.counters.map((tile) => tile.id)).toContain('ventilation');
+    expect(plan.screenCounters.trmd_setting.map((tile) => tile.id)).toEqual(['hsa']);
+  });
+
   it("additionne les points d'un écran et garde la plus forte gravité", () => {
     const warning: TileConfig = { id: 'w', type: 'counter', severity: 'warning', title: 'Enseignants en sous-service' };
     const error: TileConfig = { id: 'e', type: 'counter', severity: 'error', title: 'Services sans enseignant' };
     expect(screenBadge([{ tile: warning, count: 0 }])).toBeNull();
     expect(screenBadge([{ tile: warning, count: 2 }, { tile: error, count: 14 }])).toEqual({
-      count: 16, severity: 'error', labels: ['2 Enseignants en sous-service', '14 Services sans enseignant'],
+      count: 16, severity: 'error', labels: ['Enseignants en sous-service : 2 (à vérifier)', 'Services sans enseignant : 14 (à corriger)'],
     });
   });
 });

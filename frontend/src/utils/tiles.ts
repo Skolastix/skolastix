@@ -9,6 +9,7 @@
 import { evaluateDomain, type DomainNode } from './domain';
 import type { MenuNode, PanelConfig, TileConfig as UiTileConfig } from '../types/ui';
 import { flattenPanels } from './panels';
+import { $gettext } from '../i18n';
 
 export type TileType = 'step' | 'counter' | 'donut' | 'stats';
 export type Severity = 'blocking' | 'error' | 'warning';
@@ -362,7 +363,9 @@ export function guidedPlan(root: GuidedMenuNode, tiles: TileConfig[]): GuidedPla
   ));
   const screenCounters: Record<string, TileConfig[]> = {};
   for (const tile of counters) {
-    if (tile.screen && leaves.has(tile.screen)) (screenCounters[tile.screen] ||= []).push(tile);
+    // `badge: false` : le point reste au tableau de bord (et ouvre son écran), sans compter dans le
+    // compteur du menu de cet écran.
+    if (tile.screen && leaves.has(tile.screen) && tile.badge !== false) (screenCounters[tile.screen] ||= []).push(tile);
   }
   const seen = new Set<string>();
   const counts = [...Object.values(steps), ...counters].flatMap(tileCountRequests).filter((request) => {
@@ -382,6 +385,15 @@ export interface ScreenBadge {
   labels: string[];
 }
 
+/** Gravité d'un point à traiter, en clair (tableau de bord, infobulle du compteur du menu). */
+export function severityLabel(severity: Severity | string | null | undefined): string {
+  switch (severity) {
+    case 'blocking': return $gettext('bloquant');
+    case 'error': return $gettext('à corriger');
+    default: return $gettext('à vérifier');
+  }
+}
+
 export function screenBadge(results: CounterResult[]): ScreenBadge | null {
   const open = results.filter((result) => result.count > 0);
   if (!open.length) return null;
@@ -391,6 +403,8 @@ export function screenBadge(results: CounterResult[]): ScreenBadge | null {
   return {
     count: open.reduce((total, result) => total + result.count, 0),
     severity,
-    labels: open.map((result) => `${result.count} ${result.tile.title || result.tile.id}`),
+    // Le point d'abord, son nombre ensuite, puis sa gravité : « Établissements dont les HSA
+    // nécessaires dépassent la DHG : 2 (à vérifier) ».
+    labels: open.map((result) => `${result.tile.title || result.tile.id} : ${result.count} (${severityLabel(result.tile.severity)})`),
   };
 }

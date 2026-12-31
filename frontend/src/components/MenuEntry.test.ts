@@ -21,12 +21,15 @@ describe('MenuEntry', () => {
       props: {
         node: { title: 'Liste des services' },
         state: 'running',
-        badge: { count: 14, severity: 'error', labels: ['14 Services sans enseignant'] },
+        badge: { count: 14, severity: 'error', labels: ['Services sans enseignant : 14 (à corriger)'] },
       },
     });
     expect(wrapper.find('.menu-step-running').exists()).toBe(true);
     expect(wrapper.find('.menu-badge-error').text()).toContain('14');
     expect(wrapper.text()).toContain('En cours');
-    expect(wrapper.text()).toContain('14 Services sans enseignant');
+    expect(wrapper.text()).toContain('Services sans enseignant : 14 (à corriger)');
+    // Infobulle : ce que compte le compteur, point par point, et où le traiter.
+    expect(wrapper.find('.menu-badge').attributes('title')).toBe(
+      'Points à traiter, repris du tableau de bord :\n• Services sans enseignant : 14 (à corriger)\nOuvrez l’écran pour les traiter.');
   });
 });

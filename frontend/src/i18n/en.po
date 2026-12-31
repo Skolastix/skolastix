@@ -2850,3 +2850,9 @@ msgstr "Open in the “%{screen}” screen"
 
 msgid "Aucun écran ne montre ces éléments."
 msgstr "No screen shows these items."
+
+msgid "Points à traiter, repris du tableau de bord :"
+msgstr "Items to handle, from the dashboard:"
+
+msgid "Ouvrez l’écran pour les traiter."
+msgstr "Open the screen to handle them."

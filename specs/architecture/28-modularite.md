@@ -1485,7 +1485,13 @@ voudra une contrainte de trous par élève, avec le même code.
 
 Le menu réutilise les tuiles du tableau de bord, sans nouvelle déclaration de chiffres : un sous-groupe
 désigne une tuile `step` par son `id`, et un compteur s'affiche à côté de l'écran que désigne le
-`screen` d'une tuile `counter`. Deux clés de menu, lues par `NotebooksTree.vue` :
+`screen` d'une tuile `counter` — sauf si la tuile porte `badge: false` (2026-12-31) : elle reste au
+tableau de bord, avec son lien vers l'écran, sans compter dans le compteur du menu (le point par
+discipline du TRMD, pour que « TRMD et dotation » ne compte que ses établissements). L'infobulle du
+compteur dit ce qu'il compte : « Points à traiter, repris du tableau de bord : », puis un point par
+ligne, son nombre et sa gravité (« Établissements dont les HSA nécessaires dépassent la DHG : 2 (à
+vérifier) », `tiles.ts::screenBadge`, `severityLabel`, la même gravité qu'au tableau de bord), et
+« Ouvrez l'écran pour les traiter. ». Deux clés de menu, lues par `NotebooksTree.vue` :
 
 | Clé | Sur | Effet |
 |---|---|---|

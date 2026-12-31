@@ -386,6 +386,8 @@ export interface components {
             groups?: string[];
             resourceKey?: string;
             screen?: string;
+            /** @description false : le point à traiter ne compte pas dans le compteur du menu de son écran (il reste au tableau de bord, avec son lien). */
+            badge?: boolean;
             domain?: components["schemas"]["Domain"];
             deferred?: boolean;
             step?: string;

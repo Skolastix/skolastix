@@ -21,20 +21,14 @@
 // (`context.pending`) : « … » et bouton invisible ; à zéro (gardé le temps du chargement) : grisé.
 import { computed } from 'vue';
 import { $gettext } from '../../i18n';
-import { countMatching, type TileConfig } from '../../utils/tiles';
+import { countMatching, severityLabel as severityOf, type TileConfig } from '../../utils/tiles';
 
 const props = defineProps<{ tile: TileConfig; records?: any[]; context?: { count?: number; pending?: boolean; clickable?: boolean } }>();
 defineEmits<{ (e: 'open', domain: any[]): void }>();
 
 const canOpen = computed(() => !props.context?.pending && count.value > 0);
 const count = computed(() => props.context?.count ?? countMatching(props.records || [], props.tile.domain));
-const severityLabel = computed(() => {
-  switch (props.tile.severity) {
-    case 'blocking': return $gettext('bloquant');
-    case 'error': return $gettext('à corriger');
-    default: return $gettext('à vérifier');
-  }
-});
+const severityLabel = computed(() => severityOf(props.tile.severity));
 </script>
 
 <style scoped>
