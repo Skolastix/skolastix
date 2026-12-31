@@ -15,7 +15,9 @@ valeur est **stockée** dans une colonne de la table et tenue à jour par l'ORM 
   `apply_extension` pour un champ ajouté par un module) : la propriété devient une colonne du même
   nom, du type de son annotation de retour (`int`, `float`, `bool`), non nulle avec une valeur par
   défaut en base (0 ou faux), en lecture seule, jamais recopiée ni importée, jamais acceptée en
-  entrée par l'API. Le calcul reste celui de la propriété (ou de la méthode `batch=`, qui calcule
+  entrée par l'API. Un **lien** stocké (le `Many2one(compute=…, store=True)` d'Odoo, 2026-12-31) est
+  annoté `-> Optional[int]` et publie sa ressource (`info={"resource": "ref_grades"}`, nom de la table
+  cible) : sa colonne est une clé étrangère facultative (`ON DELETE SET NULL`), vide par défaut. Le calcul reste celui de la propriété (ou de la méthode `batch=`, qui calcule
   toute une liste en une fois).
 - **Dépendances** : `depends`, des chemins pointés de relations terminés au besoin par une colonne
   (`courses.duration_minutes`, `classroom_requirements.classroom.children_classrooms`, ou une
@@ -52,7 +54,7 @@ import typing
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Optional
 
-from sqlalchemy import Boolean, Float, Integer, bindparam, event, false, select, update
+from sqlalchemy import Boolean, Float, ForeignKey, Integer, bindparam, event, false, select, update
 from sqlalchemy.orm import Session, mapped_column
 from sqlalchemy.orm.attributes import set_committed_value
 from sqlalchemy.orm.util import identity_key
@@ -73,6 +75,8 @@ class StoredField:
     batch: Optional[str]
     depends: tuple[str, ...]
     depends_models: tuple[str, ...]
+    # Lien stocké (clé étrangère facultative) : une valeur vide reste vide, au lieu de 0.
+    nullable: bool = False
 
 
 # {modèle: {champ: StoredField}}, dans l'ordre de déclaration.
@@ -124,22 +128,29 @@ def declare_stored_field(model: type, name: str, value: property):
         hint = typing.get_type_hints(compute).get("return")
     except Exception as error:  # noqa: BLE001 — nom inconnu dans l'annotation
         raise TypeError(f"{model.__name__}.{name} : annotation de retour illisible ({error}).") from error
-    if hint not in _COLUMN_TYPES:
+    link_info = getattr(value, "info", None) or getattr(compute, "info", None) or {}
+    if hint == Optional[int] and not link_info.get("resource"):
+        raise TypeError(f"{model.__name__}.{name} : un lien stocké (`-> Optional[int]`) publie sa ressource (`info={{\"resource\": …}}`).")
+    if hint not in _COLUMN_TYPES and hint != Optional[int]:
         raise TypeError(
-            f"{model.__name__}.{name} : un champ stocké est annoté `-> int`, `-> float` ou `-> bool` "
-            f"(reçu {hint!r})."
+            f"{model.__name__}.{name} : un champ stocké est annoté `-> int`, `-> float`, `-> bool` "
+            f"ou, pour un lien, `-> Optional[int]` (reçu {hint!r})."
         )
-    column_type, default, server_default = _COLUMN_TYPES[hint]
     info = dict(getattr(value, "info", None) or getattr(compute, "info", None) or {})
     info["readOnly"] = True
     info["copy"] = False
+    link = hint == Optional[int]
     _FIELDS.setdefault(model, {})[name] = StoredField(
         model=model, name=name, compute=compute,
         batch=_declaration(value, "batch"),
         depends=tuple(_declaration(value, "depends") or ()),
         depends_models=tuple(_declaration(value, "depends_models") or ()),
+        nullable=link,
     )
     _RESOLVED.clear()
+    if link:
+        return mapped_column(Integer, ForeignKey(f"{info['resource']}.id", ondelete="SET NULL"), nullable=True, index=True, info=info)
+    column_type, default, server_default = _COLUMN_TYPES[hint]
     return mapped_column(column_type, nullable=False, default=default, server_default=server_default, info=info)
 
 
@@ -477,14 +488,14 @@ def _values_for(model: type, db: Session, records: list, names: list[str]) -> No
                 done_batches[stored.batch] = getattr(model, stored.batch)(db, records, batch_names)
             values = done_batches[stored.batch].get(name, {})
             for record in records:
-                set_committed_value(record, name, _coerce(values.get(record.id)))
+                set_committed_value(record, name, _coerce(values.get(record.id), stored))
         else:
             for record in records:
-                set_committed_value(record, name, _coerce(stored.compute(record)))
+                set_committed_value(record, name, _coerce(stored.compute(record), stored))
 
 
-def _coerce(value):
-    return 0 if value is None else value
+def _coerce(value, stored: StoredField):
+    return 0 if value is None and not stored.nullable else value
 
 
 def _recompute_records(session: Session, model: Any, names: list[str], ids: Optional[Iterable]) -> int:
@@ -565,5 +576,5 @@ def fresh_value(record: Any, name: str):
     if stored.batch:
         from sqlalchemy.orm import object_session
 
-        return _coerce(getattr(model, stored.batch)(object_session(record), [record], {name}).get(name, {}).get(record.id))
-    return _coerce(stored.compute(record))
+        return _coerce(getattr(model, stored.batch)(object_session(record), [record], {name}).get(name, {}).get(record.id), stored)
+    return _coerce(stored.compute(record), stored)

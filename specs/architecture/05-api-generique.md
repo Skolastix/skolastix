@@ -631,6 +631,12 @@ def total_forecast_student_count(self) -> int:
   défaut ; une migration `post_` du module, écrite avant la montée de version, la remplit
   (`recompute_stored_fields`) : `base_school` 1.14.0, `timetable_base` 1.13.0, `timetable_preparation`
   1.2.0.
+- **Lien stocké** (2026-12-31), le `Many2one(compute=…, store=True)` d'Odoo : annoté `-> Optional[int]`
+  avec `info={"resource": "<table cible>"}`, il devient une clé étrangère facultative vers
+  `<table cible>.id` (`ON DELETE SET NULL`, indexée), vide par défaut — une valeur vide reste vide au
+  recalcul, au lieu de 0. Sans ressource, la déclaration est refusée. Exemple : `Division.ref_grade_id`,
+  le niveau commun des MEF d'une classe. Une mise à niveau crée la colonne vide ; le script `post_` du
+  module la remplit (`recompute_stored_fields`).
 - **Limites assumées.** Un champ stocké ne dépend pas d'un champ stocké d'un **autre** modèle (refusé :
   le recalcul ne chaîne pas les modèles). Une dépendance au **jour** ne se déclare pas : un tel champ
   ne peut pas être stocké. Les valeurs suivent les écritures de l'ORM de la même transaction ; une

@@ -14,6 +14,7 @@ regroupable et agrégeable au serveur.
 - API : filtre, tri, regroupement et somme au serveur ; une valeur envoyée est ignorée.
 """
 from datetime import date
+from typing import Optional
 
 import pytest
 from fastapi import Depends
@@ -469,6 +470,7 @@ def test_module_migrations_fill_the_new_columns(db):
     expected = {
         (Division, division.id, "total_forecast_student_count"): 20,
         (Division, division.id, "total_computed_student_count"): 1,
+        (Division, division.id, "ref_grade_id"): grade.id,
         (MefDivision, link.id, "computed_student_count"): 1,
         (Course, course.id, "unassigned_classroom_count"): 2,
         (HalfBoardService, service.id, "is_conform"): True,
@@ -479,13 +481,17 @@ def test_module_migrations_fill_the_new_columns(db):
 
     for model in (Division, MefDivision, Course, HalfBoardService, Teacher):
         table = model.__table__
-        db.execute(update(table).values({name: table.c[name].default.arg for name in stored_fields(model)}))
+        # Valeur par défaut de la colonne ; un lien stocké n'en a pas : vide.
+        db.execute(update(table).values({
+            name: (table.c[name].default.arg if table.c[name].default is not None else None) for name in stored_fields(model)
+        }))
     db.commit()
     db.expire_all()
     assert _stored_in_table(db, Teacher, teacher.id, "hsa_duration_minutes") == 0
 
     scripts = [
         "backend.app.modules.base_school.migrations.v1_14_0.post_fill_stored_student_counts",
+        "backend.app.modules.base_school.migrations.v1_17_0.post_fill_division_grade",
         "backend.app.modules.timetable_base.migrations.v1_13_0.post_fill_stored_course_and_half_board_fields",
         "backend.app.modules.timetable_preparation.migrations.v1_2_0.post_fill_stored_teacher_hours",
     ]
@@ -495,3 +501,44 @@ def test_module_migrations_fill_the_new_columns(db):
     for (model, record_id, name), value in expected.items():
         assert _stored_in_table(db, model, record_id, name) == value, (model.__name__, name)
     assert sum(recompute_stored_fields(db).values()) == 0  # un second passage ne réécrit rien
+
+
+# --- Lien stocké (Many2one calculé stocké, 2026-12-31) ---------------------------------------------
+
+def test_a_stored_link_is_a_nullable_foreign_key():
+    column = Division.__table__.c.ref_grade_id
+    assert column.nullable and [fk.column.table.name for fk in column.foreign_keys] == ["ref_grades"]
+
+    class NoResource:
+        @exposed(store=True, depends=("code",))
+        @property
+        def link_id(self) -> "Optional[int]":
+            return None
+
+    with pytest.raises(TypeError, match="ressource"):
+        declare_stored_field(NoResource, "link_id", NoResource.__dict__["link_id"])
+
+
+def test_class_grade_follows_its_mefs(db):
+    school, mef1, mef2, a, b, links = _classes(db)
+    db.commit()
+    assert a.ref_grade_id == b.ref_grade_id == mef1.ref_grade_id
+    # Un MEF d'un autre niveau dans la classe : le niveau devient vide (classe à plusieurs niveaux).
+    other = RefGrade.create(db, {"name": "5EME"})
+    mef2.update(db, {"ref_grade_id": other.id})
+    assert a.ref_grade_id is None and b.ref_grade_id == mef1.ref_grade_id
+    assert _stored_in_table(db, Division, a.id, "ref_grade_id") is None
+    # Le lien vers ce MEF supprimé : la classe retrouve un niveau.
+    links[("a", 2)].delete(db)
+    db.flush()
+    assert a.ref_grade_id == mef1.ref_grade_id
+    # Une classe sans MEF n'a pas de niveau.
+    c = Division.create(db, {"school_id": school.id, "code": "6C", "name": "6ème C"})
+    assert c.ref_grade_id is None
+
+
+def test_classes_group_by_grade_on_the_server(db, client):
+    _school_, mef1, _mef2, _a, _b, _links = _classes(db)
+    db.commit()
+    groups = client.get("/api/generic/divisions/read_group", params={"groupby": "ref_grade_id"}).json()
+    assert [(group["ref_grade_id"][0], group["ref_grade_id"][1], group["__count"]) for group in groups["groups"]] == [(mef1.ref_grade_id, "6EME", 2)]

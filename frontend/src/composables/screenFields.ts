@@ -247,6 +247,34 @@ export function buildFormFields(
     const field = technicalFieldDef(readSchema, key);
     if (field) fields.push(field);
   });
+  // Champs calculés STOCKÉS (et autres champs en lecture seule qui ont une expression SQL : champs
+  // liés) : absents du schéma de création, ils se trient, se filtrent et se regroupent pourtant au
+  // serveur (architecture.md § 5.I) — comme chez Odoo, la liste les propose donc au regroupement
+  // (`listConfig.groupBy`, sélecteur) et au filtre (2026-12-31 : le niveau d'une classe). Comme les
+  // champs techniques, ils ne sont pas des saisies : une fiche ne les montre que si sa mise en page
+  // les nomme. Un champ calculé sans expression SQL est publié non regroupable : il reste dehors.
+  for (const [key, prop] of Object.entries(readSchema?.properties || {})) {
+    if (key === 'id' || key === 'display_name' || prop.hidden === true || TECHNICAL_FIELD_KEYS.has(key)) continue;
+    if (prop.readOnly !== true || prop.groupable === false || fields.some((f) => f.key === key)) continue;
+    const derived = interfaceTypeOf(prop);
+    fields.push({
+      key,
+      label: prop.title || key,
+      type: derived.type as FieldType,
+      resource: derived.resource,
+      technical: true,
+      readOnly: true,
+      nullable: prop.nullable !== false,
+      help: prop.help,
+      widget: prop.widget,
+      widgetParams: prop.widgetParams,
+      unitLabel: prop.unitLabel,
+      unitFactor: prop.unitFactor,
+      sortable: prop.sortable !== false,
+      filterable: prop.filterable !== false,
+      groupable: true,
+    });
+  }
   return fields;
 }
 

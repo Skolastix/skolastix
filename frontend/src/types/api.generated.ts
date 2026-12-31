@@ -1142,6 +1142,7 @@ export interface components {
             main_teacher_id?: number | null;
             preferred_classroom_id?: number | null;
             total_forecast_student_count: number;
+            ref_grade_id?: number | null;
             total_computed_student_count: number;
             create_user_id?: number | null;
             write_user_id?: number | null;

@@ -3285,6 +3285,16 @@
      "total_forecast_student_count": {
       "type": "integer"
      },
+     "ref_grade_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "total_computed_student_count": {
       "type": "integer"
      },

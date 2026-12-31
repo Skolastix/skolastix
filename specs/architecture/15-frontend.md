@@ -1311,7 +1311,11 @@ champ dans un regroupement (`aggregator`, § 5.I point 3).
 intégrée d'`OwnedRelationField`) recopie les trois capacités sur chaque `FormField` ;
 `GenericList.vue` s'en sert pour le tri (`isColumnSortable`), le regroupement (`isFieldGroupable`)
 et le filtre (`utils/domain.ts::isFieldFilterableInDomain`, l'entonnoir d'en-tête comme le filtre
-personnalisé). Un tri restauré depuis l'URL sur une colonne non triable (`?sort=-subject_ids`) est
+personnalisé). Les champs viennent du schéma de création ; s'y ajoutent, lus dans le schéma de
+lecture, les champs **en lecture seule regroupables** — champs calculés stockés (§ 5.I point 5),
+champs liés — (`screenFields.ts::buildFormFields`, 2026-12-31) : sans eux, un `listConfig.groupBy` sur
+un champ stocké était ignoré en silence. Comme les champs techniques (`technical`), ils ne sont pas
+des saisies : une fiche générée sans mise en page ne les montre pas. Un tri restauré depuis l'URL sur une colonne non triable (`?sort=-subject_ids`) est
 ignoré : la comparaison de deux listes d'identifiants ne triait rien, en silence. Tests :
 `tests/test_field_capabilities.py`, `GenericList.capabilities.test.ts`.
 

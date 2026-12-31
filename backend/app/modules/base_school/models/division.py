@@ -80,6 +80,16 @@ class Division(Base):
     def total_forecast_student_count(self) -> int:
         return sum((link.forecast_student_count or 0) for link in self.mef_links)
 
+    # Niveau de la classe (2026-12-31) : celui de ses MEF, quand ils sont tous du même niveau ; vide
+    # sinon (classe à plusieurs niveaux, ou sans MEF). Lien stocké pour que la liste des classes se
+    # regroupe par niveau au serveur, comme celle des MEF (« Services par classe »).
+    @exposed(store=True, depends=("mef_links.mef_id", "mef_links.mef.ref_grade_id"),
+             info={"label": N_("Niveau"), "resource": "ref_grades"})
+    @property
+    def ref_grade_id(self) -> Optional[int]:
+        grades = {link.mef.ref_grade_id for link in self.mef_links if link.mef is not None}
+        return grades.pop() if len(grades) == 1 else None
+
     @exposed(store=True, batch="_compute_student_counts", depends=("mef_links.mef_id", "students.mef_id"))
     @property
     def total_computed_student_count(self) -> int:

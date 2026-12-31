@@ -26,6 +26,10 @@ const schema = createResourceSchema(shallowRef<OpenApiSpec | null>({
           capacity: { type: 'integer', title: 'Capacité' },
           external_id: { type: 'string', title: 'Identifiant externe' },
           write_user_id: { anyOf: [{ type: 'integer', resource: 'users' }, { type: 'null' }], title: 'Modifié par' },
+          // Champ calculé stocké (lien) : en lecture seule, regroupable au serveur.
+          grade_id: { anyOf: [{ type: 'integer', resource: 'ref_grades' }, { type: 'null' }], title: 'Niveau', readOnly: true },
+          // Champ calculé sans expression SQL : jamais regroupable.
+          label: { type: 'string', title: 'Libellé', readOnly: true, groupable: false },
         },
       },
     },
@@ -34,17 +38,19 @@ const schema = createResourceSchema(shallowRef<OpenApiSpec | null>({
 
 describe('champs et colonnes tirés du schéma', () => {
   it('colonnes : sans les champs techniques, sauf ceux que la vue nomme', () => {
-    expect(buildColumnsConfig(schema, 'rooms', []).map((c) => c.key)).toEqual(['name', 'capacity']);
-    expect(buildColumnsConfig(schema, 'rooms', [], new Set(['id'])).map((c) => c.key)).toEqual(['id', 'name', 'capacity']);
+    expect(buildColumnsConfig(schema, 'rooms', []).map((c) => c.key)).toEqual(['name', 'capacity', 'grade_id', 'label']);
+    expect(buildColumnsConfig(schema, 'rooms', [], new Set(['id'])).map((c) => c.key)).toEqual(['id', 'name', 'capacity', 'grade_id', 'label']);
     expect(buildColumnsConfig(schema, 'rooms', []).find((c) => c.key === 'capacity')?.width).toBe(100);
   });
 
   it('champs : requis, relation sans options, heures fournies, champs d\'audit en lecture seule', () => {
     const fields = buildFormFields(schema, 'rooms', new Set(), [{ value: '08:00', label: '8h' }]);
-    expect(fields.map((f) => f.key)).toEqual(['name', 'opens_at', 'site_id', 'write_user_id']);
+    expect(fields.map((f) => f.key)).toEqual(['name', 'opens_at', 'site_id', 'write_user_id', 'grade_id']);
     expect(fields[0]).toMatchObject({ required: true, type: 'text' });
     expect(fields.find((f) => f.key === 'site_id')).toMatchObject({ resource: 'sites', options: undefined });
     expect(fields.find((f) => f.key === 'write_user_id')).toMatchObject({ technical: true, readOnly: true, resource: 'users' });
+    // Champ calculé stocké : proposé au regroupement, hors d'une fiche générée (2026-12-31).
+    expect(fields.find((f) => f.key === 'grade_id')).toMatchObject({ technical: true, readOnly: true, groupable: true, resource: 'ref_grades' });
     // `external_id` n'entre que nommé par la vue.
     expect(buildFormFields(schema, 'rooms', new Set(['external_id'])).some((f) => f.key === 'external_id')).toBe(true);
   });
