@@ -163,7 +163,8 @@ class ListConfig(UiModel):
     showFilterWidget: Optional[bool] = None
     predefinedFilters: Optional[List[PredefinedFilter]] = None
     rowActions: Optional[List[RowAction]] = None
-    enableFrontEndPagination: Optional[bool] = Field(None, description="`false` : toutes les lignes, sans barre de pagination.")
+    disablePagination: Optional[bool] = Field(
+        None, description="`true` : toutes les lignes, sans barre de pagination (une liste servie par le serveur lit toutes les pages).")
     immediateInlineUpdate: Optional[bool] = Field(
         None, description="Annonce chaque changement de cellule aussitôt (liste en mémoire), sans attendre la sortie de la ligne.")
     treeBy: Optional[str] = Field(None, description="Champ many2one auto-référent de la vue arbre.")

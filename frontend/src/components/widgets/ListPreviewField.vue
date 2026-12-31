@@ -105,7 +105,7 @@ const listConfig = computed(() => ({
   // court (une étape de wizard à relire/corriger avant validation) — une barre de pagination n'y a
   // aucun rôle, seulement le loisir de cacher des lignes que l'utilisateur doit justement TOUTES
   // voir d'un coup avant de confirmer.
-  enableFrontEndPagination: false,
+  disablePagination: true,
   // Seule autre exception au passe-plat : le contrat générique `disabled` de tout widget de champ,
   // sans rapport avec la configuration propre à cette ressource — une vue désactivée ne doit
   // jamais autoriser d'interaction, quel que soit ce que widgetParams.listConfig déclare par

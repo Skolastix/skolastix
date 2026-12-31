@@ -437,8 +437,8 @@
           },
           "type": "array"
         },
-        "enableFrontEndPagination": {
-          "description": "`false` : toutes les lignes, sans barre de pagination.",
+        "disablePagination": {
+          "description": "`true` : toutes les lignes, sans barre de pagination (une liste servie par le serveur lit toutes les pages).",
           "type": "boolean"
         },
         "immediateInlineUpdate": {

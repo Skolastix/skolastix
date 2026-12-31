@@ -1661,15 +1661,15 @@ class StsComplianceMixin:
 
 **Quand l'employer** : dès qu'un booléen "certifié/officiel" doit rester visible en lecture mais totalement hors d'atteinte de l'API en écriture, sur une ou plusieurs tables. Pour un champ qu'il suffit de rendre `readOnly` côté UI sans garantie backend, `info={"readOnly": True}` seul suffit — ce mixin est réservé aux cas où la garantie doit tenir même contre un appel API direct.
 
-### AE. Désactiver la Pagination (`listConfig.enableFrontEndPagination`, `GenericList.vue`)
+### AE. Désactiver la Pagination (`listConfig.disablePagination`, `GenericList.vue`)
 
 **Le besoin** : certains panneaux (ex: une liste de préférences bornée par nature, jamais assez longue pour justifier de naviguer par pages) n'ont aucun intérêt à afficher une barre de pagination — elle n'occuperait que de la place pour un contrôle sans objet.
 
-**Déclaration** : `listConfig.enableFrontEndPagination?: boolean` (défaut `true`, non-breaking pour tout panneau existant). À `false` :
+**Déclaration** : `listConfig.disablePagination?: boolean` (défaut `false`, non-breaking pour tout panneau existant ; nommé `enableFrontEndPagination`, à l'envers, jusqu'au 2026-12-31 — le nom laissait croire qu'il ne valait que pour une liste paginée par le navigateur, alors qu'il vaut aussi pour une liste servie par le serveur, qui lit alors toutes les pages). À `true` :
 - `perPage` est forcé au sentinel `PAGINATION_ALL` dès l'initialisation du composant, et à chaque restauration depuis l'URL (un `perPage` restauré ne peut pas contourner ce forçage) — c'est la MÊME position que "Tout" dans le sélecteur "Afficher N par page".
 - La barre du bas (`.list-pagination` — badge d'éléments, sélecteur de taille de page, navigation de page) est entièrement masquée (`v-if`), devenue sans objet : plus de page à naviguer, plus de taille de page à choisir.
 
-**`PAGINATION_ALL` est un sentinel de POSITION dans le sélecteur, jamais une taille de page réelle.** C'est le piège corrigé à l'introduction de ce paramètre : plusieurs endroits de `GenericList.vue` qui paginent (`totalPages`, `paginatedItems`, `pagedTreeRootRows` en mode arbre, `pagedGroupTree` en mode groupé) comparaient déjà `perPage.value === 10000` en dur pour détecter "Tout" et court-circuiter vers l'ensemble COMPLET (non tronqué) — correct par construction, mais fragile : un magic number répété à plusieurs endroits, sans garantie qu'un futur point de pagination s'en souvienne. Centralisé désormais dans une constante nommée (`PAGINATION_ALL = 10000`) et un computed dédié (`isUnlimitedPerPage`), pour qu'il n'existe plus qu'UN SEUL endroit à faire confiance — et pour que la règle soit explicite : quelle que soit la taille réelle de la ressource (bien au-delà de 10000 lignes y compris), "Tout"/`enableFrontEndPagination: false` affiche l'intégralité du jeu filtré, jamais tronqué à cette valeur. La performance sur un très grand jeu plat (non groupé, non arbre) reste assurée par le rendu virtuel (voir section C ci-dessus, `isVirtualMode`), pas par une troncature.
+**`PAGINATION_ALL` est un sentinel de POSITION dans le sélecteur, jamais une taille de page réelle.** C'est le piège corrigé à l'introduction de ce paramètre : plusieurs endroits de `GenericList.vue` qui paginent (`totalPages`, `paginatedItems`, `pagedTreeRootRows` en mode arbre, `pagedGroupTree` en mode groupé) comparaient déjà `perPage.value === 10000` en dur pour détecter "Tout" et court-circuiter vers l'ensemble COMPLET (non tronqué) — correct par construction, mais fragile : un magic number répété à plusieurs endroits, sans garantie qu'un futur point de pagination s'en souvienne. Centralisé désormais dans une constante nommée (`PAGINATION_ALL = 10000`) et un computed dédié (`isUnlimitedPerPage`), pour qu'il n'existe plus qu'UN SEUL endroit à faire confiance — et pour que la règle soit explicite : quelle que soit la taille réelle de la ressource (bien au-delà de 10000 lignes y compris), "Tout"/`disablePagination: true` affiche l'intégralité du jeu filtré, jamais tronqué à cette valeur. La performance sur un très grand jeu plat (non groupé, non arbre) reste assurée par le rendu virtuel (voir section C ci-dessus, `isVirtualMode`), pas par une troncature.
 
 ### AF. Redimensionnement unifié des panneaux (`useDragResize.ts`, `ResizeHandle.vue`)
 
@@ -2797,7 +2797,7 @@ premier niveau (`ListGroupNode` : libellé, effectif en **lignes** comme Odoo, s
 
 **2. Ce que fait la source serveur.**
 - **Page** : `searchGenericList(r, {domain, order, offset, limit, fields, filters})`
-  (`services/api.ts`) ; « Tout » (`enableFrontEndPagination: false` compris) lit toutes les pages
+  (`services/api.ts`) ; « Tout » (`disablePagination: true` compris) lit toutes les pages
   (`searchAllGenericList`, pages de 1 000), rendues par le fenêtrage virtuel (§ 15.C). L'ordre est
   celui de la colonne triée (`name desc`), sinon `listConfig.defaultOrder` (`orderString`) ; un lien se
   trie sur le nom de l'enregistrement lié, une énumération sur sa valeur (comme Odoo), les vides en

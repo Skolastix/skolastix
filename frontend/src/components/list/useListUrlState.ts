@@ -62,7 +62,7 @@ export function useListUrlState(props: ListUrlStateSource, emit: GenericListEmit
       sortBy.value = null;
       sortDesc.value = false;
     }
-    perPage.value = props.listConfig?.enableFrontEndPagination === false
+    perPage.value = props.listConfig?.disablePagination
       ? PAGINATION_ALL
       : (restored?.perPage && PER_PAGE_OPTIONS.includes(restored.perPage) ? restored.perPage : 30);
     currentPage.value = restored?.page && restored.page >= 1 ? restored.page : 1;

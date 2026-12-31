@@ -172,10 +172,10 @@
       </table>
     </div>
 
-    <!-- Pagination — masquée si listConfig.enableFrontEndPagination === false : perPage est alors
+    <!-- Pagination — masquée si listConfig.disablePagination : perPage est alors
          forcé à « Tout », cette barre n'aurait plus rien à piloter. -->
     <ListPagination
-      v-if="listConfig?.enableFrontEndPagination !== false"
+      v-if="!listConfig?.disablePagination"
       :displayed-count="displayedCount"
       :total="listTotal"
       :per-page="perPage"

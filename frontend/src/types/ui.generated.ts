@@ -162,8 +162,8 @@ export interface components {
             showFilterWidget?: boolean;
             predefinedFilters?: components["schemas"]["PredefinedFilter"][];
             rowActions?: components["schemas"]["RowAction"][];
-            /** @description `false` : toutes les lignes, sans barre de pagination. */
-            enableFrontEndPagination?: boolean;
+            /** @description `true` : toutes les lignes, sans barre de pagination (une liste servie par le serveur lit toutes les pages). */
+            disablePagination?: boolean;
             /** @description Annonce chaque changement de cellule aussitôt (liste en mémoire), sans attendre la sortie de la ligne. */
             immediateInlineUpdate?: boolean;
             /** @description Champ many2one auto-référent de la vue arbre. */

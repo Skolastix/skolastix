@@ -43,7 +43,7 @@ export interface ListQueryOptions {
 // ("Tout"), jamais une taille de page réelle : chaque endroit qui pagine sur perPage doit d'abord
 // tester isUnlimitedPerPage et renvoyer l'ensemble COMPLET, non tronqué, sans jamais s'en servir
 // comme borne de .slice()/Math.min() — une ressource peut légitimement dépasser cette valeur.
-// listConfig.enableFrontEndPagination === false force ce sentinel dès l'initialisation ; voir aussi
+// listConfig.disablePagination force ce sentinel dès l'initialisation ; voir aussi
 // la restauration depuis l'URL (useListUrlState.ts), qui applique la même contrainte.
 export const PAGINATION_ALL = 10000;
 // Options valides du sélecteur "Afficher N par page" (ListPagination.vue) — sert aussi à valider un
@@ -78,7 +78,7 @@ export function useListQuery(props: ListQuerySource, options: ListQueryOptions) 
 
   // --- Pagination ---
   const currentPage = ref(1);
-  const perPage = ref(props.listConfig?.enableFrontEndPagination === false ? PAGINATION_ALL : 30);
+  const perPage = ref(props.listConfig?.disablePagination ? PAGINATION_ALL : 30);
   const isUnlimitedPerPage = computed(() => perPage.value === PAGINATION_ALL);
 
   // --- Source de données ---
