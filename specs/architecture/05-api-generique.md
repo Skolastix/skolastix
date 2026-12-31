@@ -836,7 +836,8 @@ tests, `backend/requirements*`, `frontend/src/types/`, `api-types.mjs`, `package
 sur les fichiers du disque : plusieurs sessions partagent le dépôt avec des modifications non
 commitées, et le contrat doit décrire le code commité. Les fichiers indexés de `backend/` et
 `frontend/` sont extraits dans un dossier temporaire (`git checkout-index`), avec des liens vers
-`backend/.venv` et `frontend/node_modules`, une base SQLite neuve (`init_db`) et la configuration
+l'environnement Python du backend et les modules npm du frontend, une base SQLite neuve
+(`init_db`) et la configuration
 locale réduite aux modules d'`instance.example.yaml` (ceux de la passe « complet » de la CI) ; `npm
 run api:types` y tourne tel quel, en une dizaine de secondes. Sur le disque, un fichier régénéré
 n'est remplacé que s'il n'avait pas de modification non indexée (sinon un avertissement, rien

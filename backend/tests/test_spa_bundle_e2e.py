@@ -112,7 +112,9 @@ def test_conditions_work_in_the_built_bundle_under_the_production_csp(tmp_path):
              str(student_id), CHROMIUM, str(FRONTEND)],
             capture_output=True, text=True, timeout=180,
         )
-        assert run.returncode == 0, run.stderr[-3000:]
+        # Le début de l'erreur dit quel élément Playwright attendait ; la fin, l'état de la page.
+        assert run.returncode == 0, (run.stderr if len(run.stderr) <= 6000
+                                     else f"{run.stderr[:3500]}\n[…]\n{run.stderr[-2500:]}")
         report = json.loads(run.stdout.strip().splitlines()[-1])
     finally:
         server.terminate()
