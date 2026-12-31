@@ -362,3 +362,34 @@ class TestElevesNonPlacesOuPlacesMalgreUneRegle:
         assert rows[0]["mef_label"] == "6EME ULIS"
         assert [row["id"] for row in rows] == list(range(len(rows)))
         assert any("au-delà de l'effectif prévu" in row["reason"] for row in rows[1:])
+
+
+class TestScoreRapporteALaPartAttendue:
+    """Le score compare le nombre d'élèves d'une case déjà dans la classe à sa part attendue par
+    classe (2026-12-31) : avec une proportion, une case très majoritaire remplissait une classe sans
+    fin (54 élèves contre 18 en 6e sur la démonstration)."""
+
+    def test_repartir_une_case_rare_garde_les_classes_egales(self, db_session):
+        _, ref_grade, mef, divisions = _make_scaffold(db_session, division_count=3, forecast_per_division=0)
+        for i in range(30):
+            _make_student(db_session, divisions[0], mef, first_name=f"E{i}", doublement=(i < 2))
+        criteria = _default_criteria()
+        criteria["doublement_mode"] = "spread_3"
+
+        plan = _compute_class_assignment_plan(db_session, ref_grade.id, criteria)
+
+        assert sorted(plan["division_count"].values()) == [10, 10, 10]
+        redoublants = [plan["assignments"][s.id] for s in plan["students_by_id"].values() if s.doublement]
+        assert len(set(redoublants)) == 2  # les deux redoublants dans deux classes différentes
+
+    def test_regrouper_concentre_une_case(self, db_session):
+        _, ref_grade, mef, divisions = _make_scaffold(db_session, division_count=3, forecast_per_division=10)
+        for i in range(30):
+            _make_student(db_session, divisions[0], mef, first_name=f"E{i}", doublement=(i < 6))
+        criteria = _default_criteria()
+        criteria["doublement_mode"] = "group_3"
+
+        plan = _compute_class_assignment_plan(db_session, ref_grade.id, criteria)
+
+        redoublants = {plan["assignments"][s.id] for s in plan["students_by_id"].values() if s.doublement}
+        assert len(redoublants) == 1

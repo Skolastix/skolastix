@@ -238,16 +238,31 @@ def _compute_class_assignment_plan(db: Session, ref_grade_id: int, criteria_raw:
     division_bucket_counts: dict[int, dict] = {did: {} for did in division_ids}
     assignments: dict[int, int] = {}
 
+    # Part attendue de chaque « case » de critère par classe : son effectif sur le niveau divisé par
+    # le nombre de classes. Le score compare le NOMBRE d'élèves de la même case déjà dans la classe à
+    # cette part (2026-12-31). Il comparait une PROPORTION, indifférente à la taille de la classe :
+    # quand une case est très majoritaire (presque aucun redoublant, peu de projets
+    # d'accompagnement), un élève de la case majoritaire choisissait la classe où un élève rare
+    # avait fait baisser la proportion, et cette classe grossissait sans fin (54 élèves contre 18 en
+    # 6e sur la démonstration). Rapporté à la part attendue, « Répartir » disperse les cases rares
+    # et garde les classes de taille égale ; « Regrouper » concentre une case dans peu de classes.
+    bucket_totals: dict = {}
+    for sid in candidate_ids:
+        for key in active_criteria:
+            value = student_buckets[sid][key]
+            bucket_totals.setdefault(key, {})
+            bucket_totals[key][value] = bucket_totals[key].get(value, 0) + 1
+
     def score_for(division_id: int, unit: set) -> float:
         total = 0.0
-        count = division_count[division_id]
         bucket_counts = division_bucket_counts[division_id]
         for sid in unit:
             buckets = student_buckets[sid]
             for key, (mode, weight) in active_criteria.items():
                 bucket_value = buckets[key]
                 matching = bucket_counts.get(key, {}).get(bucket_value, 0)
-                ratio = (matching / count) if count else 0.0
+                expected = bucket_totals[key][bucket_value] / len(division_ids)
+                ratio = matching / expected if expected else 0.0
                 total += weight * ratio if mode == "group" else -weight * ratio
         return total
 
