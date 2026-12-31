@@ -209,29 +209,10 @@
   "frontend/src/i18n/catalogs.test.ts": {
    "@typescript-eslint/no-explicit-any": 1
   },
-  "frontend/src/modules/llm_base/AssistantPanel.vue": {
-   "@typescript-eslint/no-explicit-any": 1
-  },
   "frontend/src/modules/llm_base/api.test.ts": {
    "@typescript-eslint/no-explicit-any": 2
   },
-  "frontend/src/modules/llm_base/api.ts": {
-   "@typescript-eslint/no-explicit-any": 1,
-   "@typescript-eslint/no-unused-vars": 1
-  },
-  "frontend/src/modules/llm_base/context.ts": {
-   "@typescript-eslint/no-explicit-any": 3
-  },
-  "frontend/src/modules/llm_base/conversation.ts": {
-   "@typescript-eslint/no-explicit-any": 1
-  },
   "frontend/src/modules/llm_base/harness.test.ts": {
-   "@typescript-eslint/no-explicit-any": 1
-  },
-  "frontend/src/modules/llm_base/harness.ts": {
-   "@typescript-eslint/no-explicit-any": 4
-  },
-  "frontend/src/modules/llm_base/index.ts": {
    "@typescript-eslint/no-explicit-any": 1
   },
   "frontend/src/modules/llm_base/markdown.test.ts": {
@@ -240,29 +221,11 @@
   "frontend/src/modules/llm_base/tools/generic.test.ts": {
    "@typescript-eslint/no-explicit-any": 11
   },
-  "frontend/src/modules/llm_base/tools/generic.ts": {
-   "@typescript-eslint/no-explicit-any": 13
-  },
-  "frontend/src/modules/llm_base/tools/navigation.ts": {
-   "@typescript-eslint/no-explicit-any": 3
-  },
   "frontend/src/modules/registry.test.ts": {
-   "@typescript-eslint/no-explicit-any": 2
-  },
-  "frontend/src/modules/registry.ts": {
-   "@typescript-eslint/no-explicit-any": 21
-  },
-  "frontend/src/modules/timetable_base/PreferenceView.vue": {
    "@typescript-eslint/no-explicit-any": 2
   },
   "frontend/src/modules/timetable_base/TimetableView.form.test.ts": {
    "@typescript-eslint/no-explicit-any": 8
-  },
-  "frontend/src/modules/timetable_base/TimetableView.vue": {
-   "@typescript-eslint/no-explicit-any": 3
-  },
-  "frontend/src/modules/timetable_base/components/BaseGrid.vue": {
-   "@typescript-eslint/no-explicit-any": 3
   },
   "frontend/src/modules/timetable_base/components/CourseCard.resize.test.ts": {
    "@typescript-eslint/no-explicit-any": 2
@@ -283,30 +246,11 @@
   "frontend/src/modules/timetable_base/components/GridContainer.resources.test.ts": {
    "@typescript-eslint/no-explicit-any": 3
   },
-  "frontend/src/modules/timetable_base/components/GridContainer.vue": {
-   "@typescript-eslint/no-explicit-any": 8
-  },
-  "frontend/src/modules/timetable_base/components/GridFilterBar.vue": {
-   "@typescript-eslint/no-explicit-any": 10
-  },
-  "frontend/src/modules/timetable_base/components/GridSettingsPanel.vue": {
-   "@typescript-eslint/no-explicit-any": 5
-  },
   "frontend/src/modules/timetable_base/components/PlacementConflictDialog.test.ts": {
    "@typescript-eslint/no-explicit-any": 6
   },
-  "frontend/src/modules/timetable_base/components/PlacementConflictDialog.vue": {
-   "@typescript-eslint/no-explicit-any": 1
-  },
-  "frontend/src/modules/timetable_base/components/PreferenceGrid.vue": {
-   "@typescript-eslint/no-explicit-any": 11,
-   "@typescript-eslint/no-unused-vars": 9
-  },
   "frontend/src/modules/timetable_base/components/QuickCourseDialog.test.ts": {
    "@typescript-eslint/no-explicit-any": 1
-  },
-  "frontend/src/modules/timetable_base/components/QuickCourseDialog.vue": {
-   "@typescript-eslint/no-explicit-any": 6
   },
   "frontend/src/modules/timetable_base/components/ResourceFilterPicker.test.ts": {
    "@typescript-eslint/no-explicit-any": 1
@@ -317,56 +261,21 @@
   "frontend/src/modules/timetable_base/components/Sidebar.place.test.ts": {
    "@typescript-eslint/no-explicit-any": 1
   },
-  "frontend/src/modules/timetable_base/components/Sidebar.vue": {
-   "@typescript-eslint/no-explicit-any": 1,
-   "@typescript-eslint/no-unused-vars": 1,
-   "vue/multi-word-component-names": 1
-  },
-  "frontend/src/modules/timetable_base/components/TimeslotPickerField.vue": {
-   "@typescript-eslint/no-explicit-any": 3
-  },
   "frontend/src/modules/timetable_base/components/TimetableGrid.formView.test.ts": {
-   "@typescript-eslint/no-explicit-any": 7
-  },
-  "frontend/src/modules/timetable_base/components/TimetableGrid.vue": {
-   "@typescript-eslint/no-explicit-any": 22,
-   "@typescript-eslint/no-unused-vars": 2
-  },
-  "frontend/src/modules/timetable_base/composables/useTimeslotGrid.ts": {
    "@typescript-eslint/no-explicit-any": 7
   },
   "frontend/src/modules/timetable_base/llmTools.test.ts": {
    "@typescript-eslint/no-explicit-any": 13
   },
-  "frontend/src/modules/timetable_base/llmTools.ts": {
-   "@typescript-eslint/no-explicit-any": 3,
-   "@typescript-eslint/no-unused-vars": 1
-  },
   "frontend/src/modules/timetable_base/stores/data.sites.test.ts": {
    "@typescript-eslint/no-explicit-any": 2
-  },
-  "frontend/src/modules/timetable_base/stores/data.ts": {
-   "@typescript-eslint/no-explicit-any": 1
-  },
-  "frontend/src/modules/timetable_base/stores/grid.ts": {
-   "@typescript-eslint/no-explicit-any": 2
-  },
-  "frontend/src/modules/timetable_base/studentTimetables.ts": {
-   "@typescript-eslint/no-explicit-any": 1
   },
   "frontend/src/modules/timetable_base/timetable.cache.test.ts": {
    "@typescript-eslint/no-explicit-any": 7
   },
-  "frontend/src/modules/timetable_base/timetable.ts": {
-   "@typescript-eslint/no-explicit-any": 28,
-   "@typescript-eslint/no-unused-vars": 1
-  },
   "frontend/src/modules/timetable_base/timetable.undo.test.ts": {
    "@typescript-eslint/no-explicit-any": 6,
    "@typescript-eslint/no-unused-vars": 1
-  },
-  "frontend/src/modules/timetable_base/useTimetableLists.ts": {
-   "@typescript-eslint/no-explicit-any": 1
   },
   "frontend/src/modules/timetable_solver/SolverRunningBanner.test.ts": {
    "@typescript-eslint/no-explicit-any": 5
@@ -374,14 +283,8 @@
   "frontend/src/modules/timetable_solver/api.test.ts": {
    "@typescript-eslint/no-explicit-any": 1
   },
-  "frontend/src/modules/timetable_solver/api.ts": {
-   "@typescript-eslint/no-explicit-any": 1
-  },
   "frontend/src/modules/timetable_solver/llmTools.test.ts": {
    "@typescript-eslint/no-explicit-any": 4
-  },
-  "frontend/src/modules/timetable_solver/llmTools.ts": {
-   "@typescript-eslint/no-explicit-any": 2
   },
   "frontend/src/modules/timetable_solver/solveLoop.test.ts": {
    "@typescript-eslint/no-explicit-any": 1,
@@ -402,26 +305,17 @@
   "frontend/src/modules/timetable_solver/solver.tracking.test.ts": {
    "@typescript-eslint/no-explicit-any": 5
   },
-  "frontend/src/modules/timetable_solver/solver.ts": {
-   "@typescript-eslint/no-explicit-any": 12
-  },
   "frontend/src/modules/timetable_solver/useClientSolve.lease.test.ts": {
    "@typescript-eslint/no-explicit-any": 3
   },
   "frontend/src/modules/timetable_solver/useClientSolve.resume.test.ts": {
    "@typescript-eslint/no-explicit-any": 4
   },
-  "frontend/src/modules/timetable_solver/useClientSolve.ts": {
-   "no-useless-assignment": 1
-  },
   "frontend/src/modules/timetable_solver/useLocalHeatmap.test.ts": {
    "@typescript-eslint/no-explicit-any": 4
   },
   "frontend/src/modules/timetable_solver/wasmModule.test.ts": {
    "@typescript-eslint/no-explicit-any": 2
-  },
-  "frontend/src/modules/timetable_solver/workers/solver.worker.js": {
-   "@typescript-eslint/no-unused-vars": 2
   },
   "frontend/src/services/api.saveConfirmation.test.ts": {
    "@typescript-eslint/no-explicit-any": 1
@@ -452,5 +346,5 @@
   }
  },
  "tool": "eslint",
- "total": 781
+ "total": 581
 }
