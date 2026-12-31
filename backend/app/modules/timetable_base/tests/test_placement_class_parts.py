@@ -1,6 +1,6 @@
 """
 Placement à la main et parties de classe (spec.md BR-001, « Contrôle immédiat au placement à la
-main » ; constat C13 de specs/proposition_pre_rentree.md).
+main » ; constat C13 de specs/archive/proposition_pre_rentree.md).
 
 Le contrôle d'un placement (`Course.validate_placement_conflicts`) raisonne, côté élèves, comme le
 moteur : un cours de classe entière occupe toutes les parties de sa classe, un cours de groupe les

@@ -92,6 +92,24 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
 - Affections automatique des élèves aux classes
 - Génération automatique des groupes et affectation automatique des élèves aux groupes
 - Fonction d'ajustement en masse des liens entre groupes en fonction de la répartition des élèvs dans les groupes
+  (livrée le 2026-12-30 : « Supprimer les liens facultatifs », lot 5 de
+  [archive/proposition_pre_rentree.md](archive/proposition_pre_rentree.md))
+- Restes de la proposition Pré-rentrée (archivée le 2026-12-31) :
+  - ventilation par discipline (`TrmdBudget`) affichée dans le panneau de dotation de l'écran
+    « TRMD et dotation » : lignes « Ventilé » et « Reste à ventiler », point à traiter « Ventilation
+    au-delà de la DHG » (cible de la décision 6) ;
+  - ôter un lien entre parties de classe depuis la fenêtre de conflit du visualiseur, comme le mode
+    diagnostic d'EDT ;
+  - fiche de dotation titrée « Modifier l'élément » au lieu du nom de l'établissement ; le retour
+    arrière depuis un écran ouvert par une loupe ramène au TRMD sans l'établissement choisi ;
+  - ce qu'EDT fait et que Skolastix ne fait pas encore : répartition des élèves (verrouillage d'un
+    élève, validation finale, caractéristiques par classe — redoublants, mixité, élèves exclus —,
+    raison affichée pour un élève non placé, proposition préparée par des professeurs habilités) ;
+    effectif maximum par structure hérité établissement → matière → MEF ; nombre de groupes
+    corrigeable à la main (groupes de besoins) ; « Nb. prof. supp. » sur un alignement ; saisie
+    commune à plusieurs MEF d'un même niveau ; sous-services d'un service de classe (« Détailler le
+    service ») ; statuts d'enseignant en libellés libres, rattachés à « définitif » ou
+    « provisoire » ; colonne « durée par élève » dans la saisie des services.
 
 
 ### 4. Emploi du temps opérationnel (hebdomadaire)

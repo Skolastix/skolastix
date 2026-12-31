@@ -1,7 +1,11 @@
 # Pré-rentrée : comprendre l'enchaînement et simplifier le menu — proposition
 
-*Statut : **proposition en cours de travail, ouverte le 29 décembre 2026** (décisions prises : n° 1 à 15
-(la 3 ajustée, la 5 revue, la cible de la 6 reportée, la 7 : pas d'état « désactivé ») ; lots 1 à 6 réalisés). Elle porte sur la rubrique **Pré-rentrée** du menu (module `timetable_preparation`,
+*Statut : **réalisée et archivée le 31 décembre 2026** (ouverte le 29 décembre 2026 ; décisions n° 1 à
+15, la 3 ajustée, la 5 revue, la cible de la 6 reportée, la 7 : pas d'état « désactivé » ; les six lots
+réalisés les 30 et 31 décembre 2026, section 8). Ses conclusions durables sont dans `spec.md` et
+`architecture.md` (voir ci-dessous) ; ce qui reste à faire est versé dans `roadmap.md` § 3.*
+
+*Elle porte sur la rubrique **Pré-rentrée** du menu (module `timetable_preparation`,
 `backend/app/modules/timetable_preparation/ui.json`), ses écrans et ses quatre assistants
 (`wizards/`), et sur les règles de propagation MEF → services (`base_school/models/mef.py`,
 `service.py`). Fonctionnel actuel : `spec.md`, « Menu de la pré-rentrée : un parcours guidé » et
@@ -281,7 +285,7 @@ les besoins.
 Comme dans EDT. Mais EDT suppose une base dédiée à l'année suivante ; ici, on travaille dans la
 base de l'année en cours, et un lancement tardif efface des cours déjà placés, décomposés ou
 ajustés. Le sujet de fond (une base par année) est dans
-[reflexion_annees_versions_edt_quotidien.md](reflexion_annees_versions_edt_quotidien.md).
+[reflexion_annees_versions_edt_quotidien.md](../reflexion_annees_versions_edt_quotidien.md).
 
 ### C7. Bug : les spécialités sont comptées deux fois — *à corriger plus tard*
 
@@ -1100,7 +1104,7 @@ Cette ligne arrive avec la cible de la décision 6 ; tant que rien ne change, l'
 affiché.
 
 **Maquettes** ([proposition_pre_rentree/](proposition_pre_rentree/) : `maquettes.html` et les
-images `p1` à `p10`, numérotées dans l'ordre où elles ont été faites, qu'on recapture avec `node specs/proposition_pre_rentree/capture.mjs` ; les
+images `p1` à `p10`, numérotées dans l'ordre où elles ont été faites, qu'on recapture avec `node specs/archive/proposition_pre_rentree/capture.mjs` ; les
 « aujourd'hui » sont des captures de l'écran réel, base de démonstration, 1280 × 800 ; « demain »
 est dessiné à la même échelle avec des valeurs illustratives ; le texte prime sur le dessin) :
 
@@ -1607,7 +1611,7 @@ bouton ⚙ de sa barre d'outils), comme toute action sur une sélection.
 
 ## 5. Ce qu'EDT fait et que Skolastix ne fait pas encore
 
-À verser dans `roadmap.md` § 3 une fois tranché :
+Versé dans `roadmap.md` § 3 à l'archivage (31 décembre 2026) :
 - répartition des élèves : verrouillage d'un élève, validation finale de la répartition,
   caractéristiques par classe (redoublants, mixité, élèves exclus), raison affichée pour un élève
   non placé, proposition préparée par des professeurs habilités ;
@@ -1621,8 +1625,8 @@ bouton ⚙ de sa barre d'outils), comme toute action sur une sélection.
 
 ## 6. Hors du champ
 
-- Une base par année et la copie de base : [reflexion_annees_versions_edt_quotidien.md](reflexion_annees_versions_edt_quotidien.md).
-- Le moteur d'affectation des professeurs : [archive/teacher-assignment-proposal.md](archive/teacher-assignment-proposal.md).
+- Une base par année et la copie de base : [reflexion_annees_versions_edt_quotidien.md](../reflexion_annees_versions_edt_quotidien.md).
+- Le moteur d'affectation des professeurs : [teacher-assignment-proposal.md](teacher-assignment-proposal.md).
 
 ## 7. Décisions
 
@@ -1783,5 +1787,5 @@ Choix pris à la lecture du code, au lancement du lot :
 7. *Documentation et clôture* : guide, lot 6 marqué réalisé.
 
 **Reporté, hors lots** : la cible de la décision 6 (ventilation par discipline affichée dans le
-panneau de dotation) ; ce qu'EDT fait et que Skolastix ne fait pas encore (section 5), à verser
-dans `roadmap.md`.
+panneau de dotation) ; ce qu'EDT fait et que Skolastix ne fait pas encore (section 5) — tous deux
+versés dans `roadmap.md` § 3 à l'archivage.

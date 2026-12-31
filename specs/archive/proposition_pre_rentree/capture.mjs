@@ -1,16 +1,16 @@
-// Maquettes de specs/proposition_pre_rentree.md : deux étapes, toutes deux rejouables.
+// Maquettes de specs/archive/proposition_pre_rentree.md : deux étapes, toutes deux rejouables.
 //   1. Captures de l'écran réel (reel-*.jpg, 1280 × 800) sur la base de démonstration, servie par
 //      l'application en développement (SKOLASTIX_BASE_URL, par défaut http://localhost:3000) ;
 //   2. chaque <figure class="cmp"> de maquettes.html en PNG (son id donne le nom du fichier).
 // Usage, depuis la racine du dépôt :
-//   node specs/proposition_pre_rentree/capture.mjs [--reel] [--maquettes] [--chromium=/chemin]
+//   node specs/archive/proposition_pre_rentree/capture.mjs [--reel] [--maquettes] [--chromium=/chemin]
 // Sans option, les deux étapes. Réutilise playwright-core du frontend et le Chromium du système.
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const require = createRequire(path.join(here, '../../frontend/package.json'));
+const require = createRequire(path.join(here, '../../../frontend/package.json'));
 const { chromium } = require('playwright-core');
 
 const args = process.argv.slice(2);

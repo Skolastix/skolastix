@@ -21,24 +21,6 @@ Contexte du projet, à lire avant d'intervenir :
     constats mesurés, deux failles critiques de la console d'instance, décisions du 2026-12-29,
     plan d'action par vagues qui range chaque recommandation ; maquettes dans
     [audit_architecture/](specs/audit_architecture/) ;
-  - [proposition_pre_rentree.md](specs/proposition_pre_rentree.md) — proposition en cours sur la
-    rubrique Pré-rentrée (décisions 1 à 15 prises les 2026-12-29 et 30, dont l'ordre de réalisation
-    en six lots, tous réalisés le 2026-12-30 : C13, C14, menu par phase, recopie du MEF champ par
-    champ, groupes de spécialité en deux temps, liens entre parties de classe, TRMD par
-    établissement et dotation) :
-    enchaînement des écrans et des assistants, comparaison avec le module Prérentrée d'EDT, constats
-    dont le double comptage des spécialités (corrigé par le lot 4) et le placement à la main qui
-    ignorait les parties de classe (C13, corrigé le 2026-12-30) et la vue d'une classe sans les
-    cours de ses groupes (C14, corrigé le 2026-12-30), menu par phase, dotation de l'établissement
-    dans l'écran « TRMD et dotation », recopie champ par champ du MEF, groupes de spécialité en deux
-    temps, liens entre parties de classe ; maquettes dans
-    [proposition_pre_rentree/](specs/proposition_pre_rentree/) ;
-  - [proposition_decomposition_cours.md](specs/proposition_decomposition_cours.md) — proposition
-    (non décidée, 2026-12-31) pour rendre compréhensible l'assistant « Décomposer le cours » : constats
-    (liste des modes vide sans cible, listes non limitées au cours, enfants existants ignorés, impact
-    d'un cours composé non décomposé), comparaison EDT, Skolengo et Charlemagne, mode simplifié, mini-grille, barre
-    des périodes, mise en évidence des cours à décomposer, idées de Charlemagne, décisions D1 à D8, lots ; maquettes dans
-    [proposition_decomposition_cours/](specs/proposition_decomposition_cours/) ;
   - [archive/](specs/archive/) — documents de chantiers terminés ou de réflexion, dont
     [plan_migration_multi_solver.md](specs/archive/plan_migration_multi_solver.md) (migration vers
     SolverForge, distribution Windows, déploiement…),
@@ -63,7 +45,13 @@ Contexte du projet, à lire avant d'intervenir :
     branché sur un LLM : droits, RGPD, fournisseurs dont Albert, architecture, lots 0 à 7 livrés ;
     restes dans `roadmap.md`),
     [teacher-assignment-proposal.md](specs/archive/teacher-assignment-proposal.md) (conception de
-    l'affectation automatique des enseignants) et
+    l'affectation automatique des enseignants),
+    [proposition_pre_rentree.md](specs/archive/proposition_pre_rentree.md) (rubrique Pré-rentrée,
+    décisions 1 à 15, six lots réalisés les 2026-12-30 et 31 : menu par phase, recopie du MEF champ
+    par champ, groupes de spécialité en deux temps, liens entre parties de classe, TRMD par
+    établissement et dotation, contrôle des parties de classe au placement ; comparaison avec le
+    module Prérentrée d'EDT ; maquettes dans
+    [proposition_pre_rentree/](specs/archive/proposition_pre_rentree/) ; restes dans `roadmap.md`) et
     [proposition_widgets_relationnels.md](specs/archive/proposition_widgets_relationnels.md)
     (widgets many2one / many2many / one2many choisis par une seule règle, comme Odoo : registre
     typé, one2many en liste intégrée, colonnes unifiées, poignée ; maquettes dans
