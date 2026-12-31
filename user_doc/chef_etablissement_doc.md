@@ -748,7 +748,8 @@ une « barrette » LV2 commune à plusieurs classes).
 L'écran compte trois panneaux. **En haut à gauche**, les établissements de la base ; choisissez-en
 un (avec un seul établissement, il est choisi d'office). **En haut à droite**, sa **dotation horaire
 globale** (DHG), comme la « Gestion de la dotation » d'EDT : trois lignes, Dotation, Besoins et
-Écart, et quatre colonnes, Global, Heures postes, HSA et IMP, en heures. Vous ne saisissez que les
+Écart (la première valeur de chaque ligne est le global), et quatre colonnes, Global, Heures postes,
+HSA et IMP, en heures. Vous ne saisissez que les
 trois valeurs notifiées à l'établissement — la dotation globale, dont HSA, et les IMP — puis
 enregistrez ; les heures postes (global − HSA), les besoins (tirés du TRMD) et les écarts se
 calculent. Les HSA ne peuvent pas dépasser la dotation globale.
@@ -759,12 +760,10 @@ une ventilation, comparant les **besoins** (agrégés depuis les Services de ses
 **moyens définitifs et provisoires** (agrégés depuis les enseignants qui y sont rattachés, §5.4),
 avec un bilan d'écart (excédent de ressource, ou HSA si les moyens sont inférieurs aux besoins). On
 ne modifie rien dans le TRMD : on va là où l'on saisit.
-- **Les loupes « N éléments »** (besoins, moyens définitifs, moyens provisoires) listent les
+- **Les loupes « N 🔍 »** (besoins, moyens définitifs, moyens provisoires) listent les
   services ou les enseignants de la ligne ; **Ouvrir la fiche** sur une ligne ouvre l'écran
   Enseignants (ou Services) sur elle, et **Ouvrir dans l'écran « … »**, en pied de la fenêtre, sur
   tous ceux de la fenêtre.
-- **Enseignants** et **Services**, au bout de chaque ligne, ouvrent ces écrans filtrés sur les
-  enseignants ou les services de la discipline.
 - Un **moyen provisoire** se crée dans Ressources › Enseignants : un enseignant marqué
   « provisoire », avec ses heures par discipline.
 

@@ -1452,3 +1452,24 @@ msgstr "Split"
 
 msgid "Enseignants"
 msgstr "Teachers"
+
+msgid "Enseignées"
+msgstr "Taught"
+
+msgid "Pondérées"
+msgstr "Weighted"
+
+msgid "Total"
+msgstr "Total"
+
+msgid "Postes"
+msgstr "Posts"
+
+msgid "Données"
+msgstr "Given"
+
+msgid "Moyens"
+msgstr "Resources"
+
+msgid "Excédent"
+msgstr "Surplus"

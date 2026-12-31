@@ -139,8 +139,10 @@ usages génériques :
 - **une méthode appelée par une action** (par ligne, ou groupée `bulk_api`) peut renvoyer
   `{"open": {...}}`, que `useListActions.ts` exécute — à la façon d'une action
   `ir.actions.act_window` qu'une méthode d'Odoo renvoie au client. Le filtre est calculé par le
-  serveur, au lieu d'un lien à filtre écrit dans `ui.json`. Premier usage : « Enseignants » et
-  « Services » sur chaque ligne du TRMD (`TrmdLine.open_teachers` / `open_services`) ;
+  serveur, au lieu d'un lien à filtre écrit dans `ui.json`. Aucun usage dans l'application pour
+  l'instant : les boutons « Enseignants » et « Services » d'abord posés sur chaque ligne du TRMD
+  ont été retirés le 2026-12-31 (le tableau était trop large, et la loupe avec « Ouvrir dans
+  l'écran » fait le même chemin) ;
 - **« Ouvrir dans l'écran « … » »**, en pied de toute fenêtre de liste (`GenericListModal`, hors mode
   sélection), sur ses enregistrements (lignes d'un champ de relation, `ids`, ou filtre de la
   relation), quand la ressource a un écran : on modifie là où l'on saisit, le retour recharge

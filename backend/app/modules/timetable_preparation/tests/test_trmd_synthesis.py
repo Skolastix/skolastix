@@ -322,17 +322,3 @@ class TestTrmdDotation:
         with pytest.raises(ValueError, match="négative"):
             updated.update(db_session, {"dotation_imp": -1})
 
-
-class TestTrmdOpenings:
-    """Actions par ligne du TRMD (décision 5) : chaque méthode renvoie une ouverture que l'interface
-    exécute (architecture.md § 33.E)."""
-
-    def test_open_teachers_and_services_of_the_line(self, db_session):
-        school, discipline, subject, mef, division, mef_division, mef_service, service = _base_setup(db_session)
-        service.update(db_session, {"weighting_coefficient_id": _weighting_id(db_session, 1.0), "weekly_duration_full_class_minutes": 120})
-        teacher = _make_teacher(db_session, school, "T1", discipline)
-        temp = _make_teacher(db_session, school, "T2", discipline, is_temporary_support=True)
-        line = next(l for l in TrmdLine.read(db_session) if l.discipline_id == discipline.id)
-
-        assert line.open_teachers(db_session) == {"open": {"resource": "teachers", "ids": [teacher.id, temp.id]}}
-        assert line.open_services(db_session) == {"open": {"resource": "services", "ids": [service.id]}}

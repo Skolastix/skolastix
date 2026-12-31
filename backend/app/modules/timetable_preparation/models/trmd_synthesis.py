@@ -1,6 +1,6 @@
 from typing import Optional
 from sqlalchemy.orm import Session
-from backend.app.core.models.base import TransientModel, requires_access
+from backend.app.core.models.base import TransientModel
 from backend.app.core.i18n import N_
 
 
@@ -32,7 +32,9 @@ def _dedup_shared_reduced_repartitions(rows: list) -> list:
     return kept
 
 
-# Colonnes des fenêtres « N éléments » du TRMD, et leur action par ligne (RowAction `open`).
+# Colonnes des fenêtres « N éléments » du TRMD, et leur action par ligne (RowAction `open`). Le
+# bouton de la loupe n'affiche que le nombre (« 49 🔍 ») : colonne étroite, comme la flèche d'EDT.
+_COUNT_ONLY = ["%{n}", "%{n}"]
 _OPEN_ROW = [{"id": "open", "label": N_("Ouvrir la fiche"), "open": "current", "icon": "external-link"}]
 _TEACHER_COLUMNS = [
     {"key": "last_name", "label": N_("Nom"), "width": 150},
@@ -83,11 +85,11 @@ class TrmdLine(TransientModel):
         # la fenêtre affichait tous les champs de la ressource (87 pour un enseignant) — et « Ouvrir
         # la fiche » sur chaque ligne, sur l'écran de la ressource (le retour recharge le TRMD).
         "need_ids": {"label": N_("Besoins"), "resource": "service_repartitions", "type": "multiselect", "readOnly": True, "widget": "relation_browser",
-                     "widgetParams": {"columns": _NEED_COLUMNS, "rowActions": _OPEN_ROW}},
+                     "widgetParams": {"columns": _NEED_COLUMNS, "rowActions": _OPEN_ROW, "countLabel": _COUNT_ONLY}},
         "def_teacher_ids": {"label": N_("Moyens définitifs"), "resource": "teachers", "type": "multiselect", "readOnly": True, "widget": "relation_browser",
-                            "widgetParams": {"columns": _TEACHER_COLUMNS, "rowActions": _OPEN_ROW}},
+                            "widgetParams": {"columns": _TEACHER_COLUMNS, "rowActions": _OPEN_ROW, "countLabel": _COUNT_ONLY}},
         "temp_teacher_ids": {"label": N_("Moyens provisoires"), "resource": "teachers", "type": "multiselect", "readOnly": True, "widget": "relation_browser",
-                             "widgetParams": {"columns": _TEACHER_COLUMNS, "rowActions": _OPEN_ROW}},
+                             "widgetParams": {"columns": _TEACHER_COLUMNS, "rowActions": _OPEN_ROW, "countLabel": _COUNT_ONLY}},
         "need_raw_duration_minutes": {"label": N_("Heures enseignées (besoin brut)"), "type": "duration", "readOnly": True},
         "need_weighted_duration_minutes": {"label": N_("Heures pondérées (besoin)"), "type": "duration", "readOnly": True},
         "are_duration_minutes": {"label": N_("ARE"), "type": "duration", "readOnly": True},
@@ -146,21 +148,6 @@ class TrmdLine(TransientModel):
         # Ventilation saisie (TrmdBudget.allocated_hsa, en heures) du même établissement.
         self.allocated_hsa_duration_minutes = allocated_hsa_duration_minutes
         self.hsa_over_budget = total_hsa_duration_minutes > allocated_hsa_duration_minutes
-
-    # Actions par ligne de l'écran « TRMD et dotation » (décision 5 de proposition_pre_rentree.md) : le
-    # TRMD est en consultation ; on modifie là où l'on saisit. Chaque méthode renvoie une ouverture
-    # (architecture.md § 33.E) que l'interface exécute : l'écran de la ressource, filtré.
-    @requires_access("read")
-    def open_teachers(self, db: Session) -> dict:
-        """Les enseignants de la ligne (définitifs et provisoires), dans l'écran Enseignants."""
-        return {"open": {"resource": "teachers", "ids": list(self.def_teacher_ids) + list(self.temp_teacher_ids)}}
-
-    @requires_access("read")
-    def open_services(self, db: Session) -> dict:
-        """Les services d'où viennent les besoins de la ligne, dans « Tous les services »."""
-        from backend.app.modules.timetable_preparation.models.service_planning import ServiceRepartition
-        service_ids = sorted({sid for (sid,) in db.query(ServiceRepartition.service_id).filter(ServiceRepartition.id.in_(self.need_ids or [0]))})
-        return {"open": {"resource": "services", "ids": service_ids}}
 
     @staticmethod
     def _wanted(domain: dict, key: str) -> Optional[set]:
