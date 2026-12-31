@@ -147,6 +147,15 @@ export interface TimetableScore {
   matches: Record<string, { hard: number; medium: number; soft: number; count: number }>;
 }
 
+/** Options du branchement `reloadData`. */
+export interface ModuleReloadOptions {
+  /** Premier chargement, au démarrage de l'application : rien n'a changé sous nos pieds, il n'y a
+   *  rien à marquer périmé. Le module lit ses données sans invalider le cache : une invalidation
+   *  relirait aussi les listes des mêmes ressources que l'écran affiché vient de lire ou lit
+   *  (architecture.md § 15.AT, « Fraîcheur des données »). */
+  initial?: boolean;
+}
+
 /** Branchements qu'un module peut fournir à l'application — tous facultatifs. */
 export interface AppHooks {
   /** L'application a démarré (base choisie, modules activés). */
@@ -169,8 +178,9 @@ export interface AppHooks {
   courseMoved?: (courseId: number, timeslotId: number | null, weekType: string | null) => void;
   /** Des données ont pu changer côté serveur (ressource modifiée, jeton d'écriture périmé). */
   dataChanged?: () => void;
-  /** Recharger les données du module (démarrage, retour sur une page du module, jeton périmé…). */
-  reloadData?: () => Promise<void> | void;
+  /** Charger les données du module : au démarrage (`initial`), puis à chaque rechargement (retour sur
+   *  une page du module, jeton périmé, fin d'un calcul…). */
+  reloadData?: (options?: ModuleReloadOptions) => Promise<void> | void;
   /** Une ressource vient d'être modifiée (événement `resource:mutated`). */
   resourceMutated?: (resourceName: string) => void;
   /** L'utilisateur change de feuille de menu. */

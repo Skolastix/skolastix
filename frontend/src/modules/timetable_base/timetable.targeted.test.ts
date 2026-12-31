@@ -9,6 +9,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ref, toRaw } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
+import { QueryClient, QueryObserver } from '@tanstack/vue-query';
 
 vi.mock('../../services/api', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -151,5 +152,29 @@ describe('FRONT-5 — mise à jour ciblée après une modification', () => {
     await loadData(['courses']);
     const call = vi.mocked(api.fetchAllGenericItems).mock.calls.find(c => c[0] === 'courses')!;
     expect(call[2]).toEqual({ projection: 'grid' });
+  });
+});
+
+describe('premier chargement de la grille, au démarrage (architecture.md § 15.AT, « Fraîcheur des données »)', () => {
+  it('ne relit pas la liste affichée d\'une même ressource ; un rechargement la relit', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0 } } });
+    setAppHost({ notify, notifyError: vi.fn(), dismissNotification: vi.fn(), loading: ref(false), invalidateResource: vi.fn(), queryClient: client } as unknown as AppHost);
+    // Liste des enseignants affichée, sa première page déjà lue : sa clé commence par la clé sans
+    // filtre que la grille lit (`['genericList', 'teachers']`).
+    const listRead = vi.fn(async () => ({ total: 1, items: [{ id: 1 }] }));
+    const observer = new QueryObserver(client, { queryKey: ['genericList', 'teachers', { list: { offset: 0, limit: 30 } }], queryFn: listRead });
+    const unsubscribe = observer.subscribe(() => {});
+    await vi.waitFor(() => expect(observer.getCurrentResult().isSuccess).toBe(true));
+
+    await hooks.reloadData!({ initial: true });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(fetchedResources()).toContain('teachers');
+    expect(listRead).toHaveBeenCalledTimes(1);
+
+    // Jeton périmé, fin d'un calcul : la grille invalide ses ressources, la liste affichée est relue.
+    await hooks.reloadData!();
+    await vi.waitFor(() => expect(listRead).toHaveBeenCalledTimes(2));
+    unsubscribe();
+    client.clear();
   });
 });

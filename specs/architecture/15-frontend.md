@@ -1118,12 +1118,12 @@ premier écran, liens, dépliage, retrait, fenêtre du menu replié).
 
 Complémentaire, pas redondant, avec le mode exclusif : le jeton détecte "vos données sont périmées" (utile même en dehors de toute résolution, ex: modification faite par un collègue), le mode exclusif bloque "une résolution tourne là, maintenant, peu importe la fraîcheur de votre jeton" (utile pour une requête déjà en vol au moment où une résolution démarre).
 
-**Frontend (`services/api.ts::apiFetch`, exporté)** : wrapper unique autour de `fetch()`. Utilisé par les ~20 fonctions du fichier (migration mécanique : seul le `fetch()` interne au wrapper lui-même reste un appel brut) **et** par tout appel `fetch()` fait ailleurs dans l'app (`App.vue`, `PreferenceGrid.vue`, `useTimeslotGrid.ts`, `TimetableGrid.vue`, `GenericForm.vue`) — aucun `fetch()` direct ne subsiste nulle part dans le frontend, y compris pour de simples lectures (`system_settings`, `period_types`, heatmap, schéma OpenAPI, `onchange`) : la détection *proactive* de péremption fonctionne donc désormais sur toute requête, pas seulement les écritures. Attache le dernier jeton connu sur chaque requête sortante ; sur chaque réponse, compare le `X-Write-Token` reçu à celui connu — un jeton différent (et un jeton déjà connu, pas le tout premier appel) déclenche un `CustomEvent('write-token:stale', {detail: {wasWriteAttempt}})` sur `window`, même pattern que `resource:mutated` (section 15.E). `App.vue` l'écoute une seule fois (`onMounted`) : `wasWriteAttempt` distingue une simple lecture devenue périmée (rechargement silencieux via `reloadAllData()`) d'une écriture activement rejetée en 409 `WRITE_TOKEN_STALE` (notification explicite, donnée depuis SEP-6 par le comportement de ce code, § 15.AU, en plus du rechargement — l'utilisateur doit comprendre pourquoi son action n'a pas été appliquée, pas juste voir ses données changer sous ses yeux sans explication).
+**Frontend (`services/api.ts::apiFetch`, exporté)** : wrapper unique autour de `fetch()`. Utilisé par les ~20 fonctions du fichier (migration mécanique : seul le `fetch()` interne au wrapper lui-même reste un appel brut) **et** par tout appel `fetch()` fait ailleurs dans l'app (`App.vue`, `PreferenceGrid.vue`, `useTimeslotGrid.ts`, `TimetableGrid.vue`, `GenericForm.vue`) — aucun `fetch()` direct ne subsiste nulle part dans le frontend, y compris pour de simples lectures (`system_settings`, `period_types`, heatmap, schéma OpenAPI, `onchange`) : la détection *proactive* de péremption fonctionne donc désormais sur toute requête, pas seulement les écritures. Attache le dernier jeton connu sur chaque requête sortante ; sur chaque réponse, compare le `X-Write-Token` reçu à celui connu — un jeton différent (et un jeton déjà connu, pas le tout premier appel) déclenche un `CustomEvent('write-token:stale', {detail: {wasWriteAttempt}})` sur `window`, même pattern que `resource:mutated` (section 15.E). `App.vue` l'écoute une seule fois (`onMounted`) : `wasWriteAttempt` distingue une simple lecture devenue périmée (rechargement silencieux via `reloadAllData()`, aujourd'hui `dataLoading.reloadAll()`, `composables/appDataLoading.ts`, § 15.AT « Fraîcheur des données ») d'une écriture activement rejetée en 409 `WRITE_TOKEN_STALE` (notification explicite, donnée depuis SEP-6 par le comportement de ce code, § 15.AU, en plus du rechargement — l'utilisateur doit comprendre pourquoi son action n'a pas été appliquée, pas juste voir ses données changer sous ses yeux sans explication).
 
 **Correctif : le panneau maître/détail actuellement affiché se rafraîchit désormais génériquement, quelle que soit la ressource.** `genericItems` (panneau maître, alimenté par `App.vue::loadGenericItems()`) et `detailListItems` (panneau détail, `loadDetailListItems()`) ne se rechargeaient auparavant que sur navigation (changement de `activeAdminModel`/`activeLeaf`) — jamais en réaction à une mutation externe (une popin ailleurs, la fin d'une résolution), quelle que soit la ressource affichée. C'était le même trou structurel que le handler `resource:mutated` juste au-dessus : les deux mécanismes ne rafraîchissaient que le jeu fixe de caches qu'`App.vue` possède directement (`schools`, `period_types`, etc.), jamais le panneau générique à l'écran.
 
 Corrigé sans réécrire `GenericList.vue`/`GenericForm.vue` en consommateurs réactifs `useQuery()` (le refactor le plus "propre" dans l'absolu, mais qui aurait touché leur mécanisme interne de bout en bout, pour un gain marginal ici) : deux nouvelles fonctions dans `App.vue`, qui réutilisent telles quelles `loadGenericItems()`/`loadDetailListItems()`/`getDetailPanel()` déjà existantes (aucune modification de `GenericList.vue`/`GenericForm.vue`) —
-- `refreshActiveGenericPanel()` : inconditionnel (si `activeTab === 'admin'`), rafraîchit maître puis détail (`await` séquentiel — `detailListItems` dérive de `genericItems`, le rafraîchir avant serait une lecture obsolète). Appelé depuis `reloadAllData()`, donc déclenché par `write-token:stale` : un jeton périmé ne dit pas précisément quelle ressource a changé, on rafraîchit large.
+- `refreshActiveGenericPanel()` : inconditionnel (si `activeTab === 'admin'`), rafraîchit maître puis détail (`await` séquentiel — `detailListItems` dérive de `genericItems`, le rafraîchir avant serait une lecture obsolète). Appelé depuis `reloadAllData()` (aujourd'hui `reloadAll`, `composables/appDataLoading.ts`), donc déclenché par `write-token:stale` : un jeton périmé ne dit pas précisément quelle ressource a changé, on rafraîchit large. Plus au démarrage depuis le 2026-12-31 (§ 15.AT, « Fraîcheur des données ») : l'écran affiché charge lui-même ses données.
 - `refreshActiveGenericPanelIfMatches(resource)` : ciblé, appelé depuis le handler `resource:mutated` — ne rafraîchit que si la ressource mutée correspond effectivement au panneau maître (`resource === activeAdminModel.value`) ou détail (`resource === detailPanel?.resourceKey`) actuellement affiché.
 
 **Fait, dans un second temps : `genericItems` (panneau maître) est passé d'un fetch impératif à une vraie source de vérité réactive (`useQuery`).** Avant : `queryClient.fetchQuery()` ponctuel + recopie manuelle dans une ref, redéclenché à la main à chaque site de mutation (le symptôme concret discuté plus haut : `schoolsList`/`genericItems`/`fkOptionsCache` comme copies indépendantes de la même donnée). Après : `genericListQuery = useQuery({queryKey: genericListQueryKey, ...})`, avec `genericListQueryKey` un `computed()` dépendant de `activeAdminModel`/des filtres du panel actif — la query se redéclenche nativement dès que sa clé change, plus besoin du `watch([activeTab, activeAdminModel])` qui existait pour ça. `genericItems`/`genericLoading` restent des refs "à plat" ordinaires (aucun site de lecture/mutation existant à toucher — patchs optimistes, ligne brouillon ajoutée localement, etc.), simplement synchronisées depuis `genericListQuery.data`/`.isLoading` via deux `watch()`. `loadGenericItems()` (tous ses appelants existants inchangés) ne fait plus qu'un `genericListQuery.refetch()`.
@@ -3045,12 +3045,40 @@ la répartition des autres lectures entre les trois étapes dépend du moment o�
 Le coût est celui que la décision accepte : une lecture par vue ouverte, et pour le tableau de
 bord celle de tous ses comptages, dont les tuiles différées (calculées par le serveur).
 
-**Reste constaté, antérieur à ce changement** : au chargement de la page, la première page de la liste
-affichée est parfois lue deux fois (avant : 1 fois sur 5 essais ; après : 4 fois sur 6, même mécanisme). La seconde
-lecture vient de `App.vue::reloadAllData` au démarrage (`refreshActiveGenericPanel`, qui invalide la
-liste affichée) : si la première lecture est déjà revenue, l'invalidation la relance, quel que soit le
-`staleTime` ; si elle est encore en vol, TanStack la partage. Pas corrigé ici (démarrage de
-l'application, hors du périmètre de la décision).
+**Une seule lecture de la liste affichée au chargement de la page** (corrigé le 2026-12-31, entrée 40
+du suivi de l'audit). Constaté avec la décision n° 19 : la première page de la liste affichée était
+parfois lue deux fois au chargement de la page, et la liste des enseignants jusqu'à trois fois. Deux
+invalidations du démarrage la relisaient, quel que soit le `staleTime` (lecture déjà revenue :
+relancée ; encore en vol : partagée par TanStack) :
+- `App.vue::reloadAllData`, appelé au démarrage comme après un jeton périmé, invalidait le panneau
+  générique affiché (`refreshActiveGenericPanel`) — alors que cet écran charge lui-même ses données :
+  sa liste (requêtes de `GenericList`, ou de `useListFormScreen` en mode mémoire, activées dès que la
+  feuille est classée), sa liste de détail (relue à l'arrivée du schéma et des lignes du maître) ;
+- la grille d'emploi du temps (`timetable.ts::loadData`) invalide ses huit ressources avant de les
+  lire ; or la clé sans filtre d'une ressource (`['genericList', 'teachers']`) est un **préfixe** de
+  toutes ses listes : enseignants, salles, classes, personnels, sites, besoins de salle affichés
+  étaient relus une fois de plus.
+
+Le démarrage et le rechargement sont désormais deux opérations distinctes
+(`composables/appDataLoading.ts`, `createAppDataLoading`) :
+- **démarrage** (`loadAtStartup`, une fois la base choisie, le schéma lu et les modules activés) : les
+  données des modules seulement — la grille, dont dépendent le score et le suivi d'un calcul en
+  cours —, en **premier chargement** (`reloadData({ initial: true })`, `ModuleReloadOptions` de
+  `modules/registry.ts`) : rien n'a changé sous nos pieds, la grille lit ses ressources sans rien
+  invalider. Le schéma n'est pas concerné : lu juste avant (`loadUiSchema`), il reste en cache pour la
+  session ;
+- **rechargement global** (`reloadAll`, jeton d'écriture périmé, dont la fin d'un calcul lancé
+  ailleurs) : inchangé — les données des modules, invalidation comprise, puis le panneau générique
+  affiché (`refreshActiveGenericPanel`). Là, relire la liste affichée est voulu. La fin d'un calcul
+  suivie dans l'onglet (`host.reloadData`), le retour sur une page de module et la suppression avec
+  impact restent des rechargements (invalidation de la grille).
+
+Mesuré sur une copie de la base de démo (serveur à part, Chromium sans tête, 8 chargements de page par
+écran, lectures de la première page de la liste affichée) : Élèves `1-2-2-1-2-2-1-1` avant, une à
+chaque chargement après ; Enseignants `1-3-3-1-1-1-1-1` avant, une à chaque chargement après ; 36
+requêtes d'API par chargement après, 36 à 38 avant. Un jeton périmé simulé
+(`write-token:stale`) relit toujours la liste affichée. **Reste** : ce rechargement-là la lit deux
+fois (invalidation du panneau, puis préfixe de la grille), comme avant.
 
 **Tests** : `components/GenericList.freshness.test.ts` (réglage de l'application ; liste revisitée
 affichée depuis le cache, sans grisé, relue en une requête puis mise à jour ; autre vue grisée
@@ -3058,6 +3086,10 @@ jusqu'à sa réponse ; page préchargée non relue dans son délai, relue passé
 affichés depuis le cache pendant leur relecture), `GenericDashboard.test.ts` et
 `GenericPivot.readGroup.test.ts` (revisités : cache affiché, serveur relu), `services/uiSchema.test.ts`
 et `services/genericActions.test.ts` (métadonnées non relues avec les réglages de l'application).
+Démarrage : `composables/appDataLoading.test.ts` (contrôleur des écrans et liste réels : une lecture
+de la première page au démarrage, qu'elle soit revenue ou en vol ; une relecture après un jeton
+périmé) et `modules/timetable_base/timetable.targeted.test.ts` (premier chargement de la grille sans
+relire une liste affichée des enseignants ; un rechargement la relit).
 
 ### AU. Une seule lecture des erreurs de l'API, comportements par code (audit SEP-6 point 4, 2026-12-30)
 

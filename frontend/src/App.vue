@@ -85,7 +85,7 @@ import UnsavedChangesDialog from './components/UnsavedChangesDialog.vue';
 import SaveConfirmationDialog from './components/SaveConfirmationDialog.vue';
 import { registerCorePanels } from './components/panels';
 import { activateModules, getModuleHooks, getModuleOverlays, missingFrontendModules, setAppHost } from './modules/registry';
-import type { TriggerActionRequest } from './modules/registry';
+import type { ModuleReloadOptions, TriggerActionRequest } from './modules/registry';
 import * as api from './services/api';
 import { loadUiSchema } from './services/uiSchema';
 import { provideResourceSchema, type OpenApiSpec } from './services/resourceSchema';
@@ -96,6 +96,7 @@ import { useQueryClient } from '@tanstack/vue-query';
 import { $gettext } from './i18n';
 import { installBeforeUnloadGuard } from './composables/useUnsavedChanges';
 import { useListFormScreen } from './composables/useListFormScreen';
+import { createAppDataLoading } from './composables/appDataLoading';
 
 const notificationStore = useNotificationStore();
 const queryClient = useQueryClient();
@@ -126,10 +127,10 @@ function notifyDataChanged() {
   for (const hook of getModuleHooks('dataChanged')) hook();
 }
 
-// Rechargement des données des modules (ex. : la grille d'emploi du temps) — au démarrage, au retour
-// sur une page de module, quand le jeton d'écriture est périmé ou qu'un calcul se termine.
-async function reloadModuleData() {
-  await Promise.all(getModuleHooks('reloadData').map((reload) => reload()));
+// Rechargement des données des modules (ex. : la grille d'emploi du temps) — au démarrage (`initial`),
+// au retour sur une page de module, quand le jeton d'écriture est périmé ou qu'un calcul se termine.
+async function reloadModuleData(options?: ModuleReloadOptions) {
+  await Promise.all(getModuleHooks('reloadData').map((reload) => reload(options)));
 }
 
 // Schéma de l'interface : un gros objet (2,2 Mo de JSON) jamais modifié, remplacé en entier ; en
@@ -187,13 +188,12 @@ async function onTriggerAction(action: TriggerActionRequest) {
   }
 }
 
-// Rechargement global des données (démarrage, jeton d'écriture périmé) : celles des modules, puis le
-// panneau générique affiché. schools/period_types/… ne sont pas rechargés ici : un calcul ne touche
-// jamais ces ressources, et une modification les rafraîchit déjà par `resource:mutated`.
-function reloadAllData() {
-  void reloadModuleData();
-  void screen.refreshActiveGenericPanel();
-}
+// Premier chargement (démarrage) et rechargement global (jeton d'écriture périmé) :
+// composables/appDataLoading.ts. Le démarrage ne lit que les données des modules — l'écran affiché
+// charge les siennes — ; le rechargement relit aussi le panneau générique affiché.
+// schools/period_types/… ne sont pas rechargés : un calcul ne touche jamais ces ressources, et une
+// modification les rafraîchit déjà par `resource:mutated`.
+const dataLoading = createAppDataLoading({ reloadModuleData, refreshActiveGenericPanel: screen.refreshActiveGenericPanel });
 
 // Modules frontend (voir modules/registry.ts) : l'application leur prête son indicateur de
 // chargement, ses notifications, son cache de requêtes et la sélection en cours dans les écrans
@@ -259,7 +259,7 @@ onMounted(async () => {
   // Modules activés AVANT le premier chargement : le score et le suivi d'un calcul en cours en
   // dépendent (branchements des modules, voir modules/registry.ts).
   await activateServerModules();
-  reloadAllData();
+  dataLoading.loadAtStartup();
   for (const start of getModuleHooks('start')) start();
 
   // Jeton d'écriture périmé (voir services/api.ts::apiFetch, architecture.md "mode exclusif") : une
@@ -275,7 +275,7 @@ onMounted(async () => {
     if (!(e as CustomEvent<{ wasWriteAttempt?: boolean }>).detail?.wasWriteAttempt) {
       notificationStore.showNotification('info', $gettext('Les données ont été mises à jour en arrière-plan (ex: une résolution automatique vient de se terminer) et ont été rechargées.'));
     }
-    reloadAllData();
+    dataLoading.reloadAll();
   });
 
   // Ressource modifiée n'importe où : les modules sont prévenus, ses listes en cache marquées périmées

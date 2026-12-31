@@ -4,7 +4,7 @@
 // de comportement : l'application ne connaît plus l'emploi du temps, elle appelle les branchements
 // renvoyés par `setupTimetable` (rechargement, ressource modifiée, impact d'une suppression…).
 import { computed, ref, toRaw, watch } from 'vue';
-import type { AppHooks, AppHost, TimetableScore } from '../registry';
+import type { AppHooks, AppHost, ModuleReloadOptions, TimetableScore } from '../registry';
 import { getAppHost, getModuleHooks } from '../registry';
 import type { Course, CourseClassroomRequirement, Timeslot, Teacher, NonTeachingStaff, Division, Classroom } from './types';
 import * as api from '../../services/api';
@@ -326,7 +326,7 @@ function markGridResourcesStale(resources: GridResource[]) {
   for (const resource of resources) void host().queryClient.invalidateQueries({ queryKey: genericCacheKey(resource) });
 }
 
-export async function loadData(only?: GridResource[]) {
+export async function loadData(only?: GridResource[], options: ModuleReloadOptions = {}) {
   const resources = only ?? GRID_RESOURCES;
   try {
     // Invalider explicitement avant de (re)fetch : loadData() est appelée dans des contextes où
@@ -341,8 +341,14 @@ export async function loadData(only?: GridResource[]) {
     // dépendre de ce réglage et pour marquer périmées les entrées que d'autres écrans observent.
     // Même raison pour les caches des modules (heatmap et score locaux) : la grille est relue,
     // ce qui en est tiré l'est aussi — dont un cours créé ou dupliqué, absent du problème en cache.
+    // Premier chargement (démarrage, `initial`) : rien n'a changé sous nos pieds, rien à invalider.
+    // La clé sans filtre d'une ressource (`['genericList', 'teachers']`) est un PRÉFIXE de toutes
+    // ses listes : invalidée au démarrage, elle relisait la page que la liste affichée venait de lire
+    // (architecture.md § 15.AT, « Fraîcheur des données »).
     notifyDataChanged();
-    await Promise.all(resources.map(resource => host().queryClient.invalidateQueries({ queryKey: gridCacheKey(resource) })));
+    if (!options.initial) {
+      await Promise.all(resources.map(resource => host().queryClient.invalidateQueries({ queryKey: gridCacheKey(resource) })));
+    }
 
     // Sites distants (spec.md BR-007, lot 5) : nom et couleur du site sur les cartes et dans la
     // Fiche T. Facultatif : sans droit de lecture ou en cas d'erreur, la grille s'affiche sans.
@@ -1183,7 +1189,7 @@ export function setupTimetable(appHost: AppHost): AppHooks {
   });
 
   return {
-    reloadData: () => loadData(),
+    reloadData: (options?: ModuleReloadOptions) => loadData(undefined, options),
     // Ressources qui alimentent la grille : rechargée quand l'une d'elles est modifiée.
     resourceMutated: (resource: string) => {
       const resources = GRID_RELOAD_ON_MUTATION[resource];
