@@ -2892,8 +2892,8 @@ déformait en `(A ou B) et …`). **Groupes de filtres prédéfinis** (2026-12-3
 cochés d'un même groupe se combinent en OU, les groupes entre eux en ET ; sans groupe, le groupe commun,
 avec les filtres personnalisés enregistrés (comportement d'avant). Le sélecteur trace un trait avant le
 premier filtre d'un autre groupe. Premier usage : la liste des cours (« Cours simples », « Cours composés
-(parents) », « Cours composés (enfants) » dans le groupe `structure`, « Décomposition incomplète » à part,
-qui s'ajoute donc aux autres) ; tests `list/useListFilters.test.ts`. **Un filtre que le serveur refuse** (400 : filtre enregistré sur un champ
+(parents) », « Cours composés (enfants) » dans le groupe `structure` ; « Non placés » et « Décomposition
+incomplète » chacun dans son groupe, qui s'ajoutent donc aux autres) ; tests `list/useListFilters.test.ts`. **Un filtre que le serveur refuse** (400 : filtre enregistré sur un champ
 qui n'est plus filtrable, valeur mal formée) affiche à la place des lignes « Ce filtre ne peut pas être
 appliqué : <message du serveur> », avec « Retirer les filtres » (les facettes sont décochées, rien
 n'est supprimé) — `ApiError {status, code, message}` (`services/apiError.ts`, § 15.AU). « Correspond à » (`any`)

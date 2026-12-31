@@ -63,6 +63,11 @@
                           "domain": [["parent_id", "!=", false]]
                         },
                         {
+                          "name": "Non placés",
+                          "group": "placement",
+                          "domain": [["status", "=", "UNPLACED"]]
+                        },
+                        {
                           "name": "Décomposition incomplète",
                           "group": "decomposition",
                           "domain": ["|", ["decomposition_status", "in", ["UNVENTILATED", "PARTIALLY_VENTILATED"]], ["parent_id", "any", [["decomposition_status", "in", ["UNVENTILATED", "PARTIALLY_VENTILATED"]]]]]

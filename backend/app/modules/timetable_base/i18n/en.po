@@ -2961,3 +2961,7 @@ msgstr "Composite lessons (children)"
 #: backend/app/modules/timetable_base/ui.json
 msgid "Décomposition incomplète"
 msgstr "Incomplete decomposition"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Non placés"
+msgstr "Unplaced"
