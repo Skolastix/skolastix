@@ -608,8 +608,13 @@ class CRUDMixin:
             # calculés en lecture seule (ex: MefDivision.computed_student_count, @exposed sans
             # setter : le constructeur planterait). Écartés ici, et eux seuls : les commandes
             # imbriquées de copy_data() (`<relation>_ids` d'un enfant) doivent passer telles quelles.
+            # Les champs d'audit (create_date…) aussi : la ligne relue les porte (en texte), le
+            # schéma de modification les écarte au premier niveau mais pas dans les lignes d'une
+            # liste intégrée — sans quoi « Erreur interne du serveur » (2026-12-31, fenêtre
+            # « Détail » d'un service : ses répartitions).
             child_vals = {k: v for k, v in cmd.items()
-                          if k != "id" and not CRUDMixin._is_read_only_computed(target_cls, k)}
+                          if k != "id" and k not in AUDIT_COLUMNS
+                          and not CRUDMixin._is_read_only_computed(target_cls, k)}
             if is_existing:
                 child = items_by_id[cmd_id]
                 kept_ids.add(cmd_id)
