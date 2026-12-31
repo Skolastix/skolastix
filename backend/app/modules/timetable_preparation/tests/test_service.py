@@ -5,8 +5,9 @@ avec MefService (gabarit réglementaire).
 import pytest
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
-from backend.app.core.models.base import Base
+
 from backend.app.core.models import SystemSetting
+from backend.app.core.models.base import Base
 from backend.app.modules.base_school.models.discipline import Discipline
 from backend.app.modules.base_school.models.division import Division
 from backend.app.modules.base_school.models.group import Group
@@ -15,10 +16,14 @@ from backend.app.modules.base_school.models.ref_grade import RefGrade
 from backend.app.modules.base_school.models.school import School
 from backend.app.modules.base_school.models.service import Service
 from backend.app.modules.base_school.models.subject import Subject
-from backend.app.modules.timetable_preparation.models.ref_weighting_coefficient import RefWeightingCoefficient
-from backend.app.modules.timetable_preparation.models.service_planning import ServiceRepartition, Alignment
-from backend.app.modules.timetable_preparation.models.service_planning import RepartitionPeriodicity, RepartitionGroupType
 from backend.app.modules.timetable_base.models.time_utils import minutes_to_hours
+from backend.app.modules.timetable_preparation.models.ref_weighting_coefficient import RefWeightingCoefficient
+from backend.app.modules.timetable_preparation.models.service_planning import (
+    Alignment,
+    RepartitionGroupType,
+    RepartitionPeriodicity,
+    ServiceRepartition,
+)
 from backend.tests.db_test_utils import make_test_engine
 
 # Données de départ qui utilisent des champs du module base_school_french (codes nationaux…) :

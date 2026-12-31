@@ -87,8 +87,8 @@ class TestSession:
         assert instance_session._serializer.loads(new_token)["email_verified"] is True
 
     def test_a_cookie_issued_before_the_flag_is_not_vouched_for(self):
-        from starlette.requests import Request
         from fastapi import Response
+        from starlette.requests import Request
 
         token = instance_session._serializer.dumps({"provider_key": "idp", "subject": "s1", "email": "a@example.fr", "sid": "s"})
         request = Request({"type": "http", "headers": [(b"cookie", f"{instance_session.COOKIE_NAME}={token}".encode())]})

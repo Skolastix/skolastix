@@ -5,9 +5,9 @@ classes (backend/app/models/wizard_student_class_assignment.py).
 """
 import pytest
 from sqlalchemy.orm import sessionmaker
-from backend.app.core.models.base import Base
+
 from backend.app.core.models import SystemSetting
-from backend.app.modules.base_school.models.discipline import Discipline
+from backend.app.core.models.base import Base
 from backend.app.modules.base_school.models.division import Division
 from backend.app.modules.base_school.models.mef import Mef, MefDivision
 from backend.app.modules.base_school.models.parent import Parent
@@ -16,12 +16,14 @@ from backend.app.modules.base_school.models.ref_city import RefCity
 from backend.app.modules.base_school.models.ref_grade import RefGrade
 from backend.app.modules.base_school.models.ref_legal_guardian import RefLegalGuardian
 from backend.app.modules.base_school.models.school import School
-from backend.app.modules.base_school.models.student import Student
-from backend.app.modules.base_school.models.subject import Subject
-from backend.app.modules.base_school.models.student import StudentParentLink, StudentAccompanimentProject
-from backend.app.modules.timetable_preparation.models.student_grouping_constraint import StudentGroupingConstraint, StudentGroupingConstraintType
+from backend.app.modules.base_school.models.student import Student, StudentAccompanimentProject, StudentParentLink
+from backend.app.modules.timetable_preparation.models.student_grouping_constraint import (
+    StudentGroupingConstraint,
+)
 from backend.app.modules.timetable_preparation.wizards.student_class_assignment import (
-    _compute_class_assignment_plan, _apply_class_assignment_plan, WizardStudentClassAssignment,
+    WizardStudentClassAssignment,
+    _apply_class_assignment_plan,
+    _compute_class_assignment_plan,
 )
 from backend.tests.db_test_utils import make_test_engine
 

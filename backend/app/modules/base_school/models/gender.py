@@ -1,4 +1,5 @@
 import enum
+
 from backend.app.core.i18n import N_
 
 

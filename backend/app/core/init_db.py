@@ -1,8 +1,6 @@
 import argparse
 import json
-from datetime import date
 
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backend.app.core.database import SessionLocal, engine
@@ -136,7 +134,6 @@ def init_prod_data(slug: str = None):
     "timetable") — comportement inchangé pour le script CLI (`python -m backend.app.core.init_db`).
     """
     print(f"[INIT DB] Initialisation du schéma et des données de référence de production{f' (base {slug})' if slug else ''}...")
-    import backend.app.core.models
     from backend.app.core.models.base import Base
 
     if slug:

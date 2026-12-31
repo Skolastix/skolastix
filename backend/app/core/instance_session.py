@@ -29,8 +29,9 @@ d'une session (le seuil est très petit devant `session_idle_timeout_minutes`, l
 import secrets
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
+
 from fastapi import HTTPException, Request, Response
+from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
 from backend.app.core.config import settings
 from backend.app.core.secret_key import instance_secret_key

@@ -1,13 +1,14 @@
-from datetime import date, datetime, time
-from typing import Optional, Any
-from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import Column, Integer, String, Boolean, Date, JSON, ForeignKey, Table, true as sa_true, Enum
-from sqlalchemy.orm import relationship, Session
-from backend.app.modules.base_school.models.gender import Gender, gender_field_info
-from backend.app.core.models.base import Base, related_field, onchange, exposed, mark_as_copy
+from datetime import date
+from typing import Optional
+
+from sqlalchemy import JSON, Boolean, Column, Date, Enum, ForeignKey, Integer, String, Table
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
+
+from backend.app.core.i18n import N_, _
+from backend.app.core.models.base import Base, mark_as_copy, onchange
 from backend.app.core.models.user import HasUserAccount
-from backend.app.core.i18n import _, N_
 from backend.app.modules.base_school.models.document_language import HasDocumentLanguage, document_language_column
+from backend.app.modules.base_school.models.gender import Gender, gender_field_info
 
 teacher_subjects = Table(
     "teacher_subjects",

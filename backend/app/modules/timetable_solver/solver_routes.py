@@ -28,19 +28,34 @@ de l'onglet, nouvel identifiant de bail). La fermeture de la page marque le bail
 (`POST /api/exclusive-mode/lease/stale`, route du socle, `navigator.sendBeacon`). Le contenu du
 résultat n'est pas revérifié (décision du 2026-12-29, SEP-1 point 5).
 """
-from typing import Any, Callable, Dict, List, Literal, Optional, Union
-
 import logging
+from typing import Any, Callable, Dict, List, Literal, Optional, Union
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from backend.app.core.access_control import require_model_access
+from backend.app.core.database import get_db
+from backend.app.core.errors import AppError, declare_error_code
+from backend.app.core.exclusive_mode import (
+    CLIENT_KIND_PREFIX,
+    LEASE_RENEW_SECONDS,
+    LEASE_SECONDS,
+    ExclusiveModeActiveError,
+    claim_lease,
+    lease_status,
+    read_job,
+    release_lease,
+    renew_lease,
+    resume_lease,
+    settle_lease,
+    user_display_name,
+)
+from backend.app.core.i18n import N_, _
+from backend.app.core.system_mode import sudo
 from backend.app.modules.timetable_base.models.course import Course
 from backend.app.modules.timetable_solver.models.config import solver_config
-from backend.app.core.database import get_db
-from backend.app.core.system_mode import sudo
 from backend.app.modules.timetable_solver.models.optimize_pipeline_solver import _reset_classroom_requirements_to_groups
 from backend.app.modules.timetable_solver.models.solverforge_engine.classroom_assignment_adapter import (
     SOLVERFORGE_CLASSROOM_ASSIGNMENT,
@@ -52,13 +67,6 @@ from backend.app.modules.timetable_solver.models.solverforge_engine.course_place
     course_placement_problem_to_json,
     parse_course_placement_solution,
 )
-from backend.app.core.exclusive_mode import (
-    CLIENT_KIND_PREFIX, LEASE_RENEW_SECONDS, LEASE_SECONDS, claim_lease, lease_status, read_job, release_lease,
-    renew_lease, resume_lease, settle_lease, user_display_name,
-)
-from backend.app.core.errors import AppError, declare_error_code
-from backend.app.core.exclusive_mode import ExclusiveModeActiveError
-from backend.app.core.i18n import _, N_
 
 logger = logging.getLogger(__name__)
 
@@ -329,7 +337,9 @@ def _course_placement_problem(
     unimproved = None
     if course_ids is not None:
         from backend.app.modules.timetable_solver.models.course_placement_common import movable_selected_course_ids
-        from backend.app.modules.timetable_solver.wizards.course_placement import check_selection_max_no_progress_seconds
+        from backend.app.modules.timetable_solver.wizards.course_placement import (
+            check_selection_max_no_progress_seconds,
+        )
         try:
             course_ids = movable_selected_course_ids(db, course_ids)
             unimproved = check_selection_max_no_progress_seconds(max_no_progress_seconds)

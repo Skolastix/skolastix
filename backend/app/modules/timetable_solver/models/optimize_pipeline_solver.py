@@ -2,11 +2,14 @@ from typing import Optional
 
 from sqlalchemy import select
 
-from backend.app.modules.timetable_solver.models.config import solver_config
 from backend.app.core.database import DEFAULT_DB_NAME
 from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
+from backend.app.modules.timetable_solver.models.config import solver_config
 from backend.app.modules.timetable_solver.models.engine_protocol import (
-    CLASSROOM_ASSIGNMENT, COURSE_PLACEMENT, TerminationPolicy, resolve_engine,
+    CLASSROOM_ASSIGNMENT,
+    COURSE_PLACEMENT,
+    TerminationPolicy,
+    resolve_engine,
 )
 
 # Les deux moteurs du pipeline (placement puis salles) viennent du registre unique

@@ -5,14 +5,18 @@ services non conformes dans l'assistant « Grille horaire » et refus de démarr
 """
 import pytest
 from sqlalchemy.orm import sessionmaker
-from backend.app.core.models.base import Base
+
 from backend.app.core.models import SystemSetting
+from backend.app.core.models.base import Base
 from backend.app.modules.base_school.models.school import School
+from backend.app.modules.timetable_base.models.constraint import ResourceConstraint
 from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
 from backend.app.modules.timetable_base.models.half_board import (
-    HalfBoardService, assert_half_board_services_conform, non_conforming_services, service_problems,
+    HalfBoardService,
+    assert_half_board_services_conform,
+    non_conforming_services,
+    service_problems,
 )
-from backend.app.modules.timetable_base.models.constraint import ResourceConstraint
 from backend.app.modules.timetable_base.wizards.grid_settings import WizardGridSettings
 from backend.tests.db_test_utils import make_test_engine
 
@@ -98,7 +102,9 @@ class TestParametresSysteme:
 
     def test_valeurs_par_defaut(self, db):
         from backend.app.modules.timetable_base.models.half_board import (
-            HALF_BOARD_SETTING_DEFAULTS, half_board_balance_enabled, class_evaluation_setting,
+            HALF_BOARD_SETTING_DEFAULTS,
+            class_evaluation_setting,
+            half_board_balance_enabled,
         )
         # Base neuve (hooks.py) et migration 1.8.0 : « Automatique », équilibrage activé.
         assert dict(HALF_BOARD_SETTING_DEFAULTS) == {"CLASS_EVALUATION_MODE": "auto", "HALF_BOARD_BALANCE": "true"}
@@ -106,7 +112,10 @@ class TestParametresSysteme:
         assert class_evaluation_setting(db) == "auto" and half_board_balance_enabled(db) is True
 
     def test_valeur_controlee_selon_le_type_declare(self, db):
-        from backend.app.modules.timetable_base.models.half_board import half_board_balance_enabled, class_evaluation_setting
+        from backend.app.modules.timetable_base.models.half_board import (
+            class_evaluation_setting,
+            half_board_balance_enabled,
+        )
         settings = self._seed(db)
         with pytest.raises(ValueError, match="valeurs permises auto, division, students"):
             settings["CLASS_EVALUATION_MODE"].update(db, {"value": "classe"})
@@ -182,8 +191,9 @@ class TestApi:
     @pytest.fixture
     def client(self, db):
         from fastapi.testclient import TestClient
+
+        from backend.app.core.database import current_db_user, get_db
         from backend.app.main import app
-        from backend.app.core.database import get_db, current_db_user
         from backend.tests.db_test_utils import make_admin_user_override
 
         def override_get_db():
@@ -234,8 +244,8 @@ class TestCasePauseDejeunerNonExigee:
 
     def test_publiee_sur_les_fiches_enseignant_et_classe(self):
         from backend.app.core.api.generic import make_pydantic_model
-        from backend.app.modules.base_school.models.teacher import Teacher
         from backend.app.modules.base_school.models.division import Division
+        from backend.app.modules.base_school.models.teacher import Teacher
         for model in (Teacher, Division):
             prop = make_pydantic_model(model, include_id=True).model_json_schema()["properties"]["half_board_exempt"]
             assert prop["title"] == "Pause déjeuner non exigée"
@@ -243,8 +253,8 @@ class TestCasePauseDejeunerNonExigee:
             assert {"type": "boolean"} in prop["anyOf"]
 
     def test_cocher_la_case_de_la_fiche_ecrit_la_contrainte(self, db):
-        from backend.app.modules.base_school.models.teacher import Teacher
         from backend.app.modules.base_school.models.division import Division
+        from backend.app.modules.base_school.models.teacher import Teacher
         school = db.query(School).first()
         teacher = Teacher.create(db, {"code": "T1", "first_name": "Ada", "last_name": "Lovelace", "school_id": school.id})
         division = Division.create(db, {"code": "6A", "name": "6ème A", "school_id": school.id})

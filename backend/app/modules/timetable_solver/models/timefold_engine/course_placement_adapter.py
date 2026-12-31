@@ -4,29 +4,36 @@ from dataclasses import asdict
 from typing import Optional
 
 from sqlalchemy.orm import Session
-from timefold.solver import SolverFactory, SolutionManager
-from timefold.solver.config import SolverConfig, SolverConfigOverride, ScoreDirectorFactoryConfig, EnvironmentMode
+from timefold.solver import SolutionManager, SolverFactory
+from timefold.solver.config import EnvironmentMode, ScoreDirectorFactoryConfig, SolverConfig, SolverConfigOverride
 
-from backend.app.modules.timetable_solver.models.course_placement_common import gather_course_placement_data, write_back_course_placement_assignments
 from backend.app.core.i18n import _
-from backend.app.modules.timetable_solver.models.engine_protocol import HeatmapUnavailableError, SolverEngine, TerminationPolicy
+from backend.app.modules.timetable_solver.models.course_placement_common import (
+    gather_course_placement_data,
+    write_back_course_placement_assignments,
+)
+from backend.app.modules.timetable_solver.models.engine_protocol import (
+    HeatmapUnavailableError,
+    SolverEngine,
+    TerminationPolicy,
+)
 from backend.app.modules.timetable_solver.models.sites_collection import site_engine_view
 from backend.app.modules.timetable_solver.models.timefold_engine._termination import to_timefold_termination_config
 from backend.app.modules.timetable_solver.models.timefold_engine.constraints import (
-    PlanningTeacher,
-    PlanningNonTeachingStaff,
+    PlanningClassPartLink,
+    PlanningCourse,
+    PlanningCourseToCourseConstraint,
     PlanningDetachedStudent,
     PlanningDivision,
-    PlanningTimeslot,
-    PlanningCourse,
-    PlanningClassPartLink,
-    PlanningPreference,
-    PlanningResourceConstraint,
-    PlanningCourseToCourseConstraint,
     PlanningGroupDemand,
     PlanningHalfBoardDay,
     PlanningHalfBoardProfile,
+    PlanningNonTeachingStaff,
+    PlanningPreference,
+    PlanningResourceConstraint,
     PlanningSiteResource,
+    PlanningTeacher,
+    PlanningTimeslot,
     PlanningTimetable,
     define_constraints,
 )
@@ -320,14 +327,16 @@ def calculate_course_heatmap(db: Session, course_id: int, school_id: Optional[in
     solver_factory = _get_solver_factory()
 
     # --- EXPERIMENTAL JAVA HOOK ---
-    import sys
     import os
+    import sys
     # 6 niveaux : de backend/app/modules/timetable_solver/models/timefold_engine/ à la racine du dépôt
     # (module timetable_solver, plan de modularité lot 7).
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../../")))
 
     try:
-        from backend.app.modules.timetable_solver.models.timefold_engine.java_heatmap_hook.heatmap_proxy import calculate_heatmap_java
+        from backend.app.modules.timetable_solver.models.timefold_engine.java_heatmap_hook.heatmap_proxy import (
+            calculate_heatmap_java,
+        )
         return calculate_heatmap_java(problem, solver_factory, course_id)
     except Exception as error:
         # La cause et sa pile d'appels vont au journal du serveur, jamais au navigateur (audit

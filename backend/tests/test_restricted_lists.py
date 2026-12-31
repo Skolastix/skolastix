@@ -21,16 +21,16 @@ from sqlalchemy.orm import sessionmaker
 from backend.app.core.api.generic import MODEL_MAP
 from backend.app.core.database import current_db_user, get_db
 from backend.app.core.models import ResGroup, SystemSetting, User
+from backend.app.core.models.base import Base
+from backend.app.core.modules.security import CONSULTATION, GESTIONNAIRE, sync_rights
+from backend.app.core.system_mode import is_restricted
+from backend.app.main import app
 from backend.app.modules.base_school.models.division import Division
 from backend.app.modules.base_school.models.mef import Mef, MefDivision
 from backend.app.modules.base_school.models.ref_grade import RefGrade
 from backend.app.modules.base_school.models.school import School
 from backend.app.modules.base_school.models.student import Student
 from backend.app.modules.base_school.models.teacher import Teacher
-from backend.app.core.models.base import Base
-from backend.app.core.modules.security import CONSULTATION, GESTIONNAIRE, sync_rights
-from backend.app.core.system_mode import is_restricted
-from backend.app.main import app
 from backend.tests.db_test_utils import make_test_engine
 
 pytestmark = pytest.mark.requires_modules("base_school_french", "timetable_base")

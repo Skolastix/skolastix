@@ -8,10 +8,10 @@ import enum
 
 from sqlalchemy import func
 
+from backend.app.core.i18n import N_, _
+from backend.app.core.models.system_setting import SystemSetting, declare_setting, declare_setting_section
 from backend.app.core.modules import ModelExtension
 from backend.app.modules.timetable_base.models.time_utils import day_of_week_label
-from backend.app.core.models.system_setting import SystemSetting, declare_setting, declare_setting_section
-from backend.app.core.i18n import _, N_
 
 
 class SystemSettingKey(str, enum.Enum):
@@ -56,7 +56,9 @@ declare_setting(K.PUBLIC_DISPLAY_HOURS_BY_SEQUENCE.value, N_("Horaires affichés
 # Valeurs autorisées pour les paramètres de type "liste déroulante" (*_NUMBER_FORMAT) : voir le
 # module base_school, qui les déclare.
 from backend.app.modules.base_school.models.settings import (  # noqa: E402,F401
-    NUMBER_FORMAT_ALPHABETIC, NUMBER_FORMAT_NUMERIC, NUMBER_FORMAT_CHOICES,
+    NUMBER_FORMAT_ALPHABETIC,
+    NUMBER_FORMAT_CHOICES,
+    NUMBER_FORMAT_NUMERIC,
 )
 
 
@@ -112,7 +114,6 @@ class SystemSettingTimetable(ModelExtension):
             raise ValueError(_("L'heure de début d'une récréation doit être un nombre de minutes après minuit."))
         minutes = int(value)
 
-        from backend.app.modules.timetable_base.models.timeslot import Timeslot
         from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
         duration = int(cls.get_system_setting_value(db, SystemSettingKey.STANDARD_TIMESLOT_DURATION.value))
         min_start = db.query(func.min(GridDaySettings.hour_day_start_minutes_after_midnight)).filter(
@@ -167,7 +168,10 @@ class SystemSettingTimetable(ModelExtension):
                 Timeslot.invalidate_grid_context(db)
 
         if self.key == SystemSettingKey.STANDARD_TIMESLOT_DURATION and 'value' in vals and str(vals['value']) != str(self.value):
-            from backend.app.modules.timetable_base.models.time_utils import STANDARD_TIMESLOT_DURATION_MIN_MINUTES, STANDARD_TIMESLOT_DURATION_MAX_MINUTES
+            from backend.app.modules.timetable_base.models.time_utils import (
+                STANDARD_TIMESLOT_DURATION_MAX_MINUTES,
+                STANDARD_TIMESLOT_DURATION_MIN_MINUTES,
+            )
             new_val = str(vals['value'])
             if not new_val.isdigit() or not (STANDARD_TIMESLOT_DURATION_MIN_MINUTES <= int(new_val) <= STANDARD_TIMESLOT_DURATION_MAX_MINUTES):
                 raise ValueError(

@@ -6,16 +6,18 @@ application de notes aurait aussi besoin (qui enseigne quoi à qui).
 import enum
 import math
 import random
-from typing import Optional, Any
+from typing import Any, Optional
+
+from sqlalchemy import Boolean, Column, Enum, ForeignKey, Integer, String, Table
+from sqlalchemy import false as sa_false
 from sqlalchemy.ext.hybrid import hybrid_property
-from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
-from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, Table, Enum, false as sa_false
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
+
+from backend.app.core.i18n import N_, _
+from backend.app.core.models.base import Base, constrains, exposed, mark_as_copy, related_field, requires_access
 from backend.app.core.modules import ModelExtension
-from backend.app.core.models.base import Base, constrains, exposed, related_field, requires_access, mark_as_copy
 from backend.app.modules.base_school.models.service import Service
 from backend.app.modules.timetable_preparation.models.mef import total_weekly_duration
-from backend.app.core.i18n import _, N_
-
 
 # Divisions avec lesquelles une ServiceRepartition de type REDUCED mutualise son effectif réduit
 # (voir ServiceRepartition.shared_divisions / _sync_reduced_pool) — champ calculé et stocké

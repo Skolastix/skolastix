@@ -8,7 +8,13 @@ from __future__ import annotations
 import io
 from typing import Any, Optional
 
-from backend.app.core.data_exchange.formats import DataExchangeFormatError, Table, check_archive, needs_neutralizing, split_header
+from backend.app.core.data_exchange.formats import (
+    DataExchangeFormatError,
+    Table,
+    check_archive,
+    needs_neutralizing,
+    split_header,
+)
 from backend.app.core.i18n import _
 
 

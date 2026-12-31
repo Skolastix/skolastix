@@ -40,7 +40,8 @@ from collections import defaultdict
 from contextlib import contextmanager
 from typing import Iterator, Optional
 
-from sqlalchemy import event, false, inspect as sa_inspect, or_
+from sqlalchemy import event, false, or_
+from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.orm import Session, with_loader_criteria
 from sqlalchemy.orm.interfaces import MANYTOONE
 

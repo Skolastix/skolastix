@@ -1,8 +1,8 @@
-from typing import Optional
+from sqlalchemy import Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy import Integer, String, Boolean, false as sa_false
-from backend.app.core.models.base import Base, mark_as_copy
+
 from backend.app.core.i18n import N_
+from backend.app.core.models.base import Base, mark_as_copy
 
 
 class Modality(Base):

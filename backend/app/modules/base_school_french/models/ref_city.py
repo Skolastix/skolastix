@@ -4,10 +4,10 @@ from typing import Optional
 from sqlalchemy import ForeignKey, Integer, String
 from sqlalchemy.orm import Session, mapped_column, relationship
 
+from backend.app.core.i18n import N_
 from backend.app.core.models.base import constrains, related_field
 from backend.app.core.modules import ModelExtension
 from backend.app.modules.base_school.models.ref_city import RefCity
-from backend.app.core.i18n import N_
 
 
 class RefCityFrench(ModelExtension):
@@ -63,7 +63,9 @@ def compute_department_id(db: Session, country_id, insee_code, zip_code) -> Opti
     1.4.0, qui l'applique aux villes déjà présentes."""
     from backend.app.modules.base_school.models.ref_country import RefCountry
     from backend.app.modules.base_school_french.models.ref_department import (
-        RefDepartement, department_code_from_insee, department_code_from_zip,
+        RefDepartement,
+        department_code_from_insee,
+        department_code_from_zip,
     )
     if not country_id:
         return None

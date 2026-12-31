@@ -2,9 +2,13 @@ from dataclasses import replace
 from functools import partial
 from typing import Optional
 
-from backend.app.modules.timetable_solver.models.config import solver_config
 from backend.app.core.database import DEFAULT_DB_NAME
-from backend.app.modules.timetable_solver.models.engine_protocol import CLASSROOM_ASSIGNMENT, TerminationPolicy, resolve_engine
+from backend.app.modules.timetable_solver.models.config import solver_config
+from backend.app.modules.timetable_solver.models.engine_protocol import (
+    CLASSROOM_ASSIGNMENT,
+    TerminationPolicy,
+    resolve_engine,
+)
 
 # Moteur résolu dans le registre unique (engine_protocol.register_engine), comme
 # course_placement_solver.py : plus de dictionnaire de moteurs ici (audit d'architecture, MOD-3).

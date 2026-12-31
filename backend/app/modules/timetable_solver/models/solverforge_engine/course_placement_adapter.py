@@ -20,12 +20,15 @@ import types
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
+from klepsydrix_solver_py import score_course_placement, score_course_placement_heatmap, solve_course_placement
 from sqlalchemy.orm import Session
 
-from backend.app.modules.timetable_solver.models.course_placement_common import gather_course_placement_data, write_back_course_placement_assignments
+from backend.app.modules.timetable_solver.models.course_placement_common import (
+    gather_course_placement_data,
+    write_back_course_placement_assignments,
+)
 from backend.app.modules.timetable_solver.models.engine_protocol import SolverEngine, TerminationPolicy
 from backend.app.modules.timetable_solver.models.sites_collection import site_engine_view
-from klepsydrix_solver_py import score_course_placement, score_course_placement_heatmap, solve_course_placement
 
 
 @dataclass

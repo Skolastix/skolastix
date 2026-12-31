@@ -4,14 +4,15 @@ Conformité à la nomenclature officielle STS-web des modalités de cours et des
 sts_compliance.py), qui protège les modes d'élection : la valeur n'est écrite que par les données
 livrées (data/), jamais par l'API.
 """
-from sqlalchemy import Boolean, false as sa_false
+from sqlalchemy import Boolean
+from sqlalchemy import false as sa_false
 from sqlalchemy.orm import mapped_column
 
+from backend.app.core.i18n import N_
 from backend.app.core.modules import ModelExtension
+from backend.app.modules.base_school_french.models.sts_compliance import StsComplianceMixin
 from backend.app.modules.timetable_base.models.modality import Modality
 from backend.app.modules.timetable_preparation.models.ref_weighting_coefficient import RefWeightingCoefficient
-from backend.app.modules.base_school_french.models.sts_compliance import StsComplianceMixin
-from backend.app.core.i18n import N_
 
 
 def _compliance_column(after: str):

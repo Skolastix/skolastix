@@ -19,10 +19,11 @@ d'optimisation), replié sous « Paramètres avancés ».
 from typing import List, Optional
 
 from sqlalchemy.orm import Session
-from backend.app.core.models.base import TransientModel, requires_access
-from backend.app.core.modules import ModelExtension
+
 from backend.app.core import db_registry
 from backend.app.core.i18n import N_, _
+from backend.app.core.models.base import TransientModel, requires_access
+from backend.app.core.modules import ModelExtension
 from backend.app.modules.timetable_base.models.course import Course
 from backend.app.modules.timetable_solver.models.config import solver_config
 
@@ -136,8 +137,8 @@ class WizardCoursePlacement(TransientModel):
     @requires_access("write")
     def rpc_start_course_placement(self, db: Session, course_ids: Optional[List[int]] = None,
                                    max_no_progress_seconds: Optional[int] = None, soft_freeze: bool = False) -> dict:
-        from backend.app.modules.timetable_solver.models.course_placement_solver import start_course_placement_async
         from backend.app.modules.timetable_solver.models.course_placement_common import movable_selected_course_ids
+        from backend.app.modules.timetable_solver.models.course_placement_solver import start_course_placement_async
         if course_ids is not None:
             course_ids = movable_selected_course_ids(db, course_ids)
             max_no_progress_seconds = check_selection_max_no_progress_seconds(max_no_progress_seconds)

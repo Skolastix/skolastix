@@ -1,11 +1,11 @@
-from datetime import date, datetime, time
-from typing import TYPE_CHECKING, Optional, Any
 import enum
-from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, CheckConstraint, Table, Enum
-from sqlalchemy.orm import relationship, Session
-from backend.app.core.models.base import Base, batch_value, constrains, exposed, related_field, mark_as_copy
-from backend.app.core.i18n import _, N_
+from typing import TYPE_CHECKING, Optional
+
+from sqlalchemy import Boolean, CheckConstraint, Column, Enum, ForeignKey, Integer, String, Table
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
+
+from backend.app.core.i18n import N_, _
+from backend.app.core.models.base import Base, batch_value, constrains, exposed, mark_as_copy, related_field
 
 if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
     from backend.app.modules.base_school.models.student import StudentClassPartLink
@@ -227,6 +227,7 @@ def common_student_counts(db: Session, pairs) -> dict:
     """
     from sqlalchemy import and_, func, select
     from sqlalchemy.orm import aliased
+
     from backend.app.modules.base_school.models.student import StudentClassPartLink
 
     pairs = {(a, b) for a, b in pairs if a and b}
@@ -377,7 +378,7 @@ class Group(Base):
         return (prefix or "")[:max_length]
 
     def get_linked_groups(self, db: Session) -> list["Group"]:
-        from sqlalchemy import select, or_
+        from sqlalchemy import or_, select
         cp_ids = [cp.id for cp in self.class_parts]
         if not cp_ids:
             return []

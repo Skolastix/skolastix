@@ -10,23 +10,22 @@ from datetime import date
 import pytest
 from sqlalchemy.orm import sessionmaker
 
-from backend.app.core.models.base import Base
 from backend.app.core.models import SystemSetting
+from backend.app.core.models.base import Base
 from backend.app.modules.base_school.models.discipline import Discipline
 from backend.app.modules.base_school.models.division import Division
 from backend.app.modules.base_school.models.mef import Mef, MefDivision
+from backend.app.modules.base_school.models.ref_accompaniment_project_type import RefAccompanimentProjectType
 from backend.app.modules.base_school.models.ref_grade import RefGrade
 from backend.app.modules.base_school.models.school import School
-from backend.app.modules.base_school.models.student import Student
+from backend.app.modules.base_school.models.student import Student, StudentAccompanimentProject
 from backend.app.modules.base_school.models.subject import Subject
 from backend.app.modules.base_school.models.teacher import Teacher
 from backend.app.modules.timetable_base.models.course import Course
 from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
-from backend.app.modules.timetable_base.models.timeslot import Timeslot
-from backend.app.modules.base_school.models.ref_accompaniment_project_type import RefAccompanimentProjectType
-from backend.app.modules.base_school.models.student import StudentAccompanimentProject
 from backend.app.modules.timetable_base.models.student_course_adjustment import StudentCourseAdjustment
 from backend.app.modules.timetable_base.models.student_timetable import effective_roster, effective_timetable
+from backend.app.modules.timetable_base.models.timeslot import Timeslot
 from backend.tests.db_test_utils import make_test_engine
 
 pytestmark = pytest.mark.requires_modules("base_school_french")

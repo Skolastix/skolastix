@@ -21,6 +21,7 @@ pas de champ `code`, c'est son nom généré (`compute_group_name`, de la forme 
 ce rôle et qui part dans `GROUPE/@CODE`.
 """
 import re
+
 from backend.app.core.i18n import _
 
 # Longueur maximale d'un nom de groupe accepté par STS-web.

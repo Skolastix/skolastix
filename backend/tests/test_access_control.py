@@ -4,10 +4,12 @@ architecture.md, plan "Multi-SGBD, Multi-Base, Utilisateurs/IDP, Droits, Console
 destiné à accueillir tout futur test lié aux droits/habilitations.
 """
 import json
+
 import pytest
 from sqlalchemy.orm import sessionmaker
-from backend.app.core.models.base import Base, AccessDeniedError
-from backend.app.core.models import User, ResGroup, IrModelAccess, SystemSetting
+
+from backend.app.core.models import IrModelAccess, ResGroup, SystemSetting, User
+from backend.app.core.models.base import AccessDeniedError, Base
 from backend.app.modules.base_school.models.discipline import Discipline
 from backend.app.modules.base_school.models.division import Division
 from backend.app.modules.base_school.models.mef import Mef, MefDivision
@@ -78,7 +80,8 @@ class TestRpcGuard:
     """
     def test_undecorated_method_refused_when_user_set(self, db_session):
         from fastapi import HTTPException
-        from backend.app.core.api.generic import make_class_call_endpoint, CallPayload
+
+        from backend.app.core.api.generic import CallPayload, make_class_call_endpoint
 
         user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
         group = ResGroup.create(db_session, {"name": "Tout"})
@@ -92,7 +95,7 @@ class TestRpcGuard:
         assert exc_info.value.status_code == 403
 
     def test_decorated_method_allowed_with_matching_access(self, db_session):
-        from backend.app.core.api.generic import make_instance_call_endpoint, CallPayload
+        from backend.app.core.api.generic import CallPayload, make_instance_call_endpoint
 
         school = School.create(db_session, {"uai": "1234567A", "name": "Test"})  # mode système
         user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
@@ -108,7 +111,8 @@ class TestRpcGuard:
     def test_decorated_method_refused_without_matching_access(self, db_session):
         """Lecture seule accordée (l'instance est visible) mais pas écriture (exigée par la méthode) : 403, pas 404."""
         from fastapi import HTTPException
-        from backend.app.core.api.generic import make_instance_call_endpoint, CallPayload
+
+        from backend.app.core.api.generic import CallPayload, make_instance_call_endpoint
 
         school = School.create(db_session, {"uai": "1234567A", "name": "Test"})  # mode système
         user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
@@ -423,7 +427,7 @@ class TestAdminSeedCoverage:
         créer une ligne ir_model_access par nouveau modèle, ce test échoue si un modèle (table ORM
         réelle OU TransientModel — voir le piège documenté dans seed_admin_access) n'en a pas.
         """
-        from backend.app.core.init_db import seed_admin_access, _all_transient_model_subclasses
+        from backend.app.core.init_db import _all_transient_model_subclasses, seed_admin_access
         from backend.app.core.models.base import TransientModel
 
         seed_admin_access(db_session)
@@ -654,7 +658,7 @@ class TestReadonlySeedCoverage:
     tables sensibles (SECURITY_SENSITIVE_TABLENAMES)."""
 
     def test_consultation_group_is_read_only_on_all_non_sensitive_models(self, db_session):
-        from backend.app.core.init_db import seed_readonly_access, SECURITY_SENSITIVE_TABLENAMES, _all_tablenames
+        from backend.app.core.init_db import SECURITY_SENSITIVE_TABLENAMES, _all_tablenames, seed_readonly_access
 
         seed_readonly_access(db_session)
 
@@ -670,7 +674,7 @@ class TestReadonlySeedCoverage:
             assert access.is_system_generated is True
 
     def test_consultation_group_has_no_access_row_at_all_for_sensitive_models(self, db_session):
-        from backend.app.core.init_db import seed_readonly_access, SECURITY_SENSITIVE_TABLENAMES
+        from backend.app.core.init_db import SECURITY_SENSITIVE_TABLENAMES, seed_readonly_access
 
         seed_readonly_access(db_session)
         seeded_tablenames = {row[0] for row in db_session.query(IrModelAccess.model).distinct().all()}
@@ -727,6 +731,7 @@ class TestDomainRestriction:
         """Élève détaché dans un cours hors de sa classe (spec.md, « Élèves détachés ») : le chemin
         `detached_students.user_id` l'ouvre, comme les deux chemins de la structure."""
         from datetime import date
+
         from backend.app.modules.timetable_base.models.student_course_adjustment import StudentCourseAdjustment
 
         student, own_course, other_course = _make_student_with_course(db_session)

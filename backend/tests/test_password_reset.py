@@ -11,15 +11,15 @@ périmètre habituel de cette suite (voir test_instance_admin.py, même principe
 manuellement via curl/navigateur.
 """
 import asyncio
-import pytest
 from datetime import datetime, timedelta, timezone
-from sqlalchemy.orm import sessionmaker
-from fastapi import HTTPException
 
+import pytest
+from fastapi import HTTPException
+from sqlalchemy.orm import sessionmaker
+
+from backend.app.core.models import PasswordResetToken, User, UserIdentityProvider
 from backend.app.core.models.base import Base
-from backend.app.core.models import User, UserIdentityProvider, PasswordResetToken
 from backend.tests.db_test_utils import make_test_engine
-from backend.app.core.config import settings
 
 test_engine = make_test_engine()
 TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
@@ -44,6 +44,7 @@ def _request_reset(identifier: str, db):
     """Appelle la route comme FastAPI : réponse d'abord, puis les tâches de fond (le courriel).
     Renvoie (réponse, tâches) — les tâches ne sont pas encore exécutées."""
     from fastapi import BackgroundTasks
+
     from backend.app.core.api import auth_endpoints
 
     tasks = BackgroundTasks()
@@ -207,6 +208,7 @@ class TestPasswordResetRequestEndpoint:
     def test_the_route_runs_off_the_event_loop(self):
         """Route `def` : FastAPI l'exécute dans un fil à part, son SQL ne fige pas le worker."""
         import inspect
+
         from backend.app.core.api import auth_endpoints
 
         assert not inspect.iscoroutinefunction(inspect.unwrap(auth_endpoints.password_reset_request))

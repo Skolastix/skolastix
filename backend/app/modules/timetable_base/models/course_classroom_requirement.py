@@ -1,9 +1,9 @@
-from typing import Optional
-from sqlalchemy.orm import Mapped, mapped_column, relationship, Session, validates
+from sqlalchemy import ForeignKey, Integer
 from sqlalchemy import inspect as sa_inspect
-from sqlalchemy import Integer, ForeignKey
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship, validates
+
+from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, constrains, exposed
-from backend.app.core.i18n import _, N_
 
 
 class CourseClassroomRequirement(Base):
@@ -197,7 +197,6 @@ class CourseClassroomRequirement(Base):
         flag est propagé tel quel à l'appel récursif de l'étape 1 : si le parent a lui-même un
         parent, la même unité ne doit pas non plus y être décomptée deux fois.
         """
-        from backend.app.modules.timetable_base.models.classroom import Classroom
         from backend.app.modules.timetable_base.models.classroom_closure import is_descendant_or_equal
 
         course = self.course

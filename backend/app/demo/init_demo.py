@@ -1,8 +1,10 @@
 import argparse
 from datetime import date
 from pathlib import Path
+
 from argon2 import PasswordHasher
 from sqlalchemy import text
+
 from backend.app.core.database import SessionLocal
 from backend.app.core.init_db import init_prod_data
 from backend.app.core.richtext import sanitize_richtext
@@ -66,9 +68,9 @@ def seed_demo_data():
     """
     init_prod_data()
     print("[SEED DEMO] Ajout du jeu d'essai de démonstration...")
-    from backend.app.modules.timetable_base.models.timeslot import Timeslot
     from backend.app.demo.emp_sts_courses import import_emp_sts
     from backend.app.demo.sts_imports import import_siecle, import_sts, upload
+    from backend.app.modules.timetable_base.models.timeslot import Timeslot
 
     # Mode système : script hors requête, la session n'est liée à aucun utilisateur.
     db = SessionLocal()
@@ -501,9 +503,9 @@ def seed_demo_data():
         # Droits complets (groupes du socle « Export de données » et « Import de données », qu'Admin
         # implique — architecture.md § 29), puis identifiants externes des lignes insérées ci-dessus
         # en SQL brut, qui contourne leur attribution à la création.
-        from backend.app.core.modules.security import sync_rights
         from backend.app.core.data_exchange.external_ids import backfill_external_ids
         from backend.app.core.models.stored import recompute_stored_fields
+        from backend.app.core.modules.security import sync_rights
         sync_rights(db)
         backfill_external_ids(db.connection())
         # Champs calculés stockés (effectifs, heures des enseignants…, core/models/stored.py) : les

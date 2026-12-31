@@ -5,6 +5,7 @@ def calculate_heatmap_java(problem, solver_factory, course_id: int) -> dict:
 
     try:
         import time
+
         import jpype
         from _jpyinterpreter import convert_to_java_python_like_object
 

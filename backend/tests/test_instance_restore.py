@@ -8,13 +8,14 @@ HTTP (format du corps, confirmation, refus d'un fichier qui n'en est pas un), pa
 — déjà couverte manuellement (voir test_instance_admin.py, docstring du module).
 """
 import base64
+
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.app.main import app
 from backend.app.core import db_admin_ops, db_registry
 from backend.app.core.instance_admin import require_admin_of
 from backend.app.core.instance_session import InstanceSession
+from backend.app.main import app
 
 SQLITE_HEADER = b"SQLite format 3\x00" + b"reste du fichier"
 

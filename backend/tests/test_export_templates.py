@@ -10,12 +10,16 @@ from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
 from backend.app.core.models import (
-    DataImportMapping, ExportTemplate, IrModelAccess, ResGroup, SystemSetting, User,
+    DataImportMapping,
+    ExportTemplate,
+    IrModelAccess,
+    ResGroup,
+    SystemSetting,
+    User,
 )
-from backend.app.modules.base_school.models.school import School
-from backend.app.modules.base_school.models.teacher import Teacher
 from backend.app.core.models.base import AccessDeniedError, Base
-from backend.app.core.modules.security import EXPORT_GROUP, IMPORT_GROUP
+from backend.app.core.modules.security import EXPORT_GROUP
+from backend.app.modules.base_school.models.school import School
 from backend.tests.db_test_utils import make_test_engine
 
 # Données de départ propres au module français (`School.uai`, ajouté par base_school_french) :

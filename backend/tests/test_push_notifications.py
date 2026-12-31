@@ -213,6 +213,7 @@ class TestSendGuard:
 
     def test_an_allowed_name_resolving_to_a_private_address_is_not_contacted(self, push_enabled, monkeypatch):
         import socket
+
         from backend.app.core.outbound import BlockedDestination
         # « DNS rebinding » : le nom autorisé répond soudain par une adresse interne.
         monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **k: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.0.0.5", 443))])

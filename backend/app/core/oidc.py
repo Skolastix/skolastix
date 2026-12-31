@@ -7,6 +7,7 @@ authorize_access_token), donc enregistrer un provider "fictif" (ex: EduConnect, 
 joignables) au démarrage ne déclenche aucun appel réseau tant qu'il n'est pas réellement utilisé.
 """
 from authlib.integrations.starlette_client import OAuth
+
 from backend.app.core.config import settings
 
 oauth = OAuth()

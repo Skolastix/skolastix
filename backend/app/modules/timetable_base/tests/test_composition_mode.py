@@ -1,11 +1,13 @@
 """
 Tests pour les 9 modes de composition des cours complexes.
 """
-import pytest
 from datetime import date, timedelta
+
+import pytest
 from sqlalchemy.orm import sessionmaker
-from backend.app.core.models.base import Base
+
 from backend.app.core.models import SystemSetting
+from backend.app.core.models.base import Base
 from backend.app.modules.base_school.models.division import Division
 from backend.app.modules.base_school.models.group import Group
 from backend.app.modules.base_school.models.period import Period
@@ -14,9 +16,9 @@ from backend.app.modules.base_school.models.school import School
 from backend.app.modules.base_school.models.subject import Subject
 from backend.app.modules.base_school.models.teacher import Teacher
 from backend.app.modules.timetable_base.models.classroom import Classroom
+from backend.app.modules.timetable_base.models.composition_mode import CompositionError, CompositionModes
 from backend.app.modules.timetable_base.models.course import Course
 from backend.app.modules.timetable_base.models.timeslot import Timeslot
-from backend.app.modules.timetable_base.models.composition_mode import CompositionModes, CompositionError
 from backend.tests.db_test_utils import make_test_engine
 
 # Données de départ qui utilisent des champs du module base_school_french (codes nationaux…) :
@@ -256,7 +258,7 @@ class TestCompositionModes:
 
     def test_dynamic_group_resolution(self, db_session):
         # Validation que plusieurs class_part_ids génèrent un groupe
-        from backend.app.modules.base_school.models.group import Partition, ClassPart
+        from backend.app.modules.base_school.models.group import ClassPart, Partition
         parent, teachers, groups, divisions, periods, mapping = _prepare_parent_course(db_session)
         
         partition = Partition.create(db_session, {"code": "PART1", "name": "Test Part", "division_id": divisions[0].id})
@@ -449,7 +451,7 @@ class TestCompositionModes:
         # materialize=False), "Générer l'aperçu" ne crée plus la moindre ClassPart/Partition/Group
         # réelle : une ligne ciblant une division entière reçoit un jeton virtuel dans
         # pending_class_parts, class_part_ids reste vide, et rien n'est ajouté sur le parent.
-        from backend.app.modules.base_school.models.group import ClassPart, Partition, Group
+        from backend.app.modules.base_school.models.group import ClassPart, Group, Partition
         parent, teachers, groups, divisions, periods, mapping = _prepare_parent_course(db_session)
         cp_count, partition_count, group_count = (
             db_session.query(ClassPart).count(), db_session.query(Partition).count(), db_session.query(Group).count()
@@ -691,7 +693,7 @@ class TestPartitionSpecialType:
         db_session.rollback()
 
     def test_typed_partition_class_part_cannot_be_created_manually(self, db_session):
-        from backend.app.modules.base_school.models.group import Partition, ClassPart, PartitionSpecialType
+        from backend.app.modules.base_school.models.group import ClassPart, Partition, PartitionSpecialType
         division = _make_division(db_session)
         partition = Partition.create(db_session, {"code": "P1", "name": "P1", "division_id": division.id, "special_type": PartitionSpecialType.HALF_GENDER, "_system_write": True})
         with pytest.raises(ValueError, match="manuellement"):
@@ -699,7 +701,7 @@ class TestPartitionSpecialType:
         db_session.rollback()
 
     def test_typed_partition_class_part_cannot_be_deleted_manually(self, db_session):
-        from backend.app.modules.base_school.models.group import Partition, ClassPart, PartitionSpecialType
+        from backend.app.modules.base_school.models.group import ClassPart, Partition, PartitionSpecialType
         division = _make_division(db_session)
         partition = Partition.create(db_session, {"code": "P1", "name": "P1", "division_id": division.id, "special_type": PartitionSpecialType.HALF_GENDER, "_system_write": True})
         cp = ClassPart.create(db_session, {"partition_id": partition.id, "name": "Garçons", "_system_write": True})
@@ -709,7 +711,7 @@ class TestPartitionSpecialType:
 
     def test_deleting_typed_partition_cascades_to_its_class_parts(self, db_session):
         """La contrainte 'pas de retrait manuel' n'empêche pas la suppression de la partition entière (composition)."""
-        from backend.app.modules.base_school.models.group import Partition, ClassPart, PartitionSpecialType
+        from backend.app.modules.base_school.models.group import ClassPart, Partition, PartitionSpecialType
         division = _make_division(db_session)
         partition = Partition.create(db_session, {"code": "P1", "name": "P1", "division_id": division.id, "special_type": PartitionSpecialType.HALF_GENDER, "_system_write": True})
         cp1 = ClassPart.create(db_session, {"partition_id": partition.id, "name": "Garçons", "_system_write": True})
@@ -725,7 +727,7 @@ class TestPartitionSpecialType:
 
 class TestClassPartDeleteRestrict:
     def test_cannot_delete_class_part_attached_to_a_course(self, db_session):
-        from backend.app.modules.base_school.models.group import Partition, ClassPart
+        from backend.app.modules.base_school.models.group import ClassPart, Partition
         parent, teachers, groups, divisions, periods, mapping = _prepare_parent_course(db_session)
         partition = Partition.create(db_session, {"code": "PX", "name": "PX", "division_id": divisions[0].id})
         cp = ClassPart.create(db_session, {"partition_id": partition.id, "name": "CPX"})
@@ -740,7 +742,7 @@ class TestClassPartDeleteRestrict:
 
     def test_deleting_partition_cascades_to_its_class_parts(self, db_session):
         """Relation de composition Partition -> ClassPart (voir ForeignKey ondelete=CASCADE)."""
-        from backend.app.modules.base_school.models.group import Partition, ClassPart
+        from backend.app.modules.base_school.models.group import ClassPart, Partition
         division = _make_division(db_session)
         partition = Partition.create(db_session, {"code": "PC", "name": "PC", "division_id": division.id})
         cp = ClassPart.create(db_session, {"partition_id": partition.id, "name": "CPC"})
@@ -762,8 +764,8 @@ class TestFindOrCreatePartition:
             find_or_create_partition(db_session, division.id, "X", subject_ids=[1], part_count=2)
 
     def test_by_subjects_creates_then_reuses_by_coverage(self, db_session):
-        from backend.app.modules.base_school.models.group import find_or_create_partition
         from backend.app.modules.base_school.models.discipline import Discipline
+        from backend.app.modules.base_school.models.group import find_or_create_partition
         division = _make_division(db_session)
         discipline = Discipline.create(db_session, {"code": "GENX", "name": "GénéralX"})
         s1 = Subject.create(db_session, {"code": "S1", "code_nomenclature": "N1", "short_name": "S1", "name": "Subj1", "discipline_id": discipline.id})
@@ -782,7 +784,7 @@ class TestFindOrCreatePartition:
         assert created.id != partition.id
 
     def test_by_special_type_creates_then_reuses(self, db_session):
-        from backend.app.modules.base_school.models.group import find_or_create_partition, PartitionSpecialType
+        from backend.app.modules.base_school.models.group import PartitionSpecialType, find_or_create_partition
         division = _make_division(db_session)
         partition = find_or_create_partition(db_session, division.id, "ignored", special_type=PartitionSpecialType.HALF_GENDER)
         assert partition.special_type == PartitionSpecialType.HALF_GENDER
@@ -792,7 +794,7 @@ class TestFindOrCreatePartition:
         assert reused.id == partition.id
 
     def test_by_special_type_half_alpha_names_parts_p1_p2(self, db_session):
-        from backend.app.modules.base_school.models.group import find_or_create_partition, PartitionSpecialType
+        from backend.app.modules.base_school.models.group import PartitionSpecialType, find_or_create_partition
         division = _make_division(db_session)
         partition = find_or_create_partition(db_session, division.id, "ignored", special_type=PartitionSpecialType.HALF_ALPHA)
         assert {cp.name for cp in partition.class_parts} == {"P1", "P2"}
@@ -812,7 +814,7 @@ class TestFindOrCreatePartition:
 
 class TestFindOrCreateGroup:
     def test_exact_match_reuses_regardless_of_order(self, db_session):
-        from backend.app.modules.base_school.models.group import find_or_create_group, Partition, ClassPart
+        from backend.app.modules.base_school.models.group import ClassPart, Partition, find_or_create_group
         parent, teachers, groups, divisions, periods, mapping = _prepare_parent_course(db_session)
         partition = Partition.create(db_session, {"code": "PG", "name": "PG", "division_id": divisions[0].id})
         cp1 = ClassPart.create(db_session, {"partition_id": partition.id, "name": "CP1"})
@@ -825,7 +827,7 @@ class TestFindOrCreateGroup:
         assert group.is_system_generated is True
 
     def test_no_match_creates_new_group_not_subset_or_superset(self, db_session):
-        from backend.app.modules.base_school.models.group import find_or_create_group, Partition, ClassPart
+        from backend.app.modules.base_school.models.group import ClassPart, Partition, find_or_create_group
         parent, teachers, groups, divisions, periods, mapping = _prepare_parent_course(db_session)
         partition = Partition.create(db_session, {"code": "PG2", "name": "PG2", "division_id": divisions[0].id})
         cp1 = ClassPart.create(db_session, {"partition_id": partition.id, "name": "CP1"})
@@ -902,8 +904,9 @@ class TestDefaultCompositionMapping:
 
 class TestCompositionModeOption:
     def test_read_returns_available_modes_filtered_by_course_and_mapping(self, db_session):
-        from backend.app.modules.timetable_base.models.composition_mode import CompositionModeOption
         import json
+
+        from backend.app.modules.timetable_base.models.composition_mode import CompositionModeOption
         parent, teachers, groups, divisions, periods, mapping = _prepare_parent_course(db_session, extra_periods=2)
 
         rows = CompositionModeOption.read(db_session, domain={
@@ -984,7 +987,11 @@ class TestDivisionTargetModes:
         assert child_by_teacher[teachers[1].id].class_parts[0].name == "Garçons"
 
     def test_half_alpha_reuses_existing_partition_across_calls(self, db_session):
-        from backend.app.modules.base_school.models.group import Partition, PartitionSpecialType, find_or_create_partition
+        from backend.app.modules.base_school.models.group import (
+            Partition,
+            PartitionSpecialType,
+            find_or_create_partition,
+        )
         parent, teachers, groups, divisions, periods, mapping = _prepare_parent_course(db_session)
         existing = find_or_create_partition(db_session, divisions[0].id, "", special_type=PartitionSpecialType.HALF_ALPHA)
         partition_id = existing.id

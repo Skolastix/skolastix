@@ -47,16 +47,17 @@ def student_profiles(db: Session) -> list[dict]:
     que s'il est lui-même de premier niveau (le retrait d'un enfant ne vide pas son parent).
     """
     from datetime import date
-    from backend.app.modules.base_school.models.student import Student
-    from backend.app.modules.timetable_base.models.course import Course
-    from backend.app.modules.timetable_base.models.student_course_adjustment import StudentCourseAdjustmentMode
-    from backend.app.modules.timetable_base.models.student_timetable import active_adjustments
 
     # Un élève sans classe (pré-rentrée, spec.md §6ter) n'a pas encore d'emploi du temps : il
     # n'entre dans aucun profil, ni donc dans les moyennes du tableau de bord.
     # Parties de classe de tous les élèves en une requête (audit d'architecture, BACK-1 point 2) :
     # une par élève sinon, à chaque score et chaque lecture du problème en mode « par élèves ».
     from sqlalchemy.orm import selectinload
+
+    from backend.app.modules.base_school.models.student import Student
+    from backend.app.modules.timetable_base.models.course import Course
+    from backend.app.modules.timetable_base.models.student_course_adjustment import StudentCourseAdjustmentMode
+    from backend.app.modules.timetable_base.models.student_timetable import active_adjustments
     students = db.query(Student).filter(Student.division_id.isnot(None)).options(
         selectinload(Student.class_parts), selectinload(Student.division)).all()
     lines_by_student = active_adjustments(db, [s.id for s in students], date.today())
@@ -139,6 +140,7 @@ class TimetableQualityLine(TransientModel):
     @classmethod
     def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
         from klepsydrix_solver_py import course_placement_quality
+
         from backend.app.modules.base_school.models.division import Division
         from backend.app.modules.base_school.models.teacher import Teacher
         from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import (
@@ -231,6 +233,7 @@ class PlacementIssueLine(TransientModel):
     @classmethod
     def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
         from klepsydrix_solver_py import course_placement_issues
+
         from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import (
             _build_course_placement_problem,
         )

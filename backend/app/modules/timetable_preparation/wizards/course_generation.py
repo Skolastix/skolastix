@@ -5,16 +5,26 @@ métier associée) est préfixé wizard_ (voir architecture.md), regroupé dans 
 que scindé logique/modèle.
 """
 from typing import Optional
+
 from sqlalchemy.orm import Session
-from backend.app.core.models.base import TransientModel, requires_access
-from backend.app.modules.timetable_base.models.course import Course
-from backend.app.modules.base_school.models.division import Division
-from backend.app.modules.base_school.models.subject import Subject
-from backend.app.modules.base_school.models.service import Service
-from backend.app.modules.timetable_preparation.models.service_planning import Alignment, RepartitionGroupType, RepartitionPeriodicity
-from backend.app.modules.base_school.models.group import find_or_create_partition, find_or_create_group, PartitionSpecialType
+
 from backend.app.core.html_text import callout_html, esc
-from backend.app.core.i18n import _, N_, ngettext
+from backend.app.core.i18n import N_, _, ngettext
+from backend.app.core.models.base import TransientModel, requires_access
+from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.base_school.models.group import (
+    PartitionSpecialType,
+    find_or_create_group,
+    find_or_create_partition,
+)
+from backend.app.modules.base_school.models.service import Service
+from backend.app.modules.base_school.models.subject import Subject
+from backend.app.modules.timetable_base.models.course import Course
+from backend.app.modules.timetable_preparation.models.service_planning import (
+    Alignment,
+    RepartitionGroupType,
+    RepartitionPeriodicity,
+)
 
 # Noms de cours placés cités dans la confirmation de « Générer les cours » ; au-delà, « … et N autres ».
 _PLACED_NAMES_SHOWN = 10

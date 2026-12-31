@@ -1,9 +1,11 @@
 import math
 from typing import Optional
-from sqlalchemy.orm import Mapped, mapped_column, relationship, Session, object_session
-from sqlalchemy import Integer, ForeignKey, func
+
+from sqlalchemy import ForeignKey, Integer, func
+from sqlalchemy.orm import Mapped, Session, mapped_column, object_session, relationship
+
+from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, constrains, exposed, requires_access
-from backend.app.core.i18n import _, N_
 
 
 def default_specialty_group_minutes(ref_grade) -> int:

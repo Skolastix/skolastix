@@ -1,10 +1,13 @@
-from datetime import date, datetime, time
-from typing import Optional, Any
-from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy import Column, Integer, String, Boolean, Float, ForeignKey, Enum, CheckConstraint, false as sa_false
 import enum
-from backend.app.core.models.base import Base, constrains, onchange, CRUDMixin, exposed
-from backend.app.core.i18n import _, N_, format_duration, ngettext
+from typing import Optional
+
+from sqlalchemy import Boolean, CheckConstraint, Column, Enum, Float, ForeignKey, Integer, String
+from sqlalchemy import false as sa_false
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from backend.app.core.i18n import N_, _, format_duration, ngettext
+from backend.app.core.models.base import Base, exposed, onchange
+
 
 class WeeklyOrderEnum(str, enum.Enum):
     NONE = "NONE"
@@ -258,6 +261,7 @@ class HasResourceConstraint:
 
 
 from sqlalchemy import Table
+
 subject_constraint_division_associations = Table(
     "subject_constraint_division_associations",
     Base.metadata,

@@ -18,8 +18,9 @@ TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_eng
 @pytest.fixture
 def client():
     from fastapi.testclient import TestClient
+
+    from backend.app.core.database import current_db_user, get_db
     from backend.app.main import app
-    from backend.app.core.database import get_db, current_db_user
     from backend.tests.db_test_utils import make_admin_user_override
 
     Base.metadata.create_all(bind=test_engine)

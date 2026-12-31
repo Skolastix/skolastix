@@ -5,19 +5,22 @@ import types
 import unicodedata
 import weakref
 from contextlib import contextmanager
+from datetime import date, datetime, timezone
 from typing import Any, Iterator, Optional, Sequence
-from sqlalchemy.orm import DeclarativeBase, Mapped, Session, declared_attr, mapped_column
-from sqlalchemy import Column, DateTime, Enum as SqlEnum, ForeignKey, Index, String, Table, UniqueConstraint, event, select, func
+
+from sqlalchemy import Column, DateTime, ForeignKey, Index, String, Table, UniqueConstraint, event, func, select
+from sqlalchemy import Enum as SqlEnum
 from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.hybrid import hybrid_property
-from datetime import date, datetime, timezone
-from backend.app.core.i18n import _, N_
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, declared_attr, mapped_column
+
 from backend.app.core.errors import ACCESS_DENIED, UNSUPPORTED_OPERATION, AppError, FieldValidationError
+from backend.app.core.i18n import N_, _
 from backend.app.core.images import binary_field_companions
-from backend.app.core.models.unique import add_unique_table_args, register_unique_rules, unique_violation_error
-from backend.app.core.models.stored import declare_stored_fields, is_stored, stored_fields
 from backend.app.core.models.bounds import check_field_bounds
+from backend.app.core.models.stored import declare_stored_fields, is_stored, stored_fields
+from backend.app.core.models.unique import add_unique_table_args, register_unique_rules, unique_violation_error
 
 logger = logging.getLogger(__name__)
 
@@ -429,8 +432,9 @@ class CRUDMixin:
         jamais rattachée à une session ne se charge jamais (elle reste silencieusement vide), tout
         comme dans Odoo un `onchange` a accès à un environnement complet pour la même raison.
         """
-        from sqlalchemy import inspect
         import enum
+
+        from sqlalchemy import inspect
 
         local_vals = vals.copy()
         cls._coerce_values(local_vals)
@@ -626,6 +630,7 @@ class CRUDMixin:
         d'un champ fourni ainsi n'est pas appelée.
         """
         import copy as copy_module
+
         from sqlalchemy import inspect
 
         default = dict(default or {})
@@ -875,6 +880,7 @@ class CRUDMixin:
         if user_id is None:
             return query
         from sqlalchemy import false
+
         from backend.app.core.access_control import access_domain_clause, current_user
         user = current_user(db)
         has_access, clause = access_domain_clause(db, cls, user, "read")
@@ -1308,7 +1314,6 @@ class CRUDMixin:
         """
         if not hasattr(self, "__mapper__"):
             return
-        from sqlalchemy import inspect
         from sqlalchemy.orm import class_mapper
 
         table = self.__class__.__table__
@@ -2133,6 +2138,7 @@ class TransientModel:
 from sqlalchemy import event
 from sqlalchemy.orm import object_session
 
+
 @event.listens_for(Base, 'before_insert', propagate=True)
 def receive_before_insert(mapper, connection, target):
     if not getattr(target, '_via_crud_mixin_create', False):
@@ -2145,8 +2151,8 @@ def receive_before_update(mapper, connection, target):
         return
     if not getattr(target, '_via_crud_mixin_update', False):
         obj_id = getattr(target, 'id', 'Unknown')
-        from sqlalchemy.orm.attributes import get_history
         from sqlalchemy import inspect
+        from sqlalchemy.orm.attributes import get_history
         insp = inspect(target)
         modified = [c.key for c in insp.mapper.column_attrs if get_history(target, c.key).has_changes()]
         logger.warning("Mise à jour directe interdite pour %s (ID: %s), attributs modifiés : %s", target.__class__.__name__, obj_id, modified)

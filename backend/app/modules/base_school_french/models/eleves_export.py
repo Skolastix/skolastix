@@ -68,9 +68,10 @@ def eligible_and_excluded_students(db, school) -> tuple:
     `exclus` une liste de (Student, motif).
     """
     from sqlalchemy import and_, or_
-    from backend.app.modules.base_school.models.student import Student
+
     from backend.app.modules.base_school.models.division import Division
     from backend.app.modules.base_school.models.mef import Mef
+    from backend.app.modules.base_school.models.student import Student
 
     # L'établissement d'un élève est celui de sa classe ; un élève sans classe (pré-rentrée,
     # spec.md §6ter) lui est rattaché par son MEF, et part sans groupe.

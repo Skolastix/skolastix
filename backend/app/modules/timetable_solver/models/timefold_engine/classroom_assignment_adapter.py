@@ -6,17 +6,24 @@ constraints.py/room_constraints.py.
 """
 import threading
 from typing import Optional
+
 from sqlalchemy.orm import Session
 from timefold.solver import SolverFactory
-from timefold.solver.config import SolverConfig, SolverConfigOverride, ScoreDirectorFactoryConfig, EnvironmentMode
+from timefold.solver.config import EnvironmentMode, ScoreDirectorFactoryConfig, SolverConfig, SolverConfigOverride
 
-from backend.app.modules.timetable_solver.models.classroom_assignment_common import gather_classroom_assignment_data, write_back_classroom_assignment_requirements
+from backend.app.modules.timetable_solver.models.classroom_assignment_common import (
+    gather_classroom_assignment_data,
+    write_back_classroom_assignment_requirements,
+)
 from backend.app.modules.timetable_solver.models.engine_protocol import SolverEngine, TerminationPolicy
 from backend.app.modules.timetable_solver.models.timefold_engine._termination import to_timefold_termination_config
-from backend.app.modules.timetable_solver.models.timefold_engine.constraints import PlanningClassroom, PlanningPreference
+from backend.app.modules.timetable_solver.models.timefold_engine.constraints import (
+    PlanningClassroom,
+    PlanningPreference,
+)
 from backend.app.modules.timetable_solver.models.timefold_engine.room_constraints import (
-    PlanningRoomAssignment,
     PlanningFixedRoomBooking,
+    PlanningRoomAssignment,
     PlanningRoomOptimizationSettings,
     PlanningRoomTimetable,
     define_room_constraints,
@@ -157,7 +164,8 @@ def solve_classroom_assignment(
     fonction telle quelle. Reste le point d'entrée le plus direct pour tester ce domaine
     indépendamment de l'orchestration (voir test_solver.py).
     """
-    from timefold.solver.config import SolverConfigOverride, TerminationConfig, Duration
+    from timefold.solver.config import Duration, SolverConfigOverride, TerminationConfig
+
     from backend.app.modules.timetable_solver.models.config import solver_config
 
     problem = _build_classroom_assignment_problem(db, school_id, optimize_target)

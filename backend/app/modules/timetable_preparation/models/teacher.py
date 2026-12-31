@@ -2,19 +2,16 @@
 Volumes horaires annexes (ARA, ARE, missions, autres établissements), totaux d'heures, plafond HSA,
 incompatibilités et préférences de niveau des enseignants (module timetable_preparation).
 """
-from datetime import date, datetime, time
-from typing import Optional, Any
-from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import Column, Integer, String, Boolean, Date, JSON, ForeignKey, Table, true as sa_true, Enum, false as sa_false
-from sqlalchemy.orm import relationship, Session
-from backend.app.modules.base_school.models.gender import Gender, gender_field_info
+from typing import Optional
+
+from sqlalchemy import Boolean, Column, ForeignKey, Integer, Table
+from sqlalchemy import false as sa_false
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
+
+from backend.app.core.i18n import N_, _
+from backend.app.core.models.base import Base, constrains, exposed
 from backend.app.core.modules import ModelExtension
-from backend.app.core.models.base import Base, related_field, constrains, onchange, exposed
-from backend.app.core.models.user import HasUserAccount
-
 from backend.app.modules.base_school.models.teacher import Teacher, TeacherDiscipline
-from backend.app.core.i18n import _, N_
-
 
 # Incompatibilité entre deux enseignants (portée : jamais dans la même équipe pédagogique, voir
 # backend/app/modules/timetable_preparation/models/teacher_assignment_solver.py) — stockée dans UN SEUL sens (teacher_id ->
@@ -162,7 +159,7 @@ class TeacherPlanning(ModelExtension):
         if any(t.id == self.id for t in self.incompatible_teachers):
             raise ValueError(_("Un enseignant ne peut pas être déclaré incompatible avec lui-même."))
 
-        from sqlalchemy import select, insert, delete
+        from sqlalchemy import delete, insert, select
         current_ids = {t.id for t in self.incompatible_teachers}
         mirrored_ids = {
             row[0] for row in db.execute(

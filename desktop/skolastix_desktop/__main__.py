@@ -24,11 +24,22 @@ import webbrowser
 from logging.handlers import RotatingFileHandler
 
 from . import autostart, dialogs, versions
-from .instance_config import DesktopConfigError, assert_supported_configuration, ensure_instance_yaml, environment, server_url
+from .instance_config import (
+    DesktopConfigError,
+    assert_supported_configuration,
+    ensure_instance_yaml,
+    environment,
+    server_url,
+)
 from .paths import detect_layout, ensure_backend_importable
 from .settings_store import DesktopSettings
 from .single_instance import (
-    InstanceLock, clear_instance_info, port_is_free, read_instance_info, wait_for_pid_exit, write_instance_info,
+    InstanceLock,
+    clear_instance_info,
+    port_is_free,
+    read_instance_info,
+    wait_for_pid_exit,
+    write_instance_info,
 )
 
 logger = logging.getLogger("skolastix_desktop")

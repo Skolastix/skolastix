@@ -8,9 +8,9 @@ import logging
 from fastapi import Depends, HTTPException
 
 from backend.app.core.config import settings
+from backend.app.core.i18n import _
 from backend.app.core.instance_session import InstanceSession, identity_valid_in, require_instance_session
 from backend.app.core.master_auth import MASTER_PROVIDER_KEY
-from backend.app.core.i18n import _
 
 logger = logging.getLogger(__name__)
 

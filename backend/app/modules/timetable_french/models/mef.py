@@ -1,9 +1,10 @@
-from sqlalchemy import Boolean, false as sa_false
+from sqlalchemy import Boolean
+from sqlalchemy import false as sa_false
 from sqlalchemy.orm import mapped_column
 
+from backend.app.core.i18n import N_
 from backend.app.core.modules import ModelExtension
 from backend.app.modules.base_school.models.mef import MefService
-from backend.app.core.i18n import N_
 
 
 class MefServiceSts(ModelExtension):

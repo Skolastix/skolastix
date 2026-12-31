@@ -44,27 +44,27 @@ import unicodedata
 
 from sqlalchemy.orm import Session
 
-from backend.app.modules.base_school_french.models.sts_flux import parse, StsFluxError
-from backend.app.modules.base_school_french.models.ref_lookup import find_or_create_ref as _find_or_create_ref
+from backend.app.core.html_text import callout_html, esc
+from backend.app.core.i18n import N_, _, ngettext
 from backend.app.core.models.base import TransientModel, requires_access
+from backend.app.core.models.system_setting import SystemSetting
+from backend.app.core.upload_limits import assert_within_limit
 from backend.app.modules.base_school.models.discipline import Discipline
-from backend.app.modules.base_school.models.gender import GENDER_FROM_STS
 from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.base_school.models.gender import GENDER_FROM_STS
 from backend.app.modules.base_school.models.group import ClassPart, Group, Partition, partition_code
 from backend.app.modules.base_school.models.mef import Mef, MefDivision, MefService
 from backend.app.modules.base_school.models.ref_city import RefCity
-from backend.app.modules.base_school_french.models.ref_function import RefFunction
-from backend.app.modules.base_school_french.models.ref_election_method import RefElectionMethod
 from backend.app.modules.base_school.models.ref_grade import RefGrade
-from backend.app.modules.base_school_french.models.ref_teacher_rank import RefTeacherRank
 from backend.app.modules.base_school.models.school import School
 from backend.app.modules.base_school.models.service import Service
 from backend.app.modules.base_school.models.subject import Subject
-from backend.app.core.models.system_setting import SystemSetting
 from backend.app.modules.base_school.models.teacher import Teacher, TeacherDiscipline
-from backend.app.core.html_text import callout_html, esc
-from backend.app.core.upload_limits import assert_within_limit
-from backend.app.core.i18n import _, N_, ngettext
+from backend.app.modules.base_school_french.models.ref_election_method import RefElectionMethod
+from backend.app.modules.base_school_french.models.ref_function import RefFunction
+from backend.app.modules.base_school_french.models.ref_lookup import find_or_create_ref as _find_or_create_ref
+from backend.app.modules.base_school_french.models.ref_teacher_rank import RefTeacherRank
+from backend.app.modules.base_school_french.models.sts_flux import StsFluxError, parse
 
 # Types d'objets proposés à l'import, dans l'ordre où ils doivent être traités : chacun peut
 # dépendre des précédents (une matière a besoin d'une discipline, un MEF d'un établissement,

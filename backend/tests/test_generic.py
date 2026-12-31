@@ -1,12 +1,13 @@
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy.orm import sessionmaker, Session
-from backend.app.main import app
-from backend.app.core.database import get_db, current_db_user
+from sqlalchemy.orm import Session, sessionmaker
+
+from backend.app.core.database import current_db_user, get_db
 from backend.app.core.models.base import Base
+from backend.app.main import app
 from backend.app.modules.base_school.models.school import School
 from backend.app.modules.timetable_base.models.material import Material
-from backend.tests.db_test_utils import make_test_engine, make_admin_user_override
+from backend.tests.db_test_utils import make_admin_user_override, make_test_engine
 
 # Données de départ qui utilisent des champs du module base_school_french (codes nationaux…) :
 # ignoré quand la suite tourne sans lui (voir architecture.md § 28.D).

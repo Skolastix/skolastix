@@ -20,7 +20,8 @@ import enum
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
-from sqlalchemy import LargeBinary, inspect as sa_inspect
+from sqlalchemy import LargeBinary
+from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.orm import RelationshipDirection
 
 from backend.app.core.i18n import gettext

@@ -3,12 +3,12 @@ La classe dans l'emploi du temps (module timetable_base) : ses cours, sa salle p
 limites horaires (tirées de ResourceConstraint) et l'impression de son emploi du temps. Ajoutés à
 `Division` du module base_school.
 """
-from sqlalchemy import Integer, ForeignKey
+from sqlalchemy import ForeignKey, Integer
 from sqlalchemy.orm import Session, mapped_column, relationship
 
+from backend.app.core.i18n import N_
 from backend.app.core.modules import ModelExtension
 from backend.app.modules.base_school.models.division import Division
-from backend.app.core.i18n import N_
 from backend.app.modules.timetable_base.models.constraint import HasResourceConstraint
 
 
@@ -22,13 +22,13 @@ class DivisionTimetable(HasResourceConstraint, ModelExtension):
     # transaction (audit SEP-4, voir placement_impact.py).
     def delete_confirmations(self, db: Session, **kwargs):
         from backend.app.core.models.base import merge_confirmations
-        from backend.app.modules.timetable_base.models.placement_impact import unplace_confirmation
         from backend.app.modules.timetable_base.models.course import Course
+        from backend.app.modules.timetable_base.models.placement_impact import unplace_confirmation
         return merge_confirmations(super().delete_confirmations(db, **kwargs), unplace_confirmation(db, self, Course.divisions.any(id=self.id)))
 
     def delete(self, db: Session, **kwargs):
-        from backend.app.modules.timetable_base.models.placement_impact import unplace_courses
         from backend.app.modules.timetable_base.models.course import Course
+        from backend.app.modules.timetable_base.models.placement_impact import unplace_courses
         self._check_instance_access(db, "unlink")
         unplace_courses(db, Course.divisions.any(id=self.id))
         return super().delete(db, **kwargs)

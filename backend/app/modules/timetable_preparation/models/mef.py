@@ -3,10 +3,10 @@ from sqlalchemy import ForeignKey, Integer
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Session, mapped_column, relationship
 
-from backend.app.core.modules import ModelExtension
-from backend.app.core.models.base import constrains, exposed, zero_if_null
-from backend.app.modules.base_school.models.mef import MefService
 from backend.app.core.i18n import N_
+from backend.app.core.models.base import constrains, exposed, zero_if_null
+from backend.app.core.modules import ModelExtension
+from backend.app.modules.base_school.models.mef import MefService
 
 
 def total_weekly_duration(record):

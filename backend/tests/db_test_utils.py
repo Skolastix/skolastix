@@ -16,6 +16,7 @@ Fournit aussi `make_admin_user_override()`, le substitut de `current_db_user` ut
 suites qui appellent l'API via TestClient (voir plus bas).
 """
 import os
+
 from fastapi import Depends
 from sqlalchemy import create_engine, event
 from sqlalchemy.pool import StaticPool
@@ -118,8 +119,8 @@ def seed_standard_timeslot_duration(db, value: str = "30") -> None:
     de départ des tests qui ne dépendent pas de l'emploi du temps : sans ce module (suite
     « base_school seul », specs/archive/plan_modularite.md § 5.11), la clé n'existe pas et il n'y a rien à poser.
     """
-    from backend.app.core.modules import module_manifest
     from backend.app.core.models.system_setting import SystemSetting
+    from backend.app.core.modules import module_manifest
 
     if module_manifest("timetable_base") is not None:
         SystemSetting.create(db, {"key": "STANDARD_TIMESLOT_DURATION", "value": value})

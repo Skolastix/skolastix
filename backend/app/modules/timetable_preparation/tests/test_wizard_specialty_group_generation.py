@@ -6,26 +6,31 @@ après « Créer les groupes » (wizards/specialty_group_creation.py).
 """
 import pytest
 from sqlalchemy.orm import sessionmaker
-from backend.app.core.models.base import Base
+
 from backend.app.core.models import SystemSetting
+from backend.app.core.models.base import Base
 from backend.app.modules.base_school.models.discipline import Discipline
 from backend.app.modules.base_school.models.division import Division
-from backend.app.modules.base_school.models.mef import Mef, MefDivision
+from backend.app.modules.base_school.models.group import (
+    ClassPart,
+    Group,
+    ensure_specialty_class_parts,
+    find_or_create_specialty_partition,
+)
+from backend.app.modules.base_school.models.mef import Mef, MefDivision, MefService
 from backend.app.modules.base_school.models.ref_grade import RefGrade
 from backend.app.modules.base_school.models.school import School
-from backend.app.modules.base_school.models.student import Student
+from backend.app.modules.base_school.models.service import Service
+from backend.app.modules.base_school.models.student import Student, StudentSpecialtyChoice
 from backend.app.modules.base_school.models.subject import Subject
 from backend.app.modules.timetable_base.models.course import Course
-from backend.app.modules.base_school.models.mef import MefService
-from backend.app.modules.base_school.models.student import StudentSpecialtyChoice
 from backend.app.modules.timetable_preparation.models.specialty_group_config import SpecialtyGroupConfig
-from backend.app.modules.base_school.models.group import Group
-from backend.app.modules.base_school.models.service import Service
 from backend.app.modules.timetable_preparation.wizards.course_generation import generate_courses_from_services
-from backend.app.modules.base_school.models.group import ClassPart, find_or_create_specialty_partition, ensure_specialty_class_parts
 from backend.app.modules.timetable_preparation.wizards.specialty_group_creation import create_specialty_groups
 from backend.app.modules.timetable_preparation.wizards.specialty_group_generation import (
-    _compute_specialty_plan, _apply_specialty_plan, WizardSpecialtyGroupGeneration,
+    WizardSpecialtyGroupGeneration,
+    _apply_specialty_plan,
+    _compute_specialty_plan,
 )
 from backend.tests.db_test_utils import make_test_engine
 

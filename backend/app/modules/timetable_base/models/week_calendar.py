@@ -1,10 +1,12 @@
 from datetime import date, timedelta
-from typing import Optional, Any
-from sqlalchemy.orm import Mapped, mapped_column, Session, object_session
-from sqlalchemy import Integer, Date, Enum
+from typing import Any, Optional
+
+from sqlalchemy import Date, Enum, Integer
+from sqlalchemy.orm import Mapped, Session, mapped_column, object_session
+
+from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, constrains, exposed
 from backend.app.modules.timetable_base.models.preference import WeekType
-from backend.app.core.i18n import _, N_
 
 
 class WeekCalendar(Base):

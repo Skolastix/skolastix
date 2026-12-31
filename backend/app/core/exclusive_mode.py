@@ -48,12 +48,13 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from sqlalchemy import JSON, Table, Column, Integer, Boolean, String, DateTime, select, update, insert, event, text
+from sqlalchemy import JSON, Boolean, Column, DateTime, Integer, String, Table, event, insert, select, text, update
 from sqlalchemy.engine import Connection
 from sqlalchemy.orm import Session
-from backend.app.core.models.base import Base
-from backend.app.core.i18n import _, N_
+
 from backend.app.core.errors import AppError, declare_error_code
+from backend.app.core.i18n import N_, _
+from backend.app.core.models.base import Base
 
 _ROW_ID = 1
 

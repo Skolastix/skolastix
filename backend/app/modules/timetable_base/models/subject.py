@@ -5,10 +5,10 @@ Poids pédagogique, cours et contraintes 2 à 2 d'une matière (module timetable
 from sqlalchemy import Float, or_, select
 from sqlalchemy.orm import mapped_column, object_session, relationship
 
+from backend.app.core.i18n import N_
 from backend.app.core.models.base import exposed
 from backend.app.core.modules import ModelExtension
 from backend.app.modules.base_school.models.subject import Subject
-from backend.app.core.i18n import N_
 
 
 class SubjectTimetable(ModelExtension):

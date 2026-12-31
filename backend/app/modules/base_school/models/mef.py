@@ -1,10 +1,12 @@
-from datetime import date, datetime, time
-from typing import Optional, Any
-from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, false as sa_false, true as sa_true
-from sqlalchemy.orm import relationship, Session
-from backend.app.core.models.base import Base, batch_value, exposed, related_field
+from typing import Optional
+
+from sqlalchemy import Boolean, ForeignKey, Integer, String
+from sqlalchemy import true as sa_true
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
+
 from backend.app.core.i18n import N_
+from backend.app.core.models.base import Base, batch_value, exposed, related_field
+
 
 class Mef(Base):
     __tablename__ = "mefs"
@@ -255,6 +257,7 @@ class MefDivision(Base):
         exécutée par le recalcul des champs stockés, sans règle de lecture (core/models/stored.py).
         """
         from sqlalchemy import func, select
+
         from backend.app.modules.base_school.models.student import Student
 
         ids = sorted(set(division_ids))

@@ -1,11 +1,13 @@
-import sys
 import os
-import time
+import sys
 
 sys.path.append(os.path.join(os.path.dirname(__file__), '../../../../../../../'))
+
 from backend.app.core.database import SessionLocal
-from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import _build_course_placement_problem, _get_solver_factory
-from timefold.solver._timefold_java_interop import get_class
+from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import (
+    _build_course_placement_problem,
+    _get_solver_factory,
+)
 
 db = SessionLocal()
 problem = _build_course_placement_problem(db)

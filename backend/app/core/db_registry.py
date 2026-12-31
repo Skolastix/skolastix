@@ -21,7 +21,7 @@ from typing import Optional
 from sqlalchemy import create_engine, event, exc, text
 from sqlalchemy.orm import sessionmaker
 
-from backend.app.core.config import settings, build_database_url, DatabaseBackend, REPO_ROOT
+from backend.app.core.config import REPO_ROOT, DatabaseBackend, build_database_url, settings
 from backend.app.core.errors import AppError, declare_error_code
 from backend.app.core.i18n import N_
 

@@ -7,12 +7,16 @@ plusieurs `UserIdentityProvider` (une ligne par fournisseur d'identité utilisé
 import re
 from datetime import datetime, timezone
 from typing import Optional
+
 from argon2 import PasswordHasher
-from argon2.exceptions import VerifyMismatchError, InvalidHash
-from sqlalchemy import ForeignKey, String, JSON, DateTime, Boolean, true as sa_true, false as sa_false
-from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
+from argon2.exceptions import InvalidHash, VerifyMismatchError
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, String
+from sqlalchemy import false as sa_false
+from sqlalchemy import true as sa_true
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
+
+from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, constrains
-from backend.app.core.i18n import _, N_
 
 # Argon2id (OWASP, argon2-cffi) : mémoire-difficile, résistant GPU/ASIC, sel et paramètres de coût
 # gérés par la bibliothèque (jamais à gérer soi-même) — voir architecture.md, provider "local".

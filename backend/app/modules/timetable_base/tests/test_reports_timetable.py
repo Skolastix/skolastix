@@ -11,8 +11,10 @@ import json
 import pytest
 from sqlalchemy.orm import sessionmaker
 
-from backend.app.core.models.base import Base
 from backend.app.core.models import SystemSetting
+from backend.app.core.models.base import Base
+from backend.app.core.reports import REGISTRY, get_report
+from backend.app.core.reports.base import TEMPLATES_DIR, render_html, render_pdf, weasyprint_gc_guard
 from backend.app.modules.base_school.models.discipline import Discipline
 from backend.app.modules.base_school.models.division import Division
 from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
@@ -23,8 +25,6 @@ from backend.app.modules.timetable_base.models.course import Course
 from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
 from backend.app.modules.timetable_base.models.material import Material
 from backend.app.modules.timetable_base.models.timeslot import Timeslot
-from backend.app.core.reports import REGISTRY, get_report
-from backend.app.core.reports.base import TEMPLATES_DIR, render_html, render_pdf, weasyprint_gc_guard
 from backend.tests.db_test_utils import make_test_engine
 
 # Données de départ qui utilisent des champs du module base_school_french (codes nationaux…) :
@@ -730,6 +730,7 @@ class TestDemoSeedRecessDefaults:
     après-midi à 15h30 (930 min) — demandées explicitement pour le jeu de démonstration."""
     def test_morning_and_afternoon_break_defaults_are_seeded(self):
         import inspect
+
         from backend.app.demo import init_demo
         source = inspect.getsource(init_demo)
         assert "'HOUR_MORNING_BREAK_START_MINUTES_AFTER_MIDNIGHT', '600'" in source

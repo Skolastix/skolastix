@@ -1,23 +1,21 @@
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy.orm import Session
-from backend.app.main import app
-from backend.app.core.database import SessionLocal, engine
+from sqlalchemy.orm import Session, sessionmaker
+
+from backend.app.core.database import DEFAULT_DB_NAME, current_db_user, get_db
 from backend.app.core.models.base import Base
-from backend.app.modules.base_school.models.school import School
+from backend.app.main import app
 from backend.app.modules.base_school.models.discipline import Discipline
+from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.base_school.models.group import ClassPart, Group, Partition
+from backend.app.modules.base_school.models.school import School
 from backend.app.modules.base_school.models.subject import Subject
 from backend.app.modules.base_school.models.teacher import Teacher
 from backend.app.modules.timetable_base.models.classroom import Classroom
-from backend.app.modules.base_school.models.division import Division
-from backend.app.modules.timetable_base.models.timeslot import Timeslot
 from backend.app.modules.timetable_base.models.course import Course
 from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
-from backend.app.modules.base_school.models.group import Partition, ClassPart, Group
-
-from sqlalchemy.orm import sessionmaker
-from backend.app.core.database import get_db, current_db_user, DEFAULT_DB_NAME
-from backend.tests.db_test_utils import make_test_engine, make_admin_user_override
+from backend.app.modules.timetable_base.models.timeslot import Timeslot
+from backend.tests.db_test_utils import make_admin_user_override, make_test_engine
 
 
 def _call_course(client, course_id, method, kwargs):
@@ -75,10 +73,10 @@ def mock_start_course_placement(school_id=None, slug=None):
     à sonder /status en boucle."""
     # Import paresseux : Timefold est optionnel (requirements-with-timefold.txt) — sans lui, seuls
     # les tests qui passent par ici sont marqués « skipped » (conftest.py), pas tout ce fichier.
-    import backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter
     # Le code du module timetable_solver n'est importé qu'ici, dans les tests qui le demandent :
     # sans le module, importer son paquet chargerait quand même ses assistants.
     import backend.app.modules.timetable_solver.models.solver_orchestration
+    import backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter
     from backend.app.modules.timetable_solver.models.config import solver_config
     from backend.app.modules.timetable_solver.models.engine_protocol import TerminationPolicy
     db = TestSessionLocal()
@@ -875,11 +873,12 @@ def test_preferences_split_logic(db_session: Session):
 
 
 def test_preferences_period_split_logic(db_session: Session):
-    from backend.app.modules.base_school.models.teacher import Teacher
+    from datetime import date
+
     from backend.app.modules.base_school.models.period import Period
     from backend.app.modules.base_school.models.period_type import PeriodType
+    from backend.app.modules.base_school.models.teacher import Teacher
     from backend.app.modules.timetable_base.models.timeslot import Timeslot
-    from datetime import date
 
     school = db_session.query(School).first()
     
@@ -1638,9 +1637,10 @@ def test_course_preference_rejects_non_annual_period(db_session: Session):
     associée) — même logique que le test précédent, pour la dimension période plutôt que semaine.
     """
     import datetime
-    from backend.app.modules.timetable_base.models.preference import ResourcePreference
-    from backend.app.modules.base_school.models.period_type import PeriodType
+
     from backend.app.modules.base_school.models.period import Period
+    from backend.app.modules.base_school.models.period_type import PeriodType
+    from backend.app.modules.timetable_base.models.preference import ResourcePreference
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -1733,7 +1733,6 @@ def test_course_day_overflow_conflict(db_session: Session):
     Vérifie qu'un cours ne peut pas déborder au-delà du dernier créneau de la journée.
     Par exemple, si le dernier créneau est à 17h30, on ne peut pas y placer un cours de 1h.
     """
-    from backend.app.core.models.system_setting import SystemSetting
     from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
 
     school = db_session.query(School).first()
@@ -1871,9 +1870,10 @@ def test_course_forbid_break_overlap_allows_boundary_touching_placement(db_sessi
 
 
 def test_course_periods_and_type_validation(db_session: Session):
-    from backend.app.modules.base_school.models.period_type import PeriodType
-    from backend.app.modules.base_school.models.period import Period
     from datetime import date
+
+    from backend.app.modules.base_school.models.period import Period
+    from backend.app.modules.base_school.models.period_type import PeriodType
     
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()

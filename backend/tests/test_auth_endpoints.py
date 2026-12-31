@@ -9,11 +9,12 @@ USER_INACTIVE/PASSWORD_CHANGE_REQUIRED). Seul get_db est surcharg√©, sur le mod√
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import sessionmaker
-from backend.app.main import app
+
 from backend.app.core.config import settings
 from backend.app.core.database import get_db
 from backend.app.core.models.base import Base
 from backend.app.core.models.user import User, UserIdentityProvider
+from backend.app.main import app
 from backend.tests.db_test_utils import make_test_engine
 
 test_engine = make_test_engine()

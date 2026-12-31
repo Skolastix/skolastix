@@ -12,8 +12,8 @@ import pytest
 from sqlalchemy.orm import sessionmaker
 
 from backend.app.core.api.generic import make_pydantic_model
-from backend.app.core.models.base import AUDIT_COLUMNS, Base
 from backend.app.core.models import User
+from backend.app.core.models.base import AUDIT_COLUMNS, Base
 from backend.app.modules.base_school.models.discipline import Discipline
 from backend.tests.db_test_utils import make_test_engine
 

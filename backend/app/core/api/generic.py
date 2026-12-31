@@ -1,20 +1,23 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from sqlalchemy import JSON as SqlJSON, LargeBinary as SqlLargeBinary, Text as SqlText
-from backend.app.core.richtext import RichText
-from sqlalchemy.orm import Session
-from datetime import datetime, date
-from typing import Collection, Dict, Any, List, Optional, Union
 import inspect
-from pydantic import BaseModel, ConfigDict, JsonValue
+from datetime import date, datetime
+from typing import Any, Collection, Dict, List, Optional, Union
 
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from pydantic import BaseModel, ConfigDict, JsonValue
+from sqlalchemy import JSON as SqlJSON
+from sqlalchemy import LargeBinary as SqlLargeBinary
+from sqlalchemy import Text as SqlText
+from sqlalchemy.orm import Session
+
+import backend.app.core.models  # noqa: F401
 from backend.app.core.database import get_db
-from backend.app.core.modules import field_order, load_modules, ordered_names
+from backend.app.core.errors import ConfirmationRequiredError
+from backend.app.core.i18n import _
+from backend.app.core.images import binary_columns, is_binary_info
 from backend.app.core.models.base import AUDIT_COLUMNS, EXTERNAL_ID_COLUMN, Base
 from backend.app.core.models.stored import is_stored
-import backend.app.core.models  # noqa: F401
-from backend.app.core.i18n import _
-from backend.app.core.errors import ConfirmationRequiredError
-from backend.app.core.images import binary_columns, is_binary_info
+from backend.app.core.modules import field_order, load_modules, ordered_names
+from backend.app.core.richtext import RichText
 
 # Modèles, extensions et assistants de tous les modules de l'instance (voir core/modules/) — ce
 # sont les __init__.py des modules qui disent quoi importer : plus aucune découverte automatique.
@@ -47,8 +50,7 @@ def get_model_or_404(resource_name: str):
         raise HTTPException(status_code=404, detail=_("Ressource '{resource_name}' non supportée.", resource_name=resource_name))
     return MODEL_MAP[resource_name]
 
-from pydantic import create_model, Field
-
+from pydantic import Field, create_model
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.orm import object_session, selectinload, undefer
 
@@ -1281,6 +1283,7 @@ def make_export_endpoint(model, resource_name: str):
         domaines de l'utilisateur.
         """
         from fastapi.responses import Response
+
         from backend.app.core.data_exchange import formats
         from backend.app.core.data_exchange.export import export_table
         from backend.app.core.modules.security import EXPORT_GROUP

@@ -6,9 +6,9 @@ models/system_setting.py, architecture.md § 28.I).
 Place dans la liste : après les paramètres de la grille horaire quand le module timetable_base est
 présent (ancre `PUBLIC_DISPLAY_HOURS_BY_SEQUENCE`), en tête sinon — l'ordre d'avant les modules.
 """
-from backend.app.core.modules import ModelExtension
+from backend.app.core.i18n import N_, _
 from backend.app.core.models.system_setting import SystemSetting, declare_setting, declare_setting_section
-from backend.app.core.i18n import _, N_
+from backend.app.core.modules import ModelExtension
 
 # Valeurs autorisées pour les paramètres de type "liste déroulante" (*_NUMBER_FORMAT)
 NUMBER_FORMAT_ALPHABETIC = "alphabetique"

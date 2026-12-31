@@ -23,13 +23,13 @@ import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
 from backend.app.core.models.base import Base
-from backend.app.modules.timetable_base.models.constraint import ResourceConstraint, SubjectToSubjectConstraint
-from backend.app.modules.timetable_base.models.course import Course
 from backend.app.modules.base_school.models.discipline import Discipline
 from backend.app.modules.base_school.models.division import Division
 from backend.app.modules.base_school.models.school import School
 from backend.app.modules.base_school.models.subject import Subject
 from backend.app.modules.base_school.models.teacher import Teacher
+from backend.app.modules.timetable_base.models.constraint import ResourceConstraint, SubjectToSubjectConstraint
+from backend.app.modules.timetable_base.models.course import Course
 from backend.app.modules.timetable_base.models.timeslot import Timeslot
 from backend.tests.db_test_utils import make_test_engine
 
@@ -69,9 +69,13 @@ def db():
 
 def _scores(engine: str, db: Session, school_id: int) -> tuple[int, int]:
     if engine == "solverforge":
-        from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT as eng
+        from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import (
+            SOLVERFORGE_COURSE_PLACEMENT as eng,
+        )
     else:
-        from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import TIMEFOLD_COURSE_PLACEMENT as eng
+        from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import (
+            TIMEFOLD_COURSE_PLACEMENT as eng,
+        )
     explanation = eng.explain(db, school_id)
     return explanation["hard_score"], explanation["medium_score"]
 

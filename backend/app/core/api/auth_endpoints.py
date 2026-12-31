@@ -9,26 +9,29 @@ import logging
 from typing import Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
-from sqlalchemy.orm import Session
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
 
-from backend.app.core.config import settings
-from backend.app.core.database import get_db, current_db_user
-from backend.app.core import db_registry
+from backend.app.core import db_registry, rate_limit
 from backend.app.core.client_ip import client_ip
-from backend.app.core.log_privacy import identifier_fingerprint
-from backend.app.core import rate_limit
-from backend.app.core.instance_session import (
-    InstanceSession, set_session_cookie, clear_session_cookie, cookies_secure, read_session,
-    require_instance_session,
-)
-from backend.app.core.session_revocation import revoke_all_sessions_of, revoke_session
-from backend.app.core.oidc import oauth, claim_is_true, claim_mapping_for, provider_trusts_email
-from backend.app.core.route_guard import system_scoped
-from backend.app.core.mailer import send_password_reset_email
-from backend.app.core.models.user import UserIdentityProvider
-from backend.app.core.models.password_reset_token import PasswordResetToken
+from backend.app.core.config import settings
+from backend.app.core.database import current_db_user, get_db
 from backend.app.core.i18n import _, gettext
+from backend.app.core.instance_session import (
+    InstanceSession,
+    clear_session_cookie,
+    cookies_secure,
+    read_session,
+    require_instance_session,
+    set_session_cookie,
+)
+from backend.app.core.log_privacy import identifier_fingerprint
+from backend.app.core.mailer import send_password_reset_email
+from backend.app.core.models.password_reset_token import PasswordResetToken
+from backend.app.core.models.user import UserIdentityProvider
+from backend.app.core.oidc import claim_is_true, claim_mapping_for, oauth, provider_trusts_email
+from backend.app.core.route_guard import system_scoped
+from backend.app.core.session_revocation import revoke_all_sessions_of, revoke_session
 
 logger = logging.getLogger(__name__)
 
@@ -391,7 +394,7 @@ def login_master(payload: MasterLoginPayload, request: Request, response: Respon
     donne accès qu'à `instance_router` (console) : `database.py::current_db_user` rejette
     explicitement cette identité fantôme pour toute route applicative.
     """
-    from backend.app.core.master_auth import verify_master_password, MASTER_PROVIDER_KEY, MASTER_SUBJECT
+    from backend.app.core.master_auth import MASTER_PROVIDER_KEY, MASTER_SUBJECT, verify_master_password
 
     verify_master_password(request, payload.password)
     set_session_cookie(response, provider_key=MASTER_PROVIDER_KEY, subject=MASTER_SUBJECT)

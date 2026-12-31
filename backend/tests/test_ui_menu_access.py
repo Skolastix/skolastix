@@ -2,16 +2,13 @@
 Tests pour le filtrage de l'arbre ui.json par droits (voir architecture.md, moteur de droits,
 "Lot 4bis" filtrage du menu) — backend/app/core/api/ui_endpoints.py::filter_menu_for_user.
 """
-import json
-import os
 import pytest
 from sqlalchemy.orm import sessionmaker
-from backend.app.core.models.base import Base
-from backend.app.core.models import User, ResGroup, IrModelAccess, SystemSetting
-from backend.app.modules.base_school.models.school import School
-from backend.tests.db_test_utils import make_test_engine
+
 from backend.app.core.api.ui_endpoints import filter_menu_for_user, validate_menu_ids
-from backend.tests.db_test_utils import seed_standard_timeslot_duration
+from backend.app.core.models import IrModelAccess, ResGroup, User
+from backend.app.core.models.base import Base
+from backend.tests.db_test_utils import make_test_engine, seed_standard_timeslot_duration
 
 test_engine = make_test_engine()
 TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)

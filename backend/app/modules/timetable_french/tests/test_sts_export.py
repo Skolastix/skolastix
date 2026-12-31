@@ -16,7 +16,6 @@ from backend.app.core.models.base import Base
 from backend.app.modules.base_school.models.discipline import Discipline
 from backend.app.modules.base_school.models.division import Division
 from backend.app.modules.base_school.models.group import ClassPart, Group, Partition
-from backend.app.modules.base_school.models.holidays import Holidays
 from backend.app.modules.base_school.models.mef import Mef, MefDivision
 from backend.app.modules.base_school.models.school import School
 from backend.app.modules.base_school.models.subject import Subject

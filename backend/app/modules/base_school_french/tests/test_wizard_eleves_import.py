@@ -9,26 +9,25 @@ correspondance ELEVE_ID -> élève.
 """
 import base64
 import pathlib
+
 import pytest
 from sqlalchemy.orm import sessionmaker
 
-from backend.app.core.models.base import Base
 from backend.app.core.models import SystemSetting
+from backend.app.core.models.base import Base
 from backend.app.modules.base_school.models.discipline import Discipline
 from backend.app.modules.base_school.models.division import Division
-from backend.app.modules.base_school.models.mef import Mef
+from backend.app.modules.base_school.models.group import Group
+from backend.app.modules.base_school.models.mef import Mef, MefDivision
 from backend.app.modules.base_school.models.parent import Parent
 from backend.app.modules.base_school.models.ref_grade import RefGrade
 from backend.app.modules.base_school.models.ref_legal_guardian import RefLegalGuardian
 from backend.app.modules.base_school.models.ref_regime import RefRegime
 from backend.app.modules.base_school.models.ref_title import RefTitle
 from backend.app.modules.base_school.models.school import School
-from backend.app.modules.base_school.models.student import Student, StudentParentLink
+from backend.app.modules.base_school.models.student import Student, StudentParentLink, StudentSpecialtyChoice
 from backend.app.modules.base_school.models.subject import Subject
 from backend.app.modules.base_school_french.models.ref_election_method import RefElectionMethod
-from backend.app.modules.base_school.models.mef import MefDivision
-from backend.app.modules.base_school.models.group import Group
-from backend.app.modules.base_school.models.student import StudentSpecialtyChoice
 from backend.app.modules.base_school_french.wizards.eleves_import import WizardElevesImport
 from backend.tests.db_test_utils import make_test_engine
 

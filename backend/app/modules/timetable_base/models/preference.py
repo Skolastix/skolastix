@@ -1,12 +1,12 @@
-from datetime import date, datetime, time
-from typing import Optional, Any
 import enum
-from typing import List
-from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import Column, Integer, String, ForeignKey, UniqueConstraint, Table, Enum
-from sqlalchemy.orm import relationship
+from typing import Any, Optional
+
+from sqlalchemy import Column, Enum, ForeignKey, Integer, String, Table
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, constrains
-from backend.app.core.i18n import _, N_
+
 
 class WeekType(str, enum.Enum):
     A = "A"
@@ -146,8 +146,9 @@ class ResourcePreference(Base):
             if res:
                 school_id = res.school_id
         elif resource_type == "Course":
-            from backend.app.modules.timetable_base.models.course import Course
             from sqlalchemy import select
+
+            from backend.app.modules.timetable_base.models.course import Course
             res = db.execute(select(Course).filter_by(id=resource_id)).scalars().first()
             if res:
                 school_id = res.school_id

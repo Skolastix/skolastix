@@ -1,14 +1,18 @@
-import sys
-import os
 from backend.app.core.database import SessionLocal
+
 
 def test_api():
     db = SessionLocal()
     course_id = 1
     school_id = None
 
-    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import _build_course_placement_problem, _get_solver_factory
-    from backend.app.modules.timetable_solver.models.timefold_engine.java_heatmap_hook.heatmap_proxy import calculate_heatmap_java
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import (
+        _build_course_placement_problem,
+        _get_solver_factory,
+    )
+    from backend.app.modules.timetable_solver.models.timefold_engine.java_heatmap_hook.heatmap_proxy import (
+        calculate_heatmap_java,
+    )
 
     problem = _build_course_placement_problem(db, school_id)
     solver_factory = _get_solver_factory()
@@ -26,9 +30,9 @@ def test_api():
     sc2 = sm.update(problem)
     print("Python TS1 score:", sc2.hard_score if hasattr(sc2, 'hard_score') else 0)
     
-    from _jpyinterpreter import convert_to_java_python_like_object
-    import jpype
     import time
+
+    from _jpyinterpreter import convert_to_java_python_like_object
     
     java_problem = convert_to_java_python_like_object(problem)
     

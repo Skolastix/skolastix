@@ -17,17 +17,21 @@ import binascii
 import logging
 import os
 from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 
-from backend.app.core import db_registry, db_admin_ops
+from backend.app.core import db_admin_ops, db_registry
 from backend.app.core.config import settings
-from backend.app.core.instance_session import InstanceSession, require_instance_session
-from backend.app.core.instance_admin import (
-    require_super_admin, require_admin_of, is_super_admin, administrable_databases,
-    databases_for_identity,
-)
 from backend.app.core.i18n import _
+from backend.app.core.instance_admin import (
+    administrable_databases,
+    databases_for_identity,
+    is_super_admin,
+    require_admin_of,
+    require_super_admin,
+)
+from backend.app.core.instance_session import InstanceSession, require_instance_session
 from backend.app.core.log_privacy import identifier_fingerprint
 
 logger = logging.getLogger(__name__)
@@ -143,8 +147,8 @@ def create_database(payload: CreateDatabasePayload, session: InstanceSession = D
     from backend.app.core.init_db import init_prod_data
     init_prod_data(slug=physical_slug)
 
-    from backend.app.core.models.user import User, UserIdentityProvider, normalize_email
     from backend.app.core.models.access import ResGroup
+    from backend.app.core.models.user import User, UserIdentityProvider, normalize_email
     # MODE SYSTÈME assumé (aucun droit appliqué, voir models/base.py) : la base vient d'être créée,
     # elle n'a encore aucun utilisateur — personne ne peut donc y avoir de droits, et c'est
     # justement le premier compte que l'on écrit ici. Portée strictement limitée à ce bloc.
@@ -165,8 +169,8 @@ def create_database(payload: CreateDatabasePayload, session: InstanceSession = D
         db.commit()
 
         if payload.send_password_reset:
-            from backend.app.core.models.password_reset_token import PasswordResetToken
             from backend.app.core.mailer import send_password_reset_email
+            from backend.app.core.models.password_reset_token import PasswordResetToken
             _issued, raw_token = PasswordResetToken.issue(db, idp.id, settings.auth.password_reset_ttl_minutes)
             db.commit()
             reset_url = f"{settings.server.public_base_url}/password-reset/confirm?token={raw_token}&db={physical_slug}"

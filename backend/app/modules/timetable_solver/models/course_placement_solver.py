@@ -1,8 +1,12 @@
 from typing import List, Optional
 
-from backend.app.modules.timetable_solver.models.config import solver_config
 from backend.app.core.database import DEFAULT_DB_NAME
-from backend.app.modules.timetable_solver.models.engine_protocol import COURSE_PLACEMENT, TerminationPolicy, resolve_engine
+from backend.app.modules.timetable_solver.models.config import solver_config
+from backend.app.modules.timetable_solver.models.engine_protocol import (
+    COURSE_PLACEMENT,
+    TerminationPolicy,
+    resolve_engine,
+)
 
 # Le moteur vient du registre unique (engine_protocol.register_engine, où chaque moteur s'inscrit
 # lui-même pour chaque domaine qu'il traite) et de `timetable_solver.engine` (config.py) : plus de

@@ -3,16 +3,16 @@ Rapport « Liste des cours » — nom du cours et horaire. Premier rapport du so
 minimal : il sert autant à imprimer une liste qu'à valider le socle en conditions réelles
 (pagination sur plusieurs pages, en-tête de tableau répété, accents).
 """
-from backend.app.core.i18n import N_, _
 from datetime import datetime
 
 from sqlalchemy.orm import Session
 
-from backend.app.modules.timetable_base.models.time_utils import day_of_week_sort_key, get_first_day_of_week
-from backend.app.modules.timetable_base.models.course import Course
-from backend.app.modules.base_school.models.school import School
-from backend.app.modules.timetable_base.models.timeslot import Timeslot
+from backend.app.core.i18n import N_, _
 from backend.app.core.reports.base import ReportDef
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.timetable_base.models.course import Course
+from backend.app.modules.timetable_base.models.time_utils import day_of_week_sort_key, get_first_day_of_week
+from backend.app.modules.timetable_base.models.timeslot import Timeslot
 
 
 def _timeslots_by_id(db: Session, ids: set) -> dict:

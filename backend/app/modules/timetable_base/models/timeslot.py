@@ -1,12 +1,13 @@
-from datetime import date, datetime, time
-from typing import Optional, Any
 import json
-from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import Column, Integer, Float, func
-from sqlalchemy.orm import relationship
+from typing import Optional
+
+from sqlalchemy import Integer, func
 from sqlalchemy.ext.hybrid import hybrid_property
+from sqlalchemy.orm import Mapped, mapped_column
+
+from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, constrains, exposed
-from backend.app.core.i18n import _, N_
+
 
 def _get_standard_duration_minutes() -> int:
     """STANDARD_TIMESLOT_DURATION dans une session dédiée — pour les contextes sans session déjà
@@ -89,6 +90,7 @@ class Timeslot(Base):
     @hybrid_property
     def active(self) -> bool:
         from sqlalchemy.orm import object_session
+
         from backend.app.core.models.system_setting import SystemSetting
         db = object_session(self)
         duration = (
@@ -99,7 +101,9 @@ class Timeslot(Base):
 
     @active.expression
     def active(cls):
-        from sqlalchemy import cast, Integer, select as sa_select
+        from sqlalchemy import Integer, cast
+        from sqlalchemy import select as sa_select
+
         from backend.app.core.models.system_setting import SystemSetting
         duration_subquery = (
             sa_select(cast(SystemSetting.value, Integer))
@@ -185,9 +189,9 @@ class Timeslot(Base):
         Course._sync_vals_from_parent, parent_timeslot_offset) : dépositionner le parent invalide
         donc toute la composition sans avoir à parcourir les enfants séparément.
         """
-        from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
         from backend.app.core.models.system_setting import SystemSetting
         from backend.app.modules.timetable_base.models.course import Course
+        from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
 
         day_settings = db.query(GridDaySettings).filter(GridDaySettings.day_of_week == day_of_week).first()
         duration = int(SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION"))
@@ -236,8 +240,8 @@ class Timeslot(Base):
         matinale (toutes GridDaySettings confondues) — évite une requête SQL par ligne pour
         intraday_sequence_number/public_display_* (même piège que Timeslot.active, voir plus haut)."""
         if getattr(db, "_grid_context_cache", None) is None:
-            from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
             from backend.app.core.models.system_setting import SystemSetting
+            from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
             settings = SystemSetting.get_system_setting_values(
                 db, ("STANDARD_TIMESLOT_DURATION", "PUBLIC_DISPLAY_HOURS_BY_SEQUENCE"))
             duration = int(settings["STANDARD_TIMESLOT_DURATION"])

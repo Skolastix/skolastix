@@ -1,12 +1,12 @@
-from typing import Optional
 
-from sqlalchemy import Boolean, ForeignKey, Integer, false as sa_false
+from sqlalchemy import Boolean, ForeignKey, Integer
+from sqlalchemy import false as sa_false
 from sqlalchemy.orm import mapped_column, relationship
 
-from backend.app.core.modules import ModelExtension
-from backend.app.core.models.base import exposed
-from backend.app.modules.timetable_base.models.course import Course, CourseWeekType
 from backend.app.core.i18n import N_
+from backend.app.core.models.base import exposed
+from backend.app.core.modules import ModelExtension
+from backend.app.modules.timetable_base.models.course import Course, CourseWeekType
 
 
 class CourseSts(ModelExtension):

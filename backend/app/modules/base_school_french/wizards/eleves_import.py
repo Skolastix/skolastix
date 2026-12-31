@@ -45,33 +45,38 @@ from datetime import date as _date
 
 from sqlalchemy.orm import Session
 
-from backend.app.modules.base_school_french.models.eleves_flux import ElevesFluxError, parse_eleves, parse_responsables
-from backend.app.modules.base_school_french.models.zip_xml import extract_xml
-from backend.app.core.upload_limits import assert_within_limit
-from backend.app.modules.base_school_french.models.ref_lookup import find_or_create_ref
-from backend.app.modules.base_school_french.models.sts_naming import validate_sts_group_name
 from backend.app.core.html_text import callout_html, esc
+from backend.app.core.i18n import N_, _, ngettext
 from backend.app.core.models.base import TransientModel, requires_access
-from backend.app.modules.base_school.models.gender import GENDER_FROM_STS
+from backend.app.core.models.system_setting import SystemSetting
+from backend.app.core.upload_limits import assert_within_limit
 from backend.app.modules.base_school.models.division import Division
-from backend.app.modules.base_school.models.group import Group, Partition, ClassPart, partition_code
+from backend.app.modules.base_school.models.gender import GENDER_FROM_STS
+from backend.app.modules.base_school.models.group import ClassPart, Group, Partition, partition_code
 from backend.app.modules.base_school.models.mef import Mef, MefDivision
 from backend.app.modules.base_school.models.parent import Parent
 from backend.app.modules.base_school.models.ref_city import RefCity
 from backend.app.modules.base_school.models.ref_country import RefCountry
 from backend.app.modules.base_school.models.ref_exit_reason import RefExitReason
 from backend.app.modules.base_school.models.ref_external_school import RefExternalSchool
-from backend.app.modules.base_school_french.models.ref_election_method import RefElectionMethod
 from backend.app.modules.base_school.models.ref_job import RefJob
 from backend.app.modules.base_school.models.ref_legal_guardian import RefLegalGuardian
 from backend.app.modules.base_school.models.ref_regime import RefRegime
 from backend.app.modules.base_school.models.ref_relative_link import RefRelativeLink
 from backend.app.modules.base_school.models.ref_title import RefTitle
 from backend.app.modules.base_school.models.school import School
-from backend.app.modules.base_school.models.student import Student, StudentParentLink, StudentSpecialtyChoice, StudentClassPartLink
+from backend.app.modules.base_school.models.student import (
+    Student,
+    StudentClassPartLink,
+    StudentParentLink,
+    StudentSpecialtyChoice,
+)
 from backend.app.modules.base_school.models.subject import Subject
-from backend.app.core.models.system_setting import SystemSetting
-from backend.app.core.i18n import _, N_, ngettext
+from backend.app.modules.base_school_french.models.eleves_flux import ElevesFluxError, parse_eleves, parse_responsables
+from backend.app.modules.base_school_french.models.ref_election_method import RefElectionMethod
+from backend.app.modules.base_school_french.models.ref_lookup import find_or_create_ref
+from backend.app.modules.base_school_french.models.sts_naming import validate_sts_group_name
+from backend.app.modules.base_school_french.models.zip_xml import extract_xml
 
 # Libellés marqués ici (N_), traduits à l'affichage (`_(libelle)`).
 ENTITY_LABELS = [

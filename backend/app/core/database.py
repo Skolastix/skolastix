@@ -4,9 +4,9 @@ from sqlalchemy.orm import Session
 from backend.app.core import db_registry
 from backend.app.core.config import settings
 from backend.app.core.db_registry import DEFAULT_DB_NAME
-from backend.app.core.instance_session import require_instance_session, InstanceSession
-from backend.app.core.i18n import _, N_
 from backend.app.core.errors import WRITE_TOKEN_STALE, declare_error_code
+from backend.app.core.i18n import N_, _
+from backend.app.core.instance_session import InstanceSession, require_instance_session
 
 # Codes des refus d'identité (current_db_user) : l'interface redirige selon le code (services/api.ts).
 MASTER_IDENTITY_FORBIDDEN = declare_error_code(
@@ -185,10 +185,12 @@ def current_db_user(
     if not identity_valid_in(session, db_registry.slug_for_session(db)):
         raise HTTPException(status_code=403, detail={"code": "WRONG_DATABASE_FOR_LOCAL_IDENTITY"})
 
+    from datetime import timezone
+
+    from sqlalchemy import func
+
     from backend.app.core.models.user import User, UserIdentityProvider, normalize_email
     from backend.app.core.session_revocation import is_listed, lookup_identity
-    from datetime import timezone
-    from sqlalchemy import func
 
     # L'identité et son compte en une requête, avec la révocation de la session (liste des sessions
     # révoquées de cette base, colonne `EXISTS` de la même requête, et `User.session_epoch`) — voir

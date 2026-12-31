@@ -21,7 +21,15 @@ from sqlalchemy.orm import sessionmaker
 
 from backend.app.core.database import current_db_user, get_db
 from backend.app.core.exclusive_mode import (
-    JOB_IDLE, LEASE_SECONDS, utcnow, claim_job, exclusive_mode_state, get_write_token, read_job, recover_job, request_job,
+    JOB_IDLE,
+    LEASE_SECONDS,
+    claim_job,
+    exclusive_mode_state,
+    get_write_token,
+    read_job,
+    recover_job,
+    request_job,
+    utcnow,
 )
 from backend.app.core.models.access import ResGroup
 from backend.app.core.models.base import Base

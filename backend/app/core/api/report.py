@@ -17,10 +17,10 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from backend.app.core.database import get_db
+from backend.app.core.i18n import _
 from backend.app.core.pdf.pool import convert_pdf
 from backend.app.core.reports import available_reports, get_report
 from backend.app.core.reports.base import TEMPLATES_DIR, render_html
-from backend.app.core.i18n import _
 
 router = APIRouter(prefix="/api/report")
 

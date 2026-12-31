@@ -2,7 +2,6 @@
 Droits de l'import et de l'export génériques, par HTTP — voir architecture.md § 29 : appartenir au
 groupe « Export de données » (ou « Import de données ») ET avoir les droits sur le modèle.
 """
-import io
 import json
 
 import pytest

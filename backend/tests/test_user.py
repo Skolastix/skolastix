@@ -5,8 +5,9 @@ destiné à accueillir tout futur test lié à l'authentification/aux comptes ut
 """
 import pytest
 from sqlalchemy.orm import sessionmaker
+
+from backend.app.core.models import SystemSetting, User, UserIdentityProvider
 from backend.app.core.models.base import Base
-from backend.app.core.models import User, UserIdentityProvider, SystemSetting
 from backend.app.modules.base_school.models.discipline import Discipline
 from backend.app.modules.base_school.models.division import Division
 from backend.app.modules.base_school.models.mef import Mef, MefDivision

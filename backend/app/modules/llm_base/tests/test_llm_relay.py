@@ -12,12 +12,16 @@ from sqlalchemy.orm import sessionmaker
 
 from backend.app.core import rate_limit
 from backend.app.core.database import current_db_user, get_db
-from backend.app.main import app
 from backend.app.core.models.base import Base
 from backend.app.core.models.system_setting import SystemSetting
+from backend.app.main import app
 from backend.app.modules.llm_base import provider, routes
 from backend.app.modules.llm_base.models.settings import (
-    ALBERT_ENDPOINT, LLM_API_KEY, LLM_DAILY_TOKEN_QUOTA, LLM_ENDPOINT, LLM_MODEL,
+    ALBERT_ENDPOINT,
+    LLM_API_KEY,
+    LLM_DAILY_TOKEN_QUOTA,
+    LLM_ENDPOINT,
+    LLM_MODEL,
 )
 from backend.tests.db_test_utils import TEST_USER_EMAIL, make_admin_user_override, make_test_engine
 
@@ -472,6 +476,7 @@ def test_quota_setting_must_be_an_integer(db_session):
 
 def test_usage_is_per_account_and_per_day(db_session):
     from datetime import date, timedelta
+
     from backend.app.core.models.user import User
     from backend.app.modules.llm_base.models.usage import record_usage, tokens_used
     a = User.create(db_session, {"first_name": "A", "last_name": "A", "email": "a@test.local"})
@@ -501,9 +506,10 @@ def test_new_database_keeps_admin_and_consultation_first_and_gives_the_assistant
     """Base neuve : le groupe Assistant est créé à son rang (après Admin et Consultation, dont les
     identifiants ne bougent pas), et un compte créé ensuite y entre."""
     from sqlalchemy import create_engine
-    from backend.app.core.modules.upgrade import install_new_database
+
     from backend.app.core.models.access import ResGroup
     from backend.app.core.models.user import User
+    from backend.app.core.modules.upgrade import install_new_database
 
     engine = create_engine(f"sqlite:///{tmp_path / 'neuve.db'}")
     Base.metadata.create_all(bind=engine)

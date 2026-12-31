@@ -1,10 +1,10 @@
-from datetime import date, datetime, time
-from typing import TYPE_CHECKING, Optional, Any
-from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, false as sa_false
-from sqlalchemy.orm import relationship, Session
-from backend.app.core.models.base import Base, batch_value, related_field, exposed, constrains, mark_as_copy
+from typing import TYPE_CHECKING, Optional
+
+from sqlalchemy import ForeignKey, Integer, String
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
+
 from backend.app.core.i18n import N_
+from backend.app.core.models.base import Base, batch_value, exposed, mark_as_copy
 
 if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
     from backend.app.modules.base_school.models.group import ClassPartLink

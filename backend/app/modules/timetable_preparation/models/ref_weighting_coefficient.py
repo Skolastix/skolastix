@@ -1,8 +1,8 @@
-from typing import Optional
+from sqlalchemy import Float, Integer
 from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import Integer, Float, Boolean, false as sa_false
-from backend.app.core.models.base import Base
+
 from backend.app.core.i18n import N_
+from backend.app.core.models.base import Base
 
 
 class RefWeightingCoefficient(Base):

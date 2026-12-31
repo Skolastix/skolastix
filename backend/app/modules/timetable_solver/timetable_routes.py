@@ -13,12 +13,12 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from backend.app.core.access_control import require_model_access
 from backend.app.core import db_registry
+from backend.app.core.access_control import require_model_access
 from backend.app.core.database import get_db
-from backend.app.core.system_mode import sudo
 from backend.app.core.errors import AppError, declare_error_code
-from backend.app.core.i18n import _, N_
+from backend.app.core.i18n import N_, _
+from backend.app.core.system_mode import sudo
 from backend.app.modules.timetable_base.models.course import Course
 from backend.app.modules.timetable_solver.models.executor import get_client
 
@@ -92,7 +92,11 @@ def get_status(db: Session = Depends(get_db)):
     active = snapshot.get("status") in ("SOLVING", "QUEUED")
     return {**snapshot, **_job_overview(db, job, client_job, active)}
 
-from backend.app.modules.timetable_solver.models.course_placement_solver import explain_timetable_score, calculate_course_heatmap
+from backend.app.modules.timetable_solver.models.course_placement_solver import (
+    calculate_course_heatmap,
+    explain_timetable_score,
+)
+
 
 @router.get("/score")
 def get_score(school_id: Optional[int] = None, db: Session = Depends(get_db)):
@@ -118,7 +122,12 @@ def stop_solve(db: Session = Depends(get_db)):
     require_model_access(db, Course, "write")
     from backend.app.core.access_control import user_has_group
     from backend.app.core.exclusive_mode import (
-        CLIENT_KIND_PREFIX, JOB_QUEUED, JOB_RUNNING, read_job, record_stop_request, user_display_name,
+        CLIENT_KIND_PREFIX,
+        JOB_QUEUED,
+        JOB_RUNNING,
+        read_job,
+        record_stop_request,
+        user_display_name,
     )
     from backend.app.modules.timetable_solver.models.executor_channel import ExecutorUnavailableError
     job = read_job(db)

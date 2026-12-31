@@ -18,9 +18,9 @@ from typing import List, Optional
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.app.modules.timetable_base.models.course import Course
 from backend.app.modules.timetable_base.models.classroom import Classroom
 from backend.app.modules.timetable_base.models.classroom_closure import leaf_classroom_ids_under
+from backend.app.modules.timetable_base.models.course import Course
 from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
 from backend.app.modules.timetable_base.models.preference import ResourcePreference
 from backend.app.modules.timetable_solver.models.course_placement_common import PreferenceData

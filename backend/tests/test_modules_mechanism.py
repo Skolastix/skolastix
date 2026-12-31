@@ -19,12 +19,12 @@ from pathlib import Path
 import pytest
 import yaml
 from sqlalchemy import ForeignKey, Integer, String, create_engine
-from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
+from backend.app.core.models.base import CRUDMixin, constrains, exposed
 from backend.app.core.modules import ModelExtension, ModuleError, ordered_names, resolve_order
 from backend.app.core.modules.manifest import read_manifest
 from backend.app.core.modules.ui import assemble, clean_for_output
-from backend.app.core.models.base import CRUDMixin, constrains, exposed
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = Path(__file__).parent / "module_fixtures"
@@ -426,9 +426,9 @@ class TestDefaultInstance:
         """Sans module supplémentaire, rien ne change : seules les extensions des modules chargés
         par l'instance s'appliquent (jamais celles des modules de test)."""
         import backend.app.core.models  # noqa: F401
+        from backend.app.core.models.base import Base
         from backend.app.core.modules import loaded_modules
         from backend.app.core.modules.extension import APPLIED
-        from backend.app.core.models.base import Base
 
         mapped = {mapper.class_ for mapper in Base.registry.mappers}
         loaded = {m.name for m in loaded_modules()}
@@ -616,8 +616,8 @@ class TestSystemSettingDeclarations:
 
     def test_order_follows_declared_places_across_modules(self):
         import backend.app.core.models  # noqa: F401
-        from backend.app.core.modules import loaded_modules
         from backend.app.core.models.system_setting import declared_settings
+        from backend.app.core.modules import loaded_modules
 
         all_keys = [d.key for d in declared_settings()]
         loaded = {m.name for m in loaded_modules()}
@@ -652,6 +652,7 @@ class TestSystemSettingDeclarations:
 
     def test_undeclared_key_is_refused(self):
         from sqlalchemy.orm import sessionmaker
+
         from backend.app.core.models.base import Base
         from backend.app.core.models.system_setting import SystemSetting
         from backend.tests.db_test_utils import make_test_engine
@@ -690,6 +691,7 @@ class TestReviewRegressions:
 
     def test_rebuild_sqlite_table_keeps_foreign_keys_of_other_tables(self, tmp_path):
         from sqlalchemy import Column, ForeignKey, Integer, MetaData, String, Table, create_engine, inspect, text
+
         from backend.app.core.models.base import sqlite_foreign_keys_suspended
         from backend.app.core.modules.schema import rebuild_sqlite_table
 

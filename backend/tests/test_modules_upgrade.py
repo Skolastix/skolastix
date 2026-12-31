@@ -22,8 +22,8 @@ import yaml
 
 from backend.app.core.modules import ModuleError
 from backend.app.core.modules.instance_file import available_modules, ensure_modules_line, ensure_setting
-from backend.app.core.modules.upgrade import compute_plan
 from backend.app.core.modules.manifest import read_manifest
+from backend.app.core.modules.upgrade import compute_plan
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = Path(__file__).parent / "module_fixtures"
@@ -419,8 +419,9 @@ class TestRelaxNotNull:
 
     def _check(self, engine):
         from sqlalchemy import inspect, text
-        from backend.app.core.modules.schema import relax_not_null
+
         from backend.app.core.models.base import sqlite_foreign_keys_suspended
+        from backend.app.core.modules.schema import relax_not_null
 
         with engine.begin() as c:
             c.execute(text('CREATE TABLE "demo_relax" (id INTEGER PRIMARY KEY, code VARCHAR(8) NOT NULL, other VARCHAR(5) NOT NULL, UNIQUE (code))'))
@@ -466,6 +467,7 @@ class TestWidenToText:
 
     def _check(self, engine, expect_change):
         from sqlalchemy import inspect, text
+
         from backend.app.core.modules.schema import widen_to_text
 
         with engine.begin() as c:
@@ -510,6 +512,7 @@ class TestHalfBoardSettingsMigration:
     def _check(self, engine):
         from sqlalchemy import inspect, text
         from sqlalchemy.orm import Session
+
         from backend.app.modules.timetable_base.migrations.v1_8_0.pre_half_board_settings import migrate
 
         def run(modes):
@@ -583,8 +586,9 @@ class TestSetForeignKeyOndelete:
 
     def _check(self, engine):
         from sqlalchemy import inspect, text
-        from backend.app.core.modules.schema import set_foreign_key_ondelete
+
         from backend.app.core.models.base import sqlite_foreign_keys_suspended
+        from backend.app.core.modules.schema import set_foreign_key_ondelete
 
         with engine.begin() as c:
             c.execute(text('CREATE TABLE "parents_demo" (id INTEGER PRIMARY KEY)'))
@@ -637,8 +641,9 @@ class TestDropForeignKeyColumn:
 
     def _check(self, engine):
         from sqlalchemy import inspect, text
-        from backend.app.core.modules.schema import drop_column
+
         from backend.app.core.models.base import sqlite_foreign_keys_suspended
+        from backend.app.core.modules.schema import drop_column
 
         with engine.begin() as c:
             c.execute(text('CREATE TABLE "parents_demo" (id INTEGER PRIMARY KEY)'))
@@ -717,8 +722,9 @@ def test_every_valid_module_combination_starts(tmp_path, modules):
 class TestSetServerDefault:
     def _check(self, engine):
         from sqlalchemy import inspect, text
-        from backend.app.core.modules.schema import set_server_default
+
         from backend.app.core.models.base import sqlite_foreign_keys_suspended
+        from backend.app.core.modules.schema import set_server_default
 
         with engine.begin() as c:
             c.execute(text('CREATE TABLE "demo_default" (id INTEGER PRIMARY KEY, total INTEGER NOT NULL, label VARCHAR(10))'))
@@ -763,12 +769,13 @@ class TestCoreChanges:
 
     def test_missing_system_group_and_column_are_detected_then_applied(self):
         from sqlalchemy import create_engine, text
+        from sqlalchemy.orm import Session
         from sqlalchemy.pool import StaticPool
+
         from backend.app.core.models.base import Base
         from backend.app.core.modules.schema import add_missing_schema
         from backend.app.core.modules.security import EXPORT_GROUP, sync_rights
         from backend.app.core.modules.upgrade import detect_core_changes
-        from sqlalchemy.orm import Session
 
         engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
         with engine.begin() as connection:

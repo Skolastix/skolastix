@@ -4,11 +4,13 @@ liaison à volume horaire (teacher_*), suppression protégée générique (RESTR
 d'unicité nom/prénom/date de naissance. Fichier destiné à accueillir tout futur test lié à
 Teacher — ne pas créer un nouveau fichier test_teacher_*.py pour un prochain besoin.
 """
-import pytest
 from datetime import date
+
+import pytest
 from sqlalchemy.orm import sessionmaker
-from backend.app.core.models.base import Base
+
 from backend.app.core.models import SystemSetting
+from backend.app.core.models.base import Base
 from backend.app.modules.base_school.models.discipline import Discipline
 from backend.app.modules.base_school.models.ref_city import RefCity
 from backend.app.modules.base_school.models.ref_country import RefCountry

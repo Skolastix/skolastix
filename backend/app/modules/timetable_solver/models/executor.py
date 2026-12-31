@@ -21,19 +21,26 @@ import logging
 import threading
 from typing import Callable, Iterable, Optional
 
-from backend.app.core import db_registry
+from backend.app.core import db_registry, notifications
 from backend.app.core.database import DEFAULT_DB_NAME
 from backend.app.core.exclusive_mode import (
-    JOB_QUEUED, cancel_queued_job, claim_job, clear_exclusive_mode, read_job, recover_job, request_job,
+    JOB_QUEUED,
+    cancel_queued_job,
+    claim_job,
+    clear_exclusive_mode,
+    read_job,
+    recover_job,
+    request_job,
     user_display_name,
 )
-from backend.app.core.runtime_files import FileLock, runtime_directory
 from backend.app.core.i18n import N_, _
-from backend.app.core import notifications
+from backend.app.core.runtime_files import FileLock, runtime_directory
 from backend.app.modules.timetable_solver.models.config import solver_config
 from backend.app.modules.timetable_solver.models.job_kinds import build_phases, total_steps
 from backend.app.modules.timetable_solver.models.solver_orchestration import (
-    SolverConfigurationError, SolverState, _run_job_phases,
+    SolverConfigurationError,
+    SolverState,
+    _run_job_phases,
 )
 
 logger = logging.getLogger(__name__)

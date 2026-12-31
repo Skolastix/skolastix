@@ -1,8 +1,10 @@
 from typing import Optional
-from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
-from sqlalchemy import Integer, ForeignKey
+
+from sqlalchemy import ForeignKey, Integer
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
+
+from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, constrains
-from backend.app.core.i18n import _, N_
 
 
 class CourseTeacherWeighting(Base):

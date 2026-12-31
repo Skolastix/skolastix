@@ -7,7 +7,8 @@ from typing import Literal, Optional, Union
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict, YamlConfigSettingsSource
 from sqlalchemy.engine import URL
-from backend.app.core.i18n import _, N_
+
+from backend.app.core.i18n import N_, _
 
 # backend/app/core/config.py -> racine du dépôt (4 parents : core, app, backend, racine)
 REPO_ROOT = Path(__file__).resolve().parents[3]

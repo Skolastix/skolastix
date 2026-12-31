@@ -7,7 +7,7 @@ base_school.
 """
 from sqlalchemy.orm import Session, relationship
 
-from backend.app.core.i18n import N_, _, ngettext
+from backend.app.core.i18n import N_, ngettext
 from backend.app.core.models.base import constrains
 from backend.app.core.modules import ModelExtension
 from backend.app.modules.base_school.models.group import ClassPart, ClassPartLink, Group

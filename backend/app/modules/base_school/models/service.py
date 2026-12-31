@@ -1,11 +1,10 @@
-import enum
-import math
-import random
-from typing import Optional, Any
-from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
-from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, Table, Enum, false as sa_false
+from typing import Optional
+
+from sqlalchemy import Column, ForeignKey, Integer, Table
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
+
+from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, constrains, exposed, related_field, requires_access
-from backend.app.core.i18n import _, N_
 
 service_teachers = Table(
     "service_teachers",

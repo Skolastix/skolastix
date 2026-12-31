@@ -6,6 +6,7 @@ Mécanismes distincts, réunis ici parce qu'ils protègent la même chose : une 
 gardé une configuration incohérente ou de développement ne doit pas démarrer en silence.
 """
 import logging
+
 import pytest
 from pydantic import ValidationError
 

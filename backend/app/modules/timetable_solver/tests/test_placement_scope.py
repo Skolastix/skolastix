@@ -174,9 +174,13 @@ def test_selection_sans_cours_deplacable_refusee(db):
 
 def _engine(name):
     if name == "solverforge":
-        from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT
+        from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import (
+            SOLVERFORGE_COURSE_PLACEMENT,
+        )
         return SOLVERFORGE_COURSE_PLACEMENT, lambda solution: solution.hard_score
-    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import TIMEFOLD_COURSE_PLACEMENT
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import (
+        TIMEFOLD_COURSE_PLACEMENT,
+    )
     return TIMEFOLD_COURSE_PLACEMENT, lambda solution: solution.score.hard_score
 
 
@@ -186,6 +190,7 @@ def _run_phases(db, engine, params, unimproved=3):
     construction, résolution, écriture — avec le moteur du test et un arrêt « sans amélioration »
     court. Rend la liste des phases exécutées (leur périmètre) et la dernière solution."""
     from dataclasses import replace
+
     from backend.app.modules.timetable_solver.models.course_placement_solver import build_course_placement_phases
 
     ran, solution = [], None
@@ -405,7 +410,8 @@ def test_assistant_reglages_de_selection(db, monkeypatch):
     from backend.app.modules.timetable_solver.models import executor
     from backend.app.modules.timetable_solver.models.course_placement_solver import build_course_placement_phases
     from backend.app.modules.timetable_solver.wizards.course_placement import (
-        SELECTION_DEFAULT_MAX_NO_PROGRESS_SECONDS, WizardCoursePlacement,
+        SELECTION_DEFAULT_MAX_NO_PROGRESS_SECONDS,
+        WizardCoursePlacement,
     )
 
     requests = []

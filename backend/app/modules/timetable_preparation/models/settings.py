@@ -1,7 +1,7 @@
 """Paramètres système du module timetable_preparation : mutualisation de l'effectif réduit, effectif
 max proposé pour un groupe de spécialité."""
-from backend.app.core.models.system_setting import declare_setting, declare_setting_section
 from backend.app.core.i18n import N_
+from backend.app.core.models.system_setting import declare_setting, declare_setting_section
 
 MUTUALIZE_REDUCED_GROUPS_WITHOUT_ALIGNMENT = declare_setting(
     "MUTUALIZE_REDUCED_GROUPS_WITHOUT_ALIGNMENT",

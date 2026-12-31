@@ -31,11 +31,11 @@ import enum
 from dataclasses import dataclass
 from typing import Any, Optional
 
-from sqlalchemy import select, Integer, String, Text
+from sqlalchemy import Integer, String, Text, select
 from sqlalchemy.orm import Mapped, mapped_column
 
+from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, TransientModel, constrains
-from backend.app.core.i18n import _, N_
 
 
 @dataclass

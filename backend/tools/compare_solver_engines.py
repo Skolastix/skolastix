@@ -50,21 +50,28 @@ from sqlalchemy.orm import sessionmaker
 
 from backend.app.core.database import SessionLocal
 from backend.app.core.models.base import Base
-from backend.app.modules.base_school.models.school import School
-from backend.app.modules.base_school.models.discipline import Discipline
-from backend.app.modules.base_school.models.subject import Subject
 from backend.app.core.models.system_setting import SystemSetting
+from backend.app.modules.base_school.models.discipline import Discipline
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.subject import Subject
 from backend.app.modules.base_school.models.teacher import Teacher
-from backend.app.modules.timetable_base.models.timeslot import Timeslot
-from backend.app.modules.timetable_base.models.course import Course
 from backend.app.modules.timetable_base.models.classroom import Classroom
+from backend.app.modules.timetable_base.models.course import Course
 from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
-
+from backend.app.modules.timetable_base.models.timeslot import Timeslot
 from backend.app.modules.timetable_solver.models.engine_protocol import TerminationPolicy
-from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import TIMEFOLD_COURSE_PLACEMENT
-from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT
-from backend.app.modules.timetable_solver.models.timefold_engine.classroom_assignment_adapter import TIMEFOLD_CLASSROOM_ASSIGNMENT
-from backend.app.modules.timetable_solver.models.solverforge_engine.classroom_assignment_adapter import SOLVERFORGE_CLASSROOM_ASSIGNMENT
+from backend.app.modules.timetable_solver.models.solverforge_engine.classroom_assignment_adapter import (
+    SOLVERFORGE_CLASSROOM_ASSIGNMENT,
+)
+from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import (
+    SOLVERFORGE_COURSE_PLACEMENT,
+)
+from backend.app.modules.timetable_solver.models.timefold_engine.classroom_assignment_adapter import (
+    TIMEFOLD_CLASSROOM_ASSIGNMENT,
+)
+from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import (
+    TIMEFOLD_COURSE_PLACEMENT,
+)
 
 # Nombre de niveaux variable selon le domaine : COURSE_PLACEMENT en a trois (hard, medium, soft)
 # depuis le passage à HardMediumSoftScore — d'où *scores (la signature à deux arguments faisait

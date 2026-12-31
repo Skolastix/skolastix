@@ -1,10 +1,11 @@
-from datetime import date, datetime, time
-from typing import Optional, Any
-from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import Column, Integer, String, Boolean, Float, ForeignKey, false as sa_false
-from sqlalchemy.orm import relationship
-from backend.app.core.models.base import Base, mark_as_copy
+from typing import Optional
+
+from sqlalchemy import Boolean, ForeignKey, Integer, String
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 from backend.app.core.i18n import N_
+from backend.app.core.models.base import Base, mark_as_copy
+
 
 class Subject(Base):
     __tablename__ = "subjects"

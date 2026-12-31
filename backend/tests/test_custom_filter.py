@@ -5,12 +5,13 @@ domaine/de la ressource, et la portée de lecture "own OR shared" seedée pour l
 (voir init_db.py::seed_readonly_access, READONLY_CUSTOM_DOMAINS).
 """
 import json
+
 import pytest
 from sqlalchemy.orm import sessionmaker
-from backend.app.core.models.base import Base, AccessDeniedError
-from backend.app.core.models import CustomFilter, User, ResGroup, IrModelAccess, SystemSetting
-from backend.tests.db_test_utils import make_test_engine
-from backend.tests.db_test_utils import seed_standard_timeslot_duration
+
+from backend.app.core.models import CustomFilter, IrModelAccess, ResGroup, User
+from backend.app.core.models.base import AccessDeniedError, Base
+from backend.tests.db_test_utils import make_test_engine, seed_standard_timeslot_duration
 
 test_engine = make_test_engine()
 TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)

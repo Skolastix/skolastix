@@ -8,25 +8,24 @@ supprimer ».
 """
 import base64
 import pathlib
+
 import pytest
 from sqlalchemy.orm import sessionmaker
 
-from backend.app.core.models.base import Base
+from backend.app.core.html_text import esc
 from backend.app.core.models import SystemSetting
+from backend.app.core.models.base import Base
 from backend.app.modules.base_school.models.discipline import Discipline
 from backend.app.modules.base_school.models.division import Division
-from backend.app.modules.base_school.models.mef import Mef
+from backend.app.modules.base_school.models.group import Group
+from backend.app.modules.base_school.models.mef import Mef, MefDivision, MefService
 from backend.app.modules.base_school.models.ref_grade import RefGrade
 from backend.app.modules.base_school.models.school import School
-from backend.app.modules.base_school.models.subject import Subject
-from backend.app.modules.base_school.models.teacher import Teacher
-from backend.app.modules.base_school.models.group import Group
-from backend.app.modules.base_school.models.mef import MefDivision, MefService
 from backend.app.modules.base_school.models.service import Service
-from backend.app.modules.base_school.models.teacher import TeacherDiscipline
+from backend.app.modules.base_school.models.subject import Subject
+from backend.app.modules.base_school.models.teacher import Teacher, TeacherDiscipline
 from backend.app.modules.base_school_french.wizards.sts_import import WizardStsImport
 from backend.tests.db_test_utils import make_test_engine
-from backend.app.core.html_text import esc
 
 test_engine = make_test_engine()
 TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
@@ -579,7 +578,7 @@ class TestGroupesRattachesAuxClasses:
     def test_une_partition_et_une_partie_par_classe_rattachee(self, db_session):
         """Le flux dit seulement « ce groupe puise dans cette classe » : on matérialise une
         partition ne contenant que la partie de ce groupe."""
-        from backend.app.modules.base_school.models.group import ClassPart, Partition
+        from backend.app.modules.base_school.models.group import Partition
         _import(db_session)
         groupe = db_session.query(Group).filter(Group.name == "6LV1.ALL").one()
         assert len(groupe.class_parts) == 1

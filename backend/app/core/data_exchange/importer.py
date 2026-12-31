@@ -48,7 +48,7 @@ from backend.app.core.data_exchange.fields import ExchangeField, field_map, mode
 from backend.app.core.data_exchange.formats import Table
 from backend.app.core.errors import FieldValidationError
 from backend.app.core.i18n import _
-from backend.app.core.models.base import AccessDeniedError, EXTERNAL_ID_COLUMN
+from backend.app.core.models.base import EXTERNAL_ID_COLUMN, AccessDeniedError
 from backend.app.core.models.unique import unique_violation_error
 
 LIST_SEPARATOR = ","

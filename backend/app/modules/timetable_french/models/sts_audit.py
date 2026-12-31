@@ -464,8 +464,8 @@ def _services_non_consommes(db, school):
     services de la même matière sur la même classe seraient agrégés — mais elle est fidèle dans
     l'écrasante majorité des cas et n'exige aucune colonne supplémentaire.
     """
-    from backend.app.modules.base_school.models.service import Service
     from backend.app.modules.base_school.models.division import Division
+    from backend.app.modules.base_school.models.service import Service
 
     divisions = {d.id: d for d in db.query(Division).filter(Division.school_id == school.id).all()}
     if not divisions:

@@ -4,17 +4,18 @@ MEF reste obligatoire ; changer ou vider sa classe clôt ses rattachements aux p
 classe ; supprimer une classe rend ses élèves « sans classe » au lieu de les supprimer.
 """
 from datetime import date, timedelta
+
 import pytest
 from sqlalchemy.orm import sessionmaker
-from backend.app.core.models.base import Base
+
 from backend.app.core.models import SystemSetting
+from backend.app.core.models.base import Base
 from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.base_school.models.group import ClassPart, Partition
 from backend.app.modules.base_school.models.mef import Mef, MefDivision
 from backend.app.modules.base_school.models.ref_grade import RefGrade
 from backend.app.modules.base_school.models.school import School
-from backend.app.modules.base_school.models.student import Student
-from backend.app.modules.base_school.models.group import Partition, ClassPart
-from backend.app.modules.base_school.models.student import StudentClassPartLink
+from backend.app.modules.base_school.models.student import Student, StudentClassPartLink
 from backend.tests.db_test_utils import make_test_engine
 
 pytestmark = pytest.mark.requires_modules("base_school_french")

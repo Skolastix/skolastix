@@ -10,10 +10,11 @@ optimize_pipeline_solver.py::start_optimize_pipeline_async) — pas exposés dan
 volontairement simple.
 """
 from sqlalchemy.orm import Session
+
+from backend.app.core import db_registry
+from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import TransientModel, requires_access
 from backend.app.modules.timetable_solver.models.config import solver_config
-from backend.app.core import db_registry
-from backend.app.core.i18n import _, N_
 from backend.app.modules.timetable_solver.models.solver_context import solver_context_html
 
 

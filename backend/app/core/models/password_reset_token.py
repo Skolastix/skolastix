@@ -9,10 +9,12 @@ import hashlib
 import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Optional
-from sqlalchemy import ForeignKey, String, DateTime
-from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
-from backend.app.core.models.base import Base
+
+from sqlalchemy import DateTime, ForeignKey, String
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
+
 from backend.app.core.i18n import N_
+from backend.app.core.models.base import Base
 
 
 def _as_utc(dt: datetime) -> datetime:

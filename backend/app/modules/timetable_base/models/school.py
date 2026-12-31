@@ -2,9 +2,9 @@
 from sqlalchemy import Float
 from sqlalchemy.orm import mapped_column
 
+from backend.app.core.i18n import N_
 from backend.app.core.modules import ModelExtension
 from backend.app.modules.base_school.models.school import School
-from backend.app.core.i18n import N_
 
 
 class SchoolTimetable(ModelExtension):

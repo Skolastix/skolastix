@@ -17,7 +17,7 @@ déploiement en service.
 import logging
 from urllib.parse import urlparse
 
-from backend.app.core.config import settings, DEMO_SECRET_KEY
+from backend.app.core.config import DEMO_SECRET_KEY, settings
 
 logger = logging.getLogger(__name__)
 

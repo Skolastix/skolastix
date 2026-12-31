@@ -30,10 +30,10 @@ inscrit en 1.0.0, sans installation ; ses scripts de migration suivants s'appliq
 from __future__ import annotations
 
 import importlib
-from contextlib import contextmanager
 import logging
 import re
 import threading
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
@@ -219,11 +219,11 @@ def _run_migrations(db: Session, manifest: Manifest, installed: Version, phase: 
 
 def apply_plan(db: Session, plan: Plan, modules: list[Manifest]) -> None:
     """Les quatre temps de la mise à niveau, dans une transaction (l'appelant valide ou annule)."""
+    from backend.app.core.models.base import Base
     from backend.app.core.modules.data import load_data
     from backend.app.core.modules.schema import add_missing_schema
     from backend.app.core.modules.security import sync_rights
     from backend.app.core.modules.state import ir_modules
-    from backend.app.core.models.base import Base
 
     upgraded = {manifest.name: version for manifest, version in plan.upgraded}
     new = {manifest.name for manifest in plan.new}

@@ -7,7 +7,10 @@ Objets en mémoire, sans base : la synthèse ne lit que la contrainte et ses deu
 import backend.app.core.api.generic  # noqa: F401  (charge les modules et leurs relations)
 from backend.app.modules.base_school.models.subject import Subject
 from backend.app.modules.timetable_base.models.constraint import (
-    GroupCourseOrderEnum, MaxSeparationEnum, SubjectToSubjectConstraint, WeeklyOrderEnum,
+    GroupCourseOrderEnum,
+    MaxSeparationEnum,
+    SubjectToSubjectConstraint,
+    WeeklyOrderEnum,
 )
 
 MATHS = Subject(id=1, short_name="Maths")

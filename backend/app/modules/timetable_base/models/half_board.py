@@ -11,11 +11,12 @@ l'assistant « Grille horaire » (avec la grille qu'il s'apprête à appliquer) 
 """
 from typing import Optional
 
-from sqlalchemy import JSON, Boolean, Integer, String, true as sa_true
+from sqlalchemy import JSON, Boolean, Integer, String
+from sqlalchemy import true as sa_true
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
-from backend.app.core.i18n import _, N_
+from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, constrains, exposed, zero_if_null
 from backend.app.core.models.system_setting import SystemSetting, declare_setting, declare_setting_section
 from backend.app.modules.timetable_base.models.time_utils import day_of_week_label

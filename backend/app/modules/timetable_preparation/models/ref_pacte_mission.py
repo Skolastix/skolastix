@@ -1,8 +1,10 @@
 from typing import Optional
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 from sqlalchemy import Integer, String
-from backend.app.core.models.base import Base, mark_as_copy
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 from backend.app.core.i18n import N_
+from backend.app.core.models.base import Base, mark_as_copy
 
 
 class RefPacteMission(Base):

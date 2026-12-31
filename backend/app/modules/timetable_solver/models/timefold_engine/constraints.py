@@ -1,24 +1,6 @@
-from dataclasses import dataclass, field
-from typing import List, Annotated
 import typing
-from backend.app.modules.timetable_base.models.timeslot import Timeslot
-from timefold.solver.domain import (
-    planning_entity,
-    PlanningVariable,
-    PlanningId,
-    planning_solution,
-    ProblemFactCollectionProperty,
-    PlanningEntityCollectionProperty,
-    PlanningScore,
-    ValueRangeProvider,
-    PlanningPin,
-)
-from timefold.solver.score import constraint_provider, ConstraintFactory, Joiners, Constraint, HardMediumSoftScore
-from backend.app.modules.timetable_solver.models.course_placement_common import SOFT_FREEZE_MOVE_PENALTY, SOFT_FREEZE_UNPLACED_PENALTY
-
-# Patch PlanningScore to enforce HardSoftLongScore type in Java layer
-# to avoid translation type issues in JPype/Timefold
-from timefold.solver.domain._annotations import ensure_init
+from dataclasses import dataclass, field
+from typing import Annotated, List
 
 # La JVM démarre ICI (premier `ensure_init()` réellement atteint dans tout le code — vérifié
 # empiriquement : `import timefold.solver`/`timefold.solver.config` seuls ne la démarrent PAS,
@@ -33,10 +15,34 @@ from timefold.solver.domain._annotations import ensure_init
 # `ensure_init()` (qui lève `RuntimeError` si appelé après que la JVM a démarré), permet de fixer
 # les deux (`-XX:ErrorFile=...`, `-Xmx...`).
 import jpype
+from timefold.solver.domain import (
+    PlanningEntityCollectionProperty,
+    PlanningId,
+    PlanningPin,
+    PlanningScore,
+    PlanningVariable,
+    ProblemFactCollectionProperty,
+    ValueRangeProvider,
+    planning_entity,
+    planning_solution,
+)
+
+# Patch PlanningScore to enforce HardSoftLongScore type in Java layer
+# to avoid translation type issues in JPype/Timefold
+from timefold.solver.domain._annotations import ensure_init
+from timefold.solver.score import Constraint, ConstraintFactory, HardMediumSoftScore, Joiners, constraint_provider
+
+from backend.app.modules.timetable_solver.models.course_placement_common import (
+    SOFT_FREEZE_MOVE_PENALTY,
+    SOFT_FREEZE_UNPLACED_PENALTY,
+)
+
 if not jpype.isJVMStarted():
     from pathlib import Path
-    from _jpyinterpreter import get_default_jvm_path
+
     import timefold.solver
+    from _jpyinterpreter import get_default_jvm_path
+
     from backend.app.modules.timetable_solver.models.config import solver_config
 
     # parents[6] : racine du dépôt, depuis
@@ -53,9 +59,11 @@ if not jpype.isJVMStarted():
 
 ensure_init()
 from timefold.solver._timefold_java_interop import register_python_java_type_mappings
+
 register_python_java_type_mappings()
 
 from ai.timefold.solver.core.api.score.buildin.hardsoftlong import HardSoftLongScore as JavaHardSoftLongScore
+
 original_planning_score_init = PlanningScore.__init__
 def patched_planning_score_init(self, *args, **kwargs):
     original_planning_score_init(self, *args, **kwargs)
@@ -79,13 +87,14 @@ PlanningScore.__init__ = patched_planning_score_init
 from ai.timefold.solver.core.api.score.buildin.hardmediumsoftlong import (
     HardMediumSoftLongScore as JavaHardMediumSoftLongScore,
 )
+
+
 class PlanningScoreMediumLong(PlanningScore):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.field_type_override = JavaHardMediumSoftLongScore
 
-from timefold.solver.score import constraint_provider, ConstraintFactory, Joiners, Constraint, HardMediumSoftScore, ConstraintCollectors
-
+from timefold.solver.score import ConstraintCollectors
 
 # --- ENTITÉS DE PLANIFICATION TIMEFOLD ---
 

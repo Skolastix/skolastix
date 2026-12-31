@@ -6,6 +6,7 @@ qu'un second appelant (`api/auth_endpoints.py::login_local`) en a eu besoin — 
 duplication.
 """
 import ipaddress
+
 from fastapi import Request
 
 from backend.app.core.config import settings

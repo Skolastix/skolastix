@@ -60,11 +60,14 @@ def main(argv: Sequence[str] = ()) -> int:
     import backend.app.core.models  # noqa: F401  (charge les modèles de tous les modules chargés)
     from backend.app.modules.timetable_solver.models.config import solver_config
     from backend.app.modules.timetable_solver.models.executor import (
-        ExecutorAlreadyRunningError, shutdown_local_executor, start_local_executor,
+        ExecutorAlreadyRunningError,
+        shutdown_local_executor,
+        start_local_executor,
     )
     from backend.app.modules.timetable_solver.models.executor_channel import ChannelServer
     from backend.app.modules.timetable_solver.models.solver_orchestration import (
-        SolverConfigurationError, assert_consistent_solver_configuration,
+        SolverConfigurationError,
+        assert_consistent_solver_configuration,
     )
 
     if solver_config.server_executor != "separate":

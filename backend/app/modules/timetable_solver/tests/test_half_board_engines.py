@@ -84,9 +84,13 @@ def _services(db, days=(1, 2, 3, 4, 5), teachers_only_third=False):
 
 def _explain(engine: str, db: Session) -> dict:
     if engine == "solverforge":
-        from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT as eng
+        from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import (
+            SOLVERFORGE_COURSE_PLACEMENT as eng,
+        )
     else:
-        from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import TIMEFOLD_COURSE_PLACEMENT as eng
+        from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import (
+            TIMEFOLD_COURSE_PLACEMENT as eng,
+        )
     school = db.query(School).first()
     return eng.explain(db, school.id)
 
@@ -257,7 +261,9 @@ def test_une_vraie_resolution_laisse_un_service_libre(db):
     libre (et la pause n'est pas comptée comme un trou)."""
     from backend.app.modules.timetable_solver.models.config import solver_config
     from backend.app.modules.timetable_solver.models.engine_protocol import TerminationPolicy
-    from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT
+    from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import (
+        SOLVERFORGE_COURSE_PLACEMENT,
+    )
     _services(db)
     b = _Builder(db)
     division = b.division()

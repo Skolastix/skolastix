@@ -87,20 +87,20 @@ STRUCTURE DU SCRIPT :
     - assemble : Assemble les clips et mixe l'audio en respectant les timestamps réels.
 
 """
-import os
 import asyncio
-import time
-import subprocess
-import sys
 import hashlib
 import json
+import os
 import socket
+import subprocess
+import sys
+import time
 from datetime import datetime
 from pathlib import Path
 
 import moviepy as mp
-from playwright.async_api import async_playwright
 from PIL import Image, ImageDraw, ImageFont
+from playwright.async_api import async_playwright
 
 # --- CONFIGURATION GÉNÉRALE ---
 BASE_DIR = Path(__file__).parent.absolute()

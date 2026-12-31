@@ -32,7 +32,13 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 
 from backend.app.core.errors import (
-    INTEGRITY_ERROR, INTERNAL_ERROR, VALIDATION_ERROR, AppError, code_for_status, error_body, error_code,
+    INTEGRITY_ERROR,
+    INTERNAL_ERROR,
+    VALIDATION_ERROR,
+    AppError,
+    code_for_status,
+    error_body,
+    error_code,
 )
 from backend.app.core.i18n import _, translate_detail
 from backend.app.core.models.unique import unique_violation_error

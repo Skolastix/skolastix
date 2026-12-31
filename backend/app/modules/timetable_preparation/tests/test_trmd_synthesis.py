@@ -4,11 +4,12 @@ besoins (MefService/Service/ServiceRepartition) et des moyens (Teacher) par Disc
 """
 import pytest
 from sqlalchemy.orm import sessionmaker
-from backend.app.core.models.base import Base
+
 from backend.app.core.models import SystemSetting
+from backend.app.core.models.base import Base
 from backend.app.modules.base_school.models.discipline import Discipline
 from backend.app.modules.base_school.models.division import Division
-from backend.app.modules.base_school.models.mef import Mef, MefDivision
+from backend.app.modules.base_school.models.mef import Mef, MefDivision, MefService
 from backend.app.modules.base_school.models.ref_external_school import RefExternalSchool
 from backend.app.modules.base_school.models.ref_grade import RefGrade
 from backend.app.modules.base_school.models.school import School
@@ -18,11 +19,11 @@ from backend.app.modules.base_school.models.teacher import Teacher, TeacherDisci
 from backend.app.modules.timetable_preparation.models.ref_ara import RefAra
 from backend.app.modules.timetable_preparation.models.ref_particular_mission import RefParticularMission
 from backend.app.modules.timetable_preparation.models.ref_weighting_coefficient import RefWeightingCoefficient
-from backend.app.modules.timetable_preparation.models.service_planning import ServiceRepartition
 from backend.app.modules.timetable_preparation.models.teacher import (
-    TeacherAra, TeacherOtherSchool, TeacherParticularMission,
+    TeacherAra,
+    TeacherOtherSchool,
+    TeacherParticularMission,
 )
-from backend.app.modules.base_school.models.mef import MefService
 from backend.app.modules.timetable_preparation.models.trmd_synthesis import TrmdLine
 from backend.tests.db_test_utils import make_test_engine
 

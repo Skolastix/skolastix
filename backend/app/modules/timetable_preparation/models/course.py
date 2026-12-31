@@ -2,10 +2,10 @@
 from sqlalchemy import ForeignKey, Integer
 from sqlalchemy.orm import mapped_column, relationship
 
-from backend.app.core.modules import ModelExtension
-from backend.app.core.models.base import exposed
-from backend.app.modules.timetable_base.models.course import Course
 from backend.app.core.i18n import N_
+from backend.app.core.models.base import exposed
+from backend.app.core.modules import ModelExtension
+from backend.app.modules.timetable_base.models.course import Course
 
 
 class CoursePlanning(ModelExtension):

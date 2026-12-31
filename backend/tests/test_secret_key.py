@@ -96,6 +96,7 @@ def test_sessions_are_signed_with_the_generated_key(_isolated):
     from fastapi import HTTPException, Response
     from itsdangerous import URLSafeTimedSerializer
     from starlette.requests import Request
+
     from backend.app.core import instance_session
 
     settings.secret_key = DEMO_SECRET_KEY

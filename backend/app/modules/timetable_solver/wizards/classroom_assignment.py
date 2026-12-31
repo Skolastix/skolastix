@@ -6,9 +6,10 @@ salle (professeurs ou divisions) qui reçoit un poids ×10 par rapport à l'autr
 room_constraints.py::teacher_room_continuity_penalty / division_room_continuity_penalty.
 """
 from sqlalchemy.orm import Session
-from backend.app.core.models.base import TransientModel, requires_access
+
 from backend.app.core import db_registry
-from backend.app.core.i18n import _, N_
+from backend.app.core.i18n import N_, _
+from backend.app.core.models.base import TransientModel, requires_access
 
 
 class WizardClassroomAssignment(TransientModel):
@@ -68,7 +69,9 @@ class WizardClassroomAssignment(TransientModel):
 
     @requires_access("write")
     def rpc_start_classroom_assignment(self, db: Session, optimize_target: str) -> dict:
-        from backend.app.modules.timetable_solver.models.classroom_assignment_solver import start_classroom_assignment_async
+        from backend.app.modules.timetable_solver.models.classroom_assignment_solver import (
+            start_classroom_assignment_async,
+        )
 
         if optimize_target not in ("TEACHER", "DIVISION"):
             raise ValueError(_("Priorité de continuité invalide."))

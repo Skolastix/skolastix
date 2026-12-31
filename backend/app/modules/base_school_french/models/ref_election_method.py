@@ -1,9 +1,10 @@
-from typing import Optional
+from sqlalchemy import Boolean, Integer, String
+from sqlalchemy import false as sa_false
 from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import Integer, String, Boolean, false as sa_false
+
+from backend.app.core.i18n import N_
 from backend.app.core.models.base import Base, mark_as_copy
 from backend.app.modules.base_school_french.models.sts_compliance import StsComplianceMixin
-from backend.app.core.i18n import N_
 
 
 class RefElectionMethod(StsComplianceMixin, Base):

@@ -6,13 +6,20 @@ comptes, et du compte public d'une instance de démonstration (specs/architectur
 import pytest
 from sqlalchemy.orm import sessionmaker
 
-from backend.app.core.models import SystemSetting, User, ResGroup
-from backend.app.modules.base_school.models.school import School
-from backend.app.modules.base_school.models.teacher import Teacher
+from backend.app.core.models import ResGroup, SystemSetting, User
 from backend.app.core.models.base import AccessDeniedError, Base
 from backend.app.core.modules.security import (
-    ADMIN, CORE_TABLES, EXPORT_GROUP, GESTIONNAIRE, IMPORT_GROUP, PERMS, compute_rights, sync_rights,
+    ADMIN,
+    CORE_TABLES,
+    EXPORT_GROUP,
+    GESTIONNAIRE,
+    IMPORT_GROUP,
+    PERMS,
+    compute_rights,
+    sync_rights,
 )
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.teacher import Teacher
 from backend.tests.db_test_utils import make_test_engine
 
 pytestmark = pytest.mark.requires_modules("base_school")

@@ -11,10 +11,10 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import sessionmaker
 
-from backend.app.main import app
-from backend.app.core.database import get_db, current_db_user
+from backend.app.core.database import current_db_user, get_db
 from backend.app.core.models.base import Base
-from backend.tests.db_test_utils import make_test_engine, make_admin_user_override
+from backend.app.main import app
+from backend.tests.db_test_utils import make_admin_user_override, make_test_engine
 
 pytestmark = pytest.mark.requires_modules("base_school_french")
 
@@ -51,11 +51,14 @@ def project_with_link():
     from backend.app.modules.base_school.models.division import Division
     from backend.app.modules.base_school.models.mef import Mef, MefDivision
     from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
+    from backend.app.modules.base_school.models.ref_accompaniment_project_type import RefAccompanimentProjectType
     from backend.app.modules.base_school.models.ref_grade import RefGrade
     from backend.app.modules.base_school.models.school import School
-    from backend.app.modules.base_school.models.student import Student
-    from backend.app.modules.base_school.models.ref_accompaniment_project_type import RefAccompanimentProjectType
-    from backend.app.modules.base_school.models.student import StudentAccompanimentProject, StudentAccompanimentStaffLink
+    from backend.app.modules.base_school.models.student import (
+        Student,
+        StudentAccompanimentProject,
+        StudentAccompanimentStaffLink,
+    )
 
     Base.metadata.create_all(bind=test_engine)
     db = TestSessionLocal()

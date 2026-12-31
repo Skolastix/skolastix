@@ -6,19 +6,18 @@ et sur `Course.week_type` ; `WeekCalendar` et `Alternation` ne servent qu'à l'e
 l'affichage. Un test dédié vérifie que les faits passés au solveur sont inchangés.
 """
 import datetime
+
 import pytest
 from sqlalchemy.orm import sessionmaker
 
-from backend.app.core.models.base import Base
 from backend.app.core.models import SystemSetting
+from backend.app.core.models.base import Base
 from backend.app.modules.base_school.models.holidays import Holidays
-from backend.app.modules.base_school.models.period import Period
+from backend.app.modules.base_school.models.period import Period, period_calendar_batch
 from backend.app.modules.base_school.models.period_type import PeriodType
 from backend.app.modules.base_school.models.school import School
 from backend.app.modules.timetable_base.models.alternation import Alternation
-from backend.app.modules.timetable_base.models.week_calendar import WeekCalendar
-from backend.app.modules.base_school.models.period import period_calendar_batch
-from backend.app.modules.timetable_base.models.week_calendar import generate_week_calendar
+from backend.app.modules.timetable_base.models.week_calendar import WeekCalendar, generate_week_calendar
 from backend.tests.db_test_utils import make_test_engine
 
 # Données de départ qui utilisent des champs du module base_school_french (codes nationaux…) :

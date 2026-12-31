@@ -21,13 +21,18 @@ from urllib.parse import quote
 from sqlalchemy.orm import Session
 
 from backend.app.modules.timetable_base.models.half_board import (
-    EVALUATION_MODE_DIVISION, EVALUATION_MODE_STUDENTS, half_board_balance_enabled,
+    EVALUATION_MODE_DIVISION,
+    EVALUATION_MODE_STUDENTS,
+    half_board_balance_enabled,
 )
 from backend.app.modules.timetable_solver.models.half_board_collection import (
-    half_board_rules_triggered, resolve_half_board_mode_with_reason, students_without_regime_warning,
+    half_board_rules_triggered,
+    resolve_half_board_mode_with_reason,
+    students_without_regime_warning,
 )
 from backend.app.modules.timetable_solver.models.sites_collection import (
-    courses_without_site_ids, site_rules_triggered,
+    courses_without_site_ids,
+    site_rules_triggered,
 )
 
 

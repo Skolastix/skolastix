@@ -1,5 +1,6 @@
-from sqlalchemy import Table, Column, Integer, ForeignKey, select, delete, insert
+from sqlalchemy import Column, ForeignKey, Integer, Table, delete, insert, select
 from sqlalchemy.orm import Session
+
 from backend.app.core.models.base import Base
 
 # Closure table pour l'arbre des groupes de salles (Classroom.parent_classroom_id) — une Table Core,

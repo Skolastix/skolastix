@@ -17,12 +17,17 @@ from datetime import date
 
 from sqlalchemy.orm import Session
 
-from backend.app.modules.base_school_french.models.eleves_export import build_import_eleves, export_filename, eligible_and_excluded_students, ElevesExportError
-from backend.app.core.models.base import TransientModel, requires_access
-from backend.app.modules.base_school.models.school import School
-from backend.app.core.models.system_setting import SystemSetting
 from backend.app.core.html_text import callout_html, esc
-from backend.app.core.i18n import _, N_, ngettext
+from backend.app.core.i18n import N_, _, ngettext
+from backend.app.core.models.base import TransientModel, requires_access
+from backend.app.core.models.system_setting import SystemSetting
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school_french.models.eleves_export import (
+    ElevesExportError,
+    build_import_eleves,
+    eligible_and_excluded_students,
+    export_filename,
+)
 
 # Encadré d'information de la première étape : texte marqué ici (N_), traduit à chaque lecture.
 EXPERIMENTAL_NOTICE = N_(

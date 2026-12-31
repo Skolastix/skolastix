@@ -117,6 +117,7 @@ def _ajouter_alternances(racine, alternances: dict):
     if not alternances:
         return
     from sqlalchemy.orm import object_session
+
     from backend.app.modules.timetable_base.models.week_calendar import WeekCalendar
 
     noeud = ET.SubElement(racine, "ALTERNANCES")

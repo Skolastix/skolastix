@@ -87,10 +87,10 @@ def compute_purge_plan(name: str) -> PurgePlan:
     sont plus chargés) après les modules de l'instance, et relève ce qu'il ajoute.
     """
     import backend.app.core.models  # noqa: F401  (charge les modules de l'instance)
-    from backend.app.core.modules import _search_paths, all_models, discover_modules, loaded_modules, resolve_order
-    from backend.app.core.modules import extension as _extension
     from backend.app.core.models.base import Base
     from backend.app.core.models.system_setting import _DECLARATIONS
+    from backend.app.core.modules import _search_paths, all_models, discover_modules, loaded_modules, resolve_order
+    from backend.app.core.modules import extension as _extension
 
     loaded = {manifest.name for manifest in loaded_modules()}
     if name in loaded:
@@ -178,10 +178,10 @@ def _all_dependencies(name: str, available: dict) -> set:
 
 def apply_purge(connection: Connection, plan: PurgePlan) -> None:
     """Supprime ce qui appartient au module, dans une transaction (l'appelant valide ou annule)."""
-    from backend.app.core.modules.state import ir_modules
     from backend.app.core.models.access import IrModelAccess, ResGroup
     from backend.app.core.models.base import Base
     from backend.app.core.models.system_setting import SystemSetting
+    from backend.app.core.modules.state import ir_modules
 
     existing_tables = set(inspect(connection).get_table_names())
 

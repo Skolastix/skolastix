@@ -22,7 +22,9 @@ from backend.app.modules.base_school.models.teacher import Teacher
 from backend.app.modules.timetable_base.models.course import Course
 from backend.app.modules.timetable_base.models.timeslot import Timeslot
 from backend.app.modules.timetable_solver.models.period_masks import (
-    MAX_CALENDAR_SLICES, build_period_masks, combined_period_mask,
+    MAX_CALENDAR_SLICES,
+    build_period_masks,
+    combined_period_mask,
 )
 from backend.tests.db_test_utils import make_test_engine
 
@@ -110,9 +112,13 @@ def db():
 
 def _hard_score(engine: str, db: Session, school_id: int) -> int:
     if engine == "solverforge":
-        from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT as eng
+        from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import (
+            SOLVERFORGE_COURSE_PLACEMENT as eng,
+        )
     else:
-        from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import TIMEFOLD_COURSE_PLACEMENT as eng
+        from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import (
+            TIMEFOLD_COURSE_PLACEMENT as eng,
+        )
     return eng.explain(db, school_id)["hard_score"]
 
 

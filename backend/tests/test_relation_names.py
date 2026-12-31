@@ -12,7 +12,6 @@ Ce que ces tests tiennent :
   lignes.
 """
 import json
-from datetime import date
 
 import pytest
 from fastapi import Depends
@@ -24,14 +23,14 @@ from backend.app.core.api.generic import serialize_records, sqla_to_dict
 from backend.app.core.api.relation_names import RELATION_NAMES_FIELD, relation_fields
 from backend.app.core.database import current_db_user, get_db
 from backend.app.core.models import IrModelAccess, ResGroup, SystemSetting, User
+from backend.app.core.models.base import Base
+from backend.app.main import app
 from backend.app.modules.base_school.models.division import Division
 from backend.app.modules.base_school.models.mef import Mef, MefDivision
 from backend.app.modules.base_school.models.ref_grade import RefGrade
 from backend.app.modules.base_school.models.school import School
 from backend.app.modules.base_school.models.student import Student
 from backend.app.modules.base_school.models.teacher import Teacher
-from backend.app.core.models.base import Base
-from backend.app.main import app
 from backend.tests.db_test_utils import make_test_engine
 
 pytestmark = pytest.mark.requires_modules("base_school_french", "timetable_base")

@@ -29,6 +29,7 @@ class EmbeddedServer:
 
     def start(self, timeout: float = 120.0) -> None:
         import uvicorn
+
         from backend.app.main import app
 
         config = uvicorn.Config(

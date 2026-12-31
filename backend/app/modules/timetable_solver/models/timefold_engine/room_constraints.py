@@ -15,25 +15,32 @@ sous-problème reste petit (timeslot/week_type déjà figés par COURSE_PLACEMEN
 paradigme à faire évoluer dans le temps plutôt que deux.
 """
 from dataclasses import dataclass, field
-from typing import List, Annotated, Optional
+from typing import Annotated, List, Optional
 
 from timefold.solver.domain import (
+    PlanningEntityCollectionProperty,
+    PlanningId,
+    PlanningScore,
+    PlanningVariable,
+    ProblemFactCollectionProperty,
+    ValueRangeProvider,
     planning_entity,
     planning_solution,
-    PlanningVariable,
-    PlanningId,
-    ProblemFactCollectionProperty,
-    PlanningEntityCollectionProperty,
-    PlanningScore,
-    ValueRangeProvider,
 )
-from timefold.solver.score import constraint_provider, ConstraintFactory, Joiners, Constraint, HardSoftScore, ConstraintCollectors
+from timefold.solver.score import (
+    Constraint,
+    ConstraintCollectors,
+    ConstraintFactory,
+    HardSoftScore,
+    Joiners,
+    constraint_provider,
+)
 
 from backend.app.modules.timetable_solver.models.timefold_engine.constraints import (
     PlanningClassroom,
     PlanningPreference,
-    weeks_overlap,
     periods_overlap,
+    weeks_overlap,
 )
 
 

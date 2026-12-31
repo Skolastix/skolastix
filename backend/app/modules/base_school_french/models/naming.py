@@ -5,8 +5,8 @@ restreints, espace de noms commun) — voir sts_naming.py.
 """
 from sqlalchemy.orm import Session
 
-from backend.app.core.modules import ModelExtension
 from backend.app.core.models.base import constrains
+from backend.app.core.modules import ModelExtension
 from backend.app.modules.base_school.models.division import Division
 from backend.app.modules.base_school.models.group import Group
 
@@ -22,7 +22,10 @@ class GroupStsNaming(ModelExtension):
         non simple avertissement d'audit : un nom non conforme rend toute la remontée impossible,
         mieux vaut le refuser à la saisie que le découvrir au moment de l'export.
         """
-        from backend.app.modules.base_school_french.models.sts_naming import validate_sts_group_name, check_structure_name_is_unique
+        from backend.app.modules.base_school_french.models.sts_naming import (
+            check_structure_name_is_unique,
+            validate_sts_group_name,
+        )
         validate_sts_group_name(self.name)
         check_structure_name_is_unique(db, self.name, exclude_group_id=self.id)
     @classmethod

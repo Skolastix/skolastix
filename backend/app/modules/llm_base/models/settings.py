@@ -4,9 +4,9 @@ base par base (voir specs/archive/reflexion_integration_llm.md §5, models/syste
 """
 from urllib.parse import urlparse
 
-from backend.app.core.i18n import _, N_
-from backend.app.core.modules import ModelExtension
+from backend.app.core.i18n import N_, _
 from backend.app.core.models.system_setting import SystemSetting, declare_setting, declare_setting_section
+from backend.app.core.modules import ModelExtension
 
 # En fin de liste de l'écran des paramètres : après le dernier paramètre des modules présents (ancres
 # de repli, même mécanisme que les autres modules, voir core/modules/extension.py::ordered_names).
@@ -46,7 +46,7 @@ class SystemSettingLlm(ModelExtension):
                 raise ValueError(_("L'adresse du fournisseur doit être une URL complète (ex : {example}).", example=ALBERT_ENDPOINT))
             # Liste blanche de l'instance (llm_base.allowed_hosts) : l'établissement choisit parmi
             # les fournisseurs que le super-administrateur a retenus (SEC-4 « SSRF », config.py).
-            from backend.app.modules.llm_base.provider import endpoint_allowed, allowed_hosts_label
+            from backend.app.modules.llm_base.provider import allowed_hosts_label, endpoint_allowed
             if not endpoint_allowed(str(value)):
                 raise ValueError(_(
                     "Ce fournisseur n'est pas autorisé sur cette instance. Fournisseurs possibles : {hosts}. Pour en ajouter un, adressez-vous au super-administrateur (llm_base.allowed_hosts).",

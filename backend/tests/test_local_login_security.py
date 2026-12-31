@@ -6,20 +6,24 @@ protection anti-brute-force est entièrement déléguée à fail2ban, qui lit ce
 bien au filtre fail2ban réellement déployé.
 """
 import logging
+
 import pytest
 from fastapi import HTTPException, Response
 from sqlalchemy.orm import sessionmaker
 from starlette.requests import Request as StarletteRequest
 
-from backend.app.core.models.base import Base
-from backend.app.core.models import User, UserIdentityProvider
-from backend.tests.db_test_utils import make_test_engine
 from backend.app.core.api.auth_endpoints import LocalLoginPayload, login_local
 from backend.app.core.config import settings
 from backend.app.core.database import current_db_user
 from backend.app.core.instance_session import (
-    COOKIE_NAME, InstanceSession, require_instance_session, set_session_cookie,
+    COOKIE_NAME,
+    InstanceSession,
+    require_instance_session,
+    set_session_cookie,
 )
+from backend.app.core.models import User, UserIdentityProvider
+from backend.app.core.models.base import Base
+from backend.tests.db_test_utils import make_test_engine
 
 test_engine = make_test_engine()
 TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)

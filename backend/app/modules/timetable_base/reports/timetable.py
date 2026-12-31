@@ -20,13 +20,21 @@ parallèles (ex: semaine A / semaine B sur le même créneau) côte à côte. M�
 utilisées par la grille écran (voir useTimeslotGrid.ts, BaseGrid.vue, CourseCard.vue), reconstruites
 côté serveur car le rendu HTML/CSS de WeasyPrint n'exécute aucun JS.
 """
-from backend.app.core.i18n import N_, _, get_language, use_language
 from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.app.modules.timetable_base.models.time_utils import day_of_week_label, day_of_week_sort_key, get_first_day_of_week
+from backend.app.core.i18n import N_, _, get_language, use_language
+from backend.app.core.models.system_setting import SystemSetting
+from backend.app.core.reports.base import ReportDef, recipient_language
+from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.base_school.models.group import ClassPart, Group, Partition, group_class_parts
+from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.student import Student
+from backend.app.modules.base_school.models.subject import Subject
+from backend.app.modules.base_school.models.teacher import Teacher
 from backend.app.modules.timetable_base.models.classroom import Classroom
 from backend.app.modules.timetable_base.models.course import (
     Course,
@@ -38,17 +46,13 @@ from backend.app.modules.timetable_base.models.course import (
     course_teachers,
 )
 from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
-from backend.app.modules.base_school.models.division import Division
-from backend.app.modules.base_school.models.group import ClassPart, Group, Partition, group_class_parts
 from backend.app.modules.timetable_base.models.material import Material
-from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
-from backend.app.modules.base_school.models.school import School
-from backend.app.modules.base_school.models.student import Student
-from backend.app.modules.base_school.models.subject import Subject
-from backend.app.core.models.system_setting import SystemSetting
-from backend.app.modules.base_school.models.teacher import Teacher
+from backend.app.modules.timetable_base.models.time_utils import (
+    day_of_week_label,
+    day_of_week_sort_key,
+    get_first_day_of_week,
+)
 from backend.app.modules.timetable_base.models.timeslot import Timeslot
-from backend.app.core.reports.base import ReportDef, recipient_language
 
 # Table d'association + colonne pointant vers la ressource, par modèle — Classroom est à part
 # (CourseClassroomRequirement est une vraie entité, pas une table d'association pure, voir

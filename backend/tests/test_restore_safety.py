@@ -17,7 +17,6 @@ plus ancienne (scripts de migration à venir) passe, l'annulation d'une mise à 
 """
 from __future__ import annotations
 
-import os
 import sqlite3
 import subprocess
 import uuid

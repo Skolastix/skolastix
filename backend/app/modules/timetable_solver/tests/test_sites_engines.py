@@ -65,9 +65,13 @@ def db():
 
 def _explain(engine: str, db: Session) -> dict:
     if engine == "solverforge":
-        from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT as eng
+        from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import (
+            SOLVERFORGE_COURSE_PLACEMENT as eng,
+        )
     else:
-        from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import TIMEFOLD_COURSE_PLACEMENT as eng
+        from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import (
+            TIMEFOLD_COURSE_PLACEMENT as eng,
+        )
     return eng.explain(db, db.query(School).first().id)
 
 
@@ -335,7 +339,9 @@ def test_une_vraie_resolution_laisse_le_temps_de_trajet(db):
     trajet ; le moteur laisse la demi-heure."""
     from backend.app.modules.timetable_solver.models.config import solver_config
     from backend.app.modules.timetable_solver.models.engine_protocol import TerminationPolicy
-    from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT
+    from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import (
+        SOLVERFORGE_COURSE_PLACEMENT,
+    )
     b = _Builder(db)
     b.travel()
     teacher = b.teacher()

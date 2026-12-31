@@ -10,10 +10,12 @@ Une ligne par couple (teacher, ref_grade), générée automatiquement à la cré
 architecture.md §15.G). Consommée par backend/app/modules/timetable_preparation/models/teacher_assignment_solver.py.
 """
 from typing import Optional
-from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
-from sqlalchemy import Integer, ForeignKey
-from backend.app.core.models.base import Base
+
+from sqlalchemy import ForeignKey, Integer
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
+
 from backend.app.core.i18n import N_
+from backend.app.core.models.base import Base
 
 
 class TeacherGradePreference(Base):

@@ -16,8 +16,8 @@ from typing import Optional
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import DBAPIError
 
-from backend.app.core.config import settings, build_database_url, DatabaseBackend
 from backend.app.core import db_registry
+from backend.app.core.config import DatabaseBackend, build_database_url, settings
 from backend.app.core.i18n import _
 
 logger = logging.getLogger(__name__)

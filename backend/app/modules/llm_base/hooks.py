@@ -5,8 +5,8 @@ from sqlalchemy.orm import Session
 
 def post_install(db: Session):
     """Paramètres d'une base neuve (Albert, clé vide) et groupe « Assistant » pour tous les comptes."""
-    from backend.app.core.modules.security import sync_rights
     from backend.app.core.models.user import User
+    from backend.app.core.modules.security import sync_rights
     from backend.app.modules.llm_base.models.settings import DEFAULTS
     from backend.app.modules.llm_base.models.user import ASSISTANT_GROUP, add_to_assistant_group
 

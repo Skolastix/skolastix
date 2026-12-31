@@ -6,10 +6,15 @@ Module pur, sans base : ces tests ne montent aucune session. Les fichiers de
 backend/tests/fixtures/ sont repris de exemple1/ du dossier d'analyse XML_STS_SCONET.
 """
 import pathlib
+
 import pytest
 
 from backend.app.modules.base_school_french.models.eleves_flux import (
-    ElevesFluxError, parse_eleves, parse_responsables, ElevesFlux, ResponsablesFlux,
+    ElevesFlux,
+    ElevesFluxError,
+    ResponsablesFlux,
+    parse_eleves,
+    parse_responsables,
 )
 
 FIXTURES = pathlib.Path(__file__).parent / "fixtures"

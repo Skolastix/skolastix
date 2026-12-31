@@ -62,6 +62,7 @@ def main(argv=None) -> int:
 
     if args.command == "ensure-config":
         from pathlib import Path
+
         from backend.app.core.modules.instance_file import ensure_modules_line
         for message in ensure_modules_line(Path(args.path)):
             print(message)

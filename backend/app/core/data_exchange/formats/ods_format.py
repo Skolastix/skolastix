@@ -56,7 +56,8 @@ def _text_of(node) -> str:
 def read(content: bytes, sheet: Optional[str] = None) -> Table:
     from odf.namespaces import TABLENS
     from odf.opendocument import load
-    from odf.table import Table as OdfTable, TableCell, TableRow, CoveredTableCell
+    from odf.table import CoveredTableCell, TableCell, TableRow
+    from odf.table import Table as OdfTable
 
     check_archive(content)
     try:
@@ -103,7 +104,8 @@ def read(content: bytes, sheet: Optional[str] = None) -> Table:
 def write(header: list[str], rows: list[list[Any]]) -> bytes:
     from odf.opendocument import OpenDocumentSpreadsheet
     from odf.style import Style, TextProperties
-    from odf.table import Table as OdfTable, TableCell, TableRow
+    from odf.table import Table as OdfTable
+    from odf.table import TableCell, TableRow
     from odf.text import P
 
     document = OpenDocumentSpreadsheet()

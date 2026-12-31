@@ -1,8 +1,10 @@
 from typing import Optional
+
+from sqlalchemy import ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy import Integer, String, ForeignKey
-from backend.app.core.models.base import Base, mark_as_copy
+
 from backend.app.core.i18n import N_
+from backend.app.core.models.base import Base, mark_as_copy
 
 
 class RefExternalSchool(Base):

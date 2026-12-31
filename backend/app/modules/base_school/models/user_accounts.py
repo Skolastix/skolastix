@@ -3,10 +3,11 @@ Comptes et personnes (bloc provisoire ; base_school au lot 8) : l'objet-personne
 `User` (enseignant, personnel, élève, responsable) et les valeurs magiques correspondantes des
 domaines de droits (`user.teacher.id`…). Le socle ne connaît ni ces personnes ni ces valeurs.
 """
-from backend.app.core.access_control import register_magic_value
-from backend.app.core.modules import ModelExtension
-from backend.app.core.models.user import User
 from sqlalchemy.orm import relationship
+
+from backend.app.core.access_control import register_magic_value
+from backend.app.core.models.user import User
+from backend.app.core.modules import ModelExtension
 
 
 class UserPersons(ModelExtension):

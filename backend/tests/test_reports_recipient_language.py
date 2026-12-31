@@ -6,7 +6,6 @@ choix à faire au moment d'imprimer : chaque personne porte une « Langue pour l
 rapport déclare où la trouver (`ReportDef.language_field`). Sans langue, ou pour un rapport qui n'en
 déclare pas, c'est celle de l'utilisateur qui imprime ; et rien ne change alors dans le document.
 """
-import re
 
 import pytest
 from sqlalchemy.orm import sessionmaker

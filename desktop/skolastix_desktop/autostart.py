@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Optional
 
 from .paths import is_windows, python_executable
-from .versions import CURRENT_LINK, link_target, current_name
+from .versions import CURRENT_LINK, current_name, link_target
 
 logger = logging.getLogger("skolastix_desktop.autostart")
 

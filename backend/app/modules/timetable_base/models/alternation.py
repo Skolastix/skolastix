@@ -1,9 +1,11 @@
-from typing import Optional, Any
-from sqlalchemy.orm import Mapped, mapped_column, relationship, Session, object_session
-from sqlalchemy import Column, Integer, String, ForeignKey, Table, Enum
+from typing import Any, Optional
+
+from sqlalchemy import Column, Enum, ForeignKey, Integer, String, Table
+from sqlalchemy.orm import Mapped, Session, mapped_column, object_session, relationship
+
+from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, exposed, mark_as_copy
 from backend.app.modules.timetable_base.models.preference import WeekType
-from backend.app.core.i18n import _, N_
 
 # Périodes couvertes par l'alternance. Un cours hebdomadaire de toute l'année n'en porte aucune :
 # son alternance vaut alors « toutes les semaines de l'année », sans restriction de période.

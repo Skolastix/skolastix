@@ -6,10 +6,12 @@ seedées par init_db.py (raw SQL, contourne create()/les
 supplémentaire ne peut être créée, aucune ne peut être supprimée.
 """
 from typing import Optional
-from sqlalchemy.orm import Mapped, mapped_column, Session
+
 from sqlalchemy import Integer
+from sqlalchemy.orm import Mapped, Session, mapped_column
+
+from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, constrains, exposed
-from backend.app.core.i18n import _, N_
 
 
 def default_hour_day_end_minutes(standard_duration: int) -> int:

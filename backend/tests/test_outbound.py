@@ -11,7 +11,12 @@ import httpx
 import pytest
 
 from backend.app.core.outbound import (
-    BlockedDestination, GuardedTransport, host_allowed, is_public_address, resolve_checked, url_host,
+    BlockedDestination,
+    GuardedTransport,
+    host_allowed,
+    is_public_address,
+    resolve_checked,
+    url_host,
 )
 
 PUSH = ["fcm.googleapis.com", "*.notify.windows.com"]

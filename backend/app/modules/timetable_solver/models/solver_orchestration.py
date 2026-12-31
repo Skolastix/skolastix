@@ -2,9 +2,7 @@ import logging
 import threading
 import time
 
-from backend.app.core import db_registry
-from backend.app.core.database import DEFAULT_DB_NAME
-from backend.app.core.exclusive_mode import exit_exclusive_mode_and_rotate_token, clear_exclusive_mode
+from backend.app.core.exclusive_mode import clear_exclusive_mode, exit_exclusive_mode_and_rotate_token
 from backend.app.modules.timetable_solver.models.config import solver_config
 from backend.app.modules.timetable_solver.models.engine_protocol import SolverEngine, TerminationPolicy
 

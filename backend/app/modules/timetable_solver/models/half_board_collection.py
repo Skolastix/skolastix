@@ -27,8 +27,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app.modules.timetable_base.models.half_board import (
-    EVALUATION_MODE_AUTO, EVALUATION_MODE_DIVISION, EVALUATION_MODE_STUDENTS, HalfBoardService,
-    half_board_balance_enabled, class_evaluation_setting,
+    EVALUATION_MODE_AUTO,
+    EVALUATION_MODE_DIVISION,
+    EVALUATION_MODE_STUDENTS,
+    HalfBoardService,
+    class_evaluation_setting,
+    half_board_balance_enabled,
 )
 
 # Régimes qui déjeunent sur place (SIECLE `CODE_REGIME`) : demi-pensionnaires et internes, codes
@@ -91,6 +95,7 @@ def student_eats_on(student, day: int) -> bool:
 def school_students_query(db: Session, school_id: int):
     """Élèves d'un établissement : ceux de ses classes, et ceux sans classe rattachés par leur MEF."""
     from sqlalchemy import and_, or_
+
     from backend.app.modules.base_school.models.division import Division
     from backend.app.modules.base_school.models.mef import Mef
     from backend.app.modules.base_school.models.student import Student

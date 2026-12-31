@@ -13,7 +13,10 @@ import pytest
 
 from backend.app.core.pdf import ENGINES
 from backend.app.core.pdf.pool import (
-    PrintEngineError, PrintPool, PrintQueueFullError, PrintTimeoutError,
+    PrintEngineError,
+    PrintPool,
+    PrintQueueFullError,
+    PrintTimeoutError,
 )
 from backend.tests.pdf_test_engines import SPEC
 

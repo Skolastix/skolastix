@@ -22,16 +22,20 @@ Portée v1 :
   élève par élève post-calcul (chantier ultérieur, comme chez les trois logiciels comparés).
 """
 from typing import Optional
-from sqlalchemy.orm import Session
-from backend.app.core.models.base import TransientModel, requires_access
-from backend.app.modules.base_school.models.ref_grade import RefGrade
-from backend.app.modules.base_school.models.mef import Mef, MefDivision
-from backend.app.modules.base_school.models.division import Division
-from backend.app.modules.base_school.models.student import Student
-from backend.app.modules.timetable_preparation.models.student_grouping_constraint import StudentGroupingConstraint, StudentGroupingConstraintType
-from backend.app.core.html_text import esc, warnings_html
-from backend.app.core.i18n import _, N_, ngettext
 
+from sqlalchemy.orm import Session
+
+from backend.app.core.html_text import esc, warnings_html
+from backend.app.core.i18n import N_, _, ngettext
+from backend.app.core.models.base import TransientModel, requires_access
+from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.base_school.models.mef import Mef, MefDivision
+from backend.app.modules.base_school.models.ref_grade import RefGrade
+from backend.app.modules.base_school.models.student import Student
+from backend.app.modules.timetable_preparation.models.student_grouping_constraint import (
+    StudentGroupingConstraint,
+    StudentGroupingConstraintType,
+)
 
 CRITERION_MODE_OPTIONS = [
     {"value": "ignore", "label": N_("Ignorer")},

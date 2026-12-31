@@ -8,13 +8,14 @@ Service — un filtrage pourra être ajouté plus tard comme un champ de plus à
 changer la structure du wizard.
 """
 from sqlalchemy.orm import Session
+
+from backend.app.core.html_text import esc, warnings_html
+from backend.app.core.i18n import N_, _, ngettext
 from backend.app.core.models.base import TransientModel, requires_access
+from backend.app.modules.base_school.models.division import Division
 from backend.app.modules.base_school.models.service import Service
 from backend.app.modules.base_school.models.teacher import Teacher
-from backend.app.modules.base_school.models.division import Division
 from backend.app.modules.timetable_preparation.models.teacher_assignment_solver import compute_assignment_proposal
-from backend.app.core.html_text import esc, warnings_html
-from backend.app.core.i18n import _, N_, ngettext
 
 
 def _division_label(service: Service) -> str:

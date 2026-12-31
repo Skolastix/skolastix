@@ -6,9 +6,9 @@ from backend.app.modules.timetable_solver.models.course_placement_common import 
     CourseData,
     PreferenceData,
     TimeslotData,
+    _unsuited_minutes_by_resource,
     construction_order_key,
     order_courses_for_construction,
-    _unsuited_minutes_by_resource,
 )
 
 # Lundi 8 h-12 h, quatre créneaux d'une heure.

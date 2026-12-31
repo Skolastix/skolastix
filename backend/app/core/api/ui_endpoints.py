@@ -1,9 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from backend.app.core.database import get_db, current_db_user
-from backend.app.core.instance_session import InstanceSession, require_instance_session
+from backend.app.core.database import current_db_user, get_db
 from backend.app.core.i18n import _
+from backend.app.core.instance_session import InstanceSession, require_instance_session
 from backend.app.core.modules.ui import iter_panels
 
 router = APIRouter(prefix="/api/ui")
@@ -183,8 +183,8 @@ def whoami(
     from backend.app.core.access_control import resolve_effective_group_objects
     from backend.app.core.instance_admin import is_super_admin
     from backend.app.core.models.user import UserIdentityProvider
-    from backend.app.core.system_mode import sudo
     from backend.app.core.modules.security import EXPORT_GROUP, IMPORT_GROUP
+    from backend.app.core.system_mode import sudo
     group_names = {g.name for g in resolve_effective_group_objects(user)}
     # Mode système délibéré et étroit : l'état de la connexion locale de l'appelant lui-même
     # (un compte ordinaire ne lit pas `user_identity_providers`) ; seul un booléen en sort.

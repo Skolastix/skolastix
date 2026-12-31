@@ -1,10 +1,8 @@
 import enum
-from datetime import date, datetime, time
 from typing import Any, Optional
 
-from sqlalchemy import JSON, Boolean, Column, Enum, Float, ForeignKey, Integer, String, Table, event, select
+from sqlalchemy import JSON, Boolean, Column, Enum, ForeignKey, Integer, String, Table, select
 from sqlalchemy import false as sa_false
-from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from backend.app.core.errors import AppError, declare_error_code
@@ -1194,11 +1192,6 @@ class Course(CoursePlacementActions, Base):
         if self.week_type == CourseWeekType.Q:
             raise ValueError(_("Impossible de placer un cours dont la semaine (A ou B) n'a pas encore été déterminée (quinzaine Q)."))
 
-        from backend.app.modules.base_school.models.division import Division
-        from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
-        from backend.app.modules.base_school.models.teacher import Teacher
-        from backend.app.modules.timetable_base.models.classroom import Classroom
-        from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
         from backend.app.modules.timetable_base.models.timeslot import Timeslot
 
         target_ts = db.query(Timeslot).filter(Timeslot.id == target_ts_id).first()

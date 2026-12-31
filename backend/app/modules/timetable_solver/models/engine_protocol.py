@@ -6,7 +6,7 @@ pendant sa conception (TerminationPolicy neutre, retrait de get_solver_factory d
 import importlib
 import importlib.util
 from dataclasses import dataclass, field
-from typing import Callable, Any, Literal, Optional, get_args
+from typing import Any, Callable, Literal, Optional, get_args
 
 from backend.app.core.errors import AppError, declare_error_code
 from backend.app.core.i18n import N_

@@ -1,7 +1,9 @@
+from sqlalchemy import Boolean, Integer, String
+from sqlalchemy import false as sa_false
 from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import Boolean, Integer, String, false as sa_false
-from backend.app.core.models.base import Base, mark_as_copy
+
 from backend.app.core.i18n import N_
+from backend.app.core.models.base import Base, mark_as_copy
 
 
 class RefAccompanimentProjectType(Base):

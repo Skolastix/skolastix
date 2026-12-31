@@ -8,11 +8,16 @@ création/modification réelle (voir architecture.md, nouvelle sous-section « G
 """
 import json
 import math
+
 from sqlalchemy.orm import Session
-from backend.app.core.models.base import TransientModel, requires_access
-from backend.app.modules.timetable_base.models.time_utils import day_of_week_label, day_of_week_sort_key
-from backend.app.modules.timetable_base.models.time_utils import get_standard_timeslot_duration_options
+
 from backend.app.core.i18n import N_, _, format_time, ngettext
+from backend.app.core.models.base import TransientModel, requires_access
+from backend.app.modules.timetable_base.models.time_utils import (
+    day_of_week_label,
+    day_of_week_sort_key,
+    get_standard_timeslot_duration_options,
+)
 
 # Options à valeur ENTIÈRE (contrairement à SystemSetting.FIRST_DAY_OF_THE_WEEK_OPTIONS, à valeur
 # texte car SystemSetting.value est une colonne string) : le champ du wizard, lui, est un int Python
@@ -182,8 +187,8 @@ def _compute_impacted_course_count(db: Session, day_rows: list[dict], duration: 
     Timeslot.update_timeslot_on_weekgrid_change, même logique de créneaux « supprimés ») — pour
     que l'aperçu chiffré de l'étape de confirmation et l'application réelle restent rigoureusement
     cohérents, sans jamais écrire en base ici."""
-    from backend.app.modules.timetable_base.models.timeslot import Timeslot
     from backend.app.modules.timetable_base.models.course import Course
+    from backend.app.modules.timetable_base.models.timeslot import Timeslot
 
     total = 0
     for row in day_rows:
@@ -438,8 +443,8 @@ class WizardGridSettings(TransientModel):
         display_rows: list,
     ) -> dict:
         from backend.app.core.models.system_setting import SystemSetting
-        from backend.app.modules.timetable_base.models.system_settings import SystemSettingKey
         from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
+        from backend.app.modules.timetable_base.models.system_settings import SystemSettingKey
         from backend.app.modules.timetable_base.models.timeslot import Timeslot
 
         # Ordre imposé : pas horaire -> jours -> récréations -> horaires publics -> régénération

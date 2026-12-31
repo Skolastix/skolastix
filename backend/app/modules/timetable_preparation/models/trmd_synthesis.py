@@ -1,7 +1,9 @@
 from typing import Optional
+
 from sqlalchemy.orm import Session
-from backend.app.core.models.base import TransientModel
+
 from backend.app.core.i18n import N_
+from backend.app.core.models.base import TransientModel
 
 
 def _dedup_shared_reduced_repartitions(rows: list) -> list:
@@ -176,10 +178,10 @@ class TrmdLine(TransientModel):
         L'identifiant d'une ligne est stable (établissement × 100 000 + discipline).
         """
         from backend.app.modules.base_school.models.discipline import Discipline
-        from backend.app.modules.base_school.models.school import School
-        from backend.app.modules.base_school.models.teacher import Teacher, TeacherDiscipline
         from backend.app.modules.base_school.models.mef import Mef, MefService
+        from backend.app.modules.base_school.models.school import School
         from backend.app.modules.base_school.models.service import Service
+        from backend.app.modules.base_school.models.teacher import Teacher, TeacherDiscipline
         from backend.app.modules.timetable_preparation.models.service_planning import ServiceRepartition
         from backend.app.modules.timetable_preparation.models.trmd_budget import TrmdBudget
 

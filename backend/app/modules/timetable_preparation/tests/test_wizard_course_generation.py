@@ -4,24 +4,25 @@ Service/ServiceRepartition/Alignment (voir backend/app/models/wizard_course_gene
 """
 import pytest
 from sqlalchemy.orm import sessionmaker
-from backend.app.core.models.base import Base
+
 from backend.app.core.models import SystemSetting
+from backend.app.core.models.base import Base
 from backend.app.modules.base_school.models.discipline import Discipline
 from backend.app.modules.base_school.models.division import Division
-from backend.app.modules.base_school.models.group import Group
-from backend.app.modules.base_school.models.mef import Mef, MefDivision
+from backend.app.modules.base_school.models.group import Group, Partition
+from backend.app.modules.base_school.models.mef import Mef, MefDivision, MefService
 from backend.app.modules.base_school.models.ref_grade import RefGrade
 from backend.app.modules.base_school.models.school import School
 from backend.app.modules.base_school.models.service import Service
 from backend.app.modules.base_school.models.subject import Subject
 from backend.app.modules.base_school.models.teacher import Teacher
-from backend.app.modules.timetable_base.models.classroom import Classroom
 from backend.app.modules.timetable_base.models.course import Course
 from backend.app.modules.timetable_base.models.timeslot import Timeslot
-from backend.app.modules.timetable_preparation.models.service_planning import ServiceRepartition, Alignment
-from backend.app.modules.base_school.models.mef import MefService
-from backend.app.modules.base_school.models.group import Partition, ClassPart
-from backend.app.modules.timetable_preparation.wizards.course_generation import generate_courses_from_services, WizardCourseGeneration
+from backend.app.modules.timetable_preparation.models.service_planning import Alignment, ServiceRepartition
+from backend.app.modules.timetable_preparation.wizards.course_generation import (
+    WizardCourseGeneration,
+    generate_courses_from_services,
+)
 from backend.tests.db_test_utils import make_test_engine
 
 # Données de départ qui utilisent des champs du module base_school_french (codes nationaux…) :

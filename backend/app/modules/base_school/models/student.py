@@ -6,7 +6,7 @@ from sqlalchemy import false as sa_false
 from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from backend.app.core.i18n import N_, _
-from backend.app.core.models.base import Base, constrains, exposed
+from backend.app.core.models.base import Base, constrains
 from backend.app.core.models.user import HasUserAccount
 from backend.app.core.richtext import RichText
 from backend.app.modules.base_school.models.document_language import HasDocumentLanguage, document_language_column

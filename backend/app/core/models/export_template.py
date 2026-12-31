@@ -9,7 +9,8 @@ crée, modifie ou supprime que les siens ; Consultation lit les siens et ceux pa
 import json
 from typing import Optional
 
-from sqlalchemy import Boolean, ForeignKey, String, Text, false as sa_false
+from sqlalchemy import Boolean, ForeignKey, String, Text
+from sqlalchemy import false as sa_false
 from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from backend.app.core.i18n import N_, _

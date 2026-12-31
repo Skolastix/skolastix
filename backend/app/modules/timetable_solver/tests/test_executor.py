@@ -15,7 +15,12 @@ from sqlalchemy import create_engine, event, select
 from sqlalchemy.orm import sessionmaker
 
 from backend.app.core.exclusive_mode import (
-    claim_job, exclusive_mode_state, read_job, recover_job, request_job, cancel_queued_job,
+    cancel_queued_job,
+    claim_job,
+    exclusive_mode_state,
+    read_job,
+    recover_job,
+    request_job,
 )
 from backend.app.core.runtime_files import FileLock
 

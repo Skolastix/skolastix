@@ -13,21 +13,31 @@ from typing import Iterable, List, Optional
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from backend.app.modules.base_school.models.teacher import Teacher
-from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
 from backend.app.modules.base_school.models.division import Division
-from backend.app.modules.timetable_base.models.timeslot import Timeslot
-from backend.app.modules.timetable_base.models.course import Course
 from backend.app.modules.base_school.models.group import ClassPartLink, Group, Partition
-from backend.app.modules.timetable_base.models.preference import ResourcePreference
-from backend.app.modules.timetable_base.models.constraint import ResourceConstraint, CourseToCourseConstraint, SubjectToSubjectConstraint
+from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
 from backend.app.modules.base_school.models.period import Period
-from backend.app.modules.timetable_solver.models.period_masks import build_period_masks, combined_period_mask
-from backend.app.modules.timetable_solver.models.half_board_collection import (
-    HalfBoardData, HalfBoardProfileData, HalfBoardServiceData, gather_half_board_data,
+from backend.app.modules.base_school.models.teacher import Teacher
+from backend.app.modules.timetable_base.models.constraint import (
+    CourseToCourseConstraint,
+    ResourceConstraint,
+    SubjectToSubjectConstraint,
 )
+from backend.app.modules.timetable_base.models.course import Course
+from backend.app.modules.timetable_base.models.preference import ResourcePreference
+from backend.app.modules.timetable_base.models.timeslot import Timeslot
+from backend.app.modules.timetable_solver.models.half_board_collection import (
+    HalfBoardProfileData,
+    HalfBoardServiceData,
+    gather_half_board_data,
+)
+from backend.app.modules.timetable_solver.models.period_masks import build_period_masks, combined_period_mask
 from backend.app.modules.timetable_solver.models.sites_collection import (
-    SiteMaxChangesData, SiteSegmentData, SiteTravelData, SiteUnitData, gather_sites_data,
+    SiteMaxChangesData,
+    SiteSegmentData,
+    SiteTravelData,
+    SiteUnitData,
+    gather_sites_data,
 )
 
 
@@ -377,7 +387,8 @@ def gather_detached_students(db: Session) -> dict:
     (Course._cascade_resources_to_parent). Une ligne vise toujours un cours réel (simple ou enfant).
     """
     from backend.app.modules.timetable_base.models.student_course_adjustment import (
-        StudentCourseAdjustment, StudentCourseAdjustmentMode,
+        StudentCourseAdjustment,
+        StudentCourseAdjustmentMode,
     )
 
     top_level = top_level_course_resolver(db)

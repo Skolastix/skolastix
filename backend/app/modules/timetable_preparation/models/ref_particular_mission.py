@@ -1,8 +1,8 @@
-from typing import Optional
-from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import Integer, String
-from backend.app.core.models.base import Base, mark_as_copy
+from sqlalchemy.orm import Mapped, mapped_column
+
 from backend.app.core.i18n import N_
+from backend.app.core.models.base import Base, mark_as_copy
 
 
 class RefParticularMission(Base):

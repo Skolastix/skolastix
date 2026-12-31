@@ -24,15 +24,18 @@ import pytest
 from fastapi import BackgroundTasks, HTTPException, Response
 from sqlalchemy.orm import sessionmaker
 
+from backend.app.core import master_auth
+from backend.app.core.api.auth_endpoints import (
+    LocalLoginPayload,
+    PasswordResetRequestPayload,
+    login_local,
+    password_reset_request,
+)
 from backend.app.core.config import settings
 from backend.app.core.log_context import DbContextFilter
 from backend.app.core.log_privacy import identifier_fingerprint
-from backend.app.core import master_auth
-from backend.app.core.api.auth_endpoints import (
-    LocalLoginPayload, PasswordResetRequestPayload, login_local, password_reset_request,
-)
-from backend.app.core.models.base import Base
 from backend.app.core.models import User, UserIdentityProvider
+from backend.app.core.models.base import Base
 from backend.tests.db_test_utils import make_test_engine
 
 FAIL2BAN_DIR = Path(__file__).resolve().parents[2] / "deploy" / "fail2ban"

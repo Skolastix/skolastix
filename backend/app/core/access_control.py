@@ -18,7 +18,9 @@ import json
 from datetime import date, datetime, time
 from typing import Optional, Protocol
 
-from sqlalchemy import Boolean, Enum as SqlEnum, and_, cast, false, inspect, not_, null, or_, true
+from sqlalchemy import Boolean, and_, cast, false, inspect, not_, null, or_, true
+from sqlalchemy import Enum as SqlEnum
+
 from backend.app.core.i18n import _
 from backend.app.core.richtext import RichText, escape_search_term
 
@@ -31,6 +33,7 @@ def system_user(user):
     sans utilisateur : renvoyé tel quel.
     """
     from sqlalchemy.orm import object_session
+
     from backend.app.core.system_mode import current_user_id, system_session
 
     session = object_session(user) if user is not None else None
@@ -43,8 +46,8 @@ def system_user(user):
 
 def current_user(db):
     """L'utilisateur courant de la session (`db.skolastix_user_id`), vu sans filtre ; None en mode système."""
-    from backend.app.core.system_mode import current_user_id, system_session
     from backend.app.core.models.user import User
+    from backend.app.core.system_mode import current_user_id, system_session
 
     user_id = current_user_id(db)
     if user_id is None:

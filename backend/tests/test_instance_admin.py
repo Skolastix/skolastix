@@ -9,25 +9,29 @@ core/db_admin_ops.py) et les routes HTTP (api/instance_endpoints.py) sont couver
 via curl (voir architecture.md §19) plutôt qu'ici : elles touchent le système de fichiers/lancent
 des sous-processus, hors du périmètre habituel (SQLite RAM / Postgres jetable) de cette suite.
 """
-import time
 from types import SimpleNamespace
 from unittest import mock
 
 import pytest
+from fastapi import HTTPException
 from sqlalchemy.orm import sessionmaker
-from backend.app.core.models.base import Base
-from backend.app.core.models import User, UserIdentityProvider, ResGroup
-from backend.tests.db_test_utils import make_test_engine
-from backend.app.core.config import settings, SuperAdminPair
+
 from backend.app.core import master_auth
-from backend.app.core.master_auth import verify_master_password, MASTER_PROVIDER_KEY, MASTER_SUBJECT
+from backend.app.core.api.ui_endpoints import whoami
+from backend.app.core.config import SuperAdminPair, settings
+from backend.app.core.database import current_db_user
 from backend.app.core.instance_admin import (
-    is_super_admin, is_db_admin, administrable_databases, require_admin_of, databases_for_identity,
+    administrable_databases,
+    databases_for_identity,
+    is_db_admin,
+    is_super_admin,
+    require_admin_of,
 )
 from backend.app.core.instance_session import InstanceSession
-from backend.app.core.database import current_db_user
-from backend.app.core.api.ui_endpoints import whoami
-from fastapi import HTTPException
+from backend.app.core.master_auth import MASTER_PROVIDER_KEY, MASTER_SUBJECT, verify_master_password
+from backend.app.core.models import ResGroup, User, UserIdentityProvider
+from backend.app.core.models.base import Base
+from backend.tests.db_test_utils import make_test_engine
 
 test_engine = make_test_engine()
 TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)

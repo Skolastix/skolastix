@@ -9,12 +9,13 @@ wizard_eleves_import.py. Chaque fichier est parsé indépendamment : ce sont deu
 distincts (`Exploitation > Exports standard`), pas deux sections d'un même document.
 """
 from dataclasses import dataclass, field
+from xml.etree.ElementTree import ParseError
 
 from defusedxml import ElementTree as ET
 from defusedxml.common import DefusedXmlException
-from xml.etree.ElementTree import ParseError
 
-from backend.app.core.xml_text import text as _text, first_label as _first_label
+from backend.app.core.xml_text import first_label as _first_label
+from backend.app.core.xml_text import text as _text
 
 ELEVES_ROOT_TAG = "BEE_ELEVES"
 RESPONSABLES_ROOT_TAG = "BEE_RESPONSABLES"

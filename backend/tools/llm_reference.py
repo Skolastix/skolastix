@@ -20,7 +20,6 @@ shell). La base doit avoir l'assistant configuré (Paramètres › Réglages, ru
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import sys
 import time

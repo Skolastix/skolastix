@@ -282,6 +282,7 @@ def rebuild_sqlite_table(connection: Connection, table) -> None:
     # renommage de la nouvelle. Renommer d'abord l'ancienne ferait réécrire par SQLite (≥ 3.26) les
     # clés étrangères des autres tables vers le nom temporaire, ensuite supprimé.
     import re
+
     from sqlalchemy.schema import CreateTable
     temporary = f"_rebuild_{table.name}"
     create_sql = str(CreateTable(table).compile(dialect=connection.dialect))

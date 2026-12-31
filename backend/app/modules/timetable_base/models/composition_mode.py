@@ -7,11 +7,13 @@ Les modes (1-9) appliquent ensuite la logique temporelle (alternances, décalage
 """
 
 import json
+
 from sqlalchemy.orm import Session
-from backend.app.modules.timetable_base.models.course import Course
-from backend.app.core.models.base import TransientModel
-from backend.app.core.i18n import _, N_
+
 from backend.app.core.errors import AppError, declare_error_code
+from backend.app.core.i18n import N_, _
+from backend.app.core.models.base import TransientModel
+from backend.app.modules.timetable_base.models.course import Course
 
 
 class CompositionError(AppError):
@@ -172,7 +174,11 @@ class CompositionModes:
         CompositionModes.materialize_pending_resources). materialize=True (compose_by_mode legacy,
         jamais appelé depuis le wizard) : comportement historique inchangé.
         """
-        from backend.app.modules.base_school.models.group import find_partition, find_or_create_partition, PartitionSpecialType
+        from backend.app.modules.base_school.models.group import (
+            PartitionSpecialType,
+            find_or_create_partition,
+            find_partition,
+        )
 
         # --- CLASS_PART : regroupement par division, identique au comportement historique ---
         subjects_by_division: dict[int, set] = {}
@@ -493,7 +499,11 @@ class CompositionModes:
         directement : Course._cascade_resources_to_parent s'en charge automatiquement dès que
         Course.create() est appelé juste après pour chaque enfant (voir architecture.md).
         """
-        from backend.app.modules.base_school.models.group import find_or_create_partition, find_or_create_group, PartitionSpecialType
+        from backend.app.modules.base_school.models.group import (
+            PartitionSpecialType,
+            find_or_create_group,
+            find_or_create_partition,
+        )
 
         # Deux natures de jeton en attente (voir _resolve_dynamic_part_class) : CLASS_PART (une
         # Partition par matières, comportement historique) et dédoublement HALF_GENDER/HALF_ALPHA

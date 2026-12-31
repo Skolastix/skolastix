@@ -20,13 +20,14 @@ message ici casserait fail2ban en silence.
 """
 import ipaddress
 import logging
+
 from argon2 import PasswordHasher
-from argon2.exceptions import VerifyMismatchError, InvalidHash
+from argon2.exceptions import InvalidHash, VerifyMismatchError
 from fastapi import HTTPException, Request
 
-from backend.app.core.config import settings
-from backend.app.core.client_ip import client_ip as _client_ip
 from backend.app.core import rate_limit
+from backend.app.core.client_ip import client_ip as _client_ip
+from backend.app.core.config import settings
 from backend.app.core.i18n import _
 
 logger = logging.getLogger(__name__)

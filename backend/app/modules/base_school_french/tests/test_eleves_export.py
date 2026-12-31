@@ -3,21 +3,24 @@ Tests de l'export élèves/groupes vers SIECLE (backend/app/core/eleves_export.p
 backend/app/models/wizard_eleves_export.py).
 """
 from datetime import date
-import pytest
-from sqlalchemy.orm import sessionmaker
 from xml.etree import ElementTree as ET
 
-from backend.app.core.models.base import Base
+import pytest
+from sqlalchemy.orm import sessionmaker
+
 from backend.app.core.models import SystemSetting
+from backend.app.core.models.base import Base
 from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.base_school.models.group import ClassPart, Group, Partition
 from backend.app.modules.base_school.models.mef import Mef, MefDivision
 from backend.app.modules.base_school.models.ref_grade import RefGrade
 from backend.app.modules.base_school.models.school import School
-from backend.app.modules.base_school.models.student import Student
-from backend.app.modules.base_school.models.group import Partition, ClassPart, Group
-from backend.app.modules.base_school.models.student import StudentClassPartLink
+from backend.app.modules.base_school.models.student import Student, StudentClassPartLink
 from backend.app.modules.base_school_french.models.eleves_export import (
-    build_import_eleves, export_filename, eligible_and_excluded_students, ElevesExportError,
+    ElevesExportError,
+    build_import_eleves,
+    eligible_and_excluded_students,
+    export_filename,
     validate_against_schema,
 )
 from backend.app.modules.base_school_french.wizards.eleves_export import WizardElevesExport

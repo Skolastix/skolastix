@@ -9,10 +9,13 @@ Plusieurs lignes pour un même (modèle, groupe) se combinent en OR ; AUCUNE lig
 aucun accès, pour quiconque (voir CRUDMixin, base.py).
 """
 from typing import Optional
-from sqlalchemy import Table, Column, Integer, String, Boolean, ForeignKey, Text, false as sa_false
-from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
+
+from sqlalchemy import Boolean, Column, ForeignKey, Integer, String, Table, Text
+from sqlalchemy import false as sa_false
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
+
+from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base
-from backend.app.core.i18n import _, N_
 
 res_group_implied = Table(
     "res_group_implied",

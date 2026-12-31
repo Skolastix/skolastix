@@ -78,6 +78,7 @@ def test_exact_name_wins_when_two_spellings_coexist(tmp_path):
 
 def test_find_by_name_matches_a_siecle_label():
     from sqlalchemy.orm import sessionmaker
+
     from backend.app.core.models.base import Base
     from backend.app.modules.base_school.models.ref_country import RefCountry
     from backend.tests.db_test_utils import make_test_engine

@@ -3,9 +3,8 @@ Tests pour la validation d'unicité des IDs de menu dans ui.json (voir
 backend/app/core/api/ui_endpoints.py::validate_menu_ids) — condition nécessaire à la résolution d'un
 chemin d'URL de navigation (ex: /timetable_root/courses_setting/courses_constraints_tab).
 """
-import json
-import os
 import pytest
+
 from backend.app.core.api.ui_endpoints import validate_menu_ids
 
 
