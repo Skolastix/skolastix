@@ -154,7 +154,7 @@ const contextLine = ref('');
 
 const widthRef = computed({ get: () => assistant.width, set: (value: number) => { assistant.width = value; } });
 const { dragging, start: startResize } = useResizableWidth({
-  width: widthRef as any,
+  width: widthRef,
   edge: 'left',
   min: MIN_PANEL_WIDTH,
   max: () => Math.max(MIN_PANEL_WIDTH, Math.floor(window.innerWidth * MAX_PANEL_RATIO)),

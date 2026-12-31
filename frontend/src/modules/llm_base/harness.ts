@@ -4,9 +4,10 @@
 //
 // Fonctions pures autant que possible (le relais et les outils sont passés en paramètres) : la boucle
 // se teste sans serveur ni modèle (harness.test.ts).
-import type { LlmTool, LlmToolContext } from '../registry';
+import type { LlmJsonSchema, LlmTool, LlmToolArgs, LlmToolContext } from '../registry';
 import type { ApiMessage, ToolDefinition } from './api';
 import { $gettext } from '../../i18n';
+import { isRecord } from '../../utils/records';
 
 /** Nombre maximal d'appels au modèle pour une même question (spec §6.C). */
 export const MAX_ROUNDS = 8;
@@ -38,13 +39,13 @@ function typeMatches(expected: string, value: unknown): boolean {
 }
 
 /** Message d'erreur pour le modèle, ou null si les paramètres conviennent. */
-export function validateArgs(schema: Record<string, any>, args: unknown): string | null {
+export function validateArgs(schema: LlmJsonSchema, args: unknown): string | null {
   if (typeof args !== 'object' || args === null || Array.isArray(args)) return 'les paramètres doivent former un objet JSON';
   const record = args as Record<string, unknown>;
   for (const name of schema.required || []) {
     if (record[name] === undefined || record[name] === null) return `paramètre obligatoire manquant : ${name}`;
   }
-  const properties: Record<string, any> = schema.properties || {};
+  const properties: Record<string, LlmJsonSchema> = schema.properties || {};
   for (const [name, value] of Object.entries(record)) {
     const property = properties[name];
     if (!property) {
@@ -78,7 +79,7 @@ export async function executeToolCall(
   const name = call.function.name;
   const tool = tools.get(name);
   if (!tool) return { content: JSON.stringify({ error: `Outil inconnu : ${name}.` }), trace: $gettext('Outil inconnu : %{name}', { name }) };
-  let args: Record<string, any>;
+  let args: LlmToolArgs;
   try {
     args = call.function.arguments ? JSON.parse(call.function.arguments) : {};
   } catch {
@@ -95,9 +96,9 @@ export async function executeToolCall(
       // trace facultative
     }
     return { content: serializeResult(result, context.budget), trace };
-  } catch (error: any) {
+  } catch (error: unknown) {
     // Erreur de l'outil (droit refusé, ressource inconnue…) : renvoyée au modèle, qui peut se corriger.
-    return { content: JSON.stringify({ error: String(error?.message || error) }), trace: name };
+    return { content: JSON.stringify({ error: String((isRecord(error) && error.message) || error) }), trace: name };
   }
 }
 

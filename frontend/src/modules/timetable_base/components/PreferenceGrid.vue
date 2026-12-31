@@ -165,26 +165,26 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
-import { Teacher, NonTeachingStaff, Classroom, Division, Timeslot } from '../types';
+import { Teacher, NonTeachingStaff, Classroom, Division, Timeslot, type Course, type GridPeriod, type NamedRecord } from '../types';
 import GridContainer from './GridContainer.vue';
 import BrushPalette from './BrushPalette.vue';
 import { useTimeslotGrid, findTimeslotAt } from '../composables/useTimeslotGrid';
 import { useGenericCache } from '../../../composables/useGenericCache';
 import { apiFetch, fetchAllGenericItems } from '../../../services/api';
-import { $gettext, $ngettext } from '../../../i18n';
+import { $gettext } from '../../../i18n';
 
 const props = withDefaults(defineProps<{
   teachers: Teacher[];
   nonTeachingStaffs?: NonTeachingStaff[];
   classrooms: Classroom[];
   divisions: Division[];
-  courses?: any[];
+  courses?: Course[];
   timeslots: Timeslot[];
   resourceTypeProp?: 'Teacher' | 'NonTeachingStaff' | 'Classroom' | 'Division' | 'Course';
   resourceIdProp?: number | null;
   resourceIdsProp?: number[];
   hideSelectors?: boolean;
-  schools?: any[];
+  schools?: NamedRecord[];
   hideWeekSelectorProp?: boolean;
   hidePeriodSelectorProp?: boolean;
 }>(), {
@@ -207,14 +207,26 @@ const resourceIds = ref<number[]>([]);
 const activeBrush = ref<'Preferred' | 'Undesirable' | 'Unsuited' | 'Neutral'>('Unsuited');
 const showLegendModal = ref(false);
 
-const rawPreferences = ref<Record<number, any[]>>({});
+/** Préférence d'une ressource sur un créneau (liste générique `resource_preferences`) ; celles que
+ *  la grille vient de peindre n'ont pas encore d'identifiant. */
+type PreferenceRow = {
+  id?: number;
+  resource_type: string;
+  resource_id: number;
+  timeslot_id: number;
+  preference_level: string;
+  week_type: string;
+  period_ids?: number[] | null;
+};
+
+const rawPreferences = ref<Record<number, PreferenceRow[]>>({});
 const preferencesMap = ref<Record<string, string>>({});
 
 const selectedWeekType = ref<'W' | 'A' | 'B'>('W');
 const selectedPeriodTypeId = ref<number | null>(null);
 const selectedPeriodIds = ref<number[]>([]);
 
-const { currentStandardDuration, subCellCount, getCellKey, days, hours, isTimeslotActive } = useTimeslotGrid(computed(() => props.timeslots));
+const { currentStandardDuration, days, hours, isTimeslotActive } = useTimeslotGrid(computed(() => props.timeslots));
 
 const resourceListMap = computed(() => ({
   Teacher: props.teachers || [],
@@ -232,7 +244,7 @@ const activeResource = computed(() => {
   if (resourceIds.value.length === 0) return null;
   const id = resourceIds.value[0];
   const options = resourceListMap.value[resourceType.value as keyof typeof resourceListMap.value] || [];
-  return options.find((r: any) => r.id === id) || null;
+  return options.find((r) => r.id === id) || null;
 });
 
 const schoolId = computed(() => activeResource.value?.school_id || null);
@@ -241,14 +253,9 @@ const schoolId = computed(() => activeResource.value?.school_id || null);
 // useGenericCache, architecture.md §15.T) : period_types dupliquait auparavant exactement
 // periodTypesList (App.vue), et periods son propre fetch local — désormais une seule entrée de
 // cache par clé, partagée avec App.vue/PeriodTransitionManager pour la même école.
-const { items: allPeriodTypes } = useGenericCache('period_types');
+const { items: allPeriodTypes } = useGenericCache<NamedRecord>('period_types');
 const periodsFilter = computed(() => (schoolId.value ? { school_id: schoolId.value } : null));
-const { items: allPeriods } = useGenericCache('periods', periodsFilter, computed(() => !!schoolId.value));
-
-const filteredPeriodTypes = computed(() => {
-  const activePtIds = Array.from(new Set(allPeriods.value.map(p => p.period_type_id)));
-  return allPeriodTypes.value.filter(pt => activePtIds.includes(pt.id));
-});
+const { items: allPeriods } = useGenericCache<GridPeriod>('periods', periodsFilter, computed(() => !!schoolId.value));
 
 const periodsOfType = computed(() => {
   if (!selectedPeriodTypeId.value) return [];
@@ -261,22 +268,6 @@ watch(schoolId, () => {
   selectedPeriodTypeId.value = null;
   selectedPeriodIds.value = [];
 }, { immediate: true });
-
-function onPeriodTypeChange() {
-  if (selectedPeriodTypeId.value) {
-    selectedPeriodIds.value = periodsOfType.value.map(p => p.id);
-  } else {
-    selectedPeriodIds.value = [];
-  }
-  loadPreferences();
-}
-
-function onPeriodCheckboxChange(pId: number) {
-  if (selectedPeriodIds.value.length === 0) {
-    selectedPeriodIds.value = [pId];
-  }
-  loadPreferences();
-}
 
 // Recharger les préférences quand les filtres changent via GridFilterBar (v-model)
 watch(selectedWeekType, () => {
@@ -301,16 +292,6 @@ watch(selectedPeriodIds, () => {
     loadPreferences();
   }
 }, { deep: true });
-
-const currentResourceName = computed(() => {
-  if (resourceIds.value.length > 1) {
-    return $ngettext('%{count} ressources sélectionnées', '%{count} ressources sélectionnées', resourceIds.value.length, { count: resourceIds.value.length });
-  }
-  const id = resourceIds.value[0];
-  if (!id) return '';
-  const option = resourceOptions.value.find(o => o.id === id);
-  return option ? option.name : '';
-});
 
 // Synchronisation des props vers l'état interne
 watch(() => props.resourceTypeProp, (newVal) => {
@@ -357,7 +338,7 @@ watch(resourceIds, () => {
   }
 }, { deep: true });
 
-function findMatchingPreferences(resourceId: number, day: number, hour: number): any[] {
+function findMatchingPreferences(resourceId: number, day: number, hour: number): PreferenceRow[] {
   const ts = findTimeslotAt(props.timeslots, day, hour);
   if (!ts) return [];
   
@@ -386,7 +367,7 @@ function findMatchingPreferences(resourceId: number, day: number, hour: number):
       // OU si elle intersecte les périodes sélectionnées
       matches = matches.filter(p => {
         const pIds = p.period_ids || [];
-        return pIds.length === 0 || pIds.some((pid: number) => filterPeriodIds.includes(pid));
+        return pIds.length === 0 || pIds.some((pid) => filterPeriodIds.includes(pid));
       });
     }
   }
@@ -475,7 +456,7 @@ async function loadPreferences() {
     //    pagine jusqu'à tout avoir (voir services/api.ts).
     const results = await Promise.all(
       ids.map(id =>
-        fetchAllGenericItems('resource_preferences', undefined, {
+        fetchAllGenericItems<PreferenceRow>('resource_preferences', undefined, {
           resource_type: resourceType.value,
           resource_id: id,
         })
@@ -486,7 +467,7 @@ async function loadPreferences() {
       )
     );
     
-    const newRawPrefs: Record<number, any[]> = {};
+    const newRawPrefs: Record<number, PreferenceRow[]> = {};
     results.forEach(({ id, items }) => {
       newRawPrefs[id] = items;
     });
@@ -506,7 +487,6 @@ async function paintCell(day: number, hour: number) {
   const ts = findTimeslotAt(props.timeslots, day, hour);
   if (!ts) return;
 
-  const key = `${day}-${hour}`;
   const newLevel = activeBrush.value;
 
   // Sauvegarder les valeurs precedentes en cas d'erreur (rollback)
@@ -519,7 +499,7 @@ async function paintCell(day: number, hour: number) {
     }
 
     const existings = rawPreferences.value[id].filter(
-      (p: any) => p.timeslot_id === ts.id
+      (p) => p.timeslot_id === ts.id
     );
 
     // Déterminer la période active / type de période
@@ -532,7 +512,8 @@ async function paintCell(day: number, hour: number) {
     } else {
       for (const ext of existings) {
         if (ext.period_ids && ext.period_ids.length > 0) {
-          const pObj = allPeriods.value.find(p => p.id === ext.period_ids[0]);
+          const firstPeriodId = ext.period_ids[0];
+          const pObj = allPeriods.value.find(p => p.id === firstPeriodId);
           if (pObj) {
             periodTypeId = pObj.period_type_id;
             break;
@@ -542,7 +523,7 @@ async function paintCell(day: number, hour: number) {
     }
 
     const isAnnual = !selectedPeriodIds.value || selectedPeriodIds.value.length === 0;
-    const finalPrefs: any[] = [];
+    const finalPrefs: { week_type: string; preference_level: string; period_ids: number[] }[] = [];
 
     if (periodTypeId !== null) {
       const typePeriods = allPeriods.value.filter(p => p.period_type_id === periodTypeId);
@@ -581,7 +562,7 @@ async function paintCell(day: number, hour: number) {
       }
 
       // Reconstruire candidats
-      const candidates: any[] = [];
+      const candidates: { w: string; lvl: string; pids: number[] }[] = [];
       for (const w of ["A", "B"]) {
         const levelsInW = new Set(typePeriods.map(p => grid[`${w}-${p.id}`]));
         levelsInW.forEach(lvl => {
@@ -641,7 +622,7 @@ async function paintCell(day: number, hour: number) {
       }
 
       // Reconstruire candidats
-      const candidates: any[] = [];
+      const candidates: { w: string; lvl: string }[] = [];
       for (const w of ["A", "B"]) {
         const lvl = grid[w];
         if (lvl !== "Neutral") {
@@ -667,7 +648,7 @@ async function paintCell(day: number, hour: number) {
 
     // Retirer les anciennes préférences pour ce créneau
     rawPreferences.value[id] = rawPreferences.value[id].filter(
-      (p: any) => p.timeslot_id !== ts.id
+      (p) => p.timeslot_id !== ts.id
     );
 
     // Ajouter les nouvelles préférences construites
@@ -828,7 +809,7 @@ function updateTooltip(day: number, hour: number, event: MouseEvent) {
   
   const content = resourceIds.value.map(id => {
     const resOpt = resourceOptions.value.find(o => o.id === id);
-    const resourceName = resOpt ? resOpt.display_name : $gettext('Ressource %{id}', { id });
+    const resourceName = resOpt ? resOpt.display_name ?? '' : $gettext('Ressource %{id}', { id });
     const prefs = (rawPreferences.value[id] || []).filter(p => p.timeslot_id === ts.id);
     
     const details = prefs.map(pref => {
@@ -901,7 +882,7 @@ function onCellMouseMove(day: number, hour: number, event: MouseEvent) {
   updateTooltip(day, hour, event);
 }
 
-function onCellMouseLeave(day: number, hour: number) {
+function onCellMouseLeave() {
   hideTooltip();
 }
 

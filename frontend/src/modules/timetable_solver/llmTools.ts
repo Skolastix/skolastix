@@ -5,6 +5,11 @@
 // modèle (§8).
 import { getModuleHooks, type LlmTool } from '../registry';
 import * as api from './api';
+import type { Timeslot } from '../timetable_base/types';
+import { isRecord } from '../../utils/records';
+
+/** Champ d'un résultat d'outil, pour sa trace (`summarize`). */
+const resultField = (result: unknown, key: string): unknown => (isRecord(result) ? result[key] : undefined);
 
 const DAY_NAMES = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 const hhmm = (minutes: number) => `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, '0')}`;
@@ -24,10 +29,10 @@ const getScore: LlmTool = {
       .sort((a, b) => a.hard - b.hard || a.medium - b.medium || a.soft - b.soft);
     return { hard: score.hard_score, medium: score.medium_score, soft: score.soft_score, summary: score.summary, constraints: matches };
   },
-  summarize: (_args, result) => `Calculé : score (${result?.hard ?? '?'}H / ${result?.medium ?? '?'}M / ${result?.soft ?? '?'}S)`,
+  summarize: (_args, result) => `Calculé : score (${resultField(result, 'hard') ?? '?'}H / ${resultField(result, 'medium') ?? '?'}M / ${resultField(result, 'soft') ?? '?'}S)`,
 };
 
-const explainPlacement: LlmTool = {
+const explainPlacement: LlmTool<{ course_id: number; timeslot_id?: number }> = {
   name: 'explain_placement',
   description: 'Pourquoi un cours peut ou non aller sur chaque créneau, d\'après le moteur de calcul (aide au placement) : créneaux possibles, créneaux bloqués regroupés par contrainte dure en cause, meilleurs créneaux ; ou le détail d\'un créneau donné. Seule source admise pour expliquer un placement.',
   parameters: {
@@ -42,12 +47,13 @@ const explainPlacement: LlmTool = {
     const [fetchHeatmap] = getModuleHooks('fetchHeatmap');
     const heatmap = fetchHeatmap ? await fetchHeatmap(args.course_id) : null;
     if (!heatmap) return { error: 'Aide au placement indisponible pour ce cours.' };
-    const slots = new Map((await context.readAll('timeslots')).map((slot) => [slot.id, slot]));
+    // Créneaux tels que la route générique les lit (schéma de lecture `timeslots`).
+    const slots = new Map(((await context.readAll('timeslots')) as Timeslot[]).map((slot) => [slot.id, slot]));
     const label = (id: string) => {
       const slot = slots.get(Number(id));
       return slot ? `${DAY_NAMES[slot.day_of_week % 7]} ${hhmm(slot.minutes_from_midnight)}` : `créneau ${id}`;
     };
-    const entries = Object.entries<any>(heatmap).filter(([, value]) => value && typeof value === 'object');
+    const entries = Object.entries(heatmap).filter(([, value]) => value && typeof value === 'object');
     if (args.timeslot_id !== undefined) {
       const detail = heatmap[String(args.timeslot_id)];
       if (!detail) return { error: `Créneau ${args.timeslot_id} absent de l'aide au placement.` };
@@ -68,7 +74,7 @@ const explainPlacement: LlmTool = {
     const best = [...possible]
       .sort(([, a], [, b]) => (b.medium ?? 0) - (a.medium ?? 0) || (b.soft ?? 0) - (a.soft ?? 0))
       .slice(0, 5)
-      .map(([id, value]) => ({ timeslot_id: Number(id), timeslot: label(id), medium: value.medium, soft: value.soft, reasons: (value.reasons || []).filter((r: any) => r.impact_medium || r.impact_soft) }));
+      .map(([id, value]) => ({ timeslot_id: Number(id), timeslot: label(id), medium: value.medium, soft: value.soft, reasons: (value.reasons || []).filter((r) => r.impact_medium || r.impact_soft) }));
     return {
       course_id: args.course_id,
       timeslots: entries.length,
@@ -80,7 +86,7 @@ const explainPlacement: LlmTool = {
       best,
     };
   },
-  summarize: (args, result) => `Calculé : aide au placement du cours ${args.course_id}${result?.possible !== undefined ? ` (${result.possible} créneaux possibles)` : ''}`,
+  summarize: (args, result) => `Calculé : aide au placement du cours ${args.course_id}${resultField(result, 'possible') !== undefined ? ` (${resultField(result, 'possible')} créneaux possibles)` : ''}`,
 };
 
 const getSolverStatus: LlmTool = {
@@ -90,7 +96,8 @@ const getSolverStatus: LlmTool = {
   async execute() {
     return api.fetchTimetableStatus();
   },
-  summarize: (_args, result) => `Lu : état du calcul (${result?.status ?? '?'})`,
+  summarize: (_args, result) => `Lu : état du calcul (${resultField(result, 'status') ?? '?'})`,
 };
 
-export default [getScore, explainPlacement, getSolverStatus] satisfies LlmTool[];
+const tools: LlmTool[] = [getScore, explainPlacement, getSolverStatus];
+export default tools;

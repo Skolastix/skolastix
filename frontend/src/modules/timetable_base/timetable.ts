@@ -6,14 +6,14 @@
 import { computed, ref, toRaw, watch } from 'vue';
 import type { AppHooks, AppHost, ModuleReloadOptions, TimetableScore } from '../registry';
 import { getAppHost, getModuleHooks } from '../registry';
-import type { Course, CourseClassroomRequirement, Timeslot, Teacher, NonTeachingStaff, Division, Classroom } from './types';
+import type { Course, CourseClassroomRequirement, Timeslot, Teacher, NonTeachingStaff, Division, Classroom, ClassPart, Group, Material, NamedRecord, Period, Subject } from './types';
 import * as api from '../../services/api';
 import * as timetableApi from './api';
 import { standardTimeslotStep } from './durationStep';
-import type { ApiError } from '../../services/apiError';
+import { errorMessage, type ApiError } from '../../services/apiError';
 import type { RefusedWrite } from '../../services/errorBehaviors';
 import { useDataStore } from './stores/data';
-import { useGridStore, readGridPreferences, writeGridPreferences } from './stores/grid';
+import { useGridStore, readGridPreferences, writeGridPreferences, isOneOf } from './stores/grid';
 import { genericCacheKey } from '../../composables/useGenericCache';
 import { getTimeslotHour } from './composables/useTimeslotGrid';
 import { $gettext, $ngettext } from '../../i18n';
@@ -59,23 +59,25 @@ export function resetWeekAndPeriod() {
 export const schoolId = ref<number | null>(null);
 
 // Listes chargées pendant l'affichage de la grille (voir TimetableView.vue).
-/** Enregistrement d'une liste de choix (établissement, type de période) : identifiant et nom. */
-type NamedRecord = { id: number; name?: string; [key: string]: unknown };
+
+/** Préférence d'une ressource sur un créneau (liste générique `resource_preferences`), lue par
+ *  l'alerte de placement sur un créneau indisponible. */
+type ResourcePreference = { id: number; resource_type: string; resource_id: number; timeslot_id: number; preference_level: string };
 
 // Établissements et types de période (filtres de la grille, saisie des vœux, établissement d'un cours
 // créé sur la grille) : chargés par le module (useTimetableLists.ts), et non plus par l'application
 // (audit d'architecture MOD-2).
 export const schoolsList = ref<NamedRecord[]>([]);
 export const periodTypesList = ref<NamedRecord[]>([]);
-export const periodsList = ref<any[]>([]);
-export const groupsList = ref<any[]>([]);
-export const classPartsList = ref<any[]>([]);
+export const periodsList = ref<Period[]>([]);
+export const groupsList = ref<Group[]>([]);
+export const classPartsList = ref<ClassPart[]>([]);
 
 // Classes atteintes par un cours (spec.md, « Ce que montre une classe ») : ses classes directes, et
 // celles des parties de classe de ses groupes et de ses parties. Un cours de groupe n'a pas de classe
 // directe : sans ce calcul, il n'apparaissait dans la vue d'aucune classe (constat C14).
 const divisionOfClassPart = computed(() => new Map<number, number>(
-  classPartsList.value.filter(cp => cp.division_id != null).map(cp => [cp.id, cp.division_id]),
+  classPartsList.value.flatMap(cp => (cp.division_id != null ? [[cp.id, cp.division_id] as const] : [])),
 ));
 const classPartsOfGroup = computed(() => new Map<number, number[]>(
   groupsList.value.map(g => [g.id, g.class_part_ids || []]),
@@ -89,8 +91,8 @@ export function courseDivisionIds(course: Pick<Course, 'division_ids' | 'group_i
   }
   return [...ids];
 }
-export const materialsList = ref<any[]>([]);
-export const subjectsList = ref<any[]>([]);
+export const materialsList = ref<Material[]>([]);
+export const subjectsList = ref<Subject[]>([]);
 
 export const scoreData = ref<TimetableScore | null>(null);
 
@@ -371,8 +373,8 @@ export async function loadData(only?: GridResource[], options: ModuleReloadOptio
     } catch (e) {
       console.error("Score could not be fetched", e);
     }
-  } catch (err: any) {
-    host().notify('error', err.message || $gettext('Impossible de charger les données'));
+  } catch (err: unknown) {
+    host().notify('error', errorMessage(err, $gettext('Impossible de charger les données')));
   }
 }
 
@@ -410,6 +412,8 @@ function removeCoursesFromGrid(ids: number[]) {
 // --- Filtre « Élèves » (archive/proposition_visualiseur_evolutions.md § 4 ; spec.md, « Filtre par élève »).
 
 const STUDENT_PICKER_FIELDS = { fields: 'display_name,first_name,last_name,division_id' };
+/** Élève tel que le lit le sélecteur (champs de STUDENT_PICKER_FIELDS). */
+type StudentPickerRow = { id: number; display_name?: string | null; first_name?: string | null; last_name?: string | null; division_id?: number | null };
 
 // Liste des élèves, groupée par classe dans le sélecteur ; sans droit de lecture, pas de sélecteur.
 async function loadStudents() {
@@ -420,17 +424,17 @@ async function loadStudents() {
     // calculés de l'élève.
     const key = genericCacheKey('students', STUDENT_PICKER_FIELDS);
     await host().queryClient.invalidateQueries({ queryKey: key });
-    const res = await host().queryClient.fetchQuery({ queryKey: key, queryFn: ({ signal }) => api.fetchAllGenericItems('students', undefined, STUDENT_PICKER_FIELDS, { signal }) });
+    const res = await host().queryClient.fetchQuery({ queryKey: key, queryFn: ({ signal }) => api.fetchAllGenericItems<StudentPickerRow>('students', undefined, STUDENT_PICKER_FIELDS, { signal }) });
     const divisionById = new Map(divisions.value.map(d => [d.id, d]));
-    students.value = res.items.map((st: any) => {
-      const division = divisionById.get(st.division_id) as any;
+    students.value = res.items.map((st) => {
+      const division = st.division_id != null ? divisionById.get(st.division_id) : undefined;
       return {
         id: st.id,
         label: st.display_name || `${st.last_name || ''} ${st.first_name || ''}`.trim(),
         division: division?.display_name || $gettext('Sans classe'),
         school_id: division?.school_id ?? null,
       };
-    }).sort((a: any, b: any) => a.division.localeCompare(b.division, undefined, { numeric: true }) || a.label.localeCompare(b.label));
+    }).sort((a, b) => a.division.localeCompare(b.division, undefined, { numeric: true }) || a.label.localeCompare(b.label));
   } catch {
     students.value = [];
   }
@@ -525,8 +529,8 @@ function snapshotPlaces(ids: number[]): NotedPlace[] {
 
 // Nom d'un cours dans un message (« Histoire-Géographie - 6A - Teacher_19 »).
 function courseLabel(id: number): string {
-  const course = courses.value.find(c => c.id === id) as any;
-  return course?.display_name || subjectsList.value.find((s: any) => s.id === course?.subject_id)?.name || $gettext('le cours');
+  const course = courses.value.find(c => c.id === id);
+  return course?.display_name || subjectsList.value.find((s) => s.id === course?.subject_id)?.name || $gettext('le cours');
 }
 
 // Où un cours revient : « « Hist-Géo » revient lundi 10h00 – 11h00, semaine A », ou dans le volet.
@@ -565,7 +569,7 @@ function restorePlacesUndo(places: NotedPlace[], gesture: PlaceGesture): UndoEnt
   return {
     message: placeGestureMessage(gesture, describePlaces(places)),
     run: async () => {
-      const response = await timetableApi.restoreCoursePlaces(places.map(({ label: _label, ...place }) => place));
+      const response = await timetableApi.restoreCoursePlaces(places.map(({ id, timeslot_id, week_type, duration_minutes }) => ({ id, timeslot_id, week_type, duration_minutes })));
       applyServerCourses(response.courses);
     },
   };
@@ -610,8 +614,8 @@ export async function undoLast(entry: UndoEntry | null = lastUndo.value) {
       console.error("Score could not be fetched", e);
     }
     host().notify(type, message);
-  } catch (err: any) {
-    host().notify('error', $gettext('Impossible d\'annuler : %{reason}', { reason: err.message || $gettext('la grille a changé depuis.') }));
+  } catch (err: unknown) {
+    host().notify('error', $gettext('Impossible d\'annuler : %{reason}', { reason: errorMessage(err, $gettext('la grille a changé depuis.')) }));
   }
 }
 
@@ -637,9 +641,9 @@ export async function onMoveCourse(courseId: number, timeslotId: number, weekTyp
         // préférences excédentaires étaient perdues sans erreur — donc une préférence « Rouge »
         // pouvait ne jamais déclencher l'alerte ci-dessous, silencieusement. La fonction pagine
         // jusqu'à tout avoir (voir services/api.ts).
-        const prefResData = await api.fetchAllGenericItems('resource_preferences', undefined, { timeslot_id: timeslotId });
+        const prefResData = await api.fetchAllGenericItems<ResourcePreference>('resource_preferences', undefined, { timeslot_id: timeslotId });
         const prefRes = prefResData.items || [];
-        const unsuitedPref = prefRes.find((p: any) => 
+        const unsuitedPref = prefRes.find((p) => 
           p.preference_level === 'Unsuited' && (
             (p.resource_type === 'Teacher' && courseObj.teacher_ids && courseObj.teacher_ids.includes(p.resource_id)) ||
             (p.resource_type === 'Classroom' && (dataStore.courseClassroomIdsMap[courseObj.id] || []).includes(p.resource_id)) ||
@@ -907,9 +911,9 @@ export function cancelCourseCreation() {
 // Établissement du nouveau cours : celui de sa classe ou de son enseignant, sinon celui du filtre,
 // sinon le seul de la base. Ambigu (cité scolaire, filtre « Tous », sans classe ni enseignant) : null.
 function creationSchoolId(values: PendingCreation['defaults']): number | null {
-  const division = divisions.value.find(d => values.division_ids.includes(d.id)) as any;
+  const division = divisions.value.find(d => values.division_ids.includes(d.id));
   if (division?.school_id) return division.school_id;
-  const teacher = teachers.value.find(t => values.teacher_ids.includes(t.id)) as any;
+  const teacher = teachers.value.find(t => values.teacher_ids.includes(t.id));
   if (teacher?.school_id) return teacher.school_id;
   if (schoolId.value !== null) return schoolId.value;
   const schools = schoolsList.value || [];
@@ -935,8 +939,8 @@ export async function createAndPlaceCourse(values: PendingCreation['defaults']) 
     await addCoursesToGrid([created]);
     // Annuler la création supprime le cours (son placement avec lui).
     await onMoveCourse(created.id, pending.timeslotId, undefined, deleteCreatedUndo([created.id], 'create'));
-  } catch (err: any) {
-    host().notify('error', err.message || $gettext('Impossible de créer le cours.'));
+  } catch (err: unknown) {
+    host().notify('error', errorMessage(err, $gettext('Impossible de créer le cours.')));
   }
 }
 
@@ -958,8 +962,8 @@ export async function swapCourseWeeks(courseIds: number[]) {
     const response = await timetableApi.swapCourseWeeks(courseIds);
     applyServerCourses(response.courses);
     await refreshScoreAndNotify(oldScore, $gettext('Les semaines A et B ont été inversées.'), restorePlacesUndo(before, 'swapWeeks'));
-  } catch (err: any) {
-    host().notify('error', err.message || $gettext('Impossible d\'inverser les semaines.'));
+  } catch (err: unknown) {
+    host().notify('error', errorMessage(err, $gettext('Impossible d\'inverser les semaines.')));
   }
 }
 
@@ -972,9 +976,9 @@ export async function onUnassignCourse(courseId: number) {
 
     if (response.courses) applyServerCourses(response.courses);
     notifyWithUndo('success', $gettext('Le cours a été retiré de la grille.'), restorePlacesUndo(before, 'unassign'));
-  } catch (err: any) {
+  } catch (err: unknown) {
     rollback();
-    host().notify('error', err.message || $gettext('Impossible de retirer le cours.'));
+    host().notify('error', errorMessage(err, $gettext('Impossible de retirer le cours.')));
   }
 }
 
@@ -1009,9 +1013,9 @@ export async function onTogglePinCourse(courseId: number) {
     // Ni delta ni vidage des caches des modules : le verrou ne change pas le score (il ne fige le
     // cours que pour le calcul automatique), seuls le créneau et la semaine comptent.
     await refreshScoreAndNotify(oldScore, newPinState ? $gettext('Le cours a été verrouillé.') : $gettext('Le cours a été déverrouillé.'));
-  } catch (err: any) {
+  } catch (err: unknown) {
     rollback();
-    host().notify('error', err.message || $gettext('Impossible de modifier le verrouillage du cours.'));
+    host().notify('error', errorMessage(err, $gettext('Impossible de modifier le verrouillage du cours.')));
   }
 }
 
@@ -1058,13 +1062,13 @@ export async function duplicateCourses(ids: number[]) {
       console.error("Score could not be fetched", e);
     }
     gridStore.clearCourseSelection();
-    copies.forEach((copy: any, index: number) => gridStore.toggleCourseSelection(copy.id, index > 0));
+    copies.forEach((copy, index) => gridStore.toggleCourseSelection(copy.id, index > 0));
     notifyWithUndo('success', $ngettext(
       'Cours dupliqué : la copie attend dans les cours à placer.',
       '%{count} cours dupliqués : les copies attendent dans les cours à placer.',
-      copies.length, { count: copies.length }), deleteCreatedUndo(copies.map((copy: any) => copy.id), 'duplicate'));
-  } catch (err: any) {
-    host().notify('error', err.message || $gettext('Impossible de dupliquer le cours.'));
+      copies.length, { count: copies.length }), deleteCreatedUndo(copies.map((copy) => copy.id), 'duplicate'));
+  } catch (err: unknown) {
+    host().notify('error', errorMessage(err, $gettext('Impossible de dupliquer le cours.')));
   }
 }
 
@@ -1072,7 +1076,7 @@ export async function duplicateCourses(ids: number[]) {
 export async function deleteCourses(ids: number[]) {
   const items = courses.value.filter(c => ids.includes(c.id));
   if (!items.length) return;
-  const deleted = await host().deleteRecords('courses', items as any[]);
+  const deleted = await host().deleteRecords('courses', items);
   if (deleted) gridStore.clearCourseSelection();
 }
 
@@ -1112,8 +1116,8 @@ export async function onReset() {
       // domaines sont indépendants depuis la séparation COURSE_PLACEMENT/CLASSROOM_ASSIGNMENT.
     });
     await refreshScoreAndNotify(oldScore, $gettext('Tous les cours ont été retirés de la grille.'));
-  } catch (err: any) {
-    host().notify('error', err.message || $gettext('Erreur lors de la réinitialisation'));
+  } catch (err: unknown) {
+    host().notify('error', errorMessage(err, $gettext('Erreur lors de la réinitialisation')));
   } finally {
     host().loading.value = false;
   }
@@ -1123,7 +1127,7 @@ export async function onReset() {
 // l'école.
 function formTimeOptions() {
   const timeSet = new Set<string>();
-  timeslots.value.forEach((ts: any) => {
+  timeslots.value.forEach((ts) => {
     const hour = getTimeslotHour(ts);
     if (hour !== undefined && hour !== null) {
       // Format start time (e.g. 8.5 -> "08:30")
@@ -1161,7 +1165,7 @@ export function setupTimetable(appHost: AppHost): AppHooks {
   // Semaines et période mémorisées (voir stores/grid.ts) ; une période disparue de la base est
   // oubliée dès que la liste des périodes est chargée (watch de periodsList ci-dessous).
   const saved = readGridPreferences();
-  if (['W', 'A', 'B'].includes(saved.weekType)) weekType.value = saved.weekType;
+  if (isOneOf(['W', 'A', 'B'] as const, saved.weekType)) weekType.value = saved.weekType;
   if (typeof saved.periodTypeId === 'number') periodTypeId.value = saved.periodTypeId;
   if (Array.isArray(saved.periodIds)) periodIds.value = saved.periodIds.filter((id: unknown) => typeof id === 'number');
   watch([weekType, periodTypeId, periodIds], () => {
@@ -1169,7 +1173,7 @@ export function setupTimetable(appHost: AppHost): AppHooks {
   }, { deep: true });
   watch(periodsList, (periods) => {
     if (!periods.length || periodTypeId.value === null) return;
-    const ofType = periods.filter((p: any) => p.period_type_id === periodTypeId.value).map((p: any) => p.id);
+    const ofType = periods.filter((p) => p.period_type_id === periodTypeId.value).map((p) => p.id);
     if (ofType.length === 0) {
       periodTypeId.value = null;
       periodIds.value = [];

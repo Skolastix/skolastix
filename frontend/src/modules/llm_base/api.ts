@@ -1,6 +1,7 @@
 // Appels du module llm_base à son backend (/api/llm, voir backend/app/modules/llm_base/routes.py).
 import { apiFetch } from '../../services/api';
 import type { ChatContext } from './prompt';
+import type { LlmJsonSchema } from '../registry';
 
 export interface LlmStatus {
   configured: boolean;
@@ -27,7 +28,7 @@ export interface ApiMessage {
 
 export interface ToolDefinition {
   type: 'function';
-  function: { name: string; description: string; parameters: Record<string, any> };
+  function: { name: string; description: string; parameters: LlmJsonSchema };
 }
 
 export async function fetchLlmStatus(): Promise<LlmStatus> {
@@ -35,11 +36,18 @@ export async function fetchLlmStatus(): Promise<LlmStatus> {
   return response.json();
 }
 
+/** Message tel qu'envoyé au relais : sans `turn`, propre au navigateur. */
+function withoutTurn(message: ApiMessage): ApiMessage {
+  const sent = { ...message };
+  delete sent.turn;
+  return sent;
+}
+
 export async function relayChat(messages: ApiMessage[], tools: ToolDefinition[], context?: ChatContext): Promise<{ message: ApiMessage; finish_reason?: string }> {
   const response = await apiFetch('/api/llm/chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages: messages.map(({ turn: _turn, ...message }) => message), tools: tools.length ? tools : undefined, context }),
+    body: JSON.stringify({ messages: messages.map(withoutTurn), tools: tools.length ? tools : undefined, context }),
   });
   return response.json();
 }

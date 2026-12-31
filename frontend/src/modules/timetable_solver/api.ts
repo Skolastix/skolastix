@@ -8,6 +8,10 @@ import { getSelectedDatabase } from '../../services/dbSession';
 import { markNewVersionAvailable } from '../../services/appVersion';
 import type { ProgressMetrics, SolverReport, StopRule } from './progress';
 import type { ApiSchema } from '../../types/api';
+import type { HeatmapCell } from '../registry';
+
+/** Aide au placement lue sur le serveur : par identifiant de créneau ; `reasons` peut manquer. */
+export type ServerHeatmap = Record<string, Omit<HeatmapCell, 'reasons'> & { reasons?: HeatmapCell['reasons'] }>;
 
 /**
  * Refus du serveur sur un calcul : une `ApiError` (services/apiError.ts), levée par `apiFetch`, avec
@@ -87,7 +91,7 @@ export async function stopTimetable(): Promise<{ status: string; message: string
 
 // Aide au placement calculée par le serveur (mode `execution_mode: server`) : clé = id du créneau,
 // valeur = { hard, medium, soft, reasons } — même forme que la heatmap locale (useLocalHeatmap.ts).
-export async function fetchCourseHeatmap(courseId: number): Promise<Record<string, any> | null> {
+export async function fetchCourseHeatmap(courseId: number): Promise<ServerHeatmap | null> {
   try {
     const response = await solverFetch(`/api/solver/courses/${courseId}/heatmap`);
     return await response.json();

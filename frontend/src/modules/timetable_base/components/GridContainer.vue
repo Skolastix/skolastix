@@ -208,6 +208,8 @@ import ResizeHandle from '../../../components/ResizeHandle.vue';
 import { useResizableWidth } from '../../../composables/useDragResize';
 import { useGridStore } from '../stores/grid';
 import { storeToRefs } from 'pinia';
+import type { GridChoice, GridPeriod, GridResource, NamedRecord } from '../types';
+import type { GridTimeslot } from '../composables/useTimeslotGrid';
 
 const gridStore = useGridStore();
 const { layoutMode } = storeToRefs(gridStore);
@@ -239,13 +241,13 @@ const props = withDefaults(defineProps<{
   draggedCourseWeekType?: string | null;
 
   // Forwarded Filter Bar Props
-  schools?: any[];
-  teachers?: any[];
-  divisions?: any[];
-  classrooms?: any[];
-  periodTypes?: any[];
-  periods?: any[];
-  timeslots?: any[];
+  schools?: NamedRecord[];
+  teachers?: GridChoice[];
+  divisions?: GridChoice[];
+  classrooms?: GridChoice[];
+  periodTypes?: NamedRecord[];
+  periods?: GridPeriod[];
+  timeslots?: GridTimeslot[];
   
   selectedTeacherIds?: number[];
   selectedNonTeachingStaffIds?: number[];
@@ -266,7 +268,7 @@ const props = withDefaults(defineProps<{
   hideFilterBar?: boolean;
   showAutoTargetToggle?: boolean;
   showPlacementAssistantToggle?: boolean;
-  activeResources?: any[];
+  activeResources?: GridResource[];
   pendingCounts?: Record<string, Record<number, number>>;
   // Libellé de la languette qui rouvre le volet masqué (absente si null).
   sidebarTabLabel?: string | null;
@@ -325,7 +327,7 @@ const props = withDefaults(defineProps<{
 // tous les jours).
 const displayedTimeslots = computed(() => {
   if (!props.hiddenDays.length) return props.timeslots;
-  const kept = props.timeslots.filter((t: { day_of_week: number }) => !props.hiddenDays.includes(t.day_of_week));
+  const kept = props.timeslots.filter((t) => !props.hiddenDays.includes(t.day_of_week));
   return kept.length ? kept : props.timeslots;
 });
 

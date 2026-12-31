@@ -10,6 +10,7 @@ import { loadScreens } from './screens';
 import { genericTools } from './tools/generic';
 import { navigationTools } from './tools/navigation';
 import { $gettext } from '../../i18n';
+import { isRecord } from '../../utils/records';
 
 let toolsPromise: Promise<LlmTool[]> | null = null;
 
@@ -65,8 +66,8 @@ export async function ask(question: string): Promise<void> {
       events: { onTrace: appendTrace },
     });
     pushEntry('assistant', answer || $gettext("Je n'ai pas de réponse à donner."));
-  } catch (error: any) {
-    pushEntry('error', String(error?.message || error), turn);
+  } catch (error: unknown) {
+    pushEntry('error', String((isRecord(error) && error.message) || error), turn);
     // Le tour inachevé (question, appels d'outils sans réponse finale) est retiré de l'historique
     // envoyé au modèle : une nouvelle tentative repart d'une conversation cohérente.
     const start = assistant.history.indexOf(userMessage);

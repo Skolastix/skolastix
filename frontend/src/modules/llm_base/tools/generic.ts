@@ -7,6 +7,8 @@ import { labelOf, loadSchema } from '../context';
 import { richTextToPlain } from '../../../utils/richText';
 import { loadScreens, screenForResource } from '../screens';
 import { nonNullBranch, relationTarget, schemaOf } from '../../../services/resourceSchema';
+import type { GenericRecord } from '../../../services/api';
+import { isRecord } from '../../../utils/records';
 
 /** Objets jamais proposés à l'assistant : comptes, droits, filtres personnels, assistants (spec §6.E). */
 const EXCLUDED = new Set(['users', 'res_groups', 'ir_model_access', 'user_identity_providers', 'password_reset_tokens', 'custom_filters']);
@@ -54,7 +56,8 @@ export async function genericResources(): Promise<string[]> {
   const resources = new Set<string>();
   for (const path of Object.keys(schema?.paths || {})) {
     const match = /^\/api\/generic\/([a-z0-9_]+)$/.exec(path);
-    if (match && schema.paths[path].get && !EXCLUDED.has(match[1]) && !match[1].startsWith('wizard_')) resources.add(match[1]);
+    const operations = schema.paths?.[path];
+    if (match && isRecord(operations) && operations.get && !EXCLUDED.has(match[1]) && !match[1].startsWith('wizard_')) resources.add(match[1]);
   }
   return [...resources].sort();
 }
@@ -65,14 +68,18 @@ export async function describeFields(resource: string): Promise<FieldInfo[]> {
   const schemas = schema?.components?.schemas || {};
   const read = schemaOf(schema, resource, 'ReadPayload');
   if (!read?.properties) throw new Error(`Ressource inconnue : ${resource}. Utilisez list_resources.`);
-  return Object.entries<any>(read.properties)
+  return Object.entries(read.properties)
     .filter(([name, prop]) => !TECHNICAL_FIELDS.has(name) && prop?.hidden !== true)
     .map(([name, prop]) => {
-      const base = nonNullBranch(prop) as any;
+      const base = nonNullBranch(prop);
       let values: unknown[] | undefined;
-      const ref = base?.$ref || prop?.$ref || (prop?.allOf && prop.allOf[0]?.$ref);
-      if (ref) values = schemas[ref.split('/').pop()]?.enum;
-      if (base?.enum) values = base.enum;
+      const firstAllOf = Array.isArray(prop.allOf) ? prop.allOf[0] : undefined;
+      const ref = base?.$ref || prop?.$ref || (isRecord(firstAllOf) ? firstAllOf.$ref : undefined);
+      if (typeof ref === 'string') {
+        const refEnum = schemas[ref.split('/').pop() || '']?.enum;
+        values = Array.isArray(refEnum) ? refEnum : undefined;
+      }
+      if (Array.isArray(base?.enum)) values = base.enum;
       const isDuration = (prop.ui_type || base?.ui_type) === 'duration';
       const type = isDuration ? 'duration' : values ? 'enum' : base?.type === 'array' ? 'array' : base?.type || 'string';
       const info: FieldInfo = { name, label: prop.title || name, type };
@@ -82,9 +89,9 @@ export async function describeFields(resource: string): Promise<FieldInfo[]> {
       const target = relationTarget(prop);
       if (target) info.resource = target;
       if (values) info.values = values;
-      if (prop.help) info.help = prop.help;
+      if (typeof prop.help === 'string' && prop.help) info.help = prop.help;
       // Libellés des valeurs d'une liste (« UNPLACED » → « Non placé »), quand le modèle les publie.
-      if (Array.isArray(prop.options)) info.options = prop.options.map((option: any) => ({ value: option.value, label: option.label }));
+      if (Array.isArray(prop.options)) info.options = prop.options.map((option) => ({ value: option.value, label: option.label }));
       return info;
     });
 }
@@ -119,7 +126,7 @@ async function relatedNames(resource: string, ids: number[], context: LlmToolCon
 }
 
 /** Projette des enregistrements sur les champs demandés, relations remplacées par leurs noms. */
-async function project(records: any[], fieldNames: string[], fields: Map<string, FieldInfo>, context: LlmToolContext): Promise<any[]> {
+async function project(records: GenericRecord[], fieldNames: string[], fields: Map<string, FieldInfo>, context: LlmToolContext): Promise<Record<string, unknown>[]> {
   const nameMaps = new Map<string, Map<number, string>>();
   for (const name of fieldNames) {
     const info = fields.get(name);
@@ -191,21 +198,29 @@ function chooseFields(requested: unknown, fieldInfos: FieldInfo[], fields: Map<s
   return requested as string[];
 }
 
+/** Résultat d'une lecture tenue dans le budget : `returned` lignes de `records`, `hint` si tronqué. */
+type BudgetedResult = Record<string, unknown> & {
+  records: Record<string, unknown>[];
+  truncated: boolean;
+  hint?: string;
+  returned?: number;
+};
+
 /** Ajoute des lignes tant que le résultat tient dans le budget (spec §6.D). */
-function fitInBudget(base: Record<string, unknown>, rows: any[], budget: number): Record<string, unknown> {
-  const result = { ...base, records: [] as any[], truncated: false };
+function fitInBudget(base: Record<string, unknown>, rows: Record<string, unknown>[], budget: number): BudgetedResult {
+  const result: BudgetedResult = { ...base, records: [], truncated: false };
   let size = JSON.stringify(result).length;
   for (const row of rows) {
     const rowSize = JSON.stringify(row).length + 1;
     if (size + rowSize > budget) {
       result.truncated = true;
-      (result as any).hint = 'Résultat tronqué : affinez le domaine, demandez moins de champs (fields), passez à la suite (offset) ou agrégez (aggregate).';
+      result.hint = 'Résultat tronqué : affinez le domaine, demandez moins de champs (fields), passez à la suite (offset) ou agrégez (aggregate).';
       break;
     }
     result.records.push(row);
     size += rowSize;
   }
-  (result as any).returned = result.records.length;
+  result.returned = result.records.length;
   return result;
 }
 
@@ -229,7 +244,7 @@ const listResources: LlmTool = {
   summarize: (_args, result) => `Lu : liste des objets (${Array.isArray(result) ? result.length : 0})`,
 };
 
-const describeResource: LlmTool = {
+const describeResource: LlmTool<{ resource: string }> = {
   name: 'describe_resource',
   description: 'Décrit les champs d\'un objet : nom, libellé, type, objet lié (resource), valeurs possibles, aide. Une durée (type "duration") est toujours exprimée en heures. À appeler avant de filtrer sur un champ que tu ne connais pas.',
   parameters: { type: 'object', properties: { resource: { type: 'string', description: 'Nom technique (ex. "courses")' } }, required: ['resource'] },
@@ -239,7 +254,10 @@ const describeResource: LlmTool = {
   summarize: (args) => `Lu : description de ${args.resource}`,
 };
 
-const searchRecords: LlmTool = {
+/** Paramètres de search_records (vérifiés contre `parameters`, harness.ts). */
+type SearchRecordsArgs = { resource: string; domain?: unknown; fields?: unknown; order_by?: string; descending?: boolean; limit?: number; offset?: number };
+
+const searchRecords: LlmTool<SearchRecordsArgs, BudgetedResult> = {
   name: 'search_records',
   description: 'Cherche les enregistrements d\'un objet qui satisfont un domaine. Les relations sont rendues par leur nom. Demande seulement les champs utiles (fields) ; le résultat est tronqué au-delà du budget de taille (truncated, total).',
   parameters: {
@@ -265,7 +283,9 @@ const searchRecords: LlmTool = {
     if (args.order_by) {
       const key = args.order_by;
       const sign = args.descending ? -1 : 1;
-      records = [...records].sort((a, b) => (a[key] === b[key] ? 0 : a[key] == null ? 1 : b[key] == null ? -1 : a[key] < b[key] ? -sign : sign));
+      // Valeurs d'un même champ (nombres, textes, dates en texte) : l'ordre de `<` en JavaScript.
+      const lessThan = (x: unknown, y: unknown) => (x as number | string) < (y as number | string);
+      records = [...records].sort((a, b) => (a[key] === b[key] ? 0 : a[key] == null ? 1 : b[key] == null ? -1 : lessThan(a[key], b[key]) ? -sign : sign));
     }
     const offset = Math.max(0, args.offset || 0);
     const limit = Math.max(1, Math.min(args.limit || 100, 1000));
@@ -274,10 +294,10 @@ const searchRecords: LlmTool = {
     const durations = durationFields(fieldNames, fields);
     return fitInBudget({ resource: args.resource, total: records.length, offset, ...omittedPersonal(fieldInfos, fieldNames), ...(durations.length ? { durations_in_hours: durations, note: HOURS_NOTE } : {}) }, rows, context.budget);
   },
-  summarize: (args, result) => `Lu : ${args.resource} (${result?.returned ?? 0}${result?.total > (result?.returned ?? 0) ? ` sur ${result.total}` : ''})`,
+  summarize: (args, result) => `Lu : ${args.resource} (${result.returned ?? 0}${typeof result.total === 'number' && result.total > (result.returned ?? 0) ? ` sur ${result.total}` : ''})`,
 };
 
-const getRecord: LlmTool = {
+const getRecord: LlmTool<{ resource: string; id: number; fields?: unknown }, { record?: Record<string, unknown> }> = {
   name: 'get_record',
   description: 'Lit un enregistrement par son identifiant, relations rendues par leur nom. Sans fields, les données personnelles (état civil, coordonnées, responsables, accompagnement…) sont omises : les demander par fields seulement si la question l\'exige.',
   parameters: {
@@ -296,12 +316,12 @@ const getRecord: LlmTool = {
     const durations = durationFields(fieldNames, fields);
     return { resource: args.resource, record: projected, ...omittedPersonal(fieldInfos, fieldNames), ...(durations.length ? { durations_in_hours: durations, note: HOURS_NOTE } : {}) };
   },
-  summarize: (args, result) => `Lu : ${args.resource} ${result?.record ? '« ' + (labelOf(result.record) || args.id) + ' »' : args.id}`,
+  summarize: (args, result) => `Lu : ${args.resource} ${result.record ? '« ' + (labelOf(result.record) || args.id) + ' »' : args.id}`,
 };
 
 type Measure = { op: 'count' | 'sum' | 'avg' | 'min' | 'max'; field?: string };
 
-const aggregate: LlmTool = {
+const aggregate: LlmTool<{ resource: string; domain?: unknown; group_by?: unknown; measures?: unknown }, BudgetedResult> = {
   name: 'aggregate',
   description: 'Calcule des agrégats sur un objet, sans renvoyer de lignes : nombre, somme, moyenne, minimum, maximum, éventuellement regroupés par un ou plusieurs champs (relations rendues par leur nom ; un champ multiple compte dans chacun de ses groupes). Préférer cet outil pour toute question de chiffres ou de répartition.',
   parameters: {
@@ -341,13 +361,13 @@ const aggregate: LlmTool = {
       }
       names.set(name, await relatedNames(info.resource, [...ids], context));
     }
-    const keyValues = (record: any): string[][] => groupBy.map((name) => {
+    const keyValues = (record: GenericRecord): string[][] => groupBy.map((name) => {
       const value = record[name];
       const values = Array.isArray(value) ? (value.length ? value : [null]) : [value];
       const isDuration = fields.get(name)?.type === 'duration';
-      return values.map((v) => (v === null || v === undefined ? '(vide)' : names.get(name)?.get(v) ?? String(isDuration ? minutesToHours(v) : v)));
+      return values.map((v: unknown) => (v === null || v === undefined ? '(vide)' : (typeof v === 'number' ? names.get(name)?.get(v) : undefined) ?? String(isDuration ? minutesToHours(v) : v)));
     });
-    const groups = new Map<string, { key: Record<string, string>; rows: any[] }>();
+    const groups = new Map<string, { key: Record<string, string>; rows: GenericRecord[] }>();
     for (const record of records) {
       // Produit cartésien des valeurs (champ multiple : le cours compte dans chacune de ses classes).
       let combos: string[][] = [[]];
@@ -358,9 +378,9 @@ const aggregate: LlmTool = {
         groups.get(id)!.rows.push(record);
       }
     }
-    const compute = (rows: any[], measure: Measure): number | null => {
+    const compute = (rows: GenericRecord[], measure: Measure): number | null => {
       if (measure.op === 'count') return rows.length;
-      const numbers = rows.map((row) => row[measure.field!]).filter((value) => typeof value === 'number');
+      const numbers = rows.map((row) => row[measure.field!]).filter((value): value is number => typeof value === 'number');
       if (!numbers.length) return null;
       const inHours = (value: number) => (fields.get(measure.field!)?.type === 'duration' ? minutesToHours(value) as number : value);
       switch (measure.op) {
@@ -371,12 +391,12 @@ const aggregate: LlmTool = {
       }
     };
     const label = (measure: Measure) => (measure.op === 'count' ? 'count' : `${measure.op}_${measure.field}`);
-    const rows = [...groups.values()].map((group) => ({ ...group.key, ...Object.fromEntries(measures.map((m) => [label(m), compute(group.rows, m)])) }));
-    if (!groupBy.length && rows.length === 0) rows.push(Object.fromEntries(measures.map((m) => [label(m), m.op === 'count' ? 0 : null])) as any);
+    const rows: Record<string, unknown>[] = [...groups.values()].map((group) => ({ ...group.key, ...Object.fromEntries(measures.map((m) => [label(m), compute(group.rows, m)])) }));
+    if (!groupBy.length && rows.length === 0) rows.push(Object.fromEntries(measures.map((m) => [label(m), m.op === 'count' ? 0 : null])));
     const durations = durationFields([...groupBy, ...measures.map((m) => m.field || '')], fields);
     return fitInBudget({ resource: args.resource, matched: records.length, groups: rows.length, ...(durations.length ? { durations_in_hours: durations, note: HOURS_NOTE } : {}) }, rows, context.budget);
   },
-  summarize: (args, result) => `Calculé : ${args.resource} (${result?.matched ?? 0} enregistrements${result?.groups > 1 ? `, ${result.groups} groupes` : ''})`,
+  summarize: (args, result) => `Calculé : ${args.resource} (${result.matched ?? 0} enregistrements${typeof result.groups === 'number' && result.groups > 1 ? `, ${result.groups} groupes` : ''})`,
 };
 
 export const genericTools: LlmTool[] = [listResources, describeResource, searchRecords, getRecord, aggregate];

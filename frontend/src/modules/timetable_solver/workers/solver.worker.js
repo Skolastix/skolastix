@@ -53,7 +53,7 @@ async function renewLeaseIfDue(lease, state) {
     // laisse passer plusieurs, et l'expiration est paresseuse.
     state.failed = !response.ok;
     if (response.ok) state.lastRenewal = Date.now();
-  } catch (error) {
+  } catch {
     state.failed = true; // réseau absent : réessayé au paquet suivant (5 s) ou au retour du réseau
   }
   return 'ok';
@@ -99,7 +99,7 @@ self.onmessage = async (event) => {
   const measure = (schedule) => {
     try {
       return JSON.parse(progressMetrics(schedule));
-    } catch (error) {
+    } catch {
       return null;
     }
   };

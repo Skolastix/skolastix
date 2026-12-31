@@ -48,7 +48,6 @@
 
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onMounted, onUnmounted, watch } from 'vue';
-import type { Ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { getAppHost } from '../registry';
 import { useGridStore } from './stores/grid';
@@ -66,10 +65,10 @@ import {
   undoLast,
 } from './timetable';
 import { useTimetableLists } from './useTimetableLists';
-import { useFormResourceSelection } from './formResourceSelection';
+import { useFormResourceSelection, type ModulePanel } from './formResourceSelection';
 import { useStudentTimetables } from './studentTimetables';
 
-const props = defineProps<{ panel: any }>();
+const props = defineProps<{ panel: ModulePanel }>();
 
 const TimetableGrid = defineAsyncComponent(() => import('./components/TimetableGrid.vue'));
 const QuickCourseDialog = defineAsyncComponent(() => import('./components/QuickCourseDialog.vue'));
@@ -124,7 +123,7 @@ function sharedBindings() {
 // une fiche ne change pas le visualiseur). Les données et les gestes restent ceux du module.
 const embedded = !!props.panel?.context;
 const formSelection = useFormResourceSelection(computed(() => props.panel?.context));
-const formStudents: { studentTimetables: Ref<Record<number, any>>; studentCourses: Ref<any[]> } | null = embedded
+const formStudents: ReturnType<typeof useStudentTimetables> | null = embedded
   ? useStudentTimetables(formSelection.student, courses, (message) => host.notify('error', message))
   : null;
 

@@ -9,10 +9,10 @@ import * as api from '../../services/api';
 import { genericCacheKey } from '../../composables/useGenericCache';
 import { periodsList, groupsList, classPartsList, materialsList, subjectsList, schoolsList, periodTypesList } from './timetable';
 
-function bindGenericListQuery(resourceName: string, target: Ref<any[]>) {
+function bindGenericListQuery<T>(resourceName: string, target: Ref<T[]>) {
   const query = useQuery({
     queryKey: genericCacheKey(resourceName),
-    queryFn: ({ signal }) => api.fetchAllGenericItems(resourceName, undefined, undefined, { signal }),
+    queryFn: ({ signal }) => api.fetchAllGenericItems<T>(resourceName, undefined, undefined, { signal }),
   });
   watch(() => query.data.value, (val) => {
     if (val) target.value = val.items || [];

@@ -59,7 +59,9 @@ export default tseslint.config(
   {
     // Page de connexion (route `/login`) : un seul mot, qui n'est le nom d'aucun élément HTML ; la
     // documentation la cite par ce nom (architecture.md § 17), un renommage n'apporterait rien.
-    files: ['src/pages/Login.vue'],
+    // Volet des cours à placer de la grille (Sidebar.vue) : même cas, cité par ce nom dans le code,
+    // la feuille de style et les tests (composant remplacé par son nom, `Sidebar: true`).
+    files: ['src/pages/Login.vue', 'src/modules/timetable_base/components/Sidebar.vue'],
     rules: { 'vue/multi-word-component-names': 'off' },
   },
 )

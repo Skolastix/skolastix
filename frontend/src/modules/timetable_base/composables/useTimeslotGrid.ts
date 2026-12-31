@@ -46,21 +46,30 @@ export function findTimeslotAt<T extends { day_of_week: number; minutes_from_mid
   return _getOrBuildTimeslotByTimeMap(timeslots).get(_timeslotTimeKey(day, hour));
 }
 
-export function useTimeslotGrid(timeslotsRef?: Ref<any[]>) {
+/** Créneau tel que la grille le lit : jour, heure de début, nom du jour. */
+export type GridTimeslot = { day_of_week: number; minutes_from_midnight: number; day_of_week_str?: string | null };
+
+/** Réglage système (liste générique `system_settings`) : clé et valeur en texte. */
+type SystemSetting = { id: number; key: string; value: string | null };
+
+/** Service de demi-pension (liste générique `half_board_services`) : ses jours et sa plage horaire. */
+type HalfBoardService = { id: number; days_of_week?: number[] | null; start_minutes_after_midnight: number; duration_minutes: number };
+
+export function useTimeslotGrid(timeslotsRef?: Readonly<Ref<GridTimeslot[]>>) {
   // system_settings partagé (voir useGenericCache, architecture.md §15.T) : plusieurs composants
   // (PreferenceGrid, TimetableGrid, BaseGrid) en avaient chacun leur propre copie, dupliquant le
   // fetch — désormais une seule entrée de cache queryClient, réactive (une invalidation externe,
   // ex: modification du réglage ailleurs, met aussi à jour la grille sans rechargement de page).
-  const { items: systemSettings } = useGenericCache('system_settings');
+  const { items: systemSettings } = useGenericCache<SystemSetting>('system_settings');
   const currentStandardDuration = computed(() => {
-    const durationSetting = systemSettings.value.find((item: any) => item.key === 'STANDARD_TIMESLOT_DURATION');
+    const durationSetting = systemSettings.value.find((item) => item.key === 'STANDARD_TIMESLOT_DURATION');
     return durationSetting ? Number(durationSetting.value) : 30;
   });
 
   // Repli sur 1 (lundi) tant que le réglage n'a pas été saisi — même convention que
   // time_utils.get_first_day_of_week (backend), seule source de vérité de la rotation.
   const firstDayOfWeek = computed(() => {
-    const setting = systemSettings.value.find((item: any) => item.key === 'FIRST_DAY_OF_THE_WEEK');
+    const setting = systemSettings.value.find((item) => item.key === 'FIRST_DAY_OF_THE_WEEK');
     return setting ? Number(setting.value) : 1;
   });
 
@@ -69,20 +78,20 @@ export function useTimeslotGrid(timeslotsRef?: Ref<any[]>) {
   // non ces lignes) n'est PAS un réglage système : c'est un simple paramètre du composant
   // graphique (BaseGrid.vue::displayBreaks, défaut true), pas une donnée métier.
   const morningBreakStart = computed(() => {
-    const setting = systemSettings.value.find((item: any) => item.key === 'HOUR_MORNING_BREAK_START_MINUTES_AFTER_MIDNIGHT');
+    const setting = systemSettings.value.find((item) => item.key === 'HOUR_MORNING_BREAK_START_MINUTES_AFTER_MIDNIGHT');
     return setting && setting.value !== null && setting.value !== '' ? Number(setting.value) : null;
   });
   const afternoonBreakStart = computed(() => {
-    const setting = systemSettings.value.find((item: any) => item.key === 'HOUR_AFTERNOON_BREAK_START_MINUTES_AFTER_MIDNIGHT');
+    const setting = systemSettings.value.find((item) => item.key === 'HOUR_AFTERNOON_BREAK_START_MINUTES_AFTER_MIDNIGHT');
     return setting && setting.value !== null && setting.value !== '' ? Number(setting.value) : null;
   });
 
   // Services de demi-pension (spec.md §0ter, BR-006) : marqués en surimpression légère sur la
   // grille, comme les récréations (BaseGrid.vue::displayBreaks). Chaque service a ses jours.
-  const { items: halfBoardServices } = useGenericCache('half_board_services');
-  function halfBoardServiceAt(day: number, hour: number): any | null {
+  const { items: halfBoardServices } = useGenericCache<HalfBoardService>('half_board_services');
+  function halfBoardServiceAt(day: number, hour: number): HalfBoardService | null {
     const minutes = Math.round(hour * 60);
-    return (halfBoardServices.value || []).find((s: any) =>
+    return (halfBoardServices.value || []).find((s) =>
       Array.isArray(s.days_of_week) && s.days_of_week.includes(day)
       && minutes >= s.start_minutes_after_midnight
       && minutes < s.start_minutes_after_midnight + s.duration_minutes,
@@ -97,7 +106,7 @@ export function useTimeslotGrid(timeslotsRef?: Ref<any[]>) {
     if (!timeslotsRef || !timeslotsRef.value || timeslotsRef.value.length === 0) {
       return [];
     }
-    const uniqueDaysMap = new Map();
+    const uniqueDaysMap = new Map<number, string>();
     timeslotsRef.value.forEach(t => {
       if (!uniqueDaysMap.has(t.day_of_week)) {
         uniqueDaysMap.set(t.day_of_week, t.day_of_week_str || $gettext('Jour %{day}', { day: t.day_of_week }));

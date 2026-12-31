@@ -4,8 +4,9 @@
 // changement de comportement : App.vue appelle ces branchements sans rien savoir du calcul, et
 // fonctionne sans eux quand le module n'est pas chargé (placement des cours à la main).
 import { ref } from 'vue';
-import type { AppHooks, AppHost, PlaceCoursesOptions, TimetableScore } from '../registry';
+import type { AppHooks, AppHost, CourseHeatmap, PlaceCoursesOptions, TimetableScore } from '../registry';
 import { callInstanceMethod } from '../../services/api';
+import { errorMessage } from '../../services/apiError';
 import * as api from './api';
 import { useClientSolve, type SolveCheckpoint, type SolveLaunch } from './useClientSolve';
 import { useLocalHeatmap } from './useLocalHeatmap';
@@ -136,7 +137,18 @@ const OPTIMIZE_PIPELINE_MUTATED_RESOURCES = ['courses', 'course_classroom_requir
 let serverPlacementCandidate: PlacementSnapshot | null = null;
 let serverPlacementPending: PlacementSnapshot | null = null;
 
-async function snapshotSelection(rpc: string, kwargs: Record<string, any>): Promise<PlacementSnapshot | null> {
+/** Paramètres d'un RPC de calcul, tels que l'assistant les envoie (champs de son brouillon, voir les
+ *  assistants du serveur : wizards/course_placement.py, wizards/optimize_timetable.py…). */
+type SolverRpcKwargs = {
+  course_ids?: number[];
+  soft_freeze?: boolean;
+  optimize_target?: 'TEACHER' | 'DIVISION';
+  max_compute_seconds?: number;
+  max_no_progress_seconds?: number;
+  replace_rooms_with_groups?: boolean;
+};
+
+async function snapshotSelection(rpc: string, kwargs: SolverRpcKwargs): Promise<PlacementSnapshot | null> {
   if (rpc !== 'rpc_start_course_placement' || !Array.isArray(kwargs.course_ids)) return null;
   try {
     return await takePlacementSnapshot(kwargs.course_ids, !!kwargs.soft_freeze);
@@ -145,7 +157,7 @@ async function snapshotSelection(rpc: string, kwargs: Record<string, any>): Prom
   }
 }
 
-async function rpcOverride(rpc: string, kwargs: Record<string, any>): Promise<any> {
+async function rpcOverride(rpc: string, kwargs: SolverRpcKwargs): Promise<{ status: string; mutated_resources: string[] } | null> {
   const isOptimizePipeline = rpc === OPTIMIZE_PIPELINE_RPC;
   const entry = SOLVER_RPC[rpc];
   if (!isOptimizePipeline && !entry) return null;
@@ -161,8 +173,9 @@ async function rpcOverride(rpc: string, kwargs: Record<string, any>): Promise<an
   // en cours, nouvelle version du moteur) s'affiche dans l'assistant, comme une erreur de son étape.
   await clientSolve.claim(isOptimizePipeline ? 'OPTIMIZE_COURSE_PLACEMENT' : entry!.kind, { ...kwargs });
   const mutatedResources = isOptimizePipeline ? OPTIMIZE_PIPELINE_MUTATED_RESOURCES : entry!.mutatedResources;
+  // Réglages de l'assistant « Optimiser » : des champs obligatoires de son brouillon, toujours envoyés.
   followClientSolve(() => (isOptimizePipeline
-    ? clientSolve.runOptimizePipeline(kwargs.max_compute_seconds, kwargs.max_no_progress_seconds, kwargs.replace_rooms_with_groups)
+    ? clientSolve.runOptimizePipeline(kwargs.max_compute_seconds!, kwargs.max_no_progress_seconds!, kwargs.replace_rooms_with_groups!)
     : clientSolve.runSolve(entry!.kind, kwargs.optimize_target, courseIds, {
       maxNoProgressSeconds: kwargs.max_no_progress_seconds, softFreeze: !!kwargs.soft_freeze,
     })), snapshot);
@@ -278,8 +291,8 @@ export async function relaunchSolve() {
     const snapshot = launch.courseIds ? await snapshotSelection('rpc_start_course_placement', kwargs) : null;
     await clientSolve.claim(launch.kind, kwargs);
     followClientSolve(() => clientSolve.runSolve(launch.kind, launch.optimizeTarget, launch.courseIds, launch.selection), snapshot);
-  } catch (err: any) {
-    host.notify('error', err?.message || $gettext('Impossible de lancer le calcul.'));
+  } catch (err: unknown) {
+    host.notify('error', errorMessage(err, $gettext('Impossible de lancer le calcul.')));
   }
 }
 
@@ -474,8 +487,8 @@ async function placeCourses(courseIds: number[], options: PlaceCoursesOptions = 
       await callInstanceMethod(PLACEMENT_WIZARD, PLACEMENT_WIZARD_RECORD_ID, 'rpc_start_course_placement', { kwargs });
       backgroundJobStarted();
     }
-  } catch (err: any) {
-    host.notify('error', err?.message || $gettext('Impossible de lancer le placement automatique.'));
+  } catch (err: unknown) {
+    host.notify('error', errorMessage(err, $gettext('Impossible de lancer le placement automatique.')));
   }
 }
 
@@ -487,8 +500,8 @@ export async function stopOthersSolve() {
     const result = await api.stopTimetable();
     host.notify('success', result.message || $gettext('Interruption demandée...'));
     await checkStatus();
-  } catch (err: any) {
-    host.notify('error', err.message || $gettext('Erreur lors de l\'interruption'));
+  } catch (err: unknown) {
+    host.notify('error', errorMessage(err, $gettext('Erreur lors de l\'interruption')));
   }
 }
 
@@ -507,14 +520,14 @@ export async function stopSolve() {
   try {
     const result = await api.stopTimetable();
     host.notify('success', result.message || $gettext('Interruption demandée...'));
-  } catch (err: any) {
-    host.notify('error', err.message || $gettext('Erreur lors de l\'interruption'));
+  } catch (err: unknown) {
+    host.notify('error', errorMessage(err, $gettext('Erreur lors de l\'interruption')));
   }
 }
 
 // Aide au placement : calcul local (WASM) en mode client, route serveur
 // GET /api/solver/courses/{id}/heatmap en mode serveur.
-async function fetchHeatmap(courseId: number): Promise<Record<string, any> | null> {
+async function fetchHeatmap(courseId: number): Promise<CourseHeatmap | null> {
   const mode = await api.fetchSolverMode();
   const data = mode.execution_mode !== 'client' ? await api.fetchCourseHeatmap(courseId) : await localHeatmap.getHeatmap(courseId);
   return data ? withConstraintInfo(data) : data;
@@ -589,13 +602,13 @@ export function constraintInfo(): Record<string, { label: string; resource?: str
   };
 }
 
-function withConstraintInfo(data: Record<string, any>): Record<string, any> {
+function withConstraintInfo(data: api.ServerHeatmap): CourseHeatmap {
   const info = constraintInfo();
-  const out: Record<string, any> = {};
+  const out: CourseHeatmap = {};
   for (const [slot, entry] of Object.entries(data)) {
     out[slot] = {
       ...entry,
-      reasons: (entry?.reasons || []).map((r: any) => ({ ...r, label: info[r.name]?.label || r.name, resource: info[r.name]?.resource })),
+      reasons: (entry?.reasons || []).map((r) => ({ ...r, label: info[r.name]?.label || r.name, resource: info[r.name]?.resource })),
     };
   }
   return out;

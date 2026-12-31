@@ -87,7 +87,7 @@ export const useDataStore = defineStore('data', () => {
   const courseSiteIdMap = computed(() => {
     const result: Record<number, number | null> = {};
     for (const [courseId, classroomIds] of Object.entries(courseClassroomIdsMap.value)) {
-      const siteIds = new Set(classroomIds.map(id => (classroomMap.value[id] as any)?.site_id ?? null));
+      const siteIds = new Set(classroomIds.map(id => classroomMap.value[id]?.site_id ?? null));
       result[Number(courseId)] = siteIds.size === 1 ? [...siteIds][0] : null;
     }
     return result;

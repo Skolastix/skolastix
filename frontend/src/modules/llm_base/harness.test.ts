@@ -5,7 +5,7 @@ import type { ApiMessage } from './api';
 
 const context = { host: {} as any, readAll: async () => [], displayName: async () => null, budget: 2000 } as LlmToolContext;
 
-const countTool: LlmTool = {
+const countTool: LlmTool<{ resource: string }, { count: number }> = {
   name: 'aggregate',
   description: 'compte',
   parameters: { type: 'object', properties: { resource: { type: 'string' } }, required: ['resource'] },

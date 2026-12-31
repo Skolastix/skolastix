@@ -3,6 +3,7 @@
 // listes de sélection, une par type de ressource de la grille. Seul le type de la fiche est rempli.
 import { computed } from 'vue';
 import type { ComputedRef } from 'vue';
+import type { Panel } from '../../types';
 
 export type FormResourceType = 'teacher' | 'non_teaching_staff' | 'division' | 'classroom' | 'group' | 'student';
 
@@ -20,6 +21,10 @@ export interface FormPanelContext {
   resourceKey: string;
   recordIds: number[];
 }
+
+/** Panneau du module, réduit à ce qu'il lit : celui d'un écran, ou celui d'une fiche (nœud « panel »),
+ *  qui lui passe sa ressource et l'enregistrement ouvert (`context`, components/form/FormLayoutGrid.vue). */
+export type ModulePanel = Pick<Panel, 'component' | 'gridConfig'> & { context?: FormPanelContext };
 
 export type FormResourceSelection = Record<FormResourceType, ComputedRef<number[]>> & {
   /** La ressource de la fiche quand il n'y en a qu'une (création en dessinant). */

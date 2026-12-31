@@ -133,17 +133,18 @@
 import BaseIcon from '../../../components/BaseIcon.vue';
 import { gridCellHeightPx as sharedGridCellHeightPx } from '../../../composables/gridCellHeight';
 import { ref, onMounted, onUnmounted, computed } from 'vue';
-import { useTimeslotGrid } from '../composables/useTimeslotGrid';
+import { useTimeslotGrid, type GridTimeslot } from '../composables/useTimeslotGrid';
+import type { GridResource } from '../types';
 import { $gettext } from '../../../i18n';
 import { formatTime } from '../../../utils/format';
 import ResizeHandle from '../../../components/ResizeHandle.vue';
 import { useDragResize } from '../../../composables/useDragResize';
 
 const props = withDefaults(defineProps<{
-  timeslots: any[];
+  timeslots: GridTimeslot[];
   dragOverCells?: Record<string, boolean>;
   layoutMode?: string;
-  activeResources?: any[];
+  activeResources?: GridResource[];
   isMini?: boolean;
   // Filtre de semaine actif ("Toutes" = 'W') et week_type du cours en cours de glisser-déposer
   // (voir TimetableGrid.vue) : pilotent le split de colonnes A/B (voir attribution_week_type_auto.md,
@@ -175,7 +176,7 @@ const { days, hours, currentStandardDuration, subCellCount, getCellKey, isTimesl
 
 const gridColumns = computed(() => {
   if (props.layoutMode === 'resource_columns' && props.activeResources && props.activeResources.length > 0) {
-    const cols: any[] = [];
+    const cols: { id: string; dayValue: number; resource: GridResource | null }[] = [];
     days.value.forEach(day => {
       props.activeResources!.forEach(res => {
         cols.push({ id: `${day.value}-${res.type}-${res.id}`, dayValue: day.value, resource: res });

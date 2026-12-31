@@ -64,10 +64,9 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
-import { Course, Teacher, Division, Classroom } from '../types';
+import { Course, Teacher, Division, Classroom, type Subject } from '../types';
 import CourseCard from './CourseCard.vue';
 import BaseIcon from '../../../components/BaseIcon.vue';
-import { useTimeslotGrid } from '../composables/useTimeslotGrid';
 import { useDataStore } from '../stores/data';
 import { useVirtualList } from '../../../composables/useVirtualList';
 import { gridCellHeightPx } from '../../../composables/gridCellHeight';
@@ -80,7 +79,7 @@ const props = defineProps<{
   teachers: Teacher[];
   divisions: Division[];
   classrooms?: Classroom[];
-  subjects?: any[];
+  subjects?: Subject[];
   selectedCourseIds?: number[];
   currentStandardDuration?: number;
   // Un module fournit le placement automatique (bouton « Placer les N »).

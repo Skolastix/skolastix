@@ -53,7 +53,7 @@ import BaseModal from '../../../components/BaseModal.vue';
 import BaseButton from '../../../components/BaseButton.vue';
 import SearchableSelect from '../../../components/SearchableSelect.vue';
 import SearchableMultiSelect from '../../../components/SearchableMultiSelect.vue';
-import type { Timeslot } from '../types';
+import type { GridChoice, Subject, Timeslot } from '../types';
 import type { PendingCreation } from '../timetable';
 import { dayOfWeekLabel } from '../../../utils/date';
 import { formatDuration, formatTime } from '../../../utils/format';
@@ -62,9 +62,9 @@ import { $gettext } from '../../../i18n';
 const props = defineProps<{
   creation: PendingCreation | null;
   timeslots: Timeslot[];
-  subjects: any[];
-  divisions: any[];
-  teachers: any[];
+  subjects: Subject[];
+  divisions: GridChoice[];
+  teachers: GridChoice[];
 }>();
 
 defineEmits<{
@@ -85,9 +85,9 @@ watch(() => props.creation, (creation) => {
   if (creation) Object.assign(values, { ...creation.defaults, division_ids: [...creation.defaults.division_ids], teacher_ids: [...creation.defaults.teacher_ids] });
 }, { immediate: true });
 
-const subjectOptions = computed(() => props.subjects.map((s: any) => ({ value: s.id, label: s.name || s.display_name })));
-const divisionOptions = computed(() => props.divisions.map((d: any) => ({ value: d.id, label: d.display_name })));
-const teacherOptions = computed(() => props.teachers.map((t: any) => ({ value: t.id, label: t.display_name })));
+const subjectOptions = computed(() => props.subjects.map((s) => ({ value: s.id, label: s.name || s.display_name || '' })));
+const divisionOptions = computed(() => props.divisions.map((d) => ({ value: d.id, label: d.display_name ?? '' })));
+const teacherOptions = computed(() => props.teachers.map((t) => ({ value: t.id, label: t.display_name ?? '' })));
 
 const durationLabel = computed(() => formatDuration(props.creation?.durationMinutes || 0));
 const title = computed(() => {

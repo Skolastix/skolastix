@@ -12,6 +12,11 @@ export type CourseColorMode = 'subject' | 'site';
 const LAYOUT_MODES: GridLayoutMode[] = ['merged', 'resource_columns', 'resource_grids'];
 const UNPLACED_PANEL_MODES: UnplacedPanelMode[] = ['auto', 'always', 'never'];
 
+/** Vrai si `value`, lue dans le navigateur, est l'une des valeurs admises. */
+export function isOneOf<T extends string>(values: readonly T[], value: unknown): value is T {
+  return (values as readonly unknown[]).includes(value);
+}
+
 // Valeurs par défaut des réglages mémorisés (« Rétablir les réglages par défaut »).
 export const GRID_PREFERENCE_DEFAULTS = {
   autoTarget: false,
@@ -40,7 +45,7 @@ export function gridPreferencesKey(): string {
 }
 
 /** Réglages mémorisés, lus sans jamais lever : une valeur illisible retombe sur le défaut. */
-export function readGridPreferences(): Record<string, any> {
+export function readGridPreferences(): Record<string, unknown> {
   try {
     const raw = localStorage.getItem(gridPreferencesKey());
     const parsed = raw ? JSON.parse(raw) : null;
@@ -52,7 +57,7 @@ export function readGridPreferences(): Record<string, any> {
 
 /** Fusionne `patch` dans les réglages mémorisés (les réglages du module emploi du temps, semaine et
  * période, partagent la même clé, voir timetable.ts). */
-export function writeGridPreferences(patch: Record<string, any>) {
+export function writeGridPreferences(patch: Record<string, unknown>) {
   try {
     localStorage.setItem(gridPreferencesKey(), JSON.stringify({ ...readGridPreferences(), ...patch }));
   } catch {
@@ -67,10 +72,10 @@ export const useGridStore = defineStore('grid', () => {
   // Options d'affichage et outils d'aide au placement, mémorisés dans le navigateur.
   const saved = readGridPreferences();
   const autoTarget = ref<boolean>(typeof saved.autoTarget === 'boolean' ? saved.autoTarget : GRID_PREFERENCE_DEFAULTS.autoTarget);
-  const layoutMode = ref<GridLayoutMode>(LAYOUT_MODES.includes(saved.layoutMode) ? saved.layoutMode : GRID_PREFERENCE_DEFAULTS.layoutMode);
+  const layoutMode = ref<GridLayoutMode>(isOneOf(LAYOUT_MODES, saved.layoutMode) ? saved.layoutMode : GRID_PREFERENCE_DEFAULTS.layoutMode);
   const placementAssistantActive = ref<boolean>(typeof saved.placementAssistantActive === 'boolean' ? saved.placementAssistantActive : GRID_PREFERENCE_DEFAULTS.placementAssistantActive);
   const isDetailedView = ref<boolean>(typeof saved.isDetailedView === 'boolean' ? saved.isDetailedView : GRID_PREFERENCE_DEFAULTS.isDetailedView);
-  const unplacedPanel = ref<UnplacedPanelMode>(UNPLACED_PANEL_MODES.includes(saved.unplacedPanel) ? saved.unplacedPanel : GRID_PREFERENCE_DEFAULTS.unplacedPanel);
+  const unplacedPanel = ref<UnplacedPanelMode>(isOneOf(UNPLACED_PANEL_MODES, saved.unplacedPanel) ? saved.unplacedPanel : GRID_PREFERENCE_DEFAULTS.unplacedPanel);
   const courseColorMode = ref<CourseColorMode>(saved.courseColorMode === 'site' ? 'site' : GRID_PREFERENCE_DEFAULTS.courseColorMode);
   const showSiteOnCards = ref<boolean>(typeof saved.showSiteOnCards === 'boolean' ? saved.showSiteOnCards : GRID_PREFERENCE_DEFAULTS.showSiteOnCards);
   const drawToCreate = ref<boolean>(typeof saved.drawToCreate === 'boolean' ? saved.drawToCreate : GRID_PREFERENCE_DEFAULTS.drawToCreate);

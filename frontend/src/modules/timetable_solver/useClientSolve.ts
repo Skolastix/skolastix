@@ -609,7 +609,7 @@ export function useClientSolve(refs: ProgressRefs, options: ClientSolveOptions =
     const held = await tryHoldSolveLock(key);
     if (held === 'held') return { state: 'elsewhere' };
     const letGo = () => { if (typeof held === 'function') held(); };
-    let checkpoint: SolveCheckpoint | null = null;
+    let checkpoint: SolveCheckpoint | null;
     try {
       checkpoint = await store.get(key);
     } catch {

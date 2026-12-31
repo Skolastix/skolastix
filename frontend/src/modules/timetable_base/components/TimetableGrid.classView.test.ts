@@ -20,7 +20,7 @@ vi.mock('../composables/useTimeslotGrid', async (importOriginal) => ({
 import TimetableGrid from './TimetableGrid.vue';
 import { useDataStore } from '../stores/data';
 import { classPartsList, groupsList, courseDivisionIds } from '../timetable';
-import type { Course, Timeslot } from '../types';
+import type { ClassPart, Course, Group, Timeslot } from '../types';
 
 const TIMESLOTS = [{ id: 12, day_of_week: 1, minutes_from_midnight: 480 }];
 // 6E1 (id 1) et 6E2 (id 2), chacune une partie ALL1 (ids 11 et 21) ; le groupe 6LV1ALL1 (id 100)
@@ -60,8 +60,8 @@ const shown = (w: ReturnType<typeof monter>) => w.findAll('.card').map(c => Numb
 beforeEach(() => {
   setActivePinia(createPinia());
   useDataStore().setTimeslots(TIMESLOTS as unknown as Timeslot[]);
-  classPartsList.value = CLASS_PARTS;
-  groupsList.value = GROUPS;
+  classPartsList.value = CLASS_PARTS as unknown as ClassPart[];
+  groupsList.value = GROUPS as unknown as Group[];
 });
 afterEach(() => {
   classPartsList.value = [];

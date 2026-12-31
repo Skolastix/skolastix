@@ -25,13 +25,14 @@ import { computed } from 'vue';
 import { useTimeslotGrid } from '../composables/useTimeslotGrid';
 import { formatTime } from '../../../utils/format';
 import { $gettext } from '../../../i18n';
+import type { FieldDef, WidgetParams } from '../../../types/ui';
 
 const props = defineProps<{
   modelValue?: number | null;
-  field?: any;
-  widgetParams?: any;
+  field?: FieldDef;
+  widgetParams?: WidgetParams;
   disabled?: boolean;
-  parentRecord?: any;
+  parentRecord?: Record<string, unknown>;
   // Contrat d'accessibilité commun aux widgets de formulaire (architecture.md § 31).
   inputId?: string;
   labelId?: string;

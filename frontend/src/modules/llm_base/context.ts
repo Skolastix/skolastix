@@ -3,7 +3,9 @@
 // publié, budget de taille.
 import { getAppHost, type LlmToolContext } from '../registry';
 import { genericCacheKey } from '../../composables/useGenericCache';
-import { fetchAllGenericItems } from '../../services/api';
+import { fetchAllGenericItems, type GenericRecord } from '../../services/api';
+import type { OpenApiSpec } from '../../services/resourceSchema';
+import { isRecord } from '../../utils/records';
 import { assistant } from './state';
 
 /** Jetons → caractères (français, JSON) : estimation prudente. */
@@ -32,7 +34,7 @@ export function historyBudget(): number {
  *  écriture l'invalide toujours. */
 const ASSISTANT_READ_STALE_TIME = 60_000;
 
-export async function readAll(resource: string): Promise<any[]> {
+export async function readAll(resource: string): Promise<GenericRecord[]> {
   const { queryClient } = getAppHost();
   const data = await queryClient.fetchQuery({
     queryKey: genericCacheKey(resource),
@@ -43,11 +45,11 @@ export async function readAll(resource: string): Promise<any[]> {
 }
 
 /** Nom lisible d'un enregistrement, à partir des champs usuels. */
-export function labelOf(item: any): string | null {
-  if (!item) return null;
+export function labelOf(item: unknown): string | null {
+  if (!item || !isRecord(item)) return null;
   const full = [item.first_name, item.last_name].filter(Boolean).join(' ');
   const candidates = [item.name, item.label, item.title, full, item.code, item.display_name];
-  const label = candidates.find((value) => typeof value === 'string' && value.trim() && !/^\d+$/.test(value.trim()));
+  const label = candidates.find((value): value is string => typeof value === 'string' && !!value.trim() && !/^\d+$/.test(value.trim()));
   return label ?? (item.id != null ? `#${item.id}` : null);
 }
 
@@ -63,7 +65,7 @@ export async function displayName(resource: string, id: number | null | undefine
 
 /** Schéma publié (traduit dans la langue de l'utilisateur) : celui que l'application a déjà chargé,
  *  partagé par l'hôte (audit FRONT-6 point 2 : plus de second téléchargement pour l'assistant). */
-export async function loadSchema(): Promise<any> {
+export async function loadSchema(): Promise<OpenApiSpec> {
   return getAppHost().loadUiSchema();
 }
 

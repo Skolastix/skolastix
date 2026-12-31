@@ -205,14 +205,15 @@ import { useFloatingDropdown } from '../../../composables/useFloatingDropdown';
 import { useGridStore, GRID_PREFERENCE_DEFAULTS, type CourseColorMode, type GridLayoutMode, type UnplacedPanelMode } from '../stores/grid';
 import { useDataStore } from '../stores/data';
 import { $gettext } from '../../../i18n';
+import type { GridPeriod, NamedRecord } from '../types';
 
 const props = withDefaults(defineProps<{
   weekType?: 'W' | 'A' | 'B';
   periodTypeId?: number | null;
   periodIds?: number[];
   // Types de période et périodes déjà restreints à l'établissement choisi (GridFilterBar.vue).
-  periodTypes?: any[];
-  periods?: any[];
+  periodTypes?: NamedRecord[];
+  periods?: GridPeriod[];
   showAutoTargetToggle?: boolean;
   showPlacementAssistantToggle?: boolean;
   // Jours de la grille (tous, masqués compris), dans l'ordre de la semaine de l'établissement.
@@ -281,13 +282,13 @@ function toggleWeek(week: 'A' | 'B') {
 }
 
 // --- Période : type puis cases à cocher, au moins une période cochée.
-const periodsOfType = computed(() => props.periodTypeId ? props.periods.filter((p: any) => p.period_type_id === props.periodTypeId) : []);
+const periodsOfType = computed(() => props.periodTypeId ? props.periods.filter((p) => p.period_type_id === props.periodTypeId) : []);
 
 function onPeriodTypeSelect(event: Event) {
   const value = (event.target as HTMLSelectElement).value;
   const typeId = value ? Number(value) : null;
   emit('update:periodTypeId', typeId);
-  emit('update:periodIds', typeId ? props.periods.filter((p: any) => p.period_type_id === typeId).map((p: any) => p.id) : []);
+  emit('update:periodIds', typeId ? props.periods.filter((p) => p.period_type_id === typeId).map((p) => p.id) : []);
 }
 
 function onPeriodToggle(id: number, event: Event) {

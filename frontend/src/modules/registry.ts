@@ -32,11 +32,16 @@
 // chacun de ses composants seulement quand il est affiché.
 import { loadModuleCatalog } from '../i18n';
 import { defineAsyncComponent, shallowReactive } from 'vue';
-import type { Component, Ref } from 'vue';
+import type { AsyncComponentLoader, Component, Ref } from 'vue';
 import type { QueryClient } from '@tanstack/vue-query';
 import { registerErrorBehaviors, registerWriteRecoveries, type ApiErrorBehavior, type WriteRecovery } from '../services/errorBehaviors';
+import type { GenericRecord, GenericRow } from '../services/api';
+import type { ScreenRecord } from '../composables/screenFields';
 
 export type WidgetContext = 'list' | 'form';
+
+/** Chargement à la demande d'un composant (`() => import('./X.vue')`). */
+export type ComponentLoader = AsyncComponentLoader<Component>;
 
 export type NotificationType = 'success' | 'error' | 'info';
 
@@ -45,9 +50,9 @@ export interface AppSelection {
   /** Ressource du panneau maître affiché (ex. « teachers »). */
   resourceKey: Readonly<Ref<string>>;
   /** Identifiants sélectionnés dans la liste maître. */
-  selectedIds: Readonly<Ref<any[]>>;
+  selectedIds: Readonly<Ref<Array<string | number>>>;
   /** Enregistrement ouvert dans le formulaire. */
-  record: Readonly<Ref<Record<string, any>>>;
+  record: Readonly<Ref<GenericRow>>;
   /** Identifiant de la feuille de menu affichée. */
   leafId: Readonly<Ref<string | undefined>>;
 }
@@ -84,7 +89,7 @@ export interface AppHost {
   /** Ouvre la fiche d'un enregistrement (`id`) ou une fiche de création (`defaults`) dans une
    *  fenêtre au-dessus de l'écran en cours, avec la mise en page de l'écran de la ressource
    *  (architecture.md § 31.E). Rend l'enregistrement sauvegardé, ou null si l'utilisateur annule. */
-  openRecordForm: (resource: string, options?: { id?: number | string; defaults?: Record<string, any>; readOnly?: boolean; wide?: boolean }) => Promise<any | null>;
+  openRecordForm: (resource: string, options?: { id?: number | string; defaults?: GenericRow; readOnly?: boolean; wide?: boolean }) => Promise<ScreenRecord | null>;
   /** Ouvre l'assistant `actionId` de la ressource `resourceKey`, comme une feuille `action` du menu.
    *  `context` est versé dans le brouillon de l'assistant (ex. `active_model` et `active_ids` d'une
    *  action `bulk_wizard`, architecture.md § 15.AK). */
@@ -93,7 +98,7 @@ export interface AppHost {
    *  (impact éventuel annoncé et appliqué par le serveur, `delete_confirmations`), rechargement.
    *  Rend vrai si la suppression a eu lieu, faux si l'utilisateur a renoncé ou si elle a échoué
    *  (erreur déjà notifiée). */
-  deleteRecords: (resource: string, items: Array<{ id: number } & Record<string, any>>) => Promise<boolean>;
+  deleteRecords: (resource: string, items: GenericRecord[]) => Promise<boolean>;
 }
 
 /** Placement automatique d'une sélection de cours (`AppHooks.placeCourses`). */
@@ -114,7 +119,7 @@ export interface TriggerActionRequest {
   // Enregistrement sur lequel ouvrir l'assistant (ex. « Décomposer le cours » depuis la Fiche T) ;
   // absent : le seul enregistrement d'une ressource singleton (action de menu).
   recordId?: number;
-  context?: { active_model?: string; active_ids?: (number | string)[] } & Record<string, any>;
+  context?: { active_model?: string; active_ids?: (number | string)[] } & GenericRow;
 }
 
 /** Ce que l'assistant met à disposition d'un outil pendant son exécution (module llm_base). */
@@ -122,7 +127,7 @@ export interface LlmToolContext {
   host: AppHost;
   /** Tous les enregistrements lisibles d'une ressource, depuis le cache partagé de l'interface
    *  (rechargés seulement s'ils sont périmés), avec les droits de l'utilisateur. */
-  readAll: (resource: string) => Promise<any[]>;
+  readAll: (resource: string) => Promise<GenericRecord[]>;
   /** Nom d'affichage d'un enregistrement d'une ressource. */
   displayName: (resource: string, id: number | null | undefined) => Promise<string | null>;
   /** Taille maximale du résultat sérialisé, en caractères (budget de taille, spec §6.D) : un outil
@@ -130,17 +135,59 @@ export interface LlmToolContext {
   budget: number;
 }
 
+/** Schéma JSON des paramètres d'un outil (sous-ensemble utile, vérifié par llm_base/harness.ts). */
+export interface LlmJsonSchema {
+  type?: string | string[];
+  description?: string;
+  properties?: Record<string, LlmJsonSchema>;
+  required?: string[];
+  items?: LlmJsonSchema;
+  enum?: unknown[];
+  additionalProperties?: boolean;
+  [keyword: string]: unknown;
+}
+
+/** Paramètres d'un appel d'outil : l'objet JSON écrit par le modèle. */
+export type LlmToolArgs = Record<string, unknown>;
+
 /** Outil offert au LLM : décrit dans le champ `tools` de la requête (format OpenAI), exécuté dans
- *  le navigateur. Le résultat est sérialisé en JSON et renvoyé au LLM. */
-export interface LlmTool {
+ *  le navigateur. Le résultat est sérialisé en JSON et renvoyé au LLM.
+ *
+ *  `Args` : forme des paramètres une fois vérifiés contre `parameters` (harness.ts, validateArgs :
+ *  champs obligatoires présents, types et valeurs admises) ; `Result` : ce que rend `execute`, relu
+ *  par `summarize`. Méthodes (et non propriétés fonctions) : un outil typé se range dans une liste
+ *  `LlmTool[]`. */
+export interface LlmTool<Args extends object = LlmToolArgs, Result = unknown> {
   name: string;
   description: string;
   /** Schéma JSON des paramètres (`function.parameters` du format OpenAI). */
-  parameters: Record<string, any>;
-  execute: (args: Record<string, any>, context: LlmToolContext) => Promise<unknown>;
+  parameters: LlmJsonSchema;
+  execute(args: Args, context: LlmToolContext): Promise<Result>;
   /** Trace affichée sous la question (« Lu : cours de 6eB (28) ») ; par défaut, le nom de l'outil. */
-  summarize?: (args: Record<string, any>, result: any) => string;
+  summarize?(args: Args, result: Result): string;
 }
+
+/** Règle en cause dans une case de l'aide au placement, et son effet sur le score. `label` et
+ *  `resource` (champ du cours : teacher_ids…) sont ajoutés par le module de calcul. */
+export interface HeatmapReason {
+  name: string;
+  impact_hard: number;
+  impact_medium: number;
+  impact_soft: number;
+  label?: string;
+  resource?: string;
+}
+
+/** Case de l'aide au placement : score du cours s'il était placé sur ce créneau, et pourquoi. */
+export interface HeatmapCell {
+  hard: number;
+  medium: number;
+  soft: number;
+  reasons: HeatmapReason[];
+}
+
+/** Aide au placement d'un cours : une case par identifiant de créneau (clé de l'objet JSON). */
+export type CourseHeatmap = Record<string, HeatmapCell>;
 
 export interface TimetableScore {
   hard_score: number;
@@ -164,14 +211,14 @@ export interface AppHooks {
   /** L'application a démarré (base choisie, modules activés). */
   start?: () => void;
   /** Remplace l'appel au serveur d'un RPC d'assistant ; `null` : appel serveur habituel. */
-  rpcOverride?: (rpc: string, kwargs: Record<string, any>) => Promise<any | null>;
+  rpcOverride?: (rpc: string, kwargs: GenericRow) => Promise<unknown>;
   /** Un assistant vient de lancer un traitement en arrière-plan (`startsBackgroundJob`). */
   backgroundJobStarted?: () => void;
   /** Placement automatique d'une sélection de cours, fourni par le module de calcul ; sans lui, la
    *  grille ne propose pas « Placer les N ». */
   placeCourses?: (courseIds: number[], options?: PlaceCoursesOptions) => Promise<void>;
   /** Aide au placement d'un cours, par créneau ; `null` : rien à afficher. */
-  fetchHeatmap?: (courseId: number) => Promise<Record<string, any> | null>;
+  fetchHeatmap?: (courseId: number) => Promise<CourseHeatmap | null>;
   /** Score de l'emploi du temps. */
   fetchScore?: () => Promise<TimetableScore | null>;
   /** Message à afficher après une modification à la main, selon l'évolution du score ; `null` : le
@@ -205,16 +252,16 @@ export interface AppHooks {
 }
 
 export interface FrontendModuleDefinition {
-  panels?: Record<string, () => Promise<any>>;
+  panels?: Record<string, ComponentLoader>;
   /** Panneaux qui occupent toute leur page (ex. la grille d'emploi du temps) : leur feuille n'est
    *  pas un écran générique de liste et de formulaire. */
   pages?: string[];
-  widgets?: Record<string, { component: () => Promise<any>; contexts?: WidgetContext[] }>;
+  widgets?: Record<string, { component: ComponentLoader; contexts?: WidgetContext[] }>;
   /** Types de tuiles propres au module, pour le tableau de bord (architecture.md § 28.Q). */
-  tiles?: Record<string, () => Promise<any>>;
-  overlays?: Record<string, () => Promise<any>>;
-  topbarItems?: Record<string, () => Promise<any>>;
-  banners?: Record<string, () => Promise<any>>;
+  tiles?: Record<string, ComponentLoader>;
+  overlays?: Record<string, ComponentLoader>;
+  topbarItems?: Record<string, ComponentLoader>;
+  banners?: Record<string, ComponentLoader>;
   setup?: (host: AppHost) => AppHooks;
   /** Outils pour l'assistant, chargés à la demande (voir `LlmTool`). */
   llmTools?: () => Promise<{ default: LlmTool[] }>;
@@ -261,7 +308,7 @@ let appHost: AppHost | null = null;
  * est chargé à la demande, à son premier affichage. Un nom déjà enregistré par un autre est refusé et
  * signalé dans la console.
  */
-export function registerPanels(owner: string, definitions: Record<string, () => Promise<any>>): void {
+export function registerPanels(owner: string, definitions: Record<string, ComponentLoader>): void {
   for (const [panelName, load] of Object.entries(definitions)) {
     const current = panelOwners[panelName];
     if (current && current !== owner) {

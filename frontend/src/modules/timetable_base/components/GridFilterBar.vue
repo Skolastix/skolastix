@@ -136,6 +136,7 @@ import GridSettingsPanel from './GridSettingsPanel.vue';
 import ResourceFilterPicker from './ResourceFilterPicker.vue';
 import { $gettext } from '../../../i18n';
 import { useGridStore } from '../stores/grid';
+import type { GridChoice, GridPeriod, NamedRecord } from '../types';
 
 const gridStore = useGridStore();
 
@@ -143,13 +144,13 @@ const uid = `gfb-${useId()}`;
 
 const props = withDefaults(defineProps<{
   mode?: 'timetable' | 'preference';
-  schools?: any[];
-  teachers?: any[];
-  nonTeachingStaffs?: any[];
-  divisions?: any[];
-  classrooms?: any[];
-  periodTypes?: any[];
-  periods?: any[];
+  schools?: NamedRecord[];
+  teachers?: GridChoice[];
+  nonTeachingStaffs?: (GridChoice & { first_name: string; last_name: string })[];
+  divisions?: GridChoice[];
+  classrooms?: GridChoice[];
+  periodTypes?: NamedRecord[];
+  periods?: GridPeriod[];
   
   selectedTeacherIds?: number[];
   selectedNonTeachingStaffIds?: number[];
@@ -223,7 +224,7 @@ const filteredTeachers = computed(() => {
 
 const filteredNonTeachingStaffs = computed(() => {
   if (!props.schoolId) return props.nonTeachingStaffs;
-  return props.nonTeachingStaffs.filter(s => s.school_id === props.schoolId).map((s: any) => ({...s, name: s.first_name + ' ' + s.last_name}));
+  return props.nonTeachingStaffs.filter(s => s.school_id === props.schoolId).map((s) => ({...s, name: s.first_name + ' ' + s.last_name}));
 });
 
 const filteredDivisions = computed(() => {
@@ -236,7 +237,7 @@ const filteredClassrooms = computed(() => {
   return props.classrooms.filter(c => c.school_id === props.schoolId);
 });
 
-const toOptions = (list: any[]) => list.map((r: any) => ({ id: r.id, label: r.display_name || r.name || String(r.id) }));
+const toOptions = (list: GridChoice[]) => list.map((r) => ({ id: r.id, label: r.display_name || r.name || String(r.id) }));
 
 // Élèves groupés par classe (la liste arrive triée par classe puis par nom, timetable.ts).
 const studentOptions = computed(() => (props.schoolId ? props.students.filter(s => s.school_id === props.schoolId) : props.students)
