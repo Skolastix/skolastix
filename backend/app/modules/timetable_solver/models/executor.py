@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import logging
 import threading
-from typing import Callable, Iterable, Optional
+from typing import TYPE_CHECKING, Callable, Iterable, Optional
 
 from backend.app.core import db_registry, notifications
 from backend.app.core.database import DEFAULT_DB_NAME
@@ -42,6 +42,9 @@ from backend.app.modules.timetable_solver.models.solver_orchestration import (
     SolverState,
     _run_job_phases,
 )
+
+if TYPE_CHECKING:
+    from backend.app.modules.timetable_solver.models.executor_processes import CalculationSlots
 
 logger = logging.getLogger(__name__)
 
@@ -75,7 +78,9 @@ def _notify_job_end(session_for: Callable, slug: str) -> None:
             job = read_job(db)
         finally:
             db.close()
-        requested_by = str((job or {}).get("requested_by") or "")
+        if not job:
+            return
+        requested_by = str(job.get("requested_by") or "")
         if not requested_by.isdigit() or job.get("outcome") not in _OUTCOME_EVENTS:
             return
         event, message = _OUTCOME_EVENTS[job["outcome"]]
@@ -125,8 +130,8 @@ class SolveExecutor:
     sur leur propre base.
     """
 
-    def __init__(self, session_for: Callable = None, list_slugs: Callable[[], Iterable[str]] = None,
-                 max_concurrent: int = None, calculations: str = None, lock_path=None):
+    def __init__(self, session_for: Optional[Callable] = None, list_slugs: Optional[Callable[[], Iterable[str]]] = None,
+                 max_concurrent: Optional[int] = None, calculations: Optional[str] = None, lock_path=None):
         self._session_for = session_for or _default_session
         self._list_slugs = list_slugs or db_registry.known_slugs
         self.max_concurrent = max_concurrent or solver_config.max_concurrent_solves
@@ -136,7 +141,7 @@ class SolveExecutor:
         self._queued: dict[str, dict] = {}     # demandes connues, en attente d'une place
         self._running: dict[str, object] = {}  # calculs en cours : slug -> thread ou place de calcul
         self._file_lock: Optional[FileLock] = None
-        self._slots = None                     # processus de calcul (server_calculations: process)
+        self._slots: Optional[CalculationSlots] = None  # processus de calcul (server_calculations: process)
         self.started = False
 
     # -- cycle de vie -------------------------------------------------------------------------
@@ -219,6 +224,7 @@ class SolveExecutor:
         with self._lock:
             queued_in_base = job is not None and job["status"] == JOB_QUEUED
             if queued_in_base and slug not in self._queued and slug not in self._running:
+                assert job is not None  # queued_in_base le suppose
                 self._enqueue(slug, job)
             elif not queued_in_base and slug in self._queued:
                 self._forget_queued(slug)

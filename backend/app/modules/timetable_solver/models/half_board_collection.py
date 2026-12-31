@@ -20,6 +20,7 @@ CLASS_EVALUATION_MODE, commun à la base ; en position « Automatique », chaque
 """
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import List, Optional
 
@@ -131,7 +132,7 @@ def _division_seats(division) -> int:
     return forecast or (division.student_count or 0)
 
 
-def gather_half_board_data(db: Session, courses: list, divisions: list) -> HalfBoardData:
+def gather_half_board_data(db: Session, courses: list, divisions: Sequence) -> HalfBoardData:
     """
     `courses` : les CourseData de premier niveau déjà collectés (class_part_ids, division_ids,
     all_division_ids calculés) ; `divisions` : les Division ORM. Rien n'est produit sans service.
@@ -156,9 +157,8 @@ def gather_half_board_data(db: Session, courses: list, divisions: list) -> HalfB
     data.exempt_teacher_ids = sorted({rc.resource_id for rc in exempt if rc.resource_type == "Teacher"})
     exempt_division_ids = {rc.resource_id for rc in exempt if rc.resource_type == "Division"}
     data.exempt_division_ids = sorted(exempt_division_ids)
-    from backend.app.core.models.system_setting import SystemSetting
-    raw_step = SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION")
-    data.step_minutes = int(raw_step) if raw_step else 30
+    from backend.app.modules.timetable_base.models.system_settings import standard_timeslot_duration
+    data.step_minutes = standard_timeslot_duration(db)
     data.balance = half_board_balance_enabled(db)
 
     schools = {s.id: s for s in db.execute(select(School)).scalars().all()}

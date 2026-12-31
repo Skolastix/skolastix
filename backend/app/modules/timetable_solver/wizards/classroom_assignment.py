@@ -5,6 +5,8 @@ fixe, pas de liste), même convention que wizard_optimize_timetable.py. Remplace
 salle (professeurs ou divisions) qui reçoit un poids ×10 par rapport à l'autre, voir
 room_constraints.py::teacher_room_continuity_penalty / division_room_continuity_penalty.
 """
+from typing import Optional
+
 from sqlalchemy.orm import Session
 
 from backend.app.core import db_registry
@@ -64,7 +66,7 @@ class WizardClassroomAssignment(TransientModel):
         self.optimize_target = optimize_target
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
+    def read(cls, db: Session, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None):
         return [cls(id=1, optimize_target="TEACHER")]
 
     @requires_access("write")

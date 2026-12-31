@@ -6,7 +6,7 @@ pendant sa conception (TerminationPolicy neutre, retrait de get_solver_factory d
 import importlib
 import importlib.util
 from dataclasses import dataclass, field
-from typing import Any, Callable, Literal, Optional, get_args
+from typing import Any, Callable, Literal, Optional, Protocol, get_args
 
 from backend.app.core.errors import AppError, declare_error_code
 from backend.app.core.i18n import N_
@@ -43,6 +43,14 @@ class TerminationPolicy:
     unimproved_spent_limit_seconds: Optional[int] = None
 
 
+class RunSolve(Protocol):
+    """Signature de `SolverEngine.run_solve` (voir ci-dessous) : `on_metrics(dict)`, facultatif, reçoit
+    les mesures du suivi d'un calcul (architecture.md § 26.N) ; un moteur qui n'en a pas l'ignore."""
+
+    def __call__(self, problem: Any, policy: TerminationPolicy, on_progress: Callable[..., Any],
+                 on_started: Callable[[Any], Any], on_metrics: Optional[Callable[[dict], Any]] = None) -> Any: ...
+
+
 @dataclass(frozen=True)
 class SolverEngine:
     """Les 3 points que l'orchestrateur générique (solver_orchestration.py) a besoin d'appeler,
@@ -55,7 +63,7 @@ class SolverEngine:
     liaison aux contraintes se faisant par monomorphisation à la compilation du crate, jamais à
     l'exécution.
 
-    `run_solve(problem, policy, on_progress, on_started) -> solution` :
+    `run_solve(problem, policy, on_progress, on_started, on_metrics=None) -> solution` (`RunSolve`) :
       - `on_progress(hard_score, soft_score)` pour CLASSROOM_ASSIGNMENT (2 niveaux) ou
         `on_progress(hard_score, medium_score, soft_score)` pour COURSE_PLACEMENT (3 niveaux,
         `HardMediumSoftScore` — plan_migration_multi_solver.md, annexe "stabilité comme pur
@@ -73,7 +81,7 @@ class SolverEngine:
     heatmap exposées.
     """
     build_problem: Callable[..., Any]
-    run_solve: Callable[[Any, TerminationPolicy, Callable, Callable], Any]
+    run_solve: RunSolve
     write_back: Callable[..., None]
     explain: Optional[Callable[..., dict]] = None
     compute_heatmap: Optional[Callable[..., dict]] = None

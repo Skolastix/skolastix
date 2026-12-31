@@ -22,7 +22,8 @@ import secrets
 import sys
 import threading
 import time
-from multiprocessing.connection import AuthenticationError, Client, Listener
+from multiprocessing import AuthenticationError  # la même classe que multiprocessing.connection.AuthenticationError
+from multiprocessing.connection import Client, Listener
 from pathlib import Path
 from typing import Optional
 
@@ -113,9 +114,13 @@ class ChannelServer:
             Path(self._address).unlink(missing_ok=True)
 
     def _serve(self) -> None:
+        listener = self._listener
+        # Fil lancé par start(), une fois le Listener créé ; stop() marque la fermeture avant de le
+        # fermer puis de l'effacer, et la boucle s'arrête dès qu'elle la voit.
+        assert listener is not None
         while not self._closing.is_set():
             try:
-                connection = self._listener.accept()
+                connection = listener.accept()
             except (AuthenticationError, EOFError, OSError) as error:
                 if self._closing.is_set():
                     return

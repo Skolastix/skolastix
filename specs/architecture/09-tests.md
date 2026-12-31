@@ -839,6 +839,56 @@ figure, pas de nouveau `WHERE true`. Restent un `# type: ignore[no-redef]` (`Tim
 expression SQL du même nom, idiome de SQLAlchemy) et trois `cast` (`_guards`, `_as_course`, les
 lignes de discipline d'un enseignant, liste invariante comme `Course.divisions`).
 
+**Troisième lot (2026-12-31)** : `timetable_solver`, hors moteur Timefold (98 erreurs dans 14
+fichiers : 28 `assignment`, 18 `override`, 12 `attr-defined`, 10 `arg-type`, 10 `var-annotated`, 7
+`index`, 6 `union-attr`, 2 `misc`, 2 `truthy-function`, 1 `call-arg`, 1 `operator`, 1
+`return-value`), à zéro et ajouté à `files`. Mêmes règles que les deux premiers lots (lecteurs d'un
+champ ajouté par `timetable_base` : `DivisionTimetable`, `TeacherTimetable`, `SchoolTimetable`,
+`SubjectTimetable` importés sous `TYPE_CHECKING` sous le nom du modèle ; `Optional` des
+`TransientModel.read` redéfinis ; `.tuples()` pour un `dict(...)` construit sur des lignes ;
+`rows: list` pour les lignes d'un modèle virtuel, comme `StsAuditLine`), plus :
+
+- **Moteur Timefold exclu pour l'instant** (lot 4, à traiter, avec diagnostic) : 511 erreurs, dont
+  490 dans `timefold_engine/constraints.py` et 18 dans `room_constraints.py` (170 `attr-defined`,
+  166 `arg-type`, 136 `misc` « Cannot infer type of lambda » : mypy n'infère pas les lambdas des
+  flux de contraintes de Timefold, typés par des variables génériques `A`, `B`…). Une section
+  `[[tool.mypy.overrides]]` de `pyproject.toml` (`module =
+  "backend.app.modules.timetable_solver.models.timefold_engine.*"`, `ignore_errors = true`) tait
+  leurs erreurs ; les fichiers restent analysés, pour les types qu'y lisent les autres. Préférée à
+  un motif de plus dans `exclude` : elle vise un nom de module plutôt qu'un chemin, et
+  `warn_unused_configs` la signale si le module disparaît. Le lot 4 la retirera. Le code Java
+  (`java_heatmap_hook/`) n'est pas concerné.
+- **Le moteur compilé** (`klepsydrix_solver_py`, PyO3) est installé sans `.pyi` ni `py.typed` : il
+  est vu `Any` par l'`ignore_missing_imports` général. Pas de fichier de types local : il recopierait
+  à la main les signatures Rust et divergerait sans bruit ; l'interface est couverte par les tests
+  des moteurs et de parité WASM.
+- **Contrat `run_solve`** : un protocole, `RunSolve` (`engine_protocol.py`), avec `on_metrics`
+  facultatif, que passe l'orchestrateur et qu'acceptent les deux moteurs ; le `Callable` figé à
+  quatre arguments le refusait (`call-arg`).
+- **Champ lié généré par un mixin** (`HasResourceConstraint`, posé par `__init_subclass__` avec
+  `setattr`) : ceux que lit du code typé sont déclarés sur le mixin sous `TYPE_CHECKING`
+  (`max_gap_hours_per_week: Optional[int]`). `Course.divisions` prend, comme `Course.teachers`,
+  l'extension sous le nom du modèle (`DivisionTimetable as Division`).
+- **Le pas horaire** : `standard_timeslot_duration(db)` dans `half_board_collection.py` et
+  `sites_collection.py`, sans changement de comportement. Leur repli sur 30 minutes ne servait
+  jamais : la surcharge de `timetable_base`, dont dépend le module, lève déjà la `ValueError` d'une
+  valeur absente ou non numérique.
+- **Divers** : `Sequence` pour une liste seulement lue (`divisions` de `gather_half_board_data` et
+  `gather_sites_data`) ; `AuthenticationError` importé de `multiprocessing` (la même classe que celle
+  de `multiprocessing.connection`, où typeshed ne la déclare pas) ; boucle de remontée au cours de
+  premier niveau écrite avec `:=` pour garder un `int`.
+
+Chaque `Optional` signalé (`union-attr`, `index`, `misc` « `None` not callable ») a été vérifié :
+tous sont des invariants, `assert` commenté (fil du canal de l'exécuteur lancé après la création du
+`Listener` ; bail « current » qui suppose la ligne du calcul, `lease_status` ; demande « en file »
+lue en base ; salle-feuille lue dans la table de fermeture, dont les clés étrangères suppriment en
+cascade ; `explain` et `compute_heatmap`, facultatifs dans le contrat, fournis par les deux moteurs
+du placement). Dans `_notify_job_end`, une ligne de calcul absente sortait déjà (demandeur vide) :
+le test `if not job: return` le dit. Les attributs lus dans les requêtes de tout le module, Timefold
+compris (`filter`, `where`, `select`, `order_by`, `in_`…), ont été relevés et vérifiés un à un sur
+les modèles chargés : tous sont des attributs SQL, aucun champ lié, pas de nouveau `WHERE true`.
+Aucun `# type: ignore` ni `cast` dans ce lot.
+
 ### N. SQLite, index des clés étrangères, collecte du solveur en lot, surcoût fixe des requêtes (2026-12-30)
 
 Audit d'architecture du 2026-12-29, vague 1 : [BACK-3](../archive/audit_architecture.md#back-3),

@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import Any, List, Optional
 
 from backend.app.core.database import DEFAULT_DB_NAME
 from backend.app.modules.timetable_solver.models.config import solver_config
@@ -82,7 +82,7 @@ def start_course_placement_async(school_id: Optional[int] = None, slug: Optional
     cours peuvent bouger, les autres sont gelés (placement d'une sélection) — gel souple avec
     `soft_freeze` ; `max_no_progress_seconds` : arrêt sans amélioration (sélection seulement)."""
     from backend.app.modules.timetable_solver.models.executor import request_solve
-    params = {"school_id": school_id}
+    params: dict[str, Any] = {"school_id": school_id}
     if course_ids is not None:
         params["course_ids"] = [int(course_id) for course_id in course_ids]
         params["max_no_progress_seconds"] = max_no_progress_seconds
@@ -98,6 +98,7 @@ def explain_timetable_score(db, school_id: Optional[int] = None) -> dict:
     la route du score (`GET /api/solver/score`, alors sous /api/timetable) répondait 500. Passe
     maintenant par le même registre (engine_protocol.resolve_engine) que la résolution et la heatmap."""
     engine = resolve_engine(COURSE_PLACEMENT)
+    assert engine.explain is not None  # facultatif dans le contrat, fourni par tout moteur de COURSE_PLACEMENT
     return engine.explain(db, school_id)
 
 
@@ -109,4 +110,5 @@ def calculate_course_heatmap(db, course_id: int, school_id: Optional[int] = None
     réellement utilisé pour Générer/Optimiser. Passe maintenant par le même registre
     (engine_protocol.resolve_engine) que la résolution, cohérent avec le reste de ce fichier."""
     engine = resolve_engine(COURSE_PLACEMENT)
+    assert engine.compute_heatmap is not None  # facultatif dans le contrat, fourni par tout moteur de COURSE_PLACEMENT
     return engine.compute_heatmap(db, course_id, school_id)

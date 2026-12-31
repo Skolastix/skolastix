@@ -286,6 +286,7 @@ def resume_client_solve(body: ResumeBody, db: Session = Depends(get_db)):
         return {"status": "already_saved"}
     if state != "current":
         raise _lease_lost(db, body.lease_id)
+    assert job is not None  # « current » suppose la ligne du calcul (lease_status)
     if (job["requested_by"] or None) != _requester(db):
         raise AppError(_("Ce calcul a été lancé par un autre utilisateur : seul son auteur peut le reprendre."),
                        code=SOLVE_RESUME_FORBIDDEN)
@@ -532,6 +533,7 @@ def post_solver_result(
         return {"status": "already_saved"}
     if state != "current":
         raise _lease_lost(db, lease_id)
+    assert job is not None  # « current » suppose la ligne du calcul (lease_status)
     # Étape d'un calcul en plusieurs temps (`step`, 1 puis 2) déjà enregistrée sous ce bail : un
     # renvoi (réponse perdue) n'est pas rejoué — la mutation « salles → groupes » du pipeline n'est
     # pas idempotente. La réponse d'alors est redonnée (`next`).

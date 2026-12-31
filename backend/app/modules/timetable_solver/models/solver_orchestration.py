@@ -1,6 +1,7 @@
 import logging
 import threading
 import time
+from typing import Optional
 
 from backend.app.core.exclusive_mode import clear_exclusive_mode, exit_exclusive_mode_and_rotate_token
 from backend.app.modules.timetable_solver.models.config import solver_config
@@ -141,7 +142,7 @@ class SolverState:
         return cls._states[slug]
 
     @classmethod
-    def enqueue(cls, slug: str, kind: str = None, pipeline_total_steps: int = 1):
+    def enqueue(cls, slug: str, kind: Optional[str] = None, pipeline_total_steps: int = 1):
         """
         Place `slug` en file d'attente — appelé par l'exécuteur dès qu'il apprend une demande
         (`wake`, ou reprise au démarrage). Idempotent : `_queue_order` n'accumule jamais deux fois
@@ -193,8 +194,8 @@ class SolverState:
             return position, len(cls._queue_order)
 
     @classmethod
-    def set_solving(cls, slug: str, solver, time_limit_seconds=None, kind: str = None, pipeline_step: int = 1,
-                    pipeline_total_steps: int = None, stop_rule: dict = None):
+    def set_solving(cls, slug: str, solver, time_limit_seconds=None, kind: Optional[str] = None, pipeline_step: int = 1,
+                    pipeline_total_steps: Optional[int] = None, stop_rule: Optional[dict] = None):
         """
         `solver` : le handle annulable remonté par `on_started` depuis `SolverEngine.run_solve`
         (voir engine_protocol.py) — pour Timefold, l'objet solveur natif lui-même (expose déjà

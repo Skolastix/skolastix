@@ -81,7 +81,8 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
     data = gather_course_placement_data(db, school_id, course_ids, soft_freeze)
 
     timeslot_id_by_index = [t.id for t in data.timeslots]
-    index_by_timeslot_id = {t.id: i for i, t in enumerate(data.timeslots)}
+    # Clé `Optional` : un cours non placé (`timeslot_id` None) n'a pas d'index, `.get` rend None.
+    index_by_timeslot_id: dict[Optional[int], int] = {t.id: i for i, t in enumerate(data.timeslots)}
 
     timeslots = [
         types.SimpleNamespace(

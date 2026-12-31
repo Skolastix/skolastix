@@ -253,6 +253,12 @@ class HasResourceConstraint:
 
     _resource_type: str
 
+    if TYPE_CHECKING:
+        # Posés par `__init_subclass__` (setattr), donc invisibles de mypy : déclarés pour lui seul,
+        # ceux que lit du code typé (core/modules/extension.py, « Typage »). Le champ lié rend la
+        # valeur par défaut de la colonne quand la ressource n'a pas encore de ligne.
+        max_gap_hours_per_week: Optional[int]
+
     def __init_subclass__(cls, **kwargs):
         resource_type = cls.__dict__.get("_resource_type")
         if resource_type:

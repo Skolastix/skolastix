@@ -8,7 +8,7 @@ mapping champ à champ strictement mécanique, sans aucune règle métier ; un f
 les deux adaptateurs appellent `gather_course_placement_data` sans jamais dupliquer cette collecte.
 """
 from dataclasses import dataclass, field
-from typing import Iterable, List, Optional
+from typing import TYPE_CHECKING, Iterable, List, Optional
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
@@ -184,13 +184,13 @@ def detached_students_overlap(entries_a: List[DetachedStudentData], entries_b: L
 def top_level_course_resolver(db: Session):
     """Fonction qui ramène un id de cours à celui de son cours de PREMIER NIVEAU (le seul que le
     solveur place) : un cours enfant d'un cours composé suit toujours son parent."""
-    parent_of = dict(db.execute(select(Course.id, Course.parent_id)).all())
+    parent_of = dict(db.execute(select(Course.id, Course.parent_id)).tuples().all())
 
     def top_level(course_id: int) -> int:
         seen = set()
-        while parent_of.get(course_id) is not None and course_id not in seen:
+        while (parent_id := parent_of.get(course_id)) is not None and course_id not in seen:
             seen.add(course_id)
-            course_id = parent_of[course_id]
+            course_id = parent_id
         return course_id
 
     return top_level
@@ -554,7 +554,11 @@ def gather_course_placement_data(
 
     teachers_map = {t.id: TeacherData(t.id, t.display_name) for t in db_teachers}
     non_teaching_staffs_map = {s.id: NonTeachingStaffData(s.id, s.first_name, s.last_name) for s in db_non_teaching_staffs}
-    from backend.app.modules.base_school.models.school import School
+    if TYPE_CHECKING:
+        # Vu avec ce que timetable_base lui ajoute (core/modules/extension.py, « Typage »).
+        from backend.app.modules.timetable_base.models.school import SchoolTimetable as School
+    else:
+        from backend.app.modules.base_school.models.school import School
     sch_limits = {}
     if school_id is not None:
         school_obj = db.execute(select(School).filter(School.id == school_id)).scalars().first()
@@ -590,7 +594,7 @@ def gather_course_placement_data(
     # + durée standard uniquement si la grille n'a pas encore été configurée pour ce jour.
     from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
     day_settings_by_day = {gds.day_of_week: gds for gds in db.execute(select(GridDaySettings)).scalars().all()}
-    max_minutes_by_day = {}
+    max_minutes_by_day: dict[int, int] = {}
     for ts in db_timeslots:
         if ts.day_of_week not in max_minutes_by_day or ts.minutes_from_midnight > max_minutes_by_day[ts.day_of_week]:
             max_minutes_by_day[ts.day_of_week] = ts.minutes_from_midnight
@@ -726,7 +730,11 @@ def gather_course_placement_data(
             label=cc.label
         ))
 
-    from backend.app.modules.base_school.models.subject import Subject
+    if TYPE_CHECKING:
+        # Vu avec ce que timetable_base lui ajoute (core/modules/extension.py, « Typage »).
+        from backend.app.modules.timetable_base.models.subject import SubjectTimetable as Subject
+    else:
+        from backend.app.modules.base_school.models.subject import Subject
     from backend.app.modules.timetable_base.models.classroom_closure import leaf_classroom_ids_under_many
 
     # Une requête pour les salles-feuilles de tous les groupes de salles demandés, une pour le poids
@@ -734,7 +742,7 @@ def gather_course_placement_data(
     leaves_by_group = leaf_classroom_ids_under_many(db, {
         r.classroom_id for c in db_courses for r in c.classroom_requirements if r.classroom.children_classrooms
     })
-    pedagogic_weight_by_subject = dict(db.execute(select(Subject.id, Subject.pedagogic_weight)).all())
+    pedagogic_weight_by_subject = dict(db.execute(select(Subject.id, Subject.pedagogic_weight)).tuples().all())
 
     courses_list = []
     group_demands_list = []

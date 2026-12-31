@@ -172,6 +172,9 @@ def gather_classroom_assignment_data(
                 for leaf_id in leaf_ids:
                     if leaf_id not in all_classrooms_seen:
                         leaf_classroom = db.get(Classroom, leaf_id)
+                        # Lue dans la table de fermeture, dont les clés étrangères suppriment en
+                        # cascade les lignes d'une salle supprimée.
+                        assert leaf_classroom is not None
                         all_classrooms_seen[leaf_id] = ClassroomData(
                             id=leaf_classroom.id, name=leaf_classroom.name, capacity=leaf_classroom.capacity
                         )

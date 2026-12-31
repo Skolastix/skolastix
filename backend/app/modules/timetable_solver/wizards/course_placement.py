@@ -118,7 +118,7 @@ class WizardCoursePlacement(TransientModel):
         self.info_html = info_html
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
+    def read(cls, db: Session, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None):
         from backend.app.modules.timetable_solver.models.solver_context import solver_context_html
         intro_all = "<p>" + _("Voulez-vous placer automatiquement l'ensemble des cours non placés ?") + "</p>"
         # Pas de question « Voulez-vous… ? » (le bouton « Lancer le placement » la pose) ni de renvoi

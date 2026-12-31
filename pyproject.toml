@@ -41,6 +41,7 @@ files = [
     "backend/app/modules/timetable_base",
     "backend/app/modules/timetable_french",
     "backend/app/modules/timetable_preparation",
+    "backend/app/modules/timetable_solver",
 ]
 # `backend` n'a pas d'__init__.py : les noms de modules partent de la racine du dépôt.
 explicit_package_bases = true
@@ -62,3 +63,13 @@ disable_error_code = ["prop-decorator"]
 allow_redefinition = true
 warn_unused_configs = true
 exclude = ["/tests/"]
+
+# Moteur Timefold (timetable_solver) : hors de la vérification pour l'instant (lot 4, à traiter :
+# ≈ 510 erreurs, presque toutes dans constraints.py : mypy n'infère pas les lambdas des flux de
+# contraintes de Timefold, typés par des variables génériques `A`, `B`…). Ses fichiers restent
+# analysés, seules leurs erreurs sont tues : une section par nom de module plutôt qu'un motif de
+# plus dans `exclude` (des chemins), signalée par `warn_unused_configs` si le module disparaît.
+# Retirer cette section quand le lot 4 les aura ramenées à zéro (09-tests.md § M).
+[[tool.mypy.overrides]]
+module = "backend.app.modules.timetable_solver.models.timefold_engine.*"
+ignore_errors = true

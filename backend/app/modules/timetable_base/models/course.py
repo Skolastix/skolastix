@@ -19,7 +19,6 @@ from backend.app.core.models.base import (
 from backend.app.core.richtext import RichText
 
 if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
-    from backend.app.modules.base_school.models.division import Division
     from backend.app.modules.base_school.models.family import Family
     from backend.app.modules.base_school.models.group import ClassPart, Group
     from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
@@ -30,6 +29,9 @@ if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécu
     from backend.app.modules.base_school.models.subject import Subject
     from backend.app.modules.timetable_base.models.alternation import Alternation
     from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
+    from backend.app.modules.timetable_base.models.division import (
+        DivisionTimetable as Division,  # avec ce que ce module lui ajoute (« Typage », core/modules/extension.py)
+    )
     from backend.app.modules.timetable_base.models.material import Material
     from backend.app.modules.timetable_base.models.modality import Modality
     from backend.app.modules.timetable_base.models.student_course_adjustment import StudentCourseAdjustment

@@ -9,6 +9,8 @@ SOLVER_TIME_LIMIT_SECONDS/SOLVER_UNIMPROVED_TIME_LIMIT_SECONDS (voir
 optimize_pipeline_solver.py::start_optimize_pipeline_async) — pas exposés dans ce wizard
 volontairement simple.
 """
+from typing import Optional
+
 from sqlalchemy.orm import Session
 
 from backend.app.core import db_registry
@@ -91,7 +93,7 @@ class WizardOptimizeTimetable(TransientModel):
         self.replace_rooms_with_groups = replace_rooms_with_groups
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
+    def read(cls, db: Session, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None):
         return [cls(
             id=1,
             max_compute_seconds=solver_config.optimize_default_max_compute_seconds,
