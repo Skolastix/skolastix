@@ -7,6 +7,7 @@ from backend.app.core.db_registry import DEFAULT_DB_NAME
 from backend.app.core.errors import WRITE_TOKEN_STALE, declare_error_code
 from backend.app.core.i18n import N_, _
 from backend.app.core.instance_session import InstanceSession, require_instance_session
+from backend.app.core.system_mode import ambient
 
 # Codes des refus d'identité (current_db_user) : l'interface redirige selon le code (services/api.ts).
 MASTER_IDENTITY_FORBIDDEN = declare_error_code(
@@ -295,10 +296,10 @@ def current_db_user(
     ):
         raise HTTPException(status_code=403, detail={"code": "PASSWORD_CHANGE_REQUIRED"})
 
-    db.skolastix_user_id = idp.user_id
+    ambient(db).skolastix_user_id = idp.user_id
     # Langue de la requête (voir core/i18n) : celle du compte, à défaut celle de l'instance — plus
     # celle du navigateur, posée par LanguageMiddleware pour les pages d'avant la connexion.
     from backend.app.core.i18n import set_request_language
-    db.klepsydrix_language = idp.user.language
+    ambient(db).klepsydrix_language = idp.user.language
     set_request_language(idp.user.language)
     return idp.user

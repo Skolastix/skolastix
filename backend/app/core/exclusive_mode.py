@@ -51,10 +51,11 @@ from typing import Optional
 from sqlalchemy import JSON, Boolean, Column, DateTime, Integer, String, Table, event, insert, select, text, update
 from sqlalchemy.engine import Connection
 from sqlalchemy.orm import Session
+from sqlalchemy.sql import Executable
 
 from backend.app.core.errors import AppError, declare_error_code
 from backend.app.core.i18n import N_, _
-from backend.app.core.models.base import Base
+from backend.app.core.models.base import Base, execute_dml
 
 _ROW_ID = 1
 
@@ -147,14 +148,17 @@ def _ensure_row(db: "Session | Connection"):
     if existing is None:
         values = {"id": _ROW_ID, "exclusive_active": False, "write_token": str(uuid.uuid4())}
         dialect = (db.get_bind() if isinstance(db, Session) else db).dialect.name
+        statement: Executable
         if dialect == "sqlite":
-            from sqlalchemy.dialects.sqlite import insert as dialect_insert
+            from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+            statement = sqlite_insert(exclusive_mode_state).values(**values).on_conflict_do_nothing(index_elements=["id"])
         elif dialect == "postgresql":
-            from sqlalchemy.dialects.postgresql import insert as dialect_insert
+            from sqlalchemy.dialects.postgresql import insert as postgresql_insert
+            statement = postgresql_insert(exclusive_mode_state).values(**values).on_conflict_do_nothing(index_elements=["id"])
         else:
             db.execute(insert(exclusive_mode_state).values(**values))
             return
-        db.execute(dialect_insert(exclusive_mode_state).values(**values).on_conflict_do_nothing(index_elements=["id"]))
+        db.execute(statement)
 
 
 @event.listens_for(exclusive_mode_state, "after_create")
@@ -205,7 +209,7 @@ def request_job(db: Session, kind: str, params: dict, user: Optional[str] = None
 def cancel_queued_job(db: Session) -> bool:
     """Annule une demande encore en file (`queued` → `idle`) : aucune donnée lue, aucun verrou
     posé. Faux si la demande n'était plus en file (déjà prise en charge, ou rien de demandé)."""
-    result = db.execute(update(exclusive_mode_state).where(_row(), exclusive_mode_state.c.job_status == JOB_QUEUED).values(
+    result = execute_dml(db, update(exclusive_mode_state).where(_row(), exclusive_mode_state.c.job_status == JOB_QUEUED).values(
         job_status=JOB_IDLE, job_outcome="stopped",
     ))
     db.commit()
@@ -244,7 +248,7 @@ def claim_job(db: Session) -> Optional[dict]:
     job = read_job(db)
     if job is None or job["status"] != JOB_QUEUED:
         return None
-    result = db.execute(update(exclusive_mode_state).where(
+    result = execute_dml(db, update(exclusive_mode_state).where(
         _row(), exclusive_mode_state.c.job_status == JOB_QUEUED,
         exclusive_mode_state.c.job_requested_at == job["requested_at"],
     ).values(
@@ -350,7 +354,7 @@ def reclaim_stale_lease(db: Session, by_user: Optional[str] = None) -> bool:
     now = utcnow()
     values = _end_lease_values("interrupted", now)
     values.update(last_lease_taken_by=by_user, last_lease_taken_at=now)
-    result = db.execute(update(exclusive_mode_state).where(
+    result = execute_dml(db, update(exclusive_mode_state).where(
         _row(), exclusive_mode_state.c.job_status == JOB_RUNNING,
         exclusive_mode_state.c.lease_id.is_not(None), exclusive_mode_state.c.lease_expires_at <= now,
     ).values(**values))
@@ -390,7 +394,7 @@ def renew_lease(db: Session, lease_id: str) -> bool:
     d'écriture n'est pas touché. Faux si le bail a été repris ou rendu (`SOLVE_LEASE_LOST`).
     """
     now = utcnow()
-    result = db.execute(update(exclusive_mode_state).where(
+    result = execute_dml(db, update(exclusive_mode_state).where(
         _row(), _lease_is(lease_id), exclusive_mode_state.c.job_status == JOB_RUNNING,
     ).values(lease_expires_at=now + timedelta(seconds=LEASE_SECONDS), lease_renewed_at=now))
     db.commit()
@@ -411,7 +415,7 @@ def resume_lease(db: Session, lease_id: str) -> Optional[str]:
     """
     new_lease_id = str(uuid.uuid4())
     now = utcnow()
-    result = db.execute(update(exclusive_mode_state).where(
+    result = execute_dml(db, update(exclusive_mode_state).where(
         _row(), _lease_is(lease_id), exclusive_mode_state.c.job_status == JOB_RUNNING,
     ).values(lease_id=new_lease_id, lease_expires_at=now + timedelta(seconds=LEASE_SECONDS), lease_renewed_at=now))
     db.commit()
@@ -424,7 +428,7 @@ def mark_lease_stale(db: Session, lease_id: str) -> bool:
     suite, SANS être rendu — le premier qui a besoin de la base le reprend sans attendre l'échéance
     de 3 minutes ; tant que personne ne le reprend, il reste à son auteur.
     """
-    result = db.execute(update(exclusive_mode_state).where(
+    result = execute_dml(db, update(exclusive_mode_state).where(
         _row(), _lease_is(lease_id), exclusive_mode_state.c.job_status == JOB_RUNNING,
     ).values(lease_expires_at=utcnow()))
     db.commit()
@@ -437,7 +441,7 @@ def release_lease(db: Session, lease_id: str, outcome: str = "failed") -> bool:
     jeton — un résultat intermédiaire déjà enregistré par ce bail a changé le jeton au moment de
     son enregistrement (`settle_lease`). Faux si le bail n'était plus là (déjà rendu ou repris).
     """
-    result = db.execute(update(exclusive_mode_state).where(_row(), _lease_is(lease_id)).values(
+    result = execute_dml(db, update(exclusive_mode_state).where(_row(), _lease_is(lease_id)).values(
         **_end_lease_values(outcome, utcnow())))
     db.commit()
     return result.rowcount == 1
@@ -463,7 +467,7 @@ def settle_lease(db: Session, lease_id: str, final: bool = True, outcome: str = 
         values = dict(write_token=str(uuid.uuid4()), lease_expires_at=now + timedelta(seconds=LEASE_SECONDS), lease_renewed_at=now)
         if params is not None:
             values["job_params"] = params
-    result = db.execute(update(exclusive_mode_state).where(
+    result = execute_dml(db, update(exclusive_mode_state).where(
         _row(), _lease_is(lease_id), exclusive_mode_state.c.job_status == JOB_RUNNING,
     ).values(**values))
     return result.rowcount == 1

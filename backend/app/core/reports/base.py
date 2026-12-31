@@ -19,7 +19,7 @@ import re
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Callable, Optional
+from typing import TYPE_CHECKING, Callable, Optional
 
 from jinja2 import BaseLoader, Environment, TemplateNotFound, select_autoescape
 from sqlalchemy.orm import Session
@@ -38,6 +38,9 @@ from backend.app.core.pdf import get_engine
 # Réexporté : la garde a déménagé avec le moteur (voir core/pdf/weasyprint_engine.py), mais les
 # tests et d'éventuels rapports qui appellent WeasyPrint directement la cherchent encore ici.
 from backend.app.core.pdf.weasyprint_engine import weasyprint_gc_guard  # noqa: F401
+
+if TYPE_CHECKING:
+    from backend.app.core.models.base import CRUDMixin
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 
@@ -61,7 +64,7 @@ class ReportDef:
     """
     name: str
     label: str
-    model: type
+    model: "type[CRUDMixin]"  # un modèle SQL (texte : la dataclass ne l'évalue pas)
     template: str
     get_values: Callable[[Session, list, dict], dict]
     filename: Callable[[Session, list], str]

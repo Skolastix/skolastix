@@ -32,7 +32,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Optional
 
-from babel.messages.catalog import Catalog
+from babel.messages.catalog import Catalog, Message
 from babel.messages.extract import extract_from_file
 from babel.messages.pofile import read_po, write_po
 
@@ -110,8 +110,10 @@ def collect() -> dict[str, dict[MessageKey, list[tuple[str, int]]]]:
         for path in _files(root):
             module = _module_of(path)
             relative = path.relative_to(REPO_ROOT).as_posix()
+            method = _method(path)
+            assert method is not None  # `_files` ne garde que les fichiers relevés
             for lineno, message, _comments, context in extract_from_file(
-                _method(path), str(path), keywords=KEYWORDS, comment_tags=(), options={}, strip_comment_tags=True,
+                method, str(path), keywords=KEYWORDS, comment_tags=(), options={}, strip_comment_tags=True,
             ):
                 if not _keep(message):
                     continue
@@ -172,7 +174,7 @@ def update(language: str) -> dict[str, tuple[int, int]]:
     found = collect()
     # Traductions déjà faites, tous fichiers confondus : un texte qui change de fichier garde sa
     # traduction.
-    known: dict[MessageKey, object] = {}
+    known: dict[MessageKey, Message] = {}
     for existing_path in existing_catalogs(language):
         for message in read_catalog(existing_path, language):
             if message.id and message.string and not message.fuzzy:

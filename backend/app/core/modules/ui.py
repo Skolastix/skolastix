@@ -271,7 +271,7 @@ class UiAssembler:
                     return found
         return None
 
-    def _field_slot(self, fields: list, module: str, ref: str, *, field: str = None, group: str = None):
+    def _field_slot(self, fields: list, module: str, ref: str, *, field: Optional[str] = None, group: Optional[str] = None):
         if field is not None:
             found = self._locate_in_fields(fields, lambda item: item.get("key") == field)
             what = f"le champ « {field} »"
@@ -541,7 +541,7 @@ class UiAssembler:
 
     def order(self) -> None:
         """Range par `sequence` les menus voisins et les tuiles d'un tableau de bord (voir la docstring du module)."""
-        def walk(nodes: list, parent_label: str) -> None:
+        def walk(nodes: list, parent_label: Optional[str]) -> None:
             self._sort_by_sequence(nodes, "menus voisins", f"sous « {parent_label} »")
             for node in nodes:
                 if not isinstance(node, dict):
@@ -554,8 +554,9 @@ class UiAssembler:
         walk(self.root, "racine")
 
     def validate(self) -> None:
-        def walk(nodes: list, parent_label: str) -> None:
-            seen: dict[str, str] = {}
+        # Un menu sans `id` est possible (il n'est alors visé par aucune extension) : `None` en clé.
+        def walk(nodes: list, parent_label: Optional[str]) -> None:
+            seen: dict[Optional[str], Optional[str]] = {}
             for node in nodes:
                 if not isinstance(node, dict):
                     continue

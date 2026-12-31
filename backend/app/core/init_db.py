@@ -1,5 +1,6 @@
 import argparse
 import json
+from typing import Optional
 
 from sqlalchemy.orm import Session
 
@@ -119,7 +120,7 @@ def drop_existing_tables(target_engine) -> None:
     Base.metadata.drop_all(bind=target_engine)
 
 
-def init_prod_data(slug: str = None):
+def init_prod_data(slug: Optional[str] = None):
     """
     Initialise le schéma et les données de référence communes à TOUTE base de production
     Skolastix : réglages système globaux (system_settings) et tables de référence RH en texte

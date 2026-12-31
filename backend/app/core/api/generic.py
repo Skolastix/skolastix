@@ -179,7 +179,7 @@ def _record_to_dict(obj, *, binaries: bool = True, fields: Optional[set] = None,
     restricted = session is not None and getattr(obj, "id", None) is not None and is_restricted(session)
     column_names = {c.name for c in obj.__table__.columns} if hasattr(obj, "__table__") else set()
     record_id = getattr(obj, "id", None)
-    d = {}
+    d: dict[str, Any] = {}
     for field in names:
         batch = (precomputed or {}).get(field)
         if batch is not None and record_id in batch:
@@ -187,6 +187,7 @@ def _record_to_dict(obj, *, binaries: bool = True, fields: Optional[set] = None,
         elif restricted and field == "display_name":
             # Le nom d'un enregistrement reste toujours visible (architecture.md § 18.D), même
             # quand il se compose de champs d'une cible que l'utilisateur ne lit pas.
+            assert session is not None  # `restricted` exige une session
             with sudo(session) as sdb:  # mode système délibéré : seul le nom sort
                 val = system_copy(sdb, obj).display_name
         elif restricted and field not in column_names:
@@ -703,7 +704,7 @@ def make_list_endpoint(model, allowed_fields: Collection[str] = ()):
         def is_filterable(key: str) -> bool:
             return hasattr(model, key) or key in getattr(model, "_fields", [])
 
-        domain = {}
+        domain: dict[str, Any] = {}
         if school_id is not None and is_filterable("school_id"):
             domain["school_id"] = school_id
 
@@ -738,7 +739,7 @@ def make_list_endpoint(model, allowed_fields: Collection[str] = ()):
         # `order` : ordre demandé par l'appelant (celui d'une vue, une colonne choisie…), à la place
         # de `__default_order__` — voir CRUDMixin.order_clauses. Une ressource virtuelle
         # (TransientModel) calcule ses lignes elle-même : elle n'a pas de tri SQL à proposer.
-        read_kwargs = {}
+        read_kwargs: dict[str, Any] = {}
         if order is not None:
             if not hasattr(model, "order_clauses"):
                 raise ValueError(_("La ressource « {resource} » ne se trie pas côté serveur.", resource=getattr(model, "__tablename__", model.__name__)))
@@ -845,11 +846,14 @@ def make_name_search_endpoint(model):
         return [[i, names.get(i, str(i))] for i in ids]
     return name_search_endpoint
 
-def make_create_endpoint(model, payload_schema):
-    def create_endpoint(payload: payload_schema, db: Session = Depends(get_db)):
+def make_create_endpoint(model, payload_schema: type[BaseModel]):
+    # Schéma créé à l'exécution (make_pydantic_model) : FastAPI lit l'annotation pour valider le
+    # corps de la requête ; mypy n'accepte pas une variable comme type.
+    def create_endpoint(payload: payload_schema, db: Session = Depends(get_db)):  # type: ignore[valid-type]
         from backend.app.core.modules.activation import inactive_modules, strip_inactive_fields
         # Champs d'un module désactivé dans cette base (lot 10) : jamais écrits.
-        cleaned_payload = strip_inactive_fields(model, model.clean_payload(payload.model_dump()), inactive_modules(db))
+        body: BaseModel = payload  # une instance de `payload_schema`
+        cleaned_payload = strip_inactive_fields(model, model.clean_payload(body.model_dump()), inactive_modules(db))
         # Aucune traduction d'exception ici : les exceptions métier de la couche modèle
         # (ValueError, AccessDeniedError, UnsupportedOperationError…) sont mappées une fois pour
         # toutes par core/error_handlers.py. Tout ce qui n'y figure pas est un bug et doit remonter
@@ -924,13 +928,15 @@ def form_update_values(db: Session, item, values: Dict[str, Any]) -> Dict[str, A
     return prepare_update_values(db, item, payload)
 
 
-def make_update_endpoint(model, payload_schema):
-    def update_endpoint(item_id: int, payload: payload_schema, confirmations: Optional[str] = None, db: Session = Depends(get_db)):
+def make_update_endpoint(model, payload_schema: type[BaseModel]):
+    # Annotation construite à l'exécution, comme pour la création (voir make_create_endpoint).
+    def update_endpoint(item_id: int, payload: payload_schema, confirmations: Optional[str] = None, db: Session = Depends(get_db)):  # type: ignore[valid-type]
         items = model.read(db, domain={"id": item_id})
         item = items[0] if items else None
         if not item:
             raise HTTPException(status_code=404, detail=_("Élément introuvable."))
-        cleaned_vals = prepare_update_values(db, item, payload.model_dump(exclude_unset=True), confirmations)
+        body: BaseModel = payload  # une instance de `payload_schema`
+        cleaned_vals = prepare_update_values(db, item, body.model_dump(exclude_unset=True), confirmations)
         # Traduction des exceptions métier : core/error_handlers.py (voir create_endpoint).
         updated_item = item.update(db, cleaned_vals)
         if updated_item is None:
@@ -1122,7 +1128,7 @@ def _check_rpc_access(model, method_name: str, func, db: Session):
     inactive = inactive_modules(db)
     if inactive and active_attribute(model, method_name, inactive) is None:
         owner = next((class_module(cls) for cls in model.__mro__ if method_name in cls.__dict__), None)
-        if owner in inactive:
+        if owner is not None and owner in inactive:
             raise refusal(owner)
 
     user_id = getattr(db, "skolastix_user_id", None)
@@ -1349,7 +1355,7 @@ for resource_name, model in MODEL_MAP.items():
     list_schema = create_model(
         f"{base_name}_ListResponse",
         total=(int, ...),
-        items=(List[row_schema], ...)
+        items=(List[row_schema], ...)  # type: ignore[valid-type]  # schéma de ligne créé à l'exécution
     )
     
     # Capacités publiées (triable, filtrable, regroupable, agrégat), lues par la recherche au serveur

@@ -75,7 +75,8 @@ def _ordered(documents: list) -> list:
     """Ordre alphabétique, sauf qu'un fichier passe après ceux du module dont il désigne les lignes
     (une ville livrée désigne son département) ; une boucle de références est refusée."""
     declared = {document["model"] for _, document in documents}
-    remaining, ordered, loaded = list(documents), [], set()
+    remaining, ordered = list(documents), []
+    loaded: set[str] = set()
     while remaining:
         for index, (where, document) in enumerate(remaining):
             needs = (_references(document["records"]) & declared) - {document["model"]}

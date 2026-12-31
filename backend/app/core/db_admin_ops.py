@@ -387,10 +387,11 @@ def delete_database(slug: str):
 
 def _pg_connection_args() -> list[str]:
     cfg = settings.database
+    host = cfg.postgresql_host
     args = []
-    if cfg.host:
-        args += ["-h", cfg.host]
-    if not cfg.host.startswith("/"):
+    if host:
+        args += ["-h", host]
+    if not host.startswith("/"):
         args += ["-p", str(cfg.port)]
     if cfg.user:
         args += ["-U", cfg.user]

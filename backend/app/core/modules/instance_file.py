@@ -165,7 +165,9 @@ def ensure_setting(path: Path, dotted_key: str, value: str, comment: Optional[st
     return f"Réglage ajouté à {path} : {section}.{key}: {value}."
 
 
-def missing_modules_message(config_path: Optional[str]) -> str:
+def missing_modules_message(config_path: object) -> str:
+    """`config_path` : seulement affiché — un chemin, ou le `yaml_file` des réglages (pydantic-settings
+    le type chemin, texte ou liste de chemins), None pour le nom par défaut."""
     try:
         names = [m.name for m in available_modules()]
     except Exception:  # noqa: BLE001 - message d'aide, jamais bloquant en lui-même

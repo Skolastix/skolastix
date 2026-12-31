@@ -30,7 +30,7 @@ Les anciens noms continuent ainsi d'être lus : une installation existante n'a r
 from __future__ import annotations
 
 import os
-from typing import Mapping, Optional, TypeVar
+from typing import Any, Mapping, Optional, TypeVar
 
 from pydantic import BaseModel
 
@@ -61,7 +61,7 @@ def _extra(container, key: str):
 def _legacy_value(path: str):
     """Valeur d'un ancien nom dans la configuration lue par Settings (instance.yaml et, pour une
     section du socle, ses variables `SECTION__CLÉ`) : `NOM` au premier niveau, ou `section.clé`."""
-    container = settings
+    container: Any = settings  # puis une section quelconque, ou None
     *sections, key = path.split(".")
     for section in sections:
         container = getattr(container, section, None)

@@ -185,10 +185,14 @@ def _load(language: str) -> None:
                 continue
             # Un module chargé après peut préciser la traduction d'un texte du socle ou d'un module
             # dont il dépend.
+            # Babel type `string` large (texte, ou formes du pluriel) : un message au pluriel a
+            # toujours une suite de formes, un message simple un texte.
             if isinstance(message.id, (list, tuple)):
-                forms = list(message.string)
+                forms = list(message.string or ())
                 if forms and all(forms):
                     plurals[(message.context, message.id[0])] = forms
+            elif not isinstance(message.string, str):
+                continue
             elif message.string and message.context:
                 contexts[(message.context, message.id)] = message.string
             elif message.string:

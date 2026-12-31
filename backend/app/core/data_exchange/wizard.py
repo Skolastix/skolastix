@@ -149,7 +149,7 @@ class WizardDataImport(TransientModel):
         self.result_html = result_html
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
+    def read(cls, db: Session, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None):
         return [cls(id=1, info_html=_info_html())]
 
     @requires_access("write")

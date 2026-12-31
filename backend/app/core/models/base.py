@@ -6,14 +6,16 @@ import unicodedata
 import weakref
 from contextlib import contextmanager
 from datetime import date, datetime, timezone
-from typing import Any, Iterator, Optional, Sequence
+from typing import TYPE_CHECKING, Any, ClassVar, Iterator, Optional, Sequence, cast
 
 from sqlalchemy import Column, DateTime, ForeignKey, Index, String, Table, UniqueConstraint, event, func, select
 from sqlalchemy import Enum as SqlEnum
-from sqlalchemy.engine import Connection, Engine
+from sqlalchemy import inspect as _sa_inspect
+from sqlalchemy.engine import Connection, CursorResult, Engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.hybrid import hybrid_property
-from sqlalchemy.orm import DeclarativeBase, Mapped, Session, declared_attr, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, Mapper, Session, declared_attr, mapped_column
+from sqlalchemy.sql import Executable, FromClause
 
 from backend.app.core.errors import ACCESS_DENIED, UNSUPPORTED_OPERATION, AppError, FieldValidationError
 from backend.app.core.i18n import N_, _
@@ -31,6 +33,38 @@ logger = logging.getLogger(__name__)
 # parce qu'une base créée en locale C trierait sinon octet par octet. Sous SQLite, une collation du
 # même nom est déclarée à chaque connexion (ci-dessous), pour que la même requête marche partout.
 UNACCENTED_COLLATION = "und-x-icu"
+
+
+def model_mapper(model: type) -> Mapper[Any]:
+    """
+    Mapper SQLAlchemy d'une classe de modèle : `sqlalchemy.inspect(model)`, typé. Les annotations
+    de SQLAlchemy rendent `Optional[Any]` pour une classe qui ne se déclare pas inspectable (un
+    `type` quelconque, `type[CRUDMixin]`) ; `raiseerr=True`, la valeur par défaut, écrit
+    explicitement, choisit la bonne surcharge — même appel, même exception
+    (`NoInspectionAvailable`) pour une classe non mappée.
+    """
+    return _sa_inspect(model, raiseerr=True)
+
+
+def sql_table(selectable: Optional[FromClause]) -> Table:
+    """
+    `Table` derrière une classe mappée (`Model.__table__`) ou une table d'association
+    (`relationship.secondary`). SQLAlchemy les annote `FromClause` (une classe peut être mappée sur
+    une jointure, une association passer par une requête), qui n'a ni `insert`, ni `update`, ni
+    `delete` ; ici, ce sont toujours des tables — vérifié plutôt que supposé.
+    """
+    assert isinstance(selectable, Table), f"table attendue, reçu {selectable!r}"
+    return selectable
+
+
+def execute_dml(db: Session | Connection, statement: Executable) -> CursorResult[Any]:
+    """
+    `db.execute` d'une instruction INSERT, UPDATE ou DELETE, dont on lit `rowcount` ou
+    `inserted_primary_key`. `Session.execute` est annoté `Result`, qui n'a ni l'un ni l'autre ;
+    pour une instruction DML, SQLAlchemy rend toujours un `CursorResult` (le `cast` ne fait que le
+    dire à mypy, aucun effet à l'exécution).
+    """
+    return cast(CursorResult[Any], db.execute(statement))
 
 
 def _unaccented_key(text: str) -> tuple[str, str]:
@@ -260,6 +294,23 @@ class CRUDMixin:
     # message traduit. Ne s'hérite pas : lue dans la classe qui a la table.
     _unique: Sequence[tuple[str, tuple[str, ...], str]] = ()
 
+    if TYPE_CHECKING:
+        # Ce que les méthodes génériques lisent sur `cls`/`self` sans que le mixin le définisse :
+        # posé par SQLAlchemy sur chaque classe mappée (`__table__`, `__tablename__`, `id`, que
+        # déclarent `Base` et ses modèles), par `__init_subclass__` ci-dessous (`_fields`,
+        # `_extra_fields`) ou à l'exécution (cache, drapeaux des écouteurs before_insert/update/
+        # delete). Pour mypy seulement : ce bloc ne s'exécute pas, donc n'ajoute rien aux
+        # annotations que lit le déclaratif de SQLAlchemy. Mêmes types que `DeclarativeBase`.
+        __table__: ClassVar[FromClause]
+        __tablename__: Any
+        id: Mapped[int]
+        _fields: ClassVar[list[str]]
+        _extra_fields: ClassVar[list[str]]
+        _required_relation_keys_cache: ClassVar[list[str]]
+        _via_crud_mixin_create: bool
+        _via_crud_mixin_update: bool
+        _via_crud_mixin_delete: bool
+
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)
         # Recherche et assigne automatiquement les champs 'related' du modèle
@@ -337,8 +388,7 @@ class CRUDMixin:
             return cached
         keys = []
         try:
-            from sqlalchemy import inspect as sa_inspect
-            mapper = sa_inspect(cls)
+            mapper = model_mapper(cls)
             table = cls.__table__
             column_order = list(table.columns.keys())
             found = []
@@ -349,7 +399,8 @@ class CRUDMixin:
                 # la clé primaire, qui n'est pas un rattachement obligatoire.
                 if rel.uselist or rel.direction is not MANYTOONE:
                     continue
-                local = [column.key for column in rel.local_columns]
+                # Une colonne d'une table a toujours une clé ; le filtre ne sert qu'au typage.
+                local = [column.key for column in rel.local_columns if column.key is not None]
                 if not local or any(name not in table.columns for name in local):
                     continue
                 if any(name in ("create_user_id", "write_user_id") for name in local):
@@ -401,11 +452,10 @@ class CRUDMixin:
     @classmethod
     def _coerce_values(cls, vals: dict):
         """Convertit les types basiques (str) en types complexes attendus par l'ORM (Enum Python)."""
-        from sqlalchemy import inspect
         if not hasattr(cls, "__mapper__"):
             return
             
-        mapper = inspect(cls)
+        mapper = model_mapper(cls)
         for key, value in list(vals.items()):
             if key in mapper.columns:
                 col = mapper.columns[key]
@@ -434,8 +484,6 @@ class CRUDMixin:
         """
         import enum
 
-        from sqlalchemy import inspect
-
         local_vals = vals.copy()
         cls._coerce_values(local_vals)
 
@@ -445,7 +493,7 @@ class CRUDMixin:
         if not hasattr(cls, "__mapper__"):
             return {}
 
-        mapper = inspect(cls)
+        mapper = model_mapper(cls)
 
         # Peuplement de l'instance
         for key, value in local_vals.items():
@@ -631,11 +679,9 @@ class CRUDMixin:
         """
         import copy as copy_module
 
-        from sqlalchemy import inspect
-
         default = dict(default or {})
         cls = type(self)
-        mapper = inspect(cls)
+        mapper = model_mapper(cls)
         vals: dict = {}
         never_copied = {"id", EXTERNAL_ID_COLUMN, *AUDIT_COLUMNS}
         for column in cls.__table__.columns:
@@ -745,10 +791,9 @@ class CRUDMixin:
         try:
             original_vals_keys = set(vals.keys())
             # 1. Inspecter et extraire les relations de type collection (Many-to-Many / One-to-Many)
-            from sqlalchemy import inspect
             collection_updates = {}
             if hasattr(cls, "__mapper__"):
-                mapper = inspect(cls)
+                mapper = model_mapper(cls)
                 for rel in mapper.relationships:
                     if rel.uselist:
                         possible_keys = [f"{rel.key}_ids"]
@@ -765,7 +810,7 @@ class CRUDMixin:
                                 break
 
             # 2. Séparer les champs related des champs locaux
-            related_vals = {}
+            related_vals: dict[str, dict[str, Any]] = {}
             local_vals = {}
             for k, v in vals.items():
                 if k in getattr(cls, "_fields", []):
@@ -816,7 +861,7 @@ class CRUDMixin:
                     target_col = next((fk.parent for fk in rel.secondary.foreign_keys if fk.column.table == target_cls.__table__), None)
                     if local_col is not None and target_col is not None and order_col_name in rel.secondary.c:
                         for i, item in enumerate(ordered_items):
-                            db.execute(rel.secondary.update().where(
+                            db.execute(sql_table(rel.secondary).update().where(
                                 (local_col == instance.id) &
                                 (target_col == item.id)
                             ).values(**{order_col_name: i}))
@@ -902,8 +947,7 @@ class CRUDMixin:
         """
         if not order or not order.strip():
             return []
-        from sqlalchemy import inspect as sa_inspect
-        columns = set(sa_inspect(cls).column_attrs.keys())
+        columns = set(model_mapper(cls).column_attrs.keys())
         keys: list[tuple[str, bool]] = []
         for part in order.split(","):
             words = part.split()
@@ -944,7 +988,7 @@ class CRUDMixin:
         return clauses
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None, order: Optional[str] = None,
+    def read(cls, db: Session, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None, order: Optional[str] = None,
              options: tuple = (), where=None):
         """
         Lit des enregistrements à partir de la base de données.
@@ -1021,7 +1065,7 @@ class CRUDMixin:
         return [by_id[identifier] for identifier in ids]
 
     @classmethod
-    def count(cls, db: Session, domain: dict = None, where=None) -> int:
+    def count(cls, db: Session, domain: Optional[dict] = None, where=None) -> int:
         """
         Pendant de read() pour le total non paginé (utilisé par l'endpoint liste générique). Une
         méthode dédiée plutôt qu'un simple len(read(...)) : éviter de charger tous les
@@ -1071,7 +1115,7 @@ class CRUDMixin:
         frontend ne doit de toute façon jamais proposer d'effacer un champ non-nullable (voir
         `nullable` exposé par generic.py::make_pydantic_model).
         """
-        cleaned = {}
+        cleaned: dict[str, Any] = {}
         # `external_id` : jamais accepté d'un payload générique (seuls l'import et le chargeur des
         # données de modules le fixent, voir Base.external_id).
         # Un champ calculé stocké (core/models/stored.py) est une colonne, mais jamais une entrée.
@@ -1130,10 +1174,9 @@ class CRUDMixin:
         try:
             original_vals_keys = set(vals.keys())
             # 1. Inspecter et extraire les relations de type collection (Many-to-Many / One-to-Many)
-            from sqlalchemy import inspect
             collection_updates = {}
             if hasattr(self, "__mapper__"):
-                mapper = inspect(self.__class__)
+                mapper = model_mapper(self.__class__)
                 for rel in mapper.relationships:
                     if rel.uselist:
                         possible_keys = [f"{rel.key}_ids"]
@@ -1150,7 +1193,7 @@ class CRUDMixin:
                                 break
 
             # 2. Séparer les champs related des champs locaux
-            related_vals = {}
+            related_vals: dict[str, dict[str, Any]] = {}
             local_vals = {}
             for k, v in vals.items():
                 if k in getattr(self, "_fields", []):
@@ -1214,7 +1257,7 @@ class CRUDMixin:
                     target_col = next((fk.parent for fk in rel.secondary.foreign_keys if fk.column.table == target_cls.__table__), None)
                     if local_col is not None and target_col is not None and order_col_name in rel.secondary.c:
                         for i, item in enumerate(ordered_items):
-                            db.execute(rel.secondary.update().where(
+                            db.execute(sql_table(rel.secondary).update().where(
                                 (local_col == self.id) &
                                 (target_col == item.id)
                             ).values(**{order_col_name: i}))
@@ -2097,8 +2140,8 @@ class TransientModel:
     Ces objets ne sont pas stockés en base de données physique
     mais exposent l'interface standard CRUDMixin pour l'API générique.
     """
-    __tablename__ = None
-    _fields = []
+    __tablename__: Optional[str] = None
+    _fields: list[str] = []
     # Une ressource transitoire n'a rien à recopier (architecture.md § 15.AM).
     __copyable__ = False
     # Métadonnées par champ (label/type/readOnly/...), pendant de column.info pour un modèle SQL
@@ -2108,11 +2151,11 @@ class TransientModel:
     _field_info: dict = {}
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
+    def read(cls, db: Session, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None):
         raise NotImplementedError("Les modèles transitoires doivent implémenter la méthode read().")
 
     @classmethod
-    def count(cls, db: Session, domain: dict = None) -> int:
+    def count(cls, db: Session, domain: Optional[dict] = None) -> int:
         """
         Pas de requête dédiée possible (pas de table) : read() porte déjà tout le calcul, donc
         count() se contente d'en mesurer le résultat non paginé. Les sous-classes coûteuses à

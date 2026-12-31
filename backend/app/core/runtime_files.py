@@ -17,6 +17,7 @@ import os
 import sys
 import time
 from pathlib import Path
+from typing import BinaryIO, Optional
 
 from backend.app.core.config import instance_config_path
 
@@ -42,7 +43,7 @@ class FileLock:
 
     def __init__(self, path: Path):
         self.path = Path(path)
-        self._handle = None
+        self._handle: Optional[BinaryIO] = None
 
     @property
     def held(self) -> bool:

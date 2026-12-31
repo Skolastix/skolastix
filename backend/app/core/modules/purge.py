@@ -179,16 +179,16 @@ def _all_dependencies(name: str, available: dict) -> set:
 def apply_purge(connection: Connection, plan: PurgePlan) -> None:
     """Supprime ce qui appartient au module, dans une transaction (l'appelant valide ou annule)."""
     from backend.app.core.models.access import IrModelAccess, ResGroup
-    from backend.app.core.models.base import Base
+    from backend.app.core.models.base import Base, sql_table
     from backend.app.core.models.system_setting import SystemSetting
     from backend.app.core.modules.state import ir_modules
 
     existing_tables = set(inspect(connection).get_table_names())
 
     # 1. droits et groupes
-    access = IrModelAccess.__table__
+    access = sql_table(IrModelAccess.__table__)
     connection.execute(access.delete().where((access.c.module == plan.module) | access.c.model.in_(plan.resources)))
-    groups = ResGroup.__table__
+    groups = sql_table(ResGroup.__table__)
     group_ids = [row.id for row in connection.execute(
         select(groups.c.id).where(groups.c.name.in_(plan.groups), groups.c.module == plan.module)
     )]
@@ -206,13 +206,13 @@ def apply_purge(connection: Connection, plan: PurgePlan) -> None:
 
     # 2. paramètres système
     if plan.settings:
-        settings_table = SystemSetting.__table__
+        settings_table = sql_table(SystemSetting.__table__)
         connection.execute(settings_table.delete().where(settings_table.c.key.in_(plan.settings)))
 
     # 3. colonnes ajoutées aux autres tables, puis tables du module
     by_table: dict[str, list[str]] = {}
-    for table_name, column in plan.columns:
-        by_table.setdefault(table_name, []).append(column)
+    for table_name, column_name in plan.columns:
+        by_table.setdefault(table_name, []).append(column_name)
     for table_name, columns in by_table.items():
         present = {c["name"] for c in inspect(connection).get_columns(table_name)} if table_name in existing_tables else set()
         drop_columns(connection, table_name, [c for c in columns if c in present])
@@ -266,7 +266,10 @@ def drop_columns(connection: Connection, table_name: str, columns: list[str]) ->
 
 
 def _split_top_level(body: str) -> list[str]:
-    parts, depth, quote, current = [], 0, None, []
+    parts: list[str] = []
+    depth = 0
+    quote: Optional[str] = None
+    current: list[str] = []
     for char in body:
         if quote:
             current.append(char)
@@ -305,7 +308,9 @@ def _without_columns(create_sql: str, table_name: str, columns: set) -> str:
             mentioned = set(_identifiers(head))
             if mentioned & columns:
                 if re.match(r"^\s*(CONSTRAINT\s+\S+\s+)?(FOREIGN\s+KEY|UNIQUE|PRIMARY\s+KEY)\s*\(([^)]*)\)", part, re.IGNORECASE):
-                    listed = set(_identifiers(re.search(r"\(([^)]*)\)", part).group(1)))
+                    columns_list = re.search(r"\(([^)]*)\)", part)
+                    assert columns_list is not None  # le motif juste au-dessus exige « (…) »
+                    listed = set(_identifiers(columns_list.group(1)))
                     if listed - columns:
                         raise ModuleError(f"Contrainte de {table_name} sur plusieurs colonnes, dont une à supprimer : {part.strip()}")
                 continue

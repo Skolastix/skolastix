@@ -165,7 +165,7 @@ def _existing_field_names(target: type) -> set[str]:
         # `_props` et non `attrs` : `attrs` déclencherait la configuration des mappers, prématurée
         # tant que tous les modules ne sont pas chargés (relations encore incomplètes).
         names |= set(mapper._props.keys())
-        names |= {column.key for column in target.__table__.columns}
+        names |= {column.key for column in getattr(target, "__table__").columns}
     names |= set(getattr(target, "_fields", []) or [])
     names |= set(getattr(target, "_extra_fields", []) or [])
     return names
@@ -211,7 +211,8 @@ def _rebind_class_cell(value: Any, old: type, new: type) -> Any:
     if isinstance(value, staticmethod):
         return staticmethod(_rebind_class_cell(value.__func__, old, new))
     if isinstance(value, property):
-        return type(value)(*(_rebind_class_cell(f, old, new) if f else None for f in (value.fget, value.fset, value.fdel)), value.__doc__)
+        fget, fset, fdel = (_rebind_class_cell(f, old, new) if f else None for f in (value.fget, value.fset, value.fdel))
+        return type(value)(fget, fset, fdel, value.__doc__)
     if not isinstance(value, types.FunctionType):
         return value
     code = value.__code__
@@ -305,12 +306,14 @@ def apply_extension(target: type, extension: type) -> None:
         owners[name] = module
         after_map[name] = field_place(_field_info(value))
         if _is_derived_field(value):
+            # `target` : un modèle SQL ou transitoire quelconque, d'où setattr (attributs de classe
+            # posés à l'exécution, comme le fait CRUDMixin.__init_subclass__).
             if getattr(value, "_is_related", False):
-                target._fields = list(target.__dict__.get("_fields", getattr(target, "_fields", []))) + [name]
+                setattr(target, "_fields", list(target.__dict__.get("_fields", getattr(target, "_fields", []))) + [name])
             else:
-                target._extra_fields = list(dict.fromkeys(list(getattr(target, "_extra_fields", [])) + [name]))
+                setattr(target, "_extra_fields", list(dict.fromkeys(list(getattr(target, "_extra_fields", [])) + [name])))
     if fields:
-        target.__extension_field_after__ = after_map
+        setattr(target, "__extension_field_after__", after_map)
 
     # --- Méthodes et attributs ---------------------------------------------------------------
     for name in overrides:

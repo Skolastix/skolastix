@@ -232,7 +232,7 @@ class SystemSetting(Base):
         return query
 
     @classmethod
-    def get_system_setting_value(cls, db, key: str) -> str:
+    def get_system_setting_value(cls, db, key: str) -> Optional[str]:
         from backend.app.core.system_mode import sudo
 
         # Seule la colonne `value` est lue, pas l'objet entier : cette lecture sert aussi au schéma
@@ -291,9 +291,12 @@ class SystemSetting(Base):
                 json.loads(text_value)
             except ValueError:
                 raise ValueError(_("Le paramètre « {key} » attend un texte JSON.", key=key)) from None
-        if declaration.value_type == "select" and text_value not in [str(option["value"]) for option in declaration.options]:
-            allowed = ", ".join(str(option["value"]) for option in declaration.options)
-            raise ValueError(_("Valeur invalide pour le paramètre « {key} » : valeurs permises {values}.", key=key, values=allowed))
+        if declaration.value_type == "select":
+            assert declaration.options is not None  # exigées pour une liste déroulante (declare_setting)
+            allowed_values = [str(option["value"]) for option in declaration.options]
+            if text_value not in allowed_values:
+                allowed = ", ".join(allowed_values)
+                raise ValueError(_("Valeur invalide pour le paramètre « {key} » : valeurs permises {values}.", key=key, values=allowed))
 
     @classmethod
     def create(cls, db, vals: dict, bypass_grid_checks: bool = False, **kwargs):
@@ -450,7 +453,7 @@ class SystemSettingsForm(TransientModel):
         # ici les seules paires clé-valeur, et les secrets sortent masqués (_api_masked_values).
         # Chaque écriture repasse par SystemSetting.update, avec les droits de system_settings.
         with sudo(db) as sdb:
-            stored = dict(sdb.execute(select(SystemSetting.key, SystemSetting.value)).all())
+            stored = {key: value for key, value in sdb.execute(select(SystemSetting.key, SystemSetting.value))}
         values = {}
         for declaration in form_settings():
             raw = stored.get(declaration.key, declaration.default)
@@ -458,7 +461,7 @@ class SystemSettingsForm(TransientModel):
         return cls(values)
 
     @classmethod
-    def read(cls, db, domain: dict = None, limit: int = None, offset: int = None):
+    def read(cls, db, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None):
         wanted = (domain or {}).get("id")
         if wanted is not None and int(wanted) != SETTINGS_FORM_ID:
             return []

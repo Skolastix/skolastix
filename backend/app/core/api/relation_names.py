@@ -41,10 +41,13 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass
-from typing import Any, Collection, Dict, Iterable, List, Optional
+from typing import TYPE_CHECKING, Any, Collection, Dict, Iterable, List, Optional
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
+
+if TYPE_CHECKING:
+    from backend.app.core.models.base import CRUDMixin
 
 #: Clé ajoutée à chaque ligne sérialisée.
 RELATION_NAMES_FIELD = "relation_names"
@@ -58,22 +61,29 @@ class RelationField:
     """Un champ de relation d'une ligne : son nom, le modèle cible et, pour un many2many, la
     relation SQLAlchemy dont les identifiants se relisent en mode système."""
     name: str
-    target: type
+    target: type[CRUDMixin]
     link: Optional[str] = None
+
+    @property
+    def link_key(self) -> str:
+        """`link` d'un many2many (les seuls champs qu'on relit en mode système l'ont tous)."""
+        assert self.link is not None, f"« {self.name} » n'est pas un many2many"
+        return self.link
 
 
 _FIELDS_CACHE: Dict[type, tuple] = {}
 
 
-def _model_for_resource(resource: Optional[str]) -> Optional[type]:
+def _model_for_resource(resource: Optional[str]) -> Optional[type[CRUDMixin]]:
     """Modèle SQL d'une ressource, ou None (ressource inconnue ou virtuelle : rien à nommer)."""
     if not resource:
         return None
     from backend.app.core.api.generic import MODEL_MAP
-    from backend.app.core.models.base import TransientModel
+    from backend.app.core.models.base import CRUDMixin
 
     model = MODEL_MAP.get(resource)
-    if model is None or (isinstance(model, type) and issubclass(model, TransientModel)):
+    # Un modèle SQL dérive de `Base`, donc de CRUDMixin ; une ressource transitoire, non.
+    if not (isinstance(model, type) and issubclass(model, CRUDMixin)):
         return None
     if not hasattr(model, "__mapper__") or not hasattr(model, "id"):
         return None
@@ -140,7 +150,7 @@ def _chunks(ids: Iterable[int]) -> Iterable[List[int]]:
         yield ordered[start:start + _CHUNK]
 
 
-def _system_link_ids(db: Session, model: type, records: list, links: List[RelationField]) -> Dict[int, Dict[str, List[int]]]:
+def _system_link_ids(db: Session, model: type[CRUDMixin], records: list, links: List[RelationField]) -> Dict[int, Dict[str, List[int]]]:
     """Identifiants des many2many de chaque ligne, lus en mode système : une requête pour les
     lignes, puis une par relation (selectinload), pour toute la page."""
     ids = [record.id for record in records if getattr(record, "id", None) is not None]
@@ -149,13 +159,13 @@ def _system_link_ids(db: Session, model: type, records: list, links: List[Relati
     result: Dict[int, Dict[str, List[int]]] = {}
     from backend.app.core.system_mode import sudo
 
-    options = [selectinload(getattr(model, field.link)) for field in links]
+    options = [selectinload(getattr(model, field.link_key)) for field in links]
     # Mode système délibéré : seuls les IDENTIFIANTS des liens de lignes que l'utilisateur lit
     # sortent d'ici (le lien appartient à la ligne) ; les cibles restent soumises à ses droits.
     with sudo(db) as sdb:
         for chunk in _chunks(ids):
             for copy in sdb.scalars(select(model).where(model.id.in_(chunk)).options(*options)):
-                result[copy.id] = {field.name: [item.id for item in getattr(copy, field.link)] for field in links}
+                result[copy.id] = {field.name: [item.id for item in getattr(copy, field.link_key)] for field in links}
     return result
 
 
@@ -218,7 +228,7 @@ def display_name_loader_options(model: type, depth: int = 2) -> list:
     return options
 
 
-def _read_names(db: Session, wanted: Dict[type, set]) -> Dict[type, Dict[int, str]]:
+def _read_names(db: Session, wanted: Dict[type[CRUDMixin], set]) -> Dict[type, Dict[int, str]]:
     """Noms des identifiants demandés : une requête par modèle cible (par lot de 500), plus une
     par relation que lit leur nom."""
     names: Dict[type, Dict[int, str]] = defaultdict(dict)
@@ -259,9 +269,10 @@ def attach_relation_names(db: Session, records: list, rows: List[Dict[str, Any]]
     links = [field for field in named_fields if field.link]
     system_links = _system_link_ids(db, type(records[0]), records, links) if links and is_restricted(db) else {}
 
-    wanted: Dict[type, set] = defaultdict(set)
+    wanted: Dict[type[CRUDMixin], set] = defaultdict(set)
     for record, row in zip(records, rows):
-        row_links = system_links.get(getattr(record, "id", None))
+        record_id = getattr(record, "id", None)
+        row_links = system_links.get(record_id) if record_id is not None else None
         for field in named_fields:
             if row_links is not None and field.name in row_links:
                 row[field.name] = row_links[field.name]

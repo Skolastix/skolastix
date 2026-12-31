@@ -44,7 +44,7 @@ class ExchangeField:
     target: Optional[type] = None   # modèle visé (relations)
     relation: Optional[str] = None  # nom de la relation SQLAlchemy (many2one, collections)
     python_type: Any = None
-    enum_class: Optional[type] = None
+    enum_class: Optional[type[enum.Enum]] = None
     options: list = field(default_factory=list)   # [{value, label}] d'un champ de sélection
     nullable: bool = True
     importable: bool = True
@@ -53,6 +53,16 @@ class ExchangeField:
     @property
     def is_relation(self) -> bool:
         return self.kind in ("many2one", "many2many", "one2many")
+
+    @property
+    def relation_key(self) -> str:
+        """
+        `relation` d'un champ qu'on suit : étape d'un chemin (`resolve_path` refuse une étape sans
+        relation), collection (`model_fields` la renseigne toujours). Un many2one sans relation
+        SQLAlchemy reste possible ailleurs : là, lire `relation`.
+        """
+        assert self.relation is not None, f"« {self.name} » n'a pas de relation SQLAlchemy"
+        return self.relation
 
     def as_dict(self) -> dict:
         return {
@@ -154,6 +164,8 @@ def model_fields(model) -> list[ExchangeField]:
         if info.get("type") in BINARY_UI_TYPES:
             continue
         if name in related:
+            # Nom pris dans `model._fields` : un `related_field` de la classe, jamais absent.
+            assert descriptor is not None
             result.append(ExchangeField(
                 name=name, label=_label(info, name), kind="related", model=model,
                 relation=descriptor.relation_name, options=_options(info),
@@ -191,7 +203,11 @@ class FieldPath:
     @property
     def label(self) -> str:
         parts = [step.label for step in self.steps]
-        parts.append("ID" if self.external_id else self.leaf.label)
+        if self.external_id:
+            parts.append("ID")
+        else:
+            assert self.leaf is not None  # seul « champ/id » (external_id) n'a pas de feuille
+            parts.append(self.leaf.label)
         return " / ".join(parts)
 
 

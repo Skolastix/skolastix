@@ -143,7 +143,7 @@ def suggest_mapping(model, header: list[str]) -> list[Optional[str]]:
     """Cible proposée pour chaque colonne : chemin technique, puis libellé ; None si rien ne correspond."""
     targets = importable_targets(model)
     by_path = {_normalize(t["path"]): t["path"] for t in targets}
-    by_label = {}
+    by_label: dict[str, str] = {}
     for t in targets:
         by_label.setdefault(_normalize(t["label"]), t["path"])
     suggestion, used = [], set()
@@ -390,6 +390,7 @@ def _related_column(model, exchange_field: ExchangeField):
 def _field_value(db, resolver: _Resolver, model, target: Target, value: Any) -> tuple[str, Any]:
     """(clé à écrire, valeur convertie) pour une cellule. Lève ValueError (message affichable)."""
     exchange_field = target.field
+    assert exchange_field is not None  # `_collect` écarte les colonnes « id » (sans champ)
     if exchange_field.kind == "many2one" or (exchange_field.kind == "related" and exchange_field.target):
         if _is_empty(value):
             return exchange_field.name, None
@@ -649,7 +650,7 @@ def _child_commands(db, resolver, targets, record: _Record, relation: ExchangeFi
                 command[EXTERNAL_ID_COLUMN] = child_external_id
         commands.append(command)
 
-    current = [child.id for child in (getattr(parent, relation.relation) or [])] if parent is not None else []
+    current = [child.id for child in (getattr(parent, relation.relation_key) or [])] if parent is not None else []
     kept = [child_id for child_id in current if child_id not in mentioned]
     if replace_children:
         return commands, issues, len(kept)

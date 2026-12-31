@@ -85,7 +85,8 @@ def _check_template_blocks(inactive: frozenset = frozenset()) -> None:
     from backend.app.core.reports.base import LayeredTemplateLoader, _environment, template_layers
 
     environment = _environment(inactive)
-    loader: LayeredTemplateLoader = environment.loader
+    loader = environment.loader
+    assert isinstance(loader, LayeredTemplateLoader)  # celui que pose `_environment`
     layers = template_layers(inactive)
 
     def blocks_of(name: str, below: Optional[int]) -> set[str]:
@@ -101,8 +102,8 @@ def _check_template_blocks(inactive: frozenset = frozenset()) -> None:
     for index, layer in enumerate(layers[1:], start=1):
         for path in sorted(layer.glob("*.htm*")):
             tree = environment.parse(loader.get_source(environment, f"{path.name}@{index + 1}")[0])
-            extends = [e for e in tree.find_all(nodes.Extends) if isinstance(e.template, nodes.Const)]
-            if not extends or extends[0].template.value != f"{path.name}@{index}":
+            extends = [e.template for e in tree.find_all(nodes.Extends) if isinstance(e.template, nodes.Const)]
+            if not extends or extends[0].value != f"{path.name}@{index}":
                 continue
             known = blocks_of(path.name, index)
             defined = {block.name for block in tree.find_all(nodes.Block)}

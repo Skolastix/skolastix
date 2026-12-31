@@ -67,7 +67,7 @@ class UnknownDatabaseError(AppError, LookupError):
 
 
 def _sqlite_directory() -> Path:
-    directory = Path(settings.database.directory).expanduser()
+    directory = Path(settings.database.sqlite_directory).expanduser()
     if not directory.is_absolute():
         directory = REPO_ROOT / directory
     return directory.resolve()

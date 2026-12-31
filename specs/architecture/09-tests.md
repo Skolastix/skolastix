@@ -695,6 +695,43 @@ reste à la main, sans changer le comportement. Les règles qui en sortent, pour
   de démonstration (`user_doc/demo_video/`), fait d'étapes « au mieux », porte un
   `# ruff: noqa: BLE001` de fichier.
 
+**`mypy` ramené à zéro (2026-12-31)**, sur sa portée inchangée (`backend/app/core`, fonctions
+annotées seulement) : 198 erreurs, dont 70 `attr-defined`, 46 `union-attr`, 32 `assignment`, 28
+`arg-type`, 13 `var-annotated`. Sans changement de comportement ; aucun `None` non traité ne s'est
+révélé atteignable (chaque garde ajoutée s'appuie sur une validation ou un filtre déjà là). Les
+règles qui en sortent, pour tout code nouveau du socle :
+
+- **Ce que SQLAlchemy ou le socle posent à l'exécution sur un modèle** (`__table__`,
+  `__tablename__`, `id`, `_fields`, `_extra_fields`, drapeaux `_via_crud_mixin_*`) est déclaré
+  sur `CRUDMixin` dans un bloc `if TYPE_CHECKING:` — vu de mypy seul, jamais des annotations que
+  lit le déclaratif. Une fonction générique qui reçoit un modèle SQL l'annote
+  `type[CRUDMixin]` (`relation_names.py`, `ReportDef.model`), pas `type`. Même procédé pour un
+  mixin qui suppose des colonnes (`HasUserAccount` : `user_id`, `user`, et `CRUDMixin` comme base
+  pour mypy seulement, d'où ses `super().create()`).
+- **Le mapper d'un modèle** : `model_mapper(model)` (`core/models/base.py`), typé `Mapper[Any]` ;
+  `sqlalchemy.inspect(cls)` sur une classe quelconque est annoté `Optional[Any]` par SQLAlchemy.
+- **INSERT, UPDATE, DELETE sur une table** : `sql_table(Model.__table__)` (ou
+  `sql_table(relation.secondary)`) rend la `Table`, vérifiée, que SQLAlchemy annote `FromClause`
+  (sans `insert`/`update`/`delete`) ; `execute_dml(db, instruction)` rend le `CursorResult` dont on
+  lit `rowcount` ou `inserted_primary_key` (`Session.execute` est annoté `Result`).
+- **Attributs ambiants d'une session** (`skolastix_user_id`, `skolastix_audit_user_id`,
+  `klepsydrix_language`, gardes `_syncing_…`) : lus par `getattr(db, nom, None)` (absents d'une
+  session neuve), écrits par `ambient(db).nom = …` (`core/system_mode.py`, protocole
+  `AmbientSession`) ; pas de sous-classe de `Session`, que `sudo` recopie par `vars()`.
+- **Valeur `Optional` qu'un invariant rend présente** : `assert x is not None` suivi de l'invariant
+  en commentaire (« `_collect` écarte les colonnes « id » », « clé étrangère RESTRICT »…), ou une
+  propriété qui porte l'assertion une fois pour toutes quand le cas revient
+  (`ExchangeField.relation_key`, `RelationField.link_key`, `DatabaseConfig.sqlite_directory` /
+  `postgresql_host`, que la validation de `instance.yaml` exige selon le moteur). Un paramètre qui
+  vaut `None` par défaut s'annote `Optional[…]`.
+- **`cast` et `# type: ignore`** : seulement avec un code d'erreur et la raison. Il reste quatre
+  `ignore` : trois `[valid-type]` dans `api/generic.py` (`List[row_schema]` et les paramètres
+  `payload: payload_schema` des routes de création et de modification : schémas pydantic créés à
+  l'exécution, que FastAPI lit dans l'annotation ; dans le corps, `body: BaseModel = payload`
+  retrouve un vrai type) et un `[list-item]` dans `mailer.py` (`recipients=[adresse]` : pydantic
+  valide le texte en `NameEmail`). Deux `cast` : le `CursorResult` de `execute_dml` et
+  `ambient(db)`.
+
 ### N. SQLite, index des clés étrangères, collecte du solveur en lot, surcoût fixe des requêtes (2026-12-30)
 
 Audit d'architecture du 2026-12-29, vague 1 : [BACK-3](../archive/audit_architecture.md#back-3),

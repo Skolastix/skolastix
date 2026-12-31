@@ -16,7 +16,7 @@ from sqlalchemy import true as sa_true
 from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from backend.app.core.i18n import N_, _
-from backend.app.core.models.base import Base, constrains
+from backend.app.core.models.base import Base, CRUDMixin, constrains
 
 if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
     from backend.app.core.models.access import ResGroup
@@ -287,7 +287,16 @@ def _person_models() -> list:
     return models
 
 
-class HasUserAccount:
+if TYPE_CHECKING:
+    # Pour mypy, le mixin hérite de CRUDMixin : ses `super().create/update/delete` délèguent au
+    # CRUDMixin du modèle (voir la docstring). À l'exécution il reste un simple mixin, déclaré
+    # AVANT `Base` dans les bases du modèle-personne.
+    _UserAccountBase = CRUDMixin
+else:
+    _UserAccountBase = object
+
+
+class HasUserAccount(_UserAccountBase):
     """
     Mixin pour un modèle-personne relié à un compte `User` (Teacher, NonTeachingStaff, Student,
     Parent — voir architecture.md). Le modèle qui l'utilise doit déclarer :
@@ -301,6 +310,11 @@ class HasUserAccount:
     # Champs synchronisés vers le User rattaché — filtré par sous-classe : Student, par exemple,
     # ne porte pas de colonne email (contact via son tuteur/ses parents), donc n'en synchronise pas.
     _USER_MIRROR_FIELDS_CANDIDATES = ("first_name", "last_name", "email")
+
+    if TYPE_CHECKING:
+        # Déclarés par chaque modèle-personne (voir ci-dessus) ; nommés ici pour mypy seulement.
+        user_id: Mapped[Optional[int]]
+        user: Mapped[Optional["User"]]
 
     @classmethod
     def _user_mirror_fields(cls):
@@ -333,9 +347,9 @@ class HasUserAccount:
         to_sync = {f: v for f in mirror_fields if (v := getattr(self, f)) is not None}
         if not to_sync:
             return
-        from backend.app.core.system_mode import sudo
+        from backend.app.core.system_mode import ambient, sudo
 
-        db._syncing_user_account = True
+        ambient(db)._syncing_user_account = True
         try:
             # Recopier nom, prénom et email de la personne vers SON compte est une conséquence de
             # l'écriture sur la personne, déjà autorisée, pas de la gestion des comptes : sans cela,
@@ -343,9 +357,13 @@ class HasUserAccount:
             # plus corriger le nom d'un enseignant rattaché à un compte. D'où le mode système, étroit :
             # seuls ces champs, et seulement ce compte (identifiant, pas l'objet).
             with sudo(db) as sdb:
-                sdb.get(User, self.user_id).update(sdb, to_sync)
+                user = sdb.get(User, self.user_id)
+                # Clé étrangère vers users.id (ondelete RESTRICT), vérifiée à l'écriture : le compte
+                # rattaché existe ; le mode système ne filtre rien.
+                assert user is not None, f"compte {self.user_id} introuvable"
+                user.update(sdb, to_sync)
         finally:
-            db._syncing_user_account = False
+            ambient(db)._syncing_user_account = False
 
     @classmethod
     def create(cls, db: Session, vals: dict):

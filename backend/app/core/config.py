@@ -49,6 +49,18 @@ class DatabaseConfig(BaseModel):
             raise ValueError(_("database.host est obligatoire quand database.backend=postgresql."))
         return self
 
+    # Lectures typées des deux champs que la validation ci-dessus exige selon le backend : à
+    # n'appeler que sous ce backend (None ailleurs, d'où les deux champs Optional).
+    @property
+    def sqlite_directory(self) -> str:
+        assert self.directory is not None, "database.directory n'est renseigné que sous SQLite"
+        return self.directory
+
+    @property
+    def postgresql_host(self) -> str:
+        assert self.host is not None, "database.host n'est renseigné que sous PostgreSQL"
+        return self.host
+
 
 class ServerConfig(BaseModel):
     """Section `server:` — topologie réseau/déploiement (voir architecture.md §20.C)."""
@@ -475,7 +487,7 @@ def build_database_url(db_name: str) -> URL:
     """
     cfg = settings.database
     if cfg.backend == DatabaseBackend.SQLITE:
-        directory = Path(cfg.directory).expanduser()
+        directory = Path(cfg.sqlite_directory).expanduser()
         # Un chemin relatif est résolu contre la racine du dépôt, pas le répertoire courant du
         # process (indéterminé selon comment/où le serveur ou pytest sont lancés) — reproduit le
         # comportement de l'ancienne config (DATABASE_URL=sqlite:///./timetable.db).
@@ -485,12 +497,13 @@ def build_database_url(db_name: str) -> URL:
         return URL.create("sqlite", database=str(path))
 
     # PostgreSQL : host commençant par "/" = connexion par socket local (peer/ident), sinon TCP.
-    if cfg.host.startswith("/"):
+    host = cfg.postgresql_host
+    if host.startswith("/"):
         return URL.create(
             "postgresql+psycopg", username=cfg.user or None, password=cfg.password or None,
-            database=db_name, query={"host": cfg.host},
+            database=db_name, query={"host": host},
         )
     return URL.create(
         "postgresql+psycopg", username=cfg.user or None, password=cfg.password or None,
-        host=cfg.host, port=cfg.port, database=db_name,
+        host=host, port=cfg.port, database=db_name,
     )

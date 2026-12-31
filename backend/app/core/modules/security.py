@@ -238,19 +238,22 @@ def _check_target(entry: dict, groups: dict, owners: dict, where: str) -> None:
 def sync_rights(db: Session, only_groups: Optional[set] = None) -> None:
     """Écrit en base les groupes et droits calculés par compute_rights() (voir la documentation du module)."""
     from backend.app.core.models.access import IrModelAccess, ResGroup, res_group_implied
+    from backend.app.core.models.base import execute_dml, sql_table
     from backend.app.core.modules.activation import read_inactive
 
     groups, rules = compute_rights(only_groups, read_inactive(db.connection()))
-    group_table = ResGroup.__table__
-    access_table = IrModelAccess.__table__
+    group_table = sql_table(ResGroup.__table__)
+    access_table = sql_table(IrModelAccess.__table__)
 
     group_ids: dict[str, int] = {}
     existing_groups = {row.name: row for row in db.execute(select(group_table.c.id, group_table.c.name, group_table.c.module))}
     for group in groups:
         row = existing_groups.get(group.name)
         if row is None:
-            result = db.execute(group_table.insert().values(name=group.name, is_system_generated=True, module=group.module))
-            group_ids[group.name] = result.inserted_primary_key[0]
+            result = execute_dml(db, group_table.insert().values(name=group.name, is_system_generated=True, module=group.module))
+            primary_key = result.inserted_primary_key
+            assert primary_key is not None  # INSERT d'une seule ligne, dans une table à clé primaire
+            group_ids[group.name] = primary_key[0]
         else:
             if row.module != group.module:
                 db.execute(group_table.update().where(group_table.c.id == row.id).values(module=group.module, is_system_generated=True))
