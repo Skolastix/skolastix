@@ -1,0 +1,309 @@
+# Décomposer un cours composé : rendre l'assistant compréhensible — proposition
+
+*Proposition du 31 décembre 2026, non décidée. Maquettes dans
+[proposition_decomposition_cours/](proposition_decomposition_cours/) (`maquettes.html`, figures en PNG,
+captures réelles `reel-*.jpg` ; rejouer avec `node specs/proposition_decomposition_cours/capture.mjs`).*
+
+Point de départ : l'assistant « Décomposer le cours » lancé sur « Barrette LV2 2nde » (cours 848 de la
+démonstration, un cours composé du lycée créé par les barrettes de la démo). Trois remarques :
+
+1. la liste « Mode de répartition temporelle » reste vide, sans qu'on comprenne quoi faire ;
+2. les listes Classes, Groupes et Parties de classe proposent toute la base, alors que la fiche du cours
+   a déjà limité ses ressources ;
+3. l'écran reproduit celui d'EDT (« Préciser les cours complexes ») mais reste difficile à comprendre ;
+   Skolengo ne propose que deux gestes, « aligner verticalement » et « aligner horizontalement »,
+   combinables.
+
+Et trois questions : une mini-grille du résultat avec une barre des périodes (comme EDT), la mise en
+évidence des cours à décomposer, l'impact d'un cours composé pas encore décomposé.
+
+Figures : [1 — l'étape 1 corrigée](proposition_decomposition_cours/f1-etape-1.png) ·
+[2 — listes limitées au cours](proposition_decomposition_cours/f2-listes-limitees.png) ·
+[3 — mode simplifié](proposition_decomposition_cours/f3-mode-simplifie.png) ·
+[4 — aperçu, mini-grille et périodes](proposition_decomposition_cours/f4-apercu-periodes.png) ·
+[5 — mise en évidence](proposition_decomposition_cours/f5-mise-en-evidence.png).
+
+Règle de conception reprise des chantiers précédents : **tout est générique** (champs, widgets et
+options de `GenericWizard`, `GenericForm`, `GenericList`), sauf deux composants graphiques propres à
+l'emploi du temps : la **mini-grille** du cours et la **barre des périodes**.
+
+---
+
+## 1. Ce que fait l'assistant aujourd'hui
+
+`Course.__actions__::compose_course` (`timetable_base/models/course.py`), action `wizard` de la fiche
+du cours (menu **Actions › Décomposer le cours**, cours non placé seulement), deux étapes
+`GenericWizard` :
+
+| Étape | Contenu | Appel |
+|---|---|---|
+| 1. Mapping et mode de répartition | une liste intégrée (`list_preview`) : une ligne par futur enfant — professeurs, matière, groupes, parties de classe, classes (avec un sous-mode par classe : partie de classe, classe entière, dédoublement F-G, dédoublement alphabétique), salles ; puis le **mode de répartition temporelle** (liste de 1 à 9) | `rpc_preview_composition` |
+| 2. Aperçu des cours enfants (brouillon) | une liste des enfants générés : matière, semaine, durée, décalage, périodes, professeurs, public, « Ressources à créer » | `rpc_save_composition` |
+
+Les neuf modes sont ceux d'EDT (`CompositionModeOption.MODE_LABELS`, `composition_mode.py`) :
+
+| N° | Libellé | Ce que l'assistant génère |
+|---|---|---|
+| 1 | 1 séance par professeur | un enfant par ligne, en parallèle |
+| 2 | Alternance par quinzaine | deux enfants par ligne, semaine A et semaine B |
+| 3 | Barrette (rotation mi-cours) | deux demi-séances par ligne, les professeurs changent de groupe à mi-cours |
+| 4 | Barrette + alternance quinzaine | le mode 3, en semaine A et en semaine B |
+| 5 | Rotation quinzaine croisée | les professeurs changent de classe chaque quinzaine |
+| 6 | Alternance tri-hebdomadaire | trois groupes pour deux classes |
+| 7 | Périodes fixes | un groupe au premier semestre, l'autre au second |
+| 8 | Barrette sur périodes multiples | les professeurs changent de groupe à chaque période |
+| 9 | Alternance profs / périodes | un groupe unique change de professeur à chaque période |
+
+Disponibilité (`CompositionModes.get_available_modes`) : modes 1 et 2 dès une ligne « valide », 3 et 4
+avec deux lignes et une durée divisible en deux créneaux, 5 avec deux lignes, 6 avec trois, 7 à 9
+avec deux lignes et un cours rattaché à au moins deux périodes.
+
+---
+
+## 2. Constats
+
+### C1. La liste des modes est vide tant qu'une ligne n'a pas de « cible » — et rien ne le dit
+
+Une ligne n'est **valide** que si elle a **un professeur ET une cible** : un groupe, une partie de
+classe ou une classe (`get_available_modes`, `valid_mapping`). Sans ligne valide, aucun mode.
+
+À l'ouverture, les lignes viennent de `Course.composition_mapping` : la dernière répartition validée
+dans l'assistant (`composition_config`), sinon `CompositionModes.default_mapping`, qui fait **une
+ligne par professeur** avec, comme cible, **les classes du cours**. Le cours 848 n'a pas de classe :
+c'est une barrette de **groupes** (`2LVBALL1`, `2LVBESP1`, `2LVBESP2`, `2LVBITA1`, et leurs parties
+de classe). Ses quatre lignes ont donc un professeur et une matière, **aucune cible** : la liste des
+modes reste vide (capture `reel-1-assistant-modes-vides.jpg`). Il faut, sur chaque ligne, choisir un
+groupe (ou une partie, ou une classe) pour voir apparaître les modes — rien à l'écran ne l'indique.
+
+Deux défauts aggravent le cas :
+
+- **l'assistant ignore les enfants existants**. Le cours 848 a déjà ses quatre enfants (la démo les a
+  créés en regroupant les cours de chaque langue). Faute de `composition_config`, l'assistant repart
+  de zéro ; et « Valider » **supprimerait ces enfants** pour les recréer (`rpc_save_composition`
+  supprime d'abord tous les enfants). Même chose pour tout cours composé créé par « Regrouper en un
+  cours composé » ;
+- **les cours composés issus des alignements** (pré-rentrée, « Générer les cours »,
+  `_courses_from_alignment`) n'ont **ni groupes ni parties** — seulement classes et professeurs : le
+  mapping par défaut y a des cibles (les classes), ce cas-là fonctionne. C'est le cas « groupes
+  seulement » (barrettes de langues, spécialités) qui bloque.
+
+### C2. Les listes de l'étape 1 proposent toute la base
+
+Les colonnes Groupes, Parties de classe, Classes (et Professeurs, Salles) de l'étape 1 déclarent leur
+ressource (`resource: "groups"`…) **sans domaine** : `name_search` renvoie toute la base. Sur la
+capture `reel-2-groupes-non-filtres.jpg`, une barrette de **2nde du lycée** se voit proposer
+`6LV1ALL1`, `5LV2ESP2`… — les groupes du **collège**.
+
+Le mécanisme générique existe déjà : un domaine de colonne peut lire la fiche qui contient la liste
+(`{"field": "parent.group_ids"}`, `utils/fieldExpressions.ts`, comme `parent` dans Odoo), et
+`OwnedRelationField` (liste intégrée one2many) pose cette fiche sur ses colonnes (`relationParent`).
+Seul **`ListPreviewField`** (la liste de l'assistant) ne le fait pas. Le correctif est donc :
+
+- `ListPreviewField.vue` pose `relationParent: parentRecord` sur ses colonnes, comme
+  `OwnedRelationField.vue` (générique, toutes les listes d'assistant en profitent) ;
+- les colonnes de `compose_course` reçoivent un domaine : `[["id", "in", {"field": "parent.group_ids"}]]`
+  pour Groupes, de même pour Parties de classe (`class_part_ids`), Classes (`division_ids`),
+  Professeurs (`teacher_ids`).
+
+Question ouverte (D1) : faut-il **interdire** les ressources hors du cours, ou seulement les
+**proposer en premier** ? EDT ventile les ressources du cours ; un professeur oublié s'ajoute à la
+fiche du cours. Proposition : interdire (le cours reste la source de vérité), et le dire dans l'aide
+de la colonne.
+
+### C3. Un écran fidèle à EDT, mais opaque
+
+- le vocabulaire est celui du code : « Mapping », « Mode de répartition temporelle », « Décalage »,
+  « Partie de classe / Classe entière / Dédoublement F-G / Dédoublement Alpha » ;
+- les modes sont une liste numérotée de libellés courts, sans schéma : il faut connaître EDT ;
+- on ne **voit** le résultat qu'à l'étape 2, et sous forme de tableau (semaine, durée, décalage) : pas
+  de vue du cours dans le temps ;
+- la barre « Regrouper par / Filtrer » de la liste intégrée n'a pas de sens pour quatre lignes ;
+- le mode « Partie de classe » crée **une partie par matière** : deux lignes de la même matière
+  reçoivent la même partie (constaté le 29 décembre, voir le correctif du dédoublement) — piège pour
+  qui veut un dédoublement.
+
+### C4. Comparaison avec EDT et Skolengo
+
+**EDT** (fenêtre « Préciser les cours complexes », guide pratique 2023 p. 96-104 ; base de
+connaissance, fiches [27](https://docs.index-education.com/docs_fr/fr-edt-support-fiche-4130-27-creer-un-cours-complexe.php),
+[4965](https://docs.index-education.com/docs_fr/fr-edt-support-fiche-4130-4965-faire-des-precisions-par-periode-dans-un-cours-complexe.php),
+[37](https://docs.index-education.com/docs_fr/fr-edt-support-fiche-4130-37-search.php)) :
+
+- une ligne par **professeur** (pas par ligne libre) : matière (crayon = matière préférée), classe
+  (double-clic : parties, demi-classes, classe entière), groupe (repris s'il existe, créé sinon) ;
+- le choix du mode ne propose que les modes possibles, **chacun avec un pictogramme** ;
+- en bas, une **prévisualisation** : une mini-grille du cours (une colonne par séance, Q1/Q2 pour les
+  quinzaines), modifiable (durée, quinzaine, ressources de la séance) ;
+- option **« Afficher la barre des périodes »** : une barre « Semestre 1 | Semestre 2 » sous la
+  mini-grille ; on « allume » une période avant de modifier les séances, les changements ne valent
+  que pour elle ;
+- dans la liste des cours, une colonne **« R. » (Répartition)** : icône bleue (précisé) ou rouge
+  (insuffisamment précisé), triable ; deux extractions prédéfinies (« cours dont les précisions ne
+  permettent pas le placement », « insuffisamment définis pour PRONOTE ») ;
+- « Éditer › Aligner la sélection » (regrouper) et « Transformer les cours complexes en cours simples »
+  (dissocier) — désormais présents chez nous (actions groupées du 30 décembre).
+
+**Skolengo** (d'après votre description ; je n'ai pas pu vérifier l'écran) : deux commandes,
+« aligner verticalement » et « aligner horizontalement », combinables pour une matrice 2 × 2. Pas de
+création de groupes : on aligne des cours qui ont déjà leur public. C'est la limite : Skolastix, comme
+EDT, **crée** les groupes et parties manquants au moment de la décomposition (« Ressources à créer »).
+
+### C5. Impact d'un cours composé non décomposé
+
+Un cours composé « non décomposé » est un parent **sans enfant**, ou dont des ressources ne sont
+portées par aucun enfant (`decomposition_status` ≠ `FULLY_VENTILATED`, « Statut de décomposition »).
+Constats dans le code :
+
+| Domaine | Effet | Où |
+|---|---|---|
+| Tableau de bord | anomalie **bloquante** « Cours composés non entièrement ventilés » | `timetable_base/ui.json`, compteur `unventilated_composed_courses` |
+| Placement automatique | le parent est placé **d'un bloc** avec **toutes** ses ressources (professeurs, groupes, salles) : il réserve tout le monde, comme une réunion | calcul, cours de premier niveau |
+| Avancement du placement | un parent est **exclu** des compteurs « Cours » et « Placement » (`is_composed = false`) : un parent sans enfant n'est compté nulle part | `ui.json`, tuiles `placement`, `unplaced_courses` |
+| Emploi du temps des élèves | absent : seuls les cours « réels » (non composés) y figurent | `student_timetable.py` |
+| Impressions (classe, enseignant, salle) | absent : seuls les cours « feuilles » sont imprimés | `reports/timetable.py::_leaf_courses_for_resource` |
+| Remontée STS-web | non remonté, et anomalie **bloquante** « cours composé pas entièrement décomposé » | `sts_audit.py::_cours_composes_non_precises`, `sts_export.py` |
+| Élèves détachés, aménagements, accompagnement | refusés sur un cours composé | `student_course_adjustment.py`, `accompaniment.py` |
+| Attribution des salles | prise en compte (parent ou enfant) | `classroom_assignment_common.py` |
+
+En résumé, comme dans EDT (« les cours complexes non précisés ne sont pas lus par PRONOTE […] le cours
+n'apparaîtra pas sur les emplois du temps des élèves ») : un cours composé non décomposé **se place**,
+mais **n'existe pas pour les élèves, les impressions et STS**. On peut décomposer après le placement
+dans EDT ; chez nous, l'action est réservée aux cours **non placés** (condition de l'action).
+
+---
+
+## 3. Propositions
+
+### P1. Rendre l'assistant utilisable tel quel (C1, C2, C3) — *figures 1 et 2*
+
+Petites corrections, sans nouvel écran :
+
+1. **Repartir des enfants existants.** `Course.composition_mapping` : sans `composition_config`, si le
+   cours a des enfants, une ligne **par enfant** (professeurs, matière, groupes, parties de classe,
+   classes, salles de l'enfant) — l'assistant montre ce qui existe et le valider sans rien changer
+   recrée les mêmes enfants. Sinon, `default_mapping` ; pour un cours **sans classe mais avec des
+   groupes**, une ligne par groupe (le professeur dont la matière préférée correspond à celle du
+   groupe s'il y en a un, sinon à choisir). Logique de modèle (backend), rien côté écran.
+2. **Dire pourquoi la liste des modes est vide.** Aide du champ (`help`, générique) et texte de liste
+   vide : « Choisissez, sur chaque ligne, au moins un professeur et un public (groupe, partie de classe
+   ou classe) : les modes possibles s'affichent alors. » Option générique `emptyText` d'un champ de
+   sélection dont le domaine dynamique ne renvoie rien (`dynamicOptionsFilter`), à défaut du `help`.
+3. **Limiter les listes aux ressources du cours** (C2) : `relationParent` dans `ListPreviewField`,
+   domaines `parent.*` sur les colonnes.
+4. **Des modes lisibles** : le champ « Mode » passe du menu déroulant au widget générique **boutons
+   radio** (`RadioGroupField`, `widget: "radio"`, qui affiche déjà une aide par option, `help`), chaque
+   option avec un libellé clair et une phrase. Deux extensions génériques à ajouter : un petit
+   **pictogramme par option** (`options[].image`, comme les pictogrammes des modes d'EDT) et des
+   options lues dans une **ressource** filtrée (`resource` + `dynamicOptionsFilter`, comme la liste
+   d'aujourd'hui) — le widget ne lit aujourd'hui que des options fixes. Libellés proposés : « En parallèle », « Une semaine
+   sur deux », « Échange à mi-cours », « Échange à mi-cours, une semaine sur deux », « Échange de
+   classes chaque quinzaine », « Trois groupes pour deux classes », « Un groupe par période »…
+5. **Vocabulaire** : « Mapping » → « Séances » ; « Mode de répartition temporelle » → « Organisation
+   dans le temps » ; « Décalage » → « Commence après (créneaux) » ; colonne « Classes » → « Public » ;
+   masquer la barre « Regrouper par / Filtrer » des listes d'assistant (option générique de
+   `listConfig` à ajouter, par exemple `toolbar: false` ; elle n'existe pas aujourd'hui).
+
+### P2. Un mode simplifié, le mode complet replié (C3, C4) — *figure 3*
+
+Pour un cours de **2 à 4 séances** qui ont **déjà leur public** (les cas fréquents : barrette de
+langues ou de spécialités, regroupement par « Regrouper », dédoublement), l'assistant s'ouvre sur une
+seule question : **« Comment ces séances se placent-elles ? »**
+
+| Choix (cases cochables, combinables) | Résultat | Mode équivalent |
+|---|---|---|
+| ☑ **En même temps** (côte à côte) | une séance par ligne, en parallèle, sur toute la durée | 1 |
+| ☑ **L'une après l'autre** (à la suite) | la durée est partagée, chaque séance commence après la précédente | — (nouveau, « succession » : décalages et durées) |
+| ☑ En même temps + ☑ L'une après l'autre (2 × 2) | deux séances en parallèle, qui échangent leurs groupes à mi-cours | 3 |
+| + ☑ **Une semaine sur deux** | chaque séance en semaine A ou B (en parallèle : 2 ; en 2 × 2 : 4) | 2, 4 |
+
+C'est la lecture « aligner verticalement / horizontalement » de Skolengo, en mots de l'emploi du
+temps. Les cas rares (5, 6, 7 à 9, dédoublements, création de parties) restent dans **« Mode complet
+(les 9 modes d'EDT) »**, un groupe repliable du formulaire — le mécanisme générique des assistants de
+calcul (`collapsible`, `proposition_assistants_calcul.md`, archivée).
+
+**La question des groupes** : le mode simplifié **ne crée rien**. Chaque ligne prend son public parmi
+les ressources du cours (P1-3) ; c'est ce qui le rend simple. Si le cours n'a que des classes entières
+et qu'il faut les partager (dédoublement, parties par matière), le mode simplifié le signale et renvoie
+au mode complet, qui garde la création des parties et groupes « à créer ». C'est la différence avec
+Skolengo, qui ne crée jamais de groupe : nous gardons la création, mais seulement dans le mode complet.
+
+Tout est générique : cases à cocher (`boolean`), liste des séances (`list_preview`), groupe repliable,
+calcul côté serveur (`rpc_preview_composition` traduit les cases en mode). Le seul composant propre est
+la mini-grille (P3), qui montre le résultat à chaque clic.
+
+### P3. La mini-grille du cours — *figures 3 et 4*
+
+Un widget graphique **`course_composition_grid`** (lecture seule à l'étape 1 et en mode simplifié,
+modifiable à l'étape 2 en lot 4) qui dessine le cours comme EDT : la hauteur = la durée du parent, une
+colonne par séance, la séance à sa place (décalage, durée), coupée en deux colonnes Q1 / Q2 quand elle
+n'a lieu qu'une semaine sur deux, avec professeur, matière et public.
+
+Réutilisation : les couches de dessin du visualiseur (`BaseGrid.vue`, `CourseCard.vue`, couleurs des
+matières, `useTimeslotGrid`) en **mode réduit** — une seule colonne de jour, pas de glisser-déposer au
+premier lot. Il reçoit la liste des enfants du brouillon (`children_vals`) : aucune requête de plus.
+
+### P4. La barre des périodes — *figure 4*
+
+Un widget graphique **`period_bar`** pour un champ many2many vers les périodes (`period_ids`) : une
+barre horizontale, un segment par période du type de période du cours (largeur proportionnelle aux
+dates), cliquable pour « allumer » ou « éteindre » une période. Comme dans EDT, sous la mini-grille :
+la séance sélectionnée n'a lieu que pendant les périodes allumées.
+
+Générique au sens où c'est un **widget de champ** : il sert aussi dans la fiche du cours (onglet
+Placement, champ « Périodes ») et partout où l'on choisit des périodes, à la place d'une liste
+d'étiquettes. Il remplace la colonne « Périodes » du tableau de l'étape 2.
+
+### P5. Mettre en évidence les cours à décomposer — *figure 5*
+
+1. **Liste des cours** : une colonne **« Décomposition »** (le champ `decomposition_status`, déjà là,
+   masqué par défaut) visible par défaut, en **pastille colorée** (rouge « Non décomposé », orange
+   « Partiel », vert « Décomposé », rien pour un cours simple) — un widget générique **`badge`** à
+   ajouter (le `widget="badge"` d'Odoo : une couleur par valeur, déclarée dans `widgetParams`) ; et une **décoration de ligne** (`listConfig.decorations`, générique, `decoration-danger`)
+   sur les parents non entièrement ventilés. Le filtre « Décomposition incomplète » existe depuis le
+   30 décembre.
+2. **Fiche du cours** : quand le cours est composé et non entièrement décomposé, **un bouton
+   « Décomposer » visible** dans l'en-tête de la fiche, en plus du menu Actions, et un bandeau
+   « Ce cours composé n'est pas entièrement décomposé : il n'apparaîtra pas dans les emplois du temps
+   des élèves ni dans STS. » Générique : option d'action **`highlight`** (une condition ; vraie, l'action
+   sort du menu en bouton principal — les `oe_highlight` d'Odoo), et bandeau par un élément de
+   formulaire conditionnel (`formConfig`, type `alert` : condition + message, le
+   `<div class="alert" invisible="…">` d'Odoo) — aucun des deux n'existe aujourd'hui, les deux sont
+   génériques.
+3. **Grille (visualiseur)** : un petit signal « à décomposer » sur la carte d'un parent non ventilé
+   (`CourseCard.vue`, composant propre à la grille) ; la Fiche T surligne déjà les ressources non
+   ventilées.
+4. **Tableau de bord** : l'anomalie bloquante existe ; son lien ouvre la liste filtrée. Proposition :
+   ajouter l'action « Décomposer » sur la ligne de l'anomalie quand il n'y a qu'un cours (le mécanisme
+   d'action des anomalies existe).
+
+### P6. Décomposer un cours déjà placé (C5)
+
+EDT permet de préciser après le placement. Chez nous, l'action est réservée aux cours non placés
+(condition `status != PLACED`) : un cours placé non décomposé est **bloqué** (il faut le retirer de la
+grille). Proposition : autoriser la décomposition d'un cours placé quand les enfants restent dans le
+créneau du parent (toujours vrai pour les modes 1 à 5 : même début, durée et décalages internes), en
+plaçant les enfants avec le parent. À décider (D5).
+
+---
+
+## 4. Décisions à prendre
+
+| # | Question | Proposition |
+|---|---|---|
+| D1 | Les listes de l'étape 1 : seulement les ressources du cours, ou toutes avec celles du cours en premier ? | seulement celles du cours |
+| D2 | Mode simplifié par défaut (2 à 4 séances qui ont leur public), mode complet replié ? | oui |
+| D3 | Ajouter l'organisation « l'une après l'autre » (succession), absente des 9 modes d'EDT ? | oui |
+| D4 | Barre des périodes : seulement dans l'assistant, ou aussi dans la fiche du cours ? | les deux (widget de champ) |
+| D5 | Décomposer un cours déjà placé ? | oui, si les enfants restent dans le créneau du parent |
+| D6 | Mise en évidence : colonne + décoration de ligne, bouton dans la fiche, signal sur la grille — tout ou partie ? | les trois |
+| D7 | Compter un parent sans enfant comme un cours à placer dans l'avancement du placement ? | oui (aujourd'hui il n'est compté nulle part) |
+
+## 5. Lots proposés
+
+| Lot | Contenu | Taille |
+|---|---|---|
+| 1 | P1 : mapping depuis les enfants existants, listes limitées au cours, aide et texte de liste vide, vocabulaire, modes en cartes radio | petit |
+| 2 | P5 : colonne Décomposition en pastille, décoration de ligne, bouton mis en avant (option `highlight` des actions), bandeau, signal sur la carte | petit à moyen |
+| 3 | P2 + P3 : mode simplifié (cases à cocher, succession), mini-grille en lecture seule | moyen |
+| 4 | P4 + mini-grille modifiable : barre des périodes (widget de champ), modification des séances dans la mini-grille | moyen à gros |
+| 5 | P6 : décomposer un cours placé ; D7 : avancement du placement | petit |

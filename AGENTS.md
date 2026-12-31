@@ -33,6 +33,12 @@ Contexte du projet, à lire avant d'intervenir :
     dans l'écran « TRMD et dotation », recopie champ par champ du MEF, groupes de spécialité en deux
     temps, liens entre parties de classe ; maquettes dans
     [proposition_pre_rentree/](specs/proposition_pre_rentree/) ;
+  - [proposition_decomposition_cours.md](specs/proposition_decomposition_cours.md) — proposition
+    (non décidée, 2026-12-31) pour rendre compréhensible l'assistant « Décomposer le cours » : constats
+    (liste des modes vide sans cible, listes non limitées au cours, enfants existants ignorés, impact
+    d'un cours composé non décomposé), comparaison EDT et Skolengo, mode simplifié, mini-grille, barre
+    des périodes, mise en évidence des cours à décomposer, décisions D1 à D7, lots ; maquettes dans
+    [proposition_decomposition_cours/](specs/proposition_decomposition_cours/) ;
   - [archive/](specs/archive/) — documents de chantiers terminés ou de réflexion, dont
     [plan_migration_multi_solver.md](specs/archive/plan_migration_multi_solver.md) (migration vers
     SolverForge, distribution Windows, déploiement…),
