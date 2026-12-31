@@ -852,7 +852,8 @@ n'est remplacé que s'il n'avait pas de modification non indexée (sinon un aver
 d'écrasé). Une génération qui échoue (code indexé qui ne s'importe pas) arrête le commit ; passer
 outre une fois : `SKOLASTIX_SKIP_API_TYPES=1 git commit …`. Le crochet est branché par `install.sh
 --dev` (`git config core.hooksPath tools/git-hooks`), et ignoré, avec un message, sans `.venv` ni
-`node_modules`. Les deux tests restent le filet de la CI.
+`node_modules`. Les deux tests restent le filet de la CI. Le même crochet lance d'abord le cliquet
+de qualité sur les fichiers indexés (§ 9.M).
 
 **Côté interface.** `types/api.ts` nomme les types générés : `ApiSchema<'SolverResultBody'>`,
 `ReadRecord<'teachers'>`, et deux précisions pour une lecture qui garantit plus que le schéma :

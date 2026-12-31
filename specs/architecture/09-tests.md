@@ -661,6 +661,16 @@ signalant, et le changement de la référence se voit dans la demande de fusion.
 `backend/requirements-dev.txt` (ruff, mypy) et les `devDependencies` du frontend (ESLint,
 typescript-eslint, eslint-plugin-vue, knip). Test du mécanisme : `test_quality_ratchet.py`.
 
+**Au commit** (décision du 2026-12-31). Les nouvelles erreurs ne se découvraient qu'en CI, une heure
+après le commit, souvent d'une autre session du même dépôt. Le crochet avant commit
+(`tools/git-hooks/check_quality.py`, branché par `install.sh --dev` avec celui du contrat de l'API,
+§ 5.J) lance le cliquet ruff et ESLint sur les seuls fichiers ajoutés ou modifiés par le commit
+(`ratchet.py <outil> --files …`, qui ne compare que leurs comptes), en une ou deux secondes. Comme
+pour le contrat, il lit l'index, extrait dans un dossier temporaire, et pas le disque : une erreur
+non indexée d'une autre session ne bloque pas. Une nouvelle erreur arrête le commit, avec sa liste ;
+passer outre une fois : `SKOLASTIX_SKIP_QUALITY=1 git commit …`. mypy et knip restent à la CI
+(analyse de tout le projet, plus lente).
+
 **Corrigé en passant**, sans risque : cinq boucles `for _ in …` qui masquaient la fonction de
 traduction `_` (ruff `F402` : un `_("…")` ajouté plus tard dans ces fonctions aurait levé
 `UnboundLocalError`) ; deux f-strings sans paramètre ; un caractère NUL littéral dans

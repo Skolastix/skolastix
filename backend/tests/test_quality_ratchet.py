@@ -74,6 +74,20 @@ def test_only_new_errors_fail(ratchet, capsys):
     assert "--update" in capsys.readouterr().out
 
 
+def test_files_option_compares_only_the_files_analysed(ratchet, capsys):
+    """`--files` (crochet avant commit) : les autres fichiers de la référence ne comptent pas, ni
+    comme erreurs corrigées, ni comme erreurs en moins à resserrer."""
+    tool = ratchet.TOOLS["ruff"]
+    other = "backend/app/core/y.py"
+    ratchet.write_baseline(tool, ratchet.count([_finding(ratchet, "F401", 3), _finding(ratchet, "F401", 5, other)]))
+
+    assert ratchet.compare(tool, [_finding(ratchet, "F401", 3)], only={"backend/app/core/x.py"}) == 0
+    out = capsys.readouterr().out
+    assert "référence : 1" in out and "--update" not in out
+    assert ratchet.compare(tool, [_finding(ratchet, "F401", 3), _finding(ratchet, "F401", 8)],
+                           only={"backend/app/core/x.py"}) == 1
+
+
 def test_versioned_baselines_are_well_formed(ratchet):
     """Les références versionnées existent pour les quatre analyseurs et se relisent."""
     baselines = REPO / "tools" / "quality" / "baselines"

@@ -2,7 +2,8 @@
 # Crochets avant commit du dépôt (installés par `install.sh --dev` : git config core.hooksPath
 # tools/git-hooks). Voir architecture.md § 5.J.
 #
-# 1. Contrat de l'API et types de l'interface régénérés depuis l'index (regenerate_api_types.py).
+# 1. Cliquet de qualité (ruff, ESLint) sur les fichiers indexés (check_quality.py) ;
+# 2. contrat de l'API et types de l'interface régénérés depuis l'index (regenerate_api_types.py).
 
 top=$(git rev-parse --show-toplevel) || exit 1
 main=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
@@ -12,7 +13,8 @@ for candidate in "$top/backend/.venv/bin/python" "$top/backend/.venv/Scripts/pyt
   if [ -x "$candidate" ]; then python=$candidate; break; fi
 done
 if [ -z "$python" ]; then
-  echo "[api:types] ignoré : pas de backend/.venv (install.sh --dev)." >&2
+  echo "[crochets] ignorés : pas de backend/.venv (install.sh --dev)." >&2
   exit 0
 fi
+"$python" "$top/tools/git-hooks/check_quality.py" || exit 1
 exec "$python" "$top/tools/git-hooks/regenerate_api_types.py"

@@ -21,6 +21,11 @@ Usage (depuis la racine du dépôt, avec le Python du venv du backend) :
     backend/.venv/bin/python tools/quality/ratchet.py ruff            # vérifier
     backend/.venv/bin/python tools/quality/ratchet.py eslint --update # réécrire la référence
     backend/.venv/bin/python tools/quality/ratchet.py all             # les quatre
+    backend/.venv/bin/python tools/quality/ratchet.py ruff --files a.py b.py   # ces fichiers seuls
+
+`--files` (ruff et ESLint) analyse les seuls fichiers donnés, relatifs à la racine du dépôt, et ne
+compare que leurs comptes : c'est ce que fait le crochet avant commit (tools/git-hooks), sur les
+fichiers indexés.
 
 ruff et mypy sont lancés par le Python courant (`-m ruff`, `-m mypy`, backend/requirements-dev.txt),
 ESLint et knip par `npx --no-install` dans frontend/ (devDependencies). Leur configuration est dans
@@ -184,10 +189,13 @@ def _annotation(level: str, finding: Finding, title: str) -> str:
     return f"  {finding.path}:{finding.line}: [{finding.rule}] {finding.message}"
 
 
-def compare(tool: Tool, findings: list[Finding]) -> int:
-    """Affiche la comparaison avec la référence ; renvoie le code de sortie (1 si régression)."""
+def compare(tool: Tool, findings: list[Finding], only: set[str] | None = None) -> int:
+    """Affiche la comparaison avec la référence ; renvoie le code de sortie (1 si régression).
+    `only` : chemins analysés (option `--files`) — la référence est restreinte à ces fichiers."""
     current = count(findings)
     reference = load_baseline(tool)
+    if only is not None:
+        reference = {path: rules for path, rules in reference.items() if path in only}
     regressions: list[tuple[str, str, int, int]] = []
     warnings: list[tuple[str, str, int, int]] = []
     improvements = 0
@@ -211,7 +219,7 @@ def compare(tool: Tool, findings: list[Finding]) -> int:
             for finding in findings:
                 if finding.path == path and finding.rule == rule:
                     print(_annotation(level, finding, f"{tool.name} {rule} ({before} → {now} dans ce fichier)"))
-    if improvements:
+    if improvements and only is None:
         print(f"{tool.name} : {improvements} erreur(s) de moins que la référence — la resserrer : "
               f"backend/.venv/bin/python tools/quality/ratchet.py {tool.name} --update")
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
@@ -222,12 +230,42 @@ def compare(tool: Tool, findings: list[Finding]) -> int:
     return 1 if regressions else 0
 
 
+# Analyseurs qui acceptent une liste de fichiers : extensions qu'ils lisent, et dossier depuis
+# lequel ils sont lancés (les chemins leur sont donnés relatifs à ce dossier).
+FILE_TOOLS = {"ruff": ((".py",), REPO), "eslint": ((".js", ".mjs", ".cjs", ".ts", ".tsx", ".vue"), FRONTEND)}
+
+
+def check_files(tool: Tool, paths: list[str]) -> int:
+    """Le cliquet sur quelques fichiers seulement (option `--files`)."""
+    extensions, cwd = FILE_TOOLS[tool.name]
+    prefix = cwd.relative_to(REPO).as_posix()
+    wanted = sorted({Path(p).as_posix() for p in paths if p.endswith(extensions)
+                     and (prefix == "." or p.startswith(prefix + "/")) and (REPO / p).exists()})
+    if not wanted:
+        return 0
+    arguments = [str((REPO / p).relative_to(cwd)) for p in wanted]
+    if tool.name == "ruff":
+        # Les fichiers nommés passeraient outre les exclusions de pyproject.toml sans --force-exclude.
+        command = [*tool.command[:-1], "--force-exclude", *arguments]
+    else:
+        command = [*tool.command[:-1], "--no-warn-ignored", *arguments]
+    findings = run_tool(Tool(tool.name, command, tool.cwd, tool.parse, tool.warn_only))
+    return compare(tool, findings, only=set(wanted))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("tool", choices=[*TOOLS, "all"])
     parser.add_argument("--update", action="store_true",
                         help="réécrire la référence avec les comptes actuels (après correction)")
+    parser.add_argument("--files", nargs="*", metavar="CHEMIN",
+                        help="ruff ou eslint : analyser ces seuls fichiers (relatifs à la racine du dépôt)")
     args = parser.parse_args(argv)
+
+    if args.files is not None:
+        if args.tool not in FILE_TOOLS or args.update:
+            parser.error("--files : ruff ou eslint seulement, sans --update")
+        return check_files(TOOLS[args.tool], args.files)
 
     status = 0
     for name in (TOOLS if args.tool == "all" else [args.tool]):
