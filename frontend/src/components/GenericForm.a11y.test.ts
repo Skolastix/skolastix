@@ -8,8 +8,9 @@ import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { nextTick } from 'vue';
 import GenericForm from './GenericForm.vue';
+import type { FieldDef, FormConfig } from '../types/ui';
 
-function monter(fields: any[], modelValue: any = { id: 1, nom: 'Test' }, formConfig?: any) {
+function monter(fields: FieldDef[], modelValue: Record<string, unknown> = { id: 1, nom: 'Test' }, formConfig?: FormConfig) {
   setActivePinia(createPinia());
   return mount(GenericForm, {
     props: { title: 'Fiche', fields, modelValue, inline: true, formConfig },

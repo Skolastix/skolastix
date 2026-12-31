@@ -8,9 +8,9 @@
  * le nom de fichier, dont le `flex: 1` rejetait jusque-là toutes les actions à l'extrême droite.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
-import BinaryFileField from './BinaryFileField.vue';
+import BinaryFileField, { type BinaryValue } from './BinaryFileField.vue';
 import { useNotificationStore } from '../../stores/notifications';
 
 // Limite d'envoi pilotée par chaque test (servie par whoami dans l'application).
@@ -29,15 +29,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function monter(props: any = {}) {
+function monter(props: Partial<InstanceType<typeof BinaryFileField>['$props']> = {}) {
   return mount(BinaryFileField, { props: { modelValue: null, ...props } });
 }
 
 /** Tags et textes des enfants directs de la ligne, dans l'ordre du DOM. */
-function sequence(wrapper: any) {
+function sequence(wrapper: VueWrapper) {
   return Array.from(wrapper.find('.binary-field-row').element.children)
-    .filter((e: any) => e.className !== 'binary-field-input')
-    .map((e: any) => e.getAttribute('aria-label') || (e.textContent || '').trim());
+    .filter((e) => e.className !== 'binary-field-input')
+    .map((e) => e.getAttribute('aria-label') || (e.textContent || '').trim());
 }
 
 /** Un fichier dont la taille annoncée est fixée, sans en allouer le contenu. */
@@ -48,7 +48,7 @@ function fichier(nom: string, taille: number, contenu = 'abc') {
 }
 
 /** Simule un dépôt par glisser sur la zone. */
-async function deposer(w: any, f: File) {
+async function deposer(w: VueWrapper, f: File) {
   const row = w.find('.binary-field-row');
   await row.trigger('dragenter');
   await row.trigger('drop', { dataTransfer: { files: [f] } });
@@ -111,7 +111,7 @@ describe('BinaryFileField — zone de dépôt', () => {
     await deposer(w, fichier('donnees.csv', 3));
     // FileReader est asynchrone, et plus ou moins lent selon la charge de la machine.
     await vi.waitFor(() => expect(w.emitted('update:modelValue')).toBeTruthy());
-    const valeur = w.emitted('update:modelValue')?.[0]?.[0] as any;
+    const valeur = w.emitted<[BinaryValue]>('update:modelValue')![0][0];
     expect(valeur.filename).toBe('donnees.csv');
     expect(valeur.mime_type).toBe('text/csv');
     expect(atob(valeur.data_base64)).toBe('abc');

@@ -9,11 +9,11 @@ vi.mock('./solver', async () => {
   return { solverBanner: ref(null), stopOthersSolve: vi.fn(async () => {}) };
 });
 
-import { solverBanner, stopOthersSolve } from './solver';
+import { solverBanner, stopOthersSolve, type SolverBanner } from './solver';
 import SolverRunningBanner from './SolverRunningBanner.vue';
 import { answerSaveConfirmation, saveConfirmationState } from '../../composables/useSaveConfirmation';
 
-const running = {
+const running: SolverBanner = {
   mode: 'server', mine: false, queued: false, kind: 'COURSE_PLACEMENT', byName: 'Alice Dupont',
   at: '2026-12-29T13:02:00+00:00', stale: false, silentSeconds: null, canStop: false,
 };
@@ -29,7 +29,7 @@ describe('SolverRunningBanner', () => {
   });
 
   it('nomme l\'auteur et annonce la lecture seule, sans bouton d\'arrêt', async () => {
-    solverBanner.value = { ...running } as any;
+    solverBanner.value = { ...running };
     const wrapper = mount(SolverRunningBanner);
     await flushPromises();
     expect(wrapper.text()).toContain('Calcul en cours, lancé par Alice Dupont à');
@@ -38,21 +38,21 @@ describe('SolverRunningBanner', () => {
   });
 
   it('signale le calcul sans nouvelles', async () => {
-    solverBanner.value = { ...running, mode: 'client', stale: true, silentSeconds: 250 } as any;
+    solverBanner.value = { ...running, mode: 'client', stale: true, silentSeconds: 250 };
     const wrapper = mount(SolverRunningBanner);
     await flushPromises();
     expect(wrapper.text()).toContain('Le calcul de Alice Dupont ne donne plus de nouvelles depuis 4 min.');
   });
 
   it('son propre calcul dans un autre onglet', async () => {
-    solverBanner.value = { ...running, mode: 'client', mine: true } as any;
+    solverBanner.value = { ...running, mode: 'client', mine: true };
     const wrapper = mount(SolverRunningBanner);
     await flushPromises();
     expect(wrapper.text()).toContain('Votre calcul tourne dans un autre onglet');
   });
 
   it('administrateur : « Arrêter le calcul de … », après confirmation', async () => {
-    solverBanner.value = { ...running, canStop: true } as any;
+    solverBanner.value = { ...running, canStop: true };
     const wrapper = mount(SolverRunningBanner);
     await flushPromises();
     const button = wrapper.find('button');
@@ -66,7 +66,7 @@ describe('SolverRunningBanner', () => {
   });
 
   it('administrateur qui renonce : rien n\'est arrêté', async () => {
-    solverBanner.value = { ...running, canStop: true } as any;
+    solverBanner.value = { ...running, canStop: true };
     const wrapper = mount(SolverRunningBanner);
     await flushPromises();
     await wrapper.find('button').trigger('click');

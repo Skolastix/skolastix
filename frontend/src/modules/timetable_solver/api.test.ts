@@ -1,7 +1,7 @@
 // Appels aux routes du module timetable_solver : messages d'erreur. Le réseau est simulé.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 
-function mockResponse(status: number, body: any) {
+function mockResponse(status: number, body: unknown) {
   return { ok: status >= 200 && status < 300, status, headers: new Headers(), clone() { return this; }, json: async () => body } as Response;
 }
 

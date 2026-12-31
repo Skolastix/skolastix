@@ -13,6 +13,12 @@ import GenericForm from '../GenericForm.vue';
 import { getWidgetForContext } from './registry';
 import { createPinia, setActivePinia } from 'pinia';
 import { RESOURCE_SCHEMA_KEY, createResourceSchema } from '../../services/resourceSchema';
+import type { GenericRow } from '../../services/api';
+import type { FieldDef, ListConfig } from '../../types/ui';
+
+// Réglages reçus par la liste intégrée (bouchon : ses props sont lues telles quelles).
+type PreviewColumn = FieldDef & { visible?: boolean; relationParent?: { id: number } };
+interface PreviewParams { columns: PreviewColumn[]; listConfig: ListConfig }
 
 const fetchGenericList = vi.fn(async (_r: string, _s: number, _l: number, _school: unknown, filters: { ids: string }) => ({
   total: 0, items: String(filters.ids).split(',').map((id) => ({ id: Number(id), display_name: `Salle requise ${id}` })),
@@ -22,7 +28,7 @@ vi.mock('../../services/api', () => ({
   fetchGenericList: (...args: Parameters<typeof fetchGenericList>) => fetchGenericList(...args),
 }));
 
-async function monter(props: any = {}) {
+async function monter(props: Partial<InstanceType<typeof OwnedRelationField>['$props']> = {}) {
   const w = mount(OwnedRelationField, {
     props: {
       // Lignes déjà « riches » (dicts) : le widget ne refait pas de requête pour les charger.
@@ -143,7 +149,7 @@ describe('OwnedRelationField — widget « one2many » (liste éditable dans la 
     },
   };
 
-  async function monterListe(props: any = {}) {
+  async function monterListe(props: Partial<InstanceType<typeof OwnedRelationField>['$props']> = {}) {
     const w = mount(OwnedRelationField, {
       props: {
         modelValue: [{ id: 1, last_name: 'Bernard', is_boarder: true }],
@@ -172,8 +178,8 @@ describe('OwnedRelationField — widget « one2many » (liste éditable dans la 
 
   it('tire les colonnes du schéma enfant, sans la clé parent ni display_name', async () => {
     const w = await monterListe();
-    const params = w.findComponent({ name: 'ListPreviewField' }).props('widgetParams');
-    expect(params.columns.map((c: any) => c.key)).toEqual(['last_name', 'is_boarder']);
+    const params: PreviewParams = w.findComponent({ name: 'ListPreviewField' }).props('widgetParams');
+    expect(params.columns.map((c) => c.key)).toEqual(['last_name', 'is_boarder']);
     expect(params.columns[1].type).toBe('boolean');
     expect(params.listConfig.editableInline).toBe(true);
     expect(params.listConfig.allowMultiSelect).toBe(false);
@@ -183,8 +189,8 @@ describe('OwnedRelationField — widget « one2many » (liste éditable dans la 
     const w = await monterListe({
       widgetParams: { columns: [{ key: 'age', label: 'Âge' }, { key: 'last_name', label: 'Élève' }] },
     });
-    const cols = w.findComponent({ name: 'ListPreviewField' }).props('widgetParams').columns;
-    expect(cols.map((c: any) => [c.key, c.label])).toEqual([['age', 'Âge'], ['last_name', 'Élève']]);
+    const cols: PreviewColumn[] = w.findComponent({ name: 'ListPreviewField' }).props('widgetParams').columns;
+    expect(cols.map((c) => [c.key, c.label])).toEqual([['age', 'Âge'], ['last_name', 'Élève']]);
     expect(cols[0].readOnly).toBe(true);
     expect(cols[1].required).toBe(true);
   });
@@ -195,9 +201,9 @@ describe('OwnedRelationField — widget « one2many » (liste éditable dans la 
       widgetParams: { columns: [{ key: 'age', label: 'Rang', widget: 'handle' }, { key: 'last_name' }] },
     });
     const liste = w.findComponent({ name: 'ListPreviewField' });
-    const cols = liste.props('widgetParams').columns;
-    expect(cols.map((c: any) => [c.key, c.label, c.sortable])).toEqual([['age', 'Rang', false], ['last_name', 'Nom', false]]);
-    expect(liste.props('modelValue').map((r: any) => r.id)).toEqual([2, 1]);
+    const cols: PreviewColumn[] = liste.props('widgetParams').columns;
+    expect(cols.map((c) => [c.key, c.label, c.sortable])).toEqual([['age', 'Rang', false], ['last_name', 'Nom', false]]);
+    expect(liste.props('modelValue').map((r: GenericRow) => r.id)).toEqual([2, 1]);
   });
 
   it('poignée : une ligne ajoutée prend le rang suivant', async () => {
@@ -208,16 +214,16 @@ describe('OwnedRelationField — widget « one2many » (liste éditable dans la 
     const liste = w.findComponent({ name: 'ListPreviewField' });
     liste.vm.$emit('update:modelValue', [...liste.props('modelValue'), { id: 3, last_name: 'C', age: null }]);
     await flushPromises();
-    const emitted = w.emitted('update:modelValue')!.at(-1)![0] as any[];
-    expect(emitted.map((r: any) => [r.last_name, r.age])).toEqual([['B', 1], ['A', 2], ['C', 3]]);
+    const emitted = w.emitted<[GenericRow[]]>('update:modelValue')!.at(-1)![0];
+    expect(emitted.map((r) => [r.last_name, r.age])).toEqual([['B', 1], ['A', 2], ['C', 3]]);
   });
 
   it('masque au départ une colonne optional « hide », sans la retirer du choix des colonnes', async () => {
     const w = await monterListe({
       widgetParams: { columns: [{ key: 'last_name' }, { key: 'is_boarder', optional: 'hide' }] },
     });
-    const params = w.findComponent({ name: 'ListPreviewField' }).props('widgetParams');
-    expect(params.columns.map((c: any) => [c.key, c.visible])).toEqual([['last_name', true], ['is_boarder', false]]);
+    const params: PreviewParams = w.findComponent({ name: 'ListPreviewField' }).props('widgetParams');
+    expect(params.columns.map((c) => [c.key, c.visible])).toEqual([['last_name', true], ['is_boarder', false]]);
     expect(params.columns[1]).not.toHaveProperty('optional');
     expect(params.listConfig.showGroupByWidget).toBe(false);
     expect(params.listConfig.showFilterWidget).toBe(false);
@@ -233,8 +239,8 @@ describe('OwnedRelationField — widget « one2many » (liste éditable dans la 
       { id: 2, last_name: null, is_boarder: null },
     ]);
     await flushPromises();
-    const emis = w.emitted('update:modelValue')!;
-    const derniere = emis[emis.length - 1][0] as any[];
+    const emis = w.emitted<[GenericRow[]]>('update:modelValue')!;
+    const derniere = emis[emis.length - 1][0];
     expect(derniere[0]).toEqual({ id: 1, last_name: 'Bernard', is_boarder: true });
     expect(String(derniere[1].id)).toMatch(/^new_/);
     expect(derniere[1].is_boarder).toBe(false);
@@ -266,7 +272,7 @@ describe('OwnedRelationField — widget « one2many » (liste éditable dans la 
       },
     });
     const liste = w.findComponent({ name: 'ListPreviewField' });
-    const { listConfig, columns } = liste.props('widgetParams');
+    const { listConfig, columns }: PreviewParams = liste.props('widgetParams');
     expect(listConfig).toMatchObject({
       addLabel: 'Ajouter un élève', disableAdd: true, disableDelete: true,
       decorations: { muted: [['parent.closed', '=', true]] }, decorationParent: { id: 9, closed: true }, showColumnTotals: true,
@@ -274,10 +280,10 @@ describe('OwnedRelationField — widget « one2many » (liste éditable dans la 
     expect(listConfig.editableInline).toBe(true);
     // L'ordre est appliqué au chargement du brouillon, pas à chaque ajout.
     expect(listConfig.defaultOrder).toBeUndefined();
-    expect(liste.props('modelValue').map((r: any) => r.last_name)).toEqual(['Martin', 'Bernard']);
+    expect(liste.props('modelValue').map((r: GenericRow) => r.last_name)).toEqual(['Martin', 'Bernard']);
     // Chaque colonne connaît la fiche (`parent` du domaine d'une cellule) ; sans agrégat, pas de total.
-    expect(columns.every((c: any) => c.relationParent?.id === 9)).toBe(true);
-    expect(columns.find((c: any) => c.key === 'last_name').hideTotal).toBe(true);
+    expect(columns.every((c) => c.relationParent?.id === 9)).toBe(true);
+    expect(columns.find((c) => c.key === 'last_name')!.hideTotal).toBe(true);
   });
 
   it('préremplit une ligne ajoutée avec le contexte (default_…) évalué sur la fiche', async () => {
@@ -288,8 +294,8 @@ describe('OwnedRelationField — widget « one2many » (liste éditable dans la 
     const liste = w.findComponent({ name: 'ListPreviewField' });
     liste.vm.$emit('update:modelValue', [...liste.props('modelValue'), { id: 2, last_name: null, is_boarder: null }]);
     await flushPromises();
-    const emis = w.emitted('update:modelValue')!;
-    expect((emis[emis.length - 1][0] as any[])[1].last_name).toBe('Bernard');
+    const emis = w.emitted<[GenericRow[]]>('update:modelValue')!;
+    expect(emis[emis.length - 1][0][1].last_name).toBe('Bernard');
   });
 
   it('transmet la lecture seule à la liste intégrée', async () => {
@@ -312,7 +318,7 @@ describe('OwnedRelationField — widget « one2many » (liste éditable dans la 
 describe('Widgets « one2many » et « one2many_tags » du registre', () => {
   function monterFiche(widget?: string) {
     setActivePinia(createPinia());
-    const champ: any = {
+    const champ: FieldDef = {
       key: 'line_ids', label: 'Lignes', type: 'multiselect',
       resource: 'teacher_aras', parentField: 'teacher_id', ...(widget ? { widget } : {}),
     };

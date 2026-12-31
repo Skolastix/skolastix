@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('Fiche T : ajouter un élève détaché envoie detached_student_ids', async ({ page }) => {
-  const writes: any[] = [];
+  const writes: Array<{ detached_student_ids: number[] }> = [];
   await page.route('**/api/generic/courses/*', (route: Route) => {
     if (route.request().method() === 'GET') return route.continue();
     writes.push(route.request().postDataJSON());

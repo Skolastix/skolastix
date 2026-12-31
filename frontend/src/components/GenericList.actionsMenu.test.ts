@@ -4,7 +4,7 @@
  * import, et Supprimer la sélection en dernière entrée.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 
 const callClassMethod = vi.fn();
@@ -12,12 +12,12 @@ const downloadReport = vi.fn();
 const triggerAction = vi.fn();
 
 vi.mock('../modules/registry', async (importOriginal) => ({
-  ...(await importOriginal<any>()),
+  ...(await importOriginal<typeof import('../modules/registry')>()),
   getAppHost: () => ({ triggerAction }),
 }));
 
 vi.mock('../services/api', async (importOriginal) => ({
-  ...(await importOriginal<any>()),
+  ...(await importOriginal<typeof import('../services/api')>()),
   fetchWhoAmICached: async () => ({ id: 7, capabilities: { export: true, import: false } }),
   fetchGenericActions: async () => [
     { id: 'align_bulk', type: 'bulk_api', label: 'Aligner', condition: { min_records: 2 } },
@@ -31,11 +31,12 @@ vi.mock('../services/api', async (importOriginal) => ({
     { id: 'single', type: 'api', label: 'Action unitaire' },
   ],
   fetchAllGenericItems: async () => ({ items: [], total: 0 }),
-  callClassMethod: (...args: any[]) => callClassMethod(...args),
-  downloadReport: (...args: any[]) => downloadReport(...args),
+  callClassMethod: (...args: unknown[]) => callClassMethod(...args),
+  downloadReport: (...args: unknown[]) => downloadReport(...args),
 }));
 
 import GenericList from './GenericList.vue';
+import type { FieldDef } from './list/listTypes';
 
 const ITEMS = [
   { id: 1, name: 'Salle 101' },
@@ -49,7 +50,7 @@ async function monter() {
     props: {
       title: 'classrooms',
       columns: [{ key: 'name', label: 'Nom' }],
-      fields: [{ key: 'name', label: 'Nom', type: 'text' }] as any,
+      fields: [{ key: 'name', label: 'Nom', type: 'text' }] as FieldDef[],
       items: ITEMS,
       bulkDelete: true,
     },
@@ -60,7 +61,7 @@ async function monter() {
   return wrapper;
 }
 
-async function selectionner(wrapper: any, indexes: number[]) {
+async function selectionner(wrapper: VueWrapper, indexes: number[]) {
   const rows = wrapper.findAll('tr.body-tr');
   await rows[indexes[0]].trigger('click');
   for (const index of indexes.slice(1)) await rows[index].trigger('click', { ctrlKey: true });
@@ -68,7 +69,7 @@ async function selectionner(wrapper: any, indexes: number[]) {
 }
 
 // Ouvre le menu et rend ses lignes dans l'ordre : intitulés de section et entrées.
-async function ouvrir(wrapper: any): Promise<string[]> {
+async function ouvrir(wrapper: VueWrapper): Promise<string[]> {
   await wrapper.find('.list-actions-menu button').trigger('click');
   return Array.from(document.querySelectorAll('.dropdown-menu-section, .dropdown-menu-item'))
     .map((node) => node.textContent?.trim() || '');

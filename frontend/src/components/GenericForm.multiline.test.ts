@@ -6,9 +6,10 @@ import { describe, it, expect, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import GenericForm from './GenericForm.vue';
+import type { FieldDef } from '../types/ui';
 
 vi.mock('../services/api', async (importOriginal) => ({
-  ...(await importOriginal<any>()),
+  ...(await importOriginal<typeof import('../services/api')>()),
   fetchGenericActions: vi.fn(async () => []),
 }));
 
@@ -20,11 +21,11 @@ async function monter() {
       fields: [
         { key: 'nom', label: 'Nom', type: 'text' },
         { key: 'comment', label: 'Commentaire', type: 'text', multiline: true },
-      ] as any[],
+      ] as FieldDef[],
       modelValue: { id: 1, nom: 'Détaché', comment: 'Ligne 1\nLigne 2' },
       inline: true,
       formConfig: { editableForm: true },
-      'onUpdate:modelValue': (value: any) => wrapper.setProps({ modelValue: value }),
+      'onUpdate:modelValue': (value) => wrapper.setProps({ modelValue: value }),
     },
     attachTo: document.body,
     global: { stubs: { BaseModal: true, GenericWizard: true, ReportPrintMenu: true } },
@@ -40,7 +41,7 @@ describe('GenericForm — texte long', () => {
     expect(area.exists()).toBe(true);
     expect((area.element as HTMLTextAreaElement).value).toBe('Ligne 1\nLigne 2');
     await area.setValue('Ligne 1\nLigne 2\nLigne 3');
-    expect((wrapper.vm as any).localModel.comment).toBe('Ligne 1\nLigne 2\nLigne 3');
+    expect((wrapper.vm as unknown as { localModel: Record<string, unknown> }).localModel.comment).toBe('Ligne 1\nLigne 2\nLigne 3');
     wrapper.unmount();
   });
 

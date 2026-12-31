@@ -4,11 +4,12 @@
  * jamais descendre sous un pas ; un cours non redimensionnable n'a pas de poignée.
  */
 import { describe, it, expect } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import CourseCard from './CourseCard.vue';
+import type { Course } from '../types';
 
-const COURSE = { id: 4, subject_id: null, duration_minutes: 60, week_type: 'W', timeslot_id: 3, is_pinned: false } as any;
+const COURSE = { id: 4, subject_id: null, duration_minutes: 60, week_type: 'W', timeslot_id: 3, is_pinned: false } as unknown as Course;
 
 function monter(resizable = true) {
   setActivePinia(createPinia());
@@ -22,7 +23,7 @@ function monter(resizable = true) {
   return w;
 }
 
-async function tirer(w: any, edge: 'top' | 'bottom', dy: number) {
+async function tirer(w: VueWrapper, edge: 'top' | 'bottom', dy: number) {
   await w.find(`.resize-handle.is-${edge}`).trigger('mousedown', { clientY: 200 });
   document.dispatchEvent(new MouseEvent('mousemove', { clientY: 200 + dy }));
   await w.vm.$nextTick();

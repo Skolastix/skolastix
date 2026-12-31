@@ -6,11 +6,11 @@
  * « 3 »), et une colonne many2many pas du tout.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 
 vi.mock('../services/api', async (importOriginal) => ({
-  ...(await importOriginal<any>()),
+  ...(await importOriginal<typeof import('../services/api')>()),
   apiFetch: async () => ({ ok: true, json: async () => ({}) }),
   fetchWhoAmICached: async () => ({ id: 7, capabilities: { export: false, import: false } }),
   fetchGenericActions: async () => [],
@@ -18,6 +18,7 @@ vi.mock('../services/api', async (importOriginal) => ({
 }));
 
 import GenericList from './GenericList.vue';
+import type { FieldDef, ListConfig } from '../types/ui';
 
 // Identifiants dans l'ordre inverse des noms : un tri par identifiant donnerait Zoé, Bob, Ada.
 const ROWS = [
@@ -26,7 +27,7 @@ const ROWS = [
   { id: 3, teacher_id: 7, teacher_ids: [7], relation_names: { teacher_id: [7, 'BERT Bob'], teacher_ids: [[7, 'BERT Bob']] } },
 ];
 
-function monter(listConfig: any = {}) {
+function monter(listConfig: ListConfig = {}) {
   setActivePinia(createPinia());
   return mount(GenericList, {
     props: {
@@ -35,7 +36,7 @@ function monter(listConfig: any = {}) {
       fields: [
         { key: 'teacher_id', label: 'Professeur', type: 'select', resource: 'teachers', options: [] },
         { key: 'teacher_ids', label: 'Professeurs', type: 'multiselect', resource: 'teachers', options: [] },
-      ] as any,
+      ] as FieldDef[],
       items: ROWS,
       listConfig,
     },
@@ -43,12 +44,12 @@ function monter(listConfig: any = {}) {
   });
 }
 
-const rowIds = (wrapper: any) => wrapper.findAll('tbody tr[data-row-id], tbody tr')
-  .map((tr: any) => tr.text().replace(/\s+/g, ' ').trim())
+const rowIds = (wrapper: VueWrapper) => wrapper.findAll('tbody tr[data-row-id], tbody tr')
+  .map((tr) => tr.text().replace(/\s+/g, ' ').trim())
   .filter((text: string) => /[A-Z]{3,}/.test(text))
   .map((text: string) => text.split(' ')[0]);
 
-async function sortOn(wrapper: any, index: number) {
+async function sortOn(wrapper: VueWrapper, index: number) {
   await wrapper.findAll('.th-sort-btn')[index].trigger('click');
   await flushPromises();
 }

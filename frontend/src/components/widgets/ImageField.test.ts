@@ -6,9 +6,10 @@
  * le modifierait), et l'aperçu adopte le ratio de l'image RÉELLEMENT stockée, pas un format supposé.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { mount, DOMWrapper, flushPromises } from '@vue/test-utils';
+import { mount, DOMWrapper, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import ImageField from './ImageField.vue';
+import type { BinaryValue } from './BinaryFileField.vue';
 import { useNotificationStore } from '../../stores/notifications';
 import { ID_PHOTO_RATIO } from './photoCrop';
 
@@ -29,7 +30,7 @@ afterEach(() => {
   montes.splice(0).forEach(w => w.unmount());
 });
 
-function monter(props: any = {}) {
+function monter(props: Partial<InstanceType<typeof ImageField>['$props']> = {}) {
   const w = mount(ImageField, {
     props: { modelValue: null, ...props },
     global: { stubs: { WebcamCaptureModal: true } },
@@ -39,12 +40,12 @@ function monter(props: any = {}) {
 }
 
 /** Libellés visibles des boutons d'action, dans l'ordre. */
-function actions(w: any) {
-  return w.findAll('.image-field-actions .btn').map((b: any) => b.text().trim());
+function actions(w: VueWrapper) {
+  return w.findAll('.image-field-actions .btn').map((b) => b.text().trim());
 }
 
 /** Choisit un fichier par le sélecteur, comme « Remplacer… » le fait ouvrir. */
-async function choisir(w: any, f: File) {
+async function choisir(w: VueWrapper, f: File) {
   const input = w.find('input[type="file"]');
   Object.defineProperty(input.element, 'files', { value: [f], configurable: true });
   await input.trigger('change');
@@ -158,7 +159,7 @@ describe('ImageField — actions explicites (audit RGAA § 3.9)', () => {
     await choisir(w, new File(['xyz'], 'nouvelle.png', { type: 'image/png' }));
     // FileReader est asynchrone, et plus ou moins lent selon la charge de la machine.
     await vi.waitFor(() => expect(w.emitted('update:modelValue')).toBeTruthy());
-    const valeur = w.emitted('update:modelValue')?.[0]?.[0] as any;
+    const valeur = w.emitted<[BinaryValue]>('update:modelValue')![0][0];
     expect(valeur.filename).toBe('nouvelle.png');
     expect(atob(valeur.data_base64)).toBe('xyz');
   });

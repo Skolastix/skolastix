@@ -10,17 +10,20 @@ import { describe, it, expect, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import GenericForm from './GenericForm.vue';
+import type { FormElement } from '../types/ui';
 
 // Avec une resourceKey, la fiche charge les actions de la ressource au montage : sans serveur, la
 // requête serait annulée en fin de test (bruit « AbortError »), sans rapport avec ce qui est testé.
 vi.mock('../services/api', async (importOriginal) => ({
-  ...(await importOriginal<any>()),
+  ...(await importOriginal<typeof import('../services/api')>()),
   fetchGenericActions: vi.fn(async () => []),
 }));
 
-const PANNEAU = { id: 'grille', type: 'panel', component: 'PreferenceGrid', gridConfig: { hideSelectors: true } };
+const PANNEAU: FormElement = { id: 'grille', type: 'panel', component: 'PreferenceGrid', gridConfig: { hideSelectors: true } };
 
-function monter(props: any) {
+type FormProps = InstanceType<typeof GenericForm>['$props'];
+
+function monter(props: Partial<FormProps> & { modelValue: Record<string, unknown> }) {
   setActivePinia(createPinia());
   return mount(GenericForm, {
     props: {
@@ -56,7 +59,7 @@ describe('GenericForm — nœud panel', () => {
   });
 
   it('ignore un nœud panel sans composant', () => {
-    const w = monter({ modelValue: { id: 1 }, formConfig: { fields: [{ id: 'x', type: 'panel' }] } });
+    const w = monter({ modelValue: { id: 1 }, formConfig: { fields: [{ id: 'x', type: 'panel' } as FormElement] } }); // nœud volontairement incomplet
     expect(w.find('.form-layout-panel').exists()).toBe(false);
   });
 });

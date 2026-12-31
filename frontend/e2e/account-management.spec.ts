@@ -263,9 +263,9 @@ test('le menu "Comptes & droits" est atteignable et le groupe système Consultat
   const droitsResponse = await page.request.get(`/api/generic/ir_model_access?group_id=${consultation.id}`, {
     headers: { 'X-Skolastix-Database': DEMO_DB },
   });
-  const droits = (await droitsResponse.json()).items;
+  const droits: Array<{ model: string; perm_read: boolean; perm_write: boolean }> = (await droitsResponse.json()).items;
   const sensitiveModels = ['users', 'res_groups', 'ir_model_access', 'user_identity_providers', 'password_reset_tokens'];
-  expect(droits.some((d: any) => sensitiveModels.includes(d.model))).toBe(false);
+  expect(droits.some((d) => sensitiveModels.includes(d.model))).toBe(false);
   // En revanche, largement accordée en lecture seule sur le reste (ex: schools).
-  expect(droits.some((d: any) => d.model === 'schools' && d.perm_read && !d.perm_write)).toBe(true);
+  expect(droits.some((d) => d.model === 'schools' && d.perm_read && !d.perm_write)).toBe(true);
 });

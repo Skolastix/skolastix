@@ -1,8 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 
-const calls: any[] = [];
+const calls: Array<{ messages: unknown; context: unknown }> = [];
 vi.mock('../../services/api', () => ({
-  apiFetch: async (_url: string, init: any) => {
+  apiFetch: async (_url: string, init: { body: string }) => {
     calls.push(JSON.parse(init.body));
     return { ok: true, json: async () => ({ message: { role: 'assistant', content: 'ok' } }) };
   },

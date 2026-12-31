@@ -6,17 +6,18 @@
  * enregistrements liés, « correspond à » quand l'application fournit les champs de la ressource liée.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 
 vi.mock('../services/api', async (importOriginal) => ({
-  ...(await importOriginal<any>()),
+  ...(await importOriginal<typeof import('../services/api')>()),
   fetchWhoAmICached: async () => ({ id: 7, capabilities: { export: false, import: false } }),
   fetchGenericActions: async () => [],
   fetchAllGenericItems: async () => ({ items: [], total: 0 }),
 }));
 
 import GenericList from './GenericList.vue';
+import type { FieldDef } from '../types/ui';
 
 const TAGS = [
   { value: 7, label: 'Rénové', rawData: { id: 7, name: 'Rénové', color: 'vert' } },
@@ -43,7 +44,7 @@ async function monter(provide: Record<string, unknown> = {}, withOptions = true)
         // Sous-liste (one2many possédée) : jamais filtrable — capacité publiée par le modèle
         // (generic.py::_publish_capabilities).
         { key: 'room_ids', label: 'Salles', type: 'multiselect', resource: 'rooms', parentField: 'site_id', filterable: false },
-      ] as any,
+      ] as FieldDef[],
       items: [
         { id: 1, name: 'Principal', code: 'CLG', tag_ids: [7], room_ids: [], relation_names: { tag_ids: [[7, 'Rénové']] } },
         { id: 2, name: 'Annexe', code: 'ANX', tag_ids: [8], room_ids: [], relation_names: { tag_ids: [[8, 'Accessible']] } },
@@ -59,8 +60,8 @@ async function monter(provide: Record<string, unknown> = {}, withOptions = true)
 }
 
 // Lignes affichées, lues dans le nom de leur corbeille (« Supprimer « Annexe » »).
-function lignesAffichees(wrapper: any): string[] {
-  return wrapper.findAll('button.btn-delete').map((b: any) => b.attributes('aria-label'));
+function lignesAffichees(wrapper: VueWrapper): string[] {
+  return wrapper.findAll('button.btn-delete').map((b) => b.attributes('aria-label') ?? '');
 }
 
 describe('entonnoir de l\'en-tête de colonne', () => {

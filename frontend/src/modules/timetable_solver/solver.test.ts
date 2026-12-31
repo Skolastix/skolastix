@@ -17,6 +17,7 @@ vi.mock('./api', () => ({
 
 import * as api from './api';
 import { setupSolver } from './solver';
+import type { AppHost } from '../registry';
 
 const host = { loading: ref(false), reloadData: vi.fn(), notify: vi.fn() };
 
@@ -26,7 +27,7 @@ describe('fetchHeatmap', () => {
   it('interroge la route serveur en mode serveur', async () => {
     vi.mocked(api.fetchSolverMode).mockResolvedValue({ execution_mode: 'server' });
     vi.mocked(api.fetchCourseHeatmap).mockResolvedValue({ '5': { hard: 0, medium: 0, soft: -1 } });
-    const hooks = setupSolver(host as any);
+    const hooks = setupSolver(host as unknown as AppHost);
     expect(await hooks.fetchHeatmap!(42)).toEqual({ '5': { hard: 0, medium: 0, soft: -1, reasons: [] } });
     expect(api.fetchCourseHeatmap).toHaveBeenCalledWith(42);
     expect(getHeatmap).not.toHaveBeenCalled();
@@ -35,7 +36,7 @@ describe('fetchHeatmap', () => {
   it('calcule localement en mode client', async () => {
     vi.mocked(api.fetchSolverMode).mockResolvedValue({ execution_mode: 'client' });
     getHeatmap.mockResolvedValue({ '7': { hard: -1, medium: 0, soft: 0 } });
-    const hooks = setupSolver(host as any);
+    const hooks = setupSolver(host as unknown as AppHost);
     expect(await hooks.fetchHeatmap!(42)).toEqual({ '7': { hard: -1, medium: 0, soft: 0, reasons: [] } });
     expect(getHeatmap).toHaveBeenCalledWith(42);
     expect(api.fetchCourseHeatmap).not.toHaveBeenCalled();
@@ -54,7 +55,7 @@ describe('fetchHeatmap', () => {
         ],
       },
     });
-    const hooks = setupSolver(host as any);
+    const hooks = setupSolver(host as unknown as AppHost);
     const data = await hooks.fetchHeatmap!(42);
     expect(data!['3'].reasons).toEqual([
       { name: 'Teacher conflict', impact_hard: -1000, impact_medium: 0, impact_soft: 0, label: "Conflit d'enseignant", resource: 'teacher_ids' },
@@ -74,8 +75,8 @@ describe('fetchHeatmap', () => {
         ],
       },
     });
-    const hooks = setupSolver(host as any);
-    const labels = (await hooks.fetchHeatmap!(42))!['4'].reasons.map((r: any) => r.label);
+    const hooks = setupSolver(host as unknown as AppHost);
+    const labels = (await hooks.fetchHeatmap!(42))!['4'].reasons.map((r) => r.label);
     expect(labels).toEqual(['Demi-pension : aucun service libre (classe)', 'Demi-pension : aucun service libre (enseignant)']);
   });
 });
@@ -94,7 +95,7 @@ describe('fetchScore', () => {
   it('interroge la route serveur en mode serveur, et rédige le résumé dans la langue de l\'interface', async () => {
     vi.mocked(api.fetchSolverMode).mockResolvedValue({ execution_mode: 'server' });
     vi.mocked(api.fetchTimetableScore).mockResolvedValue(serverScore);
-    const hooks = setupSolver(host as any);
+    const hooks = setupSolver(host as unknown as AppHost);
     expect(await hooks.fetchScore!()).toEqual({
       ...serverScore,
       summary: 'Score : -1H / 0M / 0S\n  -1H/0M/0S : Teacher conflict (1 occurrence)',
@@ -106,7 +107,7 @@ describe('fetchScore', () => {
     vi.mocked(api.fetchSolverMode).mockResolvedValue({ execution_mode: 'client' });
     const localScore = { ...serverScore, summary: 'local' };
     getScore.mockResolvedValue(localScore);
-    const hooks = setupSolver(host as any);
+    const hooks = setupSolver(host as unknown as AppHost);
     expect(await hooks.fetchScore!()).toBe(localScore);
     expect(api.fetchTimetableScore).not.toHaveBeenCalled();
   });
@@ -116,7 +117,7 @@ describe('fetchScore', () => {
     getScore.mockRejectedValue(new Error('409 demi-pension'));
     vi.mocked(api.fetchTimetableScore).mockResolvedValue(serverScore);
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const hooks = setupSolver(host as any);
+    const hooks = setupSolver(host as unknown as AppHost);
     expect((await hooks.fetchScore!())!.hard_score).toBe(-1);
     expect(api.fetchTimetableScore).toHaveBeenCalledTimes(1);
   });
@@ -136,11 +137,11 @@ describe('sondage du statut d\'une résolution serveur', () => {
 
   it('continue de sonder après une erreur passagère pendant un calcul (site qui redémarre)', async () => {
     vi.mocked(api.fetchTimetableStatus)
-      .mockResolvedValueOnce(solving as any)
+      .mockResolvedValueOnce(solving)
       .mockRejectedValueOnce(new Error('502'))
-      .mockResolvedValueOnce(idle as any);
+      .mockResolvedValueOnce(idle);
     const local = { loading: ref(false), reloadData: vi.fn(), notify: vi.fn() };
-    const hooks = setupSolver(local as any);
+    const hooks = setupSolver(local as unknown as AppHost);
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
     await hooks.start!();

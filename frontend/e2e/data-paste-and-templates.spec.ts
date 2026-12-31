@@ -8,7 +8,10 @@ import { loginAsDemo, DEMO_DB } from './helpers';
 const HEADERS = { 'X-Skolastix-Database': DEMO_DB };
 const CODE = 'E2E_PASTE';
 
-async function itemsWhere(page: Page, resource: string, keep: (item: any) => boolean): Promise<any[]> {
+// Ligne renvoyée par l'API générique (champs lus tels quels).
+type ApiItem = Record<string, unknown> & { id: number };
+
+async function itemsWhere(page: Page, resource: string, keep: (item: ApiItem) => boolean): Promise<ApiItem[]> {
   const response = await page.request.get(`/api/generic/${resource}?limit=1000`, { headers: HEADERS });
   return (await response.json()).items.filter(keep);
 }
@@ -91,6 +94,6 @@ test("un modèle d'export enregistré se réapplique et pilote les colonnes expo
   const response = await responsePromise;
   expect(response.status()).toBe(200);
   expect(response.request().postDataJSON().fields).toContain('school_id/uai');
-  const header = (await response.text()).replace(/^﻿/, '').split(/\r?\n/)[0];
+  const header = (await response.text()).replace(/^\uFEFF/, '').split(/\r?\n/)[0];
   expect(header).toContain('Établissement Principal / Code UAI (RNE)');
 });

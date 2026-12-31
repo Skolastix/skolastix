@@ -10,12 +10,12 @@ import { createPinia, setActivePinia } from 'pinia';
 const { courseMoved, dataChanged } = vi.hoisted(() => ({ courseMoved: vi.fn(), dataChanged: vi.fn() }));
 
 vi.mock('../registry', async (importOriginal) => ({
-  ...(await importOriginal<any>()),
+  ...(await importOriginal<typeof import('../registry')>()),
   getModuleHooks: (name: string) => (name === 'courseMoved' ? [courseMoved] : name === 'dataChanged' ? [dataChanged] : []),
 }));
 
 vi.mock('../../services/api', async (importOriginal) => ({
-  ...(await importOriginal<any>()),
+  ...(await importOriginal<typeof import('../../services/api')>()),
   fetchAllGenericItems: vi.fn(async () => ({ items: [] })),
 }));
 vi.mock('./api', async (importOriginal) => ({
@@ -26,7 +26,8 @@ vi.mock('./api', async (importOriginal) => ({
   resetTimetable: vi.fn(async () => ({ status: 'success' })),
 }));
 
-import { setAppHost } from '../registry';
+import { setAppHost, type AppHost } from '../registry';
+import type { Course, Timeslot } from './types';
 import {
   courses, timeslots, setupTimetable, onMoveCourse, onResizeCourse, swapCourseWeeks, onTogglePinCourse,
   onReset, onCoursePopinCourseUpdated,
@@ -36,13 +37,13 @@ beforeEach(() => {
   setActivePinia(createPinia());
   courseMoved.mockClear();
   dataChanged.mockClear();
-  const host = { notify: vi.fn(), notifyError: vi.fn(), dismissNotification: vi.fn(), loading: ref(false), invalidateResource: vi.fn() } as any;
+  const host = { notify: vi.fn(), notifyError: vi.fn(), dismissNotification: vi.fn(), loading: ref(false), invalidateResource: vi.fn() } as unknown as AppHost;
   setAppHost(host);
   setupTimetable(host);
-  courses.value = [{ id: 7, timeslot_id: 12, week_type: 'A', duration_minutes: 60, is_pinned: false } as any];
+  courses.value = [{ id: 7, timeslot_id: 12, week_type: 'A', duration_minutes: 60, is_pinned: false } as Course];
   timeslots.value = [
-    { id: 12, day_of_week: 1, minutes_from_midnight: 600 } as any,
-    { id: 13, day_of_week: 1, minutes_from_midnight: 660 } as any,
+    { id: 12, day_of_week: 1, minutes_from_midnight: 600 } as Timeslot,
+    { id: 13, day_of_week: 1, minutes_from_midnight: 660 } as Timeslot,
   ];
 });
 
@@ -71,7 +72,7 @@ describe('caches des modules après une modification de la grille', () => {
   });
 
   it('une modification depuis la fiche T (enseignants, classes…) vide le cache', () => {
-    onCoursePopinCourseUpdated({ id: 7, timeslot_id: 12, week_type: 'A', duration_minutes: 60, teacher_ids: [3] } as any);
+    onCoursePopinCourseUpdated({ id: 7, timeslot_id: 12, week_type: 'A', duration_minutes: 60, teacher_ids: [3] } as Course);
     expect(dataChanged).toHaveBeenCalled();
   });
 

@@ -8,20 +8,21 @@ import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { ref } from 'vue';
 import SearchableSelect from './SearchableSelect.vue';
 import { RESOURCE_SCHEMA_KEY, createResourceSchema } from '../services/resourceSchema';
+import type { Screen } from '../services/screens';
 
 const openRecordForm = vi.fn(async () => null);
 const navigate = vi.fn();
 vi.mock('../modules/registry', () => ({ getAppHost: () => ({ openRecordForm, navigate, notify: vi.fn() }) }));
 vi.mock('../services/screens', () => ({
   loadScreens: vi.fn(async () => [{ id: 'groups', path: ['root', 'groups'], resources: ['groups'], panels: [] }]),
-  screenForResource: (screens: any[], r: string) => screens.find((s: any) => s.resources.includes(r)),
-  screenUrl: (screen: any, o: any) => `/${screen.path.join('/')}?id=${o.ids.join(',')}`,
+  screenForResource: (screens: Screen[], r: string) => screens.find((s) => s.resources.includes(r)),
+  screenUrl: (screen: Screen, o: { ids: number[] }) => `/${screen.path.join('/')}?id=${o.ids.join(',')}`,
 }));
-const createGenericItem = vi.fn(async (_r: string, payload: any) => ({ id: 99, display_name: payload.name }));
+const createGenericItem = vi.fn(async (_r: string, payload: Record<string, unknown>) => ({ id: 99, display_name: payload.name }));
 vi.mock('../services/api', () => ({
   fetchGenericList: vi.fn(),
-  createGenericItem: (r: string, p: any) => createGenericItem(r, p),
-  apiFetch: vi.fn(async (_url: string) => ({
+  createGenericItem: (r: string, p: Record<string, unknown>) => createGenericItem(r, p),
+  apiFetch: vi.fn(async () => ({
     ok: true,
     json: async () => ({ groups: { read: true, write: true, create: true, unlink: true } }),
   })),
@@ -31,7 +32,7 @@ const OPTIONS = Array.from({ length: 12 }, (_, i) => ({ value: i + 1, label: i =
 const SPEC = ref({ components: { schemas: { groups_CreatePayload: { required: ['name'], properties: { name: { type: 'string' } } } } } });
 
 let w: VueWrapper | null = null;
-function monter(props: Record<string, any> = {}) {
+function monter(props: Partial<InstanceType<typeof SearchableSelect>['$props']> = {}) {
   w = mount(SearchableSelect, {
     props: { modelValue: 1, options: OPTIONS, relation: { resource: 'groups' }, ariaLabel: 'Groupe', ...props },
     global: { provide: { [RESOURCE_SCHEMA_KEY as symbol]: createResourceSchema(SPEC as never) }, stubs: { GenericListModal: true } },
@@ -144,11 +145,11 @@ describe('SearchableSelect — many2one', () => {
 
   it('valeur hors liste sans nom connu : « Élément n° … », sans requête au serveur', async () => {
     const { apiFetch } = await import('../services/api');
-    (apiFetch as any).mockClear();
+    vi.mocked(apiFetch).mockClear();
     monter({ modelValue: 500 });
     await flushPromises();
     expect(input().value).toBe('Élément n° 500');
-    expect((apiFetch as any).mock.calls.filter((c: any[]) => String(c[0]).includes('/500'))).toEqual([]);
+    expect(vi.mocked(apiFetch).mock.calls.filter((c) => String(c[0]).includes('/500'))).toEqual([]);
   });
 
   it('« Rechercher plus… » : une valeur hors des options prend le nom de la ligne choisie', async () => {

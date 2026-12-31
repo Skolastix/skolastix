@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-function mockResponse(status: number, body: any) {
+function mockResponse(status: number, body: unknown) {
   return {
     ok: status >= 200 && status < 300,
     status,

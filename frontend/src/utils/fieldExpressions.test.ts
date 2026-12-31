@@ -6,7 +6,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
   contextDefaults, evalFlag, evaluateCondition, filterOptionsByDomain, parseOrder, resolveDomain, rowDecorationClasses,
-  selectionConditionMet, sortByOrder,
+  selectionConditionMet, sortByOrder, type UiCondition,
 } from './fieldExpressions';
 
 describe('resolveDomain / filterOptionsByDomain', () => {
@@ -45,7 +45,7 @@ describe('resolveDomain / filterOptionsByDomain', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     expect(resolveDomain([['x', '=', { expr: 'model.(' }]], {})).toEqual([['x', '=', false]]);
     expect(resolveDomain([['x', '=', { expr: 'globalThis.pwned = 1' }]], {})).toEqual([['x', '=', false]]);
-    expect((globalThis as any).pwned).toBeUndefined();
+    expect(Reflect.get(globalThis, 'pwned')).toBeUndefined();
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
   });
@@ -73,7 +73,7 @@ describe('evalFlag', () => {
 
 describe('rowDecorationClasses', () => {
   it('ajoute la classe de chaque décoration dont la condition est vraie', () => {
-    const decorations = { muted: [['state', '=', 'past']], bf: [['parent.highlight', '=', true]], danger: false } as any;
+    const decorations: Record<string, UiCondition> = { muted: [['state', '=', 'past']], bf: [['parent.highlight', '=', true]], danger: false };
     expect(rowDecorationClasses(decorations, { model: { state: 'past' }, parent: { highlight: true } }))
       .toEqual(['decoration-muted', 'decoration-bf']);
     expect(rowDecorationClasses(undefined, {})).toEqual([]);
@@ -140,7 +140,7 @@ describe('evaluateCondition — conditions déclaratives des écrans (audit SEP-
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     expect(evaluateCondition('true', { model: {} })).toBe(false);
     expect(evaluateCondition("(globalThis.pwned = 1) || true", { model: {} })).toBe(false);
-    expect((globalThis as any).pwned).toBeUndefined();
+    expect(Reflect.get(globalThis, 'pwned')).toBeUndefined();
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
   });

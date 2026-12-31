@@ -7,19 +7,20 @@
  * Aménagements), ni une requête par valeur (audit FRONT-6, point 1).
  */
 import { describe, it, expect, vi } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 
-const apiFetch = vi.fn(async (..._args: any[]) => ({ ok: true, json: async () => ({}) }));
+const apiFetch = vi.fn<(...args: unknown[]) => Promise<{ ok: boolean; json: () => Promise<unknown> }>>(async () => ({ ok: true, json: async () => ({}) }));
 vi.mock('../services/api', async (importOriginal) => ({
-  ...(await importOriginal<any>()),
-  apiFetch: (...args: any[]) => (apiFetch as any)(...args),
+  ...(await importOriginal<typeof import('../services/api')>()),
+  apiFetch: (...args: unknown[]) => apiFetch(...args),
   fetchWhoAmICached: async () => ({ id: 7, capabilities: { export: false, import: false } }),
   fetchGenericActions: async () => [],
   fetchAllGenericItems: async () => ({ items: [], total: 0 }),
 }));
 
 import GenericList from './GenericList.vue';
+import type { FieldDef } from '../types/ui';
 
 const ROWS = [
   { id: 1, student_id: 1, mode: 'DETACHED', relation_names: { student_id: [1, 'Arthur MOREAU'] } },
@@ -27,7 +28,7 @@ const ROWS = [
   { id: 3, student_id: 26, mode: 'NOT_FOLLOWED', relation_names: { student_id: [26, 'Lina ROUSSEAU'] } },
 ];
 
-function monter(options: any[], items: any[] = ROWS, groupBy = 'student_id') {
+function monter(options: NonNullable<FieldDef['options']>, items: Array<Record<string, unknown>> = ROWS, groupBy = 'student_id') {
   setActivePinia(createPinia());
   return mount(GenericList, {
     props: {
@@ -37,7 +38,7 @@ function monter(options: any[], items: any[] = ROWS, groupBy = 'student_id') {
         { key: 'student_id', label: 'Élève', type: 'select', resource: 'students', options },
         { key: 'teacher_ids', label: 'Professeurs', type: 'multiselect', resource: 'teachers', options: [] },
         { key: 'mode', label: 'Mode', type: 'text' },
-      ] as any,
+      ] as FieldDef[],
       items,
       listConfig: { groupBy: [groupBy] },
     },
@@ -45,7 +46,7 @@ function monter(options: any[], items: any[] = ROWS, groupBy = 'student_id') {
   });
 }
 
-const groupTexts = (wrapper: any) => wrapper.findAll('tbody tr').map((tr: any) => tr.text().replace(/\s+/g, ' ').trim()).filter((t: string) => /\(\d\)/.test(t));
+const groupTexts = (wrapper: VueWrapper) => wrapper.findAll('tbody tr').map((tr) => tr.text().replace(/\s+/g, ' ').trim()).filter((t: string) => /\(\d\)/.test(t));
 
 describe('GenericList — libellé d\'un groupe sur une relation', () => {
   it('options pas encore chargées : le nom lu dans les lignes, sans requête', async () => {

@@ -11,7 +11,7 @@ vi.mock('../services/screens', () => ({ loadScreens: vi.fn(async () => []), scre
 vi.mock('../services/api', () => ({
   fetchGenericList: vi.fn(),
   createGenericItem: vi.fn(),
-  apiFetch: vi.fn(async (_url: string) => ({
+  apiFetch: vi.fn(async () => ({
     ok: true,
     json: async () => ({ parts: { read: true, write: true, create: false, unlink: true } }),
   })),
@@ -24,7 +24,7 @@ const OPTIONS = [
 ];
 
 let w: VueWrapper | null = null;
-function monter(props: Record<string, any> = {}) {
+function monter(props: Partial<InstanceType<typeof SearchableMultiSelect>['$props']> = {}) {
   w = mount(SearchableMultiSelect, {
     props: { modelValue: [1], options: OPTIONS, relation: { resource: 'parts' }, ariaLabel: 'Parties', ...props },
     global: { stubs: { GenericListModal: true } },

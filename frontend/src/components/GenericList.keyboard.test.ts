@@ -9,17 +9,19 @@
  * - tri : un vrai bouton, et `aria-sort` sur l'en-tête trié.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 
 vi.mock('../services/api', async (importOriginal) => ({
-  ...(await importOriginal<any>()),
+  ...(await importOriginal<typeof import('../services/api')>()),
   fetchWhoAmICached: async () => ({ id: 7, capabilities: { export: false, import: false } }),
   fetchGenericActions: async () => [],
   fetchAllGenericItems: async () => ({ items: [], total: 0 }),
 }));
 
 import GenericList from './GenericList.vue';
+import type { FieldDef } from '../types/ui';
+import type { GenericListProps } from './list/listTypes';
 
 const ITEMS = [
   { id: 1, name: '6A', size: 28 },
@@ -27,7 +29,7 @@ const ITEMS = [
   { id: 3, name: '5A', size: 30 },
 ];
 
-async function mountList(props: any = {}) {
+async function mountList(props: Partial<GenericListProps> = {}) {
   setActivePinia(createPinia());
   const wrapper = mount(GenericList, {
     props: {
@@ -36,7 +38,7 @@ async function mountList(props: any = {}) {
       fields: [
         { key: 'name', label: 'Nom de la classe', type: 'text' },
         { key: 'size', label: 'Effectif', type: 'number' },
-      ] as any,
+      ] as FieldDef[],
       items: ITEMS,
       ...props,
     },
@@ -47,7 +49,7 @@ async function mountList(props: any = {}) {
   return wrapper;
 }
 
-function rows(wrapper: any) {
+function rows(wrapper: VueWrapper) {
   return wrapper.findAll('tr.body-tr');
 }
 
@@ -56,9 +58,9 @@ beforeEach(() => { document.body.innerHTML = ''; });
 describe('GenericList — lignes au clavier', () => {
   it('une seule ligne dans l’ordre de tabulation, celle qui a eu le focus en dernier', async () => {
     const w = await mountList();
-    expect(rows(w).map((r: any) => r.attributes('tabindex'))).toEqual(['0', '-1', '-1']);
+    expect(rows(w).map((r) => r.attributes('tabindex'))).toEqual(['0', '-1', '-1']);
     await rows(w)[2].trigger('focusin');
-    expect(rows(w).map((r: any) => r.attributes('tabindex'))).toEqual(['-1', '-1', '0']);
+    expect(rows(w).map((r) => r.attributes('tabindex'))).toEqual(['-1', '-1', '0']);
     w.unmount();
   });
 
@@ -107,7 +109,7 @@ describe('GenericList — lignes au clavier', () => {
 
   it('flèche bas / haut, Début / Fin déplacent le focus de ligne en ligne', async () => {
     const w = await mountList();
-    const trs = () => rows(w).map((r: any) => r.element as HTMLElement);
+    const trs = () => rows(w).map((r) => r.element as HTMLElement);
     trs()[0].focus();
     await rows(w)[0].trigger('keydown', { key: 'ArrowDown' });
     expect(document.activeElement).toBe(trs()[1]);
@@ -156,15 +158,15 @@ describe('GenericList — case à cocher et noms accessibles', () => {
 describe('GenericList — tri', () => {
   it('bouton de tri et aria-sort sur l’en-tête trié seulement', async () => {
     const w = await mountList();
-    const headers = () => w.findAll('th.header-th').filter((th: any) => th.find('.th-sort-btn').exists());
+    const headers = () => w.findAll('th.header-th').filter((th) => th.find('.th-sort-btn').exists());
     const nameButton = headers()[0].find('button.th-sort-btn');
     expect(nameButton.attributes('type')).toBe('button');
-    expect(headers().every((th: any) => th.attributes('aria-sort') === undefined)).toBe(true);
+    expect(headers().every((th) => th.attributes('aria-sort') === undefined)).toBe(true);
 
     await nameButton.trigger('click');
     expect(headers()[0].attributes('aria-sort')).toBe('ascending');
     expect(headers()[1].attributes('aria-sort')).toBeUndefined();
-    expect(rows(w).map((r: any) => (r.find('input[type="text"]').element as HTMLInputElement).value)).toEqual(['5A', '6A', '6B']);
+    expect(rows(w).map((r) => (r.find('input[type="text"]').element as HTMLInputElement).value)).toEqual(['5A', '6A', '6B']);
 
     await nameButton.trigger('click');
     expect(headers()[0].attributes('aria-sort')).toBe('descending');

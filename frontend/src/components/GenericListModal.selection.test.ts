@@ -9,6 +9,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { ref } from 'vue';
 import GenericListModal from './GenericListModal.vue';
 import { RESOURCE_SCHEMA_KEY, createResourceSchema } from '../services/resourceSchema';
+import type { ListConfig } from '../types/ui';
 
 const ROWS = [
   { id: 1, display_name: 'Élèves de 6A', kind: 'class' },
@@ -39,7 +40,7 @@ describe('GenericListModal — mode sélection', () => {
     const w = monter({ selectMode: 'multiple', initialSearch: 'eleves', excludeIds: [3] });
     await flushPromises();
     expect(w.findAll('li').map(li => li.text())).toEqual(['Élèves de 6A']);
-    const config = w.findComponent({ name: 'GenericList' }).props('listConfig') as any;
+    const config = w.findComponent({ name: 'GenericList' }).props('listConfig') as ListConfig;
     expect(config).toMatchObject({ editableInline: false, disableAdd: true, disableDelete: true, allowMultiSelect: true });
   });
 

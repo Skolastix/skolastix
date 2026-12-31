@@ -11,25 +11,26 @@ vi.mock('../../../services/access', () => ({
   fetchResourceAccess: vi.fn(async () => ({ read: true, create: false, write: false, unlink: false })),
 }));
 vi.mock('../composables/useTimeslotGrid', async (importOriginal) => ({
-  ...(await importOriginal<any>()),
+  ...(await importOriginal<typeof import('../composables/useTimeslotGrid')>()),
   useTimeslotGrid: () => ({ currentStandardDuration: ref(60), getCellKey: (day: number, hour: number) => `${day}-${hour}` }),
 }));
 
 import TimetableGrid from './TimetableGrid.vue';
 import { useDataStore } from '../stores/data';
+import type { Course, Timeslot } from '../types';
 
 const TIMESLOT = { id: 12, day_of_week: 1, minutes_from_midnight: 480 };
-const course = (id: number, fields: Record<string, any>) => ({
+const course = (id: number, fields: Record<string, unknown>) => ({
   id, timeslot_id: 12, parent_id: null, week_type: 'W', duration_minutes: 60,
   teacher_ids: [], division_ids: [], non_teaching_staff_ids: [], group_ids: [], classroom_requirement_ids: [],
   ...fields,
 });
-const COURSES: any[] = [
+const COURSES = [
   course(1, { group_ids: [3] }),
   course(2, { teacher_ids: [5] }),
   course(3, { group_ids: [3], timeslot_id: null }),
   course(4, { teacher_ids: [5], timeslot_id: null }),
-];
+] as unknown as Course[];
 
 // GridContainer réduit à ce qui sert ici : la barre (prop), le volet et le contenu de la case 12.
 const GridContainerStub = {
@@ -40,7 +41,7 @@ const GridContainerStub = {
 const SidebarStub = { name: 'Sidebar', props: ['courses'], template: '<div class="sidebar" />' };
 const CourseCardStub = { name: 'CourseCard', props: ['course'], template: '<div class="card" :data-id="course.id" />' };
 
-function monter(props: Record<string, any>) {
+function monter(props: { selectedGroupIds?: number[]; selectedTeacherIds?: number[]; hideFilterBar?: boolean; limitPanelToSelection?: boolean }) {
   return mount(TimetableGrid, {
     props: {
       courses: COURSES, timeslots: [TIMESLOT], teachers: [], nonTeachingStaffs: [], divisions: [], classrooms: [],
@@ -56,7 +57,7 @@ const shownIds = (w: ReturnType<typeof monter>) => w.findAll('.card').map(c => N
 
 beforeEach(() => {
   setActivePinia(createPinia());
-  useDataStore().setTimeslots([TIMESLOT] as any);
+  useDataStore().setTimeslots([TIMESLOT] as unknown as Timeslot[]);
 });
 
 describe('TimetableGrid — grille d\'une fiche', () => {
@@ -73,11 +74,11 @@ describe('TimetableGrid — grille d\'une fiche', () => {
   it('volet limité : seulement les cours non placés de la ressource affichée', () => {
     const w = monter({ selectedTeacherIds: [5], limitPanelToSelection: true });
     expect(shownIds(w)).toEqual([2]);
-    expect(w.findComponent({ name: 'Sidebar' }).props('courses').map((c: any) => c.id)).toEqual([4]);
+    expect(w.findComponent({ name: 'Sidebar' }).props('courses').map((c: Course) => c.id)).toEqual([4]);
   });
 
   it('sans limite (visualiseur) : le volet reçoit tous les cours', () => {
     const w = monter({ selectedTeacherIds: [5] });
-    expect(w.findComponent({ name: 'Sidebar' }).props('courses').map((c: any) => c.id)).toEqual([1, 2, 3, 4]);
+    expect(w.findComponent({ name: 'Sidebar' }).props('courses').map((c: Course) => c.id)).toEqual([1, 2, 3, 4]);
   });
 });

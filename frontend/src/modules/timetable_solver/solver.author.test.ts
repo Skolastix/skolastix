@@ -20,6 +20,7 @@ vi.mock('./api', () => ({
 
 import * as api from './api';
 import { setupSolver, solverBanner, stopOthersSolve, BANNER_REFRESH_SECONDS } from './solver';
+import type { AppHost } from '../registry';
 
 const base = {
   progress: null, elapsed_seconds: null, time_limit_seconds: null, queue_position: null, queue_length: 0,
@@ -41,8 +42,8 @@ describe('voile chez l\'auteur, bandeau ailleurs', () => {
 
   it('calcul serveur de l\'utilisateur : voile', async () => {
     const host = makeHost();
-    const hooks = setupSolver(host as any);
-    vi.mocked(api.fetchTimetableStatus).mockResolvedValueOnce({ ...base, status: 'SOLVING', mode: 'server', is_mine: true, can_stop: true } as any);
+    const hooks = setupSolver(host as unknown as AppHost);
+    vi.mocked(api.fetchTimetableStatus).mockResolvedValueOnce({ ...base, status: 'SOLVING', mode: 'server', is_mine: true, can_stop: true });
     await hooks.start!();
     expect(host.loading.value).toBe(true);
     expect(solverBanner.value).toBeNull();
@@ -50,13 +51,13 @@ describe('voile chez l\'auteur, bandeau ailleurs', () => {
 
   it('calcul serveur d\'un autre : bandeau sans voile, sondé toutes les 45 s, données rechargées à la fin', async () => {
     const host = makeHost();
-    const hooks = setupSolver(host as any);
-    vi.mocked(api.fetchTimetableStatus).mockResolvedValueOnce({ ...base, status: 'SOLVING', mode: 'server', is_mine: false, can_stop: false } as any);
+    const hooks = setupSolver(host as unknown as AppHost);
+    vi.mocked(api.fetchTimetableStatus).mockResolvedValueOnce({ ...base, status: 'SOLVING', mode: 'server', is_mine: false, can_stop: false });
     await hooks.start!();
     expect(host.loading.value).toBe(false);
     expect(solverBanner.value).toMatchObject({ mode: 'server', mine: false, byName: 'Alice Dupont', canStop: false, stale: false });
 
-    vi.mocked(api.fetchTimetableStatus).mockResolvedValueOnce({ ...base, status: 'NOT_SOLVING', mode: null, is_mine: false } as any);
+    vi.mocked(api.fetchTimetableStatus).mockResolvedValueOnce({ ...base, status: 'NOT_SOLVING', mode: null, is_mine: false });
     await vi.advanceTimersByTimeAsync(BANNER_REFRESH_SECONDS * 1000);
     expect(api.fetchTimetableStatus).toHaveBeenCalledTimes(2);
     expect(solverBanner.value).toBeNull();
@@ -66,10 +67,10 @@ describe('voile chez l\'auteur, bandeau ailleurs', () => {
 
   it('calcul fait dans le navigateur, même le sien (autre onglet) : bandeau, bail échu signalé', async () => {
     const host = makeHost();
-    const hooks = setupSolver(host as any);
+    const hooks = setupSolver(host as unknown as AppHost);
     vi.mocked(api.fetchTimetableStatus).mockResolvedValueOnce({
       ...base, status: 'SOLVING', mode: 'client', is_mine: true, can_stop: false, lease_stale: true, silent_seconds: 240,
-    } as any);
+    });
     await hooks.start!();
     expect(host.loading.value).toBe(false);
     expect(solverBanner.value).toMatchObject({ mode: 'client', mine: true, stale: true, silentSeconds: 240 });
@@ -77,8 +78,8 @@ describe('voile chez l\'auteur, bandeau ailleurs', () => {
 
   it('un onglet qui suivait sa demande, refusée au profit du calcul d\'un autre, retire son voile', async () => {
     const host = makeHost();
-    const hooks = setupSolver(host as any);
-    vi.mocked(api.fetchTimetableStatus).mockResolvedValue({ ...base, status: 'SOLVING', mode: 'server', is_mine: false } as any);
+    const hooks = setupSolver(host as unknown as AppHost);
+    vi.mocked(api.fetchTimetableStatus).mockResolvedValue({ ...base, status: 'SOLVING', mode: 'server', is_mine: false });
     hooks.backgroundJobStarted!();
     expect(host.loading.value).toBe(true);
     await vi.waitFor(() => expect(solverBanner.value).not.toBeNull());
@@ -87,8 +88,8 @@ describe('voile chez l\'auteur, bandeau ailleurs', () => {
 
   it('administrateur : arrêter le calcul d\'un autre passe par /stop', async () => {
     const host = makeHost();
-    setupSolver(host as any);
-    vi.mocked(api.fetchTimetableStatus).mockResolvedValue({ ...base, status: 'NOT_SOLVING', mode: null } as any);
+    setupSolver(host as unknown as AppHost);
+    vi.mocked(api.fetchTimetableStatus).mockResolvedValue({ ...base, status: 'NOT_SOLVING', mode: null });
     await stopOthersSolve();
     expect(api.stopTimetable).toHaveBeenCalledTimes(1);
     expect(host.notify).toHaveBeenCalledWith('success', 'Résolution annulée.');

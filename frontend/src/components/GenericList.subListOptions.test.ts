@@ -4,11 +4,11 @@
  * (`decorations`) et moyenne en pied de colonne (`aggregator: 'avg'`).
  */
 import { describe, it, expect, vi } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 
 vi.mock('../services/api', async (importOriginal) => ({
-  ...(await importOriginal<any>()),
+  ...(await importOriginal<typeof import('../services/api')>()),
   fetchWhoAmICached: async () => ({ id: 7, capabilities: { export: false, import: false } }),
   fetchGenericActions: async () => [],
   fetchAllGenericItems: async () => ({ items: [], total: 0 }),
@@ -16,6 +16,7 @@ vi.mock('../services/api', async (importOriginal) => ({
 
 import GenericList from './GenericList.vue';
 import { clearSelectedDatabase, resetTabDatabaseForTests, setSelectedDatabase } from '../services/dbSession';
+import type { FieldDef, ListConfig } from '../types/ui';
 
 const items = [
   { id: 1, name: 'B', hours: 2, state: 'current' },
@@ -23,13 +24,13 @@ const items = [
   { id: 3, name: 'C', hours: null, state: 'current' },
 ];
 
-async function monter(listConfig: Record<string, any> = {}, fieldExtra: Record<string, any> = {}) {
+async function monter(listConfig: ListConfig = {}, fieldExtra: Partial<FieldDef> = {}) {
   setActivePinia(createPinia());
   const wrapper = mount(GenericList, {
     props: {
       title: 'lines',
       columns: [{ key: 'name', label: 'Nom' }, { key: 'hours', label: 'Heures' }],
-      fields: [{ key: 'name', label: 'Nom', type: 'text' }, { key: 'hours', label: 'Heures', type: 'number', ...fieldExtra }] as any,
+      fields: [{ key: 'name', label: 'Nom', type: 'text' }, { key: 'hours', label: 'Heures', type: 'number', ...fieldExtra }] as FieldDef[],
       items,
       listConfig: { editableInline: false, ...listConfig },
     },
@@ -40,7 +41,7 @@ async function monter(listConfig: Record<string, any> = {}, fieldExtra: Record<s
   return wrapper;
 }
 
-const names = (w: any) => w.findAll('tr.body-tr').map((tr: any) => (tr.find('td input[type=text]').element as HTMLInputElement | undefined)?.value ?? tr.text());
+const names = (w: VueWrapper) => w.findAll('tr.body-tr').map((tr) => (tr.find('td input[type=text]').element as HTMLInputElement | undefined)?.value ?? tr.text());
 
 describe('options de sous-liste', () => {
   it("remplace le texte du bouton d'ajout", async () => {
@@ -91,7 +92,7 @@ describe('photo dans une cellule de liste', () => {
       props: {
         title: 'teachers',
         columns: [{ key: 'photo', label: 'Photo' }, { key: 'name', label: 'Nom' }],
-        fields: [{ key: 'photo', label: 'Photo', type: 'binary', widget: 'image' }, { key: 'name', label: 'Nom', type: 'text' }] as any,
+        fields: [{ key: 'photo', label: 'Photo', type: 'binary', widget: 'image' }, { key: 'name', label: 'Nom', type: 'text' }] as FieldDef[],
         items: [
           { id: 1, display_name: 'Ada Lovelace', name: 'Ada Lovelace', photo_128_version: 'abc123abc123' },
           { id: 2, display_name: 'Bob Martin', name: 'Bob Martin', photo_128_version: null },

@@ -10,7 +10,7 @@ import { describe, it, expect } from 'vitest';
 import { evaluateDomainStrict, type DomainNode } from './domain';
 import { evaluateCondition } from './fieldExpressions';
 
-const CASES: { records: Array<Record<string, any>>; cases: Array<{ domain: DomainNode; expected: string[] }> } = JSON.parse(
+const CASES: { records: Array<Record<string, unknown>>; cases: Array<{ domain: DomainNode; expected: string[] }> } = JSON.parse(
   readFileSync(resolve(__dirname, '../../../backend/tests/domain_parity_cases.json'), 'utf-8'),
 );
 

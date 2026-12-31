@@ -19,7 +19,7 @@ describe('moteur compilé une fois par page', () => {
   it('compile en flux une seule fois, et donne le même module à chaque Worker', async () => {
     const { compiledSolverModule, createEngineWorker } = await import('./wasmModule');
     const first = await compiledSolverModule();
-    const posted: any[] = [];
+    const posted: unknown[] = [];
     const fakeWorker = { postMessage: (message: unknown) => posted.push(message) } as unknown as Worker;
     await createEngineWorker(() => fakeWorker);
     await createEngineWorker(() => fakeWorker);
@@ -31,7 +31,7 @@ describe('moteur compilé une fois par page', () => {
     compileStreaming.mockRejectedValueOnce(new TypeError('Incorrect response MIME type'));
     vi.spyOn(WebAssembly, 'compile').mockRejectedValueOnce(new Error('invalide'));
     const { createEngineWorker } = await import('./wasmModule');
-    const posted: any[] = [];
+    const posted: unknown[] = [];
     await createEngineWorker(() => ({ postMessage: (message: unknown) => posted.push(message) }) as unknown as Worker);
     expect(posted).toEqual([{ type: 'init', module: null }]);
   });

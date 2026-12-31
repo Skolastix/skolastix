@@ -13,7 +13,7 @@ const PARAMS = {
   listConfig: { editableInline: true, allowMultiSelect: true, disableAdd: false, disableDelete: false },
 };
 
-function monter(props: any = {}) {
+function monter(props: Partial<InstanceType<typeof ListPreviewField>['$props']> = {}) {
   return mount(ListPreviewField, {
     props: { modelValue: LIGNES, widgetParams: PARAMS, ...props },
     global: { stubs: { GenericList: true } },

@@ -28,6 +28,7 @@ vi.mock('./api', () => ({
 import * as api from './api';
 import { setupSolver, solverBanner, solverResumeOffer, clientSolveActive } from './solver';
 import SolverResumeBanner from './SolverResumeBanner.vue';
+import type { AppHost } from '../registry';
 
 const checkpoint = {
   database: 'college', userId: 7, leaseId: 'bail-2', engineVersion: 'moteur-1',
@@ -57,7 +58,7 @@ describe('reprise d\'un calcul à l\'ouverture', () => {
   it('reprise possible : le message s\'affiche, sans bandeau « calcul en cours » ; « Reprendre » relance le calcul', async () => {
     probeResume.mockResolvedValueOnce({ state: 'ready', checkpoint });
     const host = makeHost();
-    const hooks = setupSolver(host as any);
+    const hooks = setupSolver(host as unknown as AppHost);
     await hooks.start!();
     expect(solverResumeOffer.value).toMatchObject({ state: 'ready', elapsedSeconds: 400, kind: 'COURSE_PLACEMENT' });
     expect(api.fetchTimetableStatus).not.toHaveBeenCalled();
@@ -78,7 +79,7 @@ describe('reprise d\'un calcul à l\'ouverture', () => {
 
   it('« Abandonner » rend le verrou, puis le statut est relu', async () => {
     probeResume.mockResolvedValueOnce({ state: 'ready', checkpoint });
-    const hooks = setupSolver(makeHost() as any);
+    const hooks = setupSolver(makeHost() as unknown as AppHost);
     await hooks.start!();
     const wrapper = mount(SolverResumeBanner);
     await wrapper.findAll('button')[1].trigger('click');
@@ -92,7 +93,7 @@ describe('reprise d\'un calcul à l\'ouverture', () => {
     probeResume.mockResolvedValueOnce({
       state: 'impossible', reason: 'taken', checkpoint, takenByName: 'Claire Martin', takenAt: '2026-12-29T13:07:00Z', message: '',
     });
-    const hooks = setupSolver(makeHost() as any);
+    const hooks = setupSolver(makeHost() as unknown as AppHost);
     await hooks.start!();
     expect(api.fetchTimetableStatus).toHaveBeenCalled(); // pas de reprise : le statut est lu comme d'habitude
     const wrapper = mount(SolverResumeBanner);
@@ -109,7 +110,7 @@ describe('reprise d\'un calcul à l\'ouverture', () => {
 
   it('nouvelle version du moteur : le message le dit, sans « Relancer »', async () => {
     probeResume.mockResolvedValueOnce({ state: 'impossible', reason: 'outdated', checkpoint, takenByName: null, takenAt: null, message: '' });
-    const hooks = setupSolver(makeHost() as any);
+    const hooks = setupSolver(makeHost() as unknown as AppHost);
     await hooks.start!();
     const wrapper = mount(SolverResumeBanner);
     expect(wrapper.text()).toContain('une nouvelle version est disponible');

@@ -7,6 +7,7 @@ import { describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import Sidebar from './Sidebar.vue';
+import type { Course } from '../types';
 
 const course = (id: number, timeslot_id: number | null = null) => ({
   id, timeslot_id, parent_id: null, duration_minutes: 60, teacher_ids: [], division_ids: [],
@@ -16,7 +17,7 @@ const COURSES = [course(1), course(2), course(3), course(4, 10)];
 function monter(selectedCourseIds: number[] = [], canPlace = true) {
   setActivePinia(createPinia());
   return mount(Sidebar, {
-    props: { courses: COURSES as any, teachers: [], divisions: [], selectedCourseIds, canPlace },
+    props: { courses: COURSES as unknown as Course[], teachers: [], divisions: [], selectedCourseIds, canPlace },
     global: { stubs: { CourseCard: true, BaseIcon: true } },
   });
 }

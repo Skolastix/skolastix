@@ -12,7 +12,7 @@ vi.mock('../../services/api', () => ({
   fetchAllGenericItems: vi.fn(async () => ({ items: [] })),
 }));
 
-async function monter(props: any = {}) {
+async function monter(props: Partial<InstanceType<typeof RelationBrowserField>['$props']> = {}) {
   const w = mount(RelationBrowserField, {
     props: {
       modelValue: [],
@@ -46,13 +46,16 @@ describe('RelationBrowserField — résumé de la relation', () => {
     expect(lecture.find('button').attributes('aria-label')).toBe('Consulter : 2 éléments');
   });
 
+  // Paire singulier / pluriel (RelationBrowserField.vue) ; le schéma des ui.json la déclare en texte.
+  const COUNT_LABEL = ['%{n} élève', '%{n} élèves'] as unknown as string;
+
   it('nomme la cible quand l’appelant fournit countLabel', async () => {
     const w = await monter({
       modelValue: Array.from({ length: 12 }, (_, i) => i + 1),
-      widgetParams: { countLabel: ['%{n} élève', '%{n} élèves'] },
+      widgetParams: { countLabel: COUNT_LABEL },
     });
     expect(w.find('.relation-browser-summary').text()).toBe('12 élèves');
-    const un = await monter({ modelValue: [1], widgetParams: { countLabel: ['%{n} élève', '%{n} élèves'] } });
+    const un = await monter({ modelValue: [1], widgetParams: { countLabel: COUNT_LABEL } });
     expect(un.find('.relation-browser-summary').text()).toBe('1 élève');
   });
 

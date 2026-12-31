@@ -25,12 +25,14 @@ import { newVersionAvailable } from '../../services/appVersion';
 
 // Ce que le faux Worker répond à un calcul : un résultat, ou un bail perdu.
 let solveReply: Record<string, unknown> = { type: 'done', result: '{"courses":[]}', cancelled: false };
-const solveMessages: any[] = [];
+// Messages envoyés au faux Worker, lus champ par champ.
+type WorkerMessage = { type: string; lease?: unknown };
+const solveMessages: WorkerMessage[] = [];
 
 class FakeWorker {
   onmessage: ((event: MessageEvent) => void) | null = null;
   onerror: ((event: ErrorEvent) => void) | null = null;
-  postMessage(message: any) {
+  postMessage(message: WorkerMessage) {
     if (message.type === 'cancel' || message.type === 'renew_now' || message.type === 'init') return;
     const reply = message.type === 'version' ? { type: 'version', version: '0.1.0+moteur' } : solveReply;
     if (message.type !== 'version') solveMessages.push(message);
@@ -39,13 +41,13 @@ class FakeWorker {
   terminate() {}
 }
 
-function makeRefs() {
+function makeRefs(): Parameters<typeof useClientSolve>[0] {
   return {
     loading: ref(false), solverProgress: ref(null), solverElapsedSeconds: ref(null), solverTimeLimitSeconds: ref(null),
     solverKind: ref(null), solverPipelineStep: ref(1), solverPipelineTotalSteps: ref(1), solverMetrics: ref(null),
     solverInitialMetrics: ref(null), solverSecondsSinceImprovement: ref(null), solverStopRule: ref(null),
     solverRefreshSeconds: ref(3), solverReport: ref(null), solverNotice: ref(null),
-  } as any;
+  };
 }
 
 describe('calcul dans le navigateur sous bail', () => {
@@ -69,7 +71,7 @@ describe('calcul dans le navigateur sous bail', () => {
     expect(api.postSolverResult).toHaveBeenCalledWith('COURSE_PLACEMENT', expect.objectContaining({
       lease_id: 'bail-1', engine_version: '0.1.0+moteur', step: 1, keep_lease: false, cancelled: false,
     }));
-    expect(refs.solverReport.value.outcome).toBe('done');
+    expect(refs.solverReport.value?.outcome).toBe('done');
     expect(api.releaseSolveLease).not.toHaveBeenCalled();
   });
 
@@ -94,7 +96,7 @@ describe('calcul dans le navigateur sous bail', () => {
     window.dispatchEvent(new Event('online'));
     await expect(pending).resolves.toEqual({ cancelled: false });
     expect(api.postSolverResult).toHaveBeenCalledTimes(2);
-    expect(refs.solverReport.value.outcome).toBe('done');
+    expect(refs.solverReport.value?.outcome).toBe('done');
     expect(refs.solverNotice.value).toBeNull();
   });
 

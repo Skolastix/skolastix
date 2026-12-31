@@ -8,9 +8,10 @@ import { isModulePage, loadModuleLlmTools,
   missingFrontendModules, resetModuleRegistry, setAppHost,
 } from './registry';
 import type { AppHost } from './registry';
+import type { QueryClient } from '@tanstack/vue-query';
 
 // Critère du lot 6 (specs/archive/plan_modularite.md) : un panneau de module s'affiche sans modifier App.vue.
-const DemoPanel = defineComponent({ props: ['panel'], setup: (props: any) => () => h('div', { class: 'demo-panel' }, `Panneau ${props.panel.id}`) });
+const DemoPanel = defineComponent({ props: ['panel'], setup: (props) => () => h('div', { class: 'demo-panel' }, `Panneau ${props.panel.id}`) });
 const DemoWidget = defineComponent({ setup: () => () => h('span', 'widget') });
 
 const loaders = {
@@ -95,7 +96,7 @@ describe('registre des modules frontend', () => {
 
   it('monte les couches d\'un module et lui transmet l\'hôte, dont il reçoit les branchements', async () => {
     const host: AppHost = {
-      loading: ref(false), reloadData: () => {}, notify: () => {}, notifyError: () => {}, dismissNotification: () => {}, queryClient: {} as any,
+      loading: ref(false), reloadData: () => {}, notify: () => {}, notifyError: () => {}, dismissNotification: () => {}, queryClient: {} as QueryClient,
       invalidateResource: () => {}, loadUiSchema: async () => ({}),
       selection: { resourceKey: ref('schools'), selectedIds: ref([]), record: ref({}), leafId: ref(undefined) },
       navigate: () => {}, setSidePanelWidth: () => {}, openRecordForm: async () => null,

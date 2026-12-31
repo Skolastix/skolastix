@@ -26,6 +26,7 @@ vi.mock('../../services/pwa', () => ({ notifyLocally: vi.fn(async () => {}) }));
 
 import * as api from './api';
 import { setupSolver } from './solver';
+import type { AppHost } from '../registry';
 
 const host = { loading: ref(false), reloadData: vi.fn(), notify: vi.fn() };
 
@@ -37,7 +38,7 @@ describe('placement d\'une sélection', () => {
   });
 
   it('navigateur : transmet la sélection et ses réglages, puis affiche le bilan', async () => {
-    const hooks = setupSolver(host as any);
+    const hooks = setupSolver(host as unknown as AppHost);
     const result = await hooks.rpcOverride!('rpc_start_course_placement', { course_ids: [4, 9], max_no_progress_seconds: 20, soft_freeze: true });
     expect(result).toEqual({ status: 'success', mutated_resources: ['courses'] });
     expect(takePlacementSnapshot).toHaveBeenCalledWith([4, 9], true);
@@ -48,7 +49,7 @@ describe('placement d\'une sélection', () => {
   // Mode exclusif (audit d'architecture SEP-1) : le verrou est pris avant de fermer l'assistant ; un
   // refus (calcul déjà en cours, moteur périmé) s'y affiche, et rien n'est lancé.
   it('navigateur : prend le verrou avant de fermer l\'assistant, et un refus y remonte', async () => {
-    const hooks = setupSolver(host as any);
+    const hooks = setupSolver(host as unknown as AppHost);
     await hooks.rpcOverride!('rpc_start_course_placement', { course_ids: [4] });
     expect(claim).toHaveBeenCalledWith('COURSE_PLACEMENT', { course_ids: [4] });
     expect(claim.mock.invocationCallOrder[0]).toBeLessThan(runSolve.mock.invocationCallOrder[0]);
@@ -60,7 +61,7 @@ describe('placement d\'une sélection', () => {
   });
 
   it('navigateur, sans sélection : placement complet, ni photo ni bilan', async () => {
-    const hooks = setupSolver(host as any);
+    const hooks = setupSolver(host as unknown as AppHost);
     await hooks.rpcOverride!('rpc_start_course_placement', { course_ids: undefined });
     expect(runSolve).toHaveBeenCalledWith('COURSE_PLACEMENT', undefined, undefined, { maxNoProgressSeconds: undefined, softFreeze: false });
     expect(takePlacementSnapshot).not.toHaveBeenCalled();
@@ -70,8 +71,9 @@ describe('placement d\'une sélection', () => {
 
   it('serveur : photo avant l\'appel, bilan à la fin du calcul suivi', async () => {
     vi.mocked(api.fetchSolverMode).mockResolvedValue({ execution_mode: 'server' });
-    vi.mocked(api.fetchTimetableStatus).mockResolvedValue({ status: 'NOT_SOLVING' } as any);
-    const hooks = setupSolver(host as any);
+    // État réduit à son statut : le reste n'est pas lu ici.
+    vi.mocked(api.fetchTimetableStatus).mockResolvedValue({ status: 'NOT_SOLVING' } as Awaited<ReturnType<typeof api.fetchTimetableStatus>>);
+    const hooks = setupSolver(host as unknown as AppHost);
     expect(await hooks.rpcOverride!('rpc_start_course_placement', { course_ids: [4], soft_freeze: false })).toBeNull();
     expect(takePlacementSnapshot).toHaveBeenCalledWith([4], false);
     hooks.backgroundJobStarted!();

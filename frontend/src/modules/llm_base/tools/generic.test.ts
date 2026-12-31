@@ -1,9 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
-import type { LlmToolContext } from '../../registry';
+import type { AppHost, LlmToolContext } from '../../registry';
+import type { GenericRecord } from '../../../services/api';
 
 // Schéma publié réduit : deux objets, une relation simple, une relation multiple, une énumération.
 vi.mock('../context', async (importOriginal) => {
-  const actual: any = await importOriginal();
+  const actual = await importOriginal<typeof import('../context')>();
   return {
     ...actual,
     loadSchema: async () => ({
@@ -42,7 +43,7 @@ vi.mock('../screens', () => ({ loadScreens: async () => [], screenForResource: (
 
 const { genericTools, describeFields, genericResources } = await import('./generic');
 
-const data: Record<string, any[]> = {
+const data: Record<string, GenericRecord[]> = {
   courses: [
     { id: 1, name: 'Maths 6eA', duration_minutes: 60, status: 'PLACED', subject_id: 7, division_ids: [10] },
     { id: 2, name: 'Maths 6eB', duration_minutes: 60, status: 'UNPLACED', subject_id: 7, division_ids: [11] },
@@ -52,9 +53,12 @@ const data: Record<string, any[]> = {
   subjects: [{ id: 7, name: 'Mathématiques' }, { id: 8, name: 'EPS' }],
   students: [{ id: 5, last_name: 'Martin', division_id: 10, birth_date: '2014-03-02', email: 'e@example.fr', accompaniment_project_ids: [1] }],
 };
-const context: LlmToolContext = { host: {} as any, readAll: async (resource) => data[resource] || [], displayName: async () => null, budget: 4000 };
+const context: LlmToolContext = { host: {} as AppHost, readAll: async (resource) => data[resource] || [], displayName: async () => null, budget: 4000 };
 const tool = (name: string) => genericTools.find((t) => t.name === name)!;
-type ReadResult = { record?: unknown; records?: unknown[]; omitted_personal_fields?: string[] };
+type ReadResult = {
+  record?: Record<string, unknown>; records?: unknown[]; omitted_personal_fields?: string[];
+  total?: number; returned?: number; truncated?: boolean; durations_in_hours?: string[];
+};
 
 describe('outils génériques de l\'assistant', () => {
   it('liste les objets lisibles, sans comptes ni assistants', async () => {
@@ -70,9 +74,9 @@ describe('outils génériques de l\'assistant', () => {
   });
 
   it('cherche par domaine, y compris sur un champ multiple, et rend les relations par leur nom', async () => {
-    const result: any = await tool('search_records').execute({
+    const result = await tool('search_records').execute({
       resource: 'courses', domain: [['status', '=', 'UNPLACED'], ['division_ids', '=', 11]], fields: ['name', 'subject_id', 'division_ids'],
-    }, context);
+    }, context) as ReadResult;
     expect(result.total).toBe(2);
     expect(result.records).toEqual([
       { id: 2, name: 'Maths 6eB', subject_id: { id: 7, name: 'Mathématiques' }, division_ids: ['6eB'] },
@@ -86,27 +90,27 @@ describe('outils génériques de l\'assistant', () => {
   });
 
   it('tronque au budget et le signale', async () => {
-    const result: any = await tool('search_records').execute({ resource: 'courses' }, { ...context, budget: 150 });
+    const result = await tool('search_records').execute({ resource: 'courses' }, { ...context, budget: 150 }) as ReadResult;
     expect(result.truncated).toBe(true);
     expect(result.total).toBe(3);
     expect(result.returned).toBeLessThan(3);
   });
 
   it('agrège sans renvoyer de lignes, un cours multi-classes comptant dans chacune', async () => {
-    const result: any = await tool('aggregate').execute({
+    const result = await tool('aggregate').execute({
       resource: 'courses', group_by: ['division_ids'], measures: [{ op: 'count' }, { op: 'sum', field: 'duration_minutes' }],
-    }, context);
+    }, context) as ReadResult;
     expect(result.records).toEqual([
       { division_ids: '6eA', count: 2, sum_duration_minutes: 3 },
       { division_ids: '6eB', count: 2, sum_duration_minutes: 3 },
     ]);
     expect(result.durations_in_hours).toEqual(['duration_minutes']);
-    const total: any = await tool('aggregate').execute({ resource: 'courses', domain: [['status', '=', 'UNPLACED']] }, context);
+    const total = await tool('aggregate').execute({ resource: 'courses', domain: [['status', '=', 'UNPLACED']] }, context) as ReadResult;
     expect(total.records).toEqual([{ count: 2 }]);
   });
 
   it('lit un enregistrement par son identifiant', async () => {
-    const result: any = await tool('get_record').execute({ resource: 'courses', id: 1, fields: ['name', 'status'] }, context);
+    const result = await tool('get_record').execute({ resource: 'courses', id: 1, fields: ['name', 'status'] }, context) as ReadResult;
     expect(result.record).toEqual({ id: 1, name: 'Maths 6eA', status: 'PLACED' });
     await expect(tool('get_record').execute({ resource: 'courses', id: 99 }, context)).rejects.toThrow('Aucun enregistrement');
   });
@@ -131,14 +135,14 @@ describe('outils génériques de l\'assistant', () => {
   it('présente les durées en heures : description, lecture, filtre et agrégat', async () => {
     const fields = await describeFields('courses');
     expect(fields.find((f) => f.name === 'duration_minutes')).toMatchObject({ type: 'duration', unit: 'heures' });
-    const long: any = await tool('search_records').execute({
+    const long = await tool('search_records').execute({
       resource: 'courses', domain: [['duration_minutes', '>=', 1.5]], fields: ['name', 'duration_minutes'],
-    }, context);
+    }, context) as ReadResult;
     expect(long.records).toEqual([{ id: 3, name: 'EPS 6eA-6eB', duration_minutes: 2 }]);
     expect(long.durations_in_hours).toEqual(['duration_minutes']);
-    const record: any = await tool('get_record').execute({ resource: 'courses', id: 1, fields: ['duration_minutes'] }, context);
-    expect(record.record.duration_minutes).toBe(1);
-    const byDuration: any = await tool('aggregate').execute({ resource: 'courses', group_by: ['duration_minutes'], measures: [{ op: 'avg', field: 'duration_minutes' }] }, context);
+    const record = await tool('get_record').execute({ resource: 'courses', id: 1, fields: ['duration_minutes'] }, context) as ReadResult;
+    expect(record.record?.duration_minutes).toBe(1);
+    const byDuration = await tool('aggregate').execute({ resource: 'courses', group_by: ['duration_minutes'], measures: [{ op: 'avg', field: 'duration_minutes' }] }, context) as ReadResult;
     expect(byDuration.records).toEqual([
       { duration_minutes: '1', avg_duration_minutes: 1 },
       { duration_minutes: '2', avg_duration_minutes: 2 },

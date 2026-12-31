@@ -8,18 +8,19 @@ import { describe, it, expect, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import GenericForm from './GenericForm.vue';
+import type { FieldDef, LayoutNode } from '../types/ui';
 
 vi.mock('../services/api', async (importOriginal) => ({
-  ...(await importOriginal<any>()),
+  ...(await importOriginal<typeof import('../services/api')>()),
   fetchGenericActions: vi.fn(async () => []),
 }));
 
-const CHAMPS: any[] = [
+const CHAMPS: FieldDef[] = [
   { key: 'notes', label: 'Notes', type: 'text', help: 'Aide des notes.' },
   { key: 'nom', label: 'Nom', type: 'text' },
 ];
 
-function monter(groupe: any) {
+function monter(groupe: Partial<LayoutNode>) {
   setActivePinia(createPinia());
   return mount(GenericForm, {
     props: {

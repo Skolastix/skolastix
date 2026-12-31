@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { evaluateDomain } from './domain';
+import { evaluateDomain, type DomainNode } from './domain';
 import {
   countKey, countMatching, donutData, fillTemplate, guidedPlan, menuTiles, recordsCountOf, screenBadge, sortCounters, statsRows, stepDetail,
   stepState, tileCountRequests, tileRecordResources, tileResources, trailLayout, trailPerRow,
@@ -14,7 +14,7 @@ const courses = [
 
 describe('tuiles du tableau de bord', () => {
   it('compte exactement les lignes que la liste filtrée afficherait', () => {
-    const domain: any = [['status', '=', 'UNPLACED']];
+    const domain: DomainNode = [['status', '=', 'UNPLACED']];
     expect(countMatching(courses, domain)).toBe(courses.filter((c) => evaluateDomain(c, domain)).length);
     expect(countMatching(courses, [['teacher_ids', '=', false]])).toBe(1);
     expect(countMatching(courses, [])).toBe(3);
@@ -56,7 +56,7 @@ describe('tuiles du tableau de bord', () => {
   });
 
   it('trie les points à traiter par gravité puis par étape, sans ceux à zéro', () => {
-    const tile = (id: string, severity: any, step: string): TileConfig => ({ id, type: 'counter', severity, step });
+    const tile = (id: string, severity: TileConfig['severity'], step: string): TileConfig => ({ id, type: 'counter', severity, step });
     const sorted = sortCounters([
       { tile: tile('a', 'warning', 'school'), count: 1 },
       { tile: tile('b', 'error', 'placement'), count: 3 },
@@ -68,7 +68,7 @@ describe('tuiles du tableau de bord', () => {
   });
 
   it('range un point encore en calcul à sa place, et garde ceux à zéro sur demande', () => {
-    const tile = (id: string, severity: any, step: string): TileConfig => ({ id, type: 'counter', severity, step });
+    const tile = (id: string, severity: TileConfig['severity'], step: string): TileConfig => ({ id, type: 'counter', severity, step });
     const counters = [
       { tile: tile('a', 'warning', 'school'), count: 1 },
       { tile: tile('b', 'error', 'placement'), count: 0, pending: true },

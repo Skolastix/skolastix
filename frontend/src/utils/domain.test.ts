@@ -6,7 +6,7 @@
  * rien ici, tout est pur.
  */
 import { describe, it, expect } from 'vitest';
-import { evaluateDomain, domainTreeToPrefix, prefixToDomainTree, appendConditionWithAnd, isFieldFilterableInDomain, asFilterField, type DomainNode, type DomainGroupNode, type DomainContext } from './domain';
+import { evaluateDomain, domainTreeToPrefix, prefixToDomainTree, appendConditionWithAnd, isFieldFilterableInDomain, asFilterField, type DomainNode, type DomainGroupNode, type DomainConditionNode, type DomainContext } from './domain';
 
 describe('evaluateDomain', () => {
   it('retourne true pour un domaine vide (aucun filtre actif)', () => {
@@ -68,7 +68,7 @@ describe('evaluateDomain', () => {
   it('ne lève jamais sur un domaine structurellement invalide — repli sur true', () => {
     const consoleWarn = console.warn;
     console.warn = () => {};
-    expect(evaluateDomain({ a: 1 }, ['&', ['a', '=', 1]] as any)).toBe(true); // '&' incomplet
+    expect(evaluateDomain({ a: 1 }, ['&', ['a', '=', 1]] as DomainNode)).toBe(true); // '&' incomplet
     console.warn = consoleWarn;
   });
 });
@@ -216,7 +216,7 @@ describe('liste multiple', () => {
   it('convertit le sous-filtre d\'un « correspond à » entre arbre et notation préfixée', () => {
     const domain: DomainNode = ['&', ['name', 'ilike', 'x'], ['teacher_ids', 'any', ['|', ['first_name', '=', 'Ada'], ['first_name', '=', 'Alan']]]];
     const tree = prefixToDomainTree(domain);
-    const anyNode = tree.children[1] as any;
+    const anyNode = tree.children[1] as DomainConditionNode;
     expect(anyNode.operator).toBe('any');
     expect(anyNode.value).toEqual({ connector: '|', children: [{ field: 'first_name', operator: '=', value: 'Ada' }, { field: 'first_name', operator: '=', value: 'Alan' }] });
     expect(domainTreeToPrefix(tree)).toEqual(domain);

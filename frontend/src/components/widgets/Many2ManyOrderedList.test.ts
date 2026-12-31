@@ -15,14 +15,16 @@ import Many2ManyOrderedList from './Many2ManyOrderedList.vue';
 import { useNotificationStore } from '../../stores/notifications';
 import { RESOURCE_SCHEMA_KEY, createResourceSchema } from '../../services/resourceSchema';
 import { resetRelatedRecords } from '../../services/relatedRecords';
+import type { Screen } from '../../services/screens';
+import type { RelationWidgetParams } from '../../utils/relationColumns';
 
 const navigate = vi.fn();
 vi.mock('../../modules/registry', () => ({ getAppHost: () => ({ navigate }) }));
 vi.mock('../../services/screens', () => ({
   loadScreens: vi.fn(async () => [{ id: 'subjects_constraints_tab', path: ['ressources_root', 'subjects_setting', 'subjects_constraints_tab'] }]),
-  screenById: (screens: any[], id: string) => screens.find((s: any) => s.id === id),
+  screenById: (screens: Screen[], id: string) => screens.find((s) => s.id === id),
   screenForResource: () => undefined,
-  screenUrl: (screen: any, options: any) => `/${screen.path.join('/')}${options.ids.length ? `?id=${options.ids.join(',')}` : ''}`,
+  screenUrl: (screen: Screen, options: { ids: number[] }) => `/${screen.path.join('/')}${options.ids.length ? `?id=${options.ids.join(',')}` : ''}`,
 }));
 
 // Enregistrements liés lus par identifiant (services/relatedRecords.ts, audit FRONT-1).
@@ -47,7 +49,7 @@ const FIELD = {
   ],
 };
 
-function monter(props: any = {}) {
+function monter(props: Partial<InstanceType<typeof Many2ManyOrderedList>['$props']> = {}) {
   const pinia = createPinia();
   setActivePinia(pinia);
   return mount(Many2ManyOrderedList, {
@@ -61,7 +63,7 @@ const HANDLE = { columns: [{ key: 'sequence_order', widget: 'handle' }] };
 
 describe('Many2ManyOrderedList — poignées et retrait', () => {
   it("masque la poignée quand invisibleExpr est vrai pour la fiche (contrainte qui n'est pas « Imposer un ordre »)", () => {
-    const params = { columns: [{ key: 'sequence_order', widget: 'handle', invisibleExpr: [['type', '!=', 'ORDER']] }] };
+    const params: RelationWidgetParams = { columns: [{ key: 'sequence_order', widget: 'handle', invisibleExpr: [['type', '!=', 'ORDER']] }] };
     expect(monter({ widgetParams: params, parentRecord: { type: 'FORBID_CONSECUTIVE' } }).findAll('.drag-handle')).toHaveLength(0);
     expect(monter({ widgetParams: params, parentRecord: { type: 'ORDER' } }).findAll('.drag-handle')).toHaveLength(2);
   });
@@ -155,7 +157,7 @@ describe('Many2ManyOrderedList — poignées et retrait', () => {
       },
     });
     const add = w.findComponent({ name: 'SearchableSelect' });
-    expect(add.props('options').map((o: any) => o.value)).toEqual([3]);
+    expect(add.props('options').map((o: { value: unknown }) => o.value)).toEqual([3]);
     expect(add.props('relation')).toMatchObject({ defaults: { level: 'A' }, allowedIds: [1, 3] });
     expect(add.props('placeholder')).toBe('Ajouter un cours');
     expect(w.findAll('.delete-btn')).toHaveLength(0);
@@ -190,7 +192,7 @@ describe('Many2ManyOrderedList — liste en consultation', () => {
     { key: 'is_optional', label: 'Optionnelle' },
   ];
 
-  function consulter(widgetParams: any) {
+  function consulter(widgetParams: RelationWidgetParams) {
     return mount(Many2ManyOrderedList, {
       props: { modelValue: [1, 3], field: CONTRAINTES, disabled: true, widgetParams },
       global: { plugins: [createPinia()] },

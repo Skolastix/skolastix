@@ -10,7 +10,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 
 vi.mock('./api', async (importOriginal) => ({
-  ...(await importOriginal<any>()),
+  ...(await importOriginal<typeof import('./api')>()),
   fetchStudentTimetable: vi.fn(async (id: number) => ({
     student: { id, name: 'Paul Martin', division: '4B', groups: [] }, date: '2026-12-28',
     fragments: [{ course_id: 7, timeslot_id: 12, duration_minutes: 30, week_type: 'W', partial: true }],
@@ -24,22 +24,28 @@ vi.mock('./components/TimetableGrid.vue', () => ({
 vi.mock('./components/PlacementConflictDialog.vue', () => ({ __esModule: true, default: { template: '<div />' } }));
 vi.mock('./components/QuickCourseDialog.vue', () => ({ __esModule: true, default: { template: '<div />' } }));
 
-import { setAppHost } from '../registry';
+import { setAppHost, type AppHost } from '../registry';
+import type { Course } from './types';
 import { useGridStore } from './stores/grid';
 import TimetableView from './TimetableView.vue';
 import { courses, selectedTeacherIds, selectedDivisionIds, selectedStudentIds, setupTimetable } from './timetable';
 
 const notify = vi.fn();
 
+// Attributs reçus par la grille (bouchon sans props déclarées : tout reste dans $attrs).
+type GridAttrs = Record<string, unknown> & {
+  studentCourses: Array<{ id: number; duration_minutes: number; student_piece: { student_id: number } }>;
+};
+
 beforeEach(() => {
   setActivePinia(createPinia());
-  const host = { notify, loading: ref(false) } as any;
+  const host = { notify, loading: ref(false) } as unknown as AppHost;
   setAppHost(host);
   setupTimetable(host);
   selectedTeacherIds.value = [];
   selectedDivisionIds.value = [1];
   selectedStudentIds.value = [];
-  courses.value = [{ id: 7, timeslot_id: 12, teacher_ids: [5], division_ids: [2], week_type: 'W', duration_minutes: 60 } as any];
+  courses.value = [{ id: 7, timeslot_id: 12, teacher_ids: [5], division_ids: [2], week_type: 'W', duration_minutes: 60 } as Course];
 });
 
 async function monter(context?: { resourceKey: string; recordIds: number[] }) {
@@ -51,7 +57,7 @@ async function monter(context?: { resourceKey: string; recordIds: number[] }) {
 describe('TimetableView — onglet « Emploi du temps » d\'une fiche', () => {
   it('fiche enseignant : la seule ressource de la fiche, une grille, deux semaines, sans barre', async () => {
     const { grid } = await monter({ resourceKey: 'teachers', recordIds: [5] });
-    const props = grid().vm.$attrs as Record<string, any>;
+    const props = grid().vm.$attrs as GridAttrs;
     expect(props.selectedTeacherIds).toEqual([5]);
     expect(props.selectedDivisionIds).toEqual([]);
     expect(props.hideFilterBar).toBe(true);
@@ -63,14 +69,14 @@ describe('TimetableView — onglet « Emploi du temps » d\'une fiche', () => {
 
   it('fiche groupe : le groupe est passé à la grille', async () => {
     const { grid } = await monter({ resourceKey: 'groups', recordIds: [3] });
-    expect((grid().vm.$attrs as any).selectedGroupIds).toEqual([3]);
+    expect(grid().vm.$attrs.selectedGroupIds).toEqual([3]);
   });
 
   it('fiche élève : son emploi du temps effectif, calculé pour la fiche seule', async () => {
     const { grid } = await monter({ resourceKey: 'students', recordIds: [9] });
-    const props = grid().vm.$attrs as any;
+    const props = grid().vm.$attrs as GridAttrs;
     expect(props.selectedStudentIds).toEqual([9]);
-    expect(props.studentCourses.map((c: any) => [c.id, c.duration_minutes, c.student_piece.student_id])).toEqual([[7, 30, 9]]);
+    expect(props.studentCourses.map((c) => [c.id, c.duration_minutes, c.student_piece.student_id])).toEqual([[7, 30, 9]]);
     expect(selectedStudentIds.value).toEqual([]);
   });
 
@@ -98,7 +104,7 @@ describe('TimetableView — onglet « Emploi du temps » d\'une fiche', () => {
 
     it('visualiseur (sans contexte) : les filtres partagés, et la barre', async () => {
     const { grid } = await monter();
-    const props = grid().vm.$attrs as any;
+    const props = grid().vm.$attrs as GridAttrs;
     expect(props.selectedDivisionIds).toEqual([1]);
     expect(props.hideFilterBar).toBeUndefined();
     grid().vm.$emit('update:selectedTeacherIds', [8]);

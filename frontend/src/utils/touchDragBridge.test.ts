@@ -37,7 +37,7 @@ beforeEach(() => {
   target.addEventListener('dragenter', () => events.push('dragenter'));
   target.addEventListener('dragover', (e) => { events.push('dragover'); e.preventDefault(); });
   target.addEventListener('drop', (e) => { events.push('drop'); dropped = e.dataTransfer!.getData('text/plain'); });
-  document.elementFromPoint = vi.fn((x: number) => (x > 100 ? target : source)) as any;
+  document.elementFromPoint = vi.fn((x: number) => (x > 100 ? target : source));
 });
 
 afterEach(() => {
@@ -70,7 +70,7 @@ describe('touchDragBridge', () => {
   it('un lâcher hors d\'une cible qui accepte ne dépose rien', () => {
     const refuser = document.createElement('div'); // cible sans gestionnaire : refuse le dépôt
     document.body.appendChild(refuser);
-    document.elementFromPoint = vi.fn((x: number) => (x > 100 ? refuser : source)) as any;
+    document.elementFromPoint = vi.fn((x: number) => (x > 100 ? refuser : source));
     touch('touchstart', source, 10, 10);
     vi.advanceTimersByTime(400);
     touch('touchmove', source, 200, 10);

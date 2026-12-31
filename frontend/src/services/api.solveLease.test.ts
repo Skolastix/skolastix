@@ -8,7 +8,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-function mockResponse(status: number, body: any = {}, headers: Record<string, string> = {}) {
+function mockResponse(status: number, body: unknown = {}, headers: Record<string, string> = {}) {
   return {
     ok: status >= 200 && status < 300,
     status,

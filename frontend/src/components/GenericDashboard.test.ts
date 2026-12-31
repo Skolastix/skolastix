@@ -11,8 +11,8 @@ const fetchList = vi.fn();
 vi.mock('../services/api', () => ({ fetchAllGenericItems: (key: string) => fetchAll(key), fetchGenericList: (...args: unknown[]) => fetchList(...args) }));
 vi.mock('../services/screens', () => ({
   loadScreens: async () => [{ id: 'courses_list_tab', path: ['timetable_root', 'courses_list_tab'], title: 'Cours', resources: ['courses'] }],
-  screenById: (screens: any[], id: string) => screens.find((screen) => screen.id === id),
-  screenUrl: (screen: any, options: any) => `/${screen.path.join('/')}?domain=${JSON.stringify(options.domain)}`,
+  screenById: (screens: Screen[], id: string) => screens.find((screen) => screen.id === id),
+  screenUrl: (screen: Screen, options: { domain?: unknown }) => `/${screen.path.join('/')}?domain=${JSON.stringify(options.domain)}`,
 }));
 const navigate = vi.fn();
 const triggerAction = vi.fn();
@@ -20,8 +20,10 @@ vi.mock('../modules/registry', () => ({ getAppHost: () => ({ navigate, triggerAc
 
 import GenericDashboard from './GenericDashboard.vue';
 import { QUERY_CLIENT_CONFIG } from '../services/queryClientConfig';
+import type { Screen } from '../services/screens';
+import type { TileConfig } from '../types/ui';
 
-const DATA: Record<string, any[]> = {
+const DATA: Record<string, Array<Record<string, unknown>>> = {
   courses: [
     { id: 1, status: 'PLACED' },
     { id: 2, status: 'UNPLACED' },
@@ -30,7 +32,7 @@ const DATA: Record<string, any[]> = {
   divisions: [{ id: 1 }],
 };
 
-const TILES: any[] = [
+const TILES: TileConfig[] = [
   { id: 'school', type: 'step', sequence: 10, title: 'Établissement', resourceKey: 'divisions',
     detail: { label: '%{count} classes' } },
   { id: 'placement', type: 'step', sequence: 40, title: 'Placement', resourceKey: 'courses',
@@ -149,7 +151,7 @@ describe('GenericDashboard', () => {
 
   it('une seule ligne et une action déclarée : l\'action s\'ouvre sur cette ligne au lieu de la liste', async () => {
     fetchList.mockResolvedValue({ total: 1, items: [{ id: 2 }] });
-    const tiles = [{ id: 'one', type: 'counter', sequence: 40, severity: 'blocking', title: 'À décomposer',
+    const tiles: TileConfig[] = [{ id: 'one', type: 'counter', sequence: 40, severity: 'blocking', title: 'À décomposer',
       resourceKey: 'courses', domain: [['id', '=', 2]], screen: 'courses_list_tab', singleRecordAction: 'compose_course' }];
     const wrapper = await mountDashboard(tiles);
     await wrapper.find('.counter-open').trigger('click');

@@ -8,23 +8,24 @@ import { describe, it, expect, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import GenericForm from './GenericForm.vue';
+import type { FieldDef, FormConfig, FormElement } from '../types/ui';
 
 vi.mock('../services/api', async (importOriginal) => ({
-  ...(await importOriginal<any>()),
+  ...(await importOriginal<typeof import('../services/api')>()),
   fetchGenericActions: vi.fn(async () => []),
 }));
 
-const CHAMPS: any[] = [
+const CHAMPS: FieldDef[] = [
   { key: 'annee', label: 'Millésime', type: 'number' },
   { key: 'separateur', label: 'Séparateur', type: 'text' },
   { key: 'numerotation', label: 'Numérotation', type: 'text' },
 ];
-const LAYOUT = [
+const LAYOUT: FormElement[] = [
   { id: 'g1', type: 'group', label: 'Année scolaire', col: 1, children: [{ key: 'annee' }] },
   { id: 'g2', type: 'group', label: 'Nommage des groupes', col: 1, children: [{ key: 'separateur' }, { key: 'numerotation' }] },
 ];
 
-async function monter(formConfig: any) {
+async function monter(formConfig: FormConfig) {
   setActivePinia(createPinia());
   const wrapper = mount(GenericForm, {
     props: {
@@ -34,7 +35,7 @@ async function monter(formConfig: any) {
       inline: true,
       formConfig: { fields: LAYOUT, ...formConfig },
       // Fiche reliée par v-model, comme dans un écran : le parent renvoie chaque saisie.
-      'onUpdate:modelValue': (value: any) => wrapper.setProps({ modelValue: value }),
+      'onUpdate:modelValue': (value: Record<string, unknown>) => wrapper.setProps({ modelValue: value }),
     },
     attachTo: document.body,
     global: { stubs: { BaseModal: true, GenericWizard: true, ReportPrintMenu: true } },

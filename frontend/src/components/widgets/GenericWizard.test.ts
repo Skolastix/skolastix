@@ -21,7 +21,7 @@ const GROUPE_PERIMETRE = {
   ],
 };
 
-function monter(fields: any[]) {
+function monter(fields: unknown[]) {
   setActivePinia(createPinia());
   return mount(GenericWizard, {
     props: {

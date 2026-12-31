@@ -11,11 +11,12 @@
  * champ (voir composables/screenFields.ts::buildColumnsConfig), une colonne sans en-tête n'ayant pas de sens.
  */
 import { describe, it, expect } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import GenericForm from './GenericForm.vue';
+import type { FieldDef, FormConfig } from '../types/ui';
 
-function monter(fields: any[], formConfig?: any, inline = true) {
+function monter(fields: FieldDef[], formConfig?: FormConfig, inline = true) {
   setActivePinia(createPinia());
   return mount(GenericForm, {
     props: {
@@ -30,10 +31,10 @@ function monter(fields: any[], formConfig?: any, inline = true) {
   });
 }
 
-const CHAMP_NOM = { key: 'nom', label: 'Nom', type: 'text' };
+const CHAMP_NOM: FieldDef = { key: 'nom', label: 'Nom', type: 'text' };
 
 /** Style inline effectivement posé sur le widget d'un champ (le voisin direct de son label). */
-function colonnesDuWidget(wrapper: any, index = 0) {
+function colonnesDuWidget(wrapper: VueWrapper, index = 0) {
   const conteneur = wrapper.find('.fields-layout-container');
   const enfants = Array.from(conteneur.element.children) as HTMLElement[];
   // La cellule du libellé (.form-label-cell) contient le <label> et, à côté, l'aide et le badge.

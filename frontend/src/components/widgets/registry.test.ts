@@ -67,7 +67,7 @@ describe('enveloppe many2one : domain, context, avatar', () => {
   ];
   const field = { key: 'project_id', label: 'Dispositif', type: 'select', resource: 'projects', options: projects };
 
-  function monter(name: string, attrs: Record<string, any>) {
+  function monter(name: string, attrs: Record<string, unknown>) {
     const component = resolveWidget(name, field, 'form')!.component;
     return mount(component, { attrs, global: { stubs: { SearchableSelect: true } } });
   }
@@ -80,7 +80,7 @@ describe('enveloppe many2one : domain, context, avatar', () => {
     });
     const select = w.findComponent({ name: 'SearchableSelect' });
     // P2 n'est pas de l'élève, mais c'est la valeur : elle reste affichée.
-    expect(select.props('options').map((o: any) => o.value)).toEqual([1, 2, 3]);
+    expect(select.props('options').map((o: { value: unknown }) => o.value)).toEqual([1, 2, 3]);
     expect(select.props('relation').allowedIds).toEqual([1, 3]);
   });
 
@@ -92,7 +92,7 @@ describe('enveloppe many2one : domain, context, avatar', () => {
       parentRecord: { student_id: 11 },
     });
     const select = w.findComponent({ name: 'SearchableSelect' });
-    expect(select.props('options').map((o: any) => o.value)).toEqual([2]);
+    expect(select.props('options').map((o: { value: unknown }) => o.value)).toEqual([2]);
     expect(select.props('relation').defaults).toEqual({ student_id: 11 });
   });
 

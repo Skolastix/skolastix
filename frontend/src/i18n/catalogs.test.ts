@@ -17,6 +17,7 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { parse as parseSfc } from 'vue/compiler-sfc';
 import { compilePo } from '../../vite-plugin-po';
+import { isRecord } from '../utils/records';
 
 const FRONTEND = path.resolve(__dirname, '../..');
 const SRC = path.join(FRONTEND, 'src');
@@ -67,13 +68,19 @@ function scan(code: string, file: string, found: Found[]): void {
   visit(source);
 }
 
-function templateExpressions(node: any, out: string[]): void {
-  if (node.type === 5 && node.content?.content) out.push(node.content.content); // {{ }}
-  for (const prop of node.props || []) {
-    if (prop.type === 7 && prop.exp?.content) out.push(prop.exp.content); // :attr, v-if, @event…
+// Nœuds de l'arbre d'un gabarit (@vue/compiler-core) lus champ par champ : texte d'une expression
+// (`content.content` d'une interpolation, `exp.content` d'une directive), enfants et branches.
+const expressionText = (value: unknown) => (isRecord(value) && typeof value.content === 'string' ? value.content : '');
+const nodeList = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+
+function templateExpressions(node: unknown, out: string[]): void {
+  if (!isRecord(node)) return;
+  if (node.type === 5 && expressionText(node.content)) out.push(expressionText(node.content)); // {{ }}
+  for (const prop of nodeList(node.props)) {
+    if (isRecord(prop) && prop.type === 7 && expressionText(prop.exp)) out.push(expressionText(prop.exp)); // :attr, v-if, @event…
   }
-  for (const child of node.children || []) templateExpressions(child, out);
-  if (node.branches) for (const branch of node.branches) templateExpressions(branch, out);
+  for (const child of nodeList(node.children)) templateExpressions(child, out);
+  for (const branch of nodeList(node.branches)) templateExpressions(branch, out);
 }
 
 function collect(): Found[] {

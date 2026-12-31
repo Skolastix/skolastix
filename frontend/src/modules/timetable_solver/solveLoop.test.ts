@@ -7,7 +7,7 @@ import { isBetter, limitsOf, runSolveLoop, type LoopCounters, type LoopIO, type 
 
 function fakeIO(scores: (LoopScore | null)[], overrides: Partial<LoopIO> = {}) {
   const chunks: number[] = [];
-  const posts: any[] = [];
+  const posts: Array<Record<string, unknown>> = [];
   let call = 0;
   const io: LoopIO = {
     solveChunk: (_schedule, seconds) => {
@@ -80,7 +80,7 @@ describe('boucle de paquets', () => {
   });
 
   it('propose une sauvegarde après chaque paquet, en disant si le score a progressé', async () => {
-    const checkpoint = vi.fn(async (_schedule: string, _counters: LoopCounters, _limits: unknown, _improved: boolean) => {});
+    const checkpoint = vi.fn<NonNullable<LoopIO['checkpoint']>>(async () => {});
     const { io } = fakeIO([{ hard: -3, soft: 0 }, { hard: -3, soft: 0 }, { hard: -2, soft: 0 }], { checkpoint });
     await runSolveLoop('{}', { ...limits, totalSeconds: 15 }, 5, io);
     expect(checkpoint.mock.calls.map((call) => call[3])).toEqual([true, false, true]);

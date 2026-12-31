@@ -8,7 +8,7 @@
  * situation attendue dont le message d'erreur explique déjà la sortie.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { mount, DOMWrapper } from '@vue/test-utils';
+import { mount, DOMWrapper, type VueWrapper } from '@vue/test-utils';
 import { defineComponent, h, ref } from 'vue';
 import WebcamCaptureModal from './WebcamCaptureModal.vue';
 
@@ -43,8 +43,8 @@ function fenetre() {
   return new DOMWrapper(document.body);
 }
 
-function libelles(w: any) {
-  return w.findAllComponents({ name: 'BaseButton' }).map((b: any) => b.text().trim());
+function libelles(w: VueWrapper) {
+  return w.findAllComponents({ name: 'BaseButton' }).map((b) => b.text().trim());
 }
 
 /**
@@ -53,9 +53,9 @@ function libelles(w: any) {
  * assertions — un test qui passe en laissant une exception derrière lui n'est pas un test vert.
  * `getTracks` est ajouté à la main, l'implémentation du DOM de test ne le fournissant pas.
  */
-function fluxFactice(pistes: any[] = []) {
+function fluxFactice(pistes: Array<Pick<MediaStreamTrack, 'stop'>> = []) {
   const stream = new MediaStream();
-  (stream as any).getTracks = () => pistes;
+  Object.assign(stream, { getTracks: () => pistes });
   return stream;
 }
 

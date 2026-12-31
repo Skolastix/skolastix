@@ -8,30 +8,31 @@
  * l'état enregistré ; l'assistant garde son pied de page.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { nextTick } from 'vue';
 import GenericForm from './GenericForm.vue';
+import type { FieldDef } from '../types/ui';
 import { hasUnsavedChanges, resetUnsavedChangesForTests } from '../composables/useUnsavedChanges';
 
 vi.mock('../services/api', async (importOriginal) => ({
-  ...(await importOriginal<any>()),
+  ...(await importOriginal<typeof import('../services/api')>()),
   fetchGenericActions: vi.fn(async () => []),
 }));
 
-const FIELDS = [{ key: 'nom', label: 'Nom', type: 'text' }];
+const FIELDS: FieldDef[] = [{ key: 'nom', label: 'Nom', type: 'text' }];
 
 // Monte la fiche et rejoue le v-model du parent (App.vue) : chaque update:modelValue redescend en
 // props, comme dans l'application — c'est cet « écho » qui faussait la référence enregistrée.
-function monter(props: any = {}) {
+function monter(props: Partial<InstanceType<typeof GenericForm>['$props']> = {}) {
   setActivePinia(createPinia());
-  const wrapper: any = mount(GenericForm, {
+  const wrapper = mount(GenericForm, {
     props: {
       title: "Modifier l'élément",
       fields: FIELDS,
       inline: true,
       modelValue: { id: 7, nom: 'Salle A', display_name: 'Salle A' },
-      'onUpdate:modelValue': (value: any) => wrapper.setProps({ modelValue: value }),
+      'onUpdate:modelValue': (value: Record<string, unknown>) => wrapper.setProps({ modelValue: value }),
       ...props,
     },
     attachTo: document.body,
@@ -41,7 +42,7 @@ function monter(props: any = {}) {
 }
 
 // Entrées du menu « Actions » de l'en-tête (téléporté dans le body à l'ouverture).
-async function entreesDuMenu(wrapper: any): Promise<HTMLElement[]> {
+async function entreesDuMenu(wrapper: VueWrapper): Promise<HTMLElement[]> {
   const bouton = wrapper.find('.form-header-actions .dropdown-menu-button button');
   if (!bouton.exists()) return [];
   await bouton.trigger('click');
@@ -49,7 +50,7 @@ async function entreesDuMenu(wrapper: any): Promise<HTMLElement[]> {
   return Array.from(document.body.querySelectorAll('.dropdown-menu-item')) as HTMLElement[];
 }
 
-async function saisir(wrapper: any, value: string) {
+async function saisir(wrapper: VueWrapper, value: string) {
   await wrapper.find('.form-body input[type="text"]').setValue(value);
   await flushPromises();
 }

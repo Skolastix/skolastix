@@ -8,11 +8,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 
-const callInstanceMethod = vi.fn(async () => ({ status: 'success' }));
+const callInstanceMethod = vi.fn<(...args: unknown[]) => Promise<{ status: string }>>(async () => ({ status: 'success' }));
 
 vi.mock('../../services/api', async (importOriginal) => ({
-  ...(await importOriginal<any>()),
-  callInstanceMethod: (...args: any[]) => (callInstanceMethod as any)(...args),
+  ...(await importOriginal<typeof import('../../services/api')>()),
+  callInstanceMethod: (...args: unknown[]) => callInstanceMethod(...args),
 }));
 
 import GenericWizard from './GenericWizard.vue';
@@ -27,7 +27,7 @@ const ETAPE = {
   fields: [{ key: 'info_html', type: 'html', label: ' ' }],
 };
 
-function monter(model: Record<string, any>) {
+function monter(model: Record<string, unknown>) {
   setActivePinia(createPinia());
   return mount(GenericWizard, {
     props: { recordId: 1, resourceKey: 'wizard_course_placements', model, steps: [ETAPE] },
@@ -51,7 +51,7 @@ describe('GenericWizard — assistant ouvert sur une sélection', () => {
     expect(w.find('.wizard-selection-scope').exists()).toBe(false);
     await w.find('form').trigger('submit');
     await flushPromises();
-    const kwargs = (callInstanceMethod.mock.calls[0] as any[])[3].kwargs;
+    const kwargs = (callInstanceMethod.mock.calls[0][3] as { kwargs: unknown }).kwargs;
     // Clé présente mais indéfinie : JSON.stringify l'omet, la méthode garde sa valeur par défaut.
     expect(JSON.parse(JSON.stringify(kwargs))).toEqual({});
   });

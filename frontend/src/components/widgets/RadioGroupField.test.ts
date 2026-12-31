@@ -7,8 +7,10 @@ import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import GenericForm from '../GenericForm.vue';
 import RadioGroupField from './RadioGroupField.vue';
+import type { FieldDef } from '../../types/ui';
 
-const CHAMP: any = {
+// `help` d'une option : lu par RadioGroupField.vue, hors du type commun des options d'un champ.
+const CHAMP = {
   key: 'cible',
   label: 'Priorité de continuité des salles',
   type: 'select',
@@ -17,9 +19,9 @@ const CHAMP: any = {
     { value: 'TEACHER', label: 'Professeurs' },
     { value: 'DIVISION', label: 'Divisions', help: 'Une classe garde sa salle.' },
   ],
-};
+} as FieldDef;
 
-function monter(modelValue: Record<string, any>) {
+function monter(modelValue: Record<string, unknown>) {
   setActivePinia(createPinia());
   return mount(GenericForm, {
     props: { title: 'Fiche', fields: [CHAMP], modelValue: { id: 1, ...modelValue }, inline: true },
@@ -48,7 +50,7 @@ describe('RadioGroupField', () => {
   it('émet la valeur de l\'option choisie', async () => {
     const w = monter({ cible: 'TEACHER' });
     await w.findAll('input[type="radio"]')[1].setValue(true);
-    const emitted = w.emitted('update:modelValue') as any[][] | undefined;
+    const emitted = w.emitted<[Record<string, unknown>]>('update:modelValue');
     expect(emitted?.[emitted.length - 1]?.[0]?.cible).toBe('DIVISION');
     w.unmount();
   });

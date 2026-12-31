@@ -38,13 +38,15 @@ import { newVersionAvailable } from '../../services/appVersion';
 // Réponses du faux Worker à un calcul ; `hold` : la réponse attend que le test la libère.
 let solveReplies: Record<string, unknown>[] = [];
 let hold: Promise<void> | null = null;
-const solveMessages: any[] = [];
-const initMessages: any[] = [];
+// Messages envoyés au faux Worker, lus champ par champ.
+type WorkerMessage = { type: string; checkpoint?: unknown; json?: string; lease?: { body: string } };
+const solveMessages: WorkerMessage[] = [];
+const initMessages: WorkerMessage[] = [];
 
 class FakeWorker {
   onmessage: ((event: MessageEvent) => void) | null = null;
   onerror: ((event: ErrorEvent) => void) | null = null;
-  postMessage(message: any) {
+  postMessage(message: WorkerMessage) {
     if (message.type === 'init') {
       initMessages.push(message);
       return;
@@ -62,13 +64,13 @@ class FakeWorker {
   terminate() {}
 }
 
-function makeRefs() {
+function makeRefs(): Parameters<typeof useClientSolve>[0] {
   return {
     loading: ref(false), solverProgress: ref(null), solverElapsedSeconds: ref(null), solverTimeLimitSeconds: ref(null),
     solverKind: ref(null), solverPipelineStep: ref(1), solverPipelineTotalSteps: ref(1), solverMetrics: ref(null),
     solverInitialMetrics: ref(null), solverSecondsSinceImprovement: ref(null), solverStopRule: ref(null),
     solverRefreshSeconds: ref(3), solverReport: ref(null), solverNotice: ref(null),
-  } as any;
+  };
 }
 
 // Verrou du navigateur simulé (un seul onglet : les noms tenus sont partagés entre « onglets »).
@@ -216,7 +218,7 @@ describe('fermeture et reprise d\'un calcul fait dans le navigateur', () => {
       checkpoint: { leaseId: 'bail-2', step: 1, idByIndex: [100, 200] },
     });
     expect(solveMessages[0].json).toBeUndefined();
-    expect(solveMessages[0].lease.body).toBe('{"lease_id":"bail-2"}');
+    expect(solveMessages[0].lease?.body).toBe('{"lease_id":"bail-2"}');
     expect(api.postSolverResult).toHaveBeenNthCalledWith(1, 'COURSE_PLACEMENT', expect.objectContaining({
       lease_id: 'bail-2', id_by_index: [100, 200], course_ids: [4, 9], soft_freeze: false, keep_lease: true, step: 1,
     }));
@@ -225,7 +227,7 @@ describe('fermeture et reprise d\'un calcul fait dans le navigateur', () => {
     expect(vi.mocked(api.fetchSolverProblem).mock.calls[0][6]).toBe(true);
     expect(solveMessages[1].json).toBeDefined();
     expect(api.postSolverResult).toHaveBeenNthCalledWith(2, 'COURSE_PLACEMENT', expect.objectContaining({ lease_id: 'bail-2', step: 2, keep_lease: false }));
-    expect(refs.solverReport.value.outcome).toBe('done');
+    expect(refs.solverReport.value?.outcome).toBe('done');
     expect(await store.get('college')).toBeNull();
     expect(heldLocks.size).toBe(0);
   });

@@ -8,7 +8,7 @@
 // l'état d'un test précédent.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-function mockResponse(init: { status?: number; headers?: Record<string, string>; body?: any } = {}) {
+function mockResponse(init: { status?: number; headers?: Record<string, string>; body?: unknown } = {}) {
   const headers = new Headers(init.headers || {});
   const status = init.status ?? 200;
   return {
@@ -38,20 +38,20 @@ describe('apiFetch', () => {
     // remplace l'objet entier par un espion pour observer les assignations sans effet de bord.
     // @ts-expect-error redéfinition volontaire pour le test
     delete window.location;
-    // (window as any) : le setter de Window.location n'accepte qu'une string dans lib.dom.d.ts
-    // (accesseur asymétrique get Location / set string) — cast nécessaire pour lui assigner
-    // l'objet espion ci-dessous, indépendamment du cast déjà présent sur la valeur assignée.
-    (window as any).location = {
+    // Reflect.set (même effet qu'une assignation) : le setter de Window.location n'accepte qu'une
+    // string dans lib.dom.d.ts (accesseur asymétrique get Location / set string), d'où l'appel
+    // non typé pour lui assigner l'objet espion ci-dessous.
+    Reflect.set(window, 'location', {
       pathname: '/emplois-du-temps',
       search: '',
       reload: vi.fn(),
       set href(value: string) { locationAssignments.push(value); },
       get href() { return locationAssignments.at(-1) ?? ''; },
-    } as unknown as Location;
+    } as unknown as Location);
   });
 
   afterEach(() => {
-    (window as any).location = originalLocation;
+    Reflect.set(window, 'location', originalLocation);
     vi.unstubAllGlobals();
   });
 
@@ -207,7 +207,7 @@ describe('apiFetch', () => {
     const apiFetch = await freshApiFetch();
     await apiFetch('/api/ui/menus');
 
-    expect((window.location.reload as any)).toHaveBeenCalled();
+    expect(window.location.reload).toHaveBeenCalled();
     const mismatchEvent = dispatchSpy.mock.calls.map(c => c[0]).find(e => e.type === 'database:mismatch');
     expect(mismatchEvent).toBeTruthy();
     expect((mismatchEvent as CustomEvent).detail).toEqual({ expected: 'timetable', echoed: 'autre-base' });

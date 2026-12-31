@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { h } from 'vue';
-import { parseInline, parseMarkdown } from './markdown';
+import { parseInline, parseMarkdown, type Block } from './markdown';
 import ChatMarkdown from './ChatMarkdown';
 
 describe('Markdown restreint de l\'assistant', () => {
@@ -31,7 +31,7 @@ describe('Markdown restreint de l\'assistant', () => {
   it('découpe titres, listes, tableaux et code', () => {
     const blocks = parseMarkdown('# Bilan\n\n- un\n- deux\n\n1. a\n2. b\n\n| Classe | Heures |\n|---|---:|\n| 6eA | 26 |\n\n```\ncode\n```\nfin');
     expect(blocks.map((b) => b.kind)).toEqual(['heading', 'list', 'list', 'table', 'code', 'paragraph']);
-    const table = blocks[3] as any;
+    const table = blocks[3] as Extract<Block, { kind: 'table' }>;
     expect(table.rows).toHaveLength(1);
     expect(table.rows[0][1]).toEqual([{ kind: 'text', text: '26' }]);
   });

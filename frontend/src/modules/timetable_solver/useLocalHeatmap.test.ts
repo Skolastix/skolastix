@@ -9,12 +9,14 @@ vi.mock('./api', () => ({ fetchSolverProblem: vi.fn() }));
 import * as api from './api';
 import { useLocalHeatmap } from './useLocalHeatmap';
 
-const posted: any[] = [];
+// Messages envoyés au faux Worker, lus champ par champ.
+type WorkerMessage = { type: string; id?: number; rawScheduleJson?: string; overridesJson?: string; cacheSchedule?: boolean };
+const posted: WorkerMessage[] = [];
 
 class FakeWorker {
   onmessage: ((event: MessageEvent) => void) | null = null;
   onerror: ((event: ErrorEvent) => void) | null = null;
-  postMessage(message: any) {
+  postMessage(message: WorkerMessage) {
     if (message.type === 'init') return; // moteur compilé transmis par la page (wasmModule.ts)
     posted.push(message);
     const result = message.type === 'score'
@@ -28,7 +30,7 @@ beforeEach(() => {
   posted.length = 0;
   vi.stubGlobal('Worker', FakeWorker);
   vi.mocked(api.fetchSolverProblem).mockReset();
-  vi.mocked(api.fetchSolverProblem).mockResolvedValue({ schedule: { courses: [] }, id_by_index: [100, 200] } as any);
+  vi.mocked(api.fetchSolverProblem).mockResolvedValue({ schedule: { courses: [] }, id_by_index: [100, 200] });
 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -47,7 +49,7 @@ describe('useLocalHeatmap', () => {
     await local.getScore();
     expect(api.fetchSolverProblem).toHaveBeenCalledTimes(1);
     expect(posted[1].rawScheduleJson).toBeUndefined();
-    expect(JSON.parse(posted[1].overridesJson)).toEqual([{ course_id: 7, timeslot_idx: 1, week_type: 'A' }]);
+    expect(JSON.parse(String(posted[1].overridesJson))).toEqual([{ course_id: 7, timeslot_idx: 1, week_type: 'A' }]);
 
     // La heatmap partage le même cache.
     expect(await local.getHeatmap(7)).toEqual({ '200': { hard: 0, medium: 0, soft: 0, reasons: [] } });
@@ -80,7 +82,7 @@ describe('useLocalHeatmap', () => {
     const local = useLocalHeatmap();
     let release!: () => void;
     vi.mocked(api.fetchSolverProblem).mockImplementationOnce(() => new Promise((resolve) => {
-      release = () => resolve({ schedule: { courses: [] }, id_by_index: [100, 200] } as any);
+      release = () => resolve({ schedule: { courses: [] }, id_by_index: [100, 200] });
     }));
     const pending = local.getScore();
     await Promise.resolve();
