@@ -17,6 +17,9 @@ export default {
     // 'list' pour les colonnes de day_rows/display_rows (cellules éditées dans un list_preview),
     // 'form' pour les champs de récréation de l'assistant.
     timeslot_picker: { component: () => import('./components/TimeslotPickerField.vue'), contexts: ['list', 'form'] },
+    // Mini-grille de l'assistant « Décomposer le cours » (proposition_decomposition_cours.md, P3) :
+    // aperçu du résultat à l'étape 1, séances au glisser-déposer et Fiches T à l'étape 2.
+    course_composition_grid: { component: () => import('./components/CourseCompositionGrid.vue'), contexts: ['form'] },
   },
   overlays: {
     CoursePopin: () => import('./CoursePopinOverlay.vue'),

@@ -2352,6 +2352,25 @@ chargeable : les noms qui désignent une ressource par le couple (type, identifi
 (`ResourceConstraint`, partie « ressource » de `ResourcePreference`).
 
 
+**Fiche T en brouillon et mini-grille de l'assistant « Décomposer le cours »** (2026-12-31,
+[proposition_decomposition_cours.md](../proposition_decomposition_cours.md), P3). `CoursePopin.vue`
+prend trois options : `draft` — chaque changement est émis (`patch`, champ et valeur) au lieu d'être
+écrit (`updateCourseField`), les salles sont une simple liste (`{classroom_id, quantity}`), le pied
+d'actions propre à la grille disparaît, et les groupes et parties de classe deviennent glissables
+(`dragTypeFor`) ; `docked` — posée à sa place, sans Floating UI ni accroche à une carte ;
+`readOnly` — rien n'est modifiable ni fermable, les ressources restent glissables. Elle sert à la
+**mini-grille** `course_composition_grid` (`modules/timetable_base/components/CourseCompositionGrid.vue`,
+widget de champ du module, contexte formulaire) : à l'étape 1 de l'assistant (`widgetParams.mode:
+"preview"`), elle redemande l'aperçu au serveur (`rpc_preview_composition`, sans écriture) 300 ms
+après chaque changement du brouillon et affiche le bilan des ressources « à créer » ; à l'étape 2
+(`"edit"`), elle modifie le champ `children_vals` — glisser (pointeurs) : décalage au pas de la grille
+borné au cours, durée par le bord bas, semaine par le tiers de colonne, échange en posant sur une
+autre séance ; clavier : flèches, Maj, A/B/H ; ressource glissée depuis une Fiche T
+(`application/x-skolastix-resource`) posée sur une séance. Dessin léger, propre au widget (une
+journée relative, une colonne par professeur), pas `BaseGrid`. Les noms viennent du cache partagé
+(`useGenericCache`), les listes du visualiseur n'étant chargées qu'à son ouverture. Testés dans
+`CourseCompositionGrid.test.ts` et `CoursePopin.draft.test.ts`.
+
 ### AO. Filtrer depuis l'en-tête d'une colonne (`GenericList.vue`, `GenericListCustomFilterModal.vue`)
 
 **Le besoin.** Filtrer une liste sur une colonne demandait quatre gestes : « Filtrer », « Filtre

@@ -231,7 +231,9 @@ class Course(CoursePlacementActions, Base):
                     "title": N_("1. Séances et organisation"),
                     "submitLabel": N_("Générer l'aperçu"),
                     "rpc": "rpc_preview_composition",
-                    "rpcParams": {"mode": "composition_mode", "mapping": "composition_mapping"},
+                    "rpcParams": {"mode": "composition_mode", "mapping": "composition_mapping",
+                                  "side_by_side": "composition_side_by_side", "stacked": "composition_stacked",
+                                  "alternate_weeks": "composition_alternate_weeks", "use_full_mode": "composition_use_full_mode"},
                     "fields": [
                         {
                             "key": "composition_mapping", "label": N_("Séances"), "type": "text",
@@ -295,22 +297,44 @@ class Course(CoursePlacementActions, Base):
                                 "crossRowMaxRowsByMode": {"HALF_GENDER": 2, "HALF_ALPHA": 2},
                             },
                         },
-                        {
-                            # Boutons radio à pictogramme et explication (P1-4) : les organisations
-                            # possibles pour les séances saisies, lues dans la ressource
-                            # composition_mode_options (dynamicOptionsFilter) ; texte d'attente tant
-                            # qu'aucune ligne n'a de professeur et de public (P1-2, constat C1).
-                            "key": "composition_mode", "label": N_("Organisation dans le temps"), "type": "select",
-                            "resource": "composition_mode_options", "fullWidth": True, "widget": "radio",
-                            "widgetParams": {
-                                "optionColumns": 3,
-                                "emptyText": N_("Choisissez, sur chaque ligne, au moins un professeur et un public (groupe, partie de classe ou classe) : les organisations possibles s'affichent alors."),
+                        # Mode simplifié (P2, D2) : trois cases, en mots de l'emploi du temps ;
+                        # « Les unes en dessous des autres » seulement avec « Côte à côte » (échange à
+                        # mi-cours) tant que la succession seule attend le calcul par séance (D3).
+                        {"type": "separator", "label": N_("Comment ces séances se placent-elles ?")},
+                        {"key": "composition_side_by_side", "label": N_("Côte à côte"), "help": N_("En même temps : chaque professeur avec son public, au même moment."), "type": "boolean", "readOnly": False, "labelInline": True,
+                         "invisibleExpr": [["composition_use_full_mode", "=", True]]},
+                        {"key": "composition_stacked", "label": N_("Les unes en dessous des autres"), "help": N_("À la suite : la durée du cours est partagée entre les séances."), "type": "boolean", "labelInline": True,
+                         "readOnly": [["composition_side_by_side", "=", False]],
+                         "invisibleExpr": [["composition_use_full_mode", "=", True]]},
+                        {"key": "composition_alternate_weeks", "label": N_("Une semaine sur deux"), "help": N_("Chaque séance n'a lieu qu'en semaine A ou en semaine B."), "type": "boolean", "readOnly": False, "labelInline": True,
+                         "invisibleExpr": [["composition_use_full_mode", "=", True]]},
+                        # Mini-grille du résultat (P3), recalculée à chaque changement, et bilan de ce
+                        # qui sera créé (D10).
+                        {"key": "composition_preview_grid", "label": N_("Résultat"), "type": "text", "fullWidth": True,
+                         "widget": "course_composition_grid", "widgetParams": {"mode": "preview"}},
+                        # Mode complet replié (les 9 modes d'EDT), ouvert d'office pour un mode 5 à 9
+                        # ou au-delà de 4 séances (Course.composition_use_full_mode).
+                        {"type": "group", "label": N_("Mode complet (les 9 modes d'EDT, dédoublements, parties à créer)"), "foldable": True, "col": 1,
+                         "folded": True,
+                         "children": [
+                             {"key": "composition_use_full_mode", "label": N_("Utiliser le mode complet"), "type": "boolean", "readOnly": False, "labelInline": True},
+                            {
+                                # Boutons radio à pictogramme et explication (P1-4) : les organisations
+                                # possibles pour les séances saisies, lues dans la ressource
+                                # composition_mode_options (dynamicOptionsFilter) ; texte d'attente tant
+                                # qu'aucune ligne n'a de professeur et de public (P1-2, constat C1).
+                                "key": "composition_mode", "invisibleExpr": [["composition_use_full_mode", "=", False]], "label": N_("Organisation dans le temps"), "type": "select",
+                                "resource": "composition_mode_options", "fullWidth": True, "widget": "radio",
+                                "widgetParams": {
+                                    "optionColumns": 3,
+                                    "emptyText": N_("Choisissez, sur chaque ligne, au moins un professeur et un public (groupe, partie de classe ou classe) : les organisations possibles s'affichent alors."),
+                                },
+                                "dynamicOptionsFilter": {
+                                    "filterQueryParam": "mapping", "sourceField": "composition_mapping",
+                                    "recordIdQueryParam": "course_id",
+                                },
                             },
-                            "dynamicOptionsFilter": {
-                                "filterQueryParam": "mapping", "sourceField": "composition_mapping",
-                                "recordIdQueryParam": "course_id",
-                            },
-                        },
+                         ]},
                     ]
                 },
                 {
@@ -329,8 +353,11 @@ class Course(CoursePlacementActions, Base):
                     "rpcParams": {"children_vals": "children_vals", "mapping": "composition_mapping", "mode": "composition_mode"},
                     "isLast": True,
                     "fields": [
+                        {"key": "children_vals", "label": N_("Séances"), "type": "text", "fullWidth": True,
+                         "widget": "course_composition_grid", "widgetParams": {"mode": "edit"}},
+                        {"type": "group", "label": N_("Tableau des séances"), "foldable": True, "col": 1, "folded": True, "children": [
                         {
-                            "key": "children_vals", "label": N_("Séances"), "type": "text",
+                            "key": "children_vals", "label": None, "type": "text",
                             "widget": "list_preview", "fullWidth": True,
                             "widgetParams": {
                                 "columns": [
@@ -360,6 +387,7 @@ class Course(CoursePlacementActions, Base):
                                                "showFilterWidget": False, "showGroupByWidget": False},
                             },
                         },
+                        ]},
                     ]
                 }
             ]
@@ -705,6 +733,36 @@ class Course(CoursePlacementActions, Base):
             from backend.app.modules.timetable_base.models.composition_mode import CompositionModes
             return CompositionModes.mode_from_children(self)
         return None
+
+    # Mode simplifié de l'assistant (proposition_decomposition_cours.md, P2) : les trois cases,
+    # pré-cochées d'après la dernière organisation (composition_mode), et « Mode complet », ouvert
+    # d'office pour un mode sans équivalent simple (5 à 9) ou au-delà de 4 séances (D2).
+    @exposed(info={"label": N_("Côte à côte"), "type": "boolean", "readOnly": True,
+                   "help": N_("En même temps : chaque professeur avec son public, au même moment.")})
+    @property
+    def composition_side_by_side(self) -> bool:
+        from backend.app.modules.timetable_base.models.composition_mode import CompositionModes
+        return CompositionModes.organisation_from_mode(self.composition_mode)[0]
+
+    @exposed(info={"label": N_("Les unes en dessous des autres"), "type": "boolean", "readOnly": True,
+                   "help": N_("À la suite : la durée du cours est partagée entre les séances.")})
+    @property
+    def composition_stacked(self) -> bool:
+        from backend.app.modules.timetable_base.models.composition_mode import CompositionModes
+        return CompositionModes.organisation_from_mode(self.composition_mode)[1]
+
+    @exposed(info={"label": N_("Une semaine sur deux"), "type": "boolean", "readOnly": True,
+                   "help": N_("Chaque séance n'a lieu qu'en semaine A ou en semaine B.")})
+    @property
+    def composition_alternate_weeks(self) -> bool:
+        from backend.app.modules.timetable_base.models.composition_mode import CompositionModes
+        return CompositionModes.organisation_from_mode(self.composition_mode)[2]
+
+    @exposed(info={"label": N_("Utiliser le mode complet"), "type": "boolean", "readOnly": True})
+    @property
+    def composition_use_full_mode(self) -> bool:
+        mode = self.composition_mode
+        return (mode is not None and mode not in (1, 2, 3, 4)) or len(self.composition_mapping) > 4
 
     # Relations de ressources (hors matière) prises en compte pour la ventilation composé/enfants
     # — associées au champ _ids correspondant, seul nom que le front connaît (voir
@@ -1963,11 +2021,19 @@ class Course(CoursePlacementActions, Base):
         }
 
     @requires_access("write")
-    def rpc_preview_composition(self, db: Session, mode: int, mapping: list[dict]) -> dict:
-        """Génère l'aperçu des enfants sans les sauvegarder."""
-        from backend.app.modules.timetable_base.models.composition_mode import CompositionModes
+    def rpc_preview_composition(self, db: Session, mode: Optional[int], mapping: list[dict],
+                                side_by_side: Optional[bool] = None, stacked: Optional[bool] = None,
+                                alternate_weeks: Optional[bool] = None, use_full_mode: Optional[bool] = None) -> dict:
+        """Génère l'aperçu des enfants sans les sauvegarder. Mode simplifié (`use_full_mode` faux et
+        cases transmises) : l'organisation vient des trois cases (P2) ; sinon, du mode choisi. Renvoie
+        aussi le mode retenu (`composition_mode`), que l'assistant garde pour l'enregistrement."""
+        from backend.app.modules.timetable_base.models.composition_mode import CompositionError, CompositionModes
+        if not use_full_mode and side_by_side is not None:
+            mode = CompositionModes.mode_from_organisation(bool(side_by_side), bool(stacked), bool(alternate_weeks))
+            if mode is None:
+                raise CompositionError(_("Cette organisation n'existe pas en mode simplifié : cochez « Côte à côte », ou passez au mode complet."))
         children_vals = CompositionModes.apply(db, self, mode, mapping, preview=True)
-        return {"status": "ok", "children_vals": children_vals}
+        return {"status": "ok", "children_vals": children_vals, "composition_mode": mode}
 
     @requires_access("write")
     def rpc_cancel_composition(self, db: Session) -> dict:

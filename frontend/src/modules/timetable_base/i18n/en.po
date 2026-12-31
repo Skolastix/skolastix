@@ -1455,3 +1455,45 @@ msgstr "Composite lesson not fully broken down"
 #: src/modules/timetable_base/components/CoursePopin.vue:160
 msgid "Décomposer…"
 msgstr "Break down…"
+
+#: src/modules/timetable_base/components/CourseCompositionGrid.vue:12
+msgid "Calcul du résultat…"
+msgstr "Computing the result…"
+
+#: src/modules/timetable_base/components/CourseCompositionGrid.vue:12
+msgid "Le résultat s'affichera ici."
+msgstr "The result will appear here."
+
+#: src/modules/timetable_base/components/CourseCompositionGrid.vue:42
+msgid "Tirer pour changer la durée"
+msgstr "Drag to change the duration"
+
+#: src/modules/timetable_base/components/CourseCompositionGrid.vue:49
+msgid ""
+"Glissez une séance pour la décaler, posez-la sur la moitié gauche ou droite "
+"de sa colonne pour la semaine A ou B, sur une autre séance pour les "
+"échanger ; tirez son bord bas pour sa durée. Au clavier : flèches haut et "
+"bas, Maj pour la durée, A, B ou H pour la semaine."
+msgstr "Drag a session to shift it, drop it on the left or right half of its column for week A or B, onto another session to swap them; drag its bottom edge for its duration. With the keyboard: up and down arrows, Shift for the duration, A, B or H for the week."
+
+#: src/modules/timetable_base/components/CourseCompositionGrid.vue:212
+msgid "Sans professeur"
+msgstr "No teacher"
+
+#: src/modules/timetable_base/components/CourseCompositionGrid.vue:254
+msgid "Hebdomadaire"
+msgstr "Weekly"
+
+#: src/modules/timetable_base/components/CourseCompositionGrid.vue:258
+msgid ""
+"%{subject}, %{audience}, commence après %{offset} créneau(x), %{duration}, %"
+"{week}"
+msgstr "%{subject}, %{audience}, starts after %{offset} slot(s), %{duration}, %{week}"
+
+#: src/modules/timetable_base/components/CourseCompositionGrid.vue:272
+msgid "Sera créé à la validation : %{items}. Rien n'est créé avant."
+msgstr "Will be created when you confirm: %{items}. Nothing is created before."
+
+#: src/modules/timetable_base/components/CourseCompositionGrid.vue:273
+msgid "Rien à créer : les séances reprennent les ressources du cours."
+msgstr "Nothing to create: the sessions use the lesson's resources."

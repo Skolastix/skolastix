@@ -877,12 +877,19 @@ séances suivent. L'assistant se déroule en 2 étapes :
    professeurs, groupes, parties et classes **du cours** : pour en ajouter un, complétez d'abord la
    fiche du cours. Si le cours a déjà des séances (par exemple après « Regrouper »), l'assistant les
    reprend ; pour une barrette de groupes, chaque professeur reçoit le groupe de sa matière. Dessous,
-   l'**organisation dans le temps**, en cartes illustrées : « Côte à côte » (toutes les séances en
-   même temps), « Échange à mi-cours » (les professeurs échangent leurs groupes à la moitié du
-   cours), « Trois groupes pour deux classes », les variantes par quinzaine et par période. Tant
-   qu'aucune ligne n'a de professeur et de public, l'assistant vous dit de les choisir.
-2. **Aperçu des séances** : vérifiez et retouchez semaine, durée, « Commence après (créneaux) » et
-   périodes, puis **Valider**.
+   **« Comment ces séances se placent-elles ? »** : cochez « Côte à côte » (toutes en même temps),
+   ajoutez « Les unes en dessous des autres » pour que les professeurs échangent leurs groupes à la
+   moitié du cours, et « Une semaine sur deux » pour une quinzaine. La mini-grille montre aussitôt le
+   résultat, et un bilan dit ce qui sera créé : s'il faut partager une classe, l'assistant propose
+   une partie de classe par matière (ou deux moitiés de classe pour deux professeurs de la même
+   matière), et un groupe par séance sur plusieurs classes, en réutilisant ce qui existe déjà. Rien
+   n'est créé avant **Valider**. Pour les cas rares (trois groupes pour deux classes, organisations
+   par période), dépliez **Mode complet** : les organisations y sont en cartes illustrées.
+2. **Aperçu des séances** : la mini-grille se modifie à la souris — glissez une séance pour la
+   décaler, tirez son bord bas pour sa durée, posez-la sur la moitié gauche ou droite de sa colonne
+   pour la semaine A ou B, ou sur une autre séance pour les échanger (au clavier : flèches, Maj pour
+   la durée, A, B ou H pour la semaine). Un clic sur une séance ouvre sa Fiche T ; la Fiche T du
+   cours, à côté, surligne ce qu'aucune séance ne porte : glissez-le sur une séance. Puis **Valider**.
 
 La colonne **Décomposition** de la liste des cours signale, en pastille, si toutes les ressources
 du cours composé sont réparties sur au moins une séance : « Décomposé » (vert), « Partiel » (orange,

@@ -19,6 +19,17 @@ def _compose_action():
     return next(a for a in Course.__actions__ if a["id"] == "compose_course")
 
 
+def _field(fields, key):
+    """Champ `key` d'une étape, groupes traversés."""
+    for f in fields:
+        if f.get("key") == key:
+            return f
+        found = _field(f.get("children") or [], key)
+        if found:
+            return found
+    return None
+
+
 def test_lignes_reprises_des_seances_existantes(db_session):  # noqa: F811 — fixture importée ci-dessus, reçue en paramètre
     parent, teachers, groups, _divisions, _periods, mapping = _prepare_parent_course(db_session)
     CompositionModes.apply(db_session, parent, 1, mapping)
@@ -93,7 +104,7 @@ def test_organisations_lisibles(db_session):  # noqa: F811 — fixture importée
 
 def test_listes_de_l_assistant_limitees_au_cours():
     step = _compose_action()["steps"][0]
-    mapping_field = next(f for f in step["fields"] if f["key"] == "composition_mapping")
+    mapping_field = _field(step["fields"], "composition_mapping")
     columns = {c["key"]: c for c in mapping_field["widgetParams"]["columns"]}
     for key, parent_field in (("teacher_ids", "teacher_ids"), ("group_ids", "group_ids"),
                               ("class_part_ids", "class_part_ids"), ("division_targets", "division_ids")):
@@ -104,7 +115,7 @@ def test_listes_de_l_assistant_limitees_au_cours():
 
 def test_organisation_en_boutons_radio_avec_texte_d_attente():
     step = _compose_action()["steps"][0]
-    mode_field = next(f for f in step["fields"] if f["key"] == "composition_mode")
+    mode_field = _field(step["fields"], "composition_mode")
     assert mode_field["widget"] == "radio"
     assert mode_field["widgetParams"]["emptyText"]
     assert mode_field["dynamicOptionsFilter"]["sourceField"] == "composition_mapping"
@@ -129,3 +140,66 @@ def test_ecran_des_cours_bandeau_colonne_et_anomalie():
     text = json.dumps(ui, ensure_ascii=False)
     assert '"id": "alert_partial_decomposition"' in text
     assert '"singleRecordAction": "compose_course"' in text
+
+
+# --- Lot 3 : mode simplifié (P2, D2, D3, D10) ---
+
+@pytest.mark.parametrize("cases, mode", [
+    ((True, False, False), 1), ((True, False, True), 2), ((True, True, False), 3), ((True, True, True), 4),
+    ((False, False, False), None), ((False, False, True), None),
+])
+def test_cases_du_mode_simplifie_vers_le_mode_d_edt(cases, mode):
+    assert CompositionModes.mode_from_organisation(*cases) == mode
+    if mode is not None:
+        assert CompositionModes.organisation_from_mode(mode) == cases
+
+
+def test_les_unes_en_dessous_des_autres_seule_attend_le_calcul_par_seance():
+    # D3 : la succession seule n'existe qu'avec le calcul par séance (lot 3 bis).
+    assert CompositionModes.mode_from_organisation(False, True, False) == CompositionModes.SUCCESSION_MODE
+
+
+def test_apercu_en_mode_simplifie(db_session):  # noqa: F811 — fixture importée ci-dessus, reçue en paramètre
+    parent, *_rest, mapping = _prepare_parent_course(db_session)
+    result = parent.rpc_preview_composition(db_session, None, mapping, side_by_side=True, stacked=False, alternate_weeks=True, use_full_mode=False)
+    assert result["composition_mode"] == 2
+    assert sorted(c["week_type"] for c in result["children_vals"]) == ["A", "A", "B", "B"]
+    # Mode complet : le mode choisi l'emporte sur les cases.
+    full = parent.rpc_preview_composition(db_session, 1, mapping, side_by_side=True, stacked=True, alternate_weeks=True, use_full_mode=True)
+    assert full["composition_mode"] == 1
+
+
+def test_apercu_refuse_une_organisation_sans_equivalent(db_session):  # noqa: F811 — fixture importée ci-dessus, reçue en paramètre
+    from backend.app.modules.timetable_base.models.composition_mode import CompositionError
+    parent, *_rest, mapping = _prepare_parent_course(db_session)
+    with pytest.raises(CompositionError):
+        parent.rpc_preview_composition(db_session, None, mapping, side_by_side=False, stacked=False, alternate_weeks=False, use_full_mode=False)
+
+
+def test_cases_pre_cochees_d_apres_la_derniere_organisation(db_session):  # noqa: F811 — fixture importée ci-dessus, reçue en paramètre
+    parent, *_rest, mapping = _prepare_parent_course(db_session)
+    parent.update(db_session, {"composition_config": {"mapping": mapping, "mode": 4}})
+    assert (parent.composition_side_by_side, parent.composition_stacked, parent.composition_alternate_weeks) == (True, True, True)
+    assert parent.composition_use_full_mode is False
+    parent.update(db_session, {"composition_config": {"mapping": mapping, "mode": 6}})
+    assert parent.composition_use_full_mode is True
+
+
+def test_deux_seances_de_meme_matiere_sur_une_classe_deux_moities(db_session):  # noqa: F811 — fixture importée ci-dessus, reçue en paramètre
+    """D10 : une classe entière, deux professeurs de même matière : deux moitiés de classe (une
+    partie par matière ne les distinguerait pas) ; de matières différentes : une partie par matière."""
+    parent, teachers, _groups, divisions, *_ = _prepare_parent_course(db_session)
+    for teacher in teachers:
+        teacher.update(db_session, {"preferred_subject_id": parent.subject_id})
+    course = Course.create(db_session, {
+        "school_id": parent.school_id, "subject_id": parent.subject_id, "duration_minutes": 60, "week_type": "W",
+        "teacher_ids": [t.id for t in teachers], "division_ids": [divisions[0].id],
+    })
+    rows = CompositionModes.default_mapping(course)
+    assert [r["division_targets"] for r in rows] == [[{"id": divisions[0].id, "mode": "HALF_ALPHA"}]] * 2
+    # L'aperçu annonce les deux moitiés à créer, sans rien créer.
+    from backend.app.modules.base_school.models.group import Partition
+    before = db_session.query(Partition).count()
+    preview = course.rpc_preview_composition(db_session, 1, rows)
+    assert any("à créer" in (c.get("pending_summary") or "") for c in preview["children_vals"])
+    assert db_session.query(Partition).count() == before

@@ -1115,6 +1115,10 @@ export interface components {
             composition_mode?: number | null;
             has_heterogeneous_weighting?: boolean | null;
             is_exported_to_sts?: boolean | null;
+            composition_side_by_side?: boolean | null;
+            composition_stacked?: boolean | null;
+            composition_alternate_weeks?: boolean | null;
+            composition_use_full_mode?: boolean | null;
             children_ids?: number[] | null;
             teacher_weighting_ids?: number[] | null;
             teacher_ids?: number[] | null;

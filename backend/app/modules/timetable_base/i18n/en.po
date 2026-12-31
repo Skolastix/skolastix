@@ -3063,3 +3063,35 @@ msgstr "Partial"
 msgid "Décomposé"
 msgstr "Broken down"
 
+#: backend/app/modules/timetable_base/models/course.py:303
+msgid "Comment ces séances se placent-elles ?"
+msgstr "How are these sessions placed?"
+
+#: backend/app/modules/timetable_base/models/course.py:304
+#: backend/app/modules/timetable_base/models/course.py:741
+msgid "En même temps : chaque professeur avec son public, au même moment."
+msgstr "At the same time: each teacher with their audience, at the same moment."
+
+#: backend/app/modules/timetable_base/models/course.py:306
+#: backend/app/modules/timetable_base/models/course.py:747
+msgid "Les unes en dessous des autres"
+msgstr "One below the other"
+
+#: backend/app/modules/timetable_base/models/course.py:306
+#: backend/app/modules/timetable_base/models/course.py:748
+msgid "À la suite : la durée du cours est partagée entre les séances."
+msgstr "In sequence: the lesson's duration is shared between the sessions."
+
+#: backend/app/modules/timetable_base/models/course.py:317
+msgid "Mode complet (les 9 modes d'EDT, dédoublements, parties à créer)"
+msgstr "Full mode (the 9 EDT modes, splits, parts to create)"
+
+#: backend/app/modules/timetable_base/models/course.py:320
+#: backend/app/modules/timetable_base/models/course.py:761
+msgid "Utiliser le mode complet"
+msgstr "Use the full mode"
+
+#: backend/app/modules/timetable_base/models/course.py:2034
+msgid "Cette organisation n'existe pas en mode simplifié : cochez « Côte à côte », ou passez au mode complet."
+msgstr "This timing does not exist in simple mode: tick “Side by side”, or switch to the full mode."
+

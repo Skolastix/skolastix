@@ -8,15 +8,15 @@
     v-show="!hiddenDuringDrag"
     ref="containerRef"
     class="course-popin-container animate-pop"
-    :class="{ 'is-detached': detached || !anchored }"
+    :class="{ 'is-detached': detached || !anchored, 'is-docked': docked }"
     role="dialog"
     :aria-label="$gettext('Fiche du cours')"
-    :style="{ top: y + 'px', left: x + 'px' }"
+    :style="docked ? undefined : { top: y + 'px', left: x + 'px' }"
   >
-    <span v-if="anchored && !detached" ref="arrowRef" class="popin-arrow" :class="`side-${arrowSide}`" :style="arrowStyle" aria-hidden="true"></span>
+    <span v-if="anchored && !detached && !docked" ref="arrowRef" class="popin-arrow" :class="`side-${arrowSide}`" :style="arrowStyle" aria-hidden="true"></span>
 
     <!-- En-tête : glisser pour détacher la fiche -->
-    <div class="popin-header" @mousedown="startDrag">
+    <div class="popin-header" @mousedown="docked ? undefined : startDrag($event)">
       <span class="header-swatch" :style="{ backgroundColor: headerColor }" aria-hidden="true"></span>
       <span class="header-title">{{ headerTitle }}</span>
       <span class="header-chip"><BaseIcon name="clock" />{{ totalDurationHours }}</span>
@@ -40,7 +40,7 @@
           @click="$emit('unassign', singleCourse.id)"
         ><BaseIcon name="corner-up-left" /></button>
       </template>
-      <button type="button" class="header-btn btn-close" :aria-label="$gettext('Fermer')" :title="$gettext('Fermer')" @click="$emit('close')"><BaseIcon name="x" /></button>
+      <button v-if="!readOnly" type="button" class="header-btn btn-close" :aria-label="$gettext('Fermer')" :title="$gettext('Fermer')" @click="$emit('close')"><BaseIcon name="x" /></button>
     </div>
 
     <!-- Corps de la Fiche T -->
@@ -90,7 +90,8 @@
             :modelValue="(singleCourse as any)[rt.key]"
             :options="rt.options.value"
             :highlightValues="highlightFor(rt.key)"
-            :dragType="RESOURCE_DRAG_TYPES[rt.key]"
+            :dragType="dragTypeFor(rt.key)"
+            :disabled="readOnly"
             :ariaLabel="rt.label"
             @update:modelValue="(ids: number[]) => updateCourseField(rt.key, ids)"
           />
@@ -103,7 +104,19 @@
       <!-- Salles : section séparée (collection possédée avec quantité, voir RESOURCE_TYPES). -->
       <div class="popin-row">
         <span class="row-label">{{ $gettext('Salles') }}</span>
-        <div v-if="isSingle" class="editable-field">
+        <!-- Brouillon (séance de l'assistant « Décomposer le cours ») : les salles en simple liste,
+             transmises à l'assistant ; jamais la collection possédée, qui écrit au serveur. -->
+        <SearchableMultiSelect
+          v-if="isSingle && draft"
+          :modelValue="draftClassroomIds"
+          :options="classroomOptions"
+          :highlightValues="underventilatedClassroomIds"
+          dragType="classroom"
+          :disabled="readOnly"
+          :ariaLabel="$gettext('Salles')"
+          @update:modelValue="(ids: number[]) => updateCourseField('classroom_requirement_ids', ids.map(id => ({ classroom_id: id, quantity: 1 })))"
+        />
+        <div v-else-if="isSingle" class="editable-field">
           <OwnedRelationField
             :modelValue="classroomRequirementIds"
             :field="classroomRequirementField"
@@ -129,7 +142,7 @@
         <span :class="siteSummary.known ? 'row-text' : 'row-empty'" :title="siteSummary.known ? undefined : $gettext('Le site d\'un cours est celui de ses salles : sans salle, avec une salle sans site ou des salles de plusieurs sites, il est inconnu et le cours échappe aux temps de trajet.')">{{ siteSummary.label }}</span>
       </div>
 
-      <div v-if="isSingle && hiddenOptionalTypes.length > 0" class="popin-more">
+      <div v-if="isSingle && !readOnly && hiddenOptionalTypes.length > 0" class="popin-more">
         <span>{{ $gettext('Ajouter :') }}</span>
         <button v-for="rt in hiddenOptionalTypes" :key="rt.key" type="button" class="more-link" @click="revealed.add(rt.key)">
           <BaseIcon name="plus" />{{ rt.addLabel }}
@@ -245,6 +258,13 @@ const props = defineProps<{
   anchorCourseId?: number | null;
   // Un module fournit le placement automatique d'une sélection (« Placer les N »).
   canPlace?: boolean;
+  // Fiche d'un brouillon (séances de l'assistant « Décomposer le cours », proposition_decomposition_cours.md
+  // P3) : chaque changement est émis (`patch`) au lieu d'être écrit au serveur, et le pied d'actions
+  // propre à la grille disparaît. `docked` : posée à sa place dans la page, sans flotter ni
+  // s'accrocher à une carte. `readOnly` : rien n'est modifiable, les ressources restent glissables.
+  draft?: boolean;
+  docked?: boolean;
+  readOnly?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -261,7 +281,23 @@ const emit = defineEmits<{
   (e: 'place', courseIds: number[]): void;
   (e: 'swap-weeks', courseIds: number[]): void;
   (e: 'decompose', courseId: number): void;
+  (e: 'patch', field: string, value: unknown): void;
 }>();
+
+// Glissables : enseignants, classes, personnels (vers une grille par ressource) ; dans un brouillon,
+// aussi les groupes et parties de classe (vers une séance de la mini-grille de l'assistant).
+function dragTypeFor(key: string): string | undefined {
+  if (props.draft && key === 'group_ids') return 'group';
+  if (props.draft && key === 'class_part_ids') return 'class_part';
+  return RESOURCE_DRAG_TYPES[key];
+}
+// Salles d'une séance du brouillon : `{classroom_id, quantity}` (CompositionModes._build_base_vals) ou ids.
+const draftClassroomIds = computed<number[]>(() => {
+  const requirements = (singleCourse.value as unknown as { classroom_requirement_ids?: Array<{ classroom_id: number } | number> })
+    .classroom_requirement_ids || [];
+  return requirements.map(r => (typeof r === 'object' ? r.classroom_id : r)).filter((id): id is number => id != null);
+});
+const classroomOptions = computed(() => props.classrooms.map(c => ({ value: c.id, label: getClassroomName(props.classrooms, c.id) })));
 
 // « Décomposer… » : un seul cours, composé et pas entièrement décomposé, non placé (condition de
 // l'action côté serveur, `status != PLACED`).
@@ -335,8 +371,8 @@ const courseIds = computed(() => props.courses.map(c => c.id));
 // Duplicable : le schéma ne publie pas `copyable: false` (architecture.md § 15.AM) et l'utilisateur
 // peut créer des cours.
 const canDuplicate = computed(() => access.value.create && resourceSchema.isCopyable('courses'));
-const hasFooterActions = computed(() => isSingle.value || canDuplicate.value || access.value.unlink
-  || (props.canPlace && access.value.write));
+const hasFooterActions = computed(() => !props.draft && (isSingle.value || canDuplicate.value || access.value.unlink
+  || (props.canPlace && access.value.write)));
 
 const isSingle = computed(() => props.courses.length === 1);
 
@@ -568,6 +604,11 @@ const subjectFieldStyle = computed(() => {
 // `courses`, ce qui propage par réactivité tout effet de bord (cascade, recalcul de
 // decomposition_status/underventilated_resource_ids) à cette Fiche T et au reste de l'IHM.
 async function updateCourseField(field: string, value: any) {
+  // Brouillon : le changement est transmis (l'assistant l'applique à sa séance), jamais écrit.
+  if (props.draft) {
+    if (!props.readOnly) emit('patch', field, value);
+    return;
+  }
   const course = singleCourse.value;
   try {
     const updated = await api.updateGenericItem<Course>('courses', course.id, { [field]: value });
@@ -636,6 +677,7 @@ async function updatePosition() {
 }
 
 async function anchor() {
+  if (props.docked) return;
   await nextTick();
   stopAutoUpdate?.();
   stopAutoUpdate = null;
@@ -770,6 +812,14 @@ const consolidatedSubjects = computed(() => {
 </script>
 
 <style scoped>
+/* Posée à sa place (assistant « Décomposer le cours ») : ni flottante, ni ombre portée. */
+.course-popin-container.is-docked {
+  position: static;
+  width: auto;
+  max-height: none;
+  box-shadow: none;
+  z-index: auto;
+}
 .course-popin-container {
   position: fixed;
   width: 360px;

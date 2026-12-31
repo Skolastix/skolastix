@@ -383,7 +383,49 @@ class CompositionModes:
         # ligne reste à compléter.
         if not course.divisions:
             CompositionModes._assign_audience_by_subject(rows, course)
+        elif len(course.divisions) == 1:
+            CompositionModes._split_same_subject_in_halves(rows)
         return rows
+
+    @staticmethod
+    def _split_same_subject_in_halves(rows: list[dict]) -> None:
+        """Une seule classe, et exactement deux lignes de même matière : une partie par matière ne
+        les distinguerait pas — elles reçoivent chacune une moitié de classe (dédoublement
+        alphabétique, D10). Trois lignes ou plus de même matière : laissées au mode complet."""
+        by_subject: dict = {}
+        for row in rows:
+            by_subject.setdefault(row.get("subject_id"), []).append(row)
+        for subject_id, same in by_subject.items():
+            if subject_id and len(same) == 2:
+                for row in same:
+                    row["division_targets"] = [{"id": t["id"], "mode": "HALF_ALPHA"} for t in row["division_targets"]]
+
+    # Organisation du mode simplifié de l'assistant (proposition_decomposition_cours.md, P2) : trois
+    # cases à cocher — « Côte à côte », « Les unes en dessous des autres », « Une semaine sur deux »
+    # — traduites en mode d'EDT. « Les unes en dessous des autres » seule (la succession) attend le
+    # calcul par séance (D3, lot 3 bis) : SUCCESSION_MODE vaut None tant qu'elle n'existe pas.
+    SUCCESSION_MODE: Optional[int] = None
+
+    @staticmethod
+    def mode_from_organisation(side_by_side: bool, stacked: bool, alternate_weeks: bool) -> Optional[int]:
+        """Mode d'EDT des trois cases du mode simplifié ; None si la combinaison n'en a pas."""
+        if side_by_side and not stacked:
+            return 2 if alternate_weeks else 1
+        if side_by_side and stacked:
+            return 4 if alternate_weeks else 3
+        if stacked and not alternate_weeks:
+            return CompositionModes.SUCCESSION_MODE
+        return None
+
+    @staticmethod
+    def organisation_from_mode(mode: Optional[int]) -> tuple[bool, bool, bool]:
+        """Inverse de mode_from_organisation, pour pré-cocher les cases : (côte à côte, les unes en
+        dessous des autres, une semaine sur deux). « Côte à côte » seule pour un mode sans équivalent."""
+        if mode in (3, 4):
+            return True, True, mode == 4
+        if mode is not None and mode == CompositionModes.SUCCESSION_MODE:
+            return False, True, False
+        return True, False, mode == 2
 
     @staticmethod
     def _audience_subject_ids(audience) -> set:
