@@ -707,6 +707,27 @@ function handleBackspace() {
 .is-inline .search-input {
   height: 22px;
   font-size: var(--text-sm);
+  /* Dans une cellule de liste, la recherche ne réserve aucune place tant qu'on n'y tape pas : avec
+     ses 60 px minimum, elle passait à la ligne derrière une étiquette (un professeur, 154 px, dans
+     une colonne de 200 px) et doublait la hauteur de la ligne (2026-12-31). Elle prend la place
+     qui reste ; au focus, elle reprend ses 60 px pour la saisie. Sans valeur, elle remplit la
+     cellule (texte indicatif). */
+  min-width: 0;
+}
+.is-inline .search-input:focus {
+  min-width: 60px;
+}
+/* Une étiquette plus large que la cellule se tronque (points de suspension) au lieu de déborder ;
+   elle laisse l'écart et quelques pixels à la recherche, qui resterait sinon seule sur une ligne. */
+.is-inline .tag-badge {
+  min-width: 0;
+  max-width: calc(100% - 10px);
+}
+.is-inline .tag-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .is-inline .tag-badge {
