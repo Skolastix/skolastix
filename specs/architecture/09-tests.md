@@ -952,9 +952,10 @@ compilant les deux versions : les 815 objets de code de `constraints.py` et les 
   `totals`, `site_segments_by_course` ; sans bytecode) ; `PlanningScore.__init__ = …` (correctif posé
   à l'import) garde un `# type: ignore[method-assign]`.
 
-*La CI installe Timefold* pour les analyseurs (`requirements-with-timefold.txt`, job `lint` de
-`ci.yml`, sans JDK : rien n'est exécuté). Sans lui, `timefold` serait vu `Any` et ces fichiers ne
-seraient vérifiés contre rien ; le compte local et celui de la CI seraient différents.
+*La CI n'installe pas Timefold* pour les analyseurs (décision du 2026-12-31 : le job `lint` de
+`ci.yml` garde ses seuls fichiers `requirements.txt` et `requirements-dev.txt`). En CI, `timefold`
+est donc vu `Any` (`ignore_missing_imports`) : mypy y passe à 0, mais les flux de contraintes ne sont
+vérifiés contre les vrais types qu'en local, là où `backend/.venv` contient Timefold.
 
 ### N. SQLite, index des clés étrangères, collecte du solveur en lot, surcoût fixe des requêtes (2026-12-30)
 

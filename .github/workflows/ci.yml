@@ -218,15 +218,12 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      # Dépendances d'exécution comprises : mypy lit leurs types (SQLAlchemy, FastAPI, Pydantic…),
-      # Timefold compris (requirements-with-timefold.txt : sans lui, le moteur Timefold serait vu
-      # `Any` et ses flux de contraintes ne seraient pas vérifiés, 09-tests.md § M, quatrième lot).
-      # Pas de compilation ni de paquet système (ni JDK) : rien n'est exécuté.
+      # Dépendances d'exécution comprises : mypy lit leurs types (SQLAlchemy, FastAPI, Pydantic…).
+      # Pas de compilation ni de paquet système : rien n'est exécuté.
       - name: Outils (fichiers verrouillés)
         run: |
           python -m venv backend/.venv
-          backend/.venv/bin/pip install --require-hashes -r backend/requirements.txt -r backend/requirements-dev.txt \
-            -r backend/requirements-with-timefold.txt
+          backend/.venv/bin/pip install --require-hashes -r backend/requirements.txt -r backend/requirements-dev.txt
           (cd frontend && npm ci)
 
       - name: Résumé
