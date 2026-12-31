@@ -1,11 +1,20 @@
 """Préférences d'affectation des enseignants par niveau, créées avec chaque niveau (module timetable_preparation)."""
+from typing import TYPE_CHECKING
+
 from sqlalchemy.orm import Session
 
 from backend.app.core.modules import ModelExtension
 from backend.app.modules.base_school.models.ref_grade import RefGrade
 
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _RefGradeExtension = RefGrade
+else:
+    _RefGradeExtension = ModelExtension
 
-class RefGradePlanning(ModelExtension):
+
+class RefGradePlanning(_RefGradeExtension):
     __extends__ = RefGrade
 
     @classmethod

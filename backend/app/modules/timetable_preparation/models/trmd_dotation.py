@@ -109,7 +109,7 @@ class TrmdDotation(TransientModel):
         return self._school.name
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
+    def read(cls, db: Session, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None):
         """Filtres reconnus : `id` et `school_id` (le même nombre : l'identifiant de l'établissement)."""
         from backend.app.modules.base_school.models.school import School
         from backend.app.modules.timetable_preparation.models.trmd_synthesis import TrmdLine

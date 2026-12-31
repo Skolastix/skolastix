@@ -3,6 +3,8 @@ L'enseignant dans l'emploi du temps (module timetable_base) : ses cours, sa mati
 préférées, ses limites horaires (tirées de ResourceConstraint) et l'impression de son emploi du
 temps. Ajoutés à `Teacher` du module base_school.
 """
+from typing import TYPE_CHECKING
+
 from sqlalchemy import ForeignKey, Integer
 from sqlalchemy.orm import Session, mapped_column, relationship
 
@@ -12,8 +14,15 @@ from backend.app.core.modules import ModelExtension
 from backend.app.modules.base_school.models.teacher import Teacher
 from backend.app.modules.timetable_base.models.constraint import HasResourceConstraint
 
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _TeacherExtension = Teacher
+else:
+    _TeacherExtension = ModelExtension
 
-class TeacherTimetable(HasResourceConstraint, ModelExtension):
+
+class TeacherTimetable(HasResourceConstraint, _TeacherExtension):
     __extends__ = Teacher
     # Limites horaires (max_hours_per_day…), tirées de la ligne ResourceConstraint de la ressource :
     # relation, champs liés, création et suppression de la ligne portés par le mixin (constraint.py).

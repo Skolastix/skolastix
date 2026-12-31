@@ -38,7 +38,9 @@ files = [
     "backend/app/modules/base_school",
     "backend/app/modules/base_school_french",
     "backend/app/modules/llm_base",
+    "backend/app/modules/timetable_base",
     "backend/app/modules/timetable_french",
+    "backend/app/modules/timetable_preparation",
 ]
 # `backend` n'a pas d'__init__.py : les noms de modules partent de la racine du dépôt.
 explicit_package_bases = true

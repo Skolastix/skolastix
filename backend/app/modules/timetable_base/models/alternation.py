@@ -93,7 +93,7 @@ class Alternation(Base):
         ]
 
     @classmethod
-    def search_or_create(cls, db: Session, week_type, period_ids: list = None) -> "Alternation":
+    def search_or_create(cls, db: Session, week_type, period_ids: Optional[list] = None) -> "Alternation":
         """
         Retourne l'alternance correspondant au couple (`week_type`, ensemble de périodes), et la
         crée si elle n'existe pas encore.

@@ -2,14 +2,23 @@
 Le personnel non enseignant dans l'emploi du temps (module timetable_base) : ses cours et
 l'impression de son emploi du temps. Ajoutés à `NonTeachingStaff` du module base_school.
 """
+from typing import TYPE_CHECKING
+
 from sqlalchemy.orm import Session, relationship
 
 from backend.app.core.i18n import N_
 from backend.app.core.modules import ModelExtension
 from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
 
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _NonTeachingStaffExtension = NonTeachingStaff
+else:
+    _NonTeachingStaffExtension = ModelExtension
 
-class NonTeachingStaffTimetable(ModelExtension):
+
+class NonTeachingStaffTimetable(_NonTeachingStaffExtension):
     __extends__ = NonTeachingStaff
 
     # Suppression : les cours placés qui utilisent ce personnel quittent la grille, dans la même

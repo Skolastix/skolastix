@@ -21,11 +21,13 @@ utilisées par la grille écran (voir useTimeslotGrid.ts, BaseGrid.vue, CourseCa
 côté serveur car le rendu HTML/CSS de WeasyPrint n'exécute aucun JS.
 """
 from datetime import datetime
+from typing import Optional
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app.core.i18n import N_, _, get_language, use_language
+from backend.app.core.models.base import Base
 from backend.app.core.models.system_setting import SystemSetting
 from backend.app.core.reports.base import ReportDef, recipient_language
 from backend.app.modules.base_school.models.division import Division
@@ -125,7 +127,7 @@ def _course_ids_reaching_divisions(db: Session, division_ids: list) -> set:
     return {row[0] for query in queries for row in db.execute(query)}
 
 
-def _course_ids_for_resource(db: Session, model: type, resource_ids: list) -> set:
+def _course_ids_for_resource(db: Session, model: type[Base], resource_ids: list) -> set:
     if not resource_ids:
         return set()
     if model is Division:
@@ -142,7 +144,7 @@ def _course_ids_for_resource(db: Session, model: type, resource_ids: list) -> se
     return {row[0] for row in rows}
 
 
-def _leaf_courses_for_resource(db: Session, model: type, resource_id: int) -> list:
+def _leaf_courses_for_resource(db: Session, model: type[Base], resource_id: int) -> list:
     """
     Cours « feuilles » (sans enfant — `not is_composed`, un cours composé parent n'a pas d'horaire
     propre à imprimer) et placés (`timeslot_id` non nul) de cette ressource. `is_composed` est une
@@ -156,7 +158,7 @@ def _leaf_courses_for_resource(db: Session, model: type, resource_id: int) -> li
     return [c for c in courses if c.timeslot_id is not None and not c.is_composed]
 
 
-def _resolve_association(db: Session, table, column: str, model: type, course_ids: list) -> tuple:
+def _resolve_association(db: Session, table, column: str, model: type[Base], course_ids: list) -> tuple:
     """Corrélation cours -> ressource par lecture dédiée (voir docstring de module) : un `id_map`
     (course_id -> [related_id, ...]) tiré de la table d'association brute, puis un `by_id`
     (related_id -> instance) tiré d'un SEUL `model.read()` par lot — jamais `course.<relation>`."""
@@ -190,7 +192,7 @@ def _resolve_course_labels(db: Session, courses: list) -> dict:
     (_course_box_lines) — évite de relire deux fois les mêmes tables d'association.
     """
     course_ids = [c.id for c in courses]
-    empty = ({}, {})
+    empty: tuple[dict, dict] = ({}, {})
     if not course_ids:
         return {
             "subject_by_id": {}, "division": empty, "group": empty,
@@ -232,7 +234,7 @@ def _subject_color_for_course(course, labels: dict):
     return subject.color if subject else None
 
 
-def _course_box_lines(course, labels: dict, printed_model: type, printed_resource_id: int) -> list:
+def _course_box_lines(course, labels: dict, printed_model: type[Base], printed_resource_id: int) -> list:
     """
     Contenu texte d'une boîte de cours : matière puis, dans l'ordre, classes/groupes/salles/
     professeurs/personnel — jamais le matériel (voir _ASSOCIATION_BY_MODEL, volontairement absent
@@ -419,7 +421,7 @@ def _group_courses_by_day(courses: list, timeslots_by_id: dict, seq_to_row_index
 
 def _layout_course_boxes(
     entries: list, total_rows: int, std_duration, labels: dict, color_mode: str,
-    printed_model: type, printed_resource_id: int,
+    printed_model: type[Base], printed_resource_id: int,
 ) -> list:
     """
     Hauteur proportionnelle à la durée réelle (`span` créneaux, jamais 1 créneau fixe) + cours
@@ -472,7 +474,7 @@ def _layout_course_boxes(
     return boxes
 
 
-def _resource_page_items(db: Session, model: type, resources: list, timeslot_lookup: dict) -> list:
+def _resource_page_items(db: Session, model: type[Base], resources: list, timeslot_lookup: dict) -> list:
     """Une page par ressource imprimée, avec ses cours feuilles placés (cas des 7 ressources)."""
     items = []
     for resource in resources:
@@ -488,7 +490,7 @@ def _resource_page_items(db: Session, model: type, resources: list, timeslot_loo
     return items
 
 
-def get_values_factory(model: type, language_field: str = None, *, page_items=None, color_mode: str = None):
+def get_values_factory(model: type[Base], language_field: Optional[str] = None, *, page_items=None, color_mode: Optional[str] = None):
     """Construit le `get_values(db, ids, params)` d'un `ReportDef` pour `model` — toute la logique
     (résolution des cours, grille jours/séquences, couleur, contenu des boîtes) est écrite une
     seule fois ci-dessus et partagée par les entrées du registre, seul le modèle (donc la table
@@ -621,7 +623,7 @@ def _no_document_title(db: Session, ids: list) -> str:
     return ""
 
 
-def _report_for(model: type, name: str, label: str, language_field: str = None) -> ReportDef:
+def _report_for(model: type[Base], name: str, label: str, language_field: Optional[str] = None) -> ReportDef:
     return ReportDef(
         name=name,
         label=label,
@@ -677,14 +679,14 @@ def _student_pages_for(db: Session, students: list, timeslot_lookup: dict) -> li
     return items
 
 
-def _student_page_items(db: Session, model: type, resources: list, timeslot_lookup: dict) -> list:
+def _student_page_items(db: Session, model: type[Base], resources: list, timeslot_lookup: dict) -> list:
     """Emploi du temps imprimé d'élèves (spec.md, « Élèves détachés ») : leur emploi du temps
     EFFECTIF, aménagements compris — un cours partiellement remplacé n'est imprimé que sur les
     heures réellement suivies (« partiel »), un cours non suivi pas du tout."""
     return _student_pages_for(db, resources, timeslot_lookup)
 
 
-def _division_student_page_items(db: Session, model: type, resources: list, timeslot_lookup: dict) -> list:
+def _division_student_page_items(db: Session, model: type[Base], resources: list, timeslot_lookup: dict) -> list:
     """« Emplois du temps des élèves » d'une classe : une page par élève, classe par classe, dans
     l'ordre alphabétique (s'ajoute à « Emploi du temps (classe) », qui reste celui de la classe)."""
     students = []

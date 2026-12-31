@@ -3,6 +3,8 @@ La classe dans l'emploi du temps (module timetable_base) : ses cours, sa salle p
 limites horaires (tirées de ResourceConstraint) et l'impression de son emploi du temps. Ajoutés à
 `Division` du module base_school.
 """
+from typing import TYPE_CHECKING
+
 from sqlalchemy import ForeignKey, Integer
 from sqlalchemy.orm import Session, mapped_column, relationship
 
@@ -11,8 +13,15 @@ from backend.app.core.modules import ModelExtension
 from backend.app.modules.base_school.models.division import Division
 from backend.app.modules.timetable_base.models.constraint import HasResourceConstraint
 
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _DivisionExtension = Division
+else:
+    _DivisionExtension = ModelExtension
 
-class DivisionTimetable(HasResourceConstraint, ModelExtension):
+
+class DivisionTimetable(HasResourceConstraint, _DivisionExtension):
     __extends__ = Division
     # Limites horaires (max_hours_per_day…), tirées de la ligne ResourceConstraint de la ressource :
     # relation, champs liés, création et suppression de la ligne portés par le mixin (constraint.py).

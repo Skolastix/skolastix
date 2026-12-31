@@ -152,7 +152,7 @@ class TrmdLine(TransientModel):
         self.hsa_over_budget = total_hsa_duration_minutes > allocated_hsa_duration_minutes
 
     @staticmethod
-    def _wanted(domain: dict, key: str) -> Optional[set]:
+    def _wanted(domain: Optional[dict], key: str) -> Optional[set]:
         """Valeurs demandées pour `key` dans le domaine de lecture (filtre d'un panneau de détail,
         `ids` de l'API) — une valeur ou une liste, en texte ou en entier ; None : pas de filtre."""
         value = (domain or {}).get(key)
@@ -162,7 +162,7 @@ class TrmdLine(TransientModel):
         return {int(v) for v in values if str(v).strip() not in ("", "None")}
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
+    def read(cls, db: Session, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None):
         """
         Une ligne par établissement et par discipline, pour les seules disciplines qui ont, dans cet
         établissement, un besoin, un enseignant ou une ventilation (`TrmdBudget`) — sans quoi chaque

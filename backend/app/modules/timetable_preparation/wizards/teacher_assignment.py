@@ -7,15 +7,22 @@ tous les Service non verrouillés, comme generate_courses_from_services() porte 
 Service — un filtrage pourra être ajouté plus tard comme un champ de plus à l'étape "scope", sans
 changer la structure du wizard.
 """
+from typing import TYPE_CHECKING, Optional
+
 from sqlalchemy.orm import Session
 
 from backend.app.core.html_text import esc, warnings_html
 from backend.app.core.i18n import N_, _, ngettext
 from backend.app.core.models.base import TransientModel, requires_access
 from backend.app.modules.base_school.models.division import Division
-from backend.app.modules.base_school.models.service import Service
 from backend.app.modules.base_school.models.teacher import Teacher
 from backend.app.modules.timetable_preparation.models.teacher_assignment_solver import compute_assignment_proposal
+
+if TYPE_CHECKING:
+    # Vu avec ce que ce module ajoute au modèle (core/modules/extension.py, « Typage »).
+    from backend.app.modules.timetable_preparation.models.service_planning import ServicePlanning as Service
+else:
+    from backend.app.modules.base_school.models.service import Service
 
 
 def _division_label(service: Service) -> str:
@@ -124,7 +131,7 @@ class WizardTeacherAssignment(TransientModel):
         self.result_html = result_html
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
+    def read(cls, db: Session, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None):
         count = db.query(Service).filter(Service.teachers_locked.is_(False)).count()
         html = "<p>" + _("L'affectation automatique va être simulée sur tous les services non verrouillés.") + "</p>"
         html += "<p>" + ngettext(

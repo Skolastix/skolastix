@@ -116,7 +116,12 @@ class SpecialtyGroupConfig(Base):
     def group_weekly_duration_minutes(self) -> int:
         """Horaire de la ligne de MEF de la spécialité au niveau (la plus longue s'il y en a plusieurs),
         sinon l'horaire officiel par défaut."""
-        from backend.app.modules.base_school.models.mef import Mef, MefService
+        from backend.app.modules.base_school.models.mef import Mef
+        if TYPE_CHECKING:
+            # Vu avec ce que ce module ajoute au modèle (core/modules/extension.py, « Typage »).
+            from backend.app.modules.timetable_preparation.models.mef import MefServicePlanning as MefService
+        else:
+            from backend.app.modules.base_school.models.mef import MefService
         db = object_session(self)
         if db is None:
             return 0
@@ -148,7 +153,7 @@ class SpecialtyGroupConfig(Base):
 
     @classmethod
     @requires_access("create")
-    def add_requested_specialties(cls, db: Session, ids: list[int] = None) -> dict:
+    def add_requested_specialties(cls, db: Session, ids: Optional[list[int]] = None) -> dict:
         """
         Action « Ajouter les spécialités demandées » : une ligne de seuils pour chaque couple
         (spécialité, niveau) demandé par au moins un élève et qui n'en a pas encore, avec l'effectif

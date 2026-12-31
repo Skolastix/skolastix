@@ -7,7 +7,7 @@ Les modes (1-9) appliquent ensuite la logique temporelle (alternances, décalage
 """
 
 import json
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy.orm import Session
 
@@ -29,9 +29,8 @@ class CompositionModes:
 
     @staticmethod
     def _get_second_half_offset(db: Session, course: Course) -> int:
-        from backend.app.core.models.system_setting import SystemSetting
-        val = SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION")
-        duration = int(val)
+        from backend.app.modules.timetable_base.models.system_settings import standard_timeslot_duration
+        duration = standard_timeslot_duration(db)
         return (course.duration_minutes // 2) // duration
 
     #: Modes de ciblage d'une division au sein de `row['division_targets']` — voir
@@ -326,9 +325,8 @@ class CompositionModes:
         n = len(valid_mapping)
         periods_count = len(course.periods)
         
-        from backend.app.core.models.system_setting import SystemSetting
-        val = SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION")
-        duration = int(val)
+        from backend.app.modules.timetable_base.models.system_settings import standard_timeslot_duration
+        duration = standard_timeslot_duration(db)
         
         available = []
         if n >= 1:
@@ -404,7 +402,7 @@ class CompositionModes:
                 )
 
     @staticmethod
-    def apply(db: Session, course: Course, mode: int, mapping: list[dict] = None, preview: bool = False) -> list:
+    def apply(db: Session, course: Course, mode: int, mapping: Optional[list[dict]] = None, preview: bool = False) -> list:
         # is_composed est désormais purement dérivé de la présence d'enfants (Course._compute_is_composed) :
         # n'importe quel cours peut être décomposé, y compris un cours simple pas encore composé — la
         # décomposition elle-même est ce qui va lui créer des enfants et donc le rendre is_composed=True.
@@ -649,7 +647,7 @@ class CompositionModes:
     @staticmethod
     def _mode_3(db: Session, course: Course, mapping: list[dict]) -> list[dict]:
         """Mode 3 : Barrette - professeurs changent de groupe à mi-cours."""
-        children = []
+        children: list[dict] = []
         offset = CompositionModes._get_second_half_offset(db, course)
         n = len(mapping)
         if n == 0:
@@ -676,7 +674,7 @@ class CompositionModes:
     @staticmethod
     def _mode_4(db: Session, course: Course, mapping: list[dict]) -> list[dict]:
         """Mode 4 : Barrette + alternance quinzaine."""
-        children = []
+        children: list[dict] = []
         offset = CompositionModes._get_second_half_offset(db, course)
         n = len(mapping)
         if n == 0:
@@ -722,7 +720,7 @@ class CompositionModes:
     @staticmethod
     def _mode_5(db: Session, course: Course, mapping: list[dict]) -> list[dict]:
         """Mode 5 : Les professeurs changent de classe à chaque quinzaine."""
-        children = []
+        children: list[dict] = []
         n = len(mapping)
         if n == 0:
             return children
@@ -805,7 +803,7 @@ class CompositionModes:
     @staticmethod
     def _mode_8(db: Session, course: Course, mapping: list[dict]) -> list[dict]:
         """Mode 8 : Les professeurs changent de groupe à chaque période."""
-        children = []
+        children: list[dict] = []
         periods = list(course.periods)
         n = len(mapping)
         if not periods or n == 0:
@@ -823,7 +821,7 @@ class CompositionModes:
     @staticmethod
     def _mode_9(db: Session, course: Course, mapping: list[dict]) -> list[dict]:
         """Mode 9 : Un groupe unique change de professeur à chaque période."""
-        children = []
+        children: list[dict] = []
         periods = list(course.periods)
         n = len(mapping)
         if not periods or n == 0:
@@ -884,7 +882,7 @@ class CompositionModeOption(TransientModel):
         self.name = name
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
+    def read(cls, db: Session, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None):
         domain = domain or {}
         course_id = domain.get("course_id")
         if not course_id:

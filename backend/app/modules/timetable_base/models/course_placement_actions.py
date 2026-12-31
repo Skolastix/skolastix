@@ -26,7 +26,7 @@ lot), que la grille remplace dans ses données.
 """
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Iterable, Optional
+from typing import TYPE_CHECKING, Any, Iterable, Optional, cast
 
 from sqlalchemy.orm import Session
 
@@ -35,7 +35,16 @@ from backend.app.core.i18n import _
 from backend.app.core.models.base import requires_access
 
 if TYPE_CHECKING:
+    from sqlalchemy.orm import Mapped
+
+    from backend.app.core.models.base import CRUDMixin
     from backend.app.modules.timetable_base.models.course import Course
+
+    # Pour mypy, le mixin a le CRUD du socle (`read`, `update`, `id`) ; à l'exécution, il n'est que
+    # la première base de `Course`, qui l'apporte.
+    _PlacementBase = CRUDMixin
+else:
+    _PlacementBase = object
 
 # Champs qu'un geste de la grille peut changer d'un coup (« Placer », retirer, épingler, salle,
 # semaine, durée à la souris). Tout autre champ passe par la fiche du cours (PATCH générique).
@@ -62,8 +71,18 @@ def _result(courses: Iterable["Course"]) -> dict:
     return {"status": "success", "courses": _with_children(courses)}
 
 
-class CoursePlacementActions:
+def _as_course(record: "CoursePlacementActions") -> "Course":
+    """Le cours lui-même : ce mixin n'est la base que de `Course` (pour mypy, qui ne le sait pas)."""
+    return cast("Course", record)
+
+
+class CoursePlacementActions(_PlacementBase):
     """Gestes de la grille, en méthodes de `Course` (voir la docstring du fichier)."""
+
+    if TYPE_CHECKING:
+        # Colonnes de `Course` que lisent les méthodes ci-dessous (pour mypy seulement).
+        is_pinned: Mapped[bool]
+        timeslot_id: Mapped[Optional[int]]
 
     @classmethod
     def _readable(cls, db: Session, course_id: int) -> "Course":
@@ -85,7 +104,7 @@ class CoursePlacementActions:
             raise ValueError(_("Champs non modifiables depuis la grille : {fields}.", fields=", ".join(unknown)))
         if vals:
             self.update(db, vals)
-        return _result([self])
+        return _result([_as_course(self)])
 
     @requires_access("write")
     def place_displacing(self, db: Session, timeslot_id: int, displace_ids: list[int],
@@ -123,7 +142,7 @@ class CoursePlacementActions:
         for other in displaced:
             other.update(db, {"timeslot_id": None})
         self.update(db, vals)
-        return _result([self, *displaced])
+        return _result([_as_course(self), *displaced])
 
     @requires_access("write")
     def swap_with(self, db: Session, other_id: int, timeslot_id: int, week_type: Optional[str] = None) -> dict:
@@ -137,7 +156,7 @@ class CoursePlacementActions:
         if self.is_pinned or other.is_pinned:
             raise ValueError(_("Impossible d'échanger un cours épinglé : déverrouillez-le d'abord."))
         old_timeslot_id = self.timeslot_id
-        old_week = _week(self)
+        old_week = _week(_as_course(self))
         vals: dict[str, Any] = {"timeslot_id": timeslot_id}
         if week_type:
             vals["week_type"] = week_type
@@ -149,7 +168,7 @@ class CoursePlacementActions:
         self.update(db, vals)
         if old_timeslot_id is not None:
             other.update(db, other_vals)
-        return _result([self, other])
+        return _result([_as_course(self), other])
 
     @classmethod
     @requires_access("write")

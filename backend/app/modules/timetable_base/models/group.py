@@ -5,6 +5,8 @@ cours (suppression refusée, pas de nettoyage automatique), et le refus d'un lie
 contredit des cours déjà placés. Ajoutés à `ClassPart`, `Group` et `ClassPartLink` du module
 base_school.
 """
+from typing import TYPE_CHECKING
+
 from sqlalchemy.orm import Session, relationship
 
 from backend.app.core.i18n import N_, ngettext
@@ -31,7 +33,15 @@ def _courses_using(db: Session, class_part: ClassPart, first_only: bool):
     return direct.all() + (via_group.all() if via_group is not None else [])
 
 
-class ClassPartTimetable(ModelExtension):
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _ClassPartExtension = ClassPart
+else:
+    _ClassPartExtension = ModelExtension
+
+
+class ClassPartTimetable(_ClassPartExtension):
     __extends__ = ClassPart
 
     # Impression PDF (voir architecture.md §22, reports/timetable.py) — voir Teacher (teacher.py)
@@ -59,7 +69,15 @@ class ClassPartTimetable(ModelExtension):
         return bool(_courses_using(db, self, first_only=True)) or super()._is_in_use(db, **kwargs)
 
 
-class GroupTimetable(ModelExtension):
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _GroupExtension = Group
+else:
+    _GroupExtension = ModelExtension
+
+
+class GroupTimetable(_GroupExtension):
     __extends__ = Group
 
     # Suppression : les cours placés qui utilisent ce groupe quittent la grille, dans la même
@@ -111,10 +129,12 @@ def placed_overlaps_between(db: Session, part_a_id: int, part_b_id: int) -> list
     parts_of = {course.id: course._student_class_part_ids() for course in placed}
     side_a = [c for c in placed if part_a_id in parts_of[c.id] and part_b_id not in parts_of[c.id]]
     side_b_ids = [c.id for c in placed if part_b_id in parts_of[c.id] and part_a_id not in parts_of[c.id]]
-    pairs = []
+    pairs: list[tuple[Course, Course]] = []
     if not side_b_ids:
         return pairs
     for course in side_a:
+        # Cours placés seulement (filtre `timeslot_id` non nul ci-dessus).
+        assert course.timeslot is not None
         start = course.timeslot.minutes_from_midnight
         query = course._conflict_query_builder(db, course.timeslot, start, start + course.duration_minutes)
         for other in query(Course.id.in_(side_b_ids)).all():
@@ -123,7 +143,15 @@ def placed_overlaps_between(db: Session, part_a_id: int, part_b_id: int) -> list
     return pairs
 
 
-class ClassPartLinkTimetable(ModelExtension):
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _ClassPartLinkExtension = ClassPartLink
+else:
+    _ClassPartLinkExtension = ModelExtension
+
+
+class ClassPartLinkTimetable(_ClassPartLinkExtension):
     __extends__ = ClassPartLink
 
     @constrains("class_part_a_id", "class_part_b_id")

@@ -39,7 +39,7 @@ class Student(HasUserAccount, HasDocumentLanguage, Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     first_name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Prénom")})
     last_name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Nom")})
-    gender: Mapped[Optional[str]] = mapped_column(Enum(Gender, name="gender_enum"), nullable=True, info=gender_field_info())
+    gender: Mapped[Optional[Gender]] = mapped_column(Enum(Gender, name="gender_enum"), nullable=True, info=gender_field_info())
     # Facultative : à la pré-rentrée, un élève est connu (importé de SIECLE avec son MEF) avant
     # d'être affecté à une classe par l'assistant « Affecter les élèves aux classes » (spec.md §6ter,
     # « Élève sans classe »). Supprimer une classe rend ses élèves « sans classe » (SET NULL) au

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Optional
+from typing import TYPE_CHECKING, Any, Optional
 
 from sqlalchemy.orm import Session
 
@@ -27,6 +27,9 @@ from backend.app.modules.timetable_base.models.student_timetable import (
     effective_timetable,
     effective_timetables,
 )
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.timetable_base.models.course import Course
 
 
 def active_staff_links(project, on_date: date) -> list:
@@ -45,7 +48,7 @@ def slot_label(course) -> str:
     return label
 
 
-def staff_busy(db: Session, staff_id: int, course) -> Optional[object]:
+def staff_busy(db: Session, staff_id: int, course) -> Optional[Course]:
     """Cours qui occupe déjà cet accompagnant pendant `course` (même chevauchement que le contrôle
     des ressources, Course._conflict_query_builder), ou None."""
     from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
@@ -183,7 +186,9 @@ def accompaniment_plan(db: Session, project, on_date: Optional[date] = None) -> 
 
     on_date = on_date or date.today()
     links = active_staff_links(project, on_date)
-    additions, skipped, removals = [], [], []
+    additions: list[dict[str, Any]] = []
+    skipped: list[dict[str, Any]] = []
+    removals: list[dict[str, Any]] = []
     if not links or project.student is None:
         return {"additions": additions, "skipped": skipped, "removals": removals}
     courses, partial = _followed_courses(db, project.student, on_date)
@@ -272,7 +277,7 @@ def unaccompanied_rows(db: Session, student, on_date: Optional[date] = None) -> 
         if link.non_teaching_staff_id not in own_staff and link.is_active_on(on_date):
             others[link.non_teaching_staff_id] = link.non_teaching_staff
 
-    rows = []
+    rows: list[dict[str, Any]] = []
     courses, partial = _followed_courses(db, student, on_date)
     for course in courses.values():
         if course_slot(course) is None or set(own_staff) & _staff_ids(course):

@@ -7,7 +7,15 @@ from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from backend.app.core.errors import AppError, declare_error_code
 from backend.app.core.i18n import N_, _
-from backend.app.core.models.base import Base, batch_value, constrains, exposed, onchange, requires_access
+from backend.app.core.models.base import (
+    Base,
+    batch_value,
+    constrains,
+    exposed,
+    onchange,
+    requires_access,
+    string_length,
+)
 from backend.app.core.richtext import RichText
 
 if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
@@ -20,12 +28,14 @@ if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécu
     from backend.app.modules.base_school.models.school import School
     from backend.app.modules.base_school.models.student import Student
     from backend.app.modules.base_school.models.subject import Subject
-    from backend.app.modules.base_school.models.teacher import Teacher
     from backend.app.modules.timetable_base.models.alternation import Alternation
     from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
     from backend.app.modules.timetable_base.models.material import Material
     from backend.app.modules.timetable_base.models.modality import Modality
     from backend.app.modules.timetable_base.models.student_course_adjustment import StudentCourseAdjustment
+    from backend.app.modules.timetable_base.models.teacher import (
+        TeacherTimetable as Teacher,  # avec ce que ce module lui ajoute (« Typage », core/modules/extension.py)
+    )
     from backend.app.modules.timetable_base.models.timeslot import Timeslot
 
 
@@ -549,7 +559,7 @@ class Course(CoursePlacementActions, Base):
         ids = {s.division_id for roster in rosters.values() for s, _mention in roster if s.division_id}
         if not ids:
             return {}
-        return dict(db.execute(select(Division.id, Division.name).where(Division.id.in_(sorted(ids)))).all())
+        return dict(db.execute(select(Division.id, Division.name).where(Division.id.in_(sorted(ids)))).tuples().all())
 
     @exposed(store=True, info={"label": N_("Salles à attribuer"), "readOnly": True},
              depends=("classroom_requirements.quantity", "classroom_requirements.classroom.children_classrooms"))
@@ -692,7 +702,7 @@ class Course(CoursePlacementActions, Base):
             parent_ids = {x.id for x in getattr(self, relation)}
             if not parent_ids:
                 continue
-            child_ids = set()
+            child_ids: set[int] = set()
             for child in children_list:
                 child_ids.update(x.id for x in getattr(child, relation))
             gap = parent_ids - child_ids
@@ -1013,7 +1023,7 @@ class Course(CoursePlacementActions, Base):
     @classmethod
     def _truncate_name(cls, name: str) -> str:
         """Le nom tient dans sa colonne (String(100)) : au-delà, coupé et terminé par « … »."""
-        limit = cls.__table__.c.name.type.length
+        limit = string_length(cls.__table__.c.name)
         return name if len(name) <= limit else name[:limit - 1] + "…"
 
     def _default_name(self, db=None) -> str:
@@ -1024,8 +1034,9 @@ class Course(CoursePlacementActions, Base):
         """
         # 1. Base : La matière
         parts = []
-        if getattr(self, 'subject_relation', None):
-            parts.append(self.subject_relation.name)
+        subject_relation = getattr(self, 'subject_relation', None)
+        if subject_relation:
+            parts.append(subject_relation.name)
         elif getattr(self, 'subject_id', None) and db is not None:
             from backend.app.modules.base_school.models.subject import Subject
             subj = db.get(Subject, self.subject_id)
@@ -1882,6 +1893,8 @@ class Course(CoursePlacementActions, Base):
         if self.parent_id and (touches_any_resource or parent_id_changed):
             self._cascade_resources_to_parent(db)
         if touches_any_resource:
+            # Photographiées avant l'enregistrement dès qu'une ressource est touchée (ci-dessus).
+            assert before_resources is not None
             self._cascade_resource_removal_to_children(db, before_resources)
 
         # Recalculer son propre statut
@@ -1904,7 +1917,7 @@ class Course(CoursePlacementActions, Base):
 
         return res
 
-    def compose_by_mode(self, db: Session, mode: int, mapping: list[dict] = None) -> dict:
+    def compose_by_mode(self, db: Session, mode: int, mapping: Optional[list[dict]] = None) -> dict:
         """Méthode RPC legacy conservée pour compatibilité."""
         from backend.app.modules.timetable_base.models.composition_mode import CompositionModes
         children = CompositionModes.apply(db, self, mode, mapping, preview=False)
@@ -1937,7 +1950,7 @@ class Course(CoursePlacementActions, Base):
         return {"status": "ok"}
 
     @requires_access("write")
-    def rpc_save_composition(self, db: Session, children_vals: list[dict], mapping: list[dict] = None, mode: int = None) -> dict:
+    def rpc_save_composition(self, db: Session, children_vals: list[dict], mapping: Optional[list[dict]] = None, mode: Optional[int] = None) -> dict:
         """
         Sauvegarde définitivement les enfants modifiés par l'utilisateur. Résout d'abord pour de
         vrai (materialize_pending_resources) toute ressource (Partition/ClassPart/Group) restée en
@@ -1964,8 +1977,8 @@ class Course(CoursePlacementActions, Base):
         # différé après la recréation des enfants (juste en dessous), pour ne pas supprimer pour de
         # vrai une partie de classe/un groupe que children_vals s'apprête à réutiliser.
         children_to_delete = db.query(Course).filter(Course.parent_id == self.id).all()
-        former_class_part_ids = set()
-        former_group_ids = set()
+        former_class_part_ids: set[int] = set()
+        former_group_ids: set[int] = set()
         for child in children_to_delete:
             former_class_part_ids.update(cp.id for cp in child.class_parts)
             former_group_ids.update(g.id for g in child.groups)
@@ -1990,7 +2003,7 @@ class Course(CoursePlacementActions, Base):
         # Cela déclenchera correctement les calculs métier (@onchange, etc). composition_config
         # embarqué dans le même appel (pas un update() séparé) : mapping/mode ne sont significatifs
         # que si la sauvegarde des enfants réussit, les deux doivent progresser ensemble.
-        update_vals = {'children_ids': [c.id for c in children]}
+        update_vals: dict[str, Any] = {'children_ids': [c.id for c in children]}
         if mapping is not None and mode is not None:
             update_vals['composition_config'] = {"mapping": mapping, "mode": mode}
         self.update(db, update_vals)

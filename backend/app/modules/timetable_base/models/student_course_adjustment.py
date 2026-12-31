@@ -150,7 +150,10 @@ class StudentCourseAdjustment(Base):
         begin = coerce_date(vals["begin_date"]) if "begin_date" in vals else self.begin_date
         end = coerce_date(vals["end_date"]) if "end_date" in vals else self.end_date
         from sqlalchemy.orm import object_session
-        project = object_session(self).get(StudentAccompanimentProject, int(project_id))
+        session = object_session(self)
+        # Appelée pour une ligne enregistrée, à sa mise à jour (`save_confirmations`, `update`).
+        assert session is not None
+        project = session.get(StudentAccompanimentProject, int(project_id))
         if project is None or begin is None or (begin, end) != (project.start_date, project.end_date):
             return None
         return project

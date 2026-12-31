@@ -5,6 +5,8 @@ décisions 9 et 10) : les trois valeurs notifiées à l'établissement, en minut
 durées. Annuelles et propres à un établissement ; elles se saisissent dans la fiche de dotation de
 l'écran « TRMD et dotation » (modèle transitoire `TrmdDotation`), qui les écrit ici.
 """
+from typing import TYPE_CHECKING
+
 from sqlalchemy import Integer
 from sqlalchemy.orm import mapped_column
 
@@ -12,8 +14,15 @@ from backend.app.core.i18n import N_
 from backend.app.core.modules import ModelExtension
 from backend.app.modules.base_school.models.school import School
 
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _SchoolExtension = School
+else:
+    _SchoolExtension = ModelExtension
 
-class SchoolPreparation(ModelExtension):
+
+class SchoolPreparation(_SchoolExtension):
     __extends__ = School
 
     dhg_total_minutes = mapped_column(Integer, nullable=False, default=0, server_default="0", info={

@@ -4,6 +4,8 @@ d'emploi du temps aménagé (élève détaché dans un cours, cours non suivi �
 student_course_adjustment.py). Ajoutées à `Student` et `StudentAccompanimentProject` du module
 base_school.
 """
+from typing import TYPE_CHECKING, Optional
+
 from sqlalchemy.orm import Session, object_session, relationship
 
 from backend.app.core.html_text import esc
@@ -40,7 +42,15 @@ _ADJUSTMENT_LIST_OPTIONS = {
 }
 
 
-class StudentTimetable(ModelExtension):
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _StudentExtension = Student
+else:
+    _StudentExtension = ModelExtension
+
+
+class StudentTimetable(_StudentExtension):
     __extends__ = Student
 
     @exposed(info={
@@ -156,7 +166,15 @@ def _plan_list(key: str, label: str, apply_label: str) -> dict:
     }
 
 
-class StudentAccompanimentProjectTimetable(ModelExtension):
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _StudentAccompanimentProjectExtension = StudentAccompanimentProject
+else:
+    _StudentAccompanimentProjectExtension = ModelExtension
+
+
+class StudentAccompanimentProjectTimetable(_StudentAccompanimentProjectExtension):
     __extends__ = StudentAccompanimentProject
 
     # Action « Affecter les accompagnants aux cours » (spec.md, « Accompagnants (AESH) ») : aperçu,
@@ -297,7 +315,7 @@ class StudentAccompanimentProjectTimetable(ModelExtension):
         }
 
     @requires_access("write")
-    def rpc_apply_accompaniment(self, db: Session, additions: list = None, removals: list = None) -> dict:
+    def rpc_apply_accompaniment(self, db: Session, additions: Optional[list] = None, removals: Optional[list] = None) -> dict:
         from backend.app.modules.timetable_base.models.accompaniment import assign_staff, unassign_staff
         from backend.app.modules.timetable_base.models.course import Course
         done, errors, removed = 0, [], 0

@@ -16,6 +16,7 @@ non-collision entre spécialités d'un même élève repose sur les liens entre 
 (ClassPartLink) et sur le moteur. Relancer remplace la répartition précédente de la spécialité.
 """
 from datetime import date
+from typing import Optional
 
 from sqlalchemy.orm import Session
 
@@ -49,6 +50,8 @@ def _distribute(students: list[Student], capacities: list[int]) -> tuple[list[li
     remaining = list(capacities)
     by_division: dict[int, list[Student]] = {}
     for student in sorted(students, key=lambda s: s.id):
+        # Élèves sans classe écartés en amont (`_compute_specialty_plan`).
+        assert student.division_id is not None
         by_division.setdefault(student.division_id, []).append(student)
     unplaced: list[Student] = []
     for division_id, division_students in sorted(by_division.items(), key=lambda item: (-len(item[1]), item[0])):
@@ -301,7 +304,7 @@ class WizardSpecialtyGroupGeneration(TransientModel):
         self.result_html = result_html
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
+    def read(cls, db: Session, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None):
         html = "<p>" + _(
             "Répartit les élèves du niveau dans les groupes de spécialité déjà créés (1. Besoins › "
             "Groupes de spécialité), selon leurs vœux et sans dépasser l'effectif prévu de chaque "

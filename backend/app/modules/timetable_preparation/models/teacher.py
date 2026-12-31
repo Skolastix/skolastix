@@ -2,7 +2,7 @@
 Volumes horaires annexes (ARA, ARE, missions, autres établissements), totaux d'heures, plafond HSA,
 incompatibilités et préférences de niveau des enseignants (module timetable_preparation).
 """
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Optional, cast
 
 from sqlalchemy import Boolean, Column, ForeignKey, Integer, Table
 from sqlalchemy import false as sa_false
@@ -123,7 +123,18 @@ class TeacherOtherSchool(Base):
         validate_multiple_of_standard_timeslot(db, self.duration_minutes, "La durée de la ligne autre établissement")
 
 
-class TeacherPlanning(ModelExtension):
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    # Vu avec ce qu'y ajoute timetable_base, dont ce module dépend (courses…).
+    from backend.app.modules.timetable_base.models.teacher import TeacherTimetable
+
+    _TeacherExtension = TeacherTimetable
+else:
+    _TeacherExtension = ModelExtension
+
+
+class TeacherPlanning(_TeacherExtension):
     __extends__ = Teacher
 
     # Plafond HSA (palier 2 de capacité, voir backend/app/modules/timetable_preparation/models/teacher_assignment_solver.py) — distinct
@@ -211,7 +222,10 @@ class TeacherPlanning(ModelExtension):
         d'origine : "l'ARE/ARA/mission particulière/mission PACTE/dons de service sont rattachés
         à la discipline dont l'apport est le plus important").
         """
-        lines = self.discipline_lines
+        # `Teacher.discipline_lines` est une liste de `TeacherDiscipline` (invariante : non
+        # redéclarable en `list[TeacherDisciplinePlanning]`) ; les lignes portent bien
+        # `duration_minutes` (TeacherDisciplinePlanning, plus bas).
+        lines = cast("list[TeacherDisciplinePlanning]", self.discipline_lines)
         if not lines:
             return None
         return max(lines, key=lambda l: l.duration_minutes or 0).discipline_id
@@ -344,7 +358,15 @@ class TeacherPlanning(ModelExtension):
         )
 
 
-class TeacherDisciplinePlanning(ModelExtension):
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _TeacherDisciplineExtension = TeacherDiscipline
+else:
+    _TeacherDisciplineExtension = ModelExtension
+
+
+class TeacherDisciplinePlanning(_TeacherDisciplineExtension):
     __extends__ = TeacherDiscipline
 
     duration_minutes = mapped_column(Integer, nullable=False, default=0, server_default="0", info={"after": "discipline_id", "label": N_("Durée"), "type": "duration"})

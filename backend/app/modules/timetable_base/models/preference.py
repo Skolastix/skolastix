@@ -179,7 +179,7 @@ class ResourcePreference(Base):
                 period_type_id=period_type_id
             ).all()
             
-            grid = {}
+            grid: dict[tuple[str, int], Any] = {}
             for w in ["A", "B"]:
                 for p in type_periods:
                     matched_level = "Neutral"
@@ -212,7 +212,7 @@ class ResourcePreference(Base):
                 ext.delete(db)
 
             # Reconstruire les candidats
-            candidates = []
+            candidates: list[tuple[str, Any, frozenset[int]]] = []
             for w in ["A", "B"]:
                 levels_in_w = set(grid[(w, p.id)] for p in type_periods)
                 for lvl in levels_in_w:
@@ -225,7 +225,7 @@ class ResourcePreference(Base):
                         candidates.append((w, lvl, frozenset(pids)))
 
             # Fusionner A et B en W si possible
-            by_key = {}
+            by_key: dict[tuple[Any, frozenset[int]], list[str]] = {}
             for w, lvl, pids in candidates:
                 by_key.setdefault((lvl, pids), []).append(w)
 
@@ -237,7 +237,7 @@ class ResourcePreference(Base):
 
         else:
             # Cas sans dimension de période (uniquement semaine A/B/W)
-            grid = {}
+            week_grid: dict[str, Any] = {}
             for w in ["A", "B"]:
                 matched_level = "Neutral"
                 best_score = -1
@@ -249,27 +249,27 @@ class ResourcePreference(Base):
                         if score > best_score:
                             best_score = score
                             matched_level = ext.preference_level
-                grid[w] = matched_level
+                week_grid[w] = matched_level
 
             # Appliquer la cible
             target_weeks = ["A", "B"] if week_type == "W" else [week_type]
             for w in target_weeks:
-                grid[w] = level
+                week_grid[w] = level
 
             # Supprimer existants
             for ext in existings:
                 ext.delete(db)
 
             # Reconstruire candidats
-            candidates = []
+            week_candidates: list[tuple[str, Any]] = []
             for w in ["A", "B"]:
-                lvl = grid[w]
+                lvl = week_grid[w]
                 if lvl != "Neutral":
-                    candidates.append((w, lvl))
+                    week_candidates.append((w, lvl))
 
             # Fusionner A et B en W
-            by_lvl = {}
-            for w, lvl in candidates:
+            by_lvl: dict[Any, list[str]] = {}
+            for w, lvl in week_candidates:
                 by_lvl.setdefault(lvl, []).append(w)
 
             for lvl, weeks in by_lvl.items():

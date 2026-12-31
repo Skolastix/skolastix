@@ -13,7 +13,15 @@ if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécu
     from backend.app.modules.base_school.models.student import StudentParentLink
 
 
-class StudentPlanning(ModelExtension):
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _StudentExtension = Student
+else:
+    _StudentExtension = ModelExtension
+
+
+class StudentPlanning(_StudentExtension):
     __extends__ = Student
 
     # Critères de répartition pour le wizard « Affecter les élèves aux classes » (Pré-rentrée,
@@ -45,7 +53,8 @@ class StudentPlanning(ModelExtension):
         """
         def rank(link: "StudentParentLink") -> int:
             code = link.legal_guardian.code if link.legal_guardian else None
-            return {"1": 0, "2": 1}.get(code, 2)
+            ranks: dict[Optional[str], int] = {"1": 0, "2": 1}
+            return ranks.get(code, 2)
         for link in sorted(self.parent_links, key=rank):
             if link.parent and link.parent.address_city_id:
                 return link.parent.address_city_id

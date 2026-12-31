@@ -783,6 +783,52 @@ partition (`Partition.division_id`) ; test `test_changer_de_classe_garde_les_lie
 étaient des invariants (`assert` commenté) ou un effet de la variable réutilisée. Aucun
 `# type: ignore` dans ces modules ; un `cast` (`Course.divisions`, ci-dessus).
 
+**Deuxième lot (2026-12-31)** : `timetable_base` (163 erreurs : 59 `attr-defined`, 28 `arg-type`,
+17 `assignment`, 17 `misc`, 17 `var-annotated`, 8 `union-attr`, 6 `index`, 6 `override`, 3
+`list-item`, 1 `no-redef`, 1 `operator`) et `timetable_preparation` (146 : 61 `attr-defined`, 23
+`assignment`, 21 `override`, 15 `union-attr`, 9 `arg-type`, 9 `var-annotated`, 5 `misc`, 3
+`operator`), à zéro et ajoutés à `files`. Mêmes règles que le premier lot (toutes les extensions de
+ces deux modules prennent la classe étendue pour base sous `TYPE_CHECKING` ; `TeacherPlanning` part
+de `TeacherTimetable`), plus :
+
+- **Le pas horaire** : `standard_timeslot_duration(db) -> int` (`timetable_base/models/system_settings.py`)
+  remplace les `int(SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION"))` de
+  `timetable_base` (créneaux, composition, multiples du pas, assistant « Grille horaire ») ; la
+  surcharge du module lève toujours la `ValueError` d'une valeur absente ou non numérique.
+- **Lecteur d'un champ ajouté dans le fichier même de l'extension** (`service_planning.py`, dont
+  les fonctions lisent `alignment_id`, `repartitions`… du service) : le nom du modèle y désigne la
+  classe de base de l'extension, il ne peut pas être réimporté sous un autre type. Un alias de fin
+  de fichier, `_PlannedService` (l'extension pour mypy, `Service` à l'exécution), sert aux
+  fonctions écrites plus haut ; une relation vers le modèle étendu déclarée dans ce fichier
+  (`service` d'une répartition, `services` d'un alignement) se déclare sous `TYPE_CHECKING` avec le
+  type de l'extension, et dans le `else` telle quelle, pour SQLAlchemy.
+- **Une relation du module lui-même** vers un modèle qu'il étend (`Course.teachers`) : l'import
+  d'annotation, déjà sous `TYPE_CHECKING`, prend l'extension sous le nom du modèle
+  (`TeacherTimetable as Teacher`) ; SQLAlchemy lit le nom écrit dans `relationship("Teacher")`.
+- **Mixin de méthodes d'un seul modèle** (`CoursePlacementActions`, première base de `Course`) :
+  `CRUDMixin` pour base sous `TYPE_CHECKING`, colonnes lues déclarées sous `TYPE_CHECKING`, et
+  `_as_course(self)` (un `cast` documenté) là où le cours lui-même est passé à une fonction qui
+  attend un `Course` — mypy refuse d'annoter `self` d'une sous-classe.
+- **Gardes de réentrance d'un module** posées sur la session : un protocole local et sa vue
+  (`_PlanningGuards`, `_guards(db).nom = …`), comme `AmbientSession` dans le socle, qui ne connaît
+  pas les noms des modules.
+- **`__actions__`** est déclaré sur `CRUDMixin` sous `TYPE_CHECKING`
+  (`ClassVar[list[dict[str, Any]]]`) : une extension le complète (`Service.__actions__ + […]`).
+- **Divers** : `Student.gender` annoté `Mapped[Optional[Gender]]` (la colonne est un `Enum(Gender)`) ;
+  une fonction générique de l'impression reçoit `type[Base]` ; une variable qui change de forme
+  d'une branche à l'autre (`ResourcePreference`, grille par période ou par semaine) prend un nom par
+  forme ; `.tuples()` pour un `dict(...)` construit sur des lignes ; un marqueur du registre de
+  SQLAlchemy écarté par `isinstance(model, type)`.
+
+Chaque `union-attr` a été vérifié : tous étaient des invariants (`assert` commenté : liens MEF ↔
+classe, les sept lignes de `GridDaySettings` et le pas horaire posés à l'installation, cours placés
+filtrés sur `timeslot_id`, élèves sans classe écartés en amont, service lié à un groupe, ligne
+enregistrée…) ou un effet du typage (dictionnaires non annotés). Les champs liés (propriétés
+Python, dont les `related_field`) ont été recherchés dans les requêtes des deux modules : aucun n'y
+figure, pas de nouveau `WHERE true`. Restent un `# type: ignore[no-redef]` (`Timeslot.active`,
+expression SQL du même nom, idiome de SQLAlchemy) et trois `cast` (`_guards`, `_as_course`, les
+lignes de discipline d'un enseignant, liste invariante comme `Course.divisions`).
+
 ### N. SQLite, index des clés étrangères, collecte du solveur en lot, surcoût fixe des requêtes (2026-12-30)
 
 Audit d'architecture du 2026-12-29, vague 1 : [BACK-3](../archive/audit_architecture.md#back-3),

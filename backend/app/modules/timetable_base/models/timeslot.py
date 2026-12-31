@@ -17,10 +17,10 @@ def _get_standard_duration_minutes() -> int:
     d'affichage, identique pour tout le monde, depuis un contexte qui n'a structurellement pas
     d'utilisateur courant. Aucune donnée d'établissement n'en sort."""
     from backend.app.core.database import SessionLocal
-    from backend.app.core.models.system_setting import SystemSetting
+    from backend.app.modules.timetable_base.models.system_settings import standard_timeslot_duration
     db = SessionLocal()
     try:
-        return int(SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION"))
+        return standard_timeslot_duration(db)
     finally:
         db.close()
 
@@ -62,9 +62,8 @@ class Timeslot(Base):
     def _validate_hour_overflow(self, db):
         # Heure négative : refusée avant, par la borne déclarée (`min: 0`, core/models/bounds.py).
         # Restent ici les deux règles qui dépendent de la durée standard, plus strictes que `max: 1440`.
-        from backend.app.core.models.system_setting import SystemSetting
-        val = SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION")
-        duration = int(val)
+        from backend.app.modules.timetable_base.models.system_settings import standard_timeslot_duration
+        duration = standard_timeslot_duration(db)
         
         if self.minutes_from_midnight + duration > 24 * 60:
             raise ValueError(_("Le créneau (avec une durée de {duration}min) déborde sur la journée suivante (> 24h).", duration=duration))
@@ -91,15 +90,13 @@ class Timeslot(Base):
     def active(self) -> bool:
         from sqlalchemy.orm import object_session
 
-        from backend.app.core.models.system_setting import SystemSetting
+        from backend.app.modules.timetable_base.models.system_settings import standard_timeslot_duration
         db = object_session(self)
-        duration = (
-            int(SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION"))
-            if db is not None else _get_standard_duration_minutes()
-        )
+        duration = standard_timeslot_duration(db) if db is not None else _get_standard_duration_minutes()
         return self.minutes_from_midnight % duration == 0
 
-    @active.expression
+    # Idiome de SQLAlchemy (expression SQL du même nom) : mypy y voit une redéfinition.
+    @active.expression  # type: ignore[no-redef]
     def active(cls):
         from sqlalchemy import Integer, cast
         from sqlalchemy import select as sa_select
@@ -189,12 +186,12 @@ class Timeslot(Base):
         Course._sync_vals_from_parent, parent_timeslot_offset) : dépositionner le parent invalide
         donc toute la composition sans avoir à parcourir les enfants séparément.
         """
-        from backend.app.core.models.system_setting import SystemSetting
         from backend.app.modules.timetable_base.models.course import Course
         from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
+        from backend.app.modules.timetable_base.models.system_settings import standard_timeslot_duration
 
         day_settings = db.query(GridDaySettings).filter(GridDaySettings.day_of_week == day_of_week).first()
-        duration = int(SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION"))
+        duration = standard_timeslot_duration(db)
 
         new_minutes = set()
         if day_settings and day_settings.hour_day_start_minutes_after_midnight is not None:

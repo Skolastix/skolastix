@@ -8,6 +8,7 @@ création/modification réelle (voir architecture.md, nouvelle sous-section « G
 """
 import json
 import math
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy.orm import Session
 
@@ -363,7 +364,7 @@ class WizardGridSettings(TransientModel):
         self.result_html = result_html
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
+    def read(cls, db: Session, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None):
         from backend.app.core.models.system_setting import SystemSetting
         from backend.app.modules.timetable_base.models.system_settings import SystemSettingKey
         first_day = SystemSetting.get_system_setting_value(db, SystemSettingKey.FIRST_DAY_OF_THE_WEEK.value)
@@ -401,9 +402,10 @@ class WizardGridSettings(TransientModel):
             )
             candidate._validate_hours(db)
         if standard_timeslot_duration is None:
-            from backend.app.core.models.system_setting import SystemSetting
-            from backend.app.modules.timetable_base.models.system_settings import SystemSettingKey
-            standard_timeslot_duration = int(SystemSetting.get_system_setting_value(db, SystemSettingKey.STANDARD_TIMESLOT_DURATION.value))
+            from backend.app.modules.timetable_base.models.system_settings import (
+                standard_timeslot_duration as saved_timeslot_duration,
+            )
+            standard_timeslot_duration = saved_timeslot_duration(db)
         return _break_bounds(day_rows, int(standard_timeslot_duration))
 
     @requires_access("write")
@@ -442,15 +444,23 @@ class WizardGridSettings(TransientModel):
         morning_break_start_minutes_after_midnight, afternoon_break_start_minutes_after_midnight,
         display_rows: list,
     ) -> dict:
-        from backend.app.core.models.system_setting import SystemSetting
         from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
         from backend.app.modules.timetable_base.models.system_settings import SystemSettingKey
         from backend.app.modules.timetable_base.models.timeslot import Timeslot
+        if TYPE_CHECKING:
+            # Vu avec ce que ce module ajoute au modèle (core/modules/extension.py, « Typage »).
+            from backend.app.modules.timetable_base.models.system_settings import (
+                SystemSettingTimetable as SystemSetting,
+            )
+        else:
+            from backend.app.core.models.system_setting import SystemSetting
 
         # Ordre imposé : pas horaire -> jours -> récréations -> horaires publics -> régénération
         # des timeslots. Une seule transaction (voir get_db) : toute ValueError plus bas fait
         # tout rollback, rien n'est jamais persisté à moitié.
         duration_setting = db.query(SystemSetting).filter(SystemSetting.key == SystemSettingKey.STANDARD_TIMESLOT_DURATION).first()
+        # Posé à l'installation (hooks.py), jamais supprimé (`SystemSettingTimetable.delete`).
+        assert duration_setting is not None
         if str(duration_setting.value) != str(standard_timeslot_duration):
             duration_setting.update(db, {"value": str(standard_timeslot_duration)}, bypass_grid_checks=True)
 
@@ -462,6 +472,8 @@ class WizardGridSettings(TransientModel):
 
         for row in day_rows:
             day_settings = db.query(GridDaySettings).filter(GridDaySettings.day_of_week == row["day_of_week"]).first()
+            # Les 7 jours, posés à l'installation, ni créés ni supprimés ensuite (`GridDaySettings`).
+            assert day_settings is not None
             day_settings.update(db, {
                 "hour_day_start_minutes_after_midnight": row.get("hour_day_start_minutes_after_midnight"),
                 "hour_day_end_minutes_after_midnight": row.get("hour_day_end_minutes_after_midnight"),

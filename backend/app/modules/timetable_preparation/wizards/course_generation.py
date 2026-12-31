@@ -4,7 +4,7 @@ saisie en Pré-rentrée. Convention de nommage : tout modèle de wizard (Transie
 métier associée) est préfixé wizard_ (voir architecture.md), regroupé dans un seul fichier plutôt
 que scindé logique/modèle.
 """
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy.orm import Session
 
@@ -17,7 +17,6 @@ from backend.app.modules.base_school.models.group import (
     find_or_create_group,
     find_or_create_partition,
 )
-from backend.app.modules.base_school.models.service import Service
 from backend.app.modules.base_school.models.subject import Subject
 from backend.app.modules.timetable_base.models.course import Course
 from backend.app.modules.timetable_preparation.models.service_planning import (
@@ -25,6 +24,12 @@ from backend.app.modules.timetable_preparation.models.service_planning import (
     RepartitionGroupType,
     RepartitionPeriodicity,
 )
+
+if TYPE_CHECKING:
+    # Vu avec ce que ce module ajoute au modèle (core/modules/extension.py, « Typage »).
+    from backend.app.modules.timetable_preparation.models.service_planning import ServicePlanning as Service
+else:
+    from backend.app.modules.base_school.models.service import Service
 
 # Noms de cours placés cités dans la confirmation de « Générer les cours » ; au-delà, « … et N autres ».
 _PLACED_NAMES_SHOWN = 10
@@ -110,6 +115,8 @@ def _courses_from_group_service(db: Session, service: Service) -> list[dict]:
     déjà figée par le Group, aucune dérivation de partition/sous-groupe supplémentaire ici
     (contrairement à _courses_from_service, dont le Group est dérivé d'une Division source).
     """
+    # Appelée pour un service lié à un groupe seulement (`_courses_from_service`).
+    assert service.group_id is not None
     school_id = _school_id_for_group(db, service.group_id)
     if school_id is None:
         return []
@@ -285,7 +292,7 @@ class WizardCourseGeneration(TransientModel):
         return db.query(Course).filter(Course.timeslot_id.isnot(None)).order_by(Course.id).all()
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
+    def read(cls, db: Session, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None):
         count = db.query(Course).count()
         placed = cls._placed_courses(db)
         html = "<p>" + _("Les cours vont être générés à partir de la répartition des services.") + "</p>"

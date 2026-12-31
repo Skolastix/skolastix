@@ -321,6 +321,9 @@ class CRUDMixin:
         _via_crud_mixin_create: bool
         _via_crud_mixin_update: bool
         _via_crud_mixin_delete: bool
+        # Actions de l'écran (boutons, impressions, actions groupées), architecture.md § 15.L :
+        # des dictionnaires de formes variées, qu'un module complète (`Service.__actions__ + […]`).
+        __actions__: ClassVar[list[dict[str, Any]]]
 
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)

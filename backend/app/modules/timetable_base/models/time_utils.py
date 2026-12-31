@@ -48,9 +48,8 @@ def validate_multiple_of_standard_timeslot(db, minutes: int, field_label: str):
     `field_label` doit être un groupe nominal complet (ex: "La durée du cours"), concaténé
     ci-dessous avec la valeur et le rappel du créneau standard.
     """
-    from backend.app.core.models.system_setting import SystemSetting
-    val = SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION")
-    duration = int(val)
+    from backend.app.modules.timetable_base.models.system_settings import standard_timeslot_duration
+    duration = standard_timeslot_duration(db)
     if minutes % duration != 0:
         raise ValueError(_("{field_label} ({minutes} min) doit être un multiple exact du créneau standard ({duration} min).", field_label=field_label, minutes=minutes, duration=duration))
 

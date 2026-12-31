@@ -1,4 +1,6 @@
 """Durées, effectif réduit et pondération des gabarits MefService (module timetable_preparation)."""
+from typing import TYPE_CHECKING
+
 from sqlalchemy import ForeignKey, Integer
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Session, mapped_column, relationship
@@ -21,7 +23,15 @@ def total_weekly_duration(record):
     )
 
 
-class MefServicePlanning(ModelExtension):
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _MefServiceExtension = MefService
+else:
+    _MefServiceExtension = ModelExtension
+
+
+class MefServicePlanning(_MefServiceExtension):
     __extends__ = MefService
 
     # Pointeur vers RefWeightingCoefficient plutôt qu'un flottant libre (voir Course.
@@ -75,7 +85,11 @@ class MefServicePlanning(ModelExtension):
 
     def _adjust_propagation(self, db, services: list, before: dict, changed: set, plan: dict, **kwargs) -> None:
         super()._adjust_propagation(db, services, before, changed, plan, **kwargs)
-        from backend.app.modules.base_school.models.service import Service
+        if TYPE_CHECKING:
+            # Vu avec ce que ce module ajoute au modèle (core/modules/extension.py, « Typage »).
+            from backend.app.modules.timetable_preparation.models.service_planning import ServicePlanning as Service
+        else:
+            from backend.app.modules.base_school.models.service import Service
         by_alignment: dict = {}
         for service in services:
             if service.alignment_id:

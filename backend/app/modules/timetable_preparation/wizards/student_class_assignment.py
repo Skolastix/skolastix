@@ -21,7 +21,7 @@ Portée v1 :
   présents, en plus ou en moins selon le mode). Ni solveur combinatoire global, ni verrouillage
   élève par élève post-calcul (chantier ultérieur, comme chez les trois logiciels comparés).
 """
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy.orm import Session
 
@@ -31,11 +31,16 @@ from backend.app.core.models.base import TransientModel, requires_access
 from backend.app.modules.base_school.models.division import Division
 from backend.app.modules.base_school.models.mef import Mef, MefDivision
 from backend.app.modules.base_school.models.ref_grade import RefGrade
-from backend.app.modules.base_school.models.student import Student
 from backend.app.modules.timetable_preparation.models.student_grouping_constraint import (
     StudentGroupingConstraint,
     StudentGroupingConstraintType,
 )
+
+if TYPE_CHECKING:
+    # Vu avec ce que ce module ajoute au modèle (core/modules/extension.py, « Typage »).
+    from backend.app.modules.timetable_preparation.models.student import StudentPlanning as Student
+else:
+    from backend.app.modules.base_school.models.student import Student
 
 CRITERION_MODE_OPTIONS = [
     {"value": "ignore", "label": N_("Ignorer")},
@@ -180,7 +185,12 @@ def _compute_class_assignment_plan(db: Session, ref_grade_id: int, criteria_raw:
             _("Aucune division n'est rattachée aux MEF de ce niveau. Configurez d'abord les classes "
             "et leurs effectifs prévisionnels (Pré-rentrée > MEF).")
         )
-    target_divisions = [db.get(Division, did) for did in division_ids]
+    target_divisions: list[Division] = []
+    for did in division_ids:
+        division = db.get(Division, did)
+        # Clé étrangère des liens MEF ↔ classe (`MefDivision.division_id`) : la classe existe.
+        assert division is not None
+        target_divisions.append(division)
 
     # Plafond de chaque classe : son effectif prévisionnel (somme de ses liens MEF), sinon la
     # « Capacité maximale par classe » de ses MEF (la plus grande, une classe pouvant mêler un MEF à
@@ -355,7 +365,7 @@ def _compute_class_assignment_plan(db: Session, ref_grade_id: int, criteria_raw:
             ))
             candidates = eligible
 
-        under_capacity = [d for d in candidates if capacity[d.id] is None or division_count[d.id] + len(unit) <= capacity[d.id]]
+        under_capacity = [d for d in candidates if (limit := capacity[d.id]) is None or division_count[d.id] + len(unit) <= limit]
         pool = under_capacity or candidates
         capacity_failed = not under_capacity
         if not under_capacity:
@@ -548,7 +558,7 @@ class WizardStudentClassAssignment(TransientModel):
             setattr(self, f"{key}_mode", criteria_modes.get(f"{key}_mode", default))
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
+    def read(cls, db: Session, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None):
         html = "<p>" + _(
             "Place les élèves du niveau qui n'ont pas encore de classe ; ceux qui en ont une y restent "
             "(pour les redistribuer, retirez d'abord leur classe). Sélectionnez le niveau et réglez, pour chaque critère, le mode "

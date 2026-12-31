@@ -62,6 +62,8 @@ de lui seul, le lui disent :
           from backend.app.modules.base_school.models.school import School
 
   C'est exact : à l'exécution, `School` porte bien ces champs dès que le module est chargé.
+  Dans le fichier même de l'extension, où le nom du modèle désigne sa classe de base, un alias de
+  fin de fichier en tient lieu (`_PlannedService`, timetable_preparation/models/service_planning.py).
 """
 from __future__ import annotations
 

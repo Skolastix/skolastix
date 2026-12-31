@@ -13,19 +13,26 @@ Ne modifie JAMAIS la base directement : ce module ne fait que calculer une propo
 wizard_teacher_assignment.py::rpc_apply.
 """
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import TYPE_CHECKING, Any, Optional
 
 import networkx as nx
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app.core.i18n import _
-from backend.app.modules.base_school.models.service import Service
-from backend.app.modules.base_school.models.teacher import Teacher, TeacherDiscipline
+from backend.app.modules.base_school.models.teacher import TeacherDiscipline
 from backend.app.modules.timetable_base.models.preference import PreferenceLevel, ResourcePreference
 from backend.app.modules.timetable_base.models.timeslot import Timeslot
 from backend.app.modules.timetable_preparation.models.teacher import teacher_incompatibilities
 from backend.app.modules.timetable_preparation.models.teacher_grade_preference import TeacherGradePreference
+
+if TYPE_CHECKING:
+    # Vus avec ce que ce module ajoute aux modèles (core/modules/extension.py, « Typage »).
+    from backend.app.modules.timetable_preparation.models.service_planning import ServicePlanning as Service
+    from backend.app.modules.timetable_preparation.models.teacher import TeacherPlanning as Teacher
+else:
+    from backend.app.modules.base_school.models.service import Service
+    from backend.app.modules.base_school.models.teacher import Teacher
 
 # Coûts entiers (networkx exige des poids entiers pour min_cost_flow) : les trois paliers sont
 # volontairement séparés par plusieurs ordres de grandeur, pour que le flot sature TOUJOURS un
@@ -265,11 +272,11 @@ def _build_graph(db: Session, services: list, forbidden_edges: frozenset = froze
     total_need = 0
     need_node_of = {}
     unmet_node_of = {}
-    tier1_node_of = {}       # (teacher_id, discipline_id) -> node
+    tier1_node_of: dict[tuple[int, Optional[int]], str] = {}  # (teacher_id, discipline_id) -> node
     tier1_teacher_of = {}    # node -> (teacher_id, discipline_id)
-    hsa_pool_of = {}         # teacher_id -> node
+    hsa_pool_of: dict[int, str] = {}  # teacher_id -> node
     hsa_teacher_of = {}      # node -> teacher_id
-    teacher_sink_of = {}     # teacher_id -> node
+    teacher_sink_of: dict[int, str] = {}  # teacher_id -> node
 
     for service in services:
         need = _service_need_minutes(service)
@@ -332,7 +339,7 @@ def _solve_and_extract(db: Session, services: list, forbidden_edges: frozenset =
     G, need_node_of, tier1_teacher_of, hsa_teacher_of, unmet_node_of = _build_graph(db, services, forbidden_edges)
     flow_dict = nx.min_cost_flow(G)
 
-    assignments = {s.id: {"teacher_ids": [], "tier": None} for s in services}
+    assignments: dict[int, dict[str, Any]] = {s.id: {"teacher_ids": [], "tier": None} for s in services}
     warnings = []
 
     for service in services:
@@ -375,7 +382,7 @@ def _conflicting_division_pairs(db: Session, services_by_id: dict, assignments: 
     CHACUNE d'entre elles : un conflit sur n'importe laquelle de ses divisions doit être détecté,
     pas seulement sur la première.
     """
-    by_division = {}
+    by_division: dict[int, list[tuple[int, int]]] = {}
     for service_id, result in assignments.items():
         division_ids = _division_ids_for_service(services_by_id[service_id])
         if not division_ids:
@@ -414,7 +421,7 @@ def _repair_incompatibilities(db: Session, services: list, assignments: dict, un
     Retourne (assignments, unmet_warnings, structural_warnings).
     """
     services_by_id = {s.id: s for s in services}
-    forbidden_edges = set()
+    forbidden_edges: set[tuple[int, int]] = set()
     attempts = 0
 
     while attempts < MAX_REPAIR_ATTEMPTS_PER_CONFLICT * len(services) + 20:
@@ -477,7 +484,7 @@ def _max_class_count_violations(db: Session, services_by_id: dict, assignments: 
     (service_id, teacher_id) en excès (les plus récents dans l'itération, ordre arbitraire faute
     de critère de priorité par service, voir §3 de la proposition).
     """
-    by_teacher_grade = {}
+    by_teacher_grade: dict[tuple[int, int], dict[int, list[int]]] = {}
     for service_id, result in assignments.items():
         grade_id = _grade_id_of(services_by_id, service_id)
         division_ids = _division_ids_for_service(services_by_id[service_id])
@@ -511,7 +518,7 @@ def _repair_max_class_count(db: Session, services: list, assignments: dict, unme
     deux passes de réparation), appliquée au dépassement de TeacherGradePreference.max_class_count
     plutôt qu'à une incompatibilité entre deux professeurs."""
     services_by_id = {s.id: s for s in services}
-    forbidden_edges = set()
+    forbidden_edges: set[tuple[int, int]] = set()
     attempts = 0
 
     while attempts < MAX_REPAIR_ATTEMPTS_PER_CONFLICT * len(services) + 20:
@@ -567,7 +574,7 @@ def compute_assignment_proposal(db: Session) -> dict:
         return {"proposals": [], "warnings": []}
 
     assignments, unmet_warnings = _solve_and_extract(db, services)
-    structural_warnings = []
+    structural_warnings: list[Warning_] = []
     assignments, unmet_warnings, structural_warnings = _repair_incompatibilities(
         db, services, assignments, unmet_warnings, structural_warnings
     )

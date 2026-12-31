@@ -22,10 +22,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
-from typing import Iterable, Optional
+from typing import TYPE_CHECKING, Iterable, Optional
 
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.base_school.models.student import Student
+    from backend.app.modules.timetable_base.models.course import Course
 
 ALL_WEEKS = frozenset({"A", "B"})
 
@@ -47,7 +51,7 @@ class CourseSlot:
 @dataclass
 class TimetableFragment:
     """Un morceau de cours réellement suivi : `start`/`end` en minutes depuis minuit."""
-    course: object
+    course: Course
     day_of_week: int
     start: int
     end: int
@@ -340,7 +344,7 @@ def structural_students(db: Session, courses: list) -> dict[int, list]:
 
 
 def effective_rosters(db: Session, courses: list, on_date: Optional[date] = None,
-                      structure_only: frozenset = frozenset()) -> dict[int, list[tuple[object, Optional[str]]]]:
+                      structure_only: frozenset = frozenset()) -> dict[int, list[tuple[Student, Optional[str]]]]:
     """
     Élèves de chaque cours à cette date, avec leur mention (`{id du cours: [(élève, mention)]}`) :
     `"detached"` (détaché dans ce cours), `"partial"` (cours de sa classe en partie remplacé par un
@@ -374,13 +378,13 @@ def effective_rosters(db: Session, courses: list, on_date: Optional[date] = None
         ).options(selectinload(StudentCourseAdjustment.student), selectinload(StudentCourseAdjustment.accompaniment_project)).order_by(StudentCourseAdjustment.id):
             detached_lines.setdefault(line.course_id, []).append(line)
 
-    rosters: dict[int, list[tuple[object, Optional[str]]]] = {}
+    rosters: dict[int, list[tuple[Student, Optional[str]]]] = {}
     for course in courses:
         if course.id in structure_only:
             rosters[course.id] = [(student, None) for student in structural[course.id]]
             continue
         slot = course_slot(course)
-        roster: list[tuple[object, Optional[str]]] = []
+        roster: list[tuple[Student, Optional[str]]] = []
         for student in structural[course.id]:
             lines = adjustments.get(student.id, [])
             detached, not_followed = _split_lines(lines, on_date)
@@ -406,6 +410,6 @@ def effective_rosters(db: Session, courses: list, on_date: Optional[date] = None
     return rosters
 
 
-def effective_roster(db: Session, course, on_date: Optional[date] = None) -> list[tuple[object, Optional[str]]]:
+def effective_roster(db: Session, course, on_date: Optional[date] = None) -> list[tuple[Student, Optional[str]]]:
     """Élèves d'un cours à cette date, avec leur mention : voir `effective_rosters`."""
     return effective_rosters(db, [course], on_date).get(course.id, [])
