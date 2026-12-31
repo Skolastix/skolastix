@@ -175,8 +175,3 @@ class SpecialtyGroupConfig(Base):
         subject = db.get(Subject, self.subject_id)
         if not subject or not subject.is_specialty:
             raise ValueError(_("Ce seuil doit porter sur une matière marquée « Matière de Spécialité »."))
-
-    @constrains('max_students_per_group')
-    def _check_max_students_positive(self, db: Session):
-        if not self.max_students_per_group or self.max_students_per_group <= 0:
-            raise ValueError(_("Le seuil groupe (effectif max.) doit être strictement supérieur à 0."))

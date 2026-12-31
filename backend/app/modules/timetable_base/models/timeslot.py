@@ -59,9 +59,8 @@ class Timeslot(Base):
 
     @constrains('minutes_from_midnight')
     def _validate_hour_overflow(self, db):
-        if self.minutes_from_midnight < 0:
-            raise ValueError(_("L'heure d'un créneau ne peut pas être négative."))
-            
+        # Heure négative : refusée avant, par la borne déclarée (`min: 0`, core/models/bounds.py).
+        # Restent ici les deux règles qui dépendent de la durée standard, plus strictes que `max: 1440`.
         from backend.app.core.models.system_setting import SystemSetting
         val = SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION")
         duration = int(val)

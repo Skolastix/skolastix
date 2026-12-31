@@ -4055,10 +4055,90 @@ Rien n'a changé à l'écran. La question, pour chacun : faut-il l'activer ?
   - contrôles écrits à la main qui doublent une borne déclarée, gardés (le message est désormais celui
     de la borne, vérifiée avant) : scores d'un élève (`timetable_preparation/models/student.py`), seuil
     d'une spécialité, priorité et plafond d'une préférence de niveau, heure d'un créneau, dotation de
-    `TrmdDotation` — à retirer si l'utilisateur le souhaite ;
+    `TrmdDotation` — à retirer si l'utilisateur le souhaite — **décidé le 2026-12-31 : retirés**
+    (entrée 43), sauf la dotation négative de `TrmdDotation` (modèle transitoire, hors du mécanisme) ;
   - hors du mécanisme : paramètres système (déjà contrôlés par leur déclaration), modèles transitoires
     et paramètres des assistants (`course_placement`, `optimize_timetable` : contrôles propres), écriture
     directe par `setattr` hors de `create()`/`update()` (code métier, retour du calcul) ; `step` non
     contrôlé ;
   - pas de vérification dans le navigateur (aucun code du front modifié ; la forme du refus est celle
     que la fiche et la cellule affichent déjà, entrées 34 et 41).
+
+### 43. Contrôles écrits à la main qui doublaient une borne déclarée, retirés (reste de l'entrée 42) — suites du bilan — fait
+
+- **Décidé par l'utilisateur le 2026-12-31** : retirer les contrôles écrits à la main devenus
+  redondants depuis l'entrée 42 (bornes `min`/`max` de l'`info` vérifiées par `CRUDMixin.create()`/
+  `update()`, `core/models/bounds.py`). Chacun a été comparé à la borne **avant** d'être retiré :
+  mêmes limites (toutes incluses des deux côtés), mêmes chemins d'écriture (un `@constrains` ne
+  tourne que dans `create()`/`update()`, comme la borne : route générique, import, listes intégrées,
+  méthodes et assistants qui appellent l'ORM ; ni l'un ni l'autre ne voit un `setattr` direct ni le
+  `_write_related_values` d'un champ lié — qui, lui, passe au moins par les bornes de la colonne
+  cible), même traitement de `None`.
+- **Retirés** (5 contrôles, 4 fichiers) :
+  - `timetable_preparation/models/student.py` (ancien l. 29-36) `_check_scores_within_range` : trois
+    scores entre 1 et 10 ou vides = `min: 1, max: 10` des trois colonnes, `None` sauté des deux côtés ;
+  - `timetable_preparation/models/specialty_group_config.py` (ancien l. 179-182)
+    `_check_max_students_positive` : `<= 0` refusé = `min: 1` sur une colonne entière ; le cas `None`
+    du contrôle (`not self.max_students_per_group`) n'était jamais atteint (colonne `NOT NULL` :
+    l'écriture échoue au vidage, avant les `@constrains`) ; la borne ajoute `max: 50` ;
+  - `timetable_preparation/models/teacher_grade_preference.py` (ancien l. 42-45) `_validate_priority`
+    (1 à 5 = `min: 1, max: 5` ; même remarque sur `None`, colonne `NOT NULL`) et (ancien l. 47-50)
+    `_validate_max_class_count` (`< 0` refusé, `None` permis = `min: 0`) ;
+  - `timetable_base/models/timeslot.py` (ancien l. 62-63) : seulement la première règle de
+    `_validate_hour_overflow`, l'heure négative (`< 0` = `min: 0`).
+- **Seule différence, voulue** : un `@constrains` relisait l'enregistrement après écriture, donc
+  refusait aussi une valeur **déjà stockée** hors bornes quand on la renvoyait inchangée (ou, pour les
+  scores, quand on écrivait un autre des trois scores). La borne ne contrôle que les valeurs qui
+  changent — règle de § 5.L : une donnée ancienne hors bornes n'empêche pas de modifier la ligne.
+  Aucune ligne concernée dans la démonstration (entrée 42 : toutes ces colonnes dans leurs bornes).
+- **Gardés**, avec la raison :
+  - `timeslot.py` l. 68-72, le reste de `_validate_hour_overflow` : débordement après minuit avec la
+    durée standard et multiple de la durée standard — plus stricts que `max: 1440` et dépendants d'un
+    paramètre système ;
+  - `timetable_preparation/models/trmd_dotation.py` l. 137-138, « Une dotation ne peut pas être
+    négative. » : `TrmdDotation` est un modèle transitoire, hors du mécanisme ; sa borne `min: 0`
+    n'est vérifiée que par le navigateur. Sans ce contrôle, un total négatif tomberait d'abord sur
+    « Les HSA … ne peuvent pas la dépasser » (message trompeur) et, sinon, sur la borne de
+    `School.dhg_*_minutes`, rapportée à un champ que la fiche n'a pas ;
+  - `timetable_solver/wizards/course_placement.py` l. 158 et `optimize_timetable.py` l. 111 et 115 :
+    paramètres d'assistants (modèles transitoires) ; le second compare deux valeurs ;
+  - `timetable_base/models/system_settings.py` l. 98 (premier jour de la semaine, 1 à 7) : paramètre
+    système, liste de choix, message placé avant le contrôle générique exprès.
+- **Autres doublons cherchés** (`git grep` des `raise ValueError`/`FieldValidationError` précédés
+  d'une comparaison à une constante, `@validates`, puis revue des `@constrains`, `create()` et
+  `update()` de chaque modèle qui déclare une borne) : aucun autre. Comparaisons voisines qui ne
+  doublent pas une borne : durée d'un service de demi-pension `<= 0` et jours 1 à 7
+  (`half_board.py`, `service_problems` : la durée n'a qu'un `max`, les jours sont une liste) ;
+  fermeture au plus 23h59 (`grid_day_settings.py`, aucune borne déclarée) ; CHECK en base
+  `custom_half_days > 0` (`constraint.py`, intégrité de la base, gardé).
+- **Catalogues** (à la main, sans régénération) : `timetable_preparation/i18n/en.po`, quatre entrées
+  retirées (score, seuil, priorité, plafond) et les références de `student.py` (7) et de
+  `teacher_grade_preference.py` (6) recalées ; `timetable_base/i18n/en.po`, l'entrée « L'heure d'un
+  créneau ne peut pas être négative. » retirée et six références de `timeslot.py` recalées
+  (70 → 69, 73 → 72, 120 → 119, 131 → 130, 139 → 138, 150 → 149). Rien d'autre touché dans ces deux
+  fichiers (modifiés par ailleurs par l'autre session).
+- **Tests** : `backend/tests/test_field_bounds.py`, un test ajouté
+  (`test_les_bornes_declarees_remplacent_les_controles_ecrits_a_la_main`, marqué
+  `requires_modules("timetable_preparation")`) : méthodes retirées absentes ; scores 0 et 11 refusés,
+  1, 10 et vide acceptés ; seuil 0 refusé ; priorité 0 et 6, plafond −1 refusés par l'ORM, priorité 1
+  et 5, plafond 0 et vide acceptés ; créneau à −30 refusé par la borne, à 1440 (débordement) et à 485
+  (multiple) par le contrôle gardé, à 0 accepté ; dotation totale −1 refusée avec le message gardé.
+  Les tests adaptés à l'entrée 42 (`test_student_class_assignment.py`,
+  `test_wizard_specialty_group_generation.py`) attendaient déjà le message de la borne : inchangés.
+  Résultats (l'un après l'autre) : `test_field_bounds.py` **15 réussis** ;
+  `test_student_class_assignment`, `test_wizard_specialty_group_generation`, `test_specialty_groups`,
+  `test_teacher_assignment`, `test_trmd_synthesis`, `test_teacher` : **119 réussis** ; tout
+  `timetable_preparation/tests` : **199 réussis** ; tout `timetable_base/tests` : **351 réussis** ;
+  `test_grid_settings`, `test_course_grouping`, `test_api`, `test_copy` : **154 réussis** ;
+  `test_untranslated_texts`, `test_i18n`, `test_data_exchange_import`, `test_validation_errors`,
+  `test_architecture_docs` : **74 réussis, 1 ignoré**. Suite complète non lancée (consigne). Pas de
+  front modifié. Cliquet : ruff 1 078, mypy 203, ESLint 1 005, knip 0 — égaux à la référence.
+- **Documentation** : architecture § 5.L (la phrase « restent en place » de la puce « Hors de ce
+  mécanisme » remplacée par une puce « Pas de contrôle écrit à la main qui double une borne » ;
+  ligne des tests complétée) ; point « contrôles écrits à la main » de l'entrée 42 ; commentaires
+  dans `student.py`, `teacher_grade_preference.py` (docstring) et `timeslot.py`. `spec.md`
+  inchangé (FR-023 ter décrit déjà les bornes ; les messages retirés n'y figuraient pas).
+- **Écarts et restes** : aucun schéma, aucune route, aucune migration ; le serveur de développement
+  n'a rien migré. Aucun message visible ne change : depuis l'entrée 42, la borne passait déjà avant
+  ces contrôles et donnait le message ; seule la valeur ancienne renvoyée inchangée (ci-dessus) est
+  désormais acceptée.

@@ -1000,11 +1000,15 @@ liste intégrée ou une méthode.
   `SystemSetting._validate_value_for_key`) ; les modèles transitoires (assistants, fiches calculées
   comme `TrmdDotation`), qui ont leur propre `update()` ou leurs méthodes `rpc_*` et écrivent, le cas
   échéant, par le `update()` d'un modèle de la base (`TrmdDotation` → `School`) ; une écriture directe
-  par `setattr` hors de `create()`/`update()` (code métier, retour du calcul). Les contrôles écrits à
-  la main qui doublent une borne déclarée (scores d'un élève, seuil d'une spécialité, priorité d'une
-  préférence de niveau…) restent en place ; la borne déclarée, vérifiée avant eux, donne désormais le
-  message.
+  par `setattr` hors de `create()`/`update()` (code métier, retour du calcul).
+- **Pas de contrôle écrit à la main qui double une borne** (2026-12-31, entrée 43 du suivi) : les
+  `@constrains` des scores d'un élève, du seuil d'une spécialité, de la priorité et du plafond d'une
+  préférence de niveau et l'heure négative d'un créneau, mêmes limites que la borne sur les mêmes
+  chemins, sont retirés. Reste à la main ce que la borne ne couvre pas : une règle plus stricte ou qui
+  dépend d'une autre valeur (débordement et multiple de la durée standard d'un créneau), un modèle
+  transitoire (dotation négative de `TrmdDotation`, paramètres des assistants), un paramètre système.
 
 Tests : `backend/tests/test_field_bounds.py` (POST, PATCH sans rien écrire, bornes et vide acceptés,
 plusieurs champs, anglais, durée en heures, lecture d'une donnée hors bornes, autre champ modifiable,
-ORM, champ lié, liste intégrée, valeur non numérique, import ligne par ligne).
+ORM, champ lié, liste intégrée, valeur non numérique, import ligne par ligne, contrôles écrits à la
+main retirés et gardés).

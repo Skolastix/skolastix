@@ -339,10 +339,6 @@ msgstr "Max. number of groups"
 msgid "Ce seuil doit porter sur une matière marquée « Matière de Spécialité »."
 msgstr "This threshold must relate to a subject marked “Specialist subject”."
 
-#: backend/app/modules/timetable_preparation/models/specialty_group_config.py:42
-msgid "Le seuil groupe (effectif max.) doit être strictement supérieur à 0."
-msgstr "The group threshold (max. headcount) must be strictly greater than 0."
-
 #: backend/app/modules/timetable_preparation/models/student.py:20
 msgid "Assiduité"
 msgstr "Attendance"
@@ -366,11 +362,6 @@ msgstr "Behaviour"
 #: backend/app/modules/timetable_preparation/models/student.py:26
 msgid "1 = comportement difficile, 10 = comportement exemplaire."
 msgstr "1 = difficult behaviour, 10 = exemplary behaviour."
-
-#: backend/app/modules/timetable_preparation/models/student.py:36
-#, python-brace-format
-msgid "Le score « {label} » doit être compris entre 1 et 10 (ou vide si non évalué)."
-msgstr "The “{label}” score must be between 1 and 10 (or empty if not assessed)."
 
 #: backend/app/modules/timetable_preparation/models/student.py:40
 msgid "Ville (critère de répartition)"
@@ -511,14 +502,6 @@ msgstr "Leave empty for no ceiling."
 #: backend/app/modules/timetable_preparation/models/teacher_grade_preference.py:39
 msgid "Ce niveau figure déjà dans les préférences de cet enseignant."
 msgstr "This grade is already in this teacher's preferences."
-
-#: backend/app/modules/timetable_preparation/models/teacher_grade_preference.py:45
-msgid "La priorité doit être comprise entre 1 et 5."
-msgstr "The priority must be between 1 and 5."
-
-#: backend/app/modules/timetable_preparation/models/teacher_grade_preference.py:50
-msgid "Le nombre max de classes ne peut pas être négatif."
-msgstr "The maximum number of classes cannot be negative."
 
 #: backend/app/modules/timetable_preparation/models/trmd_budget.py:15
 msgid "Établissement"

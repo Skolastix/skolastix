@@ -2,12 +2,12 @@
 from typing import Optional
 
 from sqlalchemy import Integer
-from sqlalchemy.orm import Session, mapped_column
+from sqlalchemy.orm import mapped_column
 
 from backend.app.core.modules import ModelExtension
-from backend.app.core.models.base import constrains, exposed
+from backend.app.core.models.base import exposed
 from backend.app.modules.base_school.models.student import Student
-from backend.app.core.i18n import _, N_
+from backend.app.core.i18n import N_
 
 
 class StudentPlanning(ModelExtension):
@@ -15,7 +15,8 @@ class StudentPlanning(ModelExtension):
 
     # Critères de répartition pour le wizard « Affecter les élèves aux classes » (Pré-rentrée,
     # voir wizard_student_class_assignment.py) — non renseigné (NULL) tant qu'aucune évaluation
-    # n'a été saisie, plutôt qu'une valeur sentinelle dans le domaine 1-10.
+    # n'a été saisie, plutôt qu'une valeur sentinelle dans le domaine 1-10. Bornes 1 à 10 vérifiées
+    # par le serveur à toute écriture (`min`/`max` de l'info, core/models/bounds.py, architecture.md § 5.L).
     attendance_score = mapped_column(Integer, nullable=True, info={"after": "regime_id", 
         "label": N_("Assiduité"), "help": N_("1 = très absentéiste, 10 = jamais absent."), "min": 1, "max": 10, "step": "1",
     })
@@ -25,15 +26,6 @@ class StudentPlanning(ModelExtension):
     behavior_score = mapped_column(Integer, nullable=True, info={"after": "academic_score", 
         "label": N_("Comportement"), "help": N_("1 = comportement difficile, 10 = comportement exemplaire."), "min": 1, "max": 10, "step": "1",
     })
-
-    @constrains("attendance_score", "academic_score", "behavior_score")
-    def _check_scores_within_range(self, db: Session):
-        for field, label in (
-            ("attendance_score", "Assiduité"), ("academic_score", "Résultats scolaires"), ("behavior_score", "Comportement"),
-        ):
-            value = getattr(self, field)
-            if value is not None and not (1 <= value <= 10):
-                raise ValueError(_("Le score « {label} » doit être compris entre 1 et 10 (ou vide si non évalué).", label=label))
 
     # Masqué : un identifiant de ville sans ressource liée n'a rien à faire dans une fiche ou une
     # liste — il n'apparaissait que faute de libellé (« Criterion City Id »).

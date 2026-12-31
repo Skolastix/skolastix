@@ -3,6 +3,8 @@ Préférences d'affectation d'un enseignant par niveau de formation (RefGrade) :
 affecter en priorité sur ce niveau, 5 = en dernier — l'équivalent du couple niveaux/priorité que
 l'on retrouve dans les logiciels du marché) et
 plafond optionnel du nombre de classes distinctes de ce niveau que le professeur souhaite porter.
+Bornes (priorité 1 à 5, plafond au moins 0) vérifiées par le serveur à toute écriture : `min`/`max`
+de l'info des colonnes (core/models/bounds.py, architecture.md § 5.L).
 Une ligne par couple (teacher, ref_grade), générée automatiquement à la création de l'un ou l'autre
 (voir Teacher.create()/RefGrade.create(), même patron que MefService/MefDivision -> Service,
 architecture.md §15.G). Consommée par backend/app/modules/timetable_preparation/models/teacher_assignment_solver.py.
@@ -10,8 +12,8 @@ architecture.md §15.G). Consommée par backend/app/modules/timetable_preparatio
 from typing import Optional
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
 from sqlalchemy import Integer, ForeignKey
-from backend.app.core.models.base import Base, constrains
-from backend.app.core.i18n import _, N_
+from backend.app.core.models.base import Base
+from backend.app.core.i18n import N_
 
 
 class TeacherGradePreference(Base):
@@ -38,16 +40,6 @@ class TeacherGradePreference(Base):
         ("uq_teacher_grade_preference", ("teacher_id", "ref_grade_id"),
          N_("Ce niveau figure déjà dans les préférences de cet enseignant.")),
     ]
-
-    @constrains("priority")
-    def _validate_priority(self, db: Session):
-        if self.priority is None or not (1 <= self.priority <= 5):
-            raise ValueError(_("La priorité doit être comprise entre 1 et 5."))
-
-    @constrains("max_class_count")
-    def _validate_max_class_count(self, db: Session):
-        if self.max_class_count is not None and self.max_class_count < 0:
-            raise ValueError(_("Le nombre max de classes ne peut pas être négatif."))
 
     @classmethod
     def generate_default(cls, db: Session, teacher: "Teacher", ref_grade: "RefGrade") -> "TeacherGradePreference":

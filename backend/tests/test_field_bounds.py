@@ -221,3 +221,65 @@ def test_import_un_message_par_ligne(db):
         (3, "capacity", "Le champ « Capacité de places » doit valoir au moins 1."),
         (4, "capacity", "Le champ « Capacité de places » doit valoir au plus 200."),
     ]
+
+
+# --- Contrôles écrits à la main retirés (suivi de l'audit, entrée 43) ----------------------------
+
+@pytest.mark.requires_modules("timetable_preparation")
+def test_les_bornes_declarees_remplacent_les_controles_ecrits_a_la_main(db):
+    """
+    Scores d'un élève, seuil d'une spécialité, priorité et plafond d'une préférence de niveau, heure
+    négative d'un créneau : leurs contrôles `@constrains` doublaient la borne déclarée et sont retirés.
+    Les mêmes valeurs sont refusées par la borne (mêmes limites, incluses), `None` accepté là où il
+    l'était. Gardés : le débordement et le multiple de la durée standard d'un créneau (plus stricts
+    que `max: 1440`), la dotation négative de `TrmdDotation` (modèle transitoire, hors du mécanisme).
+    """
+    from backend.app.modules.base_school.models.ref_grade import RefGrade
+    from backend.app.modules.base_school.models.student import Student
+    from backend.app.modules.base_school.models.teacher import Teacher
+    from backend.app.modules.timetable_base.models.timeslot import Timeslot
+    from backend.app.modules.timetable_preparation.models.specialty_group_config import SpecialtyGroupConfig
+    from backend.app.modules.timetable_preparation.models.student import StudentPlanning
+    from backend.app.modules.timetable_preparation.models.teacher_grade_preference import TeacherGradePreference
+    from backend.app.modules.timetable_preparation.models.trmd_dotation import TrmdDotation
+
+    assert not hasattr(StudentPlanning, "_check_scores_within_range")
+    assert not hasattr(SpecialtyGroupConfig, "_check_max_students_positive")
+    assert not hasattr(TeacherGradePreference, "_validate_priority")
+    assert not hasattr(TeacherGradePreference, "_validate_max_class_count")
+
+    def refused(cls, vals):
+        return [entry["field"] for entry in bound_errors(cls, vals)]
+
+    for field in ("attendance_score", "academic_score", "behavior_score"):
+        assert refused(Student, {field: 0}) == [field] and refused(Student, {field: 11}) == [field]
+        assert refused(Student, {field: 1}) == refused(Student, {field: 10}) == refused(Student, {field: None}) == []
+    assert refused(SpecialtyGroupConfig, {"max_students_per_group": 0}) == ["max_students_per_group"]
+    assert refused(SpecialtyGroupConfig, {"max_students_per_group": 1}) == []
+
+    # Priorité et plafond, par l'ORM (la ligne de préférence est créée avec l'enseignant).
+    RefGrade.create(db, {"name": "6EME"})
+    Teacher.create(db, {"code": "T1", "first_name": "Ada", "last_name": "Lovelace", "school_id": _school(db).id})
+    preference = db.query(TeacherGradePreference).one()
+    for vals in ({"priority": 0}, {"priority": 6}, {"max_class_count": -1}):
+        with pytest.raises(FieldValidationError):
+            preference.update(db, vals)
+    for vals in ({"priority": 1}, {"priority": 5}, {"max_class_count": 0}, {"max_class_count": None}):
+        preference.update(db, vals)
+
+    # Créneau : l'heure négative refusée par la borne, le reste par le contrôle gardé.
+    with pytest.raises(FieldValidationError):
+        Timeslot.create(db, {"day_of_week": 1, "minutes_from_midnight": -30})
+    with pytest.raises(ValueError, match="déborde sur la journée suivante"):
+        Timeslot.create(db, {"day_of_week": 1, "minutes_from_midnight": 1440})
+    with pytest.raises(ValueError, match="multiple exact"):
+        Timeslot.create(db, {"day_of_week": 1, "minutes_from_midnight": 485})
+    assert Timeslot.create(db, {"day_of_week": 1, "minutes_from_midnight": 0}).minutes_from_midnight == 0
+
+    # Dotation : modèle transitoire, son propre refus reste (sinon un total négatif recevrait le message
+    # « HSA au-delà du global »).
+    dotation = TrmdDotation.read(db, {"id": _school(db).id})[0]
+    dotation.update(db, {"dotation_total": 10, "dotation_hsa": 2})
+    dotation = TrmdDotation.read(db, {"id": _school(db).id})[0]
+    with pytest.raises(ValueError, match="ne peut pas être négative"):
+        dotation.update(db, {"dotation_total": -1})

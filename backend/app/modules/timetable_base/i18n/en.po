@@ -2297,10 +2297,6 @@ msgstr "Day {day_of_week}"
 msgid "Heure de début (minutes)"
 msgstr "Start time (minutes)"
 
-#: backend/app/modules/timetable_base/models/timeslot.py:63
-msgid "L'heure d'un créneau ne peut pas être négative."
-msgstr "The time of a time slot cannot be negative."
-
 #: backend/app/modules/timetable_base/models/timeslot.py:70
 #, python-brace-format
 msgid "Le créneau (avec une durée de {duration}min) déborde sur la journée suivante (> 24h)."
