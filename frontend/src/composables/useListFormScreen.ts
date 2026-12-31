@@ -63,6 +63,8 @@ export interface RecordDialog {
   panels: ScreenPanelConfig[] | undefined;
   formConfig: ScreenRecord;
   model: ScreenRecord;
+  // Fenêtre large (bouton « Détail » d'une liste, action par ligne `open: new`).
+  wide?: boolean;
   resolve: (record: ScreenRecord | null) => void;
 }
 
@@ -1141,14 +1143,23 @@ function createListFormScreen(options: ListFormScreenOptions) {
 
   async function openRecordForm(
     resource: string,
-    openOptions: { id?: number | string; defaults?: ScreenRecord; readOnly?: boolean } = {},
+    openOptions: { id?: number | string; defaults?: ScreenRecord; readOnly?: boolean; wide?: boolean } = {},
   ): Promise<ScreenRecord | null> {
     let panels: ScreenPanelConfig[] = [];
     let screenTitle = '';
     try {
-      const screen = screenForResource(await loadScreens(), resource);
+      const screens = await loadScreens();
+      const screen = screenForResource(screens, resource);
       panels = ((screen?.panels || []) as ScreenPanelConfig[]).filter((panel) => panel?.resourceKey === resource);
       screenTitle = screen?.title.split(' › ').pop() || '';
+      // Pas de fiche sur l'écran de la ressource : celle déclarée pour la ressource sur un autre
+      // écran (2026-12-31), comme la vue formulaire par défaut d'Odoo — qu'elle soit portée par un
+      // panneau fiche ou par la liste qui l'ouvre (`formConfig` d'un panneau liste, « Détail »).
+      if (!panels.some((p) => p.formConfig)) {
+        const declared = screens.flatMap((s) => (s.panels || []) as ScreenPanelConfig[])
+          .find((p) => p?.resourceKey === resource && p.formConfig);
+        if (declared) panels = [declared];
+      }
     } catch {
       // Menus indisponibles : fiche construite à partir du seul schéma.
     }
@@ -1179,6 +1190,7 @@ function createListFormScreen(options: ListFormScreenOptions) {
         panels: panels.length ? panels : undefined,
         formConfig,
         model,
+        wide: openOptions.wide,
         resolve,
       });
     });

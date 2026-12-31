@@ -53,7 +53,9 @@ Un nouveau widget du registre déclare ces props et les pose sur son contrôle p
   `GenericForm` en mode modale. `role="dialog"` (ou `alertdialog` pour `ConfirmModal`, focus sur
   « Annuler »), `aria-modal`, nom par le titre ; focus placé dans la fenêtre à l'ouverture, piégé
   (Tab tourne), rendu à l'élément d'origine à la fermeture ; Échap ferme, sauf si une liste ouverte
-  dans la fenêtre l'a déjà consommé (`preventDefault`).
+  dans la fenêtre l'a déjà consommé (`preventDefault`). Le focus d'ouverture sur une liste de choix
+  (`role="combobox"`) ne la déplie pas (`data-focus-silent`, lu par
+  `useSearchableDropdown.ts::handleFocus`, 2026-12-31) : un clic, une frappe ou ↓ la déplient.
 - **Menus** (`DropdownMenuButton`) : motif « menu button » (`aria-haspopup`, `aria-expanded`,
   flèches, Début/Fin, Échap qui rend le focus).
 - **Listes de choix** (`SearchableSelect`, `SearchableMultiSelect`) : motif « combobox » (`role`,

@@ -32,6 +32,7 @@
     v-model="dialog.model"
     :resourceKey="dialog.resource"
     :formConfig="dialog.formConfig"
+    :wide="dialog.wide"
     :saveHandler="(value: ScreenRecord) => saveRecordDialog(dialog, value)"
     @cancel="closeRecordDialog(dialog, null)"
   />

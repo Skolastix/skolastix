@@ -1510,3 +1510,6 @@ msgid "{count} élève sans classe placé sur {total}."
 msgid_plural "{count} élèves sans classe placés sur {total}."
 msgstr[0] "{count} student without a class placed out of {total}."
 msgstr[1] "{count} students without a class placed out of {total}."
+
+msgid "Détail"
+msgstr "Details"

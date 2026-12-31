@@ -82,6 +82,17 @@ describe('useSearchableDropdown', () => {
     expect(chosen.map(o => o.value)).toEqual([2]);
   });
 
+  it('focus d’ouverture d’une fenêtre (data-focus-silent) : la liste reste repliée, une fois', async () => {
+    host({});
+    const input = wrapper!.find('input');
+    (input.element as HTMLInputElement).dataset.focusSilent = 'true';
+    await input.trigger('focus');
+    expect(wrapper!.find('ul').exists()).toBe(false);
+    expect((input.element as HTMLInputElement).dataset.focusSilent).toBeUndefined();
+    await input.trigger('focus');
+    expect(wrapper!.find('ul').exists()).toBe(true);
+  });
+
   it('filtre sans accents ; Échap et le clic à l’extérieur ferment la liste', async () => {
     const { resetQuery } = host({});
     const input = wrapper!.find('input');

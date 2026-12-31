@@ -210,7 +210,8 @@ export function useListActions(props: ListActionsSource, emit: GenericListEmits,
         return;
       }
     }
-    await appHost.openRecordForm(props.title, { id: item.id as number });
+    // Fenêtre large : la fiche entière d'une ligne, pas un sélecteur (demande du 2026-12-31).
+    await appHost.openRecordForm(props.title, { id: item.id as number, wide: true });
   }
 
   async function onRowAction(action: RowAction, item: ListItem) {

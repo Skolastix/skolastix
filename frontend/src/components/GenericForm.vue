@@ -8,7 +8,7 @@
   <div v-if="!headless" :class="inline ? 'inline-form-container' : 'generic-form-overlay'">
     <div
       ref="dialogRef"
-      :class="inline ? 'generic-form-inline' : 'generic-form-modal glass-morphism'"
+      :class="inline ? 'generic-form-inline' : ['generic-form-modal', 'glass-morphism', { 'generic-form-modal--wide': wide }]"
       :role="inline ? undefined : 'dialog'"
       :aria-modal="inline ? undefined : 'true'"
       :aria-labelledby="inline ? undefined : `${formId}-title`"
@@ -160,6 +160,8 @@ import { useNotificationStore } from '../stores/notifications';
 
 const props = defineProps<{
   title: string;
+  // Fenêtre large (fiche ouverte par le bouton « Détail » d'une liste) ; sans effet en panneau.
+  wide?: boolean;
   fields: FieldDef[];
   modelValue: Record<string, any>;
   inline?: boolean;
@@ -502,6 +504,10 @@ function handleDelete() {
   box-shadow: var(--shadow-lg);
   display: flex;
   flex-direction: column;
+}
+
+.generic-form-modal--wide {
+  width: min(1100px, 92vw);
 }
 
 .generic-form-modal:focus {

@@ -109,7 +109,7 @@ describe('GenericList — actions par ligne', () => {
     await w.find('.btn-row-action').trigger('click');
     await flushPromises();
     expect(navigate).not.toHaveBeenCalled();
-    expect(openRecordForm).toHaveBeenCalledWith('courses', { id: 1 });
+    expect(openRecordForm).toHaveBeenCalledWith('courses', { id: 1, wide: true });
   });
 
   it('exécute l’ouverture renvoyée par la méthode (écran de la ressource, filtré)', async () => {

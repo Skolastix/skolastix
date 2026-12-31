@@ -36,6 +36,7 @@
         :aria-invalid="invalid ? 'true' : undefined"
         :aria-describedby="describedBy"
         @focus="handleFocus"
+        @click="openOnClick"
         @input="handleInput"
         @keydown.down.prevent="navigateOptions(1)"
         @keydown.up.prevent="navigateOptions(-1)"
@@ -339,6 +340,12 @@ function onSearchMoreSelect(ids: any[], records: any[] = []) {
 function handleInput(e: Event) {
   searchQuery.value = (e.target as HTMLInputElement).value;
   isOpen.value = true;
+}
+
+// Clic dans le champ déjà focalisé sans que la liste se soit dépliée (focus d'ouverture d'une
+// fenêtre, useDialogFocus.ts) : le clic la déplie, comme un premier focus.
+function openOnClick() {
+  if (!props.disabled && !isOpen.value) isOpen.value = true;
 }
 
 function toggleDropdown() {

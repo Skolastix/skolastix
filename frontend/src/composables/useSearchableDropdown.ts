@@ -241,6 +241,12 @@ export function useSearchableDropdown(props: SearchableDropdownSource, options: 
       skipOpenOnFocus = false;
       return;
     }
+    // Focus posé par l'ouverture d'une fenêtre (useDialogFocus.ts) : la liste reste repliée.
+    const input = event.target as HTMLElement | null;
+    if (input?.dataset?.focusSilent) {
+      delete input.dataset.focusSilent;
+      return;
+    }
     isOpen.value = true;
     // La valeur reste affichée et son texte est sélectionné : la frappe la remplace (§ 3.2).
     if (options.selectTextOnFocus) (event.target as HTMLInputElement | null)?.select?.();

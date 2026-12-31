@@ -84,7 +84,7 @@ export interface AppHost {
   /** Ouvre la fiche d'un enregistrement (`id`) ou une fiche de création (`defaults`) dans une
    *  fenêtre au-dessus de l'écran en cours, avec la mise en page de l'écran de la ressource
    *  (architecture.md § 31.E). Rend l'enregistrement sauvegardé, ou null si l'utilisateur annule. */
-  openRecordForm: (resource: string, options?: { id?: number | string; defaults?: Record<string, any>; readOnly?: boolean }) => Promise<any | null>;
+  openRecordForm: (resource: string, options?: { id?: number | string; defaults?: Record<string, any>; readOnly?: boolean; wide?: boolean }) => Promise<any | null>;
   /** Ouvre l'assistant `actionId` de la ressource `resourceKey`, comme une feuille `action` du menu.
    *  `context` est versé dans le brouillon de l'assistant (ex. `active_model` et `active_ids` d'une
    *  action `bulk_wizard`, architecture.md § 15.AK). */

@@ -125,6 +125,15 @@ ses colonnes, dans les `widgetParams` du champ (`rowActions`, transmises par
 loupes du TRMD (`TrmdLine._field_info`), sur l'écran de la ressource (le retour recharge le TRMD).
 Dans une liste `list_preview`, sans enregistrements, `open` n'a pas de sens et reste sans effet.
 
+**Fenêtre large et fiche déclarée pour la ressource (2026-12-31).** La fenêtre ouverte par `open: new`
+est **large** (`openRecordForm(…, { wide: true })`, `GenericForm` `wide` : `min(1100px, 92vw)` au lieu
+de 580 px) : c'est la fiche entière d'une ligne, pas un sélecteur. Sa mise en page est la fiche de
+l'écran de la ressource ; à défaut, `openRecordForm` prend la **fiche déclarée pour la ressource sur
+un autre écran** (premier panneau de la ressource qui porte un `formConfig`), comme la vue formulaire
+par défaut d'Odoo — un panneau **liste** peut donc porter le `formConfig` des lignes qu'il ouvre.
+Premier usage : bouton « Détail » de Pré-rentrée › Services par classe (`services_by_division_detail`),
+liste allégée à six colonnes et fiche du service en deux colonnes, répartitions en onglet.
+
 **Colonnes calculées d'une fenêtre de liste** (même date) : `GenericListModal` construit ses champs
 à partir du schéma de **création** de la ressource, qui ne porte pas les champs calculés ; une
 colonne déclarée (`listConfig.columns`) sur un champ calculé le prend dans le schéma de **lecture**,
