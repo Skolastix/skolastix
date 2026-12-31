@@ -612,6 +612,8 @@ séance garde son créneau et devient un cours simple placé), aujourd'hui refus
 
 ### P7. Idées reprises de Charlemagne (C4) — *figure 7*
 
+*Non prioritaire, pas décidé (31 décembre) : des pistes, gardées pour plus tard, hors des lots 1 à 5.*
+
 1. **Proposer des regroupements** : une action groupée « Proposer des barrettes » sur la liste des
    cours (ou un assistant), qui fait ce que la démonstration fait déjà pour ses barrettes
    (`emp_sts_courses.py::_group_barrettes`, 30 décembre) : réunir les cours simples d'une même famille
@@ -650,7 +652,7 @@ propositions dans un `list_preview` avec une case par ligne ; chaque proposition
 | D5 | Décomposer un cours déjà placé ? Et le dissocier ? | oui pour décomposer : le modèle le fait déjà, il suffit de lever la condition de l'action ; dissocier aussi, au même lot |
 | D6 | Mise en évidence : colonne + décoration de ligne, bouton dans la fiche, signal sur la grille — tout ou partie ? | les trois |
 | D7 | Signaler comme « à décomposer » un cours simple à plusieurs professeurs non déclaré en co-enseignement (pastille, filtre « Décomposition incomplète », bouton mis en avant, tableau de bord) ? | oui : c'est le « cours complexe non précisé » d'EDT, que seul l'audit STS repère aujourd'hui |
-| D8 | Idées de Charlemagne (P7) : proposer des barrettes, placer d'abord les cours composés, taux d'occupation — lesquelles ? | proposer des barrettes et placer d'abord les cours composés |
+| D8 | Idées de Charlemagne (P7) : proposer des barrettes, placer d'abord les cours composés, taux d'occupation — lesquelles ? | pas maintenant : non prioritaire, à reprendre plus tard |
 | D9 | Vue détaillée du visualiseur : afficher en un bloc un cours composé partiel, au lieu de ses seules séances ? | oui : rien de ce qu'il réserve ne disparaît de la grille |
 | D10 | Mode simplifié : créer les parties et groupes manquants ? Implicitement, explicitement ? | oui : choisis par le serveur (réutiliser, sinon par matière), montrés « à créer » avec un bilan, découpage modifiable par classe ; rien n'est créé avant « Valider » |
 
@@ -663,4 +665,4 @@ propositions dans un `list_preview` avec une case par ligne ; chaque proposition
 | 3 | P2 + P3 : mode simplifié (cases à cocher, succession, création des parties et groupes pré-remplie, D10), mini-grille au glisser-déposer, Fiche T en mode brouillon | moyen à gros |
 | 4 | P4 : barre des périodes (widget de champ), dans la Fiche T d'une séance et dans la fiche du cours | moyen |
 | 5 | P6 : décomposer un cours placé ; D7 : signaler les cours simples à plusieurs professeurs | petit |
-| 6 | P7 : proposer des barrettes (action groupée), « uniquement les cours composés » au placement ; taux d'occupation ensuite | moyen |
+| 6 | *Plus tard, pas décidé* — P7 : proposer des barrettes (action groupée), les cours composés d'abord au placement, taux d'occupation | moyen |
