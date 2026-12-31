@@ -165,9 +165,8 @@ procédure « Assistant Bac général ») :
   on choisit les classes à lier, l'assistant propose des cours composés, on retire ou déplace des cours
   simples, on fusionne deux propositions, puis on valide : tous les cours composés proposés sont créés.
   Les quinzaines A / B y sont facultatives, « le placement les crée automatiquement » ;
-- **les groupes ne sont pas créés par la composition** : ils viennent de la gestion des groupes ou de
-  l'assistant « Bac général », qui génère d'un coup les groupes de spécialité **peuplés** et les cours
-  composés des barrettes (répartition des heures, ex. 2 h + 2 h) ;
+- **les groupes ne sont pas créés par la composition** : ils existent avant (voir « Groupes et parties
+  de classe dans Charlemagne » ci-dessous) ;
 - **autour** : « Fusionner des cours composés », convertir un cours hebdomadaire en deux cours de
   quinzaine (A et B), une **aire de placement** (« lier deux cours sur une période avec plus de
   flexibilité qu'un cours composé »), un placement automatique **limité aux cours composés** pour les
@@ -178,11 +177,80 @@ procédure « Assistant Bac général ») :
 |---|---|---|---|---|
 | Point de départ | un cours qui porte toutes les ressources, puis « préciser » | des cours existants | des cours simples existants | les deux : « Décomposer » (haut en bas), « Regrouper » (bas en haut, 30 déc.) |
 | Organisation | 9 modes avec pictogrammes, puis retouche sur une mini-grille | aligner verticalement / horizontalement | côte à côte / les uns en dessous des autres, ordre aux flèches | 9 modes en liste, tableau des enfants |
-| Groupes et parties | créés ou repris à la précision | jamais créés | jamais créés par la composition ; assistant Bac général pour les spécialités | créés à la décomposition (« Ressources à créer ») |
+| Groupes et parties | créés ou repris à la précision | jamais créés | jamais créés par la composition ; créés avant (TRM, assistants, à la main) | créés à la décomposition (« Ressources à créer ») ; aussi avant (import STS, spécialités, génération des cours) |
+| Partie de classe | brique à part : partition, parties, liens | ? | un type de groupe (« dédoublement / détriplement ») | brique à part : partition, parties, liens |
+| Deux groupes compatibles en parallèle | par la structure (parties disjointes d'une partition) | ? | par les élèves (« aucun élève en commun »), groupes peuplés seulement | par la structure, comme EDT |
 | Périodes | modes 7 à 9, barre des périodes | — | cours en trimestre / semestre, assistant | modes 7 à 9 |
 | Proposer des regroupements | — (alignements de la pré-rentrée) | — | assistant sur 4 critères | — (la démo le fait pour ses barrettes, 30 déc.) |
 | Repérer les cours à finir | colonne « R. » bleue / rouge, deux extractions | ? | — (pas de notion de précision) | anomalie bloquante, filtre « Décomposition incomplète » |
 | Placement | cours de premier niveau | ? | option « uniquement les cours composés », priorité propre | cours de premier niveau |
+
+#### Groupes et parties de classe dans Charlemagne
+
+Vérifié dans le manuel 2023 (§ 5.5 « Ventilation par classe / groupe », § 5.5.d « Génération des
+groupes », § 7.6 « Groupes », § 9.4, procédure « Assistant Bac général »).
+
+**Où naissent les groupes.** Toujours avant la composition :
+
+1. **à la génération du TRM** : on ventile des heures sur un groupe (classes choisies au clic droit) ;
+   en générant les services, une fenêtre « Génération des groupes » applique des **règles de nommage**
+   (code d'établissement, de matière, de classe, numérotation) aux groupes et, si des heures de
+   dédoublement ou de détriplement ont été saisies, aux parties de classe ;
+2. **l'assistant de création des parties de classe** (écran Groupes) : cocher des classes, choisir 2 ou
+   3 parties, valider — il crée `3A_GR1`, `3A_GR2`… ;
+3. **l'assistant « Bac général »** : les groupes de spécialité **avec leurs élèves**, et les cours
+   composés des barrettes (répartition des heures, ex. 2 h + 2 h) ;
+4. **à la main**, dans l'écran Groupes.
+
+Le manuel insiste : ces groupes servent « dans les emplois du temps, dans STS-Web et dans la gestion
+des notes tout au long de l'année scolaire », d'où la vigilance sur le nommage.
+
+**La partie de classe est un type de groupe.** Charlemagne connaît trois types de groupes : les
+groupes **simples** (noirs), qui ont au moins une classe — « il n'existe pas de groupe sans classe
+associée » ; les groupes **flexibles** (bleus), sans élèves dans Charlemagne, pour l'appel et le cahier
+de textes ; les groupes de **dédoublement ou de détriplement** (violets), « qui partagent la classe en 2
+ou en 3 ». La « gestion manuelle des parties de classe » sert à déclarer que deux groupes créés à la
+main sont les deux moitiés d'une classe. Il n'y a pas de **partition** : un groupe inter-classes
+(une langue sur 3A et 3B) n'est pas la réunion de parties de classe.
+
+**Conséquence sur le parallélisme.** Pour savoir si deux groupes peuvent avoir cours en même temps,
+Charlemagne regarde **leurs élèves** : le bouton « groupes compatibles en placement » liste « les
+groupes liés à des mêmes classes mais qui n'ont aucun élève en commun » — « ce sont les groupes que
+l'on peut mettre dans un même cours composé » — et l'outil « ne fonctionne que lorsque les groupes
+sont peuplés ». Chez EDT comme chez nous, c'est la **structure** qui le garantit : deux parties d'une
+même partition sont disjointes avant même d'avoir des élèves (`ClassPart`, `Partition`, liens entre
+parties de classe).
+
+**Ne pas créer les groupes dans l'assistant : avantages.**
+
+- L'assistant ne fait qu'une chose, l'organisation dans le temps : pas d'effet de bord, ni groupe en
+  double ni groupe orphelin. Chez nous, la création à la décomposition a demandé un nettoyage des
+  parties et groupes orphelins à la recomposition (`cleanup_orphaned_resources`) et des ressources
+  « à créer » pour ne rien écrire pendant l'aperçu.
+- Les groupes sont des objets durables (appel, notes, STS-web) : ils naissent dans une étape
+  délibérée, avec des règles de nommage, pas au détour d'une manipulation d'emploi du temps.
+- Un groupe créé une fois sert à plusieurs cours (les 3 h de LV2 d'un même groupe).
+- Il découle d'une ligne de moyens (ventilation du TRM), donc d'un service : la remontée STS est plus
+  sûre.
+- Dissocier un cours composé ne détruit rien.
+
+**Inconvénients.**
+
+- Tout se prépare avant : un groupe manquant oblige à quitter l'assistant, le créer, revenir ; un simple
+  dédoublement demande deux écrans.
+- Rien ne garantit que des cours mis côte à côte sont compatibles tant que les groupes n'ont pas leurs
+  élèves (vérification par les élèves, tardive dans la préparation).
+- L'assistant ne dit pas « qui voit qui » : si le public d'un cours simple est faux, il faut corriger
+  ce cours avant de composer.
+- Les configurations construites sur le moment (trois groupes pour deux classes, parties par matière)
+  supposent de créer les groupes à la main d'abord.
+
+**Pour Skolastix.** L'essentiel des groupes naît déjà en amont, comme chez Charlemagne : import
+STS-web, assistant des groupes de spécialité, génération des cours depuis les services. La création à
+la décomposition sert surtout aux cours composés **générés depuis les alignements**, qui n'ont que des
+classes. D'où le partage proposé en P2 : un mode simplifié qui ne crée rien (comme Charlemagne et
+Skolengo), un mode complet qui garde la création (comme EDT) — en gardant l'avantage des partitions :
+la compatibilité se vérifie avant d'avoir des élèves.
 
 ### C5. Impact d'un cours composé non décomposé
 
