@@ -246,7 +246,14 @@ export function useListSelection(props: ListSelectionSource, emit: GenericListEm
     applyInitialSelection(selectionSourceRows());
   });
 
-  watch(() => (isServerList.value ? listData.rows.value : props.items), () => applyInitialSelection(selectionSourceRows()), { immediate: true });
+  // Aussi à la fin du chargement : une liste regroupée ou en arbre servie par le serveur n'a pas de
+  // lignes de page (ses lignes sont celles des groupes), sa source ne change donc jamais — la
+  // sélection demandée (`?id=`) n'était jamais appliquée, et l'URL la perdait (2026-12-31).
+  watch(
+    [() => (isServerList.value ? listData.rows.value : props.items), () => listData.loading.value],
+    () => applyInitialSelection(selectionSourceRows()),
+    { immediate: true },
+  );
 
   // Sélection d'office de l'unique ligne (architecture.md § 15.E) : une liste principale qui pilote
   // un détail ou une fiche (`autoSelectSingle`, décidé par l'écran), qui n'affiche qu'une ligne

@@ -204,6 +204,16 @@ describe('GenericList — liste servie par le serveur', () => {
     w.unmount();
   });
 
+  it('regroupement : la ligne demandée par l\'URL (?id=) est sélectionnée à l\'ouverture', async () => {
+    readGroup.mockResolvedValue({
+      length: 1,
+      groups: [{ subject_id: [1, 'Maths'], __count: 32, 'duration_minutes:sum': 1920, __domain: [['subject_id', '=', 1]] }],
+    });
+    const w = await monter({ listConfig: { groupBy: ['subject_id'] }, initialSelectedIds: ['4'] });
+    expect(w.emitted('selection-change')?.at(-1)?.[0]).toEqual([4]);
+    w.unmount();
+  });
+
   it('groupes dépliés d\'office : leurs premières lignes arrivent avec les groupes (expand), sans requête par groupe', async () => {
     const groupe = (id: number, nom: string, count: number, size: number) => ({
       subject_id: [id, nom], __count: count, 'duration_minutes:sum': 60 * count, __domain: [['subject_id', '=', id]],
