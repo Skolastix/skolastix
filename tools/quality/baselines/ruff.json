@@ -463,9 +463,6 @@
   "backend/app/modules/timetable_base/models/__init__.py": {
    "I001": 1
   },
-  "backend/app/modules/timetable_base/models/accompaniment.py": {
-   "I001": 1
-  },
   "backend/app/modules/timetable_base/models/alternation.py": {
    "F821": 2,
    "I001": 1
@@ -538,15 +535,9 @@
    "F821": 1,
    "I001": 1
   },
-  "backend/app/modules/timetable_base/models/student.py": {
-   "I001": 1
-  },
   "backend/app/modules/timetable_base/models/student_course_adjustment.py": {
    "F821": 3,
    "I001": 1
-  },
-  "backend/app/modules/timetable_base/models/student_timetable.py": {
-   "I001": 2
   },
   "backend/app/modules/timetable_base/models/subject.py": {
    "I001": 1
@@ -718,7 +709,6 @@
    "I001": 1
   },
   "backend/app/modules/timetable_preparation/models/trmd_synthesis.py": {
-   "F401": 1,
    "I001": 2
   },
   "backend/app/modules/timetable_preparation/tests/test_service.py": {
@@ -1115,5 +1105,5 @@
   }
  },
  "tool": "ruff",
- "total": 1083
+ "total": 1078
 }

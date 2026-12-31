@@ -9,10 +9,11 @@ import { mount, flushPromises } from '@vue/test-utils';
 vi.mock('../composables/useViewport', () => ({ useViewport: () => ({ isPhone: ref(true) }) }));
 
 import SplitPanel from './SplitPanel.vue';
+import type { Panel } from '../types';
 
 describe('SplitPanel sur téléphone', () => {
   it('aplatit les conteneurs : un panneau à la fois, dans l\'ordre de l\'arbre', async () => {
-    const panels = [
+    const panels: Panel[] = [
       { id: 'top', layout: 'VERTICAL', panels: [
         { id: 'list', component: 'GenericList' },
         { id: 'form', component: 'GenericForm' },
@@ -20,7 +21,7 @@ describe('SplitPanel sur téléphone', () => {
       { id: 'detail', component: 'GenericList', role: 'detail' },
     ];
     const wrapper = mount(SplitPanel, {
-      props: { panels: panels as any, layout: 'HORIZONTAL' },
+      props: { panels, layout: 'HORIZONTAL' },
       slots: { default: '<template #default="{ panel }"><span class="leaf">{{ panel.id }}</span></template>' },
     });
     await flushPromises();

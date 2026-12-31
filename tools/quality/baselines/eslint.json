@@ -97,9 +97,6 @@
   "frontend/src/components/GenericList.relationSort.test.ts": {
    "@typescript-eslint/no-explicit-any": 6
   },
-  "frontend/src/components/GenericList.rowActions.test.ts": {
-   "@typescript-eslint/no-explicit-any": 4
-  },
   "frontend/src/components/GenericList.subListOptions.test.ts": {
    "@typescript-eslint/no-explicit-any": 7
   },
@@ -118,9 +115,6 @@
   },
   "frontend/src/components/GenericListModal.selection.test.ts": {
    "@typescript-eslint/no-explicit-any": 1
-  },
-  "frontend/src/components/GenericListModal.vue": {
-   "@typescript-eslint/no-explicit-any": 31
   },
   "frontend/src/components/GenericListRow.vue": {
    "@typescript-eslint/no-explicit-any": 2
@@ -147,9 +141,6 @@
   },
   "frontend/src/components/SingleRecordForm.vue": {
    "@typescript-eslint/no-explicit-any": 8
-  },
-  "frontend/src/components/SplitPanel.test.ts": {
-   "@typescript-eslint/no-explicit-any": 2
   },
   "frontend/src/components/form/formLayout.ts": {
    "@typescript-eslint/no-explicit-any": 2
@@ -533,9 +524,6 @@
   "frontend/src/services/reportPrint.ts": {
    "@typescript-eslint/no-explicit-any": 1
   },
-  "frontend/src/services/screens.ts": {
-   "@typescript-eslint/no-explicit-any": 4
-  },
   "frontend/src/types/ui.ts": {
    "@typescript-eslint/no-explicit-any": 2
   },
@@ -574,5 +562,5 @@
   }
  },
  "tool": "eslint",
- "total": 1046
+ "total": 1005
 }

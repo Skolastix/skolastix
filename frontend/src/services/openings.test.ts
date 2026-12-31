@@ -3,11 +3,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const navigate = vi.fn();
 const openRecordForm = vi.fn(async () => null);
 vi.mock('../modules/registry', async (importOriginal) => ({
-  ...(await importOriginal<any>()),
+  ...(await importOriginal<typeof import('../modules/registry')>()),
   getAppHost: () => ({ navigate, openRecordForm }),
 }));
 vi.mock('./screens', async (importOriginal) => ({
-  ...(await importOriginal<any>()),
+  ...(await importOriginal<typeof import('./screens')>()),
   loadScreens: async () => [{ id: 'teachers_setting', path: ['ressources_root', 'teachers_setting'], title: 'Ressources › Enseignants', resources: ['teachers'], panels: [] }],
 }));
 

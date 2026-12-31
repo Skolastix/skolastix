@@ -10,11 +10,12 @@ import { createPinia, setActivePinia } from 'pinia';
 import { ref } from 'vue';
 import GenericListModal from './GenericListModal.vue';
 import { RESOURCE_SCHEMA_KEY, createResourceSchema } from '../services/resourceSchema';
+import type { FieldDef } from '../types/ui';
 
 vi.mock('../services/api', () => ({ fetchAllGenericItems: async () => ({ total: 0, items: [] }) }));
 const runOpening = vi.fn(async () => true);
 vi.mock('../services/openings', async (importOriginal) => ({
-  ...(await importOriginal<any>()),
+  ...(await importOriginal<typeof import('../services/openings')>()),
   runOpening: (...args: unknown[]) => runOpening(...(args as [])),
   screenTitleFor: async (resource: string) => (resource === 'teachers' ? 'Enseignants' : null),
 }));
@@ -41,15 +42,17 @@ function monter(listConfig?: Record<string, unknown>, extra: Record<string, unkn
   });
 }
 
-const fieldKeys = (w: any) => (w.findComponent({ name: 'GenericList' }).props('fields') as any[]).map((f) => f.key);
+// Champs reçus par la liste (bouchon sans types : ses props sont lues telles quelles).
+const listFieldsOf = (w: ReturnType<typeof monter>) => w.findComponent({ name: 'GenericList' }).props('fields') as FieldDef[];
+const fieldKeys = (w: ReturnType<typeof monter>) => listFieldsOf(w).map((f) => f.key);
 
 describe('GenericListModal — colonnes déclarées', () => {
   it('prend un champ calculé déclaré dans le schéma de lecture, en lecture seule', async () => {
     const w = monter({ columns: { last_name: { visibleByDefault: true }, hsa_duration_minutes: { visibleByDefault: true } } });
     await flushPromises();
     expect(fieldKeys(w)).toEqual(['last_name', 'code', 'hsa_duration_minutes']);
-    const hsa = (w.findComponent({ name: 'GenericList' }).props('fields') as any[]).find((f) => f.key === 'hsa_duration_minutes');
-    expect(hsa.readOnly).toBe(true);
+    const hsa = listFieldsOf(w).find((f) => f.key === 'hsa_duration_minutes');
+    expect(hsa?.readOnly).toBe(true);
   });
 
   it('sans colonnes déclarées, garde les champs du schéma de création', async () => {

@@ -6,15 +6,16 @@
 import { describe, it, expect } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import SplitPanel from './SplitPanel.vue';
+import type { Panel } from '../types';
 
-const PANELS = [
+const PANELS: Panel[] = [
   { id: 'sites_list', component: 'GenericList', width: '100%', height: '40%', title: 'Sites' },
   { id: 'travel_list', component: 'GenericList', width: '100%', title: 'Temps de trajet' },
 ];
 
 describe('SplitPanel', () => {
   it('empile les panneaux en disposition HORIZONTAL', async () => {
-    const wrapper = mount(SplitPanel, { props: { panels: PANELS as any, layout: 'HORIZONTAL' } });
+    const wrapper = mount(SplitPanel, { props: { panels: PANELS, layout: 'HORIZONTAL' } });
     await flushPromises();
     expect(wrapper.classes()).toContain('is-horizontal');
     const items = wrapper.findAll('.split-panel-item');
@@ -26,8 +27,8 @@ describe('SplitPanel', () => {
   });
 
   it('pose les panneaux côte à côte par défaut', async () => {
-    const panels = [{ id: 'a', component: 'GenericList', width: '60%' }, { id: 'b', component: 'GenericForm', width: '40%' }];
-    const wrapper = mount(SplitPanel, { props: { panels: panels as any } });
+    const panels: Panel[] = [{ id: 'a', component: 'GenericList', width: '60%' }, { id: 'b', component: 'GenericForm', width: '40%' }];
+    const wrapper = mount(SplitPanel, { props: { panels } });
     await flushPromises();
     expect(wrapper.classes()).not.toContain('is-horizontal');
     expect(wrapper.findAll('.split-panel-item')[0].attributes('style')).toContain('width: 60%');
@@ -37,7 +38,7 @@ describe('SplitPanel', () => {
 
   it('dessine un conteneur avec sa propre disposition et transmet chaque panneau à l\'écran', async () => {
     // Panneaux imbriqués (architecture.md § 15) : liste et fiche côte à côte en haut, détail en bas.
-    const panels = [
+    const panels: Panel[] = [
       { id: 'top', layout: 'VERTICAL', height: '35%', panels: [
         { id: 'list', component: 'GenericList', width: '30%' },
         { id: 'form', component: 'GenericForm', width: '70%' },
@@ -45,7 +46,7 @@ describe('SplitPanel', () => {
       { id: 'detail', component: 'GenericList', role: 'detail' },
     ];
     const wrapper = mount(SplitPanel, {
-      props: { panels: panels as any, layout: 'HORIZONTAL' },
+      props: { panels, layout: 'HORIZONTAL' },
       slots: { default: '<template #default="{ panel }"><span class="leaf">{{ panel.id }}</span></template>' },
     });
     await flushPromises();

@@ -6,6 +6,8 @@ import { fetchMenus } from './api';
 import { buildUrl } from './urlState';
 import type { DomainNode } from '../utils/domain';
 import { flattenPanels } from '../utils/panels';
+import type { Panel } from '../types';
+import type { MenuNode } from '../types/ui';
 
 export interface Screen {
   /** Identifiant de la feuille de menu (ui.json). */
@@ -20,25 +22,25 @@ export interface Screen {
   component?: string;
   /** Panneaux de la feuille, tels que ui.json les déclare (listConfig, formConfig…) : la fiche en
    *  fenêtre d'une ressource (AppHost.openRecordForm) reprend la mise en page de son écran. */
-  panels?: any[];
+  panels?: Panel[];
 }
 
 let cache: Promise<Screen[]> | null = null;
 
-function collect(nodes: any[], parents: { id: string; title?: string }[], out: Screen[]): void {
+function collect(nodes: readonly (MenuNode | null | undefined)[], parents: { id: string; title?: string }[], out: Screen[]): void {
   for (const node of nodes || []) {
     if (!node || typeof node !== 'object' || node.action) continue;
     const chain = [...parents, { id: node.id, title: node.title }];
     if (Array.isArray(node.panels)) {
       // Panneaux à plat : un panneau imbriqué dans un conteneur compte comme les autres.
-      const panels = flattenPanels(node.panels as any[]);
-      const resources = [...new Set(panels.map((panel: any) => panel?.resourceKey).filter(Boolean))] as string[];
+      const panels: Panel[] = flattenPanels(node.panels);
+      const resources = [...new Set(panels.map((panel) => panel?.resourceKey).filter((key): key is string => Boolean(key)))];
       out.push({
         id: node.id,
         path: chain.map((entry) => entry.id),
         title: chain.map((entry) => entry.title).filter(Boolean).join(' › '),
         resources,
-        component: panels.find((panel: any) => panel?.component)?.component,
+        component: panels.find((panel) => panel?.component)?.component,
         panels,
       });
     }

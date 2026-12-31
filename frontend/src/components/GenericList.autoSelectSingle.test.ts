@@ -9,18 +9,21 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 
 vi.mock('../services/api', async (importOriginal) => ({
-  ...(await importOriginal<any>()),
+  ...(await importOriginal<typeof import('../services/api')>()),
   fetchWhoAmICached: async () => ({ id: 7, capabilities: { export: false, import: false } }),
   fetchGenericActions: async () => [],
   fetchAllGenericItems: async () => ({ items: [], total: 0 }),
 }));
 
 import GenericList from './GenericList.vue';
+import type { FieldDef, GenericListProps } from './list/listTypes';
 
-async function monter(props: any) {
+const FIELDS: FieldDef[] = [{ key: 'name', label: 'Nom', type: 'text' }];
+
+async function monter(props: Partial<GenericListProps>) {
   setActivePinia(createPinia());
   const wrapper = mount(GenericList, {
-    props: { title: 'schools', columns: [{ key: 'name', label: 'Nom' }], fields: [{ key: 'name', label: 'Nom', type: 'text' }] as any, ...props },
+    props: { title: 'schools', columns: [{ key: 'name', label: 'Nom' }], fields: FIELDS, ...props },
     attachTo: document.body,
     global: { stubs: { GenericWizard: true, DataExportDialog: true } },
   });
@@ -28,7 +31,7 @@ async function monter(props: any) {
   return wrapper;
 }
 
-const lastSelection = (wrapper: any) => wrapper.emitted('selection-change')?.at(-1)?.[0];
+const lastSelection = (wrapper: Awaited<ReturnType<typeof monter>>) => wrapper.emitted('selection-change')?.at(-1)?.[0];
 
 describe('sélection d\'office de l\'unique ligne', () => {
   it('sélectionne l\'unique ligne d\'une liste qui pilote d\'autres panneaux', async () => {

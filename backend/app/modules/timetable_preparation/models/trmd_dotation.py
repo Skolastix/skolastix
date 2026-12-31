@@ -18,9 +18,11 @@ on le demande (l'écran « TRMD et dotation », le tableau de bord), jamais à c
 - Écart = Dotation − Besoins, colonne par colonne.
 """
 from typing import Optional
+
 from sqlalchemy.orm import Session
+
+from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import TransientModel
-from backend.app.core.i18n import _, N_
 
 # Correspondance des champs saisis de la fiche et des colonnes de l'établissement.
 _SCHOOL_FIELDS = {

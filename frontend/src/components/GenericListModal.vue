@@ -92,13 +92,18 @@ import * as api from '../services/api';
 import { useNotificationStore } from '../stores/notifications';
 import { $gettext } from '../i18n';
 import { normalizeForSearch } from '../utils/searchText';
-import { evaluateDomain, type DomainNode } from '../utils/domain';
-import { interfaceTypeOf, useResourceSchema, useSchemaReady } from '../services/resourceSchema';
+import { evaluateDomain, type DomainCondition, type DomainNode } from '../utils/domain';
+import { interfaceTypeOf, useResourceSchema, useSchemaReady, type SchemaProperty } from '../services/resourceSchema';
 import { andDomain, type ListRow } from '../composables/listData';
 import type { ServerListSource } from '../composables/useServerListData';
 import type { RelationConfig } from '../composables/useRelationAutocomplete';
 import { runOpening, screenTitleFor, type Opening } from '../services/openings';
 import { isDraftRecord } from '../utils/draftRecords';
+import type { FieldDef, FieldType, ListConfig } from '../types/ui';
+import type { UiCondition } from '../utils/fieldExpressions';
+
+/** Identifiant d'une ligne : un nombre en base, une chaîne « new_… » pour une ligne non enregistrée. */
+type RowId = number | string;
 
 const notificationStore = useNotificationStore();
 
@@ -115,21 +120,21 @@ const props = defineProps<{
   //   voir GenericPivot.vue et le paramètre `ids` de l'endpoint liste générique. Toujours en mode
   //   direct/serveur (jamais de draftItems pour ce mode).
   filterField?: string;
-  filterValue?: any;
+  filterValue?: unknown;
   ids?: number[];
   // Présence (même à []) => mode "brouillon" : aucun appel API (create/update/delete) n'est fait
   // ici, les lignes sont purement en mémoire, portées par l'appelant (OwnedRelationField.vue) et
   // remontées via `update:draftItems` à chaque ajout/modification/suppression. Utilisé par le
   // widget "relation possédée" d'un formulaire — voir architecture.md section 15.J : un seul
   // écrivain (le formulaire parent, à sa soumission), jamais cette popin en direct.
-  draftItems?: any[];
+  draftItems?: ListRow[];
   title?: string;
   readOnly?: boolean;
   // listConfig complet (même structure que celui d'un panneau GenericList classique — columns,
   // editableInline, disableAdd, ...) déclaré dans ui.json sur la colonne _ids déclenchante et
   // transmis tel quel jusqu'ici — voir list/listTypes.ts::ColumnConfig.listConfig. Facultatif : sans
   // lui, la popin affiche par défaut tous les champs de la ressource enfant.
-  listConfig?: Record<string, any>;
+  listConfig?: ListConfig;
   // Widget "relation_browser" (voir widgets/RelationBrowserField.vue, architecture.md section
   // 15.X) : la popin gère elle-même l'appartenance à la relation (lier un enregistrement existant
   // / délier) plutôt que la création/suppression de l'enregistrement cible — n'a de sens qu'avec
@@ -145,7 +150,7 @@ const props = defineProps<{
   // (si `allowCreate`) émet `create(saisie)`.
   selectMode?: 'single' | 'multiple';
   initialSearch?: string;
-  excludeIds?: any[];
+  excludeIds?: RowId[];
   allowCreate?: boolean;
   /** Mode sélection : domaine du champ (déjà résolu), évalué sur chaque enregistrement chargé. */
   domain?: DomainNode;
@@ -153,10 +158,10 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'close'): void;
-  (e: 'update:draftItems', value: any[]): void;
+  (e: 'update:draftItems', value: ListRow[]): void;
   // `records` : les lignes choisies, avec leur nom (`display_name`) — le libellé d'une valeur
   // absente des options du widget qui a ouvert la fenêtre.
-  (e: 'select', ids: any[], records: any[]): void;
+  (e: 'select', ids: RowId[], records: ListRow[]): void;
   (e: 'create', search: string): void;
 }>();
 
@@ -164,18 +169,18 @@ const isDraftMode = computed(() => props.draftItems !== undefined);
 
 const resourceSchema = useResourceSchema();
 
-const fields = computed(() => {
+const fields = computed<FieldDef[]>(() => {
   const schema = resourceSchema.schema(props.resourceKey);
   if (!schema?.properties) return [];
   const requiredFields = schema.required || [];
-  const result: any[] = [];
+  const result: FieldDef[] = [];
   // Le schéma de création ne porte pas les champs calculés (heures d'un enseignant…) : une colonne
   // déclarée sur l'un d'eux (`listConfig.columns`, ex. les loupes du TRMD) le prend dans le schéma
   // de lecture, en lecture seule. Seulement les colonnes déclarées : une fenêtre sans colonnes
   // garde les champs du schéma de création.
   const declared = Object.keys(props.listConfig?.columns || {});
-  const readProperties: Record<string, any> = declared.length ? resourceSchema.listProperties(props.resourceKey) : {};
-  const properties: Record<string, any> = { ...schema.properties };
+  const readProperties: Record<string, SchemaProperty> = declared.length ? resourceSchema.listProperties(props.resourceKey) : {};
+  const properties: Record<string, SchemaProperty> = { ...schema.properties };
   for (const key of declared) {
     if (!(key in properties) && key in readProperties) properties[key] = { ...readProperties[key], readOnly: true };
   }
@@ -194,7 +199,7 @@ const fields = computed(() => {
     result.push({
       key,
       label: prop.title || key,
-      type: fieldType,
+      type: fieldType as FieldType,
       required: requiredFields.includes(key),
       readOnly: props.readOnly || prop.readOnly === true,
       // Même convention que composables/screenFields.ts::buildFormFields (formulaire principal) : GenericList.vue::
@@ -202,10 +207,11 @@ const fields = computed(() => {
       // override via listConfig.columns. Cette popin construit son propre `fields` séparément
       // d'App.vue (schéma volontairement minimal, voir commentaire de tête) — sans cette ligne,
       // seul le formulaire principal aurait vu le readOnlyExpr déclaré côté backend.
-      readOnlyExpr: prop.readOnlyExpr,
-      min: prop.min,
-      max: prop.max,
-      step: prop.step,
+      // Valeurs publiées par generic.py (propriétés libres du schéma, `SchemaProperty`).
+      readOnlyExpr: prop.readOnlyExpr as UiCondition | undefined,
+      min: prop.min as number | undefined,
+      max: prop.max as number | undefined,
+      step: prop.step as string | undefined,
       options,
       resource: resourceName,
       default: prop.default,
@@ -227,7 +233,7 @@ const selectionNameOnly = computed(() => !!props.selectMode && !props.listConfig
 
 const columns = computed(() => (selectionNameOnly.value
   ? [{ key: 'display_name', label: $gettext('Nom'), width: 420, visible: true }]
-  : fields.value.map((f: any) => ({
+  : fields.value.map((f) => ({
     key: f.key,
     label: f.label,
     width: (f.type === 'number' || f.type === 'duration') ? 100 : 160,
@@ -235,7 +241,7 @@ const columns = computed(() => (selectionNameOnly.value
   }))
 ));
 
-const listFields = computed(() => (selectionNameOnly.value
+const listFields = computed<FieldDef[]>(() => (selectionNameOnly.value
   ? [{ key: 'display_name', label: $gettext('Nom'), type: 'text', readOnly: true, sortable: true, filterable: true }]
   : fields.value));
 
@@ -247,7 +253,7 @@ const rawDisableAdd = computed(() => props.readOnly ? true : !!props.listConfig?
 // Fusionne le listConfig externe (ui.json) avec les valeurs par défaut de la popin ; l'état
 // readOnly calculé par le parent (colonne non éditable) prend toujours le dessus, même si le
 // listConfig externe autorisait l'ajout/la suppression.
-const effectiveListConfig = computed(() => (props.selectMode ? {
+const effectiveListConfig = computed<ListConfig>(() => (props.selectMode ? {
   ...(props.listConfig || {}),
   allowMultiSelect: props.selectMode === 'multiple',
   editableInline: false,
@@ -310,27 +316,28 @@ watch(selectionSearch, (value) => {
   searchTimer = setTimeout(() => { debouncedSearch.value = value.trim(); }, SEARCH_DEBOUNCE_MS);
 });
 onBeforeUnmount(() => { if (searchTimer) clearTimeout(searchTimer); });
-const selectedIds = ref<any[]>([]);
+const selectedIds = ref<RowId[]>([]);
 const displayedItems = computed(() => {
   if (useServer.value) return [];
   if (!props.selectMode) return items.value;
   const excluded = new Set((props.excludeIds || []).map(String));
   const q = normalizeForSearch(selectionSearch.value);
-  return items.value.filter((item: any) => !excluded.has(String(item.id))
+  return items.value.filter((item) => !excluded.has(String(item.id))
     && (!q || normalizeForSearch(item.display_name ?? item.name ?? '').includes(q)));
 });
 
-function emitSelect(ids: any[]) {
+function emitSelect(ids: RowId[]) {
   const wanted = new Set(ids.map(String));
   const known = useServer.value ? [...seenRows.values()] : items.value;
   emit('select', ids, known.filter((item) => wanted.has(String(item.id))));
 }
 
-function onRowClick(item: any) {
-  if (props.selectMode === 'single' && item?.id !== undefined) emitSelect([item.id]);
+function onRowClick(item: ListRow) {
+  // Ligne de la liste : son identifiant est celui d'un enregistrement (nombre) ou d'un brouillon.
+  if (props.selectMode === 'single' && item?.id !== undefined) emitSelect([item.id as RowId]);
 }
 
-function onSelectionChange(ids: any[]) {
+function onSelectionChange(ids: RowId[]) {
   if (props.selectMode === 'multiple') selectedIds.value = ids;
 }
 
@@ -341,11 +348,14 @@ const showAttachToolbar = computed(() => !!props.manageMembership && !rawDisable
 const listedOpening = computed<Opening | null>(() => {
   if (props.selectMode || !props.resourceKey) return null;
   if (isDraftMode.value) {
-    const ids = items.value.filter((item: any) => item?.id != null && !isDraftRecord(item)).map((item: any) => item.id);
+    const ids = items.value.filter((item) => item?.id != null && !isDraftRecord(item)).map((item) => item.id as RowId);
     return ids.length ? { resource: props.resourceKey, ids } : null;
   }
   if (props.ids) return props.ids.length ? { resource: props.resourceKey, ids: props.ids } : null;
-  if (props.filterField) return { resource: props.resourceKey, domain: [[props.filterField, '=', props.filterValue as any]] as DomainNode };
+  if (props.filterField) {
+    const condition: DomainCondition = [props.filterField, '=', props.filterValue];
+    return { resource: props.resourceKey, domain: [condition] };
+  }
   return null;
 });
 const openScreenTitle = ref<string | null>(null);
@@ -367,7 +377,7 @@ async function openInScreen() {
 // Choix du bandeau "lier un élément existant" : cherchés au serveur (`name_search`, audit
 // FRONT-1), sans les éléments déjà liés ; ni création ni ouverture de fiche depuis ce bandeau.
 const attachRelation = computed<RelationConfig>(() => {
-  const linked = items.value.map((x: any) => x.id).filter((id: any) => typeof id === 'number');
+  const linked = items.value.map((x) => x.id).filter((id): id is number => typeof id === 'number');
   return {
     resource: props.resourceKey,
     remote: true,
@@ -376,7 +386,7 @@ const attachRelation = computed<RelationConfig>(() => {
   };
 });
 
-const items = ref<any[]>([]);
+const items = ref<ListRow[]>([]);
 const loading = ref(false);
 
 // En mode brouillon, `items` n'est qu'un miroir local de `props.draftItems` (source de vérité
@@ -410,7 +420,7 @@ async function loadItems() {
     const res = await api.fetchAllGenericItems(props.resourceKey, undefined, filters);
     const loaded = res.items || [];
     items.value = props.selectMode && props.domain?.length
-      ? loaded.filter((item: any) => evaluateDomain(item, props.domain as DomainNode))
+      ? loaded.filter((item: ListRow) => evaluateDomain(item, props.domain as DomainNode))
       : loaded;
   } finally {
     loading.value = false;
@@ -419,13 +429,19 @@ async function loadItems() {
 
 onMounted(loadItems);
 
+// Identifiant en base d'une ligne déjà enregistrée (hors brouillon « new_… ») : un nombre, celui que
+// le serveur a rendu.
+function savedId(item: ListRow): number {
+  return item.id as number;
+}
+
 function notifyResourceMutated() {
   window.dispatchEvent(new CustomEvent('resource:mutated', { detail: { resource_name: props.resourceKey } }));
 }
 
 function onAdd() {
-  const defaults: Record<string, any> = props.filterField ? { [props.filterField]: props.filterValue } : {};
-  fields.value.forEach((f: any) => {
+  const defaults: ListRow = props.filterField ? { [props.filterField]: props.filterValue } : {};
+  fields.value.forEach((f) => {
     if (f.default !== undefined) defaults[f.key] = f.default;
   });
   const draft = { ...defaults, id: 'new_' + Date.now() };
@@ -440,22 +456,22 @@ function onAdd() {
 // Lier un enregistrement EXISTANT (voir manageMembership) — distinct de onAdd (qui crée une ligne
 // vierge, pour les enfants "possédés"). La ligne est lue sur le serveur (une requête, ses colonnes
 // affichées en dépendent) ; à défaut, une ligne minimale.
-async function onAttachExisting(id: any) {
+async function onAttachExisting(id: RowId | null | undefined) {
   if (id === null || id === undefined) return;
-  if (items.value.some((x: any) => x.id === id)) return;
-  let row: any = { id, display_name: String(id) };
+  if (items.value.some((x) => x.id === id)) return;
+  let row: ListRow = { id, display_name: String(id) };
   try {
     const res = await api.fetchGenericList(props.resourceKey, 0, 1, undefined, { ids: String(id) });
     if (res.items?.[0]) row = res.items[0];
   } catch {
     // Ligne minimale.
   }
-  if (items.value.some((x: any) => x.id === id)) return;
+  if (items.value.some((x) => x.id === id)) return;
   items.value = [row, ...items.value];
   emit('update:draftItems', items.value);
 }
 
-async function onUpdateItem(item: any) {
+async function onUpdateItem(item: ListRow) {
   // Liste servie par le serveur : écriture, puis la page se recharge (resource:mutated) ; un
   // brouillon créé disparaît, la ligne créée arrive avec la page.
   if (useServer.value) {
@@ -467,7 +483,7 @@ async function onUpdateItem(item: any) {
         await api.createGenericItem(props.resourceKey, payload);
         serverDrafts.value = serverDrafts.value.filter((x) => x.id !== item.id);
       } else {
-        await api.updateGenericItem(props.resourceKey, item.id, item);
+        await api.updateGenericItem(props.resourceKey, savedId(item), item);
       }
       notifyResourceMutated();
     } catch (err) {
@@ -475,7 +491,7 @@ async function onUpdateItem(item: any) {
     }
     return;
   }
-  const idx = items.value.findIndex((x: any) => x.id === item.id);
+  const idx = items.value.findIndex((x) => x.id === item.id);
 
   if (isDraftMode.value && !props.manageMembership) {
     if (idx !== -1) items.value[idx] = item;
@@ -493,14 +509,14 @@ async function onUpdateItem(item: any) {
       const created = await api.createGenericItem(props.resourceKey, payload);
       if (idx !== -1) items.value[idx] = created;
     } else {
-      await api.updateGenericItem(props.resourceKey, item.id, item);
+      await api.updateGenericItem(props.resourceKey, savedId(item), item);
     }
     notifyResourceMutated();
     // manageMembership : le composant appelant (RelationBrowserField.vue) tient sa propre copie
     // hydratée (draftRows) — sans ce report, une édition de champ propre resterait visible
     // uniquement le temps que cette popin reste ouverte, perdue à la fermeture/réouverture.
     if (props.manageMembership) emit('update:draftItems', items.value);
-  } catch (err: any) {
+  } catch (err) {
     if (idx !== -1 && oldItem && !String(item.id).startsWith('new_')) {
       items.value[idx] = oldItem;
     } else if (idx !== -1) {
@@ -510,27 +526,27 @@ async function onUpdateItem(item: any) {
   }
 }
 
-async function onDelete(item: any) {
+async function onDelete(item: ListRow) {
   if (String(item?.id).startsWith('new_') && serverDrafts.value.some((x) => x.id === item.id)) {
     serverDrafts.value = serverDrafts.value.filter((x) => x.id !== item.id);
     return;
   }
   if (isDraftMode.value) {
-    items.value = items.value.filter((x: any) => x.id !== item.id);
+    items.value = items.value.filter((x) => x.id !== item.id);
     emit('update:draftItems', items.value);
     return;
   }
 
   try {
-    await api.deleteGenericItem(props.resourceKey, item.id);
-    items.value = items.value.filter((x: any) => x.id !== item.id);
+    await api.deleteGenericItem(props.resourceKey, savedId(item));
+    items.value = items.value.filter((x) => x.id !== item.id);
     notifyResourceMutated();
-  } catch (err: any) {
+  } catch (err) {
     // La ligne reste affichée : rien à faire côté état local, l'échec est déjà silencieux là —
     // mais l'utilisateur doit être prévenu (voir onUpdateItem, même correctif). Une confirmation
     // d'impact refusée (409 `confirmation_required`, services/api.ts) n'est pas un échec.
     if (err instanceof api.ConfirmationCancelledError) return;
-    notificationStore.showNotification('error', err.message || $gettext('Échec de la suppression.'));
+    notificationStore.showNotification('error', (err as Error).message || $gettext('Échec de la suppression.'));
   }
 }
 </script>
