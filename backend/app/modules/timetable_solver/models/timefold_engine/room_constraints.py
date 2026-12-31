@@ -105,7 +105,13 @@ class PlanningRoomTimetable:
     preferences: Annotated[List[PlanningPreference], ProblemFactCollectionProperty] = field(default_factory=list)
     optimization_settings: Annotated[List[PlanningRoomOptimizationSettings], ProblemFactCollectionProperty] = field(default_factory=list)
     assignments: Annotated[List[PlanningRoomAssignment], PlanningEntityCollectionProperty] = field(default_factory=list)
-    score: Annotated[HardSoftScore, PlanningScore] = None
+    # Vide jusqu'à la résolution ; annotation lue par jpyinterpreter, laissée telle quelle (voir
+    # PlanningTimetable.score, constraints.py).
+    score: Annotated[HardSoftScore, PlanningScore] = None  # type: ignore[assignment]
+
+
+# Typage (mypy) : mêmes règles que les contraintes de placement (constraints.py, en tête des règles) ;
+# `# type: ignore[union-attr]` là où un filtre précédent du flux a écarté la salle vide.
 
 
 def _rooms_overlap(day1, week1, period1, start1, dur1, day2, week2, period2, start2, dur2) -> bool:
@@ -167,7 +173,7 @@ def room_conflict_with_fixed_booking(constraint_factory: ConstraintFactory) -> C
         .filter(lambda a: a.classroom is not None)
         .join(
             PlanningFixedRoomBooking,
-            Joiners.equal(lambda a: a.classroom.id, lambda b: b.classroom_id)
+            Joiners.equal(lambda a: a.classroom.id, lambda b: b.classroom_id)  # type: ignore[union-attr]  # None écarté par un filtre précédent du flux
         )
         .filter(_assignment_overlaps_booking)
         .penalize(HardSoftScore.of_hard(1000))
@@ -213,7 +219,7 @@ def room_preference_hard(constraint_factory: ConstraintFactory) -> Constraint:
             Joiners.equal(lambda a: a.timeslot_id, lambda p: p.timeslot_id)
         )
         .filter(lambda a, p: p.resource_type == "Classroom" and p.preference_level == "Unsuited"
-                and p.resource_id == a.classroom.id
+                and p.resource_id == a.classroom.id  # type: ignore[union-attr]  # None écarté par un filtre précédent du flux
                 and weeks_overlap(a.week_type, p.week_type) and periods_overlap(a.period_mask, p.period_mask))
         # of_hard(1000), pas ONE_HARD : sinon strictement à égalité avec
         # unassigned_room_assignment_penalty (ONE_HARD lui aussi) — le solveur n'aurait alors
@@ -235,7 +241,7 @@ def room_preference_soft_penalty(constraint_factory: ConstraintFactory) -> Const
             Joiners.equal(lambda a: a.timeslot_id, lambda p: p.timeslot_id)
         )
         .filter(lambda a, p: p.resource_type == "Classroom" and p.preference_level == "Undesirable"
-                and p.resource_id == a.classroom.id
+                and p.resource_id == a.classroom.id  # type: ignore[union-attr]  # None écarté par un filtre précédent du flux
                 and weeks_overlap(a.week_type, p.week_type) and periods_overlap(a.period_mask, p.period_mask))
         .penalize(HardSoftScore.of_soft(10))
         .as_constraint("Room preference undesirable")
@@ -251,7 +257,7 @@ def room_preference_soft_reward(constraint_factory: ConstraintFactory) -> Constr
             Joiners.equal(lambda a: a.timeslot_id, lambda p: p.timeslot_id)
         )
         .filter(lambda a, p: p.resource_type == "Classroom" and p.preference_level == "Preferred"
-                and p.resource_id == a.classroom.id
+                and p.resource_id == a.classroom.id  # type: ignore[union-attr]  # None écarté par un filtre précédent du flux
                 and weeks_overlap(a.week_type, p.week_type) and periods_overlap(a.period_mask, p.period_mask))
         .reward(HardSoftScore.of_soft(10))
         .as_constraint("Room preference preferred")
@@ -373,7 +379,7 @@ def _teacher_pair_same_day_not_overlapping(a: PlanningRoomAssignment, b: Plannin
 
 
 def _pair_different_room(a: PlanningRoomAssignment, b: PlanningFixedRoomBooking) -> bool:
-    return a.classroom.id != b.classroom_id
+    return a.classroom.id != b.classroom_id  # type: ignore[union-attr]  # None écarté par un filtre précédent du flux
 
 
 def _other_assignment_between_teacher(a: PlanningRoomAssignment, b: PlanningFixedRoomBooking, other: PlanningRoomAssignment) -> bool:

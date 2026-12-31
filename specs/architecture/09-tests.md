@@ -856,8 +856,8 @@ champ ajouté par `timetable_base` : `DivisionTimetable`, `TeacherTimetable`, `S
   "backend.app.modules.timetable_solver.models.timefold_engine.*"`, `ignore_errors = true`) tait
   leurs erreurs ; les fichiers restent analysés, pour les types qu'y lisent les autres. Préférée à
   un motif de plus dans `exclude` : elle vise un nom de module plutôt qu'un chemin, et
-  `warn_unused_configs` la signale si le module disparaît. Le lot 4 la retirera. Le code Java
-  (`java_heatmap_hook/`) n'est pas concerné.
+  `warn_unused_configs` la signale si le module disparaît. Le code Java (`java_heatmap_hook/`)
+  n'est pas concerné. Section retirée au quatrième lot (ci-dessous).
 - **Le moteur compilé** (`klepsydrix_solver_py`, PyO3) est installé sans `.pyi` ni `py.typed` : il
   est vu `Any` par l'`ignore_missing_imports` général. Pas de fichier de types local : il recopierait
   à la main les signatures Rust et divergerait sans bruit ; l'interface est couverte par les tests
@@ -888,6 +888,73 @@ le test `if not job: return` le dit. Les attributs lus dans les requêtes de tou
 compris (`filter`, `where`, `select`, `order_by`, `in_`…), ont été relevés et vérifiés un à un sur
 les modèles chargés : tous sont des attributs SQL, aucun champ lié, pas de nouveau `WHERE true`.
 Aucun `# type: ignore` ni `cast` dans ce lot.
+
+**Quatrième lot (2026-12-31) : le moteur Timefold** (`timetable_solver/models/timefold_engine/`),
+511 erreurs (490 dans `constraints.py`, 18 dans `room_constraints.py`, 3 dans les adaptateurs : 170
+`attr-defined`, 166 `arg-type`, 136 `misc` « Cannot infer type of lambda », 18 `operator`, 10
+`union-attr`, 6 `var-annotated`, 4 `assignment`, 1 `method-assign`), à zéro ; la section
+`[[tool.mypy.overrides]]` (`ignore_errors`) est retirée. Le code Java (`java_heatmap_hook/`) n'est
+pas touché.
+
+*Diagnostic.* Ni nos fonctions de contraintes, déjà annotées (`ConstraintFactory` → `Constraint`),
+ni le paquet `timefold`, typé (`py.typed`, flux génériques `UniConstraintStream[A]`…) :
+`for_each(PlanningCourse)` donne bien un `UniConstraintStream[PlanningCourse]`, et les lambdas
+passées directement aux flux (`.filter`, `.penalize`, clés de `.group_by`) s'infèrent. Les 442
+erreurs de lambdas (136 `misc`, et les 170 `attr-defined` et 136 `arg-type` qui les accompagnent)
+sont toutes dans un `Joiners.*(lambda …)` ou un `ConstraintCollectors.*(lambda …)` (196 appels).
+Ces fonctions sont génériques (`equal(Callable[[A], A_]) -> 'BiJoiner[A, A]'`), et leur type de
+retour est une classe **Java** (`BiJoiner`, `TriJoiner`, `UniConstraintCollector`…), que le paquet
+importe de `ai.timefold.solver.core.api.score.stream.*` sous `TYPE_CHECKING` : un module que seul
+JPype fournit, à l'exécution, sans fichier de types. Vu `Any` (`ignore_missing_imports`), ce retour
+ne relie plus le joiner au flux qui le reçoit : les variables `A`, `B` restent libres, mypy vérifie
+le corps de la lambda avec `A` pour type (« "A" has no attribute "timeslot" ») et aucune surcharge
+ne convient (« Cannot infer type of lambda », `arg-type` sur la première surcharge).
+
+*Options mesurées.* (a) Annoter nos fonctions avec les génériques de Timefold : 0 erreur en moins,
+les flux sont déjà bien typés, c'est le joiner qui ne l'est pas. (b) Remplacer les lambdas par des
+fonctions nommées typées : 196 fonctions à écrire, et jpyinterpreter, qui traduit en bytecode Java
+toute fonction appelée depuis un flux, **lit leurs annotations** pour typer le code Java (fonction
+`copy_type_annotations` du paquet `_jpyinterpreter`, installé avec Timefold) : écarté, risque de
+comportement. (c) Un stub local minimal des classes Java génériques : **retenu**.
+`tools/quality/stubs/ai/timefold/solver/core/api/score/stream/` (`uni.pyi`, `bi.pyi`, `tri.pyi`,
+`quad.pyi`, `penta.pyi`), ajouté à `mypy_path`, déclare `BiJoiner[A, B]`, `TriJoiner[A, B, C]`,
+`QuadJoiner`, `PentaJoiner` et les quatre `…ConstraintCollector`, sans méthode (le code Python ne
+les appelle jamais). Mypy relie alors le joiner au flux par le contexte, et les lambdas s'infèrent :
+511 → 85 erreurs, sans toucher une ligne de code. Pas de `disable_error_code` sur le module :
+`arg-type` est justement ce qui détecte une lambda de joiner de la mauvaise arité. (d) Garder
+`ignore_errors` : inutile.
+
+*Les 85 restantes*, corrigées sans changer le bytecode d'une seule fonction ni lambda (vérifié en
+compilant les deux versions : les 815 objets de code de `constraints.py` et les 72 de
+`room_constraints.py` sont identiques, sauf le code de niveau module de `constraints.py`, qui
+évalue les deux annotations `windows` ci-dessous) :
+
+- **Annotations lues par jpyinterpreter, laissées telles quelles.** Règle du moteur Timefold : les
+  annotations des classes de planification (`@planning_entity`, `@planning_solution`, faits) et des
+  fonctions appelées depuis un flux typent le code Java généré ; on n'y ajoute pas d'`Optional` pour
+  mypy. Seule exception, sans effet : `windows: list = None` devient `typing.Optional[list] = None`
+  (`_gap_minutes_for_single_week_view`, `_weekly_gap_minutes`) — jpyinterpreter ajoute déjà
+  `NoneType` au type d'un paramètre dont le défaut est `None`, le type Java est le même. Le score
+  vide des deux solutions (`score: Annotated[HardMediumSoftScore, …] = None`, et `HardSoftScore`
+  des salles) garde un `# type: ignore[assignment]` ; les deux adaptateurs ne passent plus
+  `score=None`, le défaut du champ.
+- **Invariants que mypy ne suit pas d'une lambda à l'autre** (`# type: ignore[code]` sur la ligne,
+  avec la raison ; 52 lignes, expliquées en tête des règles de `constraints.py`) : « variables de
+  planification renseignées (for_each) » — `for_each` ne garde que les entités dont chaque variable
+  de planification est renseignée (docstring de `ConstraintFactory.for_each`), donc `timeslot` et
+  `week_type` d'un cours ne sont jamais `None` dans ces flux (14 lignes,
+  `weeks_overlap(c.week_type, …)` surtout) ; « None écarté par un filtre précédent du flux » — un
+  `.filter(lambda rc: rc.x is not None)` plus haut, que la lambda suivante ignore (37 lignes :
+  plafonds des contraintes de ressource, créneau, salle). La 52e : `_windows(windows)` (`_windows` accepte `None`, son corps le teste).
+  Chacune a été relue contre son flux. L'alternative, des `assert` dans les lambdas, changerait le
+  bytecode traduit en Java.
+- **Divers** : annotations de variables locales (`by_demand_key`, `clusters`, `merged`, `bounds`,
+  `totals`, `site_segments_by_course` ; sans bytecode) ; `PlanningScore.__init__ = …` (correctif posé
+  à l'import) garde un `# type: ignore[method-assign]`.
+
+*La CI installe Timefold* pour les analyseurs (`requirements-with-timefold.txt`, job `lint` de
+`ci.yml`, sans JDK : rien n'est exécuté). Sans lui, `timefold` serait vu `Any` et ces fichiers ne
+seraient vérifiés contre rien ; le compte local et celui de la CI seraient différents.
 
 ### N. SQLite, index des clés étrangères, collecte du solveur en lot, surcoût fixe des requêtes (2026-12-30)
 

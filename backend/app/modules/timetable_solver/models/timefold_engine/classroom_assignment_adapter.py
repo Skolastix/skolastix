@@ -125,7 +125,6 @@ def _build_classroom_assignment_problem(
         preferences=preferences_list,
         optimization_settings=optimization_settings,
         assignments=assignments,
-        score=None,
     )
 
 

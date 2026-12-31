@@ -115,7 +115,7 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
     # Sites distants (spec.md BR-007) : une clé par ressource et ses segments à plat (vue commune aux
     # deux moteurs, sites_collection.site_engine_view).
     site_resources, site_segments = site_engine_view(data)
-    site_segments_by_course = {}
+    site_segments_by_course: dict[int, list[int]] = {}
     for s in site_segments:
         site_segments_by_course.setdefault(s.course_id, []).extend(
             [s.resource_key, s.offset_minutes, s.duration_minutes, s.site_id if s.site_id is not None else -1]
@@ -188,7 +188,6 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
         ) for p in data.half_board_profiles],
         half_board_days=_half_board_days(data),
         site_resources=planning_site_resources,
-        score=None,
     )
 
 # Cache process-vie du SolverFactory (voir java_heatmap_hook/README.md § 5.1) : SolverFactory.
