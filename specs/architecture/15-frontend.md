@@ -548,7 +548,7 @@ Piège : posé dans le `v-for` des lignes d'en-tête, un `ref="…"` par nom dev
   **`showColumnPicker: false`**) — chaque valeur de colonne à cocher, rangée par groupe, « Tout
   afficher », et deux interrupteurs, colonnes vides et lignes vides, dont `hideEmptyColumns` et
   `hideEmptyRows` donnent l'état de départ. Une case est vide sans valeur (0 h pour une case agrégée)
-  ou sans enregistrement (case « liste ») ; une ligne est vide quand toutes ses cases dessinées le
+  ou sans rien à lister (case « liste » : « — ») ; une ligne est vide quand toutes ses cases dessinées le
   sont. **Masquer n'est pas filtrer** : une colonne masquée compte encore dans le sous-total de son
   groupe, dans les colonnes fixes et dans la ligne de total ; seuls les filtres changent les nombres.
   Rien n'est gardé d'une visite à l'autre, comme les colonnes d'une liste. Quand ni « Filtrer » ni
@@ -557,7 +557,8 @@ Piège : posé dans le `v-for` des lignes d'en-tête, un `ref="…"` par nom dev
   colonnes avant leur libellé ; `matrix.groupBy`, champ qui les range sous un en-tête commun, avec un
   **sous-total « Σ »** en fin de groupe (aucun pour un groupe d'une seule colonne) ; chaque groupe se
   plie (une colonne, son sous-total, sur les deux lignes d'en-tête) et se déplie d'un clic sur son
-  en-tête ; `matrix.groupsFolded` les plie au chargement. Ordre et groupes viennent du serveur, en une
+  en-tête ; `matrix.groupsFolded` les plie au chargement. Une case « liste » ne s'additionne pas :
+  ses groupes n'ont ni sous-total ni pliage, seulement l'en-tête commun. Ordre et groupes viennent du serveur, en une
   requête `read_group` sur la colonne explosée, son groupe et ses clés d'ordre (`orderby`), qui porte
   aussi les totaux du pied : un lien s'y range dans l'**ordre déclaré de sa cible** (§ 5.I,
   `name_order_keys` : le niveau suit son `sequence`, 6EME avant TERMINALE). Les sous-totaux additionnent
@@ -566,7 +567,11 @@ Piège : posé dans le `v-for` des lignes d'en-tête, un `ref="…"` par nom dev
   `pivot/pivotColumns.ts` (ordre, groupes, pliage, colonnes masquées ou vides), testée seule.
 - Exemple, Pré-rentrée › Besoins › Heures par discipline / MEF : `matrix.groupBy` et
   `matrix.orderBy` sur `ref_grade_id`, groupes pliés au chargement (une colonne par niveau),
-  filtres « Sans enseignant / Avec enseignant » et « Alignés / Non alignés » ; un filtre par
+  filtres « Sans enseignant / Avec enseignant » et « Alignés / Non alignés ». Les trois autres
+  tableaux de services (heures par professeur / division, professeurs et répartitions par
+  discipline / division) rangent leurs classes par niveau de la même façon, dépliées, avec
+  colonnes figées, ligne de total et les mêmes filtres — sauf « Sans enseignant » là où les lignes
+  sont les enseignants, qui donnerait un tableau vide ; un filtre par
   établissement passe par un filtre personnalisé sur `school_id` (les identifiants d'établissement
   sont des données, pas du ui.json). Maquettes dans
   [archive/proposition_pivot_filtres/](../archive/proposition_pivot_filtres/).

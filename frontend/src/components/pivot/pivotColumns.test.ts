@@ -65,6 +65,13 @@ describe('buildColumns', () => {
     });
   });
 
+  it('cases qui ne s’additionnent pas : ni sous-total, ni groupe plié, mais toujours regroupées', () => {
+    expect(summary({ subtotals: false, folded: new Set(['g6']) })).toEqual({
+      columns: ['value:6EME:1', 'value:6ème musique:9', 'value:6ESPOR:5', 'value:5EME:2', 'value:2NDE GT:13'],
+      groups: ['6EME/3', '5EME/1', '2NDE/1'],
+    });
+  });
+
   it('colonnes vides masquées seulement quand on le demande', () => {
     const isEmpty = (value: string) => value === '9' || value === '2';
     expect(summary({ isEmpty }).columns).toHaveLength(6);

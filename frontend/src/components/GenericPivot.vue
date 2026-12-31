@@ -78,7 +78,9 @@
                 class="pivot-group-th"
                 :class="{ 'is-folded': group.folded }"
               >
+                <!-- Plier n'a de sens que pour des cases qui s'additionnent (sous-total). -->
                 <button
+                  v-if="matrixCell.type === 'aggregate'"
                   type="button"
                   class="pivot-group-toggle"
                   :aria-expanded="group.folded ? 'false' : 'true'"
@@ -88,6 +90,7 @@
                   <BaseIcon :name="group.folded ? 'chevron-right' : 'chevron-down'" />
                   <span>{{ group.label }}</span>
                 </button>
+                <span v-else>{{ group.label }}</span>
               </th>
             </template>
             <template v-else>
@@ -478,10 +481,13 @@ function cellMeasure(rowKey: string, colVal: string): number {
   return aggregateValue(cellRecordIdsFor(rowKey, colVal), matrixCell.value.field, matrixCell.value.agg);
 }
 
-// Une case est vide sans enregistrement (cellule « liste ») ou sans valeur (cellule agrégée : 0 h).
+// Une case est vide sans rien à lister (cellule « liste ») ou sans valeur (cellule agrégée : 0 h).
 function isCellEmpty(rowKey: string, colVal: string): boolean {
   if (matrixCell.value.type === 'aggregate') return cellMeasure(rowKey, colVal) === 0;
-  return !hasCellContent(rowKey, colVal);
+  // Case « liste » : rien à lister (« — »), qu'elle n'ait aucun enregistrement ou seulement des
+  // enregistrements sans valeur.
+  const field = matrixCell.value.field;
+  return cellRecordIdsFor(rowKey, colVal).every((id) => !(recordsById.value[id]?.[field] as unknown[] | undefined)?.length);
 }
 
 // Somme de plusieurs croisements (sous-total d'un groupe de colonnes) : chaque enregistrement n'a
@@ -505,6 +511,8 @@ const columnLayout = computed(() => {
     labelOf: colLabel,
     hidden: hiddenValues.value,
     folded: new Set(groupKeys.filter(isFolded)),
+    // Une case « liste » ne s'additionne pas : ni sous-total, ni groupe plié.
+    subtotals: matrixCell.value.type === 'aggregate',
     isEmpty: (colVal) => pivotRows.value.every((row) => isCellEmpty(row.key, colVal)),
     hideEmpty: hideEmptyColumns.value,
   });
