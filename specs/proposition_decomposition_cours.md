@@ -669,9 +669,9 @@ Autres choix faits le 31 décembre, hors tableau :
 | 1 | **Fait le 31 déc.** — P1 : mapping depuis les enfants existants, listes limitées au cours, aide et texte de liste vide, vocabulaire, modes en cartes radio | petit |
 | 2 | **Fait le 31 déc.** — P5 (D6) : colonne Décomposition en pastille, décoration de ligne, bouton mis en avant (option `highlight` des actions), bandeau, pastille sur la carte et bouton « Décomposer… » dans la Fiche T, action sur l'anomalie du tableau de bord ; D9 : cours composé partiel en un bloc dans la vue détaillée | moyen |
 | 3 | **Fait le 31 déc.** — P2 + P3 : mode simplifié (cases à cocher ; « Les unes en dessous des autres » d'abord avec « Côte à côte » seulement ; création des parties et groupes pré-remplie, D10), mini-grille au glisser-déposer, Fiches T en mode brouillon | moyen à gros |
-| 3 bis | D3 : **calcul par séance** — le moteur (SolverForge, Timefold), les statistiques de qualité et la carte de chaleur réservent chaque ressource pendant sa séance seulement (décalage, durée, semaine, périodes) ; puis « Les unes en dessous des autres » seule dans le mode simplifié. Corrige aussi le mode 6 et les modes par période (C5). **Mesures de performance avant / après obligatoires** (ci-dessous) | gros |
-| 4 | P4 (D4) : barre des périodes (widget de champ), dans l'assistant seulement | petit à moyen |
-| 5 | P6 (D5) : décomposer et dissocier un cours placé ; D7 : champ calculé « à décomposer », signal des cours simples à plusieurs professeurs | petit à moyen |
+| 3 bis | **Pas fait (31 déc.) : mesures « avant » prises, conception ci-dessous** — D3 : **calcul par séance** — le moteur (SolverForge, Timefold), les statistiques de qualité et la carte de chaleur réservent chaque ressource pendant sa séance seulement (décalage, durée, semaine, périodes) ; puis « Les unes en dessous des autres » seule dans le mode simplifié. Corrige aussi le mode 6 et les modes par période (C5). **Mesures de performance avant / après obligatoires** (ci-dessous) | gros |
+| 4 | **Fait le 31 déc.** — P4 (D4) : barre des périodes (widget de champ), dans l'assistant seulement | petit à moyen |
+| 5 | **Fait le 31 déc.** — P6 (D5) : décomposer et dissocier un cours placé ; D7 : champ calculé « à décomposer », signal des cours simples à plusieurs professeurs | petit à moyen |
 | 6 | *Plus tard, pas décidé* — P7 : proposer des barrettes (action groupée), les cours composés d'abord au placement, taux d'occupation | moyen |
 
 ### Lot 3 bis : mesures de performance avant / après (obligatoires)
@@ -721,3 +721,59 @@ décalages ou durées retouchés passent par séance.
 
 Les résultats rejoignent `architecture.md` § 26, à côté des mesures du tri de construction
 (§ 26.K, même présentation).
+
+### Lot 3 bis : état au 31 décembre — mesures « avant », conception, pas encore de code
+
+**Pas implémenté.** Le changement touche les deux moteurs en profondeur : dans le moteur Rust
+(serveur et navigateur), les six règles de conflit (`teacher_conflict`, `non_teaching_staff_conflict`,
+`detached_student_conflict`, `division_conflict`, `leaf_classroom_conflict`, `class_part_conflict`),
+les trous (enseignants, classes, profils d'élèves), les statistiques de qualité (`quality.rs`) et la
+carte de chaleur (`heatmap.rs`) ; leurs miroirs Timefold (`timefold_engine/constraints.py`, où les
+filtres passent par la traduction en bytecode Java) ; les tests qui comparent les deux moteurs règle
+par règle (`test_rules_enforced_by_both_engines.py`, `test_wasm_score_parity.py`) ; puis la
+recompilation du module serveur et du binaire WebAssembly. Fait à moitié, il donnerait deux scores
+différents selon le moteur. « Les unes en dessous des autres » seule reste donc fermée
+(`CompositionModes.SUCCESSION_MODE = None`).
+
+**Mesures « avant »** (`backend/tools/bench_per_session_occupancy.py`, 31 décembre, médianes de 3
+calculs, plafond 30 s pour « faisable », budget 15 s pour « qualité », copies jetables des bases) :
+
+| Base | Cours (composés) | Moteur | Faisable | Temps jusqu'à faisable | Non placés à 15 s | Carte de chaleur (médiane, max) | Statistiques | Mémoire max |
+|---|---|---|---|---|---|---|---|---|
+| démonstration | 710 (42) | SolverForge | 0/3 | — | 457 | 8 673 ms, 11 139 ms | 1 014 ms | 1 054 Mo |
+| démonstration | 710 (42) | Timefold | 0/3 | — | 710 | (idem) | (idem) | (idem) |
+| petit (synthétique) | 126 (0) | SolverForge | 3/3 | 1,0 s | 0 | 85 ms, 150 ms | 26 ms | 630 Mo |
+| petit (synthétique) | 126 (0) | Timefold | 3/3 | 24,2 s | 32 | (idem) | (idem) | (idem) |
+| moyen (synthétique) | 252 (0) | SolverForge | 3/3 | 2,7 s | 0 | 119 ms, 193 ms | 50 ms | 891 Mo |
+| moyen (synthétique) | 252 (0) | Timefold | 0/3 | — | 147 | (idem) | (idem) | (idem) |
+
+La carte de chaleur est celle du serveur (`calculate_course_heatmap`) : sur la démonstration, 8,7 s par
+cours — en mode client, l'aide au placement est calculée dans le navigateur, non mesurée ici (pas de
+banc pour le binaire WebAssembly). Timefold n'atteint pas de solution faisable en 30 s sur la
+démonstration ni sur le jeu moyen (sa construction s'arrête avant d'avoir placé tous les cours).
+Détail des calculs : fichiers `mesures-avant-*.json` produits par le banc (non versionnés). Jeu
+« riche en cours composés » : pas encore ajouté à `bench_construction_order.py` ; la démonstration et
+ses 42 cours composés en tiennent lieu pour l'instant.
+
+**Conception retenue** (le modèle des présences par site, `site_segments`, BR-007, déjà transmis aux
+deux moteurs) :
+
+1. **Côté Python** (`course_placement_common.py`) : pour chaque cours composé, une liste
+   `occupancy_segments` — `(type de ressource, id, début relatif en minutes, durée, semaine, masque
+   de périodes)` — **seulement pour les ressources qui ne sont pas occupées sur tout le bloc, toutes
+   ses semaines et toutes ses périodes** (le repli « découper seulement là où c'est utile ») : un
+   cours simple, et un cours composé en modes 1 à 5, n'en ont aucune et restent une seule
+   occupation. Calculée à partir des séances (`parent_timeslot_offset` × pas de la grille,
+   `duration_minutes`, `week_type`, `period_ids`).
+2. **Conflits** : le filtre « chevauchement horaire puis partage de la ressource » devient « pour
+   chaque ressource partagée, ses plages dans l'un et dans l'autre cours se chevauchent (temps,
+   semaine, période) » — une ressource sans segment garde la plage du cours entier. Mêmes noms de
+   règles, mêmes pénalités : un emploi du temps sans cours découpé garde exactement le même score.
+3. **Trous et statistiques** : les lignes `(début, fin, jour, semaine)` d'une ressource viennent de
+   ses segments au lieu du bloc entier.
+4. **Règles de charge** (heures par jour, par demi-journée, amplitude, présence) : inchangées au
+   premier pas — elles comptent le bloc entier, ce qui ne laisse jamais passer un emploi du temps
+   illégal (elles surestiment la charge).
+5. **Ouvrir la succession** : `SUCCESSION_MODE` reçoit un numéro de mode, et `CompositionModes`
+   l'organisation correspondante (durée partagée, chaque séance à la suite de la précédente).
+6. **Mesures « après »** : le même banc, sur les mêmes copies, comparées aux seuils du lot.
