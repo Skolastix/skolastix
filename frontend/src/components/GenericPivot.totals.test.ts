@@ -11,6 +11,9 @@ import { VueQueryPlugin, QueryClient } from '@tanstack/vue-query';
 const readGroup = vi.fn();
 const searchAllGenericList = vi.fn();
 vi.mock('../services/api', () => ({
+  // Compte courant (filtres personnalisés partagés du bouton « Filtrer »).
+  fetchWhoAmICached: async () => ({ id: 1 }),
+  deleteGenericItem: vi.fn(),
   readGroup: (...args: unknown[]) => readGroup(...args),
   searchAllGenericList: (...args: unknown[]) => searchAllGenericList(...args),
   fetchAllGenericItems: vi.fn(),

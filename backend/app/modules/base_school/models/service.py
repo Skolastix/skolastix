@@ -95,6 +95,9 @@ class Service(Base):
     # Niveau du MEF d'origine (chaîné via mef_service.ref_grade_id, lui-même related vers Mef) —
     # frontière de mutualisation de l'effectif réduit (voir _reduced_pool_services).
     ref_grade_id = related_field("mef_service", "ref_grade_id", info={"label": N_("Niveau"), "resource": "ref_grades", "readOnly": True})
+    # Établissement du MEF d'origine (chaîné via mef_service.school_id, lui-même related vers Mef) :
+    # de quoi filtrer ou regrouper les services par établissement (tableau croisé, filtres).
+    school_id = related_field("mef_service", "school_id", info={"label": N_("Établissement"), "resource": "schools", "readOnly": True})
     group: Mapped[Optional["Group"]] = relationship("Group")
     subject: Mapped[Optional["Subject"]] = relationship("Subject")
     discipline: Mapped[Optional["Discipline"]] = relationship("Discipline")

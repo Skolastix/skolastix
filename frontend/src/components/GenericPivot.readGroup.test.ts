@@ -13,6 +13,9 @@ const readGroup = vi.fn();
 const searchAllGenericList = vi.fn();
 const fetchAllGenericItems = vi.fn();
 vi.mock('../services/api', () => ({
+  // Compte courant (filtres personnalisés partagés du bouton « Filtrer »).
+  fetchWhoAmICached: async () => ({ id: 1 }),
+  deleteGenericItem: vi.fn(),
   readGroup: (...args: unknown[]) => readGroup(...args),
   searchAllGenericList: (...args: unknown[]) => searchAllGenericList(...args),
   fetchAllGenericItems: (...args: unknown[]) => fetchAllGenericItems(...args),
@@ -83,7 +86,8 @@ describe('GenericPivot — agrégats au serveur', () => {
     expect(readGroup.mock.calls.map(([, p]) => p.groupby)).toEqual([['discipline_id', 'mef_id'], ['discipline_id']]);
     expect(readGroup.mock.calls[0][1]).toMatchObject({ aggregates: ['minutes:sum'], lazy: false });
     expect(searchAllGenericList).not.toHaveBeenCalled();
-    expect(fetchAllGenericItems).not.toHaveBeenCalled();
+    // Seuls les filtres personnalisés enregistrés (bouton « Filtrer ») sont lus, jamais les services.
+    expect(fetchAllGenericItems.mock.calls.map(([resource]) => resource)).toEqual(['custom_filters']);
     expect(w.findAll('thead th').map((th) => th.text())).toEqual(['Discipline', 'Minutes', '5EME', '6EME']);
     expect(cellules(w)).toEqual([
       ['Français', '5', '0', '5'],

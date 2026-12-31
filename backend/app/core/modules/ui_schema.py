@@ -355,6 +355,13 @@ class PivotCell(UiModel):
 class PivotMatrix(UiModel):
     field: str
     cell: PivotCell
+    groupBy: Optional[str] = Field(
+        None, description="Champ de la ressource qui range les colonnes sous un en-tête commun (ex. le niveau "
+        "d'un MEF), avec un sous-total par groupe ; chaque groupe se plie et se déplie.")
+    groupsFolded: Optional[bool] = Field(None, description="Groupes de colonnes pliés au chargement (sous-total seul).")
+    orderBy: Optional[List[str]] = Field(
+        None, description="Champs de la ressource qui ordonnent les colonnes, avant leur libellé ; un lien suit "
+        "l'ordre déclaré de sa cible (ex. le niveau : 6EME avant TERMINALE).")
 
 
 class PivotConfig(UiModel):
@@ -369,6 +376,15 @@ class PivotConfig(UiModel):
     frozenColumns: Optional[int] = Field(
         None, ge=0, description="Nombre de premières colonnes figées à gauche (en-têtes de ligne puis mesures fixes).")
     showColumnTotals: Optional[bool] = Field(None, description="Ligne de total en pied de tableau.")
+    domain: Optional[Domain] = Field(None, description="Filtre fixe, appliqué à toute lecture du tableau.")
+    predefinedFilters: Optional[List[PredefinedFilter]] = Field(
+        None, description="Filtres prédéfinis du bouton « Filtrer » (comme `listConfig.predefinedFilters`).")
+    showFilterWidget: Optional[bool] = Field(
+        None, description="false : pas de bouton « Filtrer » (ni filtres prédéfinis, ni filtres personnalisés).")
+    showColumnPicker: Optional[bool] = Field(
+        None, description="false : pas de bouton « Colonnes » (masquer des colonnes, colonnes et lignes vides).")
+    hideEmptyColumns: Optional[bool] = Field(None, description="Colonnes vides masquées au chargement.")
+    hideEmptyRows: Optional[bool] = Field(None, description="Lignes vides masquées au chargement.")
 
 
 TileUnit = Literal["minutes", "hours", "count"]

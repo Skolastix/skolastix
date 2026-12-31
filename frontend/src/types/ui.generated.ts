@@ -292,6 +292,18 @@ export interface components {
             frozenColumns?: number;
             /** @description Ligne de total en pied de tableau. */
             showColumnTotals?: boolean;
+            /** @description Filtre fixe, appliqué à toute lecture du tableau. */
+            domain?: components["schemas"]["Domain"];
+            /** @description Filtres prédéfinis du bouton « Filtrer » (comme `listConfig.predefinedFilters`). */
+            predefinedFilters?: components["schemas"]["PredefinedFilter"][];
+            /** @description false : pas de bouton « Filtrer » (ni filtres prédéfinis, ni filtres personnalisés). */
+            showFilterWidget?: boolean;
+            /** @description false : pas de bouton « Colonnes » (masquer des colonnes, colonnes et lignes vides). */
+            showColumnPicker?: boolean;
+            /** @description Colonnes vides masquées au chargement. */
+            hideEmptyColumns?: boolean;
+            /** @description Lignes vides masquées au chargement. */
+            hideEmptyRows?: boolean;
         };
         /** PivotDimension */
         PivotDimension: {
@@ -303,6 +315,12 @@ export interface components {
         PivotMatrix: {
             field: string;
             cell: components["schemas"]["PivotCell"];
+            /** @description Champ de la ressource qui range les colonnes sous un en-tête commun (ex. le niveau d'un MEF), avec un sous-total par groupe ; chaque groupe se plie et se déplie. */
+            groupBy?: string;
+            /** @description Groupes de colonnes pliés au chargement (sous-total seul). */
+            groupsFolded?: boolean;
+            /** @description Champs de la ressource qui ordonnent les colonnes, avant leur libellé ; un lien suit l'ordre déclaré de sa cible (ex. le niveau : 6EME avant TERMINALE). */
+            orderBy?: string[];
         };
         /**
          * PredefinedFilter

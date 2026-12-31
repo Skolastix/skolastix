@@ -1539,3 +1539,19 @@ msgstr "Teachers"
 
 msgid "Verrouillés"
 msgstr "Locked"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "Sans enseignant"
+msgstr "Without a teacher"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "Avec enseignant"
+msgstr "With a teacher"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "Alignés"
+msgstr "Aligned"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "Non alignés"
+msgstr "Not aligned"

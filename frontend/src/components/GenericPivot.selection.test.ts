@@ -11,6 +11,9 @@ import { VueQueryPlugin, QueryClient } from '@tanstack/vue-query';
 
 const callClassMethod = vi.fn();
 vi.mock('../services/api', () => ({
+  // Compte courant (filtres personnalisés partagés du bouton « Filtrer »).
+  fetchWhoAmICached: async () => ({ id: 1 }),
+  deleteGenericItem: vi.fn(),
   fetchAllGenericItems: async (resource: string) => (resource === 'widgets'
     ? { items: [
         { id: 1, family_id: 10, place_id: 20, weight: 2 },

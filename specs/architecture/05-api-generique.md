@@ -419,8 +419,10 @@ calcule ses lignes en Python : `domain` et `order` y sont refusés (400).
 une expression SQL (`parse_order`, `search.check_order`). Un **lien** (clé étrangère, ou champ lié
 qui recopie une clé étrangère) se trie sur le **nom** de l'enregistrement lié, comme la liste du
 navigateur (§ 15.X) et comme Odoo trie un many2one sur l'ordre de sa cible : `name_order_keys` prend
-la colonne `name` d'un modèle au nom générique, sinon les colonnes directes de `_rec_names_search`
-(« nom, prénom »), sinon `__default_order__` ; la cible est lue sur un alias de sa **table**, hors
+l'ordre **déclaré** de la cible (`__default_order__`, ex. « sequence, name » d'un niveau : 6EME avant
+TERMINALE, depuis le 2026-12-31), sinon la colonne `name` d'un modèle au nom générique, sinon les
+colonnes directes de `_rec_names_search` (« nom, prénom ») ; le même ordre range les groupes d'un
+`read_group` sur ce lien ; la cible est lue sur un alias de sa **table**, hors
 règles de lecture, puisque son nom reste visible dans une ligne (§ 18.D). Les règles de
 `order_clauses` s'appliquent toujours : texte sans accents ni casse, valeurs vides en dernier, `id`
 pour départager — une pagination par `skip`/`limit` ne saute ni ne répète aucune ligne. Une

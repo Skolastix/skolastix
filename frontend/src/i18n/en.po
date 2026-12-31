@@ -2864,3 +2864,35 @@ msgstr "Open the screen to handle them."
 #: src/components/list/useInlineEdit.ts:115
 msgid "Modification abandonnée : le serveur l'avait refusée."
 msgstr "Change discarded: the server had rejected it."
+
+#: src/components/pivot/PivotColumnPicker.vue
+msgid "Colonnes"
+msgstr "Columns"
+
+#: src/components/pivot/PivotColumnPicker.vue
+msgid "%{count} masquée(s)"
+msgstr "%{count} hidden"
+
+#: src/components/pivot/PivotColumnPicker.vue
+msgid "Colonnes affichées"
+msgstr "Displayed columns"
+
+#: src/components/pivot/PivotColumnPicker.vue
+msgid "Masquer les colonnes vides"
+msgstr "Hide empty columns"
+
+#: src/components/pivot/PivotColumnPicker.vue
+msgid "Masquer les lignes vides"
+msgstr "Hide empty rows"
+
+#: src/components/pivot/PivotColumnPicker.vue
+msgid "Une colonne masquée compte encore dans les totaux ; pour retirer des heures, filtrez."
+msgstr "A hidden column still counts in the totals; to leave hours out, use a filter."
+
+#: src/components/GenericPivot.vue
+msgid "Déplier"
+msgstr "Expand"
+
+#: src/components/GenericPivot.vue
+msgid "Plier"
+msgstr "Collapse"

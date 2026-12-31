@@ -91,6 +91,8 @@ class MefService(Base):
     mef: Mapped[Optional["Mef"]] = relationship("Mef", back_populates="mef_services")
     # Niveau du MEF d'origine (voir Mef.ref_grade_id) — lecture seule, jamais divergent.
     ref_grade_id = related_field("mef", "ref_grade_id", info={"label": N_("Niveau"), "resource": "ref_grades", "readOnly": True})
+    # Établissement du MEF, relais du Service.school_id (champ de support, ni colonne ni fiche).
+    school_id = related_field("mef", "school_id", info={"label": N_("Établissement"), "resource": "schools", "readOnly": True, "hidden": True})
     subject: Mapped[Optional["Subject"]] = relationship("Subject", back_populates="mef_services")
     discipline: Mapped[Optional["Discipline"]] = relationship("Discipline")
     services: Mapped[list["Service"]] = relationship("Service", back_populates="mef_service", info={"label": N_("Services générés")})

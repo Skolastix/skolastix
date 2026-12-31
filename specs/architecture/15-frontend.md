@@ -536,6 +536,40 @@ Piège : posé dans le `v-for` des lignes d'en-tête, un `ref="…"` par nom dev
   les dimensions de ligne renseignées). En mode `read_group`, une troisième requête groupée sur la
   seule colonne explosée, avec le domaine `[[champ de ligne, "!=", false], …]`, donne ces totaux ;
   sinon, ils sont calculés sur les lignes lues. Pas de total pour une case « liste ».
+- **Filtrer** (2026-12-31) : `domain`, filtre fixe du ui.json, appliqué à toute lecture du tableau ;
+  `predefinedFilters`, filtres prédéfinis du bouton « Filtrer » des listes, **réutilisé tel quel**
+  (`GenericListFilterPicker`, `list/useListFilters.ts` : OU dans un groupe, ET entre groupes,
+  filtres personnalisés enregistrés et leur fenêtre, application d'office). Le domaine actif (fixe ET
+  cochés) part dans chaque `read_group`, ou dans la lecture des lignes ; un changement de filtre relit
+  le tableau sans le sablier. **`showFilterWidget: false`** retire le bouton (même clé que
+  `listConfig.showFilterWidget`) ; le domaine fixe reste appliqué. Une ressource virtuelle, que le
+  serveur ne sait pas filtrer, n'a ni bouton ni domaine. Le choix n'est pas gardé dans l'adresse.
+- **Colonnes** : bouton « Colonnes » (`pivot/PivotColumnPicker.vue`, retiré par
+  **`showColumnPicker: false`**) — chaque valeur de colonne à cocher, rangée par groupe, « Tout
+  afficher », et deux interrupteurs, colonnes vides et lignes vides, dont `hideEmptyColumns` et
+  `hideEmptyRows` donnent l'état de départ. Une case est vide sans valeur (0 h pour une case agrégée)
+  ou sans enregistrement (case « liste ») ; une ligne est vide quand toutes ses cases dessinées le
+  sont. **Masquer n'est pas filtrer** : une colonne masquée compte encore dans le sous-total de son
+  groupe, dans les colonnes fixes et dans la ligne de total ; seuls les filtres changent les nombres.
+  Rien n'est gardé d'une visite à l'autre, comme les colonnes d'une liste. Quand ni « Filtrer » ni
+  « Colonnes » ni une sélection n'est là, la barre d'outils disparaît.
+- **Ordonner et regrouper les colonnes** : `matrix.orderBy`, champs de la ressource qui ordonnent les
+  colonnes avant leur libellé ; `matrix.groupBy`, champ qui les range sous un en-tête commun, avec un
+  **sous-total « Σ »** en fin de groupe (aucun pour un groupe d'une seule colonne) ; chaque groupe se
+  plie (une colonne, son sous-total, sur les deux lignes d'en-tête) et se déplie d'un clic sur son
+  en-tête ; `matrix.groupsFolded` les plie au chargement. Ordre et groupes viennent du serveur, en une
+  requête `read_group` sur la colonne explosée, son groupe et ses clés d'ordre (`orderby`), qui porte
+  aussi les totaux du pied : un lien s'y range dans l'**ordre déclaré de sa cible** (§ 5.I,
+  `name_order_keys` : le niveau suit son `sequence`, 6EME avant TERMINALE). Les sous-totaux additionnent
+  les cases du groupe : chaque enregistrement n'a qu'une valeur de colonne. Une ressource virtuelle lit
+  le groupe dans ses lignes, et ses colonnes restent par libellé. Logique pure dans
+  `pivot/pivotColumns.ts` (ordre, groupes, pliage, colonnes masquées ou vides), testée seule.
+- Exemple, Pré-rentrée › Besoins › Heures par discipline / MEF : `matrix.groupBy` et
+  `matrix.orderBy` sur `ref_grade_id`, groupes pliés au chargement (une colonne par niveau),
+  filtres « Sans enseignant / Avec enseignant » et « Alignés / Non alignés » ; un filtre par
+  établissement passe par un filtre personnalisé sur `school_id` (les identifiants d'établissement
+  sont des données, pas du ui.json). Maquettes dans
+  [archive/proposition_pivot_filtres/](../archive/proposition_pivot_filtres/).
 - `colorField` : **pas un chemin imbriqué** (`"alignment.color"` envisagé initialement) mais le nom d'un champ **à plat** sur la ressource de base, résolu via un `related_field` côté modèle — ex. `Service.alignment_color = related_field("alignment", "color", ...)`, exactement le même pattern que `division_id`/`mef_id`. Plus simple à résoudre côté frontend (un `recordsById.value[id][colorField]` direct, pas de traversée de chemin), et cohérent avec le reste du moteur générique qui aplatit déjà systématiquement les champs liés de cette façon.
 - **Aucune notion de "resource" à déclarer dans `pivotConfig`** : contrairement à l'esquisse initiale (`{"field": "discipline_id", "resource": "disciplines"}`), la ressource liée d'un champ (pour résoudre ses libellés) est lue directement depuis le schéma OpenAPI (`prop.resource`, déjà présent pour tout champ FK réel, `related_field`, ou relation m2m — voir sections 15.G/J) — la dupliquer dans `ui.json` aurait été une redondance pure.
 

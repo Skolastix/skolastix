@@ -1,11 +1,35 @@
 <template>
   <div class="generic-pivot-container">
-    <div v-if="loading" class="loader-container">
-      <div class="spinner"></div>
-    </div>
-    <div v-else-if="error" class="pivot-error">{{ error }}</div>
-    <template v-else>
-      <div v-if="selectionEnabled && selectedRecordIds.length > 0" class="pivot-toolbar">
+    <!-- Barre d'outils (architecture.md § 15.L) : « Filtrer » et « Colonnes », chacun masquable depuis
+         le ui.json (`showFilterWidget`, `showColumnPicker`), puis la sélection et ses actions groupées. -->
+    <div v-if="toolbarVisible" class="pivot-toolbar">
+      <GenericListFilterPicker
+        v-if="filterWidgetVisible"
+        :predefined-filters="predefinedFilters"
+        :custom-filters="filters.customFilters.value"
+        :active-predefined-names="filters.activePredefinedNames.value"
+        :active-custom-ids="filters.activeCustomIds.value"
+        :current-user-id="currentUserId"
+        :has-custom-domain="filters.adhocCustomDomain.value.length > 0"
+        @toggle-predefined="filters.togglePredefinedFilter"
+        @toggle-custom="filters.toggleCustomFilter"
+        @open-custom-builder="filters.openCustomFilterModal(null)"
+        @delete-custom-filter="filters.deleteCustomFilter"
+        @clear-custom-domain="filters.onCustomFilterApplied([])"
+      />
+      <PivotColumnPicker
+        v-if="columnPickerVisible"
+        :options="columnOptions"
+        :grouped="!!matrixGroupBy"
+        :hidden="hiddenValues"
+        :hide-empty-columns="hideEmptyColumns"
+        :hide-empty-rows="hideEmptyRows"
+        @toggle="toggleHiddenValue"
+        @show-all="hiddenValues = new Set()"
+        @update:hide-empty-columns="hideEmptyColumns = $event"
+        @update:hide-empty-rows="hideEmptyRows = $event"
+      />
+      <template v-if="selectionEnabled && selectedRecordIds.length > 0">
         <span class="selection-badge">{{ selectionBadge }}</span>
         <span v-if="actionError" class="pivot-action-error">{{ actionError }}</span>
         <BaseButton
@@ -18,108 +42,157 @@
         >
           {{ action.label }}
         </BaseButton>
-      </div>
+      </template>
+    </div>
 
-      <div class="table-wrapper">
-        <table ref="tableEl" class="pivot-table">
-          <thead>
-            <tr>
+    <div v-if="loading" class="loader-container">
+      <div class="spinner"></div>
+    </div>
+    <div v-else-if="error" class="pivot-error">{{ error }}</div>
+    <div v-else class="table-wrapper">
+      <table ref="tableEl" class="pivot-table">
+        <thead>
+          <tr>
+            <th
+              v-for="(dim, i) in rowDims"
+              :key="'dim-' + i"
+              :rowspan="headerRowCount"
+              :class="frozenClass(i)"
+              :style="frozenStyle(i)"
+            >{{ dimHeaderLabel(dim) }}</th>
+            <th
+              v-for="(col, j) in fixedColumns"
+              :key="col.key"
+              :rowspan="headerRowCount"
+              :class="frozenClass(rowDims.length + j)"
+              :style="frozenStyle(rowDims.length + j)"
+            >{{ col.label || fieldLabel(col.field) }}</th>
+            <!-- Tableau regroupé (`matrix.groupBy`) : un en-tête par groupe, qui se plie et se déplie ;
+                 plié, il occupe les deux lignes d'en-tête et n'a qu'une colonne, son sous-total. -->
+            <template v-if="headerGroups">
               <th
-                v-for="(dim, i) in rowDims"
-                :key="'dim-' + i"
-                :class="frozenClass(i)"
-                :style="frozenStyle(i)"
-              >{{ dimHeaderLabel(dim) }}</th>
-              <th
-                v-for="(col, j) in fixedColumns"
-                :key="col.key"
-                :class="frozenClass(rowDims.length + j)"
-                :style="frozenStyle(rowDims.length + j)"
-              >{{ col.label || fieldLabel(col.field) }}</th>
-              <th v-for="colVal in sortedColValues" :key="colVal">{{ colLabel(colVal) }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in pivotRows" :key="row.key">
-              <td
-                v-for="(label, i) in row.labels"
-                :key="'label-' + i"
-                class="pivot-label-cell"
-                :class="frozenClass(i)"
-                :style="frozenStyle(i)"
-              >{{ label }}</td>
-              <td
-                v-for="(col, j) in fixedColumns"
-                :key="col.key"
-                class="pivot-measure-cell"
-                :class="frozenClass(rowDims.length + j)"
-                :style="frozenStyle(rowDims.length + j)"
+                v-for="group in headerGroups"
+                :key="'group-' + group.key"
+                :colspan="group.span"
+                :rowspan="group.folded ? headerRowCount : 1"
+                class="pivot-group-th"
+                :class="{ 'is-folded': group.folded }"
               >
-                {{ formatMeasure(rowMeasure(row, col), col.field) }}
-              </td>
+                <button
+                  type="button"
+                  class="pivot-group-toggle"
+                  :aria-expanded="group.folded ? 'false' : 'true'"
+                  :title="group.folded ? $gettext('Déplier') : $gettext('Plier')"
+                  @click="toggleGroup(group.key)"
+                >
+                  <BaseIcon :name="group.folded ? 'chevron-right' : 'chevron-down'" />
+                  <span>{{ group.label }}</span>
+                </button>
+              </th>
+            </template>
+            <template v-else>
+              <th v-for="col in displayColumns" :key="col.key">{{ col.label }}</th>
+            </template>
+          </tr>
+          <tr v-if="headerRowCount === 2" class="pivot-second-header">
+            <th
+              v-for="col in unfoldedColumns"
+              :key="col.key"
+              :class="{ 'pivot-subtotal': col.kind === 'subtotal' }"
+              :style="secondHeaderStyle"
+            >{{ col.label }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="row in visibleRows" :key="row.key">
+            <td
+              v-for="(label, i) in row.labels"
+              :key="'label-' + i"
+              class="pivot-label-cell"
+              :class="frozenClass(i)"
+              :style="frozenStyle(i)"
+            >{{ label }}</td>
+            <td
+              v-for="(col, j) in fixedColumns"
+              :key="col.key"
+              class="pivot-measure-cell"
+              :class="frozenClass(rowDims.length + j)"
+              :style="frozenStyle(rowDims.length + j)"
+            >
+              {{ formatMeasure(rowMeasure(row, col), col.field) }}
+            </td>
+            <template v-for="col in displayColumns" :key="col.key">
               <td
-                v-for="colVal in sortedColValues"
-                :key="colVal"
+                v-if="col.kind === 'value'"
                 class="pivot-cell"
-                :class="{ 'is-selected': isCellSelected(row.key, colVal), 'is-hatched': cellColor(row.key, colVal) === 'HATCHED' }"
-                :style="cellStyle(row.key, colVal)"
+                :class="{ 'is-selected': isCellSelected(row.key, col.values[0]), 'is-hatched': cellColor(row.key, col.values[0]) === 'HATCHED' }"
+                :style="cellStyle(row.key, col.values[0])"
               >
                 <div class="pivot-cell-inner">
                   <input
-                    v-if="selectionEnabled && hasCellContent(row.key, colVal)"
+                    v-if="selectionEnabled && hasCellContent(row.key, col.values[0])"
                     type="checkbox"
                     class="pivot-cell-checkbox"
-                    :checked="isCellSelected(row.key, colVal)"
-                    @change="toggleCell(row.key, colVal)"
+                    :checked="isCellSelected(row.key, col.values[0])"
+                    @change="toggleCell(row.key, col.values[0])"
                   />
                   <template v-if="matrixCell.type === 'aggregate'">
-                    <span class="pivot-cell-value">{{ formatMeasure(cellMeasure(row.key, colVal), matrixCell.field) }}</span>
+                    <span class="pivot-cell-value">{{ formatMeasure(cellMeasure(row.key, col.values[0]), matrixCell.field) }}</span>
                   </template>
                   <template v-else>
-                    <span class="pivot-cell-value pivot-cell-list-summary">{{ listCellSummary(row.key, colVal).label }}</span>
+                    <span class="pivot-cell-value pivot-cell-list-summary">{{ listCellSummary(row.key, col.values[0]).label }}</span>
                     <button
-                      v-if="hasCellContent(row.key, colVal)"
+                      v-if="hasCellContent(row.key, col.values[0])"
                       class="btn-edit-cell"
                       :title="$gettext('Modifier')"
                       :aria-label="$gettext('Modifier')"
-                      @click.stop="openCell(row.key, colVal)"
+                      @click.stop="openCell(row.key, col.values[0])"
                     ><BaseIcon name="edit" /></button>
                   </template>
                 </div>
               </td>
-            </tr>
-            <tr v-if="pivotRows.length === 0">
-              <td :colspan="rowDims.length + fixedColumns.length + sortedColValues.length" class="pivot-empty">
-                {{ $gettext('Aucune donnée.') }}
+              <!-- Sous-total d'un groupe, déplié ou plié : la somme de ses colonnes, masquées comprises. -->
+              <td v-else class="pivot-cell pivot-subtotal">
+                <span v-if="matrixCell.type === 'aggregate'" class="pivot-cell-value">{{ formatMeasure(cellsMeasure(row.key, col.values), matrixCell.field) }}</span>
               </td>
-            </tr>
-          </tbody>
-          <!-- Ligne de total (pivotConfig.showColumnTotals) : chaque enregistrement compté une fois
-               par colonne, même quand une dimension de ligne est explosée (voir columnTotals). -->
-          <tfoot v-if="showColumnTotals && pivotRows.length > 0">
-            <tr class="pivot-total-row">
-              <td
-                v-for="(dim, i) in rowDims"
-                :key="'total-dim-' + i"
-                class="pivot-total-label"
-                :class="frozenClass(i)"
-                :style="frozenStyle(i)"
-              >{{ i === 0 ? $gettext('Total') : '' }}</td>
-              <td
-                v-for="(col, j) in fixedColumns"
-                :key="'total-' + col.key"
-                class="pivot-measure-cell"
-                :class="frozenClass(rowDims.length + j)"
-                :style="frozenStyle(rowDims.length + j)"
-              >{{ formatMeasure(columnTotals.fixed[col.key] ?? 0, col.field) }}</td>
-              <td v-for="colVal in sortedColValues" :key="'total-' + colVal" class="pivot-measure-cell">
-                <template v-if="matrixCell.type === 'aggregate'">{{ formatMeasure(columnTotals.matrix[colVal] ?? 0, matrixCell.field) }}</template>
-              </td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
-    </template>
+            </template>
+          </tr>
+          <tr v-if="visibleRows.length === 0">
+            <td :colspan="rowDims.length + fixedColumns.length + displayColumns.length" class="pivot-empty">
+              {{ $gettext('Aucune donnée.') }}
+            </td>
+          </tr>
+        </tbody>
+        <!-- Ligne de total (pivotConfig.showColumnTotals) : chaque enregistrement compté une fois
+             par colonne, même quand une dimension de ligne est explosée (voir columnTotals). -->
+        <tfoot v-if="showColumnTotals && visibleRows.length > 0">
+          <tr class="pivot-total-row">
+            <td
+              v-for="(dim, i) in rowDims"
+              :key="'total-dim-' + i"
+              class="pivot-total-label"
+              :class="frozenClass(i)"
+              :style="frozenStyle(i)"
+            >{{ i === 0 ? $gettext('Total') : '' }}</td>
+            <td
+              v-for="(col, j) in fixedColumns"
+              :key="'total-' + col.key"
+              class="pivot-measure-cell"
+              :class="frozenClass(rowDims.length + j)"
+              :style="frozenStyle(rowDims.length + j)"
+            >{{ formatMeasure(columnTotals.fixed[col.key] ?? 0, col.field) }}</td>
+            <td
+              v-for="col in displayColumns"
+              :key="'total-' + col.key"
+              class="pivot-measure-cell"
+              :class="{ 'pivot-subtotal': col.kind !== 'value' }"
+            >
+              <template v-if="matrixCell.type === 'aggregate'">{{ formatMeasure(columnTotalOf(col.values), matrixCell.field) }}</template>
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
 
     <GenericListModal
       v-if="cellPopin"
@@ -129,6 +202,17 @@
       :readOnly="cellPopin.readOnly"
       :listConfig="cellPopin.listConfig"
       @close="cellPopin = null"
+    />
+    <GenericListCustomFilterModal
+      v-if="filterWidgetVisible"
+      v-model="filters.showCustomFilterModal.value"
+      :resource="resourceKey"
+      :fields="filterableFields"
+      :initial-domain="filters.adhocCustomDomain.value"
+      :append-field="filters.customFilterAppendField.value"
+      :resolve-fields="filters.resolveResourceFields.value"
+      @apply="filters.onCustomFilterApplied"
+      @saved="filters.onCustomFilterSaved"
     />
   </div>
 </template>
@@ -143,19 +227,25 @@ import BaseIcon from './BaseIcon.vue';
 // quel et filtré par la liste d'IDs déjà résolue ici (voir son prop `ids`), pas par un filtre
 // serveur sur les axes ligne/colonne : ce sont souvent des champs dérivés (related_field, ex:
 // division_id/mef_id) non filtrables en SQL.
-import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue';
+import { ref, computed, inject, onMounted, onBeforeUnmount, watch, nextTick } from 'vue';
 import { useResourceSchema, useSchemaReady } from '../services/resourceSchema';
 import { useQueryClient, type QueryKey } from '@tanstack/vue-query';
 import * as api from '../services/api';
 import BaseButton from './BaseButton.vue';
 import GenericListModal from './GenericListModal.vue';
+import GenericListFilterPicker from './GenericListFilterPicker.vue';
+import GenericListCustomFilterModal from './GenericListCustomFilterModal.vue';
+import PivotColumnPicker, { type PivotColumnOption } from './pivot/PivotColumnPicker.vue';
+import { buildColumns, groupsOf, orderedValues, NO_GROUP, type PivotColumnMeta } from './pivot/pivotColumns';
+import { useListFilters } from './list/useListFilters';
+import { andDomain } from '../composables/listData';
+import type { DomainNode, ResolveResourceFields } from '../utils/domain';
 import { genericCacheKey } from '../composables/useGenericCache';
 import { useGenericActions } from '../services/genericActions';
 import { formatDuration, formatNumber } from '../utils/format';
 import { $gettext, $ngettext } from '../i18n';
 import { selectionConditionMet } from '../utils/fieldExpressions';
 import { fallbackRelationLabel, relationNamesOf } from '../utils/relationNames';
-import { readChildRecordNames } from '../utils/childRecordNames';
 import type { PivotConfig, PivotDimension } from '../types/ui';
 
 const queryClient = useQueryClient();
@@ -203,6 +293,54 @@ const matrixCell = computed(() => props.pivotConfig?.matrix?.cell || { type: 'ag
 const colorField = computed(() => props.pivotConfig?.colorField);
 const selectionEnabled = computed(() => props.pivotConfig?.allowSelection !== false);
 const showColumnTotals = computed(() => props.pivotConfig?.showColumnTotals === true);
+// Colonnes rangées sous un en-tête commun (`matrix.groupBy`) et ordonnées (`matrix.orderBy`) : par
+// le serveur (voir loadColumnMeta), un lien suivant l'ordre déclaré de sa cible.
+const matrixGroupBy = computed(() => props.pivotConfig?.matrix?.groupBy || null);
+const matrixOrderBy = computed(() => props.pivotConfig?.matrix?.orderBy || []);
+const isSearchable = computed(() => resourceSchema.isSearchable(props.resourceKey));
+
+// --- Filtres (architecture.md § 15.L) : domaine fixe du ui.json, et bouton « Filtrer » des listes,
+// réutilisé tel quel (filtres prédéfinis, filtres personnalisés enregistrés). Une ressource virtuelle,
+// que le serveur ne sait pas filtrer, n'a ni l'un ni l'autre.
+const predefinedFilters = computed(() => props.pivotConfig?.predefinedFilters || []);
+const filters = useListFilters({
+  get title() { return props.resourceKey; },
+  get listConfig() { return { predefinedFilters: predefinedFilters.value }; },
+}, isSearchable);
+const filterWidgetVisible = computed(() => props.pivotConfig?.showFilterWidget !== false && isSearchable.value);
+const columnPickerVisible = computed(() => props.pivotConfig?.showColumnPicker !== false);
+const toolbarVisible = computed(() => filterWidgetVisible.value || columnPickerVisible.value
+  || (selectionEnabled.value && selectedRecordIds.value.length > 0));
+// Domaine de toute lecture : le filtre fixe, puis les filtres cochés.
+const activeDomain = computed<DomainNode>(() => (isSearchable.value
+  ? andDomain(props.pivotConfig?.domain as DomainNode | undefined, filters.activeDomain.value)
+  : []));
+// Champs proposés par la fenêtre « Filtre personnalisé… » : ceux de la ressource (App.vue).
+const resolveResourceFields = inject<ResolveResourceFields | null>('resolveResourceFields', null);
+const filterableFields = computed(() => (resolveResourceFields?.(props.resourceKey) || []) as any[]);
+const currentUserId = ref<number | null>(null);
+api.fetchWhoAmICached().then((who) => { currentUserId.value = who.id; }).catch(() => {});
+
+// --- Colonnes affichées : masquées par l'utilisateur, vides, groupes pliés (pivot/pivotColumns.ts).
+// Pas gardé d'une visite à l'autre, comme les colonnes d'une liste.
+const hiddenValues = ref<Set<string>>(new Set());
+const hideEmptyColumns = ref(props.pivotConfig?.hideEmptyColumns === true);
+const hideEmptyRows = ref(props.pivotConfig?.hideEmptyRows === true);
+// Groupes dont l'utilisateur a inversé l'état de départ (`matrix.groupsFolded`).
+const toggledGroups = ref<Set<string>>(new Set());
+const columnMeta = ref<PivotColumnMeta | null>(null);
+
+function toggleHiddenValue(value: string) {
+  const next = new Set(hiddenValues.value);
+  if (next.has(value)) next.delete(value); else next.add(value);
+  hiddenValues.value = next;
+}
+
+function toggleGroup(key: string) {
+  const next = new Set(toggledGroups.value);
+  if (next.has(key)) next.delete(key); else next.add(key);
+  toggledGroups.value = next;
+}
 
 function fieldSchemaProp(field: string): any {
   return resourceSchema.property(props.resourceKey, field);
@@ -293,7 +431,8 @@ const grouped = computed(() => {
 
 const recordsById = computed<Record<number, any>>(() => Object.fromEntries(records.value.map(r => [r.id, r])));
 
-const sortedColValues = computed(() => Array.from(grouped.value.colValuesSet).sort((a, b) => colLabel(a).localeCompare(colLabel(b))));
+// Valeurs de colonne présentes, dans l'ordre (`matrix.orderBy` du serveur, sinon par libellé).
+const sortedColValues = computed(() => orderedValues(Array.from(grouped.value.colValuesSet), columnMeta.value, colLabel));
 
 const pivotRows = computed(() => {
   const { rowRecordIds, rowLabelParts } = grouped.value;
@@ -333,6 +472,54 @@ function cellMeasure(rowKey: string, colVal: string): number {
   return aggregateValue(cellRecordIdsFor(rowKey, colVal), matrixCell.value.field, matrixCell.value.agg);
 }
 
+// Une case est vide sans enregistrement (cellule « liste ») ou sans valeur (cellule agrégée : 0 h).
+function isCellEmpty(rowKey: string, colVal: string): boolean {
+  if (matrixCell.value.type === 'aggregate') return cellMeasure(rowKey, colVal) === 0;
+  return !hasCellContent(rowKey, colVal);
+}
+
+// Somme de plusieurs croisements (sous-total d'un groupe de colonnes) : chaque enregistrement n'a
+// qu'une valeur de colonne, les croisements sont disjoints.
+function cellsMeasure(rowKey: string, colVals: string[]): number {
+  return colVals.reduce((sum, colVal) => sum + cellMeasure(rowKey, colVal), 0);
+}
+
+function isFolded(groupKey: string): boolean {
+  return (props.pivotConfig?.matrix?.groupsFolded === true) !== toggledGroups.value.has(groupKey);
+}
+
+// Colonnes dessinées et ligne de sur-en-tête (pivot/pivotColumns.ts).
+const columnLayout = computed(() => {
+  const values = sortedColValues.value;
+  const groupKeys = matrixGroupBy.value ? groupsOf(values, columnMeta.value).map((group) => group.key) : [];
+  return buildColumns({
+    values,
+    meta: columnMeta.value,
+    grouped: !!matrixGroupBy.value,
+    labelOf: colLabel,
+    hidden: hiddenValues.value,
+    folded: new Set(groupKeys.filter(isFolded)),
+    isEmpty: (colVal) => pivotRows.value.every((row) => isCellEmpty(row.key, colVal)),
+    hideEmpty: hideEmptyColumns.value,
+  });
+});
+const displayColumns = computed(() => columnLayout.value.columns);
+const headerGroups = computed(() => columnLayout.value.headerGroups);
+const unfoldedColumns = computed(() => displayColumns.value.filter((col) => col.kind !== 'folded'));
+// Deux lignes d'en-tête dès qu'un groupe est déplié ; tous pliés, une seule suffit.
+const headerRowCount = computed(() => (headerGroups.value && unfoldedColumns.value.length > 0 ? 2 : 1));
+
+// Lignes affichées : sans les lignes vides dans les colonnes dessinées (`hideEmptyRows`).
+const visibleRows = computed(() => (hideEmptyRows.value
+  ? pivotRows.value.filter((row) => displayColumns.value.some((col) => col.values.some((colVal) => !isCellEmpty(row.key, colVal))))
+  : pivotRows.value));
+
+// Choix du bouton « Colonnes » : toutes les valeurs présentes, rangées par groupe.
+const columnOptions = computed<PivotColumnOption[]>(() => sortedColValues.value.map((value) => {
+  const group = columnMeta.value?.groupOf.get(value) ?? NO_GROUP;
+  return { value, label: colLabel(value), group, groupLabel: columnMeta.value?.groupLabels.get(group) ?? '—' };
+}));
+
 // Ligne de total (`showColumnTotals`) : chaque enregistrement compté UNE fois par colonne, même
 // quand une dimension de ligne est explosée (`explode`) — un service à deux enseignants apparaît sur
 // deux lignes, mais ses heures ne comptent qu'une fois dans le total, qui n'est donc pas toujours la
@@ -359,6 +546,10 @@ const columnTotals = computed<PivotTotals>(() => {
   return { fixed, matrix };
 });
 
+function columnTotalOf(colVals: string[]): number {
+  return colVals.reduce((sum, colVal) => sum + (columnTotals.value.matrix[colVal] ?? 0), 0);
+}
+
 // Colonnes figées à gauche (`frozenColumns`) : les en-têtes de ligne puis les mesures fixes, jamais
 // les colonnes explosées. Même principe que `listConfig.frozenColumns` (list/useListColumns.ts),
 // mais les largeurs ne sont pas déclarées ici : elles sont mesurées dans le tableau rendu.
@@ -366,8 +557,16 @@ const leadingColumnCount = computed(() => rowDims.value.length + fixedColumns.va
 const frozenColumnCount = computed(() => Math.min(Math.max(0, props.pivotConfig?.frozenColumns || 0), leadingColumnCount.value));
 const tableEl = ref<HTMLTableElement | null>(null);
 const frozenOffsets = ref<number[]>([]);
+// Hauteur de la première ligne d'en-tête : la seconde (tableau regroupé) reste collée juste dessous.
+const firstHeaderRowHeight = ref(0);
+const secondHeaderStyle = computed(() => ({ top: `${firstHeaderRowHeight.value}px` }));
 
 function measureFrozenOffsets() {
+  const firstRow = tableEl.value?.querySelector<HTMLElement>('thead tr');
+  const groupHeights = headerGroups.value && firstRow
+    ? Array.from(firstRow.children).filter((th) => (th as HTMLTableCellElement).rowSpan === 1).map((th) => th.getBoundingClientRect().height)
+    : [];
+  firstHeaderRowHeight.value = groupHeights.length ? Math.min(...groupHeights) : 0;
   const count = frozenColumnCount.value;
   const headers = tableEl.value ? Array.from(tableEl.value.querySelectorAll<HTMLElement>('thead th')).slice(0, count) : [];
   let left = 0;
@@ -393,11 +592,11 @@ function frozenClass(index: number): Record<string, boolean> {
 let resizeObserver: ResizeObserver | null = null;
 watch(tableEl, (table) => {
   resizeObserver?.disconnect();
-  if (!table || frozenColumnCount.value === 0 || typeof ResizeObserver === 'undefined') return;
+  if (!table || (frozenColumnCount.value === 0 && !headerGroups.value) || typeof ResizeObserver === 'undefined') return;
   resizeObserver = new ResizeObserver(measureFrozenOffsets);
   resizeObserver.observe(table);
 });
-watch([pivotRows, sortedColValues, frozenColumnCount], () => nextTick(measureFrozenOffsets));
+watch([visibleRows, displayColumns, frozenColumnCount], () => nextTick(measureFrozenOffsets));
 onBeforeUnmount(() => resizeObserver?.disconnect());
 
 function isDurationField(field: string): boolean {
@@ -517,35 +716,11 @@ function openCell(rowKey: string, colVal: string) {
   };
 }
 
-// Cellules « liste » sur une relation possédée (one2many, ex. repartition_ids) : le serveur ne met pas
-// leurs noms dans les lignes (`relation_names`) ; ceux qui manquent se lisent sur la ressource enfant,
-// en une requête (2026-12-31 — sans quoi « Élément n° … », et le résumé « N valeur(s) »). Sans effet
-// pour un tableau sans cellule « liste », ou dont tous les noms sont connus (many2many). Un échec garde
-// l'affichage de repli.
-async function completeListCellNames() {
-  if (matrixCell.value.type !== 'list') return;
-  const field = matrixCell.value.field;
-  const resource = fieldResource(field);
-  if (!resource) return;
-  const known = nameMaps.value[field] || {};
-  const missing = new Set<string>();
-  for (const row of records.value) {
-    const ids = row[field];
-    if (!Array.isArray(ids)) continue;
-    for (const id of ids) if (!(String(id) in known)) missing.add(String(id));
-  }
-  if (missing.size === 0) return;
-  try {
-    const names = await readChildRecordNames(resource, missing);
-    nameMaps.value = { ...nameMaps.value, [field]: { ...known, ...names } };
-  } catch {
-    // Noms indisponibles : « Élément n° … » reste affiché.
-  }
-}
-
-// Noms des liens lus dans les lignes (`relation_names`) : axes, colonnes, cellules « liste ».
+// Noms des liens lus dans les lignes (`relation_names`) : axes, colonnes, groupes de colonnes,
+// cellules « liste ».
 function collectNames(rows: Array<Record<string, unknown>>) {
-  const fields = [...rowDims.value.map(d => d.field), matrixField.value, matrixCell.value.type === 'list' ? matrixCell.value.field : null]
+  const fields = [...rowDims.value.map(d => d.field), matrixField.value, matrixGroupBy.value,
+    matrixCell.value.type === 'list' ? matrixCell.value.field : null]
     .filter((field): field is string => !!field && !!fieldResource(field));
   const maps: Record<string, Record<string, string>> = {};
   for (const field of fields) {
@@ -555,7 +730,8 @@ function collectNames(rows: Array<Record<string, unknown>>) {
   nameMaps.value = maps;
 }
 
-// Colonnes lues sur chaque ligne (mode « lignes ») : axes, colonnes fixes, cellule, couleur.
+// Colonnes lues sur chaque ligne (mode « lignes ») : axes, colonnes fixes, cellule, couleur, groupe
+// et ordre des colonnes.
 const neededFields = computed(() => [...new Set([
   'id',
   ...rowDims.value.map(d => d.field),
@@ -563,6 +739,7 @@ const neededFields = computed(() => [...new Set([
   matrixField.value,
   matrixCell.value.field,
   colorField.value,
+  matrixGroupBy.value,
 ].filter((field): field is string => !!field))].sort());
 
 // Groupe de `read_group` : la valeur d'un regroupement (`[id, nom]` pour un lien), son nom retenu.
@@ -590,39 +767,103 @@ const fromCache: Reader = async <T,>(read: PivotRead<T>) => {
   return data;
 };
 
-// Mode `read_group` : les croisements (axes des lignes et colonne) et les lignes (axes seuls), avec
-// leurs agrégats, en deux requêtes groupées.
-async function loadGrouped(readWith: Reader) {
-  const rowFields = rowDims.value.map(d => d.field);
-  const cell = matrixCell.value;
-  const fetchGroups = (groupby: string[], aggregates: string[]) => readWith({
-    queryKey: ['genericList', props.resourceKey, { readGroup: { groupby, aggregates, lazy: false } }],
-    queryFn: ({ signal }) => api.readGroup(props.resourceKey, { groupby, aggregates, lazy: false, limit: 1000, signal }),
-  });
-  const cellAggregate = `${cell.field}:${cell.agg || 'sum'}`;
-  const rowAggregates = [...new Set(fixedColumns.value.map(c => `${c.field}:${c.agg || 'sum'}`))];
-  // Totaux : regroupés sur la seule colonne explosée, parmi les enregistrements dont toutes les
-  // dimensions de ligne sont renseignées (ceux du tableau), chacun compté une fois (voir columnTotals).
-  const totalsDomain = rowFields.map((field) => [field, '!=', false]);
-  const fetchTotals = () => readWith({
-    queryKey: ['genericList', props.resourceKey, { readGroup: { groupby: [matrixField.value], aggregates: [cellAggregate, ...rowAggregates], domain: totalsDomain, lazy: false } }],
+type ReadGroupResult = Awaited<ReturnType<typeof api.readGroup>>;
+
+function readGroups(readWith: Reader, params: { groupby: string[]; aggregates: string[]; domain: DomainNode; orderby?: string }) {
+  const { groupby, aggregates, domain, orderby } = params;
+  return readWith<ReadGroupResult>({
+    queryKey: ['genericList', props.resourceKey, { readGroup: { groupby, aggregates, domain, orderby: orderby ?? null, lazy: false } }],
     queryFn: ({ signal }) => api.readGroup(props.resourceKey, {
-      groupby: [matrixField.value as string], aggregates: [...new Set([cellAggregate, ...rowAggregates])],
-      domain: totalsDomain, lazy: false, limit: 1000, signal,
+      groupby, aggregates, domain, ...(orderby ? { orderby } : {}), lazy: false, limit: 1000, signal,
     }),
   });
-  const [cells, rows, totals] = await Promise.all([
-    fetchGroups([...rowFields, matrixField.value as string], [cellAggregate]),
-    fetchGroups(rowFields, rowAggregates),
-    showColumnTotals.value ? fetchTotals() : Promise.resolve(null),
-  ]);
+}
+
+const cellAggregate = computed(() => `${matrixCell.value.field}:${matrixCell.value.agg || 'sum'}`);
+const rowAggregates = computed(() => [...new Set(fixedColumns.value.map(c => `${c.field}:${c.agg || 'sum'}`))]);
+
+// Colonnes vues du serveur, en une requête groupée sur la colonne explosée (avec son groupe et ses
+// clés d'ordre, qui en dépendent) : leur ORDRE (`matrix.orderBy`, un lien suivant l'ordre déclaré de
+// sa cible), leur GROUPE (`matrix.groupBy`) et, en mode `read_group`, les TOTAUX de la ligne de pied
+// — chaque enregistrement compté une fois. Seuls comptent les enregistrements du tableau : toutes les
+// dimensions de ligne renseignées, et le domaine actif.
+const needsColumnQuery = computed(() => isSearchable.value
+  && (!!matrixGroupBy.value || matrixOrderBy.value.length > 0 || (useReadGroup.value && showColumnTotals.value)));
+
+async function loadColumnMeta(readWith: Reader, names: Record<string, Record<string, string>>) {
+  const matrix = matrixField.value as string;
+  const keys = [...new Set([matrixGroupBy.value, ...matrixOrderBy.value].filter((field): field is string => !!field && field !== matrix))];
+  const withTotals = useReadGroup.value && showColumnTotals.value;
+  const result = await readGroups(readWith, {
+    groupby: [matrix, ...keys],
+    aggregates: withTotals ? [...new Set([cellAggregate.value, ...rowAggregates.value])] : [],
+    domain: andDomain(rowDims.value.map((dim) => [dim.field, '!=', false]) as DomainNode, activeDomain.value),
+    orderby: [...keys, matrix].join(','),
+  });
+  const meta: PivotColumnMeta = { order: [], groupOf: new Map(), groupLabels: new Map() };
+  const fixed: Record<string, number> = {};
+  const totals: Record<string, number> = {};
+  for (const group of result.groups) {
+    for (const col of fixedColumns.value) {
+      fixed[col.key] = (fixed[col.key] ?? 0) + (Number(group[`${col.field}:${col.agg || 'sum'}`]) || 0);
+    }
+    const colVal = groupValue(matrix, group[matrix], names);
+    if (colVal === null || colVal === undefined || colVal === false) continue;
+    const key = String(colVal);
+    totals[key] = (totals[key] ?? 0) + (Number(group[cellAggregate.value]) || 0);
+    if (!meta.groupOf.has(key)) meta.order.push(key);
+    if (matrixGroupBy.value && !meta.groupOf.has(key)) {
+      const raw = groupValue(matrixGroupBy.value, group[matrixGroupBy.value], names);
+      const groupKey = raw === null || raw === undefined || raw === false ? NO_GROUP : String(raw);
+      meta.groupOf.set(key, groupKey);
+      meta.groupLabels.set(groupKey, groupKey === NO_GROUP ? '—' : nameOfIn(names, matrixGroupBy.value, groupKey));
+    } else if (!meta.groupOf.has(key)) {
+      meta.groupOf.set(key, NO_GROUP);
+    }
+  }
+  if (withTotals) groupedTotals.value = { fixed, matrix: totals };
+  // Sans ordre ni groupe demandé, la requête ne sert qu'aux totaux : les colonnes restent par libellé.
+  if (!matrixGroupBy.value && matrixOrderBy.value.length === 0) meta.order = [];
+  return meta;
+}
+
+function nameOfIn(names: Record<string, Record<string, string>>, field: string, value: string): string {
+  return fieldResource(field) ? (names[field]?.[value] ?? fallbackRelationLabel(value)) : value;
+}
+
+// Sans le serveur (ressource virtuelle) : groupe de chaque colonne lu dans les lignes, ordre alphabétique.
+function columnMetaFromRecords(): PivotColumnMeta | null {
+  const groupField = matrixGroupBy.value;
+  const matrix = matrixField.value;
+  if (!groupField || !matrix) return null;
+  const meta: PivotColumnMeta = { order: [], groupOf: new Map(), groupLabels: new Map() };
+  for (const rec of records.value) {
+    const colVal = rec[matrix];
+    if (colVal === null || colVal === undefined || meta.groupOf.has(String(colVal))) continue;
+    const raw = rec[groupField];
+    const groupKey = raw === null || raw === undefined || raw === false ? NO_GROUP : String(raw);
+    meta.groupOf.set(String(colVal), groupKey);
+    meta.groupLabels.set(groupKey, groupKey === NO_GROUP ? '—' : nameOf(groupField, groupKey));
+  }
+  return meta;
+}
+
+// Mode `read_group` : les croisements (axes des lignes et colonne) et les lignes (axes seuls), avec
+// leurs agrégats, en deux requêtes groupées ; les colonnes (ordre, groupe, totaux) en une troisième.
+async function loadGrouped(readWith: Reader) {
+  const rowFields = rowDims.value.map(d => d.field);
   const names: Record<string, Record<string, string>> = {};
+  const [cells, rows, meta] = await Promise.all([
+    readGroups(readWith, { groupby: [...rowFields, matrixField.value as string], aggregates: [cellAggregate.value], domain: activeDomain.value }),
+    readGroups(readWith, { groupby: rowFields, aggregates: rowAggregates.value, domain: activeDomain.value }),
+    needsColumnQuery.value ? loadColumnMeta(readWith, names) : Promise.resolve(null),
+  ]);
   const cellMap = new Map<string, { count: number; value: number }>();
   for (const group of cells.groups) {
     const combo = rowFields.map(field => groupValue(field, group[field], names));
     const col = groupValue(matrixField.value as string, group[matrixField.value as string], names);
     if (combo.some(v => v === null || v === undefined) || col === null || col === undefined) continue;
-    cellMap.set(`${combo.join(' ')} ${col}`, { count: group.__count, value: Number(group[cellAggregate]) || 0 });
+    cellMap.set(`${combo.join(' ')} ${col}`, { count: group.__count, value: Number(group[cellAggregate.value]) || 0 });
   }
   groupedRows.value = rows.groups.flatMap((group) => {
     const combo = rowFields.map(field => groupValue(field, group[field], names));
@@ -631,41 +872,35 @@ async function loadGrouped(readWith: Reader) {
     return [{ key: combo.join(' '), combo, measures }];
   });
   groupedCells.value = cellMap;
-  if (totals) {
-    const fixed: Record<string, number> = {};
-    const matrix: Record<string, number> = {};
-    for (const group of totals.groups) {
-      for (const col of fixedColumns.value) {
-        fixed[col.key] = (fixed[col.key] ?? 0) + (Number(group[`${col.field}:${col.agg || 'sum'}`]) || 0);
-      }
-      const colVal = groupValue(matrixField.value as string, group[matrixField.value as string], names);
-      if (colVal !== null && colVal !== undefined) matrix[String(colVal)] = Number(group[cellAggregate]) || 0;
-    }
-    groupedTotals.value = { fixed, matrix };
-  }
+  columnMeta.value = meta;
   nameMaps.value = names;
 }
 
-// Mode « lignes » : les seules colonnes utiles (une ressource virtuelle, que le serveur ne sait pas
-// projeter ni regrouper, est lue entière, comme avant).
+// Mode « lignes » : les seules colonnes utiles, filtrées par le domaine actif (une ressource
+// virtuelle, que le serveur ne sait ni projeter, ni filtrer, ni regrouper, est lue entière, comme
+// avant).
 async function loadRecords(readWith: Reader = fromServer) {
   if (useReadGroup.value) {
     await loadGrouped(readWith);
     return;
   }
-  const searchable = resourceSchema.isSearchable(props.resourceKey);
-  const res = searchable
-    ? await readWith({
-      queryKey: ['genericList', props.resourceKey, { fields: neededFields.value }],
-      queryFn: ({ signal }) => api.searchAllGenericList(props.resourceKey, { fields: neededFields.value, signal }),
-    })
-    : await readWith({
-      queryKey: genericCacheKey(props.resourceKey),
-      queryFn: ({ signal }) => api.fetchAllGenericItems(props.resourceKey, undefined, undefined, { signal }),
-    });
+  const names: Record<string, Record<string, string>> = {};
+  const [res, meta] = await Promise.all([
+    isSearchable.value
+      ? readWith({
+        queryKey: ['genericList', props.resourceKey, { fields: neededFields.value, domain: activeDomain.value }],
+        queryFn: ({ signal }) => api.searchAllGenericList(props.resourceKey, { fields: neededFields.value, domain: activeDomain.value, signal }),
+      })
+      : readWith({
+        queryKey: genericCacheKey(props.resourceKey),
+        queryFn: ({ signal }) => api.fetchAllGenericItems(props.resourceKey, undefined, undefined, { signal }),
+      }),
+    needsColumnQuery.value ? loadColumnMeta(readWith, names) : Promise.resolve(null),
+  ]);
   records.value = res.items || [];
   collectNames(records.value);
-  await completeListCellNames();
+  for (const [field, map] of Object.entries(names)) nameMaps.value[field] = { ...map, ...nameMaps.value[field] };
+  columnMeta.value = meta ?? columnMetaFromRecords();
 }
 
 async function loadAll() {
@@ -674,6 +909,8 @@ async function loadAll() {
   try {
     // `read_group` ou lignes projetées : le schéma le dit (sinon, la ressource serait lue entière).
     await schemaReady();
+    // Filtres personnalisés enregistrés, et ceux qui s'appliquent d'office, avant la première lecture.
+    if (filterWidgetVisible.value) await filters.loadCustomFilters(props.resourceKey, false);
     // Ce que le cache garde, affiché aussitôt (tableau croisé revisité) ; puis la réponse du serveur.
     try {
       await loadRecords(fromCache);
@@ -686,8 +923,21 @@ async function loadAll() {
     error.value = e.message || $gettext('Erreur lors du chargement du pivot.');
   } finally {
     loading.value = false;
+    initialized = true;
   }
 }
+
+// Filtre changé : le tableau est relu, sans repasser par le sablier (il reste affiché pendant la lecture).
+let initialized = false;
+watch(activeDomain, async () => {
+  if (!initialized) return;
+  try {
+    error.value = null;
+    await loadRecords();
+  } catch (e: any) {
+    error.value = e.message || $gettext('Erreur lors du chargement du pivot.');
+  }
+}, { deep: true });
 
 onMounted(loadAll);
 </script>
@@ -727,8 +977,10 @@ onMounted(loadAll);
 .pivot-toolbar {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 16px;
+  flex-shrink: 0;
+  gap: 8px;
+  /* Même hauteur et mêmes marges que la barre d'actions des listes (list/ListToolbar.vue). */
+  padding: 4px 12px;
   border-bottom: 1px solid var(--color-border);
   /* Fond blanc, comme la barre d\'actions des listes (pas de fond teinté). */
   background-color: var(--color-surface);
@@ -785,6 +1037,44 @@ onMounted(loadAll);
 .pivot-label-cell {
   font-weight: 500;
   color: var(--color-text);
+}
+
+/* Tableau regroupé (pivotConfig.matrix.groupBy) : en-tête de groupe centré, qui plie et déplie ;
+   sous-totaux (Σ et groupes pliés) sur un fond à peine teinté, en gras. */
+.pivot-table th.pivot-group-th {
+  text-align: center;
+  padding: 4px 6px;
+}
+.pivot-table th.pivot-group-th.is-folded {
+  vertical-align: bottom;
+}
+.pivot-group-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--target-min);
+  padding: 2px 6px;
+  background: none;
+  border: none;
+  border-radius: var(--radius-control);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  --icon-size: 14px;
+}
+.pivot-group-toggle:hover {
+  background-color: var(--color-accent-subtle-hover);
+}
+.pivot-table .pivot-subtotal {
+  background-color: var(--color-bg-subtle);
+  font-weight: 600;
+  color: var(--color-text);
+}
+.pivot-table td.pivot-subtotal {
+  text-align: right;
+}
+.pivot-total-row td.pivot-subtotal {
+  background-color: var(--color-bg-muted);
 }
 
 /* Colonnes figées à gauche (pivotConfig.frozenColumns ; `left` posé en ligne, voir frozenStyle) :

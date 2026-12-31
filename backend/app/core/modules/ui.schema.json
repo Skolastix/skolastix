@@ -771,6 +771,33 @@
         "showColumnTotals": {
           "description": "Ligne de total en pied de tableau.",
           "type": "boolean"
+        },
+        "domain": {
+          "$ref": "#/$defs/Domain",
+          "description": "Filtre fixe, appliqué à toute lecture du tableau."
+        },
+        "predefinedFilters": {
+          "description": "Filtres prédéfinis du bouton « Filtrer » (comme `listConfig.predefinedFilters`).",
+          "items": {
+            "$ref": "#/$defs/PredefinedFilter"
+          },
+          "type": "array"
+        },
+        "showFilterWidget": {
+          "description": "false : pas de bouton « Filtrer » (ni filtres prédéfinis, ni filtres personnalisés).",
+          "type": "boolean"
+        },
+        "showColumnPicker": {
+          "description": "false : pas de bouton « Colonnes » (masquer des colonnes, colonnes et lignes vides).",
+          "type": "boolean"
+        },
+        "hideEmptyColumns": {
+          "description": "Colonnes vides masquées au chargement.",
+          "type": "boolean"
+        },
+        "hideEmptyRows": {
+          "description": "Lignes vides masquées au chargement.",
+          "type": "boolean"
         }
       },
       "required": [
@@ -807,6 +834,21 @@
         },
         "cell": {
           "$ref": "#/$defs/PivotCell"
+        },
+        "groupBy": {
+          "description": "Champ de la ressource qui range les colonnes sous un en-tête commun (ex. le niveau d'un MEF), avec un sous-total par groupe ; chaque groupe se plie et se déplie.",
+          "type": "string"
+        },
+        "groupsFolded": {
+          "description": "Groupes de colonnes pliés au chargement (sous-total seul).",
+          "type": "boolean"
+        },
+        "orderBy": {
+          "description": "Champs de la ressource qui ordonnent les colonnes, avant leur libellé ; un lien suit l'ordre déclaré de sa cible (ex. le niveau : 6EME avant TERMINALE).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         }
       },
       "required": [

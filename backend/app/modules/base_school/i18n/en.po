@@ -22,6 +22,10 @@ msgstr ""
 msgid "Établissement"
 msgstr "School"
 
+#: backend/app/modules/base_school/models/ref_grade.py
+msgid "Ordre"
+msgstr "Order"
+
 #: backend/app/modules/base_school/__manifest__.py:7
 msgid "L'établissement et ce dont toute application scolaire a besoin, emploi du temps ou non : matières et disciplines, enseignants, personnels, élèves et responsables, classes, parties de classe et groupes, formations (MEF), services (qui enseigne quoi à qui), périodes, vacances et nomenclatures générales."
 msgstr "The school and everything any school application needs, timetable or not: subjects and disciplines, teachers, staff, students and guardians, classes, class parts and groups, programmes (MEF), teaching assignments (who teaches what to whom), periods, holidays and general reference lists."

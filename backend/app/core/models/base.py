@@ -1880,14 +1880,18 @@ def _hybrid_sql_expression(model: Any, name: str):
 
 def name_order_keys(model: Any) -> list[str]:
     """
-    Colonnes sur lesquelles se trie le **nom** d'un enregistrement de `model` (son `display_name`,
-    calculé en Python) : `name` pour un modèle qui garde le nom générique, sinon les colonnes
-    directes de `_rec_names_search` (« last_name, first_name » d'un professeur), sinon
-    `__default_order__`, sinon rien (l'appelant départage par l'id).
+    Colonnes sur lesquelles se trie un enregistrement de `model` désigné par un lien : son ordre
+    naturel déclaré (`__default_order__`, le `_order` d'Odoo, ex. « sequence, name » d'un niveau),
+    sinon son **nom** (son `display_name`, calculé en Python) — `name` pour un modèle qui garde le
+    nom générique, sinon les colonnes directes de `_rec_names_search` (« last_name, first_name »
+    d'un professeur) —, sinon rien (l'appelant départage par l'id).
     """
     from sqlalchemy import inspect as sa_inspect
 
     columns: set[str] = set(sa_inspect(model).column_attrs.keys())
+    declared = [key for key, _desc in model.parse_order(getattr(model, "__default_order__", None))]
+    if declared and all(key in columns for key in declared):
+        return declared
     if getattr(model, "display_name", None) is CRUDMixin.__dict__["display_name"] and "name" in columns:
         return ["name"]
     searched = list(getattr(model, "_rec_names_search", None) or [])

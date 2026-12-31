@@ -51,6 +51,9 @@ Contexte du projet, à lire avant d'intervenir :
     (widgets many2one / many2many / one2many choisis par une seule règle, comme Odoo : registre
     typé, one2many en liste intégrée, colonnes unifiées, poignée ; maquettes dans
     [widgets_relationnels/](specs/archive/widgets_relationnels/) ; restes dans `roadmap.md`),
+    [proposition_pivot_filtres/](specs/archive/proposition_pivot_filtres/) (maquettes du tableau
+    croisé, réalisées le 2026-12-31 : filtrer, masquer, ordonner et regrouper les colonnes, ce qui
+    se cumule ; décrit dans `architecture.md` § 15.L),
     et quatre propositions livrées fin décembre 2026, chacune avec ses maquettes dans le dossier
     du même nom (restes dans `roadmap.md`) :
     [proposition_visualiseur_evolutions.md](specs/archive/proposition_visualiseur_evolutions.md)
