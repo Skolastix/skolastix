@@ -1,6 +1,7 @@
 import argparse
 from datetime import date
 from pathlib import Path
+from typing import Optional
 
 from argon2 import PasswordHasher
 from sqlalchemy import text
@@ -435,7 +436,43 @@ def seed_demo_data():
         add_line(upe2a_student, class_french_course, "NOT_FOLLOWED", begin=SCHOOL_YEAR_START, comment="Remplacé par le FLS")
         db.commit()
 
-        # 7. Calendrier des semaines, contraintes entre matières -----------------------------------
+        # 7. Élèves à regrouper ou à séparer (Pré-rentrée › Élèves) --------------------------------
+        # Contraintes nominatives dures de l'assistant « Affecter les élèves aux classes ». Il ne
+        # place que les élèves sans classe, mais ceux déjà placés comptent dans les contraintes :
+        # aucune ne contredit donc la répartition importée. Six cas sur quatre niveaux, bâtis sur
+        # des élèves que le jeu met déjà en scène : en 6e, les jumeaux du flux SIECLE (même nom,
+        # même date de naissance, déjà en classes différentes), l'élève ULIS de 6E1 et les deux
+        # nouveaux inscrits — l'assistant met Tom NOUVEAU en 6E1 et Inès NOUVELLE hors de 6E2. Par
+        # l'ORM : la contrainte exige au moins deux élèves (StudentGroupingConstraint).
+        from backend.app.modules.timetable_preparation.models.student_grouping_constraint import StudentGroupingConstraint
+
+        def student_id(first_name: str, last_name: str, div_code: Optional[str]) -> int:
+            return db.execute(text(
+                "SELECT s.id FROM students s LEFT JOIN divisions d ON d.id = s.division_id "
+                "WHERE s.first_name = :fn AND s.last_name = :ln AND COALESCE(d.code, '') = :code"
+            ), {"fn": first_name, "ln": last_name, "code": div_code or ""}).scalar_one()
+
+        for name, constraint_type, notes, members in (
+            ("Jumeaux LEROY", "separate", "Demande de la famille : classes différentes.",
+             (("Louise", "LEROY", "6E2"), ("Baptiste", "LEROY", "6E5"))),
+            ("Aide humaine mutualisée", "group", "Même AESH (Nora Benali) : notification MDPH en cours pour le nouvel inscrit.",
+             (ulis_student, ("Tom", "NOUVEAU", None))),
+            ("Conflit signalé par l'école", "separate", "Signalement de l'école élémentaire, suivi par la CPE.",
+             (("Inès", "NOUVELLE", None), ("Louise", "LEROY", "6E2"))),
+            ("Groupe à disperser", "separate", "Même classe de 6e l'an dernier, avis du conseil de classe : à ne pas remettre ensemble.",
+             (("Rose", "CHEVALIER", "5E1"), ("Ethan", "LEFEBVRE", "5E2"), ("Hugo", "MOREAU", "5E3"))),
+            ("Tutorat entre pairs", "group", "Élève tuteur et élève tutoré : même classe pour le tutorat.",
+             (("Nina", "PETIT", "4E3"), ("Noah", "NGUYEN", "4E3"))),
+            ("Sportifs de haut niveau", "group", "Pôle espoir natation : aménagement d'horaires commun, entraînements les mardis et jeudis après-midi.",
+             (("Louise", "HENRY", "1G1"), ("Hugo", "DAVID", "1G1"), ("Jules", "ROUX", "1G1"))),
+        ):
+            StudentGroupingConstraint.create(db, {
+                "name": name, "constraint_type": constraint_type, "notes": notes,
+                "student_ids": [member if isinstance(member, int) else student_id(*member) for member in members],
+            })
+        db.commit()
+
+        # 8. Calendrier des semaines, contraintes entre matières -----------------------------------
         # Calendrier : un lundi par semaine ouvrée, étiqueté A et B en alternance, vacances sautées.
         # Par l'ORM : la génération est un algorithme, ses contrôles (hors année, en vacances)
         # doivent s'appliquer.
@@ -476,7 +513,7 @@ def seed_demo_data():
             ), {"c": arts_techno_id, "code": division_code})
         db.commit()
 
-        # 8. Compte de connexion locale de démonstration (voir architecture.md, provider "local")
+        # 9. Compte de connexion locale de démonstration (voir architecture.md, provider "local")
         # — identifiants en clair UNIQUEMENT ici, dans un jeu de démo : le hash Argon2id est calculé
         # au moment du seed, jamais stocké en clair. Mot de passe conforme à la politique de
         # robustesse (UserIdentityProvider._validate_password_strength, models/user.py) : ce seed

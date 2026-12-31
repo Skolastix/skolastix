@@ -78,8 +78,12 @@ spécialités des matières, matières enseignées et préférée de chaque ense
 des cours par discipline), personnels non enseignants, un vœu « Indisponible » par établissement
 (sur un créneau où l'enseignant n'a pas cours), deux élèves de 6e sans classe, salles et groupes de
 salles (ci-dessous), deux sites à 10 minutes,
-élèves détachés (ULIS en 6E1 avec AESH, UPE2A en 6E2), sept contraintes entre matières aux vrais
-codes, compte `demo@skolastix.app`.
+élèves détachés (ULIS en 6E1 avec AESH, UPE2A en 6E2), six contraintes « élèves à regrouper / à
+séparer » (Pré-rentrée › Élèves), toutes respectées par la répartition importée : en 6e, des jumeaux
+séparés, l'élève ULIS avec un nouvel inscrit (l'assistant d'affectation le met en 6E1) et l'autre
+nouvel inscrit loin d'une des jumelles ; trois élèves de 5e à disperser, un tutorat en 4e, trois
+sportifs de 1re,
+sept contraintes entre matières aux vrais codes, compte `demo@skolastix.app`.
 
 **Salles et groupes de salles.** Insérés en SQL brut : `add_room` écrit aussi la table d'arbre
 (`classroom_closure`) de chaque salle, sa ligne réflexive comprise, que l'ORM écrirait de lui-même.
