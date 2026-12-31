@@ -124,6 +124,16 @@ tr.child td:nth-child(2) { padding-left: 26px; }
 .cc { position: absolute; border-radius: 6px; padding: 4px 6px; font-size: 10.5px; line-height: 1.3; border-left: 4px solid; }
 .cc b { display: block; font-size: 11px; }
 .warnflag { position: absolute; top: 3px; right: 4px; background: var(--danger); color: #fff; font-size: 9.5px; font-weight: 700; border-radius: 99px; padding: 0 6px; line-height: 15px; }
+/* Figure 6 : journée du visualiseur */
+.day { position: relative; height: 300px; border: 1px solid var(--strong); border-radius: 8px; background: #fff; overflow: hidden; }
+.day .hd { position: absolute; top: 0; left: 0; right: 0; height: 24px; background: var(--subtle); border-bottom: 1px solid var(--border); font-size: 11.5px; color: var(--text2); display: flex; align-items: center; padding-left: 52px; font-weight: 600; }
+.day .h { position: absolute; left: 0; width: 46px; text-align: right; font-size: 10.5px; color: var(--muted); transform: translateY(-50%); }
+.day .ln { position: absolute; left: 50px; right: 0; border-top: 1px dashed var(--border); }
+.day .c { position: absolute; border-radius: 6px; padding: 4px 6px; font-size: 11px; line-height: 1.3; border-left: 4px solid; overflow: hidden; }
+.day .c b { display: block; font-size: 11.5px; }
+.day .frame { position: absolute; border: 2px dashed #0F766E; border-radius: 8px; }
+.day .frame span { position: absolute; top: -9px; left: 10px; background: #fff; padding: 0 5px; font-size: 10.5px; font-weight: 600; color: #0F766E; }
+.calc { color: #0F766E; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -301,7 +311,7 @@ tr.child td:nth-child(2) { padding-left: 26px; }
 <!-- ============================================================== -->
 <figure class="cmp ui" id="f5-mise-en-evidence">
   <div class="fig-title">Figure 5 — Mettre en évidence les cours à décomposer : liste, fiche, grille (P5)</div>
-  <div class="fig-sub">Un cours composé non décomposé se place mais n'apparaît ni dans les emplois du temps des élèves, ni dans les impressions, ni dans STS (C5) : il doit se voir partout.</div>
+  <div class="fig-sub">Deux cas à faire voir (C5) : le cours composé <b>partiel</b> (une ressource portée par aucune séance ne voit pas le cours ; STS bloque) et, si D7, le cours simple à plusieurs professeurs <b>pas encore décomposé</b> (tous ses professeurs sur une même case ; STS bloque).</div>
   <div class="cols">
     <div>
       <div class="col-label a"><span class="dot"></span>Liste des cours : colonne « Décomposition » et ligne en rouge</div>
@@ -309,7 +319,7 @@ tr.child td:nth-child(2) { padding-left: 26px; }
         <div class="bar"><span class="pill">Filtrer</span><span class="pill on">Vue arbre</span><span class="sp"></span><span class="pill">Actions</span></div>
         <table class="t">
           <tr><th style="width:24px"></th><th>Nom / Libellé</th><th>Enseignants</th><th>Décomposition</th></tr>
-          <tr class="dang"><td>▾</td><td>LV2 3e (cours généré)</td><td>4 enseignants</td><td><span class="bdg r">Non décomposé</span></td></tr>
+          <tr class="dang"><td></td><td>LV2 3e (cours généré)</td><td>4 enseignants</td><td><span class="bdg r">Non décomposé</span></td></tr>
           <tr class="dang"><td>▾</td><td>Sciences 1G1 (PC / SVT)</td><td>2 enseignants</td><td><span class="bdg o">Partiel</span></td></tr>
           <tr class="child"><td></td><td>PHYSIQUE-CHIMIE - 1G1 - G1</td><td>L. MARTIN</td><td></td></tr>
           <tr><td>▸</td><td>Barrette LV2 2nde</td><td>4 enseignants</td><td><span class="bdg g">Décomposé</span></td></tr>
@@ -317,8 +327,8 @@ tr.child td:nth-child(2) { padding-left: 26px; }
         </table>
       </div>
       <ul class="notes">
-        <li><b>Colonne</b> : <code>decomposition_status</code> visible par défaut, en pastille — widget générique <code>badge</code> à ajouter (une couleur par valeur, <code>widget="badge"</code> d'Odoo).</li>
-        <li><b>Ligne</b> : <code>listConfig.decorations</code> (existe) : <code>danger</code> si non entièrement ventilé.</li>
+        <li><b>Colonne</b> : <code>decomposition_status</code> visible par défaut, en pastille — widget générique <code>badge</code> à ajouter (une couleur par valeur, <code>widget="badge"</code> d'Odoo). « Non décomposé » : cours simple à plusieurs professeurs non déclaré en co-enseignement (D7, champ calculé à ajouter).</li>
+        <li><b>Ligne</b> : <code>listConfig.decorations</code> (existe) : <code>danger</code> si partiel ou, avec D7, non décomposé.</li>
       </ul>
     </div>
     <div>
@@ -326,7 +336,7 @@ tr.child td:nth-child(2) { padding-left: 26px; }
       <div class="panel">
         <div class="bar"><b style="font-size:14px">LV2 3e (cours généré)</b><span class="sp"></span><span class="btn hl">Décomposer</span><span class="btn">Actions</span></div>
         <div style="padding:10px 12px">
-          <div class="alert"><span>⚠</span><span>Ce cours composé n'est pas décomposé : il se place d'un bloc, mais n'apparaîtra ni dans les emplois du temps des élèves, ni dans les impressions, ni dans STS.</span></div>
+          <div class="alert"><span>⚠</span><span>Ce cours a 4 enseignants et n'est pas décomposé : il s'affiche avec tous ses enseignants sur une même case, et il bloque la remontée STS (co-enseignement non déclaré).</span></div>
         </div>
         <div class="tabs"><span class="on">Ressources</span><span>Placement</span><span>Décomposition</span><span>Élèves</span></div>
         <div style="padding:8px 12px">
@@ -345,6 +355,55 @@ tr.child td:nth-child(2) { padding-left: 26px; }
         <li><b>Bouton</b> : option générique d'action <code>highlight</code> (une condition ; vraie, l'action sort du menu en bouton principal — <code>oe_highlight</code> d'Odoo).</li>
         <li><b>Bandeau</b> : élément de formulaire conditionnel <code>alert</code> (générique, à ajouter).</li>
         <li><b>Carte</b> : signal « à décomposer » sur la carte du visualiseur (<code>CourseCard.vue</code>, propre à la grille).</li>
+      </ul>
+    </div>
+  </div>
+</figure>
+
+
+<!-- ================= FIGURE 6 ================= -->
+<figure class="cmp ui" id="f6-decomposer-place">
+  <div class="fig-title">Figure 6 — Décomposer un cours déjà placé : chaque séance prend le créneau du cours, plus son décalage (P6)</div>
+  <div class="fig-sub">« Sciences 1G1 » est placé le mardi de 10 h à 12 h, avec ses deux professeurs et ses deux groupes. On le décompose en « Échange à mi-cours » sans le retirer de la grille : le cours garde sa place, ses quatre séances se posent dedans. Rien ne bouge ailleurs : les ressources des séances étaient déjà réservées par le cours.</div>
+  <div class="cols">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Avant : un cours placé, une seule case</div>
+      <div class="day">
+        <div class="hd">Mardi</div><span class="h" style="top:79px">9 h</span><div class="ln" style="top:79px"></div><span class="h" style="top:134px">10 h</span><div class="ln" style="top:134px"></div><span class="h" style="top:189px">11 h</span><div class="ln" style="top:189px"></div><span class="h" style="top:244px">12 h</span><div class="ln" style="top:244px"></div>
+        <div class="c" style="left:60px;right:12px;top:136px;height:106px;background:#E0F2F1;border-color:#0F766E"><b>Sciences 1G1 (PC / SVT)</b>L. MARTIN, A. DUPONT · 1G1-G1, 1G1-G2<br>10 h – 12 h · hebdomadaire</div>
+      </div>
+      <div class="lbl" style="margin-top:12px"><b>L'assistant, étape 2</b> · nouvelle colonne « Créneau », calculée</div>
+      <div class="panel">
+        <table class="t">
+          <tr><th>Séance</th><th>Professeur</th><th>Public</th><th>Commence après</th><th>Durée</th><th>Créneau</th></tr>
+          <tr><td>PHYSIQUE-CHIMIE</td><td>L. MARTIN</td><td>1G1-G1</td><td>0 créneau</td><td>1 h</td><td class="calc">mar. 10 h – 11 h</td></tr>
+          <tr><td>SVT</td><td>A. DUPONT</td><td>1G1-G2</td><td>0 créneau</td><td>1 h</td><td class="calc">mar. 10 h – 11 h</td></tr>
+          <tr><td>PHYSIQUE-CHIMIE</td><td>L. MARTIN</td><td>1G1-G2</td><td>2 créneaux</td><td>1 h</td><td class="calc">mar. 11 h – 12 h</td></tr>
+          <tr><td>SVT</td><td>A. DUPONT</td><td>1G1-G1</td><td>2 créneaux</td><td>1 h</td><td class="calc">mar. 11 h – 12 h</td></tr>
+        </table>
+      </div>
+      <ul class="notes">
+        <li><b>Créneau d'une séance</b> = créneau du cours, avancé de « Commence après » créneaux du même jour (ici des créneaux de 30 min : 2 créneaux = 1 h). C'est ce que fait déjà le modèle à l'enregistrement (<code>_sync_vals_from_parent</code>, <code>Timeslot.get_offset_timeslot</code>) et l'écriture du résultat du calcul.</li>
+        <li><b>Semaine</b> : celle de la séance (A, B ou hebdomadaire) ; le cours prend la synthèse de ses séances (<code>_sync_parent_week_type</code>) et il est revérifié.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="col-label a"><span class="dot"></span>Après : le cours reste placé, ses séances à leur place</div>
+      <div class="day">
+        <div class="hd">Mardi</div><span class="h" style="top:79px">9 h</span><div class="ln" style="top:79px"></div><span class="h" style="top:134px">10 h</span><div class="ln" style="top:134px"></div><span class="h" style="top:189px">11 h</span><div class="ln" style="top:189px"></div><span class="h" style="top:244px">12 h</span><div class="ln" style="top:244px"></div>
+        <div class="frame" style="left:56px;right:8px;top:132px;height:114px"><span>Sciences 1G1 · 10 h – 12 h</span></div>
+        <div class="c" style="left:64px;width:calc(50% - 44px);top:140px;height:45px;background:#E0E7FF;border-color:#4338CA"><b>PHYSIQUE-CHIMIE</b>L. MARTIN · 1G1-G1</div>
+        <div class="c" style="left:calc(50% + 28px);right:16px;top:140px;height:45px;background:#DCFCE7;border-color:#15803D"><b>SVT</b>A. DUPONT · 1G1-G2</div>
+        <div class="c" style="left:64px;width:calc(50% - 44px);top:193px;height:45px;background:#E0E7FF;border-color:#4338CA"><b>PHYSIQUE-CHIMIE</b>L. MARTIN · 1G1-G2</div>
+        <div class="c" style="left:calc(50% + 28px);right:16px;top:193px;height:45px;background:#DCFCE7;border-color:#15803D"><b>SVT</b>A. DUPONT · 1G1-G1</div>
+      </div>
+      <div class="lbl" style="margin-top:12px"><b>Refusé</b> · le modèle refuse déjà, l'assistant affiche son message</div>
+      <div class="alert" style="margin-bottom:8px"><span>⚠</span><span><b>Une séance sort du cours</b> (« Commence après 4 créneaux », 1 h, dans un cours de 2 h) : « La fin d'un cours enfant ne peut pas être ultérieure à la fin du cours parent. »</span></div>
+      <div class="alert"><span>⚠</span><span><b>Le cours s'élargit sur une semaine occupée</b> (cours placé en semaine A, décomposé en « une semaine sur deux » : il devient hebdomadaire, et L. MARTIN a déjà cours le mardi à 10 h en semaine B) : « Conflit : l'enseignant est déjà occupé sur ce créneau (chevauchement) ». Rien n'est enregistré.</span></div>
+      <ul class="notes">
+        <li><b>Ce qui change</b> : seulement la condition de l'action « Décomposer » (<code>status != PLACED</code> levée) ; le reste existe et a été vérifié par un essai le 31 décembre.</li>
+        <li><b>À ajouter</b> : la colonne « Créneau » calculée de l'étape 2, et, en cas de conflit, la liste des cours en conflit (<code>PlacementConflictError.conflicts</code>) comme la fenêtre de conflit du visualiseur.</li>
+        <li>Un cours <b>épinglé</b> le reste, ses séances aussi (<code>is_pinned</code> recopié).</li>
       </ul>
     </div>
   </div>

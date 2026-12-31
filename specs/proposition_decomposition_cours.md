@@ -17,11 +17,8 @@ démonstration, un cours composé du lycée créé par les barrettes de la démo
 Et trois questions : une mini-grille du résultat avec une barre des périodes (comme EDT), la mise en
 évidence des cours à décomposer, l'impact d'un cours composé pas encore décomposé.
 
-Figures : [1 — l'étape 1 corrigée](proposition_decomposition_cours/f1-etape-1.png) ·
-[2 — listes limitées au cours](proposition_decomposition_cours/f2-listes-limitees.png) ·
-[3 — mode simplifié](proposition_decomposition_cours/f3-mode-simplifie.png) ·
-[4 — aperçu, mini-grille et périodes](proposition_decomposition_cours/f4-apercu-periodes.png) ·
-[5 — mise en évidence](proposition_decomposition_cours/f5-mise-en-evidence.png).
+Les captures de l'écran actuel accompagnent les constats C1 et C2 ; les maquettes (figures 1 à 6)
+accompagnent les propositions qu'elles illustrent.
 
 Règle de conception reprise des chantiers précédents : **tout est générique** (champs, widgets et
 options de `GenericWizard`, `GenericForm`, `GenericList`), sauf deux composants graphiques propres à
@@ -87,6 +84,9 @@ Deux défauts aggravent le cas :
   mapping par défaut y a des cibles (les classes), ce cas-là fonctionne. C'est le cas « groupes
   seulement » (barrettes de langues, spécialités) qui bloque.
 
+![Capture — l'assistant aujourd'hui sur le cours 848 : des lignes sans public, la liste des modes vide](proposition_decomposition_cours/reel-1-assistant-modes-vides.jpg)
+*Capture — l'assistant aujourd'hui sur le cours 848 : des lignes sans public, la liste des modes vide*
+
 ### C2. Les listes de l'étape 1 proposent toute la base
 
 Les colonnes Groupes, Parties de classe, Classes (et Professeurs, Salles) de l'étape 1 déclarent leur
@@ -109,6 +109,9 @@ Question ouverte (D1) : faut-il **interdire** les ressources hors du cours, ou s
 **proposer en premier** ? EDT ventile les ressources du cours ; un professeur oublié s'ajoute à la
 fiche du cours. Proposition : interdire (le cours reste la source de vérité), et le dire dans l'aide
 de la colonne.
+
+![Capture — la liste Groupes d'une barrette de 2nde propose les groupes du collège](proposition_decomposition_cours/reel-2-groupes-non-filtres.jpg)
+*Capture — la liste Groupes d'une barrette de 2nde propose les groupes du collège*
 
 ### C3. Un écran fidèle à EDT, mais opaque
 
@@ -182,7 +185,7 @@ procédure « Assistant Bac général ») :
 | Deux groupes compatibles en parallèle | par la structure (parties disjointes d'une partition) | ? | par les élèves (« aucun élève en commun »), groupes peuplés seulement | par la structure, comme EDT |
 | Périodes | modes 7 à 9, barre des périodes | — | cours en trimestre / semestre, assistant | modes 7 à 9 |
 | Proposer des regroupements | — (alignements de la pré-rentrée) | — | assistant sur 4 critères | — (la démo le fait pour ses barrettes, 30 déc.) |
-| Repérer les cours à finir | colonne « R. » bleue / rouge, deux extractions | ? | — (pas de notion de précision) | anomalie bloquante, filtre « Décomposition incomplète » |
+| Repérer les cours à finir | colonne « R. » bleue / rouge, deux extractions | ? | — (pas de notion de précision) | cours composé partiel : anomalie bloquante, filtre « Décomposition incomplète » ; cours simple à plusieurs professeurs : l'audit STS seulement (C5) |
 | Placement | cours de premier niveau | ? | option « uniquement les cours composés », priorité propre | cours de premier niveau |
 
 #### Groupes et parties de classe dans Charlemagne
@@ -252,27 +255,65 @@ classes. D'où le partage proposé en P2 : un mode simplifié qui ne crée rien 
 Skolengo), un mode complet qui garde la création (comme EDT) — en gardant l'avantage des partitions :
 la compatibilité se vérifie avant d'avoir des élèves.
 
-### C5. Impact d'un cours composé non décomposé
+### C5. Impact d'un cours composé non décomposé (dans Skolastix)
 
-Un cours composé « non décomposé » est un parent **sans enfant**, ou dont des ressources ne sont
-portées par aucun enfant (`decomposition_status` ≠ `FULLY_VENTILATED`, « Statut de décomposition »).
-Constats dans le code :
+**Ce qu'est un cours composé chez nous.** `is_composed` n'est pas un choix : il est **calculé**, vrai
+dès que le cours a des enfants, faux sinon (`Course._compute_is_composed`). Il n'existe donc pas de
+« cours composé sans enfant ». Un cours à plusieurs professeurs ou plusieurs groupes **qui n'a pas
+d'enfant** est un **cours simple à plusieurs ressources** : c'est lui, le cours « pas encore
+décomposé », ce qu'EDT appelle un « cours complexe non précisé ».
 
-| Domaine | Effet | Où |
-|---|---|---|
-| Tableau de bord | anomalie **bloquante** « Cours composés non entièrement ventilés » | `timetable_base/ui.json`, compteur `unventilated_composed_courses` |
-| Placement automatique | le parent est placé **d'un bloc** avec **toutes** ses ressources (professeurs, groupes, salles) : il réserve tout le monde, comme une réunion | calcul, cours de premier niveau |
-| Avancement du placement | un parent est **exclu** des compteurs « Cours » et « Placement » (`is_composed = false`) : un parent sans enfant n'est compté nulle part | `ui.json`, tuiles `placement`, `unplaced_courses` |
-| Emploi du temps des élèves | absent : seuls les cours « réels » (non composés) y figurent | `student_timetable.py` |
-| Impressions (classe, enseignant, salle) | absent : seuls les cours « feuilles » sont imprimés | `reports/timetable.py::_leaf_courses_for_resource` |
-| Remontée STS-web | non remonté, et anomalie **bloquante** « cours composé pas entièrement décomposé » | `sts_audit.py::_cours_composes_non_precises`, `sts_export.py` |
-| Élèves détachés, aménagements, accompagnement | refusés sur un cours composé | `student_course_adjustment.py`, `accompaniment.py` |
-| Attribution des salles | prise en compte (parent ou enfant) | `classroom_assignment_common.py` |
+Le statut de décomposition ne concerne que les cours qui ont des enfants (`recompute_status`) :
+« Décomposé » (`FULLY_VENTILATED`) quand chaque ressource du parent est portée par au moins un enfant,
+« Partiel » (`PARTIALLY_VENTILATED`) sinon, avec la liste des ressources orphelines
+(`underventilated_resource_ids`). « Non décomposé » (`UNVENTILATED`) n'existe qu'un instant, pendant
+la suppression du dernier enfant ; un cours sans enfant n'a pas de statut de décomposition.
 
-En résumé, comme dans EDT (« les cours complexes non précisés ne sont pas lus par PRONOTE […] le cours
-n'apparaîtra pas sur les emplois du temps des élèves ») : un cours composé non décomposé **se place**,
-mais **n'existe pas pour les élèves, les impressions et STS**. On peut décomposer après le placement
-dans EDT ; chez nous, l'action est réservée aux cours **non placés** (condition de l'action).
+Il y a donc deux situations « pas finies », à ne pas confondre :
+
+| Domaine | Cours simple à plusieurs ressources (pas encore décomposé) | Cours composé partiellement décomposé | Où |
+|---|---|---|---|
+| Placement automatique | placé d'un bloc avec toutes ses ressources | placé d'un bloc avec **toutes** les ressources du parent ; les enfants suivent (décalage). **Pareil pour un cours entièrement décomposé** : le calcul ne voit que le parent | `course_placement_common.py` (cours de premier niveau seulement) |
+| Tableau de bord | rien ne le signale | anomalie **bloquante** « Cours composés non entièrement ventilés » | `timetable_base/ui.json`, `unventilated_composed_courses` |
+| Avancement du placement | compté comme un cours | les enfants sont comptés, le parent jamais (sinon il serait compté deux fois) | tuiles `placement`, `unplaced_courses` (domaine `is_composed = false`) |
+| Emploi du temps des élèves | présent pour tous ses élèves, avec tous ses professeurs sur une même case | seuls les enfants y figurent : l'élève d'un groupe porté par aucun enfant ne voit pas le cours | `student_timetable.py` (cours non composés) |
+| Impressions (classe, enseignant, salle) | imprimé pour chacune de ses ressources | seuls les enfants sont imprimés : un professeur, un groupe ou une salle porté par aucun enfant ne voit pas le cours | `reports/timetable.py::_leaf_courses_for_resource` |
+| Remontée STS-web | anomalie **bloquante** s'il a plus d'un professeur sans être déclaré en co-enseignement | anomalie **bloquante** « cours composé pas entièrement décomposé » | `sts_audit.py` : `_co_enseignement_non_declare`, `_cours_composes_non_precises` |
+| Élèves détachés, aménagements, accompagnement | acceptés | refusés sur le parent, acceptés sur les enfants | `student_course_adjustment.py`, `accompaniment.py` |
+| Attribution des salles | prise en compte | prise en compte (parent ou enfant) | `classroom_assignment_common.py` |
+
+**En résumé, pour Skolastix.** Le statut de décomposition ne change **ni le placement ni
+l'avancement** : un parent réserve toujours toutes ses ressources sur toute sa durée, qu'il soit
+décomposé entièrement ou en partie. Une décomposition incomplète change **l'affichage** : une ressource
+portée par aucun enfant ne voit pas le cours (emploi du temps des élèves, impressions), et le cours
+bloque la remontée STS. Le cours pas encore décomposé, lui, se place, se compte et s'affiche pour tout
+le monde ; seul l'audit STS le repère, et seulement s'il a plusieurs professeurs (D7).
+
+Deux conséquences pour les propositions :
+
+- **« l'une après l'autre » (P2)** : comme le calcul ne voit que le parent, un professeur qui n'assure
+  que la première heure d'un bloc de deux heures reste **réservé pendant la seconde**. Le mode
+  « succession » est juste pour l'affichage, pas pour le placement, tant que le calcul ne lit pas les
+  enfants. **Les statistiques de trous** (`timetable_quality.py`, `course_placement_quality`) lisent le
+  même problème que le calcul : cette heure-là n'y est pas un trou, ni pour le professeur ni pour les
+  élèves du groupe. Les modes 1 à 5 occupent chaque ressource sur toute la durée et toutes les
+  semaines du parent (en mode 3, chaque professeur fait les deux moitiés ; en modes 2 et 5, chaque
+  professeur a une séance en A et une en B) : pas d'effet. Le **mode 6** (trois groupes pour deux
+  classes) en a un : le deuxième groupe n'a cours qu'en semaine A, le troisième qu'en semaine B, et
+  chacun reste réservé l'autre semaine (son professeur aussi, s'il n'a pas l'autre groupe). Les 159
+  enfants de la démonstration ont tous la durée et la semaine de leur parent, sans décalage : rien n'y
+  est faussé. Cela comptera avec le mode 6, « l'une après l'autre », un décalage ou une durée
+  retouchés à l'étape 2, ou une séance limitée à certaines périodes (modes 7 à 9).
+  EDT, lui, place des **séances** liées « par superposition ou par succession » (fiche 29 de sa base
+  de connaissance) : chacune n'occupe que ses propres ressources — c'est ce que suggèrent sa
+  documentation et l'outil « Forcer la succession des cours », sans que le guide l'écrive en toutes
+  lettres ;
+- **décomposer après le placement (P6)** : l'action « Décomposer » est réservée aux cours non placés,
+  alors que le modèle sait déjà placer les séances d'un cours placé.
+
+Pour comparaison, EDT fait l'inverse sur l'affichage : « les cours complexes non précisés ne sont pas
+lus par PRONOTE […] le cours n'apparaîtra pas sur les emplois du temps des élèves ». Chez nous, le
+cours non décomposé apparaît, mais avec tous ses professeurs et tous ses groupes sur une seule case.
 
 ---
 
@@ -307,6 +348,12 @@ Petites corrections, sans nouvel écran :
    masquer la barre « Regrouper par / Filtrer » des listes d'assistant (option générique de
    `listConfig` à ajouter, par exemple `toolbar: false` ; elle n'existe pas aujourd'hui).
 
+![Figure 1 — l'étape 1 sur « Barrette LV2 2nde » : les séances reprises des enfants, des listes limitées au cours, des modes lisibles](proposition_decomposition_cours/f1-etape-1.png)
+*Figure 1 — l'étape 1 sur « Barrette LV2 2nde » : les séances reprises des enfants, des listes limitées au cours, des modes lisibles*
+
+![Figure 2 — les listes limitées aux ressources du cours](proposition_decomposition_cours/f2-listes-limitees.png)
+*Figure 2 — les listes limitées aux ressources du cours*
+
 ### P2. Un mode simplifié, le mode complet replié (C3, C4) — *figure 3*
 
 Pour un cours de **2 à 4 séances** qui ont **déjà leur public** (les cas fréquents : barrette de
@@ -335,7 +382,10 @@ Tout est générique : cases à cocher (`boolean`), liste des séances (`list_pr
 calcul côté serveur (`rpc_preview_composition` traduit les cases en mode). Le seul composant propre est
 la mini-grille (P3), qui montre le résultat à chaque clic.
 
-### P3. La mini-grille du cours — *figures 3 et 4*
+![Figure 3 — le mode simplifié : une question, deux cases combinables, la mini-grille du résultat](proposition_decomposition_cours/f3-mode-simplifie.png)
+*Figure 3 — le mode simplifié : une question, deux cases combinables, la mini-grille du résultat*
+
+### P3. La mini-grille du cours — *figures 3 (sous P2) et 4 (sous P4)*
 
 Un widget graphique **`course_composition_grid`** (lecture seule à l'étape 1 et en mode simplifié,
 modifiable à l'étape 2 en lot 4) qui dessine le cours comme EDT : la hauteur = la durée du parent, une
@@ -357,18 +407,23 @@ Générique au sens où c'est un **widget de champ** : il sert aussi dans la fic
 Placement, champ « Périodes ») et partout où l'on choisit des périodes, à la place d'une liste
 d'étiquettes. Il remplace la colonne « Périodes » du tableau de l'étape 2.
 
+![Figure 4 — l'aperçu (étape 2) : la mini-grille à la place du tableau, la barre des périodes](proposition_decomposition_cours/f4-apercu-periodes.png)
+*Figure 4 — l'aperçu (étape 2) : la mini-grille à la place du tableau, la barre des périodes*
+
 ### P5. Mettre en évidence les cours à décomposer — *figure 5*
 
 1. **Liste des cours** : une colonne **« Décomposition »** (le champ `decomposition_status`, déjà là,
-   masqué par défaut) visible par défaut, en **pastille colorée** (rouge « Non décomposé », orange
-   « Partiel », vert « Décomposé », rien pour un cours simple) — un widget générique **`badge`** à
+   masqué par défaut) visible par défaut, en **pastille colorée** (orange « Partiel », vert
+   « Décomposé », rien pour un cours simple ; rouge « Non décomposé » pour un cours simple à plusieurs
+   professeurs non déclaré en co-enseignement si D7 est retenue, ce qui demande un champ calculé) — un widget générique **`badge`** à
    ajouter (le `widget="badge"` d'Odoo : une couleur par valeur, déclarée dans `widgetParams`) ; et une **décoration de ligne** (`listConfig.decorations`, générique, `decoration-danger`)
    sur les parents non entièrement ventilés. Le filtre « Décomposition incomplète » existe depuis le
    30 décembre.
-2. **Fiche du cours** : quand le cours est composé et non entièrement décomposé, **un bouton
+2. **Fiche du cours** : quand le cours est partiellement décomposé (et, si D7, quand c'est un cours
+   simple à plusieurs professeurs non déclaré en co-enseignement), **un bouton
    « Décomposer » visible** dans l'en-tête de la fiche, en plus du menu Actions, et un bandeau
-   « Ce cours composé n'est pas entièrement décomposé : il n'apparaîtra pas dans les emplois du temps
-   des élèves ni dans STS. » Générique : option d'action **`highlight`** (une condition ; vraie, l'action
+   « Ce cours composé n'est pas entièrement décomposé : les ressources portées par aucune séance ne le
+   verront pas dans leur emploi du temps, et il bloque la remontée STS. » Générique : option d'action **`highlight`** (une condition ; vraie, l'action
    sort du menu en bouton principal — les `oe_highlight` d'Odoo), et bandeau par un élément de
    formulaire conditionnel (`formConfig`, type `alert` : condition + message, le
    `<div class="alert" invisible="…">` d'Odoo) — aucun des deux n'existe aujourd'hui, les deux sont
@@ -380,13 +435,60 @@ d'étiquettes. Il remplace la colonne « Périodes » du tableau de l'étape 2.
    ajouter l'action « Décomposer » sur la ligne de l'anomalie quand il n'y a qu'un cours (le mécanisme
    d'action des anomalies existe).
 
-### P6. Décomposer un cours déjà placé (C5)
+![Figure 5 — mettre en évidence les cours à décomposer : liste, fiche, grille](proposition_decomposition_cours/f5-mise-en-evidence.png)
+*Figure 5 — mettre en évidence les cours à décomposer : liste, fiche, grille*
 
-EDT permet de préciser après le placement. Chez nous, l'action est réservée aux cours non placés
-(condition `status != PLACED`) : un cours placé non décomposé est **bloqué** (il faut le retirer de la
-grille). Proposition : autoriser la décomposition d'un cours placé quand les enfants restent dans le
-créneau du parent (toujours vrai pour les modes 1 à 5 : même début, durée et décalages internes), en
-plaçant les enfants avec le parent. À décider (D5).
+### P6. Décomposer un cours déjà placé (C5) — *figure 6*
+
+EDT permet de préciser un cours complexe après le placement. Chez nous, l'action « Décomposer » est
+réservée aux cours non placés (condition `status != PLACED`) : pour décomposer un cours placé, il faut
+d'abord le retirer de la grille, puis le replacer.
+
+**D'où vient cette condition.** Elle date de la première version de l'action (juin 2026, « refonte
+propre de la composition de cours ») : `record.is_composed === true && record.status !==
+'COMPLETELY_PLACED'`, à une époque où le statut d'un parent résumait le placement de ses enfants.
+Aucun message de commit ni document n'en donne la raison. En août 2026, `is_composed` est devenu « a
+des enfants » et le statut « a un créneau » ; la condition est alors devenue `status !== 'PLACED'`
+(sans `is_composed`, sinon un cours sans enfant n'aurait jamais pu être décomposé).
+
+**Le modèle sait déjà le faire.** Un essai du 31 décembre (test jetable, non gardé) sur un cours
+placé, décomposé par `rpc_save_composition`, montre que tout existe côté serveur :
+
+1. **le créneau de chaque séance** est calculé à l'enregistrement. `rpc_save_composition` crée les
+   séances, puis les rattache au cours ; au rattachement, `Course._sync_vals_from_parent` donne à
+   chacune le créneau du cours avancé de son décalage (`Timeslot.get_offset_timeslot` : le n-ième
+   créneau suivant du même jour). C'est la même règle que l'écriture du résultat du calcul
+   (`course_placement_common.py`, qui replace les enfants derrière leur parent). Dans la figure 6, un
+   cours du mardi 10 h – 12 h en « Échange à mi-cours » donne deux séances à 10 h et deux à 11 h ;
+2. **la semaine** est celle de chaque séance (A, B ou hebdomadaire) ; le cours prend la synthèse de
+   ses séances (`_sync_parent_week_type` : A et B ensemble donnent « hebdomadaire ») ;
+3. **l'épinglage** suit : une séance d'un cours épinglé est épinglée (`is_pinned` recopié) ;
+4. **les contrôles** refusent ce qui n'est pas possible, et rien n'est enregistré :
+   - une séance qui finirait après la fin du cours (« La fin d'un cours enfant ne peut pas être
+     ultérieure à la fin du cours parent. ») ;
+   - un conflit, avec la vérification du placement manuel (`validate_placement_conflicts`, qui ignore
+     le cours et ses propres séances). Cela n'arrive que si le cours **s'élargit** : placé en semaine A
+     et décomposé en « une semaine sur deux », il devient hebdomadaire, et la semaine B du même créneau
+     peut être occupée (essai : « Conflit : L'enseignant est déjà occupé sur ce créneau ») ;
+5. **rien ne bouge ailleurs** : les séances ne portent que des ressources du cours, que le cours
+   réservait déjà sur toute sa durée (C5). Tant que les séances restent dans son créneau et dans ses
+   semaines, aucun autre cours n'est touché.
+
+**Proposition** : lever la condition `status != PLACED` de l'action « Décomposer », et ajouter deux
+choses à l'assistant :
+
+- à l'étape 2, une colonne **« Créneau »** calculée, en lecture seule (« mar. 10 h – 11 h »), quand le
+  cours est placé ; dans la mini-grille (P3), le cadre du cours porte son créneau ;
+- en cas de refus, le message du modèle, et la liste des cours en conflit
+  (`PlacementConflictError.conflicts`), présentée comme dans la fenêtre de conflit du visualiseur.
+
+Plus quelques tests : cours placé décomposé en mode 1 et en mode 3 (créneaux des séances), séance qui
+déborde, conflit en semaine B, cours épinglé. Même raisonnement possible pour « Dissocier » (chaque
+séance garde son créneau et devient un cours simple placé), aujourd'hui refusé sur un cours placé
+(`transform_to_simple_courses`) ; à décider avec D5.
+
+![Figure 6 — décomposer un cours déjà placé : chaque séance prend le créneau du cours, plus son décalage](proposition_decomposition_cours/f6-decomposer-place.png)
+*Figure 6 — décomposer un cours déjà placé : chaque séance prend le créneau du cours, plus son décalage*
 
 ### P7. Idées reprises de Charlemagne (C4)
 
@@ -412,9 +514,9 @@ plaçant les enfants avec le parent. À décider (D5).
 | D2 | Mode simplifié par défaut (2 à 4 séances qui ont leur public), mode complet replié ? | oui |
 | D3 | Ajouter l'organisation « l'une après l'autre » (succession), absente des 9 modes d'EDT ? | oui |
 | D4 | Barre des périodes : seulement dans l'assistant, ou aussi dans la fiche du cours ? | les deux (widget de champ) |
-| D5 | Décomposer un cours déjà placé ? | oui, si les enfants restent dans le créneau du parent |
+| D5 | Décomposer un cours déjà placé ? Et le dissocier ? | oui pour décomposer : le modèle le fait déjà, il suffit de lever la condition de l'action ; dissocier aussi, au même lot |
 | D6 | Mise en évidence : colonne + décoration de ligne, bouton dans la fiche, signal sur la grille — tout ou partie ? | les trois |
-| D7 | Compter un parent sans enfant comme un cours à placer dans l'avancement du placement ? | oui (aujourd'hui il n'est compté nulle part) |
+| D7 | Signaler comme « à décomposer » un cours simple à plusieurs professeurs non déclaré en co-enseignement (pastille, filtre « Décomposition incomplète », bouton mis en avant, tableau de bord) ? | oui : c'est le « cours complexe non précisé » d'EDT, que seul l'audit STS repère aujourd'hui |
 | D8 | Idées de Charlemagne (P7) : proposer des barrettes, placer d'abord les cours composés, taux d'occupation — lesquelles ? | proposer des barrettes et placer d'abord les cours composés |
 
 ## 5. Lots proposés
@@ -425,5 +527,5 @@ plaçant les enfants avec le parent. À décider (D5).
 | 2 | P5 : colonne Décomposition en pastille, décoration de ligne, bouton mis en avant (option `highlight` des actions), bandeau, signal sur la carte | petit à moyen |
 | 3 | P2 + P3 : mode simplifié (cases à cocher, succession), mini-grille en lecture seule | moyen |
 | 4 | P4 + mini-grille modifiable : barre des périodes (widget de champ), modification des séances dans la mini-grille | moyen à gros |
-| 5 | P6 : décomposer un cours placé ; D7 : avancement du placement | petit |
+| 5 | P6 : décomposer un cours placé ; D7 : signaler les cours simples à plusieurs professeurs | petit |
 | 6 | P7 : proposer des barrettes (action groupée), « uniquement les cours composés » au placement ; taux d'occupation ensuite | moyen |
