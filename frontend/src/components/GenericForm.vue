@@ -5,6 +5,10 @@
        headless : rend uniquement la popin du wizard (BaseModal ci-dessous, hors de ce bloc), sans
        le formulaire/l'en-tête/les boutons — pour un déclenchement direct d'une action de menu (voir
        formConfig.autoOpenActionId) qui ne doit rien afficher tant que le wizard n'est pas ouvert. -->
+  <!-- En fenêtre, la fiche est placée en fin de page (comme BaseModal, même z-index) : ouverte depuis
+       une fenêtre de liste (bouton « Détail », ouverture d'une relation), elle passe devant elle, la
+       dernière ouverte au-dessus (2026-12-31 : elle s'ouvrait derrière). -->
+  <Teleport to="body" :disabled="inline">
   <div v-if="!headless" :class="inline ? 'inline-form-container' : 'generic-form-overlay'">
     <div
       ref="dialogRef"
@@ -117,6 +121,7 @@
       </form>
     </div>
   </div>
+  </Teleport>
 
   <!-- Largeur : `dialogWidth` de l'action (assistant court, à une colonne de réglages), sinon la
        grande fenêtre des assistants à tableaux. Un assistant entièrement à part déclarerait son
@@ -490,7 +495,8 @@ function handleDelete() {
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 200;
+  /* Celui de BaseModal : entre fenêtres, la dernière ouverte (placée après) passe devant. */
+  z-index: 1000;
   animation: fadeIn var(--transition-fast);
 }
 

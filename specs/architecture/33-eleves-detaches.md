@@ -136,6 +136,13 @@ par défaut d'Odoo — un panneau **liste** peut donc porter le `formConfig` des
 Premier usage : bouton « Détail » de Pré-rentrée › Services par classe (`services_by_division_detail`),
 liste allégée à six colonnes et fiche du service en deux colonnes, répartitions en onglet.
 
+**Fenêtre du crayon d'un tableau croisé (`pivotConfig.matrix.cell.detail`, 2026-12-31).** Une cellule « liste »
+peut déclarer la fenêtre qu'ouvre son crayon, réglée comme une liste (colonnes, actions par ligne) : titrée
+« ligne — colonne », sans ajout, suppression, regroupement, filtre ni pagination ; une case d'un seul
+enregistrement ouvre directement sa fiche (`openRecordForm(…, { wide: true })`), et le tableau se relit
+après la fermeture. Sans ce réglage, la fenêtre d'avant (le champ de la cellule, modifiable). Premier usage :
+« Répartitions par discipline / division » (Matière, MEF, Durée totale, Répartitions, Professeur(s), « Détail »).
+
 **Colonnes calculées d'une fenêtre de liste** (même date) : `GenericListModal` construit ses champs
 à partir du schéma de **création** de la ressource, qui ne porte pas les champs calculés ; une
 colonne déclarée (`listConfig.columns`) sur un champ calculé le prend dans le schéma de **lecture**,

@@ -269,6 +269,8 @@ export interface components {
             type: "aggregate" | "list";
             field: string;
             agg?: string;
+            /** @description Cellule « liste » : fenêtre ouverte par le crayon, réglée comme une liste (colonnes, actions par ligne…). Titrée « ligne — colonne », sans ajout, suppression, barre de regroupement ni de filtre ; une case d'un seul enregistrement ouvre directement sa fiche (fenêtre large). Sans ce réglage, la fenêtre liste le champ de la cellule, modifiable. */
+            detail?: components["schemas"]["ListConfig"];
         };
         /** PivotColumn */
         PivotColumn: {

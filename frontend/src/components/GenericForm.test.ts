@@ -25,7 +25,8 @@ function monter(fields: any[], formConfig?: any, inline = true) {
       inline,
       formConfig,
     },
-    global: { stubs: { BaseModal: true, GenericWizard: true, ReportPrintMenu: true } },
+    // `teleport` : la fiche en fenêtre est rendue sur place, pour être lue par le wrapper.
+    global: { stubs: { BaseModal: true, GenericWizard: true, ReportPrintMenu: true, teleport: true } },
   });
 }
 

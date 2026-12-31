@@ -209,7 +209,7 @@
       :title="cellPopin.title"
       :readOnly="cellPopin.readOnly"
       :listConfig="cellPopin.listConfig"
-      @close="cellPopin = null"
+      @close="closeCellPopin"
     />
     <GenericListCustomFilterModal
       v-if="filterWidgetVisible"
@@ -239,6 +239,7 @@ import { ref, computed, inject, onMounted, onBeforeUnmount, watch, nextTick } fr
 import { useResourceSchema, useSchemaReady } from '../services/resourceSchema';
 import { useQueryClient, type QueryKey } from '@tanstack/vue-query';
 import * as api from '../services/api';
+import { getAppHost } from '../modules/registry';
 import BaseButton from './BaseButton.vue';
 import GenericListModal from './GenericListModal.vue';
 import GenericListFilterPicker from './GenericListFilterPicker.vue';
@@ -712,9 +713,53 @@ async function runAction(action: any) {
   }
 }
 
+// Relit le tableau après une modification faite dans une fenêtre (crayon, fiche d'un service).
+async function reloadAfterEdit() {
+  await queryClient.invalidateQueries({ queryKey: ['genericList', props.resourceKey] });
+  await loadRecords();
+}
+
+function closeCellPopin() {
+  const wasDetail = !!matrixCell.value.detail;
+  cellPopin.value = null;
+  if (wasDetail) void reloadAfterEdit();
+}
+
+// Fenêtre du crayon réglée par l'écran (`matrix.cell.detail`, 2026-12-31) : titrée « ligne — colonne »,
+// les colonnes déclarées (ce qui distingue les enregistrements de la case), sans ajout, suppression,
+// regroupement ni filtre ; une case d'un seul enregistrement ouvre directement sa fiche, en grand.
+async function openCellDetail(rowKey: string, colVal: string, recordIds: number[]) {
+  const detail = matrixCell.value.detail!;
+  if (recordIds.length === 1) {
+    const saved = await getAppHost().openRecordForm(props.resourceKey, { id: recordIds[0], wide: true });
+    if (saved) await reloadAfterEdit();
+    return;
+  }
+  const rowLabels = pivotRows.value.find((row) => row.key === rowKey)?.labels || [];
+  cellPopin.value = {
+    resourceKey: props.resourceKey,
+    ids: recordIds,
+    title: `${rowLabels.join(' · ')} — ${colLabel(colVal)}`,
+    readOnly: false,
+    listConfig: {
+      editableInline: false,
+      disableAdd: true,
+      disableDelete: true,
+      showGroupByWidget: false,
+      showFilterWidget: false,
+      disablePagination: true,
+      ...detail,
+    },
+  };
+}
+
 function openCell(rowKey: string, colVal: string) {
   if (matrixCell.value.type !== 'list') return;
   const svcIds = cellRecordIdsFor(rowKey, colVal);
+  if (matrixCell.value.detail) {
+    void openCellDetail(rowKey, colVal, svcIds);
+    return;
+  }
   cellPopin.value = {
     resourceKey: props.resourceKey,
     ids: svcIds,

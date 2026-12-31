@@ -55,7 +55,9 @@ Un nouveau widget du registre déclare ces props et les pose sur son contrôle p
   (Tab tourne), rendu à l'élément d'origine à la fermeture ; Échap ferme, sauf si une liste ouverte
   dans la fenêtre l'a déjà consommé (`preventDefault`). Le focus d'ouverture sur une liste de choix
   (`role="combobox"`) ne la déplie pas (`data-focus-silent`, lu par
-  `useSearchableDropdown.ts::handleFocus`, 2026-12-31) : un clic, une frappe ou ↓ la déplient.
+  `useSearchableDropdown.ts::handleFocus`, 2026-12-31) : un clic, une frappe ou ↓ la déplient. La fiche en
+  fenêtre (`GenericForm`) est placée en fin de page, comme `BaseModal` et au même z-index : ouverte depuis
+  une autre fenêtre (bouton « Détail » d'une liste en fenêtre), elle passe devant (2026-12-31).
 - **Menus** (`DropdownMenuButton`) : motif « menu button » (`aria-haspopup`, `aria-expanded`,
   flèches, Début/Fin, Échap qui rend le focus).
 - **Listes de choix** (`SearchableSelect`, `SearchableMultiSelect`) : motif « combobox » (`role`,
