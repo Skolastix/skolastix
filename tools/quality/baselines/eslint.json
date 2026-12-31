@@ -14,17 +14,7 @@
   "frontend/e2e/detached-students.spec.ts": {
    "@typescript-eslint/no-explicit-any": 1
   },
-  "frontend/src/components/BaseToggle.vue": {
-   "@typescript-eslint/no-explicit-any": 1
-  },
-  "frontend/src/components/DataExportDialog.vue": {
-   "@typescript-eslint/no-explicit-any": 6,
-   "no-useless-assignment": 1
-  },
   "frontend/src/components/GenericDashboard.test.ts": {
-   "@typescript-eslint/no-explicit-any": 5
-  },
-  "frontend/src/components/GenericDashboard.vue": {
    "@typescript-eslint/no-explicit-any": 5
   },
   "frontend/src/components/GenericForm.a11y.test.ts": {
@@ -56,9 +46,6 @@
   },
   "frontend/src/components/GenericForm.test.ts": {
    "@typescript-eslint/no-explicit-any": 3
-  },
-  "frontend/src/components/GenericForm.vue": {
-   "@typescript-eslint/no-explicit-any": 10
   },
   "frontend/src/components/GenericList.actionsMenu.test.ts": {
    "@typescript-eslint/no-explicit-any": 7
@@ -100,77 +87,31 @@
   "frontend/src/components/GenericList.subListOptions.test.ts": {
    "@typescript-eslint/no-explicit-any": 7
   },
-  "frontend/src/components/GenericListCustomFilterModal.vue": {
-   "@typescript-eslint/no-explicit-any": 4
-  },
-  "frontend/src/components/GenericListDomainGroupEditor.vue": {
-   "@typescript-eslint/no-explicit-any": 3
-  },
   "frontend/src/components/GenericListGroupByPicker.test.ts": {
    "@typescript-eslint/no-explicit-any": 6
   },
-  "frontend/src/components/GenericListGroupHeaderRow.vue": {
-   "@typescript-eslint/no-explicit-any": 1,
-   "@typescript-eslint/no-unused-vars": 1
-  },
   "frontend/src/components/GenericListModal.selection.test.ts": {
    "@typescript-eslint/no-explicit-any": 1
-  },
-  "frontend/src/components/GenericListRow.vue": {
-   "@typescript-eslint/no-explicit-any": 2
-  },
-  "frontend/src/components/GenericPivot.vue": {
-   "@typescript-eslint/no-explicit-any": 15
   },
   "frontend/src/components/SearchableMultiSelect.relation.test.ts": {
    "@typescript-eslint/no-explicit-any": 1,
    "@typescript-eslint/no-unused-vars": 1
   },
-  "frontend/src/components/SearchableMultiSelect.vue": {
-   "@typescript-eslint/no-explicit-any": 16
-  },
   "frontend/src/components/SearchableSelect.relation.test.ts": {
    "@typescript-eslint/no-explicit-any": 10,
    "@typescript-eslint/no-unused-vars": 1
   },
-  "frontend/src/components/SearchableSelect.vue": {
-   "@typescript-eslint/no-explicit-any": 7
-  },
   "frontend/src/components/SingleRecordForm.test.ts": {
    "@typescript-eslint/no-explicit-any": 3
-  },
-  "frontend/src/components/SingleRecordForm.vue": {
-   "@typescript-eslint/no-explicit-any": 8
   },
   "frontend/src/components/form/formLayout.ts": {
    "@typescript-eslint/no-explicit-any": 2
   },
   "frontend/src/components/form/formTypes.ts": {
-   "@typescript-eslint/no-explicit-any": 3
-  },
-  "frontend/src/components/genericListGroupContext.ts": {
    "@typescript-eslint/no-explicit-any": 2
-  },
-  "frontend/src/components/genericListRowContext.ts": {
-   "@typescript-eslint/no-explicit-any": 20
   },
   "frontend/src/components/list/listTypes.ts": {
    "@typescript-eslint/no-explicit-any": 1
-  },
-  "frontend/src/components/tiles/CounterTile.vue": {
-   "@typescript-eslint/no-explicit-any": 2
-  },
-  "frontend/src/components/tiles/DonutTile.vue": {
-   "@typescript-eslint/no-explicit-any": 3
-  },
-  "frontend/src/components/tiles/StatsTile.vue": {
-   "@typescript-eslint/no-explicit-any": 2
-  },
-  "frontend/src/components/tiles/StepTile.vue": {
-   "@typescript-eslint/no-explicit-any": 2
-  },
-  "frontend/src/components/topbar/AccountMenu.vue": {
-   "no-useless-escape": 1
   },
   "frontend/src/components/widgets/BinaryFileField.test.ts": {
    "@typescript-eslint/no-explicit-any": 6
@@ -259,29 +200,11 @@
   "frontend/src/composables/screenFields.ts": {
    "@typescript-eslint/no-explicit-any": 1
   },
-  "frontend/src/composables/useGenericCache.ts": {
-   "@typescript-eslint/no-explicit-any": 5
-  },
-  "frontend/src/composables/useMenuGuidance.ts": {
-   "@typescript-eslint/no-explicit-any": 1
-  },
   "frontend/src/composables/useRelationAutocomplete.test.ts": {
    "@typescript-eslint/no-explicit-any": 1
   },
-  "frontend/src/composables/useRelationAutocomplete.ts": {
-   "@typescript-eslint/no-explicit-any": 14
-  },
-  "frontend/src/composables/useRowReorder.ts": {
-   "@typescript-eslint/no-explicit-any": 4
-  },
   "frontend/src/composables/useScreenWakeLock.test.ts": {
    "@typescript-eslint/no-explicit-any": 3
-  },
-  "frontend/src/composables/useSearchableDropdown.ts": {
-   "@typescript-eslint/no-explicit-any": 6
-  },
-  "frontend/src/i18n.ts": {
-   "@typescript-eslint/no-explicit-any": 1
   },
   "frontend/src/i18n/catalogs.test.ts": {
    "@typescript-eslint/no-explicit-any": 1
@@ -500,15 +423,6 @@
   "frontend/src/modules/timetable_solver/workers/solver.worker.js": {
    "@typescript-eslint/no-unused-vars": 2
   },
-  "frontend/src/pages/AdminConsole.vue": {
-   "@typescript-eslint/no-explicit-any": 1
-  },
-  "frontend/src/pages/Login.vue": {
-   "vue/multi-word-component-names": 1
-  },
-  "frontend/src/pages/SelectDatabase.vue": {
-   "preserve-caught-error": 1
-  },
   "frontend/src/services/api.saveConfirmation.test.ts": {
    "@typescript-eslint/no-explicit-any": 1
   },
@@ -517,15 +431,6 @@
   },
   "frontend/src/services/api.test.ts": {
    "@typescript-eslint/no-explicit-any": 4
-  },
-  "frontend/src/services/api.ts": {
-   "@typescript-eslint/no-explicit-any": 22
-  },
-  "frontend/src/services/reportPrint.ts": {
-   "@typescript-eslint/no-explicit-any": 1
-  },
-  "frontend/src/types/ui.ts": {
-   "@typescript-eslint/no-explicit-any": 2
   },
   "frontend/src/utils/dataExchange.test.ts": {
    "@typescript-eslint/no-explicit-any": 1
@@ -536,31 +441,16 @@
   "frontend/src/utils/domain.test.ts": {
    "@typescript-eslint/no-explicit-any": 2
   },
-  "frontend/src/utils/domain.ts": {
-   "@typescript-eslint/no-explicit-any": 8
-  },
   "frontend/src/utils/fieldExpressions.test.ts": {
    "@typescript-eslint/no-explicit-any": 3
   },
-  "frontend/src/utils/fieldExpressions.ts": {
-   "@typescript-eslint/no-explicit-any": 23
-  },
-  "frontend/src/utils/relationColumns.ts": {
-   "@typescript-eslint/no-explicit-any": 9
-  },
-  "frontend/src/utils/relationNames.ts": {
-   "@typescript-eslint/no-explicit-any": 2
-  },
   "frontend/src/utils/tiles.test.ts": {
    "@typescript-eslint/no-explicit-any": 3
-  },
-  "frontend/src/utils/tiles.ts": {
-   "@typescript-eslint/no-explicit-any": 9
   },
   "frontend/src/utils/touchDragBridge.test.ts": {
    "@typescript-eslint/no-explicit-any": 2
   }
  },
  "tool": "eslint",
- "total": 1004
+ "total": 781
 }
