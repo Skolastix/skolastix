@@ -166,10 +166,20 @@
                    case « liste » d'un groupe plié : les valeurs de toutes ses colonnes, sans doublon. -->
               <td v-else class="pivot-cell pivot-subtotal" :class="{ 'is-list': matrixCell.type !== 'aggregate' }">
                 <span v-if="matrixCell.type === 'aggregate'" class="pivot-cell-value">{{ formatMeasure(cellsMeasure(row.key, col.values), matrixCell.field) }}</span>
-                <span v-else class="pivot-cell-value pivot-cell-list-summary">
-                  <span v-for="(tag, index) in groupListLabels(row.key, col.values)" :key="index" class="pivot-cell-tag">{{ tag }}</span>
-                  <template v-if="groupListLabels(row.key, col.values).length === 0">—</template>
-                </span>
+                <div v-else class="pivot-cell-inner">
+                  <span class="pivot-cell-value pivot-cell-list-summary">
+                    <span v-for="(tag, index) in groupListLabels(row.key, col.values)" :key="index" class="pivot-cell-tag">{{ tag }}</span>
+                    <template v-if="groupListLabels(row.key, col.values).length === 0">—</template>
+                  </span>
+                  <!-- Crayon d'un groupe plié : les enregistrements de toutes ses colonnes, en une fenêtre. -->
+                  <button
+                    v-if="col.values.some((colVal) => hasCellContent(row.key, colVal))"
+                    class="btn-edit-cell"
+                    :title="$gettext('Modifier')"
+                    :aria-label="$gettext('Modifier')"
+                    @click.stop="openCell(row.key, col.values, col.label)"
+                  ><BaseIcon name="edit" /></button>
+                </div>
               </td>
             </template>
           </tr>
@@ -752,7 +762,7 @@ function closeCellPopin() {
 // Fenêtre du crayon réglée par l'écran (`matrix.cell.detail`, 2026-12-31) : titrée « ligne — colonne »,
 // les colonnes déclarées (ce qui distingue les enregistrements de la case), sans ajout, suppression,
 // regroupement ni filtre ; une case d'un seul enregistrement ouvre directement sa fiche, en grand.
-async function openCellDetail(rowKey: string, colVal: string, recordIds: number[]) {
+async function openCellDetail(rowKey: string, columnTitle: string, recordIds: number[], extraColumns: Record<string, unknown> = {}) {
   const detail = matrixCell.value.detail!;
   if (recordIds.length === 1) {
     const saved = await getAppHost().openRecordForm(props.resourceKey, { id: recordIds[0], wide: true });
@@ -763,7 +773,7 @@ async function openCellDetail(rowKey: string, colVal: string, recordIds: number[
   cellPopin.value = {
     resourceKey: props.resourceKey,
     ids: recordIds,
-    title: `${rowLabels.join(' · ')} — ${colLabel(colVal)}`,
+    title: `${rowLabels.join(' · ')} — ${columnTitle}`,
     readOnly: false,
     listConfig: {
       editableInline: false,
@@ -773,15 +783,21 @@ async function openCellDetail(rowKey: string, colVal: string, recordIds: number[
       showFilterWidget: false,
       disablePagination: true,
       ...detail,
+      ...(Object.keys(extraColumns).length ? { columns: { ...extraColumns, ...detail.columns } } : {}),
     },
   };
 }
 
-function openCell(rowKey: string, colVal: string) {
+// Crayon d'une case, ou d'un groupe de colonnes plié (`colVals` : ses colonnes, `columnTitle` : son
+// libellé) — ses enregistrements réunis ; la fenêtre montre alors aussi la colonne (ex. la classe),
+// seule à distinguer des lignes venues de cases différentes.
+function openCell(rowKey: string, colVals: string | string[], columnTitle?: string) {
   if (matrixCell.value.type !== 'list') return;
-  const svcIds = cellRecordIdsFor(rowKey, colVal);
+  const values = Array.isArray(colVals) ? colVals : [colVals];
+  const svcIds = [...new Set(values.flatMap((colVal) => cellRecordIdsFor(rowKey, colVal)))];
+  const matrixColumn = values.length > 1 && matrixField.value ? { [matrixField.value]: { visibleByDefault: true } } : {};
   if (matrixCell.value.detail) {
-    void openCellDetail(rowKey, colVal, svcIds);
+    void openCellDetail(rowKey, columnTitle ?? colLabel(values[0]), svcIds, matrixColumn);
     return;
   }
   cellPopin.value = {
@@ -792,7 +808,7 @@ function openCell(rowKey: string, colVal: string) {
     listConfig: {
       disableAdd: true,
       editableInline: true,
-      columns: { [matrixCell.value.field]: { visibleByDefault: true } },
+      columns: { ...matrixColumn, [matrixCell.value.field]: { visibleByDefault: true } },
     },
   };
 }

@@ -214,6 +214,13 @@ describe('GenericPivot — groupe plié de cases « liste »', () => {
     const cases = w.findAll('tbody tr:first-child td').slice(1);
     expect(cases.map((td) => td.findAll('.pivot-cell-tag').map((tag) => tag.text()))).toEqual([['Alice', 'Bruno'], []]);
     expect(cases[1].text()).toBe('—');
+    // Crayon du groupe plié : les services de toutes ses colonnes, et la colonne MEF pour les distinguer.
+    await cases[0].find('.btn-edit-cell').trigger('click');
+    const fenetre = w.findComponent({ name: 'GenericListModal' });
+    expect(fenetre.props('ids')).toEqual([1, 2]);
+    expect(Object.keys(fenetre.props('listConfig').columns)).toEqual(['mef_id', 'teacher_ids']);
+    // Groupe dont les services n'ont encore rien : crayon quand même, pour les remplir (comme une case).
+    expect(cases[1].find('.btn-edit-cell').exists()).toBe(true);
     // Déplié : une colonne par MEF, sans « Σ » (des noms ne s'additionnent pas).
     await w.find('.pivot-group-toggle').trigger('click');
     expect(entetes(w)).toEqual([['Discipline', '6e', '5e'], ['6EME', '6ESPOR']]);

@@ -559,7 +559,10 @@ Piège : posé dans le `v-for` des lignes d'en-tête, un `ref="…"` par nom dev
   plie (une colonne, son sous-total, sur les deux lignes d'en-tête) et se déplie d'un clic sur son
   en-tête ; `matrix.groupsFolded` les plie au chargement. Une case « liste » ne s'additionne pas :
   un groupe déplié n'a pas de colonne « Σ » ; plié, sa colonne réunit les valeurs de ses cases, en
-  étiquettes sans doublon (ex. les professeurs d'une discipline pour tout un niveau). Bouton
+  étiquettes sans doublon (ex. les professeurs d'une discipline pour tout un niveau), avec son
+  crayon : la même fenêtre que celle d'une case, sur les enregistrements de toutes les colonnes du
+  groupe, titrée « ligne — groupe », la colonne explosée (ex. la classe) ajoutée en tête pour les
+  distinguer. Bouton
   **« Regrouper les colonnes »** (`pivot/PivotGroupByPicker.vue`) : un seul regroupement à la fois,
   parmi `matrix.groupByChoices` (champs de la ressource), ou aucun ; `matrix.groupBy` est celui du
   chargement ; sans `groupByChoices`, pas de bouton. Changer de regroupement relit les colonnes et
