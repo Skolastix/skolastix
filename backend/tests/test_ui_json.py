@@ -89,10 +89,22 @@ class TestRealUiJson:
                     if resource not in shown:
                         wrong.append(f"{node['id']} ne montre pas {resource}")
                 walk(node.get("children"))
+        shown_by: dict[str, list[str]] = {}
+
+        def count(nodes):
+            for node in nodes or []:
+                if isinstance(node, dict):
+                    for resource in set(resources_of(node.get("panels"))):
+                        shown_by.setdefault(resource, []).append(node["id"])
+                    count(node.get("children"))
         walk(data)
+        count(data)
         assert not wrong, wrong
         assert {resource: ids for resource, ids in owners.items() if len(ids) > 1} == {}
         assert owners.get("services") == ["services_list_setting"]
+        assert owners.get("divisions") == ["divisions_setting"]
+        # Une ressource montrée par plusieurs écrans désigne le sien : l'ordre du menu ne tranche plus.
+        assert sorted(resource for resource, ids in shown_by.items() if len(ids) > 1 and resource not in owners) == []
 
     def test_every_screen_target_exists(self):
         # Les tuiles du tableau de bord (et tout élément qui ouvre un écran) le désignent par l'id

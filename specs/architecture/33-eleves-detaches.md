@@ -160,8 +160,9 @@ une feuille du menu, l'action par défaut d'un modèle dans Odoo ; un seul par r
 feuille qui la montre (`test_ui_json.py`) —, sinon le premier du menu qui la montre **en liste**
 (`GenericList`) dans son premier panneau, sinon dans son premier panneau (tableau croisé,
 grille…), sinon dans n'importe quel panneau. Avant, l'ordre du menu tranchait seul : un tableau
-croisé de services placé avant la liste aurait reçu un filtre par identifiants sans effet. Les
-services désignent « Tous les services (alignements) ». Test : `services/screens.test.ts`.
+croisé de services placé avant la liste aurait reçu un filtre par identifiants sans effet. Toute
+ressource montrée par plusieurs écrans désigne le sien (`test_ui_json.py`) : les services, « Tous les
+services (alignements) » ; les classes, « Ressources › Classes ». Test : `services/screens.test.ts`.
 Usages :
 - **une méthode appelée par une action** (par ligne, ou groupée `bulk_api`) peut renvoyer
   `{"open": {...}}`, que `useListActions.ts` exécute — à la façon d'une action
