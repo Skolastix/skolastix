@@ -1456,3 +1456,33 @@ msgstr "Resources"
 
 msgid "Excédent"
 msgstr "Surplus"
+
+msgid "Non placé : aucune classe du niveau n'est rattachée à son MEF."
+msgstr "Not placed: no class of the grade is linked to their MEF."
+
+msgid ""
+"Placé seul : les élèves à regrouper avec lui n'ont aucune classe commune à "
+"leurs MEF."
+msgstr "Placed alone: the students to keep together with them share no class across their MEFs."
+
+msgid ""
+"Placé avec un élève à séparer ({names}) : chaque classe possible en avait "
+"déjà un."
+msgstr "Placed with a student to keep apart ({names}): every possible class already had one."
+
+msgid ""
+"Placé au-delà de l'effectif prévu : toutes les classes possibles étaient "
+"pleines."
+msgstr "Placed beyond the planned size: every possible class was full."
+
+msgid "Élèves non placés ou placés malgré une règle"
+msgstr "Students not placed or placed despite a rule"
+
+msgid "Élève"
+msgstr "Student"
+
+msgid "Classe proposée"
+msgstr "Proposed class"
+
+msgid "Raison"
+msgstr "Reason"

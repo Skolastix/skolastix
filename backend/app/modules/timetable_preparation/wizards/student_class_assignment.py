@@ -200,12 +200,19 @@ def _compute_class_assignment_plan(db: Session, ref_grade_id: int, criteria_raw:
             active_criteria[key] = decoded
 
     raw_units, separate_adjacency, warnings = _load_units_and_separations(db, candidate_ids)
+    # Élèves non placés, ou placés malgré une règle, avec la raison (2026-12-31) : les avertissements
+    # ci-dessus ne donnent que des nombres ; l'aperçu nomme chaque élève concerné.
+    issues: list[dict] = []
+
+    def note(sid: int, division_id: Optional[int], reason: str) -> None:
+        issues.append({"student_id": sid, "division_id": division_id, "reason": reason})
 
     # Une unité GROUP ne peut être affectée que si TOUS ses membres partagent au moins une
     # division valide pour leur propre MEF — sinon la contrainte est impossible à honorer sans
     # violer l'invariant MEF/Division (Student._check_student_mef_matches_division) : on la
     # rétrograde en unités individuelles plutôt que d'échouer tout le calcul.
     units = []
+    downgraded: set = set()
     for unit in raw_units:
         if len(unit) <= 1:
             units.append(unit)
@@ -225,6 +232,7 @@ def _compute_class_assignment_plan(db: Session, ref_grade_id: int, criteria_raw:
                 len(unit), count=len(unit),
             ))
             units.extend({sid} for sid in unit)
+            downgraded.update(unit)
 
     division_count = {did: 0 for did in division_ids}
     division_bucket_counts: dict[int, dict] = {did: {} for did in division_ids}
@@ -255,6 +263,8 @@ def _compute_class_assignment_plan(db: Session, ref_grade_id: int, criteria_raw:
             # division de ce niveau (configuration Pré-rentrée incomplète).
             warnings.append(_("Élève {name} : aucune division valide pour son MEF, ignoré.",
                               name=students_by_id[next(iter(unit))].display_name))
+            for sid in unit:
+                note(sid, None, _("Non placé : aucune classe du niveau n'est rattachée à son MEF."))
             continue
 
         forbidden = set()
@@ -263,6 +273,7 @@ def _compute_class_assignment_plan(db: Session, ref_grade_id: int, criteria_raw:
                 if neighbor in assignments:
                     forbidden.add(assignments[neighbor])
         candidates = [d for d in eligible if d.id not in forbidden]
+        separation_failed = not candidates
         if not candidates:
             warnings.append(ngettext(
                 "Contrainte de séparation impossible à respecter pour {count} élève(s) — affectés malgré tout.",
@@ -273,6 +284,7 @@ def _compute_class_assignment_plan(db: Session, ref_grade_id: int, criteria_raw:
 
         under_capacity = [d for d in candidates if capacity[d.id] is None or division_count[d.id] + len(unit) <= capacity[d.id]]
         pool = under_capacity or candidates
+        capacity_failed = not under_capacity
         if not under_capacity:
             warnings.append(ngettext(
                 "Effectif prévisionnel dépassé pour l'affectation de {count} élève(s) (aucune division "
@@ -283,6 +295,16 @@ def _compute_class_assignment_plan(db: Session, ref_grade_id: int, criteria_raw:
             ))
 
         best = max(pool, key=lambda d: (score_for(d.id, unit), -division_count[d.id], -d.id))
+        for sid in unit:
+            if sid in downgraded:
+                note(sid, best.id, _("Placé seul : les élèves à regrouper avec lui n'ont aucune classe commune à leurs MEF."))
+            if separation_failed:
+                same_class = sorted(students_by_id[n].display_name for n in separate_adjacency.get(sid, ())
+                                    if assignments.get(n) == best.id)
+                note(sid, best.id, _("Placé avec un élève à séparer ({names}) : chaque classe possible en avait déjà un.",
+                                     names=", ".join(same_class)))
+            if capacity_failed:
+                note(sid, best.id, _("Placé au-delà de l'effectif prévu : toutes les classes possibles étaient pleines."))
         for sid in unit:
             assignments[sid] = best.id
             division_count[best.id] += 1
@@ -300,6 +322,7 @@ def _compute_class_assignment_plan(db: Session, ref_grade_id: int, criteria_raw:
         "division_count": division_count,
         "students_by_id": students_by_id,
         "warnings": warnings,
+        "issues": issues,
     }
 
 
@@ -334,6 +357,27 @@ def _render_division_rows(plan: dict) -> list[dict]:
     return rows
 
 
+def _render_issue_rows(plan: dict) -> list[dict]:
+    """Élèves non placés, puis placés malgré une règle, par nom — une ligne par raison."""
+    divisions = {d.id: d for d in plan["target_divisions"]}
+    rows = []
+    for issue in plan["issues"]:
+        student = plan["students_by_id"][issue["student_id"]]
+        division = divisions.get(issue["division_id"])
+        rows.append({
+            "student_label": student.display_name,
+            "mef_label": student.mef.name if student.mef else "",
+            "division_label": division.name if division else "—",
+            "reason": issue["reason"],
+            "_unplaced": division is None,
+        })
+    rows.sort(key=lambda row: (not row["_unplaced"], row["student_label"]))
+    for i, row in enumerate(rows):
+        row.pop("_unplaced")
+        row["id"] = i
+    return rows
+
+
 def _criteria_step_fields() -> list[dict]:
     return [{"key": f"{key}_mode", "label": label, "type": "select", "options": CRITERION_MODE_OPTIONS} for key, label, _ in CRITERIA]
 
@@ -347,13 +391,16 @@ def _criteria_rpc_params() -> dict:
 class WizardStudentClassAssignment(TransientModel):
     """Enregistrement singleton (id=1 fixe, pas de liste), voir ui.json."""
     __tablename__ = "wizard_student_class_assignments"
-    _fields = ["id", "ref_grade_id", "info_html", *[f"{key}_mode" for key, _, _ in CRITERIA], "warnings_html", "division_rows", "result_html"]
+    _fields = ["id", "ref_grade_id", "info_html", *[f"{key}_mode" for key, _, _ in CRITERIA], "warnings_html", "division_rows", "issue_rows", "result_html"]
     _field_info = {
         "ref_grade_id": {"label": N_("Niveau"), "type": "select", "resource": "ref_grades"},
         "info_html": {"type": "html", "label": " ", "readOnly": True},
         "warnings_html": {"type": "html", "label": " ", "readOnly": True},
         "division_rows": {
             "label": N_("Répartition par classe"), "type": "text", "widget": "list_preview", "readOnly": True,
+        },
+        "issue_rows": {
+            "label": N_("Élèves non placés ou placés malgré une règle"), "type": "text", "widget": "list_preview", "readOnly": True,
         },
         "result_html": {"type": "html", "label": " ", "readOnly": True},
     }
@@ -392,6 +439,21 @@ class WizardStudentClassAssignment(TransientModel):
                             "listConfig": {"editableInline": False, "disableAdd": True, "disableDelete": True, "allowMultiSelect": False},
                         },
                     },
+                    {
+                        # Chaque élève que le calcul n'a pas pu placer comme demandé, avec la raison.
+                        "key": "issue_rows", "label": N_("Élèves non placés ou placés malgré une règle"), "type": "text",
+                        "widget": "list_preview", "fullWidth": True,
+                        "invisible": [["issue_rows.count", "=", 0]],
+                        "widgetParams": {
+                            "columns": [
+                                {"key": "student_label", "label": N_("Élève"), "width": 150},
+                                {"key": "mef_label", "label": N_("MEF"), "width": 90},
+                                {"key": "division_label", "label": N_("Classe proposée"), "width": 110},
+                                {"key": "reason", "label": N_("Raison"), "width": 620},
+                            ],
+                            "listConfig": {"editableInline": False, "disableAdd": True, "disableDelete": True, "allowMultiSelect": False},
+                        },
+                    },
                 ],
                 "submitLabel": N_("Générer"),
                 "rpc": "rpc_generate",
@@ -407,12 +469,13 @@ class WizardStudentClassAssignment(TransientModel):
         ],
     }]
 
-    def __init__(self, id, ref_grade_id=None, info_html=None, warnings_html=None, division_rows=None, result_html=None, **criteria_modes):
+    def __init__(self, id, ref_grade_id=None, info_html=None, warnings_html=None, division_rows=None, issue_rows=None, result_html=None, **criteria_modes):
         self.id = id
         self.ref_grade_id = ref_grade_id
         self.info_html = info_html
         self.warnings_html = warnings_html
         self.division_rows = division_rows or []
+        self.issue_rows = issue_rows or []
         self.result_html = result_html
         for key, _label, default in CRITERIA:
             setattr(self, f"{key}_mode", criteria_modes.get(f"{key}_mode", default))
@@ -438,6 +501,7 @@ class WizardStudentClassAssignment(TransientModel):
         return {
             "warnings_html": warnings_html(plan["warnings"]),
             "division_rows": _render_division_rows(plan),
+            "issue_rows": _render_issue_rows(plan),
         }
 
     @requires_access("write")

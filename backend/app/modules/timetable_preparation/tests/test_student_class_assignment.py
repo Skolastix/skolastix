@@ -315,3 +315,50 @@ class TestWizardStudentClassAssignment:
         assert "réaffecté" in result["result_html"]
         assigned_divisions = {s.division_id for s in db_session.query(Student).all()}
         assert assigned_divisions == {div_a.id, div_b.id}
+
+
+class TestElevesNonPlacesOuPlacesMalgreUneRegle:
+    """L'aperçu nomme chaque élève non placé, ou placé malgré une règle, avec la raison (2026-12-31)."""
+
+    def test_effectif_depasse_nomme_les_eleves_en_trop(self, db_session):
+        _, ref_grade, mef, (div_a,) = _make_scaffold(db_session, division_count=1, forecast_per_division=1)
+        for i in range(3):
+            _make_student(db_session, div_a, mef, first_name=f"E{i}")
+
+        plan = _compute_class_assignment_plan(db_session, ref_grade.id, _default_criteria())
+
+        assert len(plan["issues"]) == 2
+        assert all(i["division_id"] == div_a.id and "au-delà de l'effectif prévu" in i["reason"] for i in plan["issues"])
+
+    def test_separation_impossible_nomme_l_autre_eleve(self, db_session):
+        _, ref_grade, mef, (div_a,) = _make_scaffold(db_session, division_count=1, forecast_per_division=5)
+        s1 = _make_student(db_session, div_a, mef, first_name="Léa", last_name="Martin")
+        s2 = _make_student(db_session, div_a, mef, first_name="Tom", last_name="Petit")
+        StudentGroupingConstraint.create(db_session, {
+            "name": "À séparer", "constraint_type": "separate", "student_ids": [s1.id, s2.id],
+        })
+
+        plan = _compute_class_assignment_plan(db_session, ref_grade.id, _default_criteria())
+
+        (issue,) = plan["issues"]
+        placed_first = s1 if issue["student_id"] == s2.id else s2
+        assert "élève à séparer" in issue["reason"] and placed_first.display_name in issue["reason"]
+
+    def test_mef_sans_classe_non_place_en_tete_de_liste(self, db_session):
+        _, ref_grade, mef, (div_a,) = _make_scaffold(db_session, division_count=1, forecast_per_division=1)
+        for i in range(2):
+            _make_student(db_session, div_a, mef, first_name=f"E{i}")
+        orphan_mef = Mef.create(db_session, {
+            "school_id": mef.school_id, "code_national": "MEF_ORPHELIN", "name": "6EME ULIS", "ref_grade_id": ref_grade.id,
+            "max_students_per_class": 12, "forecast_student_count": 1,
+        })
+        orphan = Student.create(db_session, {"first_name": "Zoé", "last_name": "Seule", "mef_id": orphan_mef.id})
+
+        wizard = WizardStudentClassAssignment(id=1)
+        rows = wizard.rpc_preview(db_session, ref_grade.id, **_default_criteria())["issue_rows"]
+
+        assert rows[0]["student_label"] == orphan.display_name
+        assert rows[0]["division_label"] == "—" and "Non placé" in rows[0]["reason"]
+        assert rows[0]["mef_label"] == "6EME ULIS"
+        assert [row["id"] for row in rows] == list(range(len(rows)))
+        assert any("au-delà de l'effectif prévu" in row["reason"] for row in rows[1:])

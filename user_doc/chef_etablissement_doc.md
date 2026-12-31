@@ -788,7 +788,8 @@ l'élève a une classe, ce MEF doit faire partie des MEF liés à sa classe.
 connus avant d'être affectés. L'import SIECLE (Import / exports › Flux SIECLE BEE) crée sans classe
 un élève que le fichier ne rattache à aucune classe, et son bilan indique combien. L'assistant
 **▶ Affecter les élèves aux classes** leur donne ensuite une classe, en même temps qu'il peut
-redistribuer les autres ; on peut aussi la choisir à la main sur la fiche. Le filtre « Sans
+redistribuer les autres (son aperçu liste par leur nom les élèves non placés, ou placés malgré une
+règle — effectif prévu dépassé, élève à séparer, regroupement impossible —, avec la raison) ; on peut aussi la choisir à la main sur la fiche. Le filtre « Sans
 classe » de la liste des élèves les retrouve, et le tableau de bord les compte (« Élèves sans
 classe »). Tant qu'il n'a pas de classe, un élève n'a pas d'emploi du temps (sauf les cours où il
 est détaché, §8.4), n'est réparti dans aucun groupe de spécialité, et n'entre pas dans les
