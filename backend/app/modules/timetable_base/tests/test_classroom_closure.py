@@ -36,7 +36,7 @@ def db_session():
     Base.metadata.create_all(bind=test_engine)
     db = TestSessionLocal()
     try:
-        school = School.create(db, {"uai": "1234567A", "name": "Lycée Test"})
+        School.create(db, {"uai": "1234567A", "name": "Lycée Test"})
         db.commit()
         yield db
     finally:

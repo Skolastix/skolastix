@@ -7,7 +7,7 @@ Droits (core/security.json) : le groupe « Export de données » lit ses modèle
 crée, modifie ou supprime que les siens ; Consultation lit les siens et ceux partagés.
 """
 import json
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import Boolean, ForeignKey, String, Text
 from sqlalchemy import false as sa_false
@@ -15,6 +15,9 @@ from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, constrains, mark_as_copy
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.core.models.user import User
 
 
 class ExportTemplate(Base):

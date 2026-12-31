@@ -1,8 +1,13 @@
+from typing import TYPE_CHECKING
+
 from sqlalchemy import Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.app.core.i18n import N_
 from backend.app.core.models.base import Base, mark_as_copy
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.base_school.models.subject import Subject
 
 
 class Discipline(Base):

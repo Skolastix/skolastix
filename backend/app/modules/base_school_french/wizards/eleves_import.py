@@ -190,7 +190,6 @@ def _bool01(value) -> bool:
 def _build_plan(db: Session, students_flux, parents_flux, school: School, selection: dict) -> dict:
     plan = {key: {"create": [], "update": [], "skipped": []} for key, _label in ENTITY_LABELS}
 
-    resolved_students = {}  # eleve_id (fichier) -> Student existant ou None si à créer/skip
     if students_flux and selection.get("students"):
         for eleve in students_flux.students:
             libelle = f"{eleve['first_name'] or ''} {eleve['last_name'] or ''}".strip() or eleve["eleve_id"]

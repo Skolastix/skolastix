@@ -157,7 +157,7 @@ class TestTimetableRegistry:
 class TestTimetableCourseResolution:
     def test_leaf_placed_course_appears_on_teacher_timetable(self, db_session):
         school, subject, teacher, division, timeslot = _make_base(db_session)
-        course = Course.create(db_session, {
+        Course.create(db_session, {
             "subject_id": subject.id, "school_id": school.id, "timeslot_id": timeslot.id,
             "teacher_ids": [teacher.id], "division_ids": [division.id],
         })

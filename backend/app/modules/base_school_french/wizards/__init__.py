@@ -1,1 +1,1 @@
-from . import eleves_import, eleves_export, sts_import, omogen_settings  # noqa: F401
+from . import eleves_export, eleves_import, omogen_settings, sts_import  # noqa: F401

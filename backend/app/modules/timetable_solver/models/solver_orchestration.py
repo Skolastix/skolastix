@@ -239,7 +239,7 @@ class SolverState:
         if stop_already_requested and solver is not None:
             try:
                 solver.terminate_early()
-            except Exception:
+            except Exception:  # noqa: BLE001 — arrêt au mieux : le calcul a pu finir entre-temps
                 pass
 
     @classmethod
@@ -359,7 +359,7 @@ class SolverState:
             if state.active_solver:
                 try:
                     state.active_solver.terminate_early()
-                except Exception:
+                except Exception:  # noqa: BLE001 — arrêt au mieux : le calcul a pu finir entre-temps
                     pass
 
     @classmethod
@@ -543,7 +543,7 @@ def _run_job_phases(db, db_session, school_id, slug, kind, phases, state=None):
         state.mark_failed(slug)
         try:
             clear_exclusive_mode(db, outcome="failed")
-        except Exception:
+        except Exception:  # noqa: BLE001 — nettoyage après échec : l'erreur d'origine est re-levée juste après
             db.rollback()
         raise e
     finally:

@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import Boolean, ForeignKey, Integer, String
 from sqlalchemy import true as sa_true
@@ -6,6 +6,14 @@ from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from backend.app.core.i18n import N_
 from backend.app.core.models.base import Base, batch_value, exposed, related_field
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.base_school.models.discipline import Discipline
+    from backend.app.modules.base_school.models.division import Division
+    from backend.app.modules.base_school.models.ref_grade import RefGrade
+    from backend.app.modules.base_school.models.school import School
+    from backend.app.modules.base_school.models.service import Service
+    from backend.app.modules.base_school.models.subject import Subject
 
 
 class Mef(Base):

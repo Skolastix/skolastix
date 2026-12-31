@@ -8,7 +8,7 @@ pas un niveau de contrôle en plus).
 Plusieurs lignes pour un même (modèle, groupe) se combinent en OR ; AUCUNE ligne pour un modèle =
 aucun accès, pour quiconque (voir CRUDMixin, base.py).
 """
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import Boolean, Column, ForeignKey, Integer, String, Table, Text
 from sqlalchemy import false as sa_false
@@ -16,6 +16,9 @@ from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.core.models.user import User
 
 res_group_implied = Table(
     "res_group_implied",

@@ -47,7 +47,7 @@ def _resource_title(resource: str) -> str:
 
     try:
         title = walk(assembled_ui())
-    except Exception:  # arbre indisponible (tests sans modules, démarrage) : le nom technique suffit
+    except Exception:  # noqa: BLE001 — arbre indisponible (tests sans modules, démarrage) : le nom technique suffit
         title = None
     return translate_detail(title) if title else resource
 

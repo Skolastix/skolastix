@@ -90,7 +90,7 @@ def db_session():
     Base.metadata.create_all(bind=test_engine)
     db = TestSessionLocal()
     try:
-        school = School.create(db, {"uai": "1234567A", "name": "Lycée Test"})
+        School.create(db, {"uai": "1234567A", "name": "Lycée Test"})
 
         from backend.app.core.models.system_setting import SystemSetting
         SystemSetting.create(db, {"key": "STANDARD_TIMESLOT_DURATION", "value": "30"})
@@ -127,8 +127,8 @@ def test_solver_resolves_timetable(db_session: Session):
 
     d1 = Division.create(db_session, {"code": "DIV_6E", "name": "6ème", "student_count": 25, "color": "#CCCCCC", "school_id": school.id})
 
-    ts1 = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 480})
-    ts2 = Timeslot.create(db_session, {"day_of_week": 2, "minutes_from_midnight": 480})
+    Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 480})
+    Timeslot.create(db_session, {"day_of_week": 2, "minutes_from_midnight": 480})
 
     course1 = Course.create(db_session, {"subject_id": subject.id, "teacher_ids": [t1.id], "division_ids": [d1.id], "school_id": school.id, "duration_minutes": 30})
     course2 = Course.create(db_session, {"subject_id": subject.id, "teacher_ids": [t1.id], "division_ids": [d1.id], "school_id": school.id, "duration_minutes": 30})
@@ -181,7 +181,7 @@ def test_solver_group_link_and_week_alternation(db_session: Session):
 
     d1 = Division.create(db_session, {"code": "DIV_A", "name": "Div A", "student_count": 25, "color": "#CCCCCC", "school_id": school.id})
 
-    ts1 = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 480})
+    Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 480})
 
     # CORRECTION DU TEST : Création de DEUX partitions distinctes
     partition1 = Partition.create(db_session, {"code": "PART_LANG", "name": "Partition Langues", "division_id": d1.id})
@@ -346,7 +346,7 @@ def test_solver_prevents_day_overflow(db_session: Session):
     teacher = Teacher.create(db_session, {"code": "T_OVERFLOW2", "first_name": "Prof", "last_name": "Overflow2", "school_id": school.id})
 
     # On crée deux créneaux : 17h00 et 17h30 (le dernier) sur le jour 1.
-    ts1 = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 1020})
+    Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 1020})
     ts2 = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 1050})
 
     # On crée un cours de 60 minutes
@@ -599,7 +599,7 @@ def test_course_heatmap_with_indisponibility(db_session: Session):
     ts2 = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 540})
 
     # Ajouter le vœu INDISPONIBLE (Unsuited) pour ts2 pour ce professeur
-    pref = ResourcePreference.create(db_session, {
+    ResourcePreference.create(db_session, {
         "resource_type": "Teacher",
         "resource_id": teacher.id,
         "timeslot_id": ts2.id,
@@ -664,7 +664,7 @@ def test_course_heatmap_detects_conflicts_for_course_and_others(db_session: Sess
     })
 
     # Cours DÉJÀ PLACÉ à ts1, partageant le même enseignant.
-    other_course = Course.create(db_session, {
+    Course.create(db_session, {
         "subject_id": subject.id, "school_id": school.id, "duration_minutes": 30,
         "teacher_ids": [teacher.id], "timeslot_id": ts1.id,
     })
@@ -973,7 +973,7 @@ def test_course_to_course_constraints(db_session: Session):
     course_sim_1 = Course.create(db_session, {"subject_id": subject.id, "teacher_ids": [t1.id], "school_id": school.id, "week_type": "W", "duration_minutes": 60})
     course_sim_2 = Course.create(db_session, {"subject_id": subject.id, "teacher_ids": [t2.id], "school_id": school.id, "week_type": "W", "duration_minutes": 60})
 
-    ctc_sim = CourseToCourseConstraint.create(db_session, {"type": "FORCE_SAME_SCOPE", "scope": "SLOT", "is_optional": False, "label": "Force Same Scope Test", "course_ids": [course_sim_1.id, course_sim_2.id]})
+    CourseToCourseConstraint.create(db_session, {"type": "FORCE_SAME_SCOPE", "scope": "SLOT", "is_optional": False, "label": "Force Same Scope Test", "course_ids": [course_sim_1.id, course_sim_2.id]})
 
     # 3. Test ORDER : course_ord_a doit passer avant course_ord_b
     course_ord_a = Course.create(db_session, {"subject_id": subject.id, "teacher_ids": [t1.id], "school_id": school.id, "week_type": "W", "duration_minutes": 60})
@@ -995,25 +995,25 @@ def test_course_to_course_constraints(db_session: Session):
     course_forbid_1 = Course.create(db_session, {"subject_id": subject.id, "teacher_ids": [t1.id], "school_id": school.id, "week_type": "W", "duration_minutes": 60})
     course_forbid_2 = Course.create(db_session, {"subject_id": subject.id, "teacher_ids": [t2.id], "school_id": school.id, "week_type": "W", "duration_minutes": 60})
 
-    ctc_forbid = CourseToCourseConstraint.create(db_session, {"type": "FORBID_SAME_SCOPE", "scope": "DAY", "is_optional": False, "label": "Forbid Same Scope Test", "course_ids": [course_forbid_1.id, course_forbid_2.id]})
+    CourseToCourseConstraint.create(db_session, {"type": "FORBID_SAME_SCOPE", "scope": "DAY", "is_optional": False, "label": "Forbid Same Scope Test", "course_ids": [course_forbid_1.id, course_forbid_2.id]})
 
     # 5. Test FORBID_CONSECUTIVE : course_cons_1 et course_cons_2 ne doivent pas se suivre directement
     course_cons_1 = Course.create(db_session, {"subject_id": subject.id, "teacher_ids": [t1.id], "school_id": school.id, "week_type": "W", "duration_minutes": 60})
     course_cons_2 = Course.create(db_session, {"subject_id": subject.id, "teacher_ids": [t2.id], "school_id": school.id, "week_type": "W", "duration_minutes": 60})
 
-    ctc_cons = CourseToCourseConstraint.create(db_session, {"type": "FORBID_CONSECUTIVE", "is_optional": False, "label": "Forbid Consecutive Test", "course_ids": [course_cons_1.id, course_cons_2.id]})
+    CourseToCourseConstraint.create(db_session, {"type": "FORBID_CONSECUTIVE", "is_optional": False, "label": "Forbid Consecutive Test", "course_ids": [course_cons_1.id, course_cons_2.id]})
 
     # 5bis. Test FORBID_SAME_SCOPE (HALF_DAY) : course_hd_1 et course_hd_2 ne doivent pas être sur la même demi-journée
     course_hd_1 = Course.create(db_session, {"subject_id": subject.id, "teacher_ids": [t1.id], "school_id": school.id, "week_type": "W", "duration_minutes": 60})
     course_hd_2 = Course.create(db_session, {"subject_id": subject.id, "teacher_ids": [t2.id], "school_id": school.id, "week_type": "W", "duration_minutes": 60})
 
-    ctc_hd = CourseToCourseConstraint.create(db_session, {"type": "FORBID_SAME_SCOPE", "scope": "HALF_DAY", "is_optional": False, "label": "Forbid Half Day Test", "course_ids": [course_hd_1.id, course_hd_2.id]})
+    CourseToCourseConstraint.create(db_session, {"type": "FORBID_SAME_SCOPE", "scope": "HALF_DAY", "is_optional": False, "label": "Forbid Half Day Test", "course_ids": [course_hd_1.id, course_hd_2.id]})
 
     # 5ter. Test FORCE_SAME_SCOPE (CUSTOM_HALF_DAYS) : course_cust_1 et course_cust_2 doivent être dans la même tranche de 4 demi-journées (2 jours)
     course_cust_1 = Course.create(db_session, {"subject_id": subject.id, "teacher_ids": [t1.id], "school_id": school.id, "week_type": "W", "duration_minutes": 60})
     course_cust_2 = Course.create(db_session, {"subject_id": subject.id, "teacher_ids": [t2.id], "school_id": school.id, "week_type": "W", "duration_minutes": 60})
 
-    ctc_cust = CourseToCourseConstraint.create(db_session, {
+    CourseToCourseConstraint.create(db_session, {
         "type": "FORCE_SAME_SCOPE",
         "scope": "CUSTOM_HALF_DAYS",
         "custom_half_days": 4,
@@ -1206,7 +1206,6 @@ def test_subject_constraint_rules_orm(db_session: Session):
     import pytest
 
     from backend.app.modules.timetable_base.models.constraint import SubjectToSubjectConstraint
-    school = db_session.query(School).first()
     subjects = db_session.query(Subject).all()
     if len(subjects) < 2:
         sub2 = Subject(code="PHYS", code_nomenclature="NOM_PHYS", short_name="Phys", name="Physique", discipline_id=subjects[0].discipline_id)
@@ -1282,8 +1281,8 @@ def test_solver_subject_constraint_optionality(db_session: Session):
     d1 = Division.create(db_session, {"code": "DIV_OPT_S", "name": "Div Opt", "student_count": 25, "color": "#000", "school_id": school.id})
 
     # Create 2 timeslots on the SAME day
-    ts1 = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 480})
-    ts2 = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 540})
+    Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 480})
+    Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 540})
 
     # Sans GridDaySettings explicite, la fin de journée retombe sur max(timeslot) + pas standard
     # (30 min) — insuffisant pour un cours de 60 min posé sur ts2 (déborderait). On fixe une vraie
@@ -1358,8 +1357,8 @@ def test_solver_subject_constraint_division_scope(db_session: Session):
     d2 = Division.create(db_session, {"code": "DIV_SCP_2", "name": "Div Scp 2", "student_count": 25, "color": "#000", "school_id": school.id})
 
     # Create 2 timeslots on the SAME day
-    ts1 = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 480})
-    ts2 = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 540})
+    Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 480})
+    Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 540})
 
     # Sans GridDaySettings explicite, la fin de journée retombe sur max(timeslot) + pas standard
     # (30 min) — insuffisant pour un cours de 60 min posé sur ts2 (déborderait). On fixe une vraie
@@ -1384,7 +1383,7 @@ def test_solver_subject_constraint_division_scope(db_session: Session):
     db_session.commit()
 
     # Constraint applies only to D1
-    rc = SubjectToSubjectConstraint.create(db_session, {
+    SubjectToSubjectConstraint.create(db_session, {
         "target_subject_a_id": sub_a.id,
         "target_subject_b_id": sub_b.id,
         "incompatible_same_day": True,
@@ -1475,14 +1474,14 @@ def setup_group_course_order_scenario(db_session, enum_value, pin_c1_day, pin_c2
                 timeslots[day] = ts.id
 
     # c1 = FULL CLASS
-    c1 = Course.create(db_session, {"school_id": sch.id, "subject_id": sub.id, "duration_minutes": 60, "division_ids": [div.id], "timeslot_id": timeslots[pin_c1_day], "is_pinned": True})
+    Course.create(db_session, {"school_id": sch.id, "subject_id": sub.id, "duration_minutes": 60, "division_ids": [div.id], "timeslot_id": timeslots[pin_c1_day], "is_pinned": True})
 
     # c2 = GROUP CLASS 1
-    c2 = Course.create(db_session, {"school_id": sch.id, "subject_id": sub.id, "duration_minutes": 60, "class_part_ids": [cp1.id], "timeslot_id": timeslots[pin_c2_day], "is_pinned": True})
+    Course.create(db_session, {"school_id": sch.id, "subject_id": sub.id, "duration_minutes": 60, "class_part_ids": [cp1.id], "timeslot_id": timeslots[pin_c2_day], "is_pinned": True})
 
     if pin_c3_day:
         # c3 = GROUP CLASS 2
-        c3 = Course.create(db_session, {"school_id": sch.id, "subject_id": sub.id, "duration_minutes": 60, "class_part_ids": [cp2.id], "timeslot_id": timeslots[pin_c3_day], "is_pinned": True})
+        Course.create(db_session, {"school_id": sch.id, "subject_id": sub.id, "duration_minutes": 60, "class_part_ids": [cp2.id], "timeslot_id": timeslots[pin_c3_day], "is_pinned": True})
 
     SubjectToSubjectConstraint.create(db_session, {
         "target_subject_a_id": sub.id,
@@ -2710,7 +2709,7 @@ def test_solverforge_heatmap_matches_timefold_heatmap(db_session: Session):
     ts1 = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 480})
     ts2 = Timeslot.create(db_session, {"day_of_week": 2, "minutes_from_midnight": 480})
 
-    other_course = Course.create(db_session, {
+    Course.create(db_session, {
         "subject_id": subject.id, "school_id": school.id, "duration_minutes": 60,
         "teacher_ids": [teacher.id], "timeslot_id": ts1.id,
     })
@@ -6538,7 +6537,7 @@ def test_classroom_group_capacity_excludes_unsuited_leaf_from_available_count(db
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
     group = Classroom.create(db_session, {"code": "GRP_UNS", "name": "Groupe Unsuited", "school_id": school.id})
-    room_ok = Classroom.create(db_session, {"code": "R_UNS_OK", "name": "Room OK", "school_id": school.id, "parent_classroom_id": group.id})
+    Classroom.create(db_session, {"code": "R_UNS_OK", "name": "Room OK", "school_id": school.id, "parent_classroom_id": group.id})
     room_unsuited = Classroom.create(db_session, {"code": "R_UNS_BAD", "name": "Room Unsuited", "school_id": school.id, "parent_classroom_id": group.id})
     ts1 = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 480})
     db_session.commit()
@@ -6974,7 +6973,7 @@ def test_non_teaching_staff_conflict_detects_same_staff_same_slot(db_session: Se
     ts1 = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 480})
     db_session.commit()
 
-    other_course = Course.create(db_session, {
+    Course.create(db_session, {
         "subject_id": subject.id, "school_id": school.id, "duration_minutes": 30,
         "non_teaching_staff_ids": [staff.id], "timeslot_id": ts1.id,
     })
@@ -7254,7 +7253,7 @@ def test_classroom_assignment_respects_preferences(db_session: Session):
     group = Classroom.create(db_session, {"code": "GRP", "name": "Grp", "school_id": school.id})
     l_unsuited = Classroom.create(db_session, {"code": "UNS", "name": "Salle interdite", "school_id": school.id, "capacity": 30, "parent_classroom_id": group.id})
     l_preferred = Classroom.create(db_session, {"code": "PREF", "name": "Salle préférée", "school_id": school.id, "capacity": 30, "parent_classroom_id": group.id})
-    l_other = Classroom.create(db_session, {"code": "OTH", "name": "Salle neutre", "school_id": school.id, "capacity": 30, "parent_classroom_id": group.id})
+    Classroom.create(db_session, {"code": "OTH", "name": "Salle neutre", "school_id": school.id, "capacity": 30, "parent_classroom_id": group.id})
 
     teacher.update(db_session, {"preferred_classroom_id": l_preferred.id})
     ResourcePreference.create(db_session, {
@@ -7567,7 +7566,7 @@ def test_classroom_assignment_division_preferred_room_reward(db_session: Session
 
     group = Classroom.create(db_session, {"code": "GRP-DIVPREF", "name": "Grp", "school_id": school.id})
     l_preferred = Classroom.create(db_session, {"code": "DPREF", "name": "Salle préférée division", "school_id": school.id, "parent_classroom_id": group.id})
-    l_other = Classroom.create(db_session, {"code": "DOTH", "name": "Salle neutre", "school_id": school.id, "parent_classroom_id": group.id})
+    Classroom.create(db_session, {"code": "DOTH", "name": "Salle neutre", "school_id": school.id, "parent_classroom_id": group.id})
 
     division.update(db_session, {"preferred_classroom_id": l_preferred.id})
 

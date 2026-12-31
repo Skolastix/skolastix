@@ -1,3 +1,6 @@
+# ruff: noqa: BLE001
+# Script de démonstration (Playwright, edge-tts, moviepy) : chaque étape est faite au mieux, une
+# étape ratée (élément absent, réseau, voix indisponible) est affichée et l'enregistrement continue.
 """
 Script d'automatisation de démonstration vidéo - Projet Skolastix (V3 — voix edge-tts)
 

@@ -62,7 +62,7 @@ def read(content: bytes, sheet: Optional[str] = None) -> Table:
     check_archive(content)
     try:
         document = load(io.BytesIO(content))
-    except Exception as error:  # odfpy lève des erreurs de natures diverses sur un fichier abîmé
+    except Exception as error:  # noqa: BLE001 — odfpy lève des erreurs de natures diverses sur un fichier abîmé
         raise DataExchangeFormatError(_("Classeur LibreOffice illisible : {error}", error=error))
     tables = document.spreadsheet.getElementsByType(OdfTable)
     if not tables:

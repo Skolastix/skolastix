@@ -1,5 +1,5 @@
 from datetime import date
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import JSON, Boolean, Column, Date, Enum, ForeignKey, Integer, String, Table
 from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
@@ -9,6 +9,15 @@ from backend.app.core.models.base import Base, mark_as_copy, onchange
 from backend.app.core.models.user import HasUserAccount
 from backend.app.modules.base_school.models.document_language import HasDocumentLanguage, document_language_column
 from backend.app.modules.base_school.models.gender import Gender, gender_field_info
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.core.models.user import User
+    from backend.app.modules.base_school.models.discipline import Discipline
+    from backend.app.modules.base_school.models.ref_city import RefCity
+    from backend.app.modules.base_school.models.ref_country import RefCountry
+    from backend.app.modules.base_school.models.ref_title import RefTitle
+    from backend.app.modules.base_school.models.school import School
+    from backend.app.modules.base_school.models.subject import Subject
 
 teacher_subjects = Table(
     "teacher_subjects",

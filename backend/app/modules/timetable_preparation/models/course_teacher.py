@@ -1,10 +1,15 @@
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import ForeignKey, Integer
 from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, constrains
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.base_school.models.teacher import Teacher
+    from backend.app.modules.timetable_base.models.course import Course
+    from backend.app.modules.timetable_preparation.models.ref_weighting_coefficient import RefWeightingCoefficient
 
 
 class CourseTeacherWeighting(Base):

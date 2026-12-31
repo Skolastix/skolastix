@@ -1,1 +1,7 @@
-from . import course_generation, teacher_assignment, specialty_group_generation, specialty_group_creation, student_class_assignment  # noqa: F401
+from . import (  # noqa: F401
+    course_generation,
+    specialty_group_creation,
+    specialty_group_generation,
+    student_class_assignment,
+    teacher_assignment,
+)

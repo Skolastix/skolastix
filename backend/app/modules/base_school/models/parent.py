@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import Boolean, Enum, ForeignKey, Integer, String
 from sqlalchemy import false as sa_false
@@ -9,6 +9,14 @@ from backend.app.core.models.base import Base
 from backend.app.core.models.user import HasUserAccount
 from backend.app.modules.base_school.models.document_language import HasDocumentLanguage, document_language_column
 from backend.app.modules.base_school.models.gender import Gender, gender_field_info
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.core.models.user import User
+    from backend.app.modules.base_school.models.ref_city import RefCity
+    from backend.app.modules.base_school.models.ref_country import RefCountry
+    from backend.app.modules.base_school.models.ref_job import RefJob
+    from backend.app.modules.base_school.models.ref_title import RefTitle
+    from backend.app.modules.base_school.models.student import StudentParentLink
 
 
 class Parent(HasUserAccount, HasDocumentLanguage, Base):

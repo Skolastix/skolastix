@@ -1,11 +1,17 @@
 import enum
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any, Optional
 
 from sqlalchemy import Column, Enum, ForeignKey, Integer, String, Table
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, constrains
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from sqlalchemy.orm import Session
+
+    from backend.app.modules.base_school.models.period import Period
+    from backend.app.modules.timetable_base.models.timeslot import Timeslot
 
 
 class WeekType(str, enum.Enum):

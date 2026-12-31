@@ -1319,7 +1319,7 @@ def test_generic_update_endpoint_persists_late_recompute(db_session: Session):
     parent = Course.create(db_session, {
         "subject_id": subject.id, "school_id": school.id, "is_composed": True, "teacher_ids": [teacher.id],
     })
-    child = Course.create(db_session, {
+    Course.create(db_session, {
         "subject_id": subject.id, "school_id": school.id, "parent_id": parent.id, "teacher_ids": [teacher.id],
     })
     assert parent.decomposition_status == "FULLY_VENTILATED"
@@ -1380,7 +1380,7 @@ def test_course_parent_week_type_cascade(db_session: Session):
     assert parent.week_type == WeekType.W
     
     # 2. Ajout d'un enfant en semaine A -> le parent doit devenir A
-    child1 = Course.create(db_session, {
+    Course.create(db_session, {
         "subject_id": subject.id,
         "school_id": school.id,
         "parent_id": parent.id,

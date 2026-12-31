@@ -13,7 +13,7 @@ Le calcul de ce que l'élève suit réellement (règle de priorité, plage commu
 """
 import enum
 from datetime import date
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import Date, Enum, ForeignKey, Integer
 from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
@@ -21,6 +21,10 @@ from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, constrains, exposed
 from backend.app.core.richtext import RichText
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.base_school.models.student import Student, StudentAccompanimentProject
+    from backend.app.modules.timetable_base.models.course import Course
 
 
 class StudentCourseAdjustmentMode(str, enum.Enum):

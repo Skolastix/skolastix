@@ -34,7 +34,7 @@ def _postgres_available() -> bool:
         import psycopg
         with psycopg.connect("dbname=postgres host=/var/run/postgresql", connect_timeout=3):
             return True
-    except Exception:
+    except Exception:  # noqa: BLE001 — pilote absent ou serveur arrêté : PostgreSQL indisponible
         return False
 
 

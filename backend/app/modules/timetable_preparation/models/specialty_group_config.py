@@ -1,11 +1,15 @@
 import math
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import ForeignKey, Integer, func
 from sqlalchemy.orm import Mapped, Session, mapped_column, object_session, relationship
 
 from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, constrains, exposed, requires_access
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.base_school.models.ref_grade import RefGrade
+    from backend.app.modules.base_school.models.subject import Subject
 
 
 def default_specialty_group_minutes(ref_grade) -> int:

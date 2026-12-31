@@ -1,10 +1,15 @@
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import Boolean, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.app.core.i18n import N_
 from backend.app.core.models.base import Base, mark_as_copy
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.base_school.models.discipline import Discipline
+    from backend.app.modules.base_school.models.family import Family
+    from backend.app.modules.base_school.models.mef import MefService
 
 
 class Subject(Base):

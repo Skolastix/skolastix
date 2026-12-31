@@ -1,3 +1,7 @@
+# ruff: noqa: I001
+# Ordre des imports voulu, à ne pas trier : `Base` et les modèles du socle d'abord, puis les modules
+# à effets de bord (paramètres système, tables hors ORM, écouteurs), puis le chargement des modules
+# de l'instance (`load_modules`), qui s'appuie sur tout ce qui précède.
 from backend.app.core.models.base import Base
 from backend.app.core.models.user import User, UserIdentityProvider
 from backend.app.core.models.password_reset_token import PasswordResetToken
@@ -6,6 +10,13 @@ from backend.app.core.models.custom_filter import CustomFilter
 from backend.app.core.models.system_setting import SystemSetting
 from backend.app.core.models.export_template import ExportTemplate
 from backend.app.core.models.data_import_mapping import DataImportMapping
+
+# Modèles du socle, donnés par ce paquet (`from backend.app.core.models import User`).
+__all__ = [
+    "Base", "User", "UserIdentityProvider", "PasswordResetToken", "ResGroup", "IrModelAccess",
+    "CustomFilter", "SystemSetting", "ExportTemplate", "DataImportMapping",
+]
+
 # Paramètre système de l'import générique (plafond de lignes), déclaré avant la publication du schéma.
 import backend.app.core.data_exchange.settings  # noqa: E402,F401
 # Nom de la base (paramètre système) et résumé d'une base pour le sélecteur, que les modules complètent.

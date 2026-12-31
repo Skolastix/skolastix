@@ -1,1 +1,1 @@
-from . import models, wizards, reports  # noqa: F401
+from . import models, reports, wizards  # noqa: F401

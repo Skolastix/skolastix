@@ -529,7 +529,7 @@ class TestWizard:
 
     def test_apply_writes_proposals_and_skips_newly_locked_services(self, db_session):
         school, discipline, subject, ref_grade, mef, division, mef_division, mef_service, service = _base_setup(db_session)
-        teacher = _make_teacher(db_session, school, "T1", discipline, discipline_minutes=120)
+        _make_teacher(db_session, school, "T1", discipline, discipline_minutes=120)
         service.update(db_session, {"weekly_duration_full_class_minutes": 60})
 
         wizard = WizardTeacherAssignment.read(db_session)[0]

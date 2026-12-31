@@ -66,23 +66,11 @@
    "arg-type": 1,
    "list-item": 1
   },
-  "backend/app/core/models/access.py": {
-   "name-defined": 1
-  },
   "backend/app/core/models/base.py": {
    "assignment": 8,
    "attr-defined": 25,
    "union-attr": 11,
    "var-annotated": 4
-  },
-  "backend/app/core/models/custom_filter.py": {
-   "name-defined": 1
-  },
-  "backend/app/core/models/export_template.py": {
-   "name-defined": 1
-  },
-  "backend/app/core/models/password_reset_token.py": {
-   "name-defined": 1
   },
   "backend/app/core/models/system_setting.py": {
    "arg-type": 1,
@@ -94,7 +82,6 @@
   "backend/app/core/models/user.py": {
    "attr-defined": 7,
    "misc": 3,
-   "name-defined": 1,
    "union-attr": 1
   },
   "backend/app/core/modules/__init__.py": {
@@ -138,5 +125,5 @@
   }
  },
  "tool": "mypy",
- "total": 203
+ "total": 198
 }

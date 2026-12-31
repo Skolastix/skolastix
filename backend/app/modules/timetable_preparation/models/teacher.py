@@ -2,7 +2,7 @@
 Volumes horaires annexes (ARA, ARE, missions, autres établissements), totaux d'heures, plafond HSA,
 incompatibilités et préférences de niveau des enseignants (module timetable_preparation).
 """
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import Boolean, Column, ForeignKey, Integer, Table
 from sqlalchemy import false as sa_false
@@ -12,6 +12,13 @@ from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, constrains, exposed
 from backend.app.core.modules import ModelExtension
 from backend.app.modules.base_school.models.teacher import Teacher, TeacherDiscipline
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.base_school.models.ref_external_school import RefExternalSchool
+    from backend.app.modules.timetable_preparation.models.ref_ara import RefAra
+    from backend.app.modules.timetable_preparation.models.ref_are import RefAre
+    from backend.app.modules.timetable_preparation.models.ref_pacte_mission import RefPacteMission
+    from backend.app.modules.timetable_preparation.models.ref_particular_mission import RefParticularMission
 
 # Incompatibilité entre deux enseignants (portée : jamais dans la même équipe pédagogique, voir
 # backend/app/modules/timetable_preparation/models/teacher_assignment_solver.py) — stockée dans UN SEUL sens (teacher_id ->

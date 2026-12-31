@@ -239,7 +239,7 @@ class TestDbAdmin:
     def test_admin_group_member_is_db_admin(self, db_session, monkeypatch):
         user = User.create(db_session, {"first_name": "A", "last_name": "Dmin", "email": "a@example.fr"})
         UserIdentityProvider.create(db_session, {"user_id": user.id, "provider_key": "local", "external_subject": "a@example.fr"})
-        admin_group = ResGroup.create(db_session, {"name": "Admin", "user_ids": [user.id]})
+        ResGroup.create(db_session, {"name": "Admin", "user_ids": [user.id]})
         db_session.commit()
 
         monkeypatch.setattr("backend.app.core.db_registry.sessionmaker_for", lambda slug: TestSessionLocal)

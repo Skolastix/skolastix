@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import JSON, Boolean, Enum, ForeignKey, Integer, String
 from sqlalchemy import false as sa_false
@@ -9,6 +9,9 @@ from backend.app.core.models.base import Base
 from backend.app.core.models.user import HasUserAccount
 from backend.app.modules.base_school.models.document_language import HasDocumentLanguage, document_language_column
 from backend.app.modules.base_school.models.gender import Gender, gender_field_info
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.core.models.user import User
 
 
 class NonTeachingStaff(HasUserAccount, HasDocumentLanguage, Base):

@@ -136,7 +136,7 @@ def _field_label(model, field: str) -> str:
             title = make_pydantic_model(model).model_fields.get(field).title
             if title:
                 return translate_detail(str(title))
-        except Exception:  # un libellé introuvable ne doit jamais masquer l'erreur d'origine
+        except Exception:  # noqa: BLE001 — un libellé introuvable ne doit jamais masquer l'erreur d'origine
             logger.debug("Libellé introuvable pour %s.%s", getattr(model, "__name__", model), field)
     return field
 

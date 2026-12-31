@@ -6,7 +6,7 @@ application de notes aurait aussi besoin (qui enseigne quoi à qui).
 import enum
 import math
 import random
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any, Optional
 
 from sqlalchemy import Boolean, Column, Enum, ForeignKey, Integer, String, Table
 from sqlalchemy import false as sa_false
@@ -18,6 +18,9 @@ from backend.app.core.models.base import Base, constrains, exposed, mark_as_copy
 from backend.app.core.modules import ModelExtension
 from backend.app.modules.base_school.models.service import Service
 from backend.app.modules.timetable_preparation.models.mef import total_weekly_duration
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.base_school.models.division import Division
 
 # Divisions avec lesquelles une ServiceRepartition de type REDUCED mutualise son effectif réduit
 # (voir ServiceRepartition.shared_divisions / _sync_reduced_pool) — champ calculé et stocké

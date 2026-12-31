@@ -9,13 +9,17 @@ Une ligne par couple (teacher, ref_grade), générée automatiquement à la cré
 (voir Teacher.create()/RefGrade.create(), même patron que MefService/MefDivision -> Service,
 architecture.md §15.G). Consommée par backend/app/modules/timetable_preparation/models/teacher_assignment_solver.py.
 """
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import ForeignKey, Integer
 from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from backend.app.core.i18n import N_
 from backend.app.core.models.base import Base
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.base_school.models.ref_grade import RefGrade
+    from backend.app.modules.base_school.models.teacher import Teacher
 
 
 class TeacherGradePreference(Base):

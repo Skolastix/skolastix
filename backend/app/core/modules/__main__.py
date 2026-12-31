@@ -112,7 +112,7 @@ def main(argv=None) -> int:
                 continue
             try:
                 plan = upgrade_database(slug)
-            except Exception as error:  # noqa: BLE001
+            except Exception as error:  # noqa: BLE001 — une base en échec (restaurée) n'arrête pas les suivantes
                 print(f"✗ {slug} : échec, base restaurée ({error})", file=sys.stderr)
                 failures += 1
                 continue

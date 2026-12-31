@@ -139,7 +139,6 @@ def _seed_classroom_assignment(db, *, teachers: int, classrooms: int, courses: i
     en groupe, pour exercer la résolution de groupe comme les tests d'adaptateur existants),
     `courses` cours DÉJÀ placés (timeslot fixé — ce domaine ne touche jamais au placement horaire,
     voir plan salles §2) avec une exigence de salle de groupe chacun."""
-    rng = random.Random(seed)
     school = School(uai="9990002Y", name="École Comparaison SF Salles")
     school._via_crud_mixin_create = True
     db.add(school)

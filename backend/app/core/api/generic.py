@@ -430,7 +430,7 @@ def make_pydantic_model(model, all_optional=False, include_id=False, binaries=Tr
             continue
         try:
             py_type = column.type.python_type
-        except Exception:
+        except NotImplementedError:
             py_type = Any
         # Type publié imposé par le modèle (ex. SystemSetting.key : une énumération des clés
         # déclarées par les modules, calculée au moment de publier le schéma).
@@ -732,7 +732,7 @@ def make_list_endpoint(model, allowed_fields: Collection[str] = ()):
             try:
                 column_type = getattr(model, key).type.python_type
                 domain[key] = (value.lower() in ("true", "1", "yes")) if column_type == bool else column_type(value)
-            except Exception:
+            except Exception:  # noqa: BLE001 — valeur de la requête : un échec de conversion laisse la valeur brute
                 domain[key] = value
 
         # `order` : ordre demandé par l'appelant (celui d'une vue, une colonne choisie…), à la place
@@ -962,7 +962,7 @@ def make_onchange_endpoint(model):
             # lecture seule (ex: address_city_id -> RefCity.country_id).
             diff = model.process_onchange(db, payload.values, payload.field_changed)
             return {"status": "success", "diff": diff}
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 — @onchange, code métier arbitraire : l'erreur va au formulaire
             return {"status": "error", "message": str(e), "diff": {}}
     
     return onchange_endpoint
@@ -1160,7 +1160,7 @@ def make_class_call_endpoint(model):
             sig = inspect.signature(func)
             if "db" in sig.parameters:
                 kwargs["db"] = db
-        except Exception:
+        except (TypeError, ValueError):  # inspect.signature : objet sans signature lisible
             pass
             
         # Traduction des exceptions métier : core/error_handlers.py. Particulièrement important
@@ -1202,7 +1202,7 @@ def make_instance_call_endpoint(model):
             sig = inspect.signature(func)
             if "db" in sig.parameters:
                 kwargs["db"] = db
-        except Exception:
+        except (TypeError, ValueError):  # inspect.signature : objet sans signature lisible
             pass
             
         # Traduction des exceptions métier : core/error_handlers.py (voir class_call_endpoint).

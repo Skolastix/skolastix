@@ -1,10 +1,17 @@
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import Column, ForeignKey, Integer, Table
 from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, constrains, exposed, related_field, requires_access
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.base_school.models.discipline import Discipline
+    from backend.app.modules.base_school.models.group import Group
+    from backend.app.modules.base_school.models.mef import MefDivision, MefService
+    from backend.app.modules.base_school.models.subject import Subject
+    from backend.app.modules.base_school.models.teacher import Teacher
 
 service_teachers = Table(
     "service_teachers",

@@ -452,7 +452,7 @@ class TestAdminSeedCoverage:
 
 class TestNoAccessByDefault:
     def test_no_ir_model_access_row_means_no_read(self, db_session):
-        school = School.create(db_session, {"uai": "1234567A", "name": "Collège Test"})
+        School.create(db_session, {"uai": "1234567A", "name": "Collège Test"})
         user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
         group = ResGroup.create(db_session, {"name": "Sans droits"})
         group.update(db_session, {"user_ids": [user.id]})

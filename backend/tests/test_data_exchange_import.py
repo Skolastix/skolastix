@@ -211,7 +211,7 @@ class TestAllOrNothing:
 class TestOne2many:
     @pytest.fixture
     def partition(self, db):
-        division = Division.create(db, {"code": "6A", "name": "6ème A", "school_id": db.scalars(select(School)).first().id})
+        Division.create(db, {"code": "6A", "name": "6ème A", "school_id": db.scalars(select(School)).first().id})
         report = _import(db, Partition, ["code", "name", "division_id", "class_part_ids/name"],
                          [["P1", "Langues", "6ème A", "Allemand"], [None, None, None, "Espagnol"]], dry_run=False)
         assert report.applied, report.errors

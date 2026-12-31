@@ -1,5 +1,5 @@
 import enum
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import Boolean, CheckConstraint, Column, Enum, Float, ForeignKey, Integer, String
 from sqlalchemy import false as sa_false
@@ -7,6 +7,11 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.app.core.i18n import N_, _, format_duration, ngettext
 from backend.app.core.models.base import Base, exposed, onchange
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.base_school.models.division import Division
+    from backend.app.modules.base_school.models.subject import Subject
+    from backend.app.modules.timetable_base.models.course import Course
 
 
 class WeeklyOrderEnum(str, enum.Enum):

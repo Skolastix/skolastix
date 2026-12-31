@@ -357,7 +357,7 @@ class CRUDMixin:
                 if all(not table.columns[name].nullable for name in local):
                     found.append((column_order.index(local[0]), rel.key))
             keys = [key for _, key in sorted(found)]
-        except Exception:
+        except Exception:  # noqa: BLE001 — introspection défensive : aucune relation obligatoire plutôt qu'une erreur
             keys = []
         cls._required_relation_keys_cache = keys
         return keys
@@ -1830,7 +1830,7 @@ def _hybrid_sql_expression(model: Any, name: str):
     clause = getattr(expression, "__clause_element__", None)
     try:
         element = clause() if callable(clause) else expression
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 — même cas : l'expression ne se construit pas sur la classe
         return None
     return expression if isinstance(element, ColumnElement) else None
 
@@ -2033,7 +2033,7 @@ class related_field(property):
         mapped = {m.class_.__name__: m.class_ for m in mapper.registry.mappers}
         try:
             returned = typing.get_type_hints(fget, localns=mapped).get("return")
-        except Exception:  # annotation illisible : cible inconnue plutôt qu'un schéma cassé
+        except Exception:  # noqa: BLE001 — annotation illisible : cible inconnue plutôt qu'un schéma cassé
             return None
         candidates = typing.get_args(returned) or (returned,)
         return next((c for c in candidates if isinstance(c, type) and c in mapped.values()), None)

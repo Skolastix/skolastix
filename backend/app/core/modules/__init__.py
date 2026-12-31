@@ -26,7 +26,13 @@ import sys
 from pathlib import Path
 from typing import Iterable, Optional
 
-from backend.app.core.modules.extension import ModelExtension, describe_extensions, field_order, field_place, ordered_names
+from backend.app.core.modules.extension import (
+    ModelExtension,
+    describe_extensions,
+    field_order,
+    field_place,
+    ordered_names,
+)
 from backend.app.core.modules.manifest import Manifest, ModuleError, read_manifest
 
 __all__ = [
@@ -170,7 +176,7 @@ def module_manifest(name: str) -> Optional[Manifest]:
 
 def _check_field_places() -> None:
     """Chaque `info["after"]` désigne un champ qui existe (sinon le champ irait en silence en fin d'écran)."""
-    from backend.app.core.modules.extension import APPLIED, _FIELD_OWNERS, _existing_field_names
+    from backend.app.core.modules.extension import _FIELD_OWNERS, APPLIED, _existing_field_names
 
     for target in APPLIED:
         after = field_order(target)

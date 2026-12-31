@@ -109,7 +109,7 @@ class Report:
         path = self.out / f"{len(self.shots) + 1:02d}-{name}.png"
         try:
             ImageGrab.grab(bbox=bbox, all_screens=bbox is None).save(path)
-        except Exception as exc:  # session sans bureau, fenêtre disparue entre-temps…
+        except Exception as exc:  # noqa: BLE001 — session sans bureau, fenêtre disparue entre-temps…
             print(f"  (capture « {name} » impossible : {exc})", flush=True)
             return None
         self.shots.append(path.name)
@@ -187,7 +187,7 @@ def wait_until(predicate: Callable[[], bool], timeout: float, interval: float = 
         try:
             if predicate():
                 return True
-        except Exception:
+        except Exception:  # noqa: BLE001 — un prédicat qui échoue (fenêtre pas encore là…) vaut « pas encore »
             pass
         if time.monotonic() >= deadline:
             return False
@@ -268,7 +268,7 @@ def message_boxes() -> list:
 def dialog_text(window) -> str:
     try:
         return " ".join(child.window_text() for child in window.children() if child.window_text())
-    except Exception:
+    except Exception:  # noqa: BLE001 — fenêtre disparue ou illisible entre-temps : son seul titre
         return window.window_text()
 
 
@@ -608,7 +608,7 @@ def cleanup(install_root: Optional[Path]) -> None:
     for proc in skolastix_processes(install_root):
         try:
             proc.kill()
-        except Exception:
+        except Exception:  # noqa: BLE001 — nettoyage au mieux : processus déjà terminé ou inaccessible
             pass
 
 

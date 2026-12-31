@@ -16,13 +16,17 @@ ses écritures (`period_calendar_batch`) et le fait une seule fois à la fin, da
 """
 from contextlib import contextmanager
 from datetime import date, timedelta
-from typing import Iterator, Optional
+from typing import TYPE_CHECKING, Iterator, Optional
 
 from sqlalchemy import Date, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from backend.app.core.i18n import N_, _, format_date
 from backend.app.core.models.base import Base, constrains, mark_as_copy
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.base_school.models.period_type import PeriodType
+    from backend.app.modules.base_school.models.school import School
 
 # Attribut de session (pas `db.info`) : `sudo()` recopie les attributs de la session de l'utilisateur
 # dans la session système où tournent les contrôles (core/system_mode.py::_copy_ambient_flags).

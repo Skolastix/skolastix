@@ -60,7 +60,7 @@ def test_postgresql():
     try:
         import psycopg
         psycopg.connect("dbname=postgres host=/var/run/postgresql", connect_timeout=3).close()
-    except Exception:
+    except Exception:  # noqa: BLE001 — pilote absent ou serveur arrêté : test sauté
         pytest.skip("PostgreSQL local indisponible")
     name = f"klepsydrix_rename_{uuid.uuid4().hex[:8]}"
     admin = create_engine("postgresql+psycopg://@/postgres?host=/var/run/postgresql", isolation_level="AUTOCOMMIT")

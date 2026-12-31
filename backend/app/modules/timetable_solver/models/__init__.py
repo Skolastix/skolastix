@@ -18,4 +18,4 @@ for _engine in _pkgutil.iter_modules(__path__):
 # TransientModel, plus la répartition au réfectoire de la demi-pension), qui doivent donc être
 # connues au chargement. Le fichier n'importe le moteur
 # (klepsydrix_solver_py) qu'à la lecture.
-from . import timetable_quality, half_board_distribution  # noqa: F401,E402
+from . import half_board_distribution, timetable_quality  # noqa: F401,E402

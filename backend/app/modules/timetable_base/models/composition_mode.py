@@ -7,6 +7,7 @@ Les modes (1-9) appliquent ensuite la logique temporelle (alternances, décalage
 """
 
 import json
+from typing import TYPE_CHECKING
 
 from sqlalchemy.orm import Session
 
@@ -14,6 +15,9 @@ from backend.app.core.errors import AppError, declare_error_code
 from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import TransientModel
 from backend.app.modules.timetable_base.models.course import Course
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.base_school.models.group import Group, Partition
 
 
 class CompositionError(AppError):

@@ -10,7 +10,7 @@ filtre entre utilisateurs, jamais à filtrer une requête SQL — `compile_domai
 qu'en validation à l'écriture (voir _validate_domain), pour rejeter un domaine structurellement
 invalide avant qu'il n'atteigne le frontend.
 """
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import Boolean, ForeignKey, String, Text
 from sqlalchemy import false as sa_false
@@ -18,6 +18,9 @@ from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, constrains, mark_as_copy
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.core.models.user import User
 
 
 class CustomFilter(Base):
@@ -115,4 +118,4 @@ class CustomFilter(Base):
         try:
             compile_domain(target_model, self.domain, user)
         except Exception as e:
-            raise ValueError(_("Domaine de filtre invalide pour « {resource} » : {e}", resource=self.resource, e=e))
+            raise ValueError(_("Domaine de filtre invalide pour « {resource} » : {e}", resource=self.resource, e=e)) from e

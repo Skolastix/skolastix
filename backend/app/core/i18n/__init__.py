@@ -85,7 +85,7 @@ def instance_language() -> str:
     try:
         from backend.app.core.config import settings
         return normalize(getattr(settings, "language", None)) or DEFAULT_LANGUAGE
-    except Exception:  # configuration absente (outils, tests isolés)
+    except Exception:  # noqa: BLE001 — configuration absente (outils, tests isolés)
         return DEFAULT_LANGUAGE
 
 
@@ -161,7 +161,7 @@ def catalog_files(language: str) -> list[Path]:
     try:
         from backend.app.core.modules import loaded_modules
         files += [manifest.path / "i18n" / f"{language}.po" for manifest in loaded_modules()]
-    except Exception:
+    except Exception:  # noqa: BLE001 — modules non chargeables (outils, tests isolés) : catalogue du socle seul
         pass
     return [path for path in files if path.is_file()]
 
@@ -311,7 +311,8 @@ def format_time(minutes_from_midnight: Optional[int], pad_hour: bool = True) -> 
         return f"{hours:02d}h{minutes:02d}" if pad_hour else f"{hours}h{minutes:02d}"
     from datetime import time
 
-    from babel.dates import format_time as babel_format_time, get_time_format
+    from babel.dates import format_time as babel_format_time
+    from babel.dates import get_time_format
 
     pattern = get_time_format("short", locale=_format_locale(language)).pattern
     if not pad_hour:
@@ -381,7 +382,7 @@ def delivered_values() -> dict[str, dict[str, set]]:
         try:
             from backend.app.core.modules import loaded_modules
             manifests = loaded_modules()
-        except Exception:
+        except Exception:  # noqa: BLE001 — modules non chargeables (outils, tests isolés) : aucune donnée livrée
             manifests = []
         for manifest in manifests:
             for path in sorted((manifest.path / "data").glob("*.json")):

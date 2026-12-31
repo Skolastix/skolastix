@@ -668,6 +668,33 @@ traduction `_` (ruff `F402` : un `_("…")` ajouté plus tard dans ces fonctions
 lui qui faisait passer le fichier pour binaire à `grep`) ; une propriété `isDetailedView` de
 `TimetableGrid.vue` morte, en conflit avec celle du store (`vue/no-dupe-keys`).
 
+**`ruff` ramené à zéro (2026-12-31).** Corrections sûres de ruff d'abord (`I001`, `F401`), puis le
+reste à la main, sans changer le comportement. Les règles qui en sortent, pour tout code nouveau :
+
+- **Annotation d'un modèle d'un autre fichier** (`Mapped["Subject"]`, `db: "Session"`) : le nom
+  s'importe sous `if TYPE_CHECKING:`, jamais à l'exécution (les modèles se référencent en cycle ;
+  SQLAlchemy résout ces noms par son registre, pas par l'import). Aucun des 136 `F821` n'était un
+  vrai nom manquant à l'exécution.
+- **Fichiers d'enregistrement dont l'ordre d'import compte** : `# ruff: noqa: I001` en tête, avec
+  un commentaire qui dit pourquoi. C'est le cas de `core/models/__init__.py` (Base et modèles du
+  socle, puis modules à effets de bord, puis `load_modules`) et des `models/__init__.py` de
+  `base_school`, `base_school_french`, `timetable_base` et `timetable_preparation` : leur ordre est
+  celui de définition des tables (`Base.metadata.tables`), que suit la suppression en cascade
+  (`_cascade_delete_dependents`), et, pour `timetable_base`, celui des paramètres système de la
+  page Réglages. Les autres `__init__.py`, `main.py` et `conftest.py` ont été triés : une empreinte
+  de l'application (tables et colonnes dans l'ordre, relations, paramètres système, rubriques,
+  rapports, champs stockés, règles d'unicité, routes, schéma OpenAPI) est restée identique avant et
+  après, à l'ordre près de deux dictionnaires lus seulement par clé (codes d'erreur, propriétaires
+  des champs d'extension).
+- **Import gardé pour son effet de bord** : `# noqa: F401` avec la raison ; les modèles du socle
+  que donne `core/models/__init__.py` sont listés dans son `__all__`.
+- **`except Exception` voulu** (une base en panne ne bloque pas les autres, arrêt « au mieux »
+  d'un calcul, erreur de code métier rendue au formulaire…) : `# noqa: BLE001 — <raison>`, raison
+  obligatoire ; sinon, l'exception attrapée est restreinte (`inspect.signature` : `TypeError`,
+  `ValueError` ; `python_type` d'un type SQLAlchemy : `NotImplementedError`). Le script de la vidéo
+  de démonstration (`user_doc/demo_video/`), fait d'étapes « au mieux », porte un
+  `# ruff: noqa: BLE001` de fichier.
+
 ### N. SQLite, index des clés étrangères, collecte du solveur en lot, surcoût fixe des requêtes (2026-12-30)
 
 Audit d'architecture du 2026-12-29, vague 1 : [BACK-3](../archive/audit_architecture.md#back-3),

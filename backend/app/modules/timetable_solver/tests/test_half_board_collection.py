@@ -132,7 +132,7 @@ class TestMode:
 
 class TestCollecte:
     def test_sans_service_rien_n_est_collecte(self, db):
-        ctx = _scaffold(db)
+        _scaffold(db)
         for service in db.query(HalfBoardService).all():
             service.delete(db)
         problem = gather_course_placement_data(db)
@@ -228,7 +228,7 @@ class TestResumeDansLesAssistants:
 
     def test_sans_service_rien_n_est_affiche(self, db):
         from backend.app.modules.timetable_solver.models.solver_context import solver_context_html
-        ctx = _scaffold(db, with_students=False)
+        _scaffold(db, with_students=False)
         for service in db.query(HalfBoardService).all():
             service.delete(db)
         assert solver_context_html(db) == ""

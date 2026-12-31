@@ -27,6 +27,6 @@ print("Conversion du problème vers Java (fait par jpype automatiquement en gén
 try:
     sd.setWorkingSolution(problem)
     print("setWorkingSolution a fonctionné avec l'objet Python !")
-except Exception as e:
+except Exception as e:  # noqa: BLE001 — script d'essai : on affiche l'erreur, quelle qu'elle soit
     print("Erreur:", e)
 

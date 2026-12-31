@@ -7,7 +7,12 @@ from backend.app.core.i18n import N_
 from backend.app.core.models.base import Base, batch_value, exposed, mark_as_copy
 
 if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
-    from backend.app.modules.base_school.models.group import ClassPartLink
+    from backend.app.modules.base_school.models.group import ClassPartLink, Partition
+    from backend.app.modules.base_school.models.mef import Mef, MefDivision
+    from backend.app.modules.base_school.models.school import School
+    from backend.app.modules.base_school.models.service import Service
+    from backend.app.modules.base_school.models.student import Student
+    from backend.app.modules.base_school.models.teacher import Teacher
 
 class Division(Base):
     __tablename__ = "divisions"

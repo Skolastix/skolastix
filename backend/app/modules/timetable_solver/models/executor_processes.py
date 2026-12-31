@@ -221,7 +221,7 @@ class _Relay:
         if handle is not None:
             try:
                 handle.terminate_early()
-            except Exception:
+            except Exception:  # noqa: BLE001 — arrêt au mieux : le calcul a pu finir entre-temps, l'exécuteur continue
                 pass
 
     def set_solving(self, slug, solver, time_limit_seconds=None, kind=None, pipeline_step=1, pipeline_total_steps=None,
@@ -232,7 +232,7 @@ class _Relay:
         if stop:
             try:
                 solver.terminate_early()
-            except Exception:
+            except Exception:  # noqa: BLE001 — arrêt au mieux : le calcul a pu finir entre-temps, l'exécuteur continue
                 pass
         self._send({"type": "solving", "slug": slug, "kind": kind, "step": pipeline_step,
                     "total": pipeline_total_steps or 1, "limit": time_limit_seconds, "stop_rule": stop_rule})

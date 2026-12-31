@@ -8,7 +8,9 @@ from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, batch_value, constrains, exposed, mark_as_copy, related_field
 
 if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
-    from backend.app.modules.base_school.models.student import StudentClassPartLink
+    from backend.app.modules.base_school.models.division import Division
+    from backend.app.modules.base_school.models.student import Student, StudentClassPartLink
+    from backend.app.modules.base_school.models.subject import Subject
 
 # Table de jointure Many-to-Many pour Group <-> ClassPart
 group_class_parts = Table(

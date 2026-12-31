@@ -1,10 +1,16 @@
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, constrains, mark_as_copy
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.base_school.models.school import School
+    from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
+    from backend.app.modules.timetable_base.models.ref_classroom_type import RefClassroomType
+    from backend.app.modules.timetable_base.models.site import Site
 
 
 class Classroom(Base):

@@ -1,5 +1,5 @@
 import enum
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any, Optional
 
 from sqlalchemy import JSON, Boolean, Column, Enum, ForeignKey, Integer, String, Table, select
 from sqlalchemy import false as sa_false
@@ -9,6 +9,24 @@ from backend.app.core.errors import AppError, declare_error_code
 from backend.app.core.i18n import N_, _
 from backend.app.core.models.base import Base, batch_value, constrains, exposed, onchange, requires_access
 from backend.app.core.richtext import RichText
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.base_school.models.division import Division
+    from backend.app.modules.base_school.models.family import Family
+    from backend.app.modules.base_school.models.group import ClassPart, Group
+    from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
+    from backend.app.modules.base_school.models.period import Period
+    from backend.app.modules.base_school.models.period_type import PeriodType
+    from backend.app.modules.base_school.models.school import School
+    from backend.app.modules.base_school.models.student import Student
+    from backend.app.modules.base_school.models.subject import Subject
+    from backend.app.modules.base_school.models.teacher import Teacher
+    from backend.app.modules.timetable_base.models.alternation import Alternation
+    from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
+    from backend.app.modules.timetable_base.models.material import Material
+    from backend.app.modules.timetable_base.models.modality import Modality
+    from backend.app.modules.timetable_base.models.student_course_adjustment import StudentCourseAdjustment
+    from backend.app.modules.timetable_base.models.timeslot import Timeslot
 
 
 class CourseWeekType(str, enum.Enum):

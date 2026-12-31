@@ -82,7 +82,7 @@ def run_tray(app: DesktopApp, show_started_notification: bool) -> None:
         logger.info("Notification : %s", message)
         try:
             icon.notify(message, APP_NAME)
-        except Exception:  # notifications indisponibles (certains bureaux Linux) : non bloquant
+        except Exception:  # noqa: BLE001 — notifications indisponibles (certains bureaux Linux) : non bloquant
             pass
 
     app.notify = notify
@@ -99,7 +99,7 @@ def run_tray(app: DesktopApp, show_started_notification: bool) -> None:
         while not stop_refresh.wait(REFRESH_SECONDS):
             try:
                 icon.update_menu()
-            except Exception:
+            except Exception:  # noqa: BLE001 — rafraîchissement au mieux : un échec n'arrête pas la boucle
                 pass
 
     def setup(icon):

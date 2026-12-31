@@ -878,7 +878,7 @@ class TestAlignment:
         alignment = Alignment.create(db_session, {"code": "AL4", "name": "Alignement Test 4"})
         # duration_minutes=60 (plutôt que 30) sur la ligne BIWEEKLY : la somme des 2 lignes FULL_CLASS
         # (120 + 30) doit rester un multiple du créneau standard (voir _recompute_service_weekly_durations).
-        r1_a = ServiceRepartition.create(db_session, {"service_id": s1.id, "occurrence_count": 2, "duration_minutes": 60, "periodicity": "WEEKLY"})
+        ServiceRepartition.create(db_session, {"service_id": s1.id, "occurrence_count": 2, "duration_minutes": 60, "periodicity": "WEEKLY"})
         r1_b = ServiceRepartition.create(db_session, {"service_id": s1.id, "occurrence_count": 1, "duration_minutes": 60, "periodicity": "BIWEEKLY"})
         ServiceRepartition.create(db_session, {"service_id": s2.id, "occurrence_count": 2, "duration_minutes": 60, "periodicity": "WEEKLY"})
         ServiceRepartition.create(db_session, {"service_id": s2.id, "occurrence_count": 1, "duration_minutes": 60, "periodicity": "BIWEEKLY"})
@@ -927,7 +927,7 @@ class TestAlignment:
         ).one()
 
         r1 = ServiceRepartition.create(db_session, {"service_id": s1.id, "occurrence_count": 2, "duration_minutes": 60, "periodicity": "WEEKLY"})
-        r2 = ServiceRepartition.create(db_session, {"service_id": s2.id, "occurrence_count": 2, "duration_minutes": 60, "periodicity": "WEEKLY"})
+        ServiceRepartition.create(db_session, {"service_id": s2.id, "occurrence_count": 2, "duration_minutes": 60, "periodicity": "WEEKLY"})
 
         r1.update(db_session, {"occurrence_count": 5})
 

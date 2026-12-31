@@ -116,7 +116,7 @@ def test_wasm_score_equals_server_score_before_and_after_a_move(db_session: Sess
     division = Division.create(db_session, {"code": "6A", "name": "6A", "student_count": 25, "color": "#CCCCCC", "school_id": school.id})
     room = Classroom.create(db_session, {"code": "R_P", "name": "Salle P", "school_id": school.id})
     ts1 = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 480})
-    ts2 = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 510})
+    Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 510})
     ts3 = Timeslot.create(db_session, {"day_of_week": 2, "minutes_from_midnight": 480})
     db_session.commit()
     # Une salle inadaptée (dur) et un vœu « préféré » d'enseignant (medium).

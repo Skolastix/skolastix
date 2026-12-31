@@ -30,8 +30,6 @@ def test_api():
     sc2 = sm.update(problem)
     print("Python TS1 score:", sc2.hard_score if hasattr(sc2, 'hard_score') else 0)
     
-    import time
-
     from _jpyinterpreter import convert_to_java_python_like_object
     
     java_problem = convert_to_java_python_like_object(problem)
@@ -47,8 +45,6 @@ def test_api():
     fast_sd.setWorkingSolution(java_problem)
     
     # Test incremental in Python via Java proxy mutation
-    t0 = time.time()
-    
     fast_sd.beforeVariableChanged(java_target, "timeslot")
     java_target.setTimeslot(None)
     fast_sd.afterVariableChanged(java_target, "timeslot")

@@ -1,19 +1,21 @@
 import logging
 from contextlib import asynccontextmanager
+
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.sessions import SessionMiddleware
+
 from backend.app.core.config import settings
-from backend.app.core.database import check_write_token, current_db_user
-from backend.app.core.log_context import attach_to_handlers, DbSlugContextMiddleware
-from backend.app.core.route_guard import assert_all_routes_scoped, assert_unique_routes, system_scoped
-from backend.app.core.error_handlers import register_exception_handlers
-from backend.app.core.startup_checks import assert_safe_configuration
 from backend.app.core.csrf import OriginCheckMiddleware
-from backend.app.core.security_headers import SecurityHeadersMiddleware
-from backend.app.core.upload_limits import ContentLengthLimitMiddleware
+from backend.app.core.database import check_write_token, current_db_user
+from backend.app.core.error_handlers import register_exception_handlers
 from backend.app.core.instance_session import cookies_secure
+from backend.app.core.log_context import DbSlugContextMiddleware, attach_to_handlers
+from backend.app.core.route_guard import assert_all_routes_scoped, assert_unique_routes, system_scoped
 from backend.app.core.secret_key import instance_secret_key
+from backend.app.core.security_headers import SecurityHeadersMiddleware
+from backend.app.core.startup_checks import assert_safe_configuration
+from backend.app.core.upload_limits import ContentLengthLimitMiddleware
 
 # Logs applicatifs contextualisés par base (voir architecture.md, "Architecture de routage HTTP",
 # core/log_context.py::attach_to_handlers pour le détail du piège évité). Les logs d'accès uvicorn
@@ -158,6 +160,7 @@ app.add_middleware(ContentLengthLimitMiddleware)
 # Identifiant de la compilation de l'interface sur chaque réponse d'API (voir core/build_id.py) :
 # l'interface le compare au sien et propose de recharger après une mise à jour.
 from backend.app.core.build_id import BuildIdHeaderMiddleware
+
 app.add_middleware(BuildIdHeaderMiddleware)
 
 # En-têtes de sécurité sur chaque réponse (voir core/security_headers.py — portée limitée aux
@@ -177,6 +180,7 @@ app.add_middleware(DbSlugContextMiddleware)
 # Langue de la requête (voir core/i18n) : celle du navigateur avant la connexion, celle du compte
 # ensuite (posée par current_db_user).
 from backend.app.core.i18n import LanguageMiddleware
+
 app.add_middleware(LanguageMiddleware)
 
 # Un refus du moteur de droits doit être un 403 partout, y compris sur les chemins qu'aucun
@@ -199,13 +203,13 @@ def _health_payload():
 def read_health():
     return _health_payload()
 
-from backend.app.core.api.generic import router as generic_router
-from backend.app.core.api.ui_endpoints import router as ui_router
-from backend.app.core.api.instance_endpoints import router as instance_router
 from backend.app.core.api.auth_endpoints import router as auth_router
-from backend.app.core.api.report import router as report_router
-from backend.app.core.api.push_endpoints import router as push_router
 from backend.app.core.api.avatar_endpoints import router as avatar_router
+from backend.app.core.api.generic import router as generic_router
+from backend.app.core.api.instance_endpoints import router as instance_router
+from backend.app.core.api.push_endpoints import router as push_router
+from backend.app.core.api.report import router as report_router
+from backend.app.core.api.ui_endpoints import router as ui_router
 
 # current_db_user exige une session instance valide (Depends(require_instance_session)) ET résout/
 # crée le User de la base courante ; check_write_token exige l'en-tête X-Skolastix-Database (via
@@ -230,16 +234,20 @@ app.include_router(avatar_router)
 # Bail d'un calcul fait dans le navigateur marqué échu à la fermeture de la page (`sendBeacon`, sans
 # en-têtes personnalisés : la base est dans le corps) — voir core/api/exclusive_mode_endpoints.py.
 from backend.app.core.api.exclusive_mode_endpoints import router as exclusive_mode_router
+
 app.include_router(exclusive_mode_router)
 
 # Routes particulières des modules (routes.py, voir core/modules/) : mêmes dépendances que les
 # routes applicatives ci-dessus. Le garde-fou de portée (route_guard) s'applique aussi à elles.
 from backend.app.core.modules import include_module_routes
+
 include_module_routes(app, dependencies=[Depends(current_db_user), Depends(check_write_token)])
 
 # IHM compilée servie par ce process, dans tous les déploiements compilés (voir core/spa.py et
 # server.frontend_dist) — montée EN DERNIER : toutes les routes d'API ci-dessus sont essayées avant
 # le repli SPA.
 from pathlib import Path
+
 from backend.app.core.spa import SpaStaticFiles
+
 app.mount("/", SpaStaticFiles(Path(settings.server.frontend_dist), settings.API_V1_STR), name="spa")

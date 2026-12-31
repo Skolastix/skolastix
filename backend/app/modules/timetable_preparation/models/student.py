@@ -1,5 +1,5 @@
 """Critères de répartition des élèves dans les classes (module timetable_preparation)."""
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import Integer
 from sqlalchemy.orm import mapped_column
@@ -8,6 +8,9 @@ from backend.app.core.i18n import N_
 from backend.app.core.models.base import exposed
 from backend.app.core.modules import ModelExtension
 from backend.app.modules.base_school.models.student import Student
+
+if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
+    from backend.app.modules.base_school.models.student import StudentParentLink
 
 
 class StudentPlanning(ModelExtension):

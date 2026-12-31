@@ -35,7 +35,7 @@ def db_session():
     db = TestSessionLocal()
     try:
         SystemSetting.create(db, {"key": "STANDARD_TIMESLOT_DURATION", "value": "30"})
-        school = School.create(db, {"uai": "1234567A", "name": "Lycée Test"})
+        School.create(db, {"uai": "1234567A", "name": "Lycée Test"})
         discipline = Discipline.create(db, {"code": "GEN", "name": "Général"})
         Subject.create(db, {
             "code": "MATH", "code_nomenclature": "MATH", "name": "Mathématiques",
