@@ -669,7 +669,55 @@ Autres choix faits le 31 décembre, hors tableau :
 | 1 | P1 : mapping depuis les enfants existants, listes limitées au cours, aide et texte de liste vide, vocabulaire, modes en cartes radio | petit |
 | 2 | P5 (D6) : colonne Décomposition en pastille, décoration de ligne, bouton mis en avant (option `highlight` des actions), bandeau, pastille sur la carte et bouton « Décomposer… » dans la Fiche T, action sur l'anomalie du tableau de bord ; D9 : cours composé partiel en un bloc dans la vue détaillée | moyen |
 | 3 | P2 + P3 : mode simplifié (cases à cocher ; « Les unes en dessous des autres » d'abord avec « Côte à côte » seulement ; création des parties et groupes pré-remplie, D10), mini-grille au glisser-déposer, Fiches T en mode brouillon | moyen à gros |
-| 3 bis | D3 : **calcul par séance** — le moteur (SolverForge, Timefold), les statistiques de qualité et la carte de chaleur réservent chaque ressource pendant sa séance seulement (décalage, durée, semaine, périodes) ; puis « Les unes en dessous des autres » seule dans le mode simplifié. Corrige aussi le mode 6 et les modes par période (C5) | gros |
+| 3 bis | D3 : **calcul par séance** — le moteur (SolverForge, Timefold), les statistiques de qualité et la carte de chaleur réservent chaque ressource pendant sa séance seulement (décalage, durée, semaine, périodes) ; puis « Les unes en dessous des autres » seule dans le mode simplifié. Corrige aussi le mode 6 et les modes par période (C5). **Mesures de performance avant / après obligatoires** (ci-dessous) | gros |
 | 4 | P4 (D4) : barre des périodes (widget de champ), dans l'assistant seulement | petit à moyen |
 | 5 | P6 (D5) : décomposer et dissocier un cours placé ; D7 : champ calculé « à décomposer », signal des cours simples à plusieurs professeurs | petit à moyen |
 | 6 | *Plus tard, pas décidé* — P7 : proposer des barrettes (action groupée), les cours composés d'abord au placement, taux d'occupation | moyen |
+
+### Lot 3 bis : mesures de performance avant / après (obligatoires)
+
+Le calcul par séance touche le cœur des deux moteurs. Un cours composé de n séances devient n
+occupations au lieu d'une ; les contraintes de chevauchement (comparaisons deux à deux), le calcul
+des trous et la carte de chaleur ont plus à comparer. **Avant d'écrire la moindre ligne du lot, on
+mesure l'état actuel ; après, on refait exactement les mêmes mesures** et on compare. Le lot ne se
+termine pas sans ce tableau.
+
+**Jeux d'essai**, identiques avant et après (mêmes graines, même machine, rien d'autre de lourd en
+parallèle sur la VM) :
+
+- la **démonstration** (`compare_solver_engines.py --real-demo-data` : 869 cours, dont 42 cours
+  composés, 22 placés au collège et 20 à placer au lycée) ;
+- les jeux **synthétiques** de `bench_construction_order.py` (petit, moyen, gros), qui n'ont **aucun**
+  cours composé : ils montrent ce que le changement coûte à un établissement qui n'en a pas ;
+- un jeu **riche en cours composés**, à ajouter à `bench_construction_order.py` : barrettes en mode 1
+  et 3, mode 6, séances « les unes en dessous des autres », séances par période ; c'est celui où le
+  changement pèse le plus.
+
+**Mesures**, sur **Timefold et SolverForge** (serveur, et calcul dans le navigateur en WebAssembly),
+trois répétitions au moins, médiane retenue :
+
+| Mesure | Outil |
+|---|---|
+| temps jusqu'à la première solution faisable (placement automatique) | `bench_construction_order.py`, politique « faisable » |
+| cours non placés et score à budget fixe (15 s et 90 s) | `bench_construction_order.py`, politique « qualité » ; `compare_solver_engines.py` |
+| vitesse de calcul du score (mouvements évalués par seconde) | journal des moteurs |
+| mémoire maximale du calcul | mesure du processus |
+| temps de la carte de chaleur d'un cours (`GET /courses/{id}/heatmap`) et de l'aide au placement dans le navigateur (`useLocalHeatmap.ts`) | chronométrage de la requête et du Worker |
+| temps des statistiques de qualité (`timetable_quality.py`) | chronométrage de la lecture |
+
+**Seuils d'acceptation**, à confirmer avant le lot :
+
+- **sans cours composé** (jeux synthétiques) : pas de dégradation mesurable (écart dans le bruit des
+  répétitions, quelques pour cent) — un cours sans enfant doit rester une seule occupation ;
+- **avec cours composés** : au plus 20 % de vitesse de score en moins, et pas plus de cours non placés
+  à budget égal ;
+- **carte de chaleur et contrôle au dépôt** : ils restent instantanés pour l'utilisateur (moins de
+  200 ms par cours).
+
+**Si c'est trop lent** : ne découper en séances que là où c'est utile. Un cours dont chaque ressource
+est occupée sur toute sa durée et toutes ses semaines (modes 1 à 5, le cas le plus courant) garde une
+seule occupation, comme aujourd'hui ; seuls la succession, le mode 6, les séances par période et les
+décalages ou durées retouchés passent par séance.
+
+Les résultats rejoignent `architecture.md` § 26, à côté des mesures du tri de construction
+(§ 26.K, même présentation).
