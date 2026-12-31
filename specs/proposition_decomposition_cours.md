@@ -122,7 +122,7 @@ de la colonne.
   reçoivent la même partie (constaté le 29 décembre, voir le correctif du dédoublement) — piège pour
   qui veut un dédoublement.
 
-### C4. Comparaison avec EDT et Skolengo
+### C4. Comparaison avec EDT, Skolengo et Charlemagne
 
 **EDT** (fenêtre « Préciser les cours complexes », guide pratique 2023 p. 96-104 ; base de
 connaissance, fiches [27](https://docs.index-education.com/docs_fr/fr-edt-support-fiche-4130-27-creer-un-cours-complexe.php),
@@ -147,6 +147,42 @@ connaissance, fiches [27](https://docs.index-education.com/docs_fr/fr-edt-suppor
 « aligner verticalement » et « aligner horizontalement », combinables pour une matrice 2 × 2. Pas de
 création de groupes : on aligne des cours qui ont déjà leur public. C'est la limite : Skolastix, comme
 EDT, **crée** les groupes et parties manquants au moment de la décomposition (« Ressources à créer »).
+
+**Charlemagne** (Aplim, manuel d'utilisation 2023, `edt_analysis/Aplim Charlemagne EDT/`, § 8.e « Création
+manuelle d'un cours composé », § 9.4 « Assistant de création de cours composés », § 9.5, § 9.6, et la
+procédure « Assistant Bac général ») :
+
+- **de bas en haut uniquement** : « un cours composé est un assemblage d'au moins deux cours
+  simples » (ex. des cours de LV2). On filtre la fenêtre des cours, on sélectionne les cours simples,
+  on clique « Créer un cours composé ». Il n'y a pas de « cours complexe à préciser » comme dans EDT :
+  le public de chaque cours simple est déjà fixé ;
+- **une seule question d'organisation** : les cours simples sont-ils plutôt **« côte à côte »** ou **« les
+  uns en dessous des autres »** ; puis des flèches pour les ranger dans l'ordre voulu, et des réglages
+  facultatifs (jour, tranche horaire, matière, salle, durée, périodicité, fréquence, ajout d'un cours
+  simple). C'est exactement le geste décrit pour Skolengo, et la base du mode simplifié (P2) ;
+- **un assistant qui propose des regroupements** : sur quatre critères — langues vivantes (LV1, LV2,
+  LV3…), parties de classe (dédoublement, détriplement), trimestres ou semestres, alternances A / B —
+  on choisit les classes à lier, l'assistant propose des cours composés, on retire ou déplace des cours
+  simples, on fusionne deux propositions, puis on valide : tous les cours composés proposés sont créés.
+  Les quinzaines A / B y sont facultatives, « le placement les crée automatiquement » ;
+- **les groupes ne sont pas créés par la composition** : ils viennent de la gestion des groupes ou de
+  l'assistant « Bac général », qui génère d'un coup les groupes de spécialité **peuplés** et les cours
+  composés des barrettes (répartition des heures, ex. 2 h + 2 h) ;
+- **autour** : « Fusionner des cours composés », convertir un cours hebdomadaire en deux cours de
+  quinzaine (A et B), une **aire de placement** (« lier deux cours sur une période avec plus de
+  flexibilité qu'un cours composé »), un placement automatique **limité aux cours composés** pour les
+  placer d'abord (« les plus complexes à placer »), et le **taux d'occupation prévisionnel** par classe,
+  enseignant et salle, qui baisse quand on fait les barrettes.
+
+| | EDT | Skolengo | Charlemagne | Skolastix aujourd'hui |
+|---|---|---|---|---|
+| Point de départ | un cours qui porte toutes les ressources, puis « préciser » | des cours existants | des cours simples existants | les deux : « Décomposer » (haut en bas), « Regrouper » (bas en haut, 30 déc.) |
+| Organisation | 9 modes avec pictogrammes, puis retouche sur une mini-grille | aligner verticalement / horizontalement | côte à côte / les uns en dessous des autres, ordre aux flèches | 9 modes en liste, tableau des enfants |
+| Groupes et parties | créés ou repris à la précision | jamais créés | jamais créés par la composition ; assistant Bac général pour les spécialités | créés à la décomposition (« Ressources à créer ») |
+| Périodes | modes 7 à 9, barre des périodes | — | cours en trimestre / semestre, assistant | modes 7 à 9 |
+| Proposer des regroupements | — (alignements de la pré-rentrée) | — | assistant sur 4 critères | — (la démo le fait pour ses barrettes, 30 déc.) |
+| Repérer les cours à finir | colonne « R. » bleue / rouge, deux extractions | ? | — (pas de notion de précision) | anomalie bloquante, filtre « Décomposition incomplète » |
+| Placement | cours de premier niveau | ? | option « uniquement les cours composés », priorité propre | cours de premier niveau |
 
 ### C5. Impact d'un cours composé non décomposé
 
@@ -216,8 +252,8 @@ seule question : **« Comment ces séances se placent-elles ? »**
 | ☑ En même temps + ☑ L'une après l'autre (2 × 2) | deux séances en parallèle, qui échangent leurs groupes à mi-cours | 3 |
 | + ☑ **Une semaine sur deux** | chaque séance en semaine A ou B (en parallèle : 2 ; en 2 × 2 : 4) | 2, 4 |
 
-C'est la lecture « aligner verticalement / horizontalement » de Skolengo, en mots de l'emploi du
-temps. Les cas rares (5, 6, 7 à 9, dédoublements, création de parties) restent dans **« Mode complet
+C'est la lecture « aligner verticalement / horizontalement » de Skolengo et le « côte à côte / les uns
+en dessous des autres » de Charlemagne, en mots de l'emploi du temps. Les cas rares (5, 6, 7 à 9, dédoublements, création de parties) restent dans **« Mode complet
 (les 9 modes d'EDT) »**, un groupe repliable du formulaire — le mécanisme générique des assistants de
 calcul (`collapsible`, `proposition_assistants_calcul.md`, archivée).
 
@@ -284,6 +320,20 @@ grille). Proposition : autoriser la décomposition d'un cours placé quand les e
 créneau du parent (toujours vrai pour les modes 1 à 5 : même début, durée et décalages internes), en
 plaçant les enfants avec le parent. À décider (D5).
 
+### P7. Idées reprises de Charlemagne (C4)
+
+1. **Proposer des regroupements** : une action groupée « Proposer des barrettes » sur la liste des
+   cours (ou un assistant), qui fait ce que la démonstration fait déjà pour ses barrettes
+   (`emp_sts_courses.py::_group_barrettes`, 30 décembre) : réunir les cours simples d'une même famille
+   de groupes (langues, spécialités, dédoublements) qui doivent avoir lieu ensemble, montrer les
+   propositions, les faire valider. Charlemagne le fait sur quatre critères (langues, parties de classe,
+   périodes, alternances).
+2. **Placer d'abord les cours composés** : une option de l'assistant de placement automatique,
+   « uniquement les cours composés », comme Charlemagne (« les plus complexes à placer »).
+3. **Taux d'occupation prévisionnel** par classe, enseignant et salle (heures à placer rapportées aux
+   créneaux disponibles) : signale avant le calcul où le placement sera difficile, et montre ce que les
+   barrettes font gagner. À rapprocher du « bilan avant calcul » de l'assistant IA.
+
 ---
 
 ## 4. Décisions à prendre
@@ -297,6 +347,7 @@ plaçant les enfants avec le parent. À décider (D5).
 | D5 | Décomposer un cours déjà placé ? | oui, si les enfants restent dans le créneau du parent |
 | D6 | Mise en évidence : colonne + décoration de ligne, bouton dans la fiche, signal sur la grille — tout ou partie ? | les trois |
 | D7 | Compter un parent sans enfant comme un cours à placer dans l'avancement du placement ? | oui (aujourd'hui il n'est compté nulle part) |
+| D8 | Idées de Charlemagne (P7) : proposer des barrettes, placer d'abord les cours composés, taux d'occupation — lesquelles ? | proposer des barrettes et placer d'abord les cours composés |
 
 ## 5. Lots proposés
 
@@ -307,3 +358,4 @@ plaçant les enfants avec le parent. À décider (D5).
 | 3 | P2 + P3 : mode simplifié (cases à cocher, succession), mini-grille en lecture seule | moyen |
 | 4 | P4 + mini-grille modifiable : barre des périodes (widget de champ), modification des séances dans la mini-grille | moyen à gros |
 | 5 | P6 : décomposer un cours placé ; D7 : avancement du placement | petit |
+| 6 | P7 : proposer des barrettes (action groupée), « uniquement les cours composés » au placement ; taux d'occupation ensuite | moyen |
