@@ -9,6 +9,7 @@
 import { evaluateDomain, type DomainNode } from './domain';
 import type { MenuNode, PanelConfig, TileConfig as UiTileConfig } from '../types/ui';
 import { flattenPanels } from './panels';
+import { isRecord } from './records';
 import { $gettext } from '../i18n';
 
 export type TileType = 'step' | 'counter' | 'donut' | 'stats';
@@ -64,7 +65,7 @@ export function tileRecordResources(tile: TileConfig): string[] {
 }
 
 /** Comptage sur des enregistrements déjà chargés (ressource → lignes). */
-export function recordsCountOf(records: Record<string, any[] | undefined>): CountOf {
+export function recordsCountOf(records: Record<string, readonly unknown[] | undefined>): CountOf {
   return (resource, domain) => {
     const rows = resource ? records[resource] : undefined;
     return rows ? countMatching(rows, domain) : undefined;
@@ -79,12 +80,12 @@ export function tileResources(tile: TileConfig): string[] {
   return [...new Set(keys)];
 }
 
-export function filterRecords(records: any[], domain?: DomainNode | null): any[] {
+export function filterRecords<T>(records: readonly T[], domain?: DomainNode | null): readonly T[] {
   if (!domain || domain.length === 0) return records;
   return records.filter((record) => evaluateDomain(record, domain));
 }
 
-export function countMatching(records: any[], domain?: DomainNode | null): number {
+export function countMatching(records: readonly unknown[], domain?: DomainNode | null): number {
   return filterRecords(records, domain).length;
 }
 
@@ -150,8 +151,13 @@ export function sortCounters(counters: CounterResult[], stepOrder: string[], { k
 
 // --- Anneau -------------------------------------------------------------------------------
 
-export function sumField(records: any[], field: string): number {
-  return records.reduce((total, record) => total + (Number(record?.[field]) || 0), 0);
+/** Valeur numérique d'un champ d'une ligne (0 si elle est absente ou n'est pas un nombre). */
+function numberField(record: unknown, field: string): number {
+  return Number(isRecord(record) ? record[field] : undefined) || 0;
+}
+
+export function sumField(records: readonly unknown[], field: string): number {
+  return records.reduce<number>((total, record) => total + numberField(record, field), 0);
 }
 
 /** Convertit une valeur en minutes selon son unité (les heures saisies, par exemple, en Réel). */
@@ -166,7 +172,7 @@ export interface DonutData {
   compare: { label: string; needed: number; allowed: number; allowedLabel: string; exceeded: boolean } | null;
 }
 
-export function donutData(tile: TileConfig, records: any[], compareRecords: any[] = []): DonutData {
+export function donutData(tile: TileConfig, records: readonly unknown[], compareRecords: readonly unknown[] = []): DonutData {
   const rows = filterRecords(records, tile.domain);
   const segments = (tile.segments || []).map((segment, index) => ({
     label: segment.label,
@@ -204,21 +210,21 @@ export interface StatsRow {
  * Moyenne pondérée, maximum et nombre au-delà du seuil, par groupe. Le dénominateur de la moyenne
  * est la somme des poids de TOUTES les lignes du groupe, y compris celles à zéro.
  */
-export function statsRows(tile: TileConfig, records: any[]): StatsRow[] {
+export function statsRows(tile: TileConfig, records: readonly unknown[]): StatsRow[] {
   const field = tile.field || '';
-  const weightOf = (record: any) => (tile.weightField ? Number(record?.[tile.weightField]) || 0 : 1);
+  const weightOf = (record: unknown) => (tile.weightField ? numberField(record, tile.weightField) : 1);
   const rows = filterRecords(records, tile.domain);
   const groups = tile.groupBy
-    ? (tile.categories || [...new Set(rows.map((row) => row[tile.groupBy!]))].map((value) => ({ value, label: String(value) })))
+    ? (tile.categories || [...new Set(rows.map((row) => (isRecord(row) ? row[tile.groupBy!] : undefined)))].map((value) => ({ value, label: String(value) })))
     : [{ value: undefined, label: tile.title || '' }];
   return groups.map((group) => {
     const groupDomain: DomainNode = tile.groupBy ? [[tile.groupBy, '=', group.value]] : [];
     const members = filterRecords(rows, groupDomain);
-    const population = members.reduce((total, row) => total + weightOf(row), 0);
-    const weighted = members.reduce((total, row) => total + (Number(row?.[field]) || 0) * weightOf(row), 0);
-    const max = members.reduce((best, row) => Math.max(best, Number(row?.[field]) || 0), 0);
+    const population = members.reduce<number>((total, row) => total + weightOf(row), 0);
+    const weighted = members.reduce<number>((total, row) => total + numberField(row, field) * weightOf(row), 0);
+    const max = members.reduce<number>((best, row) => Math.max(best, numberField(row, field)), 0);
     const overDomain = andDomains(tile.domain, groupDomain, tile.overDomain);
-    const overCount = tile.overDomain ? filterRecords(members, tile.overDomain).reduce((total, row) => total + weightOf(row), 0) : 0;
+    const overCount = tile.overDomain ? filterRecords(members, tile.overDomain).reduce<number>((total, row) => total + weightOf(row), 0) : 0;
     return { key: String(group.value ?? 'all'), label: group.label, population, mean: population > 0 ? weighted / population : 0, max, overCount, overDomain };
   });
 }

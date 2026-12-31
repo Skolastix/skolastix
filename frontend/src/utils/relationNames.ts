@@ -10,6 +10,7 @@
 // filtrée, droit de lecture restreint, options pas encore chargées) — il n'y a plus de route qui
 // donne le nom d'un enregistrement à la demande.
 import { $gettext } from '../i18n';
+import { isRecord } from './records';
 
 /** Clé de la ligne qui porte le nom des enregistrements liés (core/api/relation_names.py). */
 export const RELATION_NAMES_KEY = 'relation_names';
@@ -21,8 +22,9 @@ function isPair(value: unknown): value is NamePair {
 }
 
 /** Noms connus des valeurs du champ `field` de la ligne `record`, par identifiant (en texte). */
-export function relationNamesOf(record: any, field: string | undefined): Record<string, string> {
-  const entry = field ? record?.[RELATION_NAMES_KEY]?.[field] : undefined;
+export function relationNamesOf(record: unknown, field: string | undefined): Record<string, string> {
+  const byField = isRecord(record) ? record[RELATION_NAMES_KEY] : undefined;
+  const entry = field && isRecord(byField) ? byField[field] : undefined;
   if (!Array.isArray(entry)) return {};
   const pairs: NamePair[] = isPair(entry) ? [entry] : entry.filter(isPair);
   const names: Record<string, string> = {};
@@ -31,7 +33,7 @@ export function relationNamesOf(record: any, field: string | undefined): Record<
 }
 
 /** Nom de la valeur `id` du champ `field` de la ligne, s'il y figure. */
-export function relationNameOf(record: any, field: string | undefined, id: unknown): string | undefined {
+export function relationNameOf(record: unknown, field: string | undefined, id: unknown): string | undefined {
   if (id === null || id === undefined || id === '') return undefined;
   return relationNamesOf(record, field)[String(id)];
 }

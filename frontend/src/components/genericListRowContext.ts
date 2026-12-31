@@ -1,5 +1,5 @@
 import type { InjectionKey } from 'vue';
-import type { RowAction } from '../types/ui';
+import type { FieldDef, ListConfig, RowAction } from '../types/ui';
 import type { ResolvedWidget } from './widgets/registry';
 import type { ListItem } from './list/listTypes';
 
@@ -24,41 +24,41 @@ export interface GenericListRowContext {
   isRowSelected: (id: number | string) => boolean;
   disableDelete: () => boolean;
   // Classes de décoration d'une ligne (ListConfig.decorations, `decoration-*` d'Odoo).
-  rowDecorations: (item: any) => string[];
+  rowDecorations: (item: ListItem) => string[];
   // Actions par ligne (RowAction, GenericList.vue) visibles pour cette ligne, et leur exécution.
-  rowActions: (item: any) => RowAction[];
-  onRowAction: (action: RowAction, item: any) => void;
-  isRowActionPending: (action: RowAction, item: any) => boolean;
-  getFieldDef: (key: string) => any;
+  rowActions: (item: ListItem) => RowAction[];
+  onRowAction: (action: RowAction, item: ListItem) => void;
+  isRowActionPending: (action: RowAction, item: ListItem) => boolean;
+  getFieldDef: (key: string) => FieldDef | undefined;
   // Widget d'une cellule (registry.ts::resolveWidget, types simples compris) : jamais nul en liste.
-  cellWidget: (key: string, item: any) => ResolvedWidget;
-  isColumnReadOnly: (key: string, item?: any) => boolean;
+  cellWidget: (key: string, item: ListItem) => ResolvedWidget;
+  isColumnReadOnly: (key: string, item?: ListItem) => boolean;
   isColumnRequired: (key: string) => boolean;
-  columnListConfig: (key: string) => any;
-  rowSource: (item: any) => any;
-  updateInline: (item: any, key: string, value: any) => void;
+  columnListConfig: (key: string) => ListConfig | undefined;
+  rowSource: (item: ListItem) => ListItem;
+  updateInline: (item: ListItem, key: string, value: unknown) => void;
   // Envoie tout de suite le brouillon de la ligne, sans attendre que le focus la quitte : pour une
   // valeur choisie dans une fenêtre (« Rechercher plus… », création — architecture.md § 31.E), le
   // focus est déjà sorti de la ligne quand le choix arrive.
-  commitInline: (item: any) => void;
-  onRowFocusOut: (item: any, event: FocusEvent) => void;
+  commitInline: (item: ListItem) => void;
+  onRowFocusOut: (item: ListItem, event: FocusEvent) => void;
   // Refus du serveur (list/useInlineEdit.ts) : message d'erreur de la cellule (null sans erreur), et
   // Échap dans une cellule en erreur — vrai si la saisie de la cellule a été annulée.
   cellError: (item: ListItem, key: string) => string | null;
   cancelCellEdit: (item: ListItem, key: string) => boolean;
   // Clic sur la ligne, ou touche Entrée sur la ligne focalisée (même chemin, voir onRowKeydown).
-  onRowClick: (item: any, event: MouseEvent | KeyboardEvent) => void;
+  onRowClick: (item: ListItem, event: MouseEvent | KeyboardEvent) => void;
   // Clavier et lecteurs d'écran (audit RGAA § 2.2, critère 7.3) — tabindex itinérant : une seule
   // ligne de donnée à tabindex 0 (la dernière focalisée, la première affichée à défaut), toutes les
   // autres à -1 ; flèches, Début/Fin, Entrée et Espace gérés par onRowKeydown. La case à cocher
   // pilote la sélection par le même chemin que le clic dans sa cellule (onRowCheckboxClick).
   rowTabIndex: (id: number | string) => 0 | -1;
-  onRowFocusIn: (item: any) => void;
-  onRowKeydown: (item: any, event: KeyboardEvent) => void;
-  onRowCheckboxClick: (item: any, event: MouseEvent) => void;
+  onRowFocusIn: (item: ListItem) => void;
+  onRowKeydown: (item: ListItem, event: KeyboardEvent) => void;
+  onRowCheckboxClick: (item: ListItem, event: MouseEvent) => void;
   // Libellé lisible d'une ligne pour les noms accessibles (« Sélectionner « 6B » »…).
-  rowLabel: (item: any) => string;
-  onDeleteItem: (item: any) => void;
+  rowLabel: (item: ListItem) => string;
+  onDeleteItem: (item: ListItem) => void;
   frozenLeftStyle: (index: number) => { position: 'sticky'; left: string } | undefined;
   isLastFrozenColumn: (index: number) => boolean;
   frozenColumnCount: () => number;

@@ -77,7 +77,7 @@
         >
           <option
             v-for="opt in fieldDef(child.field)?.options || []"
-            :key="opt.value"
+            :key="String(opt.value)"
             :value="opt.value"
             :selected="Array.isArray(child.value) && child.value.includes(opt.value)"
           >{{ opt.label }}</option>
@@ -99,7 +99,7 @@
           @change="updateConditionValueFromEvent(index, $event, child.field, child.operator)"
           @keydown.enter.prevent="submitFromValue(index, $event, child.field, child.operator)"
         >
-          <option v-for="opt in fieldDef(child.field)?.options || []" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+          <option v-for="opt in fieldDef(child.field)?.options || []" :key="String(opt.value)" :value="opt.value">{{ opt.label }}</option>
         </select>
         <input
           v-else
@@ -147,7 +147,7 @@ interface FilterableField {
   key: string;
   label: string;
   type: string;
-  options?: Array<{ value: any; label: string }>;
+  options?: Array<{ value: unknown; label: string }>;
   resource?: string;
   parentField?: string;
 }
@@ -211,7 +211,7 @@ function operatorLabel(op: DomainOperator, fieldKey: string): string {
   return OPERATOR_LABELS[op] || op;
 }
 
-function defaultValueFor(field: FilterableField | undefined, operator: DomainOperator): any {
+function defaultValueFor(field: FilterableField | undefined, operator: DomainOperator): unknown {
   if (!field) return '';
   if (field.type === 'multiselect') {
     if (operator === 'in' || operator === 'not in') return [];
@@ -281,7 +281,7 @@ function updateConditionOperator(index: number, operator: DomainOperator) {
   emit('update:node', { ...props.node, children });
 }
 
-function updateConditionValue(index: number, value: any) {
+function updateConditionValue(index: number, value: unknown) {
   const child = props.node.children[index] as DomainConditionNode;
   const children = [...props.node.children];
   children[index] = { ...child, value };

@@ -22,21 +22,22 @@ import {
 } from './useRelationAutocomplete';
 import { thumbnailVersionKey } from '../utils/avatarUrl';
 import { $gettext } from '../i18n';
+import type { ListConfig } from '../types/ui';
 
 /** Un choix de la liste : sa valeur, son libellé, et l'enregistrement lié s'il est connu. */
 export interface DropdownOption {
-  value: any;
+  value: unknown;
   label: string;
-  rawData?: any;
+  rawData?: unknown;
 }
 
 /** Source filtrée par un champ frère (attribut `domain` d'Odoo sur une relation, architecture.md § 15.R). */
 export interface DynamicOptionsSource {
   resource: string;
   filterQueryParam: string;
-  filterValue: any;
+  filterValue: unknown;
   recordIdQueryParam?: string;
-  recordId?: any;
+  recordId?: unknown;
 }
 
 export type DropdownActionKind = 'search-more' | 'quick-create' | 'create-edit';
@@ -113,8 +114,8 @@ export function useSearchableDropdown(props: SearchableDropdownSource, options: 
       filters[recordIdQueryParam] = recordId;
     }
     try {
-      const res = await fetchGenericList(resource, 0, 50, undefined, filters);
-      const fetched: DropdownOption[] = (res.items || []).map((item: Record<string, any>) => ({
+      const res = await fetchGenericList<{ id: number; display_name?: string; name?: string; code?: string }>(resource, 0, 50, undefined, filters);
+      const fetched: DropdownOption[] = (res.items || []).map((item) => ({
         value: item.id,
         label: item.display_name || item.name || item.code || String(item.id),
       }));
@@ -196,7 +197,7 @@ export function useSearchableDropdown(props: SearchableDropdownSource, options: 
   // --- « Rechercher plus… » ---
   const searchMoreOpen = ref(false);
   const searchMoreQuery = ref('');
-  const searchMoreListConfig = ref<Record<string, any> | undefined>(undefined);
+  const searchMoreListConfig = ref<ListConfig | undefined>(undefined);
   // La fenêtre « Rechercher plus… » rend le focus au champ en se fermant : ce retour ne doit pas
   // rouvrir la liste.
   let skipOpenOnFocus = false;

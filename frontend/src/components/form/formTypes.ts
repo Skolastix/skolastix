@@ -9,7 +9,7 @@ export type { FieldDef, FormConfig, DynamicOptionsFilter } from '../../types/ui'
 
 // Enregistrement tel que la fiche le manipule (brouillon, valeurs chargées, ligne d'une édition
 // groupée) : ses champs dépendent du modèle, d'où des valeurs non typées.
-export type FormRecord = Record<string, any>;
+export type FormRecord = Record<string, unknown>;
 
 export interface LayoutElement {
   type: 'field' | 'group' | 'separator' | 'newline' | 'notebook' | 'page' | 'panel' | 'alert';

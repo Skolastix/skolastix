@@ -7,7 +7,7 @@
     <div class="input-tags-wrapper" @click="focusInput">
       <div
         v-for="val in selectedOptions"
-        :key="val.value"
+        :key="String(val.value)"
         class="tag-badge"
         :class="{ 'tag-badge-highlight': isHighlighted(val.value), 'is-out-of-list': val.outOfList, 'is-colored': !!val.color, 'is-draggable': !!dragType }"
         :draggable="dragType ? 'true' : undefined"
@@ -16,7 +16,7 @@
         :title="val.outOfList ? $gettext('Valeur hors de la liste proposée') : undefined"
       >
         <!-- Widget « many2many_tags_avatar » : la photo (ou les initiales) devant le nom. -->
-        <RecordAvatar v-if="avatarField" class="tag-avatar" :src="avatarSrc((val as any).rawData)" :name="val.label" />
+        <RecordAvatar v-if="avatarField" class="tag-avatar" :src="avatarSrc(val.rawData)" :name="val.label" />
         <!-- openOnClick (§ 3.1) : l'étiquette ouvre la fiche liée. -->
         <button
           v-if="canOpenTags"
@@ -108,7 +108,7 @@
         >
           <div
             v-for="option in visibleOptions"
-            :key="option.value"
+            :key="String(option.value)"
             :id="`${listboxId}-${option.index}`"
             role="option"
             :aria-selected="isSelected(option.value) ? 'true' : 'false'"
@@ -121,7 +121,7 @@
             @mousedown.prevent="toggleOption(option)"
           >
             <span v-if="!relation" class="checkbox-indicator"><BaseIcon v-if="isSelected(option.value)" name="check" /></span>
-            <RecordAvatar v-if="avatarField" :src="avatarSrc((option as any).rawData)" :name="option.label" :size="20" />
+            <RecordAvatar v-if="avatarField" :src="avatarSrc(option.rawData)" :name="option.label" :size="20" />
             <span class="option-label">{{ option.label }}</span>
           </div>
         </div>
@@ -152,7 +152,7 @@
       :initialSearch="searchMoreQuery"
       :ids="relation.allowedIds"
       :domain="relation.domain || undefined"
-      :excludeIds="currentValues"
+      :excludeIds="currentIds"
       :listConfig="searchMoreListConfig"
       :allowCreate="relationApi.canCreate.value"
       @select="onSearchMoreSelect"
@@ -179,10 +179,12 @@ import RecordAvatar from './RecordAvatar.vue';
 import { recordAvatarUrl } from '../utils/avatarUrl';
 import { readableTextOn, HEX_COLOR_PATTERN } from '../utils/recordColors';
 import { $gettext } from '../i18n';
+import { isRecord } from '../utils/records';
 import { fallbackRelationLabel } from '../utils/relationNames';
+import type { ListRow } from '../composables/listData';
 
 const props = defineProps<{
-  modelValue: any[] | null | undefined;
+  modelValue: unknown[] | null | undefined;
   options: DropdownOption[];
   disabled?: boolean;
   placeholder?: string;
@@ -191,12 +193,12 @@ const props = defineProps<{
   // Signale (fond rouge) une valeur sélectionnée jugée insuffisamment précisée par l'appelant
   // (ex: Fiche T — ressource d'un cours composé absente de tous ses enfants). Optionnelle,
   // rétrocompatible : aucun effet si omise.
-  highlightValues?: any[];
+  highlightValues?: unknown[];
   // Capacité standard du widget many2many, symétrique de SearchableSelect.vue (many2one) — voir
   // architecture.md §15.R : options recherchées côté serveur, filtrées par un champ frère, plutôt
   // que préchargées en entier. `options`, si fourni, sert alors uniquement de repli pour garder
   // visibles les libellés des valeurs déjà sélectionnées sorties du filtre courant.
-  dynamicSource?: { resource: string; filterQueryParam: string; filterValue: any };
+  dynamicSource?: { resource: string; filterQueryParam: string; filterValue: unknown };
   // Capacité optionnelle : quand fournie, chaque tag sélectionné porte un petit select natif pour
   // choisir un "sous-mode" propre à cet item (ex: wizard de composition de cours — une classe
   // ciblée peut être "classe entière"/"dédoublement F-G"/"dédoublement Alpha"). Change la forme de
@@ -225,17 +227,21 @@ const props = defineProps<{
 
 // Avatar : la vignette servie à part, d'après l'empreinte que porte la ligne de la liste de choix —
 // jamais la photo, qu'une liste ne renvoie pas (utils/avatarUrl.ts, architecture.md § 15.AR).
-function avatarSrc(record: Record<string, unknown> | null | undefined): string | null {
+function avatarSrc(record: unknown): string | null {
   if (!props.avatarField) return null;
-  return recordAvatarUrl(props.relation?.resource, record, props.avatarField);
+  return recordAvatarUrl(props.relation?.resource, isRecord(record) ? record : null, props.avatarField);
 }
 
-function onTagDragStart(value: any, event: DragEvent) {
+function onTagDragStart(value: unknown, event: DragEvent) {
   if (props.dragType) startResourceDrag(event, props.dragType, value);
 }
 
 const emit = defineEmits<{
+  // Valeurs choisies (identifiants, `{id, mode}` avec itemModeOptions, valeurs d'une liste fixe) :
+  // leur type dépend de l'appelant, qui les reçoit sous le type de ses options.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- type de valeur propre à l'appelant
   (e: 'update:modelValue', value: any[]): void;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- type de valeur propre à l'appelant
   (e: 'change', value: any[]): void;
   // Valeurs posées par une fenêtre ou une création : à enregistrer tout de suite par une cellule
   // de liste, dont le focus a déjà quitté la ligne (voir SearchableSelect.vue).
@@ -244,7 +250,7 @@ const emit = defineEmits<{
 
 const inputRef = ref<HTMLInputElement | null>(null);
 
-interface TaggedValue { id: any; mode: string }
+interface TaggedValue { id: unknown; mode: string }
 
 // Normalise modelValue en tableau {id, mode} interne, quelle que soit la forme reçue :
 // - itemModeOptions fourni : modelValue est {id, mode}[] (ou une valeur brute pour un item pas
@@ -254,16 +260,18 @@ interface TaggedValue { id: any; mode: string }
 const currentEntries = computed<TaggedValue[]>(() => {
   if (!props.modelValue) return [];
   const raw = Array.isArray(props.modelValue) ? props.modelValue : [props.modelValue];
-  if (!props.itemModeOptions) return raw.map((v: any) => ({ id: v, mode: '' }));
+  if (!props.itemModeOptions) return raw.map((v) => ({ id: v, mode: '' }));
   const defaultMode = props.itemModeOptions[0]?.value ?? '';
-  return raw.map((v: any) => (v !== null && typeof v === 'object' && 'id' in v)
-    ? { id: v.id, mode: v.mode ?? defaultMode }
+  return raw.map((v) => (isRecord(v) && 'id' in v)
+    ? { id: v.id, mode: typeof v.mode === 'string' ? v.mode : defaultMode }
     : { id: v, mode: defaultMode });
 });
 
 // Vue plate (juste les ids) pour tout ce qui n'a pas besoin du mode : isSelected, comparaisons,
 // fallback d'options.
 const currentValues = computed(() => currentEntries.value.map(e => e.id));
+// Identifiants des valeurs choisies d'une relation : exclus de « Rechercher plus… ».
+const currentIds = computed(() => currentValues.value.filter((id): id is number | string => typeof id === 'number' || typeof id === 'string'));
 
 // Émission dans la forme attendue par l'appelant selon itemModeOptions — seul point d'écriture de
 // modelValue de tout le composant, pour ne jamais désynchroniser les deux formes possibles.
@@ -273,7 +281,7 @@ function emitEntries(entries: TaggedValue[]) {
   emit('change', value);
 }
 
-function setItemMode(id: any, mode: string) {
+function setItemMode(id: unknown, mode: string) {
   emitEntries(currentEntries.value.map(e => (String(e.id) === String(id) ? { ...e, mode } : e)));
 }
 
@@ -310,7 +318,7 @@ useRelationValues(
 );
 
 function recordColor(opt: DropdownOption | undefined): string | undefined {
-  const color = opt?.rawData?.color;
+  const color = isRecord(opt?.rawData) ? opt.rawData.color : undefined;
   return typeof color === 'string' && HEX_COLOR_PATTERN.test(color) ? color : undefined;
 }
 
@@ -337,11 +345,11 @@ const selectedOptions = computed(() => {
 });
 
 // Vérifier si une option est sélectionnée
-function isSelected(value: any) {
+function isSelected(value: unknown) {
   return currentValues.value.some(val => String(val) === String(value));
 }
 
-function isHighlighted(value: any) {
+function isHighlighted(value: unknown) {
   return (props.highlightValues || []).some(val => String(val) === String(value));
 }
 
@@ -358,10 +366,10 @@ function addValues(options: DropdownOption[]) {
   emitEntries(entries);
 }
 
-function onSearchMoreSelect(ids: any[], records: any[] = []) {
+function onSearchMoreSelect(ids: Array<number | string>, records: ListRow[] = []) {
   closeSearchMore();
   addValues(ids.map(id => activeOptions.value.find(o => String(o.value) === String(id))
-    || { value: id, label: records.find((r: any) => String(r?.id) === String(id))?.display_name || '' }));
+    || { value: id, label: displayNameOf(records.find((r) => String(r?.id) === String(id))) }));
   if (ids.length) emit('commit');
 }
 
@@ -400,7 +408,13 @@ function toggleOption(option: DropdownOption) {
   focusInput();
 }
 
-function removeOption(value: any) {
+// Nom d'un enregistrement choisi dans « Rechercher plus… » (vide s'il ne le porte pas).
+function displayNameOf(record: ListRow | undefined): string {
+  const name = record?.display_name;
+  return typeof name === 'string' ? name : '';
+}
+
+function removeOption(value: unknown) {
   emitEntries(currentEntries.value.filter(e => String(e.id) !== String(value)));
 }
 

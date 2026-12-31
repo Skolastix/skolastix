@@ -387,7 +387,7 @@ async function addCoursesToGrid(created: Course[]) {
   dataStore.setCourses(next);
   const rowIds = added.flatMap(c => c.classroom_requirement_ids || []);
   if (rowIds.length) {
-    const rows = await api.fetchAllGenericItems('course_classroom_requirements', undefined, { ids: rowIds.join(',') });
+    const rows = await api.fetchAllGenericItems<CourseClassroomRequirement>('course_classroom_requirements', undefined, { ids: rowIds.join(',') });
     dataStore.setCourseClassroomRequirements([...dataStore.courseClassroomRequirements, ...rows.items]);
   }
   markGridResourcesStale(['courses', 'course_classroom_requirements']);
@@ -927,7 +927,7 @@ export async function createAndPlaceCourse(values: PendingCreation['defaults']) 
     return;
   }
   try {
-    const created = await api.createGenericItem('courses', {
+    const created = await api.createGenericItem<Course>('courses', {
       subject_id: values.subject_id, division_ids: values.division_ids, teacher_ids: values.teacher_ids,
       week_type: values.week_type, duration_minutes: pending.durationMinutes, school_id: school,
     });
@@ -1049,7 +1049,7 @@ export async function decomposeCourse(courseId: number) {
 export async function duplicateCourses(ids: number[]) {
   if (!ids.length) return;
   try {
-    const copies = await api.copyGenericItems('courses', ids);
+    const copies = await api.copyGenericItems<Course>('courses', ids);
     await addCoursesToGrid(copies);
     try {
       // Un cours de plus à placer change le score (cours non placés).

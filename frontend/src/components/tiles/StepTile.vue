@@ -26,10 +26,11 @@
 import { computed } from 'vue';
 import BaseIcon from '../BaseIcon.vue';
 import { $gettext } from '../../i18n';
+import type { DomainNode } from '../../utils/domain';
 import type { TileConfig } from '../../utils/tiles';
 
-const props = defineProps<{ tile: TileConfig; records?: any[]; context?: { state?: string; detail?: string; active?: boolean } }>();
-defineEmits<{ (e: 'select', id: string): void; (e: 'open', domain: any[]): void }>();
+const props = defineProps<{ tile: TileConfig; records?: readonly unknown[]; context?: { state?: string; detail?: string; active?: boolean } }>();
+defineEmits<{ (e: 'select', id: string): void; (e: 'open', domain: DomainNode): void }>();
 
 const stateLabel = computed(() => {
   switch (props.context?.state) {

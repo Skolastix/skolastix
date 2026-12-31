@@ -194,7 +194,7 @@ fetchPushConfig().then((config) => { pushAvailable.value = config.enabled; }).ca
 
 /** Deux lettres du nom affiché (prénom et nom), ou une icône de repli. */
 const initials = computed(() => {
-  const words = (props.whoAmI?.display_name || '').split(/[\s\-]+/).filter(Boolean);
+  const words = (props.whoAmI?.display_name || '').split(/[\s-]+/).filter(Boolean);
   if (!words.length) return '?';
   return (words.length >= 2 ? words[0][0] + words[words.length - 1][0] : words[0].slice(0, 2)).toLocaleUpperCase();
 });

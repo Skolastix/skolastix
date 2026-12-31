@@ -56,4 +56,10 @@ export default tseslint.config(
     files: ['src/**/workers/**'],
     languageOptions: { globals: { ...globals.worker } },
   },
+  {
+    // Page de connexion (route `/login`) : un seul mot, qui n'est le nom d'aucun élément HTML ; la
+    // documentation la cite par ce nom (architecture.md § 17), un renommage n'apporterait rien.
+    files: ['src/pages/Login.vue'],
+    rules: { 'vue/multi-word-component-names': 'off' },
+  },
 )

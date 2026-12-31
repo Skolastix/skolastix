@@ -36,11 +36,12 @@
 import { computed } from 'vue';
 import { $gettext } from '../../i18n';
 import { formatNumber } from '../../utils/format';
+import type { DomainNode } from '../../utils/domain';
 import { fillTemplate, statsRows, type TileConfig } from '../../utils/tiles';
 import { formatTileValue } from './format';
 
-const props = defineProps<{ tile: TileConfig; records?: any[]; context?: { clickable?: boolean } }>();
-defineEmits<{ (e: 'open', domain: any[]): void }>();
+const props = defineProps<{ tile: TileConfig; records?: readonly unknown[]; context?: { clickable?: boolean } }>();
+defineEmits<{ (e: 'open', domain: DomainNode): void }>();
 
 const unit = computed(() => props.tile.unit || 'minutes');
 const rows = computed(() => statsRows(props.tile, props.records || []));

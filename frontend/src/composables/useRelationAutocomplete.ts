@@ -10,12 +10,15 @@
 // d'un module) reste filtrée sur place, casse et accents ignorés.
 import { computed, onBeforeUnmount, ref, shallowRef, watch, watchEffect } from 'vue';
 import { createGenericItem } from '../services/api';
+import { errorMessage } from '../services/apiError';
 import { nameSearch, relatedRecord, requestRelatedRecords } from '../services/relatedRecords';
 import { schemaOf, useResourceSchema, jsonTypeOf, type OpenApiSpec } from '../services/resourceSchema';
 import type { DomainNode } from '../utils/domain';
+import type { ListConfig } from '../types/ui';
 import { FULL_ACCESS, fetchResourceAccess, type ResourceAccess } from '../services/access';
 import { loadScreens, screenForResource, screenUrl } from '../services/screens';
 import { getAppHost } from '../modules/registry';
+import { isRecord } from '../utils/records';
 import { normalizeForSearch } from '../utils/searchText';
 import { $gettext } from '../i18n';
 
@@ -43,10 +46,10 @@ export interface RelationConfig {
   label?: string;
   /** Valeurs d'une création (« Créer « xxx » », « Créer et modifier… ») : le `context` d'Odoo
    *  (`default_<champ>`), déjà résolu pour la fiche (utils/fieldExpressions.ts::contextDefaults). */
-  defaults?: Record<string, any>;
+  defaults?: Record<string, unknown>;
   /** Enregistrements permis par le `domain` du champ : « Rechercher plus… » n'en montre pas
    *  d'autres. Absent : pas de domaine. */
-  allowedIds?: any[];
+  allowedIds?: number[];
   /** Nom des valeurs de la fiche ou de la ligne, lu dans `relation_names`
    *  (utils/relationNames.ts), par identifiant : le libellé d'une valeur absente des options. */
   labels?: Record<string, string>;
@@ -58,16 +61,18 @@ export interface RelationConfig {
 }
 
 export interface RelationOption {
-  value: any;
+  // Identifiant de l'enregistrement lié, ou valeur d'une liste fixe.
+  value: unknown;
   label: string;
-  rawData?: any;
+  // Enregistrement lu avec le choix (vignette, couleur…).
+  rawData?: unknown;
 }
 
 /** Nombre de propositions de la liste ; au-delà, « Rechercher plus… ». */
 export const MAX_RESULTS = 8;
 
 /** Options dont le libellé contient la saisie (casse et accents ignorés), hors valeurs exclues. */
-export function filterRelationOptions<T extends { value: any; label: string }>(
+export function filterRelationOptions<T extends { value: unknown; label: string }>(
   options: T[],
   query: string,
   excluded: Set<string> = new Set(),
@@ -134,7 +139,7 @@ export function useRelationAutocomplete(relation: () => RelationConfig | undefin
   /** Libellé d'une valeur absente des options : choisie pendant la session, sinon le nom lu dans
    *  la ligne, sinon le nom lu par identifiant (`ensureValues`) ; undefined si personne ne le
    *  connaît (encore). */
-  function labelOf(id: any): string | undefined {
+  function labelOf(id: unknown): string | undefined {
     if (id === null || id === undefined || id === '') return undefined;
     return knownLabels.value[String(id)] ?? relation()?.labels?.[String(id)]
       ?? relatedRecord(relation()?.resource, id)?.display_name;
@@ -146,7 +151,7 @@ export function useRelationAutocomplete(relation: () => RelationConfig | undefin
    * valeur par défaut, enregistrement créé ailleurs), et les champs `fields` (couleur d'une
    * étiquette, empreinte d'une vignette). Rien pour une valeur déjà connue.
    */
-  function ensureValues(ids: any[], fields: string[] = []): void {
+  function ensureValues(ids: readonly unknown[], fields: string[] = []): void {
     const resource = relation()?.resource;
     if (!resource) return;
     const unnamed = ids.filter((id) => id !== null && id !== undefined && id !== ''
@@ -171,13 +176,13 @@ export function useRelationAutocomplete(relation: () => RelationConfig | undefin
     const field = quickCreateField.value;
     if (!resource || !field) return null;
     try {
-      const created = await createGenericItem(resource, { ...(relation()?.defaults || {}), [field]: label.trim() });
+      const created = await createGenericItem<{ id: number; display_name?: string }>(resource, { ...(relation()?.defaults || {}), [field]: label.trim() });
       const option = { value: created.id, label: created.display_name || label.trim(), rawData: created };
       knownLabels.value = { ...knownLabels.value, [String(option.value)]: option.label };
       notifyMutated(resource);
       return option;
-    } catch (e: any) {
-      host()?.notify('error', e?.message || $gettext("Échec de l'enregistrement."));
+    } catch (e: unknown) {
+      host()?.notify('error', errorMessage(e, $gettext("Échec de l'enregistrement.")));
       return null;
     }
   }
@@ -205,10 +210,11 @@ export function useRelationAutocomplete(relation: () => RelationConfig | undefin
   }
 
   /** Ouvre la fiche liée : en fenêtre (défaut) ou sur l'écran de la ressource (`openTarget: 'current'`). */
-  async function openRecord(id: any): Promise<void> {
+  async function openRecord(id: unknown): Promise<void> {
     const resource = relation()?.resource;
     const appHost = host();
-    if (!resource || !appHost || id === null || id === undefined) return;
+    // Identifiant de l'enregistrement lié (nombre, ou texte d'une valeur lue dans l'URL).
+    if (!resource || !appHost || (typeof id !== 'number' && typeof id !== 'string')) return;
     if (params.value.openTarget === 'current') {
       const screen = screenForResource(await loadScreens(), resource);
       if (screen) {
@@ -223,12 +229,12 @@ export function useRelationAutocomplete(relation: () => RelationConfig | undefin
   }
 
   /** listConfig de l'écran de la ressource, pour « Rechercher plus… » (mêmes colonnes). */
-  async function screenListConfig(): Promise<Record<string, any> | undefined> {
+  async function screenListConfig(): Promise<ListConfig | undefined> {
     const resource = relation()?.resource;
     if (!resource) return undefined;
     try {
       const screen = screenForResource(await loadScreens(), resource);
-      return screen?.panels?.find((p: any) => p?.resourceKey === resource && p.listConfig)?.listConfig;
+      return screen?.panels?.find((p) => p?.resourceKey === resource && p.listConfig)?.listConfig;
     } catch {
       return undefined;
     }
@@ -269,7 +275,7 @@ export function useRemoteRelationOptions(params: {
   enabled: () => boolean;
   isOpen: () => boolean;
   query: () => string;
-  excluded?: () => any[];
+  excluded?: () => readonly unknown[];
   /** Champs lus en plus pour chaque choix (empreinte de vignette d'un avatar). */
   extraFields?: () => string[];
 }) {
@@ -300,8 +306,8 @@ export function useRemoteRelationOptions(params: {
       results.value = pairs.slice(0, MAX_RESULTS).map(([value, label]) => ({ value, label }));
       const extra = params.extraFields?.() || [];
       if (extra.length && results.value.length) requestRelatedRecords(resource, results.value.map((o) => o.value), extra);
-    } catch (error: any) {
-      if (error?.name !== 'AbortError') console.error(`Recherche dans ${resource} impossible`, error);
+    } catch (error: unknown) {
+      if (!isRecord(error) || error.name !== 'AbortError') console.error(`Recherche dans ${resource} impossible`, error);
     } finally {
       if (!signal.aborted) loading.value = false;
     }
@@ -352,7 +358,7 @@ export function useRemoteRelationOptions(params: {
  */
 export function useRelationValues(
   relationApi: ReturnType<typeof useRelationAutocomplete>,
-  ids: () => any[],
+  ids: () => readonly unknown[],
   fields: () => string[],
 ) {
   watchEffect(() => {

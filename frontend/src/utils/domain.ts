@@ -14,11 +14,14 @@
 // `compile_domain`) garde les deux évaluateurs d'accord. Fonctions pures, sans dépendance Vue.
 
 import { localDateOfTimestamp } from './date';
+import { isRecord } from './records';
 import { relationNamesOf } from './relationNames';
 
 export type DomainOperator = '=' | '!=' | '>' | '<' | '>=' | '<=' | 'in' | 'not in' | 'like' | 'ilike' | 'any';
 export type DomainConnector = '&' | '|' | '!';
-export type DomainCondition = [string, DomainOperator, any];
+// Valeur d'une condition : nombre, texte, booléen, liste d'identifiants, sous-domaine d'un `any`…
+// telle que le ui.json, l'URL ou l'éditeur de filtre la donnent.
+export type DomainCondition = [string, DomainOperator, unknown];
 export type DomainToken = DomainConnector | DomainCondition;
 // Domaine sérialisé (persisté/échangé avec le backend) : liste à plat de tokens préfixés — les
 // termes de haut niveau non consommés par un connecteur explicite sont implicitement combinés en ET
@@ -35,7 +38,7 @@ export interface RelatedFilterField {
   resource?: string;
   dateTime?: boolean;
   filterable?: boolean;
-  options?: Array<{ value: any; label: string }>;
+  options?: Array<{ value: unknown; label: string }>;
 }
 /** Champs d'une autre ressource (composables/useListFormScreen.ts::getFormFieldsConfig), pour le sous-filtre d'un `any`. */
 export type ResolveResourceFields = (resource: string) => RelatedFilterField[] | undefined;
@@ -86,8 +89,8 @@ export function asFilterField<T extends { type: string; dateTime?: boolean }>(fi
   return field.dateTime ? { ...field, type: 'date' } : field;
 }
 
-function evalCondition(item: any, field: string, op: DomainOperator, value: any, ctx?: DomainContext): boolean {
-  const raw = item ? item[field] : undefined;
+function evalCondition(item: unknown, field: string, op: DomainOperator, value: unknown, ctx?: DomainContext): boolean {
+  const raw = isRecord(item) ? item[field] : undefined;
   const actual = typeof raw === 'string' && ctx?.isDateTime?.(field) ? localDateOfTimestamp(raw) : raw;
   // Sous-filtre sur les enregistrements liés : évalué par le serveur seulement (les enregistrements
   // liés ne sont pas dans le navigateur) — ne vérifie rien ici.
@@ -114,6 +117,9 @@ function evalCondition(item: any, field: string, op: DomainOperator, value: any,
         break;
     }
   }
+  // Borne d'une comparaison (> < >= <=) : nombre ou texte (date ISO), comparée nativement par
+  // JavaScript comme elle l'a toujours été ; la valeur d'un domaine n'est pas typée.
+  const bound = value as number | string;
   // `false` désigne aussi une valeur vide (notation Odoo : [["timeslot_id", "=", false]]).
   const isEmptyMatch = value === false && (actual === null || actual === undefined);
   switch (op) {
@@ -122,13 +128,13 @@ function evalCondition(item: any, field: string, op: DomainOperator, value: any,
     case '!=':
       return actual !== value && !isEmptyMatch;
     case '>':
-      return actual != null && actual > value;
+      return actual != null && actual > bound;
     case '<':
-      return actual != null && actual < value;
+      return actual != null && actual < bound;
     case '>=':
-      return actual != null && actual >= value;
+      return actual != null && actual >= bound;
     case '<=':
-      return actual != null && actual <= value;
+      return actual != null && actual <= bound;
     case 'in':
       return Array.isArray(value) && value.includes(actual);
     case 'not in':
@@ -148,7 +154,7 @@ function evalCondition(item: any, field: string, op: DomainOperator, value: any,
 // compilé en clause SQL. Lève une erreur sur un domaine structurellement invalide (jeton inconnu,
 // tuple malformé) — à l'appelant de décider du repli (voir evaluateDomain ci-dessous, qui absorbe
 // cette erreur pour ne jamais faire planter un filtrage en lot).
-function evalTerm(item: any, domain: DomainToken[], pos: number, ctx?: DomainContext): [boolean, number] {
+function evalTerm(item: unknown, domain: DomainToken[], pos: number, ctx?: DomainContext): [boolean, number] {
   const token = domain[pos];
   if (token === undefined) {
     throw new Error('Domaine de filtre incomplet.');
@@ -176,7 +182,7 @@ function evalTerm(item: any, domain: DomainToken[], pos: number, ctx?: DomainCon
 // corrompue) fait considérer l'item comme NON filtré (visible) plutôt que de casser tout le tableau
 // — un faux positif ponctuel est moins grave qu'une liste qui se vide silencieusement.
 // Même évaluation, sans filet : lève sur un domaine invalide.
-export function evaluateDomainStrict(item: any, domain: DomainNode | null | undefined, ctx?: DomainContext): boolean {
+export function evaluateDomainStrict(item: unknown, domain: DomainNode | null | undefined, ctx?: DomainContext): boolean {
   if (!domain || domain.length === 0) return true;
   let pos = 0;
   let result = true;
@@ -190,7 +196,7 @@ export function evaluateDomainStrict(item: any, domain: DomainNode | null | unde
   return result;
 }
 
-export function evaluateDomain(item: any, domain: DomainNode | null | undefined, ctx?: DomainContext): boolean {
+export function evaluateDomain(item: unknown, domain: DomainNode | null | undefined, ctx?: DomainContext): boolean {
   try {
     return evaluateDomainStrict(item, domain, ctx);
   } catch (e) {
@@ -208,7 +214,7 @@ export function evaluateDomain(item: any, domain: DomainNode | null | undefined,
 export interface DomainConditionNode {
   field: string;
   operator: DomainOperator;
-  value: any;
+  value: unknown;
 }
 
 export interface DomainGroupNode {
@@ -216,8 +222,9 @@ export interface DomainGroupNode {
   children: Array<DomainGroupNode | DomainConditionNode>;
 }
 
-export function isDomainGroupNode(node: DomainGroupNode | DomainConditionNode): node is DomainGroupNode {
-  return (node as DomainGroupNode).connector !== undefined;
+// Accepte aussi la valeur d'une condition (sous-filtre d'un `any` dans l'éditeur).
+export function isDomainGroupNode(node: unknown): node is DomainGroupNode {
+  return isRecord(node) && node.connector !== undefined;
 }
 
 function nodeToPrefix(node: DomainGroupNode | DomainConditionNode): DomainToken[] {
@@ -264,7 +271,8 @@ function parseTerm(domain: DomainToken[], pos: number): [DomainGroupNode | Domai
     throw new Error('Opérateur "!" non supporté par le constructeur visuel de filtre.');
   }
   const [field, operator, value] = token as DomainCondition;
-  if (operator === 'any') return [{ field, operator, value: prefixToDomainTree(value) }, pos + 1];
+  // Sous-filtre d'un `any` : un domaine préfixé (une autre forme fait échouer la lecture, comme avant).
+  if (operator === 'any') return [{ field, operator, value: prefixToDomainTree(value as DomainNode) }, pos + 1];
   return [{ field, operator, value }, pos + 1];
 }
 

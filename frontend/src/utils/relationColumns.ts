@@ -10,11 +10,15 @@
 // relation_browser).
 
 import { evalFlag } from './fieldExpressions';
-import type { RelationColumn } from '../types/ui';
+import type { ColumnConfig, ListConfig, RelationColumn, RowAction, WidgetParams } from '../types/ui';
 
 // Colonne d'un widget relationnel : celle du ui.json (une seule définition, types/ui.ts), qui peut
 // aussi surcharger les propriétés du champ (`type`, `resource`, `emptyText`…, OwnedRelationField.vue).
 export type { RelationColumn };
+
+/** Options d'un widget relationnel : celles du ui.json, et les actions par ligne qu'un module peut
+ *  passer avec les colonnes (loupes du TRMD), hors du schéma. */
+export type RelationWidgetParams = WidgetParams & { rowActions?: RowAction[] };
 
 /**
  * Réglages de liste tirés des options d'un widget one2many / many2many (`widgetParams`), comme les
@@ -28,9 +32,9 @@ export type { RelationColumn };
  * - colonnes déclarant `aggregator` : pied de liste avec leur seul total ou moyenne.
  * `parentRecord` est la fiche qui porte le champ.
  */
-export function x2manyListConfig(widgetParams: any, parentRecord: any): Record<string, any> {
+export function x2manyListConfig(widgetParams: RelationWidgetParams | null | undefined, parentRecord: Record<string, unknown> | undefined): ListConfig {
   const scope = { model: parentRecord };
-  const config: Record<string, any> = {};
+  const config: ListConfig = {};
   if (widgetParams?.createText) config.addLabel = widgetParams.createText;
   if (widgetParams?.defaultOrder) config.defaultOrder = widgetParams.defaultOrder;
   if (widgetParams?.decorations) {
@@ -47,22 +51,22 @@ export function x2manyListConfig(widgetParams: any, parentRecord: any): Record<s
   return config;
 }
 
-export function relationColumns(widgetParams: any): RelationColumn[] {
+export function relationColumns(widgetParams: RelationWidgetParams | null | undefined): RelationColumn[] {
   return Array.isArray(widgetParams?.columns) ? widgetParams.columns : [];
 }
 
 /** La colonne poignée (`widget: "handle"`), s'il y en a une. */
-export function handleColumn(widgetParams: any): RelationColumn | undefined {
+export function handleColumn(widgetParams: RelationWidgetParams | null | undefined): RelationColumn | undefined {
   return relationColumns(widgetParams).find(column => column.widget === 'handle');
 }
 
 /** listConfig d'une fenêtre de liste, avec `listConfig.columns` tiré de `widgetParams.columns`. */
-export function listConfigFromColumns(widgetParams: any): any {
+export function listConfigFromColumns(widgetParams: RelationWidgetParams | null | undefined): ListConfig | undefined {
   const base = widgetParams?.listConfig;
   const columns = relationColumns(widgetParams).filter(column => column.widget !== 'handle');
   if (!columns.length) return base;
   const hasAggregates = columns.some(column => column.aggregator);
-  const config: Record<string, any> = {};
+  const config: Record<string, ColumnConfig> = {};
   for (const column of columns) {
     config[column.key] = {
       visibleByDefault: column.optional !== 'hide',

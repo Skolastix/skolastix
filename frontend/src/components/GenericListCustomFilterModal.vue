@@ -65,6 +65,8 @@ import BaseModal from './BaseModal.vue';
 import BaseButton from './BaseButton.vue';
 import GenericListDomainGroupEditor from './GenericListDomainGroupEditor.vue';
 import * as api from '../services/api';
+import { errorMessage as describeError } from '../services/apiError';
+import type { CustomFilterRecord } from './list/listTypes';
 import { $gettext } from '../i18n';
 import {
   domainTreeToPrefix, prefixToDomainTree, isFieldFilterableInDomain, asFilterField, appendConditionWithAnd, operatorsForFieldType,
@@ -76,7 +78,7 @@ interface FilterableField {
   key: string;
   label: string;
   type: string;
-  options?: Array<{ value: any; label: string }>;
+  options?: Array<{ value: unknown; label: string }>;
   resource?: string;
   parentField?: string;
 }
@@ -102,7 +104,7 @@ const APPENDED_VALUE_SELECTOR = '.domain-group.is-root > .domain-child-row:last-
 function conditionForField(field: FilterableField): DomainConditionNode {
   // Texte et liste multiple : « contient » un bout de texte (nom d'usage pour une liste multiple).
   const operator = field.type === 'text' || field.type === 'multiselect' ? 'ilike' : operatorsForFieldType(field.type)[0];
-  let value: any = '';
+  let value: unknown = '';
   if (field.type === 'boolean') value = true;
   // Liste de choix fixe : la première valeur ; une relation reste vide, choisie par la recherche.
   else if (field.type === 'select') value = field.resource ? null : (field.options?.[0]?.value ?? '');
@@ -113,7 +115,7 @@ function conditionForField(field: FilterableField): DomainConditionNode {
 const emit = defineEmits<{
   (e: 'update:modelValue', value: boolean): void;
   (e: 'apply', domain: DomainNode): void;
-  (e: 'saved', record: any): void;
+  (e: 'saved', record: CustomFilterRecord): void;
 }>();
 
 const filterableFields = computed(() => props.fields.filter(isFieldFilterableInDomain).map(asFilterField));
@@ -157,7 +159,7 @@ async function apply() {
     }
     saving.value = true;
     try {
-      const record = await api.createGenericItem('custom_filters', {
+      const record = await api.createGenericItem<CustomFilterRecord>('custom_filters', {
         name: filterName.value.trim(),
         resource: props.resource,
         domain: JSON.stringify(domain),
@@ -172,8 +174,8 @@ async function apply() {
       saving.value = false;
       emit('update:modelValue', false);
       return;
-    } catch (e: any) {
-      errorMessage.value = e?.message || $gettext('Échec de l\'enregistrement du filtre.');
+    } catch (e: unknown) {
+      errorMessage.value = describeError(e, $gettext('Échec de l\'enregistrement du filtre.'));
       saving.value = false;
       return;
     }

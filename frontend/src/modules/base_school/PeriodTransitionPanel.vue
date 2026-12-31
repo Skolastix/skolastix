@@ -21,8 +21,10 @@ const host = getAppHost();
 const { resourceKey, selectedIds } = host.selection;
 // Un seul type de période choisi : son calendrier ; sinon rien (le composant invite à choisir).
 const periodTypeId = computed<number | null>(() => (selectedIds.value.length === 1 ? Number(selectedIds.value[0]) : null));
+// Établissements tels que le calendrier les lit.
+type School = InstanceType<typeof PeriodTransitionManager>['$props']['schools'][number];
 // Même entrée de cache que toute liste des établissements de l'application.
-const { items: schools } = useGenericCache('schools');
+const { items: schools } = useGenericCache<School>('schools');
 
 function onChange() {
   void host.invalidateResource(resourceKey.value);

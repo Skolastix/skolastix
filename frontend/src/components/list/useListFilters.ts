@@ -137,8 +137,8 @@ export function useListFilters(props: ListFiltersSource, isServerList: ComputedR
       return;
     }
     try {
-      const { items } = await api.fetchAllGenericItems('custom_filters', undefined, { resource: resourceKey });
-      customFilters.value = items as CustomFilterRecord[];
+      const { items } = await api.fetchAllGenericItems<CustomFilterRecord>('custom_filters', undefined, { resource: resourceKey });
+      customFilters.value = items;
     } catch {
       customFilters.value = [];
     }

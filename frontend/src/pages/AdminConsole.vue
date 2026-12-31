@@ -208,7 +208,7 @@ async function loadLocalProviderStatus() {
   try {
     const response = await fetch('/api/auth/providers');
     const providers = response.ok ? await response.json() : [];
-    isLocalProviderActive.value = providers.some((p: any) => p.protocol === 'local_password');
+    isLocalProviderActive.value = providers.some((p: { protocol?: string }) => p.protocol === 'local_password');
   } catch {
     isLocalProviderActive.value = false;
   }

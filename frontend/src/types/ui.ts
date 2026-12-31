@@ -53,7 +53,7 @@ export interface FieldDef {
   readOnlyExpr?: UiCondition;
   invisibleExpr?: UiCondition;
   widget?: string;
-  widgetParams?: any;
+  widgetParams?: Ui.WidgetParams;
   placeholder?: string;
   min?: number;
   max?: number;
@@ -67,7 +67,7 @@ export interface FieldDef {
   // Booléen : la case AVANT son libellé, sur toute la largeur, l'aide en clair dessous.
   labelInline?: boolean;
   fullWidth?: boolean;
-  options?: Array<{ value: any; label: string }>;
+  options?: Array<{ value: unknown; label: string }>;
   help?: string;
   resource?: string;
   // Relation 1-à-N « possédée » (generic.py::parentField).

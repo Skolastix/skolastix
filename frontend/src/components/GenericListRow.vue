@@ -153,10 +153,11 @@ import { computed, inject, useId } from 'vue';
 import { GENERIC_LIST_ROW_CONTEXT } from './genericListRowContext';
 import ListCellErrorTip from './list/ListCellErrorTip.vue';
 import { errorCellToken } from './list/useInlineEdit';
+import type { ListItem } from './list/listTypes';
 import { isDraftRecord } from '../utils/draftRecords';
 import { $gettext } from '../i18n';
 
-const props = defineProps<{ item: any }>();
+const props = defineProps<{ item: ListItem }>();
 
 const ctx = inject(GENERIC_LIST_ROW_CONTEXT)!;
 const isDraft = computed(() => isDraftRecord(props.item));
@@ -168,7 +169,7 @@ const isDraft = computed(() => isDraftRecord(props.item));
 // - variante de cellule (vignette d'une photo…) : ressource de la liste et nom de la ligne ;
 // - one2many_tags : la popin enregistre chaque changement aussitôt (`liveSync`, la ligne existe
 //   déjà), avec la configuration de colonnes déclarée par le panneau pour cette relation.
-function cellProps(col: { key: string; label: string }): Record<string, any> {
+function cellProps(col: { key: string; label: string }): Record<string, unknown> {
   const field = ctx.getFieldDef(col.key);
   const widget = ctx.cellWidget(col.key, props.item);
   const source = ctx.rowSource(props.item);

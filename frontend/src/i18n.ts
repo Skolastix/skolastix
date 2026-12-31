@@ -75,7 +75,14 @@ export function loadModuleCatalog(module: string, loaders: Record<string, Catalo
   return loadCatalog(loaders, `./modules/${module}/i18n/${language.value}.po`);
 }
 
-async function fetchJson(url: string): Promise<any | null> {
+/** Réponse de /api/ui/preferences et /api/ui/language : la langue, et celles proposées. */
+interface LanguageAnswer {
+  languages?: Record<string, string>;
+  effective_language?: string;
+  language?: string;
+}
+
+async function fetchJson(url: string): Promise<LanguageAnswer | null> {
   try {
     const headers = new Headers();
     const database = getSelectedDatabase();

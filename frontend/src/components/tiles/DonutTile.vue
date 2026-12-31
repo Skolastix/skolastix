@@ -49,11 +49,12 @@
 // graphiques pour un anneau.
 import { computed } from 'vue';
 import { $gettext } from '../../i18n';
+import type { DomainNode } from '../../utils/domain';
 import { donutData, type TileConfig } from '../../utils/tiles';
 import { formatTileValue, toneColor } from './format';
 
-const props = defineProps<{ tile: TileConfig; records?: any[]; context?: { compareRecords?: any[]; clickable?: boolean } }>();
-defineEmits<{ (e: 'open', domain: any[]): void }>();
+const props = defineProps<{ tile: TileConfig; records?: readonly unknown[]; context?: { compareRecords?: readonly unknown[]; clickable?: boolean } }>();
+defineEmits<{ (e: 'open', domain: DomainNode): void }>();
 
 const unit = computed(() => props.tile.unit || 'minutes');
 const data = computed(() => donutData(props.tile, props.records || [], props.context?.compareRecords || []));

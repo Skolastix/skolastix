@@ -1,10 +1,11 @@
 import { $gettext } from '../i18n';
-import { askSaveConfirmation } from '../composables/useSaveConfirmation';
+import { askSaveConfirmation, type SaveConfirmationSpec } from '../composables/useSaveConfirmation';
 import { getSelectedDatabase, clearSelectedDatabase, databaseChangedElsewhere } from './dbSession';
 import { BUILD_HEADER, checkServerBuild } from './appVersion';
 import { ApiError } from './apiError';
 import { runWriteRecovery } from './errorBehaviors';
 import type { ApiSchema } from '../types/api';
+import type { ModelAction, WizardStepConfig } from './genericActions';
 
 export { ApiError, isApiError, errorMessage } from './apiError';
 
@@ -210,7 +211,7 @@ export async function apiFetch(input: string, init: RequestInit = {}): Promise<R
 // CLIENTS D'API TIMETABLE
 // ==========================================
 
-export async function fetchMenus(): Promise<any> {
+export async function fetchMenus(): Promise<unknown> {
   const response = await apiFetch('/api/ui/menus');
   return response.json();
 }
@@ -275,14 +276,14 @@ export function getMaxUploadMb(): number | null {
 // CLIENTS D'API CRUD GÉNÉRIQUES V2
 // ==========================================
 
-export async function fetchGenericList(
+export async function fetchGenericList<T = GenericRecord>(
   resourceName: string,
   skip: number = 0,
   limit: number = 1000,
   schoolId?: number,
-  filters?: Record<string, any>,
+  filters?: Record<string, unknown>,
   options: { signal?: AbortSignal } = {},
-): Promise<{ total: number; items: any[] }> {
+): Promise<{ total: number; items: T[] }> {
   let url = `/api/generic/${resourceName}?skip=${skip}&limit=${limit}`;
   if (schoolId !== undefined && schoolId !== null) {
     url += `&school_id=${schoolId}`;
@@ -319,19 +320,19 @@ export async function fetchGenericList(
 //   `fetch` : quitter un écran ou changer de ressource interrompt les téléchargements en vol.
 export const GENERIC_PAGE_SIZE = 500;
 
-export async function fetchAllGenericItems(
+export async function fetchAllGenericItems<T = GenericRecord>(
   resourceName: string,
   schoolId?: number,
-  filters?: Record<string, any>,
+  filters?: Record<string, unknown>,
   options: { signal?: AbortSignal } = {},
-): Promise<{ total: number; items: any[] }> {
-  const first = await fetchGenericList(resourceName, 0, GENERIC_PAGE_SIZE, schoolId, filters, options);
+): Promise<{ total: number; items: T[] }> {
+  const first = await fetchGenericList<T>(resourceName, 0, GENERIC_PAGE_SIZE, schoolId, filters, options);
   const total = first.total;
   // Garde-fou : une première page vide ou courte, ou un total incohérent, arrête là.
   if (first.items.length === 0 || first.items.length >= total) return { total, items: first.items };
   const skips: number[] = [];
   for (let skip = GENERIC_PAGE_SIZE; skip < total; skip += GENERIC_PAGE_SIZE) skips.push(skip);
-  const pages = await Promise.all(skips.map(skip => fetchGenericList(resourceName, skip, GENERIC_PAGE_SIZE, schoolId, filters, options)));
+  const pages = await Promise.all(skips.map(skip => fetchGenericList<T>(resourceName, skip, GENERIC_PAGE_SIZE, schoolId, filters, options)));
   return { total, items: [first.items, ...pages.map(page => page.items)].flat() };
 }
 
@@ -376,8 +377,11 @@ function appendSearchParams(query: URLSearchParams, params: GenericSearchParams)
 /** Une ligne de l'API générique : ses champs, connus à l'exécution. */
 export type GenericRow = Record<string, unknown>;
 
+/** Un enregistrement lu, créé ou modifié par l'API générique : son identifiant, et ses champs. */
+export type GenericRecord = GenericRow & { id: number };
+
 /** Une page de lignes et le nombre total de lignes qui vérifient le domaine. */
-export async function searchGenericList(resource: string, params: GenericSearchParams = {}): Promise<{ total: number; items: GenericRow[] }> {
+export async function searchGenericList<T = GenericRow>(resource: string, params: GenericSearchParams = {}): Promise<{ total: number; items: T[] }> {
   const query = new URLSearchParams();
   query.set('skip', String(params.offset ?? 0));
   query.set('limit', String(Math.min(params.limit ?? 100, MAX_SEARCH_LIMIT)));
@@ -388,12 +392,12 @@ export async function searchGenericList(resource: string, params: GenericSearchP
 
 /** Toutes les lignes qui vérifient le domaine, par pages de 1 000 (la première donne le total, les
  *  suivantes partent ensemble) : l'option « Tout » d'une liste, ou l'ensemble d'une sélection. */
-export async function searchAllGenericList(resource: string, params: Omit<GenericSearchParams, 'offset' | 'limit'> = {}): Promise<{ total: number; items: GenericRow[] }> {
-  const first = await searchGenericList(resource, { ...params, offset: 0, limit: MAX_SEARCH_LIMIT });
+export async function searchAllGenericList<T = GenericRow>(resource: string, params: Omit<GenericSearchParams, 'offset' | 'limit'> = {}): Promise<{ total: number; items: T[] }> {
+  const first = await searchGenericList<T>(resource, { ...params, offset: 0, limit: MAX_SEARCH_LIMIT });
   if (first.items.length === 0 || first.items.length >= first.total) return first;
   const offsets: number[] = [];
   for (let offset = MAX_SEARCH_LIMIT; offset < first.total; offset += MAX_SEARCH_LIMIT) offsets.push(offset);
-  const pages = await Promise.all(offsets.map(offset => searchGenericList(resource, { ...params, offset, limit: MAX_SEARCH_LIMIT })));
+  const pages = await Promise.all(offsets.map(offset => searchGenericList<T>(resource, { ...params, offset, limit: MAX_SEARCH_LIMIT })));
   return { total: first.total, items: [first.items, ...pages.map(page => page.items)].flat() };
 }
 
@@ -467,12 +471,12 @@ export async function readGroup(resource: string, params: ReadGroupParams): Prom
 }
 
 /** Un enregistrement par son id (GET /api/generic/{ressource}/{id}), ex. la page de réglages. */
-export async function fetchGenericItem(resourceName: string, id: number): Promise<any> {
+export async function fetchGenericItem<T = GenericRecord>(resourceName: string, id: number): Promise<T> {
   const response = await apiFetch(`/api/generic/${resourceName}/${id}`);
   return response.json();
 }
 
-export async function createGenericItem(resourceName: string, payload: any): Promise<any> {
+export async function createGenericItem<T = GenericRecord>(resourceName: string, payload: unknown): Promise<T> {
   const response = await apiFetch(`/api/generic/${resourceName}`, {
     method: 'POST',
     headers: {
@@ -488,7 +492,7 @@ export async function createGenericItem(resourceName: string, payload: any): Pro
 // d'entrée qui crée un nouvel objet (pas seulement un écran maître/détail précis), pour que
 // n'importe quel modèle bénéficie automatiquement de son propre default_get() backend sans que le
 // frontend ait à connaître sa logique.
-export async function fetchDefaults(resourceName: string, context: Record<string, any> = {}): Promise<any> {
+export async function fetchDefaults(resourceName: string, context: Record<string, unknown> = {}): Promise<GenericRow> {
   try {
     const response = await apiFetch(`/api/generic/${resourceName}/defaults`, {
       method: 'POST',
@@ -506,11 +510,14 @@ export async function fetchDefaults(resourceName: string, context: Record<string
 }
 
 /** Choix demandés par le serveur avant d'écrire (409 `CONFIRMATION_REQUIRED`), ou `null`. */
-function confirmationSpec(error: unknown): any | null {
-  return error instanceof ApiError && error.code === 'CONFIRMATION_REQUIRED' ? error.details.confirmation_required ?? null : null;
+function confirmationSpec(error: unknown): SaveConfirmationSpec | null {
+  // Détail de la réponse 409, de la forme fixée par le serveur (lu sans validation, comme toujours).
+  return error instanceof ApiError && error.code === 'CONFIRMATION_REQUIRED'
+    ? (error.details.confirmation_required ?? null) as SaveConfirmationSpec | null
+    : null;
 }
 
-export async function updateGenericItem(resourceName: string, id: number, payload: any, confirmations?: Record<string, string>): Promise<any> {
+export async function updateGenericItem<T = GenericRecord>(resourceName: string, id: number, payload: GenericRow, confirmations?: Record<string, string>): Promise<T> {
   const query = confirmations ? `?confirmations=${encodeURIComponent(JSON.stringify(confirmations))}` : '';
   try {
     const response = await apiFetch(`/api/generic/${resourceName}/${id}${query}`, {
@@ -528,7 +535,8 @@ export async function updateGenericItem(resourceName: string, id: number, payloa
     const recovery = runWriteRecovery(error, { resource: resourceName, id, values: payload });
     if (recovery) {
       const record = await recovery;
-      if (record) return record;
+      // L'enregistrement relu après le rattrapage : la même ligne que renverrait la modification.
+      if (record) return record as T;
       (error as ApiError).handled = true;
       throw error;
     }
@@ -538,7 +546,7 @@ export async function updateGenericItem(resourceName: string, id: number, payloa
     if (!spec) throw error;
     const answers = await askSaveConfirmation(spec);
     if (!answers) throw new ConfirmationCancelledError($gettext('Enregistrement annulé.'));
-    return updateGenericItem(resourceName, id, payload, answers);
+    return updateGenericItem<T>(resourceName, id, payload, answers);
   }
 }
 
@@ -551,11 +559,11 @@ export class ConfirmationCancelledError extends Error {}
 // `confirmation_required` sans rien écrire : la boîte de confirmation (useSaveConfirmation.ts)
 // s'ouvre, puis la même suppression est rejouée, confirmée — audit d'architecture, SEP-4. Le
 // résultat porte alors `confirmed: true`, pour que l'appelant recharge les données touchées.
-async function deleteWithConfirmation(
+async function deleteWithConfirmation<T extends object>(
   resourceName: string,
   send: (query: string) => Promise<Response>,
   confirmations?: Record<string, string>,
-): Promise<any> {
+): Promise<T> {
   const query = confirmations ? `?confirmations=${encodeURIComponent(JSON.stringify(confirmations))}` : '';
   let response: Response;
   try {
@@ -565,13 +573,13 @@ async function deleteWithConfirmation(
     if (!spec) throw error;
     const answers = await askSaveConfirmation(spec);
     if (!answers) throw new ConfirmationCancelledError($gettext('Suppression annulée.'));
-    return deleteWithConfirmation(resourceName, send, answers);
+    return deleteWithConfirmation<T>(resourceName, send, answers);
   }
-  const result = await response.json();
+  const result: T = await response.json();
   return confirmations ? { ...result, confirmed: true } : result;
 }
 
-export async function deleteGenericItem(resourceName: string, id: number): Promise<any> {
+export async function deleteGenericItem(resourceName: string, id: number): Promise<GenericRow> {
   return deleteWithConfirmation(resourceName, (query) => apiFetch(`/api/generic/${resourceName}/${id}${query}`, {
     method: 'DELETE',
   }));
@@ -579,7 +587,7 @@ export async function deleteGenericItem(resourceName: string, id: number): Promi
 
 // Duplication d'une sélection, tout ou rien (voir architecture.md § 15.AM) : une seule requête,
 // une seule transaction côté serveur. Renvoie les copies, lues comme par getGenericItem.
-export async function copyGenericItems(resourceName: string, ids: number[], defaults?: Record<string, any>): Promise<any[]> {
+export async function copyGenericItems<T = GenericRecord>(resourceName: string, ids: number[], defaults?: Record<string, unknown>): Promise<T[]> {
   const response = await apiFetch(`/api/generic/${resourceName}/copy`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -603,12 +611,12 @@ export async function deleteGenericItems(resourceName: string, ids: number[]): P
 // audit d'architecture SEP-3). La réponse dépend de la méthode : non typée ici.
 type CallPayload = ApiSchema<'CallPayload'>;
 
-export async function callInstanceMethod(
+export async function callInstanceMethod<T = GenericRow>(
   resourceName: string,
   id: number,
   methodName: string,
   payload: CallPayload = {}
-): Promise<any> {
+): Promise<T> {
   const response = await apiFetch(`/api/generic/${resourceName}/${id}/call/${methodName}`, {
     method: 'POST',
     headers: {
@@ -619,11 +627,11 @@ export async function callInstanceMethod(
   return response.json();
 }
 
-export async function callClassMethod(
+export async function callClassMethod<T = GenericRow>(
   resourceName: string,
   methodName: string,
   payload: CallPayload = {}
-): Promise<any> {
+): Promise<T> {
   const response = await apiFetch(`/api/generic/${resourceName}/call/${methodName}`, {
     method: 'POST',
     headers: {
@@ -634,7 +642,7 @@ export async function callClassMethod(
   return response.json();
 }
 
-export async function fetchGenericActions(resourceName: string): Promise<any[]> {
+export async function fetchGenericActions<T = GenericRow>(resourceName: string): Promise<T[]> {
   const response = await apiFetch(`/api/generic/${resourceName}/actions`);
   return response.json();
 }
@@ -737,7 +745,7 @@ export interface ExchangeField {
 // Assistant d'import d'une ressource (core/data_exchange/wizard.py) : ses étapes, construites pour
 // la ressource (champs proposés dans la correspondance), et l'enregistrement initial de l'assistant,
 // complété de la ressource visée — que chaque étape repasse au serveur (rpcParams).
-export async function fetchImportWizard(resource: string): Promise<{ action: any; model: Record<string, any> }> {
+export async function fetchImportWizard(resource: string): Promise<{ action: ModelAction & { steps: WizardStepConfig[] }; model: GenericRow }> {
   const [actionResponse, modelResponse] = await Promise.all([
     apiFetch(`/api/generic/${resource}/import_action`),
     apiFetch('/api/generic/wizard_data_imports/1'),

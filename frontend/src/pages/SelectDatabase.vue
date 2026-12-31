@@ -66,7 +66,7 @@ onMounted(async () => {
     try {
       result = await fetchMyDatabases();
     } catch (e) {
-      if (!(e instanceof NotAuthenticatedError)) throw new Error($gettext('Erreur lors de la récupération de la liste des bases.'));
+      if (!(e instanceof NotAuthenticatedError)) throw new Error($gettext('Erreur lors de la récupération de la liste des bases.'), { cause: e });
       // Pas encore connecté : c'est le formulaire de connexion qui porte le champ « base », saisi
       // par l'utilisateur (voir architecture.md §17.F). On y renvoie en conservant la destination.
       window.location.href = `/login?next=${encodeURIComponent(nextUrl())}`;

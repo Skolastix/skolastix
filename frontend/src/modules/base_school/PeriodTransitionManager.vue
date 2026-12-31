@@ -173,7 +173,7 @@ const hasSchoolDates = computed(() => {
 // filtrage par periodTypeId et le tri restent une dérivation locale : localPeriods reste un
 // brouillon éditable (ajout/suppression de lignes avant enregistrement), pas un simple miroir.
 const schoolPeriodsFilter = computed(() => (selectedSchoolId.value ? { school_id: selectedSchoolId.value } : null));
-const { items: schoolPeriods } = useGenericCache('periods', schoolPeriodsFilter, computed(() => !!selectedSchoolId.value));
+const { items: schoolPeriods } = useGenericCache<Period>('periods', schoolPeriodsFilter, computed(() => !!selectedSchoolId.value));
 
 function loadPeriods() {
   if (!props.periodTypeId || !selectedSchoolId.value) {

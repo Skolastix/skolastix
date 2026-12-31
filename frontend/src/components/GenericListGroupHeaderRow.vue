@@ -61,7 +61,7 @@
     </template>
     <!-- Dernier niveau : lignes feuilles, même composant que le mode plat -->
     <template v-else-if="node.rows">
-      <GenericListRow v-for="row in node.rows" :key="row.id" :item="row">
+      <GenericListRow v-for="row in node.rows" :key="rowKey(row)" :item="row">
         <template v-for="slotName in forwardedSlotNames" #[slotName]="slotProps" :key="slotName">
           <slot :name="slotName" v-bind="slotProps" />
         </template>
@@ -95,10 +95,16 @@ import GenericListRow from './GenericListRow.vue';
 import { $gettext } from '../i18n';
 import { GENERIC_LIST_ROW_CONTEXT } from './genericListRowContext';
 import { GENERIC_LIST_GROUP_CONTEXT } from './genericListGroupContext';
+import type { ListGroupNode, ListRow } from '../composables/listData';
 
 defineOptions({ name: 'GenericListGroupHeaderRow' });
 
-const props = defineProps<{ node: any }>();
+defineProps<{ node: ListGroupNode }>();
+
+// Clé d'une ligne feuille : son identifiant (nombre, ou « new_… » d'un brouillon).
+function rowKey(row: ListRow): number | string | undefined {
+  return typeof row.id === 'number' || typeof row.id === 'string' ? row.id : undefined;
+}
 
 // Noms des slots à retransmettre tels quels lors de la récursion (voir template ci-dessous) —
 // capturés en string[] plutôt qu'itérés directement sur $slots dans le template : ce composant se

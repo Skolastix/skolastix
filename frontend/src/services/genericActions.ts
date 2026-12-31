@@ -9,6 +9,20 @@ import { useQuery, type QueryClient } from '@tanstack/vue-query';
 import { fetchGenericActions } from './api';
 import { currentQueryClient } from '../composables/currentQueryClient';
 
+/** Étape d'un assistant, telle que le modèle la déclare (`__actions__`) et que GenericWizard.vue
+ *  l'affiche : ses champs, sa méthode (`rpc`) et ses paramètres. */
+export interface WizardStepConfig {
+  id: string;
+  title?: string;
+  fields: unknown[];
+  submitLabel?: string;
+  rpc?: string;
+  rpcParams?: Record<string, string>;
+  isLast?: boolean;
+  startsBackgroundJob?: boolean;
+  editableForm?: boolean;
+}
+
 /** Action du modèle (`GET /api/generic/{ressource}/actions`, architecture.md § 15.AK et § 22). */
 export interface ModelAction {
   id: string | number;
@@ -21,7 +35,7 @@ export interface ModelAction {
   // affichée, l'action sort du menu « Actions » en bouton principal de l'en-tête (form/FormHeader.vue).
   highlight?: unknown;
   // Assistant : étapes (GenericWizard.vue) ou composant à part, annulation, largeur de la fenêtre.
-  steps?: unknown[];
+  steps?: WizardStepConfig[];
   component?: string;
   cancelRpc?: string;
   dialogWidth?: string;
@@ -48,7 +62,7 @@ function genericActionsQueryKey(resource: string) {
 export function useGenericActions(resource: () => string | null | undefined): ComputedRef<ModelAction[]> {
   const query = useQuery({
     queryKey: computed(() => genericActionsQueryKey(resource() || '')),
-    queryFn: ({ queryKey }) => fetchGenericActions(queryKey[1]) as Promise<ModelAction[]>,
+    queryFn: ({ queryKey }) => fetchGenericActions<ModelAction>(queryKey[1]),
     enabled: computed(() => !!resource()),
     staleTime: Infinity,
     gcTime: Infinity,

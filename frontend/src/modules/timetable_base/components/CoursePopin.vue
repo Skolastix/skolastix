@@ -570,7 +570,7 @@ const subjectFieldStyle = computed(() => {
 async function updateCourseField(field: string, value: any) {
   const course = singleCourse.value;
   try {
-    const updated = await api.updateGenericItem('courses', course.id, { [field]: value });
+    const updated = await api.updateGenericItem<Course>('courses', course.id, { [field]: value });
     emit('course-updated', updated);
   } catch (e: unknown) {
     emit('error', e);

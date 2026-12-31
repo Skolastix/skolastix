@@ -12,6 +12,7 @@ import { computed, type Ref } from 'vue';
 import { useQueries, useQueryClient } from '@tanstack/vue-query';
 import { countQueryOptions } from '../services/tileData';
 import { useResourceSchema } from '../services/resourceSchema';
+import type { DomainNode } from '../utils/domain';
 import {
   countKey, guidedPlan, menuTiles, screenBadge, stepState,
   type CounterResult, type CountOf, type CountRequest, type GuidedMenuNode, type GuidedPlan, type ScreenBadge, type StepState,
@@ -52,7 +53,7 @@ export function useMenuGuidance(menu: Ref<GuidedMenuNode[]>, visibleRootIds: Ref
     return loaded;
   });
   const countOf: CountOf = (resource, domain) => counts.value[countKey(resource, domain)];
-  const isCounted = (resource: string | undefined, domains: Array<unknown>) => domains.every((domain) => countOf(resource, domain as any) !== undefined);
+  const isCounted = (resource: string | undefined, domains: Array<DomainNode | null | undefined>) => domains.every((domain) => countOf(resource, domain) !== undefined);
 
   const counterResults = computed<CounterResult[]>(() => {
     const seen = new Set<string>();

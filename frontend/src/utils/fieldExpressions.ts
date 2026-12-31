@@ -27,10 +27,12 @@
 // un domaine.
 import { evaluateDomain, evaluateDomainStrict, type DomainNode } from './domain';
 import { isDraftRecord } from './draftRecords';
+import { isRecord } from './records';
 
 export interface ExpressionScope {
-  model?: any;
-  parent?: any;
+  // Enregistrement de la fiche ou de la ligne, et fiche qui contient la liste : champs lus par nom.
+  model?: unknown;
+  parent?: unknown;
 }
 
 /** Une condition déclarée : booléen, domaine, ou (ancienne forme, plus évaluée) chaîne JavaScript. */
@@ -47,12 +49,12 @@ function warnLegacy(what: string, value: string) {
 const COUNT_SUFFIX = '.count';
 const REFERENCE = /^(model|parent)\.([A-Za-z_][\w.]*)$/;
 
-function emptyAsNull(value: any): any {
+function emptyAsNull(value: unknown): unknown {
   return value === '' ? null : value;
 }
 
-function fieldOf(record: any, key: string): any {
-  if (!record) return undefined;
+function fieldOf(record: unknown, key: string): unknown {
+  if (!isRecord(record)) return undefined;
   if (key === 'id') return isDraftRecord(record) ? false : record.id;
   if (key.endsWith(COUNT_SUFFIX)) {
     const list = record[key.slice(0, -COUNT_SUFFIX.length)];
@@ -62,7 +64,7 @@ function fieldOf(record: any, key: string): any {
 }
 
 /** L'enregistrement tel qu'un domaine de condition le lit (voir l'en-tête de ce fichier). */
-export function conditionRecord(scope: ExpressionScope): Record<string, any> {
+export function conditionRecord(scope: ExpressionScope): Record<string, unknown> {
   const model = scope.model ?? {};
   const parent = scope.parent;
   return new Proxy({}, {
@@ -74,8 +76,8 @@ export function conditionRecord(scope: ExpressionScope): Record<string, any> {
   });
 }
 
-function isReference(value: any): value is { field: string } | { expr: string } {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+function isReference(value: unknown): value is { field: string } | { expr: string } {
+  if (!isRecord(value) || Array.isArray(value)) return false;
   return typeof value.field === 'string' || typeof value.expr === 'string';
 }
 
@@ -84,7 +86,7 @@ function isReference(value: any): value is { field: string } | { expr: string } 
  * telle quelle. L'ancienne forme `{ expr: "parent.id" }` est encore lue quand c'est un simple chemin
  * (jamais évaluée comme du JavaScript).
  */
-export function resolveValue(value: any, scope: ExpressionScope): any {
+export function resolveValue(value: unknown, scope: ExpressionScope): unknown {
   if (!isReference(value)) return value;
   const path = String('field' in value ? value.field : value.expr).trim();
   const match = REFERENCE.exec(path);
@@ -96,9 +98,9 @@ export function resolveValue(value: any, scope: ExpressionScope): any {
 }
 
 /** Domaine dont les valeurs calculées sont remplacées par leur valeur pour cette fiche. */
-export function resolveDomain(domain: any, scope: ExpressionScope): DomainNode | null {
+export function resolveDomain(domain: unknown, scope: ExpressionScope): DomainNode | null {
   if (!Array.isArray(domain) || domain.length === 0) return null;
-  return domain.map((token: any) => (
+  return domain.map((token: unknown) => (
     Array.isArray(token) ? [token[0], token[1], resolveValue(token[2], scope)] : token
   )) as DomainNode;
 }
@@ -139,7 +141,7 @@ export interface SelectionCondition {
  * l'action est proposée ; un domaine : au moins un enregistrement sélectionné le vérifie ; un objet :
  * nombre d'enregistrements (`min_records`, `max_records`) et, s'il y en a un, son domaine.
  */
-export function selectionConditionMet(condition: unknown, records: any[]): boolean {
+export function selectionConditionMet(condition: unknown, records: readonly unknown[]): boolean {
   if (condition === undefined || condition === null) return true;
   if (typeof condition === 'boolean') return condition;
   if (typeof condition === 'string') {
@@ -155,7 +157,7 @@ export function selectionConditionMet(condition: unknown, records: any[]): boole
 }
 
 /** Options qui satisfont le domaine (évalué sur l'enregistrement complet de chaque option). */
-export function filterOptionsByDomain<T extends { value: any; rawData?: any }>(options: T[], domain: DomainNode | null): T[] {
+export function filterOptionsByDomain<T extends { value: unknown; rawData?: unknown }>(options: T[], domain: DomainNode | null): T[] {
   if (!domain) return options;
   return options.filter((option) => evaluateDomain(option.rawData ?? { id: option.value }, domain));
 }
@@ -164,9 +166,9 @@ export function filterOptionsByDomain<T extends { value: any; rawData?: any }>(o
  * Valeurs par défaut d'une création (`context` d'Odoo) : `{ default_<champ>: valeur }` devient
  * `{ <champ>: valeur }` ; les autres clés sont ignorées.
  */
-export function contextDefaults(context: any, scope: ExpressionScope): Record<string, any> {
-  const defaults: Record<string, any> = {};
-  if (!context || typeof context !== 'object') return defaults;
+export function contextDefaults(context: unknown, scope: ExpressionScope): Record<string, unknown> {
+  const defaults: Record<string, unknown> = {};
+  if (!isRecord(context)) return defaults;
   for (const [key, value] of Object.entries(context)) {
     if (!key.startsWith('default_')) continue;
     const resolved = resolveValue(value, scope);
@@ -181,7 +183,7 @@ export function contextDefaults(context: any, scope: ExpressionScope): Record<st
  * Drapeau booléen ou domaine sur la fiche (`create`, `edit`, `delete` d'une liste intégrée) ;
  * `fallback` s'il n'est pas déclaré.
  */
-export function evalFlag(flag: any, scope: ExpressionScope, fallback: boolean): boolean {
+export function evalFlag(flag: unknown, scope: ExpressionScope, fallback: boolean): boolean {
   return evaluateCondition(flag, scope, fallback);
 }
 
@@ -208,7 +210,7 @@ export function parseOrder(order: string | undefined): Array<{ key: string; desc
 }
 
 /** Compare deux valeurs pour un tri (vides en dernier, texte selon la langue). */
-export function compareValues(a: any, b: any): number {
+export function compareValues(a: unknown, b: unknown): number {
   const emptyA = a === undefined || a === null || a === '';
   const emptyB = b === undefined || b === null || b === '';
   if (emptyA || emptyB) return emptyA === emptyB ? 0 : (emptyA ? 1 : -1);
@@ -217,7 +219,7 @@ export function compareValues(a: any, b: any): number {
 }
 
 /** Lignes triées selon un `default_order` (tri stable, vides en dernier). */
-export function sortByOrder<T>(rows: T[], order: string | undefined, valueOf: (row: T, key: string) => any = (row: any, key) => row?.[key]): T[] {
+export function sortByOrder<T>(rows: T[], order: string | undefined, valueOf: (row: T, key: string) => unknown = (row, key) => (isRecord(row) ? row[key] : undefined)): T[] {
   const keys = parseOrder(order);
   if (!keys.length) return rows;
   return rows.map((row, index) => ({ row, index }))

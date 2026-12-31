@@ -104,6 +104,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import BaseModal from './BaseModal.vue';
 import BaseButton from './BaseButton.vue';
 import * as api from '../services/api';
+import { errorMessage } from '../services/apiError';
 import { useNotificationStore } from '../stores/notifications';
 import { $gettext } from '../i18n';
 import {
@@ -135,7 +136,17 @@ const columns = ref<ExportColumn[]>([...props.defaultColumns]);
 const format = ref<api.ExportFormat>('xlsx');
 const importCompatible = ref(false);
 const pending = ref(false);
-const templates = ref<any[]>([]);
+// Modèle d'export enregistré (ressource générique `export_templates`).
+interface ExportTemplate {
+  id: number;
+  name: string;
+  is_shared?: boolean;
+  user_id?: number | null;
+  field_paths?: string | null;
+  import_compatible?: boolean;
+}
+
+const templates = ref<ExportTemplate[]>([]);
 const selectedTemplateId = ref<number | null>(null);
 const missingPaths = ref<string[]>([]);
 const newTemplateName = ref('');
@@ -186,8 +197,8 @@ async function toggle(node: TreeNode) {
   try {
     await loadChildren(node);
     expanded.add(node.path);
-  } catch (error: any) {
-    notificationStore.showNotification('error', error?.message || $gettext('Erreur lors de la récupération des champs.'));
+  } catch (error: unknown) {
+    notificationStore.showNotification('error', errorMessage(error, $gettext('Erreur lors de la récupération des champs.')));
   }
 }
 
@@ -225,7 +236,7 @@ async function applyTemplate() {
     importCompatible.value = false;
     return;
   }
-  let paths: string[] = [];
+  let paths: string[];
   try {
     paths = JSON.parse(selectedTemplate.value.field_paths || '[]');
   } catch {
@@ -244,7 +255,7 @@ async function applyTemplate() {
 
 async function loadTemplates() {
   try {
-    const { items } = await api.fetchAllGenericItems('export_templates', undefined, { resource: props.resource });
+    const { items } = await api.fetchAllGenericItems<ExportTemplate>('export_templates', undefined, { resource: props.resource });
     templates.value = items;
   } catch {
     templates.value = [];
@@ -264,8 +275,8 @@ async function saveTemplate() {
     await loadTemplates();
     selectedTemplateId.value = created?.id ?? null;
     notificationStore.showNotification('success', $gettext("Modèle d'export enregistré."));
-  } catch (error: any) {
-    notificationStore.showNotification('error', error?.message || $gettext("Impossible d'enregistrer le modèle d'export."));
+  } catch (error: unknown) {
+    notificationStore.showNotification('error', errorMessage(error, $gettext("Impossible d'enregistrer le modèle d'export.")));
   }
 }
 
@@ -276,8 +287,8 @@ async function deleteTemplate() {
     selectedTemplateId.value = null;
     await loadTemplates();
     await applyTemplate();
-  } catch (error: any) {
-    notificationStore.showNotification('error', error?.message || $gettext('Impossible de supprimer le modèle.'));
+  } catch (error: unknown) {
+    notificationStore.showNotification('error', errorMessage(error, $gettext('Impossible de supprimer le modèle.')));
   }
 }
 
@@ -292,8 +303,8 @@ async function doExport() {
       ...(importCompatible.value ? { import_compatible: true } : {}),
     });
     emit('close');
-  } catch (error: any) {
-    notificationStore.showNotification('error', error?.message || $gettext("Erreur lors de l'export."));
+  } catch (error: unknown) {
+    notificationStore.showNotification('error', errorMessage(error, $gettext("Erreur lors de l'export.")));
   } finally {
     pending.value = false;
   }
@@ -302,8 +313,8 @@ async function doExport() {
 onMounted(async () => {
   try {
     await Promise.all([loadChildren(null), loadTemplates()]);
-  } catch (error: any) {
-    notificationStore.showNotification('error', error?.message || $gettext('Erreur lors de la récupération des champs.'));
+  } catch (error: unknown) {
+    notificationStore.showNotification('error', errorMessage(error, $gettext('Erreur lors de la récupération des champs.')));
   }
 });
 </script>

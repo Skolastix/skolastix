@@ -32,12 +32,14 @@
 </template>
 
 <script setup lang="ts">
+import type { StyleValue } from 'vue';
+
 defineProps<{
   modelValue: boolean;
   disabled?: boolean;
   isDivergent?: boolean;
   isModified?: boolean;
-  wrapperStyle?: any;
+  wrapperStyle?: StyleValue;
   // Contrat d'accessibilité commun aux widgets de formulaire (architecture.md § 31). Hors
   // formulaire (pas de <label for>), ariaLabel nomme l'interrupteur.
   inputId?: string;

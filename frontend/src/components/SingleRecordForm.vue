@@ -32,41 +32,54 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import GenericForm from './GenericForm.vue';
 import * as api from '../services/api';
+import { errorMessage } from '../services/apiError';
 import { useNotificationStore } from '../stores/notifications';
 import { $gettext } from '../i18n';
+import type { ScreenField, ScreenPanelConfig } from '../composables/screenFields';
+import type { FormConfig, FormElement } from '../types/ui';
+import type { FormRecord } from './form/formTypes';
 
 const props = defineProps<{
-  panel: any;
-  fields: any[];
-  formConfig?: Record<string, any>;
+  panel: ScreenPanelConfig;
+  fields: ScreenField[];
+  formConfig?: FormConfig;
 }>();
 
+// Groupe titré d'une disposition déduite des champs (`formGroup`).
+interface GeneratedGroup { id: string; type: 'group'; label: string; col: number; children: FormElement[] }
+
 const notifications = useNotificationStore();
-const record = ref<Record<string, any> | null>(null);
+const record = ref<FormRecord | null>(null);
 const loading = ref(true);
 const loadError = ref('');
 
 const recordId = computed(() => Number(props.panel.recordId ?? 1));
-const title = computed(() => props.panel.title || record.value?.display_name || '');
+const title = computed(() => props.panel.title || String(record.value?.display_name || ''));
+// Ressource de la fiche (`resourceKey` du panneau, toujours déclarée pour ce composant).
+const resourceKey = computed(() => props.panel.resourceKey ?? '');
 
 const generatedLayout = computed(() => {
-  const groups = new Map<string, any>();
+  const groups = new Map<string, GeneratedGroup>();
   const loose: string[] = [];
   for (const field of props.fields) {
-    if (!field.formGroup) {
+    // Rubrique publiée par le serveur (texte), absente pour un champ hors groupe.
+    const formGroup: string | undefined = field.formGroup;
+    if (!formGroup) {
       loose.push(field.key);
       continue;
     }
-    if (!groups.has(field.formGroup)) {
-      groups.set(field.formGroup, { id: `group_${groups.size + 1}`, type: 'group', label: field.formGroup, col: 1, children: [] });
+    let group = groups.get(formGroup);
+    if (!group) {
+      group = { id: `group_${groups.size + 1}`, type: 'group', label: formGroup, col: 1, children: [] };
+      groups.set(formGroup, group);
     }
-    groups.get(field.formGroup).children.push({ key: field.key });
+    group.children.push({ key: field.key });
   }
   return [...groups.values(), ...loose];
 });
 
 const effectiveFormConfig = computed(() => {
-  const config: Record<string, any> = { deletable: false, duplicable: false, ...(props.formConfig || {}) };
+  const config: FormConfig = { deletable: false, duplicable: false, ...(props.formConfig || {}) };
   if (!config.fields || config.fields.length === 0) config.fields = generatedLayout.value;
   return config;
 });
@@ -75,9 +88,9 @@ async function load() {
   loading.value = true;
   loadError.value = '';
   try {
-    record.value = await api.fetchGenericItem(props.panel.resourceKey, recordId.value);
-  } catch (err: any) {
-    loadError.value = err.message || $gettext('Impossible de charger la fiche.');
+    record.value = await api.fetchGenericItem(resourceKey.value, recordId.value);
+  } catch (err: unknown) {
+    loadError.value = errorMessage(err, $gettext('Impossible de charger la fiche.'));
   } finally {
     loading.value = false;
   }
@@ -85,8 +98,8 @@ async function load() {
 
 // Un refus du serveur est levé vers GenericForm (saveHandler), qui l'affiche : champ par champ pour
 // une erreur de validation, en notification sinon.
-async function save(payload: Record<string, any>): Promise<boolean> {
-  record.value = await api.updateGenericItem(props.panel.resourceKey, recordId.value, payload);
+async function save(payload: FormRecord): Promise<boolean> {
+  record.value = await api.updateGenericItem(resourceKey.value, recordId.value, payload);
   notifications.showNotification('success', $gettext('Modifications enregistrées.'));
   for (const resource of [props.panel.resourceKey, ...(props.panel.invalidates || [])]) {
     window.dispatchEvent(new CustomEvent('resource:mutated', { detail: { resource_name: resource } }));

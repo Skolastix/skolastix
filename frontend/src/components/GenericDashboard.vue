@@ -110,7 +110,7 @@ const resourceSchema = useResourceSchema();
 const schemaReady = useSchemaReady();
 // Enregistrements des ressources lues en entier (anneau, statistiques) et nombres de lignes (étapes,
 // points à traiter, par `countKey`) ; un chargement en échec, par la même clé.
-const records = reactive<Record<string, any[]>>({});
+const records = reactive<Record<string, unknown[]>>({});
 const counts = reactive<Record<string, number>>({});
 const failed = reactive<Record<string, boolean>>({});
 const screens = ref<Screen[]>([]);
@@ -123,7 +123,7 @@ const stepFilter = ref<string | null>(null);
 const TileHost = defineComponent({
   props: {
     tile: { type: Object as PropType<TileConfig>, required: true },
-    records: { type: Array as PropType<any[]>, default: () => [] },
+    records: { type: Array as PropType<readonly unknown[]>, default: () => [] },
     context: { type: Object, default: () => ({}) },
     error: { type: String, default: '' },
   },
@@ -139,7 +139,7 @@ const TileHost = defineComponent({
         tile: hostProps.tile,
         records: hostProps.records,
         context: hostProps.context,
-        onOpen: (domain: any[]) => emit('open', domain),
+        onOpen: (domain: DomainNode) => emit('open', domain),
         onSelect: (id: string) => emit('select', id),
       });
     };
@@ -154,7 +154,7 @@ const counterTiles = computed(() => ordered.value.filter((tile) => tile.type ===
 const side = computed(() => ordered.value.filter((tile) => tile.type !== 'step' && tile.type !== 'counter'));
 const counters = counterTiles;
 
-function recordsOf(tile: TileConfig): any[] {
+function recordsOf(tile: TileConfig): unknown[] {
   return (tile.resourceKey && records[tile.resourceKey]) || [];
 }
 

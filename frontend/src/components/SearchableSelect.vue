@@ -109,7 +109,7 @@
         >
           <div
             v-for="option in visibleOptions"
-            :key="option.value"
+            :key="String(option.value)"
             :id="`${listboxId}-${option.index}`"
             role="option"
             :aria-selected="option.value === modelValue ? 'true' : 'false'"
@@ -177,10 +177,12 @@ import GenericListModal from './GenericListModal.vue';
 import RecordAvatar from './RecordAvatar.vue';
 import { recordAvatarUrl } from '../utils/avatarUrl';
 import { $gettext } from '../i18n';
+import { isRecord } from '../utils/records';
 import { fallbackRelationLabel } from '../utils/relationNames';
+import type { ListRow } from '../composables/listData';
 
 const props = withDefaults(defineProps<{
-  modelValue: any;
+  modelValue: unknown;
   options: DropdownOption[];
   disabled?: boolean;
   placeholder?: string;
@@ -223,9 +225,13 @@ const props = withDefaults(defineProps<{
 });
 
 const emit = defineEmits<{
+  // Valeur choisie : son type dépend de l'appelant (identifiant, clé de ressource, valeur d'une liste
+  // fixe), qui la reçoit sous le type de ses options.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- type de valeur propre à l'appelant
   (e: 'update:modelValue', value: any): void;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- type de valeur propre à l'appelant
   (e: 'change', value: any): void;
-  (e: 'select-many', values: any[]): void;
+  (e: 'select-many', values: Array<number | string>): void;
   // Valeur posée par une fenêtre ou une création (« Rechercher plus… », « Créer… ») : à enregistrer
   // tout de suite par une cellule de liste, dont le focus a déjà quitté la ligne.
   (e: 'commit'): void;
@@ -284,9 +290,9 @@ const selectedRecord = computed(() => activeOptions.value.find(opt => opt.value 
 
 // Avatar (many2one_avatar) : la vignette servie à part, d'après l'empreinte que porte la ligne —
 // jamais la photo, qu'une liste ne renvoie pas (utils/avatarUrl.ts, architecture.md § 15.AR).
-function avatarSrc(record: Record<string, unknown> | null | undefined): string | null {
+function avatarSrc(record: unknown): string | null {
   if (!props.avatarField) return null;
-  return recordAvatarUrl(props.relation?.resource ?? props.dynamicSource?.resource, record, props.avatarField);
+  return recordAvatarUrl(props.relation?.resource ?? props.dynamicSource?.resource, isRecord(record) ? record : null, props.avatarField);
 }
 
 const showOpenButton = computed(() => hasValue.value && relationApi.canOpen.value);
@@ -324,7 +330,7 @@ function commitOption(option: DropdownOption) {
   emit('commit');
 }
 
-function onSearchMoreSelect(ids: any[], records: any[] = []) {
+function onSearchMoreSelect(ids: Array<number | string>, records: ListRow[] = []) {
   closeSearchMore();
   if (!ids.length) return;
   if (props.searchMoreMultiple) {
@@ -332,8 +338,9 @@ function onSearchMoreSelect(ids: any[], records: any[] = []) {
     return;
   }
   const option = activeOptions.value.find(opt => opt.value === ids[0]);
-  const record = records.find((r: any) => String(r?.id) === String(ids[0]));
-  const label = record?.display_name || relationApi.labelOf(ids[0]) || fallbackRelationLabel(ids[0]);
+  const record = records.find((r) => String(r?.id) === String(ids[0]));
+  const name = record?.display_name;
+  const label = (typeof name === 'string' && name) || relationApi.labelOf(ids[0]) || fallbackRelationLabel(ids[0]);
   commitOption(option || { value: ids[0], label });
 }
 

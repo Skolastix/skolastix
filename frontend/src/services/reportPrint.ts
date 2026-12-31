@@ -1,5 +1,6 @@
 import { useNotificationStore } from '../stores/notifications';
 import * as api from './api';
+import { errorMessage } from './apiError';
 import { $gettext } from '../i18n';
 
 /**
@@ -10,10 +11,10 @@ import { $gettext } from '../i18n';
 export async function runReportAction(action: { report: string }, ids: number[]): Promise<void> {
   try {
     await api.downloadReport(action.report, ids);
-  } catch (error: any) {
+  } catch (error: unknown) {
     // File d'impression pleine (503) : passager, présenté comme une information qui disparaît
     // seule — pas une erreur rouge à fermer à la main pour un simple « réessayez ».
     const type = error instanceof api.PrintBusyError ? 'info' : 'error';
-    useNotificationStore().showNotification(type, error?.message || $gettext("Erreur lors de la génération du document."));
+    useNotificationStore().showNotification(type, errorMessage(error, $gettext("Erreur lors de la génération du document.")));
   }
 }

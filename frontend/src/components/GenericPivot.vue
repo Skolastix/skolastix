@@ -254,7 +254,7 @@ import BaseIcon from './BaseIcon.vue';
 // serveur sur les axes ligne/colonne : ce sont souvent des champs dérivés (related_field, ex:
 // division_id/mef_id) non filtrables en SQL.
 import { ref, computed, inject, onMounted, onBeforeUnmount, watch, nextTick } from 'vue';
-import { useResourceSchema, useSchemaReady } from '../services/resourceSchema';
+import { useResourceSchema, useSchemaReady, type SchemaProperty } from '../services/resourceSchema';
 import { useQueryClient, type QueryKey } from '@tanstack/vue-query';
 import * as api from '../services/api';
 import { getAppHost } from '../modules/registry';
@@ -269,13 +269,14 @@ import { useListFilters } from './list/useListFilters';
 import { andDomain } from '../composables/listData';
 import type { DomainNode, RelatedFilterField, ResolveResourceFields } from '../utils/domain';
 import { genericCacheKey } from '../composables/useGenericCache';
-import { useGenericActions } from '../services/genericActions';
+import { errorMessage } from '../services/apiError';
+import { useGenericActions, type ModelAction } from '../services/genericActions';
 import { formatDuration, formatNumber } from '../utils/format';
 import { $gettext, $ngettext } from '../i18n';
 import { selectionConditionMet } from '../utils/fieldExpressions';
 import { fallbackRelationLabel, relationNamesOf } from '../utils/relationNames';
 import { readChildRecordNames } from '../utils/childRecordNames';
-import type { PivotConfig, PivotDimension } from '../types/ui';
+import type { ColumnConfig, ListConfig, PivotConfig, PivotDimension } from '../types/ui';
 
 const queryClient = useQueryClient();
 
@@ -297,7 +298,7 @@ const loading = ref(true);
 const error = ref<string | null>(null);
 const actionError = ref<string | null>(null);
 const actionLoading = ref(false);
-const records = ref<any[]>([]);
+const records = ref<api.GenericRecord[]>([]);
 // Noms des enregistrements liés, par champ puis identifiant : lus dans les lignes (`relation_names`)
 // ou dans les groupes de `read_group` (`[id, nom]`) — plus aucune ressource liée chargée entière.
 const nameMaps = ref<Record<string, Record<string, string>>>({});
@@ -310,7 +311,7 @@ const groupedTotals = ref<PivotTotals>({ fixed: {}, matrix: {} });
 // Actions du modèle, en cache partagé avec la liste et la fiche (services/genericActions.ts).
 const genericActions = useGenericActions(() => props.resourceKey);
 const selectedCells = ref<Set<string>>(new Set());
-const cellPopin = ref<{ resourceKey: string; ids: number[]; title: string; listConfig: any; readOnly: boolean } | null>(null);
+const cellPopin = ref<{ resourceKey: string; ids: number[]; title: string; listConfig: ListConfig; readOnly: boolean } | null>(null);
 
 const rowDims = computed<RowDim[]>(() => {
   const r = props.pivotConfig?.row;
@@ -383,7 +384,7 @@ function toggleGroup(key: string) {
   toggledGroups.value = next;
 }
 
-function fieldSchemaProp(field: string): any {
+function fieldSchemaProp(field: string): SchemaProperty | undefined {
   return resourceSchema.property(props.resourceKey, field);
 }
 
@@ -419,8 +420,8 @@ function colLabel(rawVal: string): string {
 const useReadGroup = computed(() => matrixCell.value.type === 'aggregate' && !colorField.value
   && !selectionEnabled.value && resourceSchema.isSearchable(props.resourceKey));
 
-function cartesian(arrays: any[][]): any[][] {
-  return arrays.reduce((acc: any[][], curr: any[]) => acc.flatMap(a => curr.map(c => [...a, c])), [[]] as any[][]);
+function cartesian(arrays: unknown[][]): unknown[][] {
+  return arrays.reduce<unknown[][]>((acc, curr) => acc.flatMap(a => curr.map(c => [...a, c])), [[]]);
 }
 
 const grouped = computed(() => {
@@ -431,20 +432,21 @@ const grouped = computed(() => {
     const colValuesSet = new Set<string>([...groupedCells.value.keys()].map((key) => key.split(' ').pop() as string));
     return { rowRecordIds, rowLabelParts, cellRecordIds: new Map<string, Set<number>>(), colValuesSet };
   }
-  const rowLabelParts = new Map<string, any[]>();
+  const rowLabelParts = new Map<string, unknown[]>();
   const cellRecordIds = new Map<string, Set<number>>();
   const colValuesSet = new Set<string>();
 
   for (const rec of records.value) {
     const dimValueSets = rowDims.value.map(dim => {
       if (dim.explode) {
-        const arr = rec[dim.field] || [];
+        // Champ multiple éclaté (liste d'identifiants) : une ligne par valeur.
+        const arr = (rec[dim.field] || []) as unknown[];
         return arr;
       }
       const v = rec[dim.field];
       return (v === undefined || v === null) ? [] : [v];
     });
-    if (dimValueSets.some((s: any[]) => s.length === 0)) continue;
+    if (dimValueSets.some((s) => s.length === 0)) continue;
     const combos = cartesian(dimValueSets);
 
     const colVal = matrixField.value ? rec[matrixField.value] : null;
@@ -470,7 +472,7 @@ const grouped = computed(() => {
   return { rowRecordIds, rowLabelParts, cellRecordIds, colValuesSet };
 });
 
-const recordsById = computed<Record<number, any>>(() => Object.fromEntries(records.value.map(r => [r.id, r])));
+const recordsById = computed<Record<number, api.GenericRecord>>(() => Object.fromEntries(records.value.map(r => [r.id, r])));
 
 // Valeurs de colonne présentes, dans l'ordre (`matrix.orderBy` du serveur, sinon par libellé).
 const sortedColValues = computed(() => orderedValues(Array.from(grouped.value.colValuesSet), columnMeta.value, colLabel));
@@ -660,7 +662,8 @@ function formatMeasure(total: number, field: string): string | number {
 function listCellSummary(rowKey: string, colVal: string): { labels: string[]; childIds: number[] } {
   const svcIds = cellRecordIdsFor(rowKey, colVal);
   const childField = matrixCell.value.field;
-  const childIds = Array.from(new Set(svcIds.flatMap(id => recordsById.value[id]?.[childField] || [])));
+  // Champ multiple de la ligne : les identifiants des enregistrements liés.
+  const childIds = Array.from(new Set(svcIds.flatMap(id => (recordsById.value[id]?.[childField] || []) as number[])));
   return { labels: childIds.map(cid => nameOf(childField, cid)), childIds };
 }
 
@@ -722,28 +725,28 @@ const selectionBadge = computed(() => {
 });
 
 const availableActions = computed(() => {
-  return genericActions.value.filter((a: any) => a.type === 'bulk_api').filter((a: any) => {
+  return genericActions.value.filter((a) => a.type === 'bulk_api').filter((a) => {
     // Condition déclarative sur la sélection (utils/fieldExpressions.ts — audit SEP-2).
     return selectionConditionMet(a.condition, selectedRecords.value);
   });
 });
 
-async function runAction(action: any) {
+async function runAction(action: ModelAction) {
   actionError.value = null;
   actionLoading.value = true;
   try {
     // kwargs (pas args) : make_class_call_endpoint injecte toujours `db` en kwarg quand la
     // signature le porte, un appel positionnel entrerait donc en collision avec lui. `ids` est
     // le nom de paramètre générique attendu par toute action `bulk_api` (voir Service.align_bulk).
-    await api.callClassMethod(props.resourceKey, action.id, { kwargs: { ids: selectedRecordIds.value } });
+    await api.callClassMethod(props.resourceKey, String(action.id), { kwargs: { ids: selectedRecordIds.value } });
     selectedCells.value = new Set();
     window.dispatchEvent(new CustomEvent('resource:mutated', { detail: { resource_name: props.resourceKey } }));
     window.dispatchEvent(new CustomEvent('resource:mutated', { detail: { resource_name: 'alignments' } }));
     // Les lignes en cache viennent d'être invalidées (resource:mutated) : relues.
     await queryClient.invalidateQueries({ queryKey: ['genericList', props.resourceKey] });
     await loadRecords();
-  } catch (e: any) {
-    actionError.value = e.message || $gettext("Échec de l'action.");
+  } catch (e: unknown) {
+    actionError.value = errorMessage(e, $gettext("Échec de l'action."));
   } finally {
     actionLoading.value = false;
   }
@@ -764,7 +767,7 @@ function closeCellPopin() {
 // Fenêtre du crayon réglée par l'écran (`matrix.cell.detail`, 2026-12-31) : titrée « ligne — colonne »,
 // les colonnes déclarées (ce qui distingue les enregistrements de la case), sans ajout, suppression,
 // regroupement ni filtre ; une case d'un seul enregistrement ouvre directement sa fiche, en grand.
-async function openCellDetail(rowKey: string, columnTitle: string, recordIds: number[], extraColumns: Record<string, unknown> = {}) {
+async function openCellDetail(rowKey: string, columnTitle: string, recordIds: number[], extraColumns: Record<string, ColumnConfig> = {}) {
   const detail = matrixCell.value.detail!;
   if (recordIds.length === 1) {
     const saved = await getAppHost().openRecordForm(props.resourceKey, { id: recordIds[0], wide: true });
@@ -1014,7 +1017,7 @@ async function loadRecords(readWith: Reader = fromServer) {
     isSearchable.value
       ? readWith({
         queryKey: ['genericList', props.resourceKey, { fields: neededFields.value, domain: activeDomain.value }],
-        queryFn: ({ signal }) => api.searchAllGenericList(props.resourceKey, { fields: neededFields.value, domain: activeDomain.value, signal }),
+        queryFn: ({ signal }) => api.searchAllGenericList<api.GenericRecord>(props.resourceKey, { fields: neededFields.value, domain: activeDomain.value, signal }),
       })
       : readWith({
         queryKey: genericCacheKey(props.resourceKey),

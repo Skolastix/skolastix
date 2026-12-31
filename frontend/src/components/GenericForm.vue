@@ -156,7 +156,7 @@ import { FORM_CONTEXT } from './form/formContext';
 import { buildLayoutTree, containsRequired, isFieldModified, layoutFieldKeys, type LayoutPathStep } from './form/formLayout';
 import { useFormState } from './form/useFormState';
 import { useFormActions } from './form/useFormActions';
-import type { FormConfig, FieldDef, LayoutElement } from './form/formTypes';
+import type { FormConfig, FieldDef, FormRecord, LayoutElement } from './form/formTypes';
 import { useDialogFocus } from '../composables/useDialogFocus';
 import { setPageRecord } from '../composables/usePageTitle';
 import { registerUnsavedChanges } from '../composables/useUnsavedChanges';
@@ -169,10 +169,10 @@ const props = defineProps<{
   // Fenêtre large (fiche ouverte par le bouton « Détail » d'une liste) ; sans effet en panneau.
   wide?: boolean;
   fields: FieldDef[];
-  modelValue: Record<string, any>;
+  modelValue: FormRecord;
   inline?: boolean;
   formConfig?: FormConfig;
-  selectedRecords?: any[];
+  selectedRecords?: FormRecord[];
   resourceKey?: string;
   // Libellé du bouton de soumission (défaut "Enregistrer") — utilisé par GenericWizard.vue, qui
   // réutilise GenericForm tel quel pour rendre chaque étape, avec un libellé propre à l'étape
@@ -185,7 +185,7 @@ const props = defineProps<{
   // Relayé tel quel à GenericWizard.vue (voir son commentaire) — seul hook générique permettant à
   // un appelant de remplacer le RPC réel d'une étape (mode client WASM, plan_migration_multi_
   // solver.md §5.x), sans que ce composant n'ait besoin de connaître ce cas particulier.
-  rpcOverride?: (rpc: string, kwargs: Record<string, any>) => Promise<any>;
+  rpcOverride?: (rpc: string, kwargs: Record<string, unknown>) => Promise<unknown>;
   // Où sont les boutons d'action (voir architecture.md § 15.AH) : dans l'en-tête (défaut — menu
   // « Actions », Supprimer, Annuler, Enregistrer en icônes) ou en pied de page (GenericWizard.vue,
   // qui y place « Précédent » et un bouton de soumission libellé selon l'étape).
@@ -198,21 +198,21 @@ const props = defineProps<{
   // d'enregistrement : le formulaire peut alors savoir quand sa saisie est réellement enregistrée,
   // et s'inscrit à la garde des modifications non enregistrées (voir useUnsavedChanges.ts,
   // architecture.md § 15.AI), qui a besoin de pouvoir l'enregistrer depuis sa boîte de dialogue.
-  saveHandler?: (value: Record<string, any>) => Promise<boolean>;
+  saveHandler?: (value: FormRecord) => Promise<boolean>;
   // Le parent sait dupliquer (écoute `duplicate`) et le modèle le permet (schéma, droit de
   // création) : le menu « Actions » propose « Dupliquer » (voir architecture.md § 15.AM).
   duplicable?: boolean;
 }>();
 
 const emit = defineEmits<{
-  (e: 'update:modelValue', value: Record<string, any>): void;
-  (e: 'submit', value: Record<string, any>): void;
+  (e: 'update:modelValue', value: FormRecord): void;
+  (e: 'submit', value: FormRecord): void;
   (e: 'cancel'): void;
-  (e: 'delete', value: Record<string, any>): void;
+  (e: 'delete', value: FormRecord): void;
   // Édition groupée : supprimer tous les enregistrements sélectionnés (voir architecture.md § 15.AJ).
-  (e: 'delete-many', records: Record<string, any>[]): void;
+  (e: 'delete-many', records: FormRecord[]): void;
   // Dupliquer l'enregistrement affiché, ou ceux de l'édition groupée (architecture.md § 15.AM).
-  (e: 'duplicate', records: Record<string, any>[]): void;
+  (e: 'duplicate', records: FormRecord[]): void;
   // Relayé tel quel depuis GenericWizard.vue (voir startsBackgroundJob) — l'écran l'écoute pour
   // suivre un calcul lancé en arrière-plan par l'assistant soumis.
   (e: 'wizard-success', payload: { startsBackgroundJob: boolean }): void;
