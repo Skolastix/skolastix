@@ -288,6 +288,10 @@ export interface components {
             colorField?: string;
             allowSelection?: boolean;
             selectionLabel?: string;
+            /** @description Nombre de premières colonnes figées à gauche (en-têtes de ligne puis mesures fixes). */
+            frozenColumns?: number;
+            /** @description Ligne de total en pied de tableau. */
+            showColumnTotals?: boolean;
         };
         /** PivotDimension */
         PivotDimension: {

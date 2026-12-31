@@ -366,6 +366,9 @@ class PivotConfig(UiModel):
     colorField: Optional[str] = None
     allowSelection: Optional[bool] = None
     selectionLabel: Optional[str] = None
+    frozenColumns: Optional[int] = Field(
+        None, ge=0, description="Nombre de premières colonnes figées à gauche (en-têtes de ligne puis mesures fixes).")
+    showColumnTotals: Optional[bool] = Field(None, description="Ligne de total en pied de tableau.")
 
 
 TileUnit = Literal["minutes", "hours", "count"]

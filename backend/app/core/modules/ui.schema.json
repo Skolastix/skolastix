@@ -762,6 +762,15 @@
         },
         "selectionLabel": {
           "type": "string"
+        },
+        "frozenColumns": {
+          "description": "Nombre de premières colonnes figées à gauche (en-têtes de ligne puis mesures fixes).",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "showColumnTotals": {
+          "description": "Ligne de total en pied de tableau.",
+          "type": "boolean"
         }
       },
       "required": [

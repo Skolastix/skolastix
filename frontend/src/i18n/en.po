@@ -779,6 +779,10 @@ msgstr "Delete “%{name}”"
 msgid "Aucune donnée."
 msgstr "No data."
 
+#: src/components/GenericPivot.vue
+msgid "Total"
+msgstr "Total"
+
 #: src/components/GenericPivot.vue:303
 msgid "%{count} valeur(s)"
 msgid_plural "%{count} valeur(s)"

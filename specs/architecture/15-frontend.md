@@ -524,6 +524,18 @@ Piège : posé dans le `v-for` des lignes d'en-tête, un `ref="…"` par nom dev
   libellé traduite par le serveur, `%{count}` remplacé : « Services sélectionnés : %{count} » pour les
   trois tableaux de services). La sélection se nomme `selectedRecordIds` : le pivot porte sur
   n'importe quelle ressource (audit GEN-6 point 5).
+- `frozenColumns` : nombre de premières colonnes figées à gauche au défilement horizontal, comptées
+  parmi les en-têtes de ligne puis les mesures fixes (`columns`), jamais parmi les colonnes
+  explosées ; même nom que `listConfig.frozenColumns`. Le pivot ne déclare pas de largeurs : elles
+  sont mesurées dans le tableau rendu (`ResizeObserver`).
+- `showColumnTotals` : ligne de total en pied de tableau, collée en bas de la zone qui défile ; même
+  nom que `listConfig.showColumnTotals`. Chaque enregistrement y compte **une fois** par colonne,
+  même quand une dimension de ligne est explosée (`explode`) : un service à deux enseignants occupe
+  deux lignes, mais ses heures ne comptent qu'une fois, si bien que le total n'est alors pas la
+  somme des cases affichées. Seuls comptent les enregistrements présents dans le tableau (toutes
+  les dimensions de ligne renseignées). En mode `read_group`, une troisième requête groupée sur la
+  seule colonne explosée, avec le domaine `[[champ de ligne, "!=", false], …]`, donne ces totaux ;
+  sinon, ils sont calculés sur les lignes lues. Pas de total pour une case « liste ».
 - `colorField` : **pas un chemin imbriqué** (`"alignment.color"` envisagé initialement) mais le nom d'un champ **à plat** sur la ressource de base, résolu via un `related_field` côté modèle — ex. `Service.alignment_color = related_field("alignment", "color", ...)`, exactement le même pattern que `division_id`/`mef_id`. Plus simple à résoudre côté frontend (un `recordsById.value[id][colorField]` direct, pas de traversée de chemin), et cohérent avec le reste du moteur générique qui aplatit déjà systématiquement les champs liés de cette façon.
 - **Aucune notion de "resource" à déclarer dans `pivotConfig`** : contrairement à l'esquisse initiale (`{"field": "discipline_id", "resource": "disciplines"}`), la ressource liée d'un champ (pour résoudre ses libellés) est lue directement depuis le schéma OpenAPI (`prop.resource`, déjà présent pour tout champ FK réel, `related_field`, ou relation m2m — voir sections 15.G/J) — la dupliquer dans `ui.json` aurait été une redondance pure.
 

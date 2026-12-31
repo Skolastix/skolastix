@@ -21,18 +21,40 @@
       </div>
 
       <div class="table-wrapper">
-        <table class="pivot-table">
+        <table ref="tableEl" class="pivot-table">
           <thead>
             <tr>
-              <th v-for="(dim, i) in rowDims" :key="'dim-' + i">{{ dimHeaderLabel(dim) }}</th>
-              <th v-for="col in fixedColumns" :key="col.key">{{ col.label || fieldLabel(col.field) }}</th>
+              <th
+                v-for="(dim, i) in rowDims"
+                :key="'dim-' + i"
+                :class="frozenClass(i)"
+                :style="frozenStyle(i)"
+              >{{ dimHeaderLabel(dim) }}</th>
+              <th
+                v-for="(col, j) in fixedColumns"
+                :key="col.key"
+                :class="frozenClass(rowDims.length + j)"
+                :style="frozenStyle(rowDims.length + j)"
+              >{{ col.label || fieldLabel(col.field) }}</th>
               <th v-for="colVal in sortedColValues" :key="colVal">{{ colLabel(colVal) }}</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="row in pivotRows" :key="row.key">
-              <td v-for="(label, i) in row.labels" :key="'label-' + i" class="pivot-label-cell">{{ label }}</td>
-              <td v-for="col in fixedColumns" :key="col.key" class="pivot-measure-cell">
+              <td
+                v-for="(label, i) in row.labels"
+                :key="'label-' + i"
+                class="pivot-label-cell"
+                :class="frozenClass(i)"
+                :style="frozenStyle(i)"
+              >{{ label }}</td>
+              <td
+                v-for="(col, j) in fixedColumns"
+                :key="col.key"
+                class="pivot-measure-cell"
+                :class="frozenClass(rowDims.length + j)"
+                :style="frozenStyle(rowDims.length + j)"
+              >
                 {{ formatMeasure(rowMeasure(row, col), col.field) }}
               </td>
               <td
@@ -72,6 +94,29 @@
               </td>
             </tr>
           </tbody>
+          <!-- Ligne de total (pivotConfig.showColumnTotals) : chaque enregistrement compté une fois
+               par colonne, même quand une dimension de ligne est explosée (voir columnTotals). -->
+          <tfoot v-if="showColumnTotals && pivotRows.length > 0">
+            <tr class="pivot-total-row">
+              <td
+                v-for="(dim, i) in rowDims"
+                :key="'total-dim-' + i"
+                class="pivot-total-label"
+                :class="frozenClass(i)"
+                :style="frozenStyle(i)"
+              >{{ i === 0 ? $gettext('Total') : '' }}</td>
+              <td
+                v-for="(col, j) in fixedColumns"
+                :key="'total-' + col.key"
+                class="pivot-measure-cell"
+                :class="frozenClass(rowDims.length + j)"
+                :style="frozenStyle(rowDims.length + j)"
+              >{{ formatMeasure(columnTotals.fixed[col.key] ?? 0, col.field) }}</td>
+              <td v-for="colVal in sortedColValues" :key="'total-' + colVal" class="pivot-measure-cell">
+                <template v-if="matrixCell.type === 'aggregate'">{{ formatMeasure(columnTotals.matrix[colVal] ?? 0, matrixCell.field) }}</template>
+              </td>
+            </tr>
+          </tfoot>
         </table>
       </div>
     </template>
@@ -98,7 +143,7 @@ import BaseIcon from './BaseIcon.vue';
 // quel et filtré par la liste d'IDs déjà résolue ici (voir son prop `ids`), pas par un filtre
 // serveur sur les axes ligne/colonne : ce sont souvent des champs dérivés (related_field, ex:
 // division_id/mef_id) non filtrables en SQL.
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue';
 import { useResourceSchema, useSchemaReady } from '../services/resourceSchema';
 import { useQueryClient, type QueryKey } from '@tanstack/vue-query';
 import * as api from '../services/api';
@@ -139,6 +184,9 @@ const nameMaps = ref<Record<string, Record<string, string>>>({});
 // Mode `read_group` : effectifs et agrégats des croisements (clé `ligne colonne`) et des lignes.
 const groupedCells = ref<Map<string, { count: number; value: number }>>(new Map());
 const groupedRows = ref<Array<{ key: string; combo: unknown[]; measures: Record<string, number> }>>([]);
+// Mode `read_group` : totaux de la ligne de pied (`showColumnTotals`), par clé de colonne fixe et par
+// valeur de la colonne explosée.
+const groupedTotals = ref<PivotTotals>({ fixed: {}, matrix: {} });
 // Actions du modèle, en cache partagé avec la liste et la fiche (services/genericActions.ts).
 const genericActions = useGenericActions(() => props.resourceKey);
 const selectedCells = ref<Set<string>>(new Set());
@@ -153,6 +201,7 @@ const matrixField = computed(() => props.pivotConfig?.matrix?.field);
 const matrixCell = computed(() => props.pivotConfig?.matrix?.cell || { type: 'aggregate' as const, field: '', agg: 'sum' });
 const colorField = computed(() => props.pivotConfig?.colorField);
 const selectionEnabled = computed(() => props.pivotConfig?.allowSelection !== false);
+const showColumnTotals = computed(() => props.pivotConfig?.showColumnTotals === true);
 
 function fieldSchemaProp(field: string): any {
   return resourceSchema.property(props.resourceKey, field);
@@ -282,6 +331,73 @@ function cellMeasure(rowKey: string, colVal: string): number {
   if (useReadGroup.value) return groupedCells.value.get(rowKey + ' ' + colVal)?.value ?? 0;
   return aggregateValue(cellRecordIdsFor(rowKey, colVal), matrixCell.value.field, matrixCell.value.agg);
 }
+
+// Ligne de total (`showColumnTotals`) : chaque enregistrement compté UNE fois par colonne, même
+// quand une dimension de ligne est explosée (`explode`) — un service à deux enseignants apparaît sur
+// deux lignes, mais ses heures ne comptent qu'une fois dans le total, qui n'est donc pas toujours la
+// somme des cases affichées au-dessus. Ne comptent que les enregistrements présents dans le tableau
+// (toutes les dimensions de ligne renseignées). Mode `read_group` : une requête de plus, regroupée
+// sur la seule colonne explosée (voir loadGrouped).
+interface PivotTotals {
+  fixed: Record<string, number>;
+  matrix: Record<string, number>;
+}
+const columnTotals = computed<PivotTotals>(() => {
+  if (useReadGroup.value) return groupedTotals.value;
+  const { rowRecordIds, cellRecordIds } = grouped.value;
+  const shownIds = [...new Set([...rowRecordIds.values()].flatMap((ids) => [...ids]))];
+  const fixed = Object.fromEntries(fixedColumns.value.map((col) => [col.key, aggregateValue(shownIds, col.field, col.agg)]));
+  const idsByColumn = new Map<string, Set<number>>();
+  for (const [cellKey, ids] of cellRecordIds) {
+    const colVal = cellKey.split(' ').pop() as string;
+    if (!idsByColumn.has(colVal)) idsByColumn.set(colVal, new Set());
+    for (const id of ids) idsByColumn.get(colVal)!.add(id);
+  }
+  const matrix = Object.fromEntries([...idsByColumn].map(([colVal, ids]) => [colVal,
+    aggregateValue([...ids], matrixCell.value.field, matrixCell.value.agg)]));
+  return { fixed, matrix };
+});
+
+// Colonnes figées à gauche (`frozenColumns`) : les en-têtes de ligne puis les mesures fixes, jamais
+// les colonnes explosées. Même principe que `listConfig.frozenColumns` (list/useListColumns.ts),
+// mais les largeurs ne sont pas déclarées ici : elles sont mesurées dans le tableau rendu.
+const leadingColumnCount = computed(() => rowDims.value.length + fixedColumns.value.length);
+const frozenColumnCount = computed(() => Math.min(Math.max(0, props.pivotConfig?.frozenColumns || 0), leadingColumnCount.value));
+const tableEl = ref<HTMLTableElement | null>(null);
+const frozenOffsets = ref<number[]>([]);
+
+function measureFrozenOffsets() {
+  const count = frozenColumnCount.value;
+  const headers = tableEl.value ? Array.from(tableEl.value.querySelectorAll<HTMLElement>('thead th')).slice(0, count) : [];
+  let left = 0;
+  frozenOffsets.value = headers.map((th) => {
+    const offset = left;
+    left += th.getBoundingClientRect().width;
+    return offset;
+  });
+}
+
+function frozenStyle(index: number): { position: 'sticky'; left: string } | undefined {
+  if (index >= frozenColumnCount.value) return undefined;
+  return { position: 'sticky', left: `${frozenOffsets.value[index] ?? 0}px` };
+}
+
+function frozenClass(index: number): Record<string, boolean> {
+  return {
+    'column-frozen': index < frozenColumnCount.value,
+    'column-frozen-last': index === frozenColumnCount.value - 1,
+  };
+}
+
+let resizeObserver: ResizeObserver | null = null;
+watch(tableEl, (table) => {
+  resizeObserver?.disconnect();
+  if (!table || frozenColumnCount.value === 0 || typeof ResizeObserver === 'undefined') return;
+  resizeObserver = new ResizeObserver(measureFrozenOffsets);
+  resizeObserver.observe(table);
+});
+watch([pivotRows, sortedColValues, frozenColumnCount], () => nextTick(measureFrozenOffsets));
+onBeforeUnmount(() => resizeObserver?.disconnect());
 
 function isDurationField(field: string): boolean {
   return fieldSchemaProp(field)?.ui_type === 'duration';
@@ -458,9 +574,20 @@ async function loadGrouped(readWith: Reader) {
   });
   const cellAggregate = `${cell.field}:${cell.agg || 'sum'}`;
   const rowAggregates = [...new Set(fixedColumns.value.map(c => `${c.field}:${c.agg || 'sum'}`))];
-  const [cells, rows] = await Promise.all([
+  // Totaux : regroupés sur la seule colonne explosée, parmi les enregistrements dont toutes les
+  // dimensions de ligne sont renseignées (ceux du tableau), chacun compté une fois (voir columnTotals).
+  const totalsDomain = rowFields.map((field) => [field, '!=', false]);
+  const fetchTotals = () => readWith({
+    queryKey: ['genericList', props.resourceKey, { readGroup: { groupby: [matrixField.value], aggregates: [cellAggregate, ...rowAggregates], domain: totalsDomain, lazy: false } }],
+    queryFn: ({ signal }) => api.readGroup(props.resourceKey, {
+      groupby: [matrixField.value as string], aggregates: [...new Set([cellAggregate, ...rowAggregates])],
+      domain: totalsDomain, lazy: false, limit: 1000, signal,
+    }),
+  });
+  const [cells, rows, totals] = await Promise.all([
     fetchGroups([...rowFields, matrixField.value as string], [cellAggregate]),
     fetchGroups(rowFields, rowAggregates),
+    showColumnTotals.value ? fetchTotals() : Promise.resolve(null),
   ]);
   const names: Record<string, Record<string, string>> = {};
   const cellMap = new Map<string, { count: number; value: number }>();
@@ -477,6 +604,18 @@ async function loadGrouped(readWith: Reader) {
     return [{ key: combo.join(' '), combo, measures }];
   });
   groupedCells.value = cellMap;
+  if (totals) {
+    const fixed: Record<string, number> = {};
+    const matrix: Record<string, number> = {};
+    for (const group of totals.groups) {
+      for (const col of fixedColumns.value) {
+        fixed[col.key] = (fixed[col.key] ?? 0) + (Number(group[`${col.field}:${col.agg || 'sum'}`]) || 0);
+      }
+      const colVal = groupValue(matrixField.value as string, group[matrixField.value as string], names);
+      if (colVal !== null && colVal !== undefined) matrix[String(colVal)] = Number(group[cellAggregate]) || 0;
+    }
+    groupedTotals.value = { fixed, matrix };
+  }
   nameMaps.value = names;
 }
 
@@ -581,14 +720,21 @@ onMounted(loadAll);
   overflow: auto;
 }
 
+/* Bordures séparées (droite et bas de chaque case, haut et gauche du tableau) plutôt que fusionnées :
+   une bordure fusionnée est peinte par le tableau et non par la case, et laisserait voir, entre deux
+   colonnes figées, ce qui défile dessous. Même quadrillage à l'écran. */
 .pivot-table {
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
+  border-top: 1px solid var(--color-border);
+  border-left: 1px solid var(--color-border);
   width: 100%;
   font-size: var(--text-sm);
 }
 
 .pivot-table th, .pivot-table td {
-  border: 1px solid var(--color-border);
+  border-right: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
   padding: 8px 12px;
   text-align: left;
   white-space: nowrap;
@@ -611,6 +757,44 @@ onMounted(loadAll);
 .pivot-label-cell {
   font-weight: 500;
   color: var(--color-text);
+}
+
+/* Colonnes figées à gauche (pivotConfig.frozenColumns ; `left` posé en ligne, voir frozenStyle) :
+   opaques et au-dessus des cases qui défilent dessous, comme celles des listes. Leur bordure suit le
+   défilement (box-shadow, une bordure de cellule `border-collapse` resterait en place) ; filet plus
+   marqué sur la dernière. */
+.pivot-table td.column-frozen {
+  position: sticky;
+  z-index: 2;
+  background-color: var(--color-surface);
+}
+.pivot-table th.column-frozen {
+  z-index: 3;
+}
+.pivot-table td.column-frozen-last {
+  box-shadow: inset -1px 0 0 0 var(--color-border-strong);
+}
+.pivot-table th.column-frozen-last {
+  box-shadow: inset -1px -1px 0 0 var(--color-border-strong);
+}
+
+/* Ligne de total (pivotConfig.showColumnTotals) : collée en bas de la zone qui défile, fond grisé
+   comme le pied des listes. */
+.pivot-total-row td {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background-color: var(--color-bg-muted);
+  font-weight: 600;
+  color: var(--color-text);
+  box-shadow: inset 0 1px 0 0 var(--color-border-strong);
+}
+.pivot-total-row td.column-frozen {
+  z-index: 3;
+  background-color: var(--color-bg-muted);
+}
+.pivot-total-row td.column-frozen-last {
+  box-shadow: inset -1px 0 0 0 var(--color-border-strong), inset 0 1px 0 0 var(--color-border-strong);
 }
 
 .pivot-measure-cell {
