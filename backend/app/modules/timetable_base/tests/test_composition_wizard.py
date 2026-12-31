@@ -203,3 +203,72 @@ def test_deux_seances_de_meme_matiere_sur_une_classe_deux_moities(db_session):  
     preview = course.rpc_preview_composition(db_session, 1, rows)
     assert any("à créer" in (c.get("pending_summary") or "") for c in preview["children_vals"])
     assert db_session.query(Partition).count() == before
+
+
+# --- Lot 5 : décomposer un cours placé (P6, D5), cours simples à décomposer (D7) ---
+
+def _place(db, course, minutes=480, slots=8):
+    from backend.app.modules.timetable_base.models.timeslot import Timeslot
+    created = [Timeslot.create(db, {"day_of_week": 2, "minutes_from_midnight": minutes + 30 * i}) for i in range(slots)]
+    course.update(db, {"timeslot_id": created[0].id})
+    return created
+
+
+def test_decomposer_n_est_plus_reserve_aux_cours_non_places():
+    assert "condition" not in _compose_action()
+    ungroup = next(a for a in Course.__actions__ if a["id"] == "ungroup_courses_bulk")
+    assert ungroup["condition"] == [["is_composed", "=", True]]
+
+
+def test_cours_place_les_seances_prennent_son_creneau_plus_leur_decalage(db_session):  # noqa: F811 — fixture importée ci-dessus, reçue en paramètre
+    parent, *_rest, mapping = _prepare_parent_course(db_session)
+    slots = _place(db_session, parent)
+    preview = parent.rpc_preview_composition(db_session, 3, mapping)
+    labels = sorted({c["slot_label"] for c in preview["children_vals"]})
+    assert labels == ["mar. 8 h – 9 h", "mar. 9 h – 10 h"]
+    parent.rpc_save_composition(db_session, preview["children_vals"], mapping, 3)
+    db_session.refresh(parent)
+    assert parent.timeslot_id == slots[0].id
+    assert sorted(c.timeslot_id for c in parent.children) == [slots[0].id, slots[0].id, slots[2].id, slots[2].id]
+    assert all(c.status.value == "PLACED" for c in parent.children)
+
+
+def test_cours_place_seance_hors_du_cours_refusee(db_session):  # noqa: F811 — fixture importée ci-dessus, reçue en paramètre
+    parent, *_rest, mapping = _prepare_parent_course(db_session)
+    _place(db_session, parent)
+    preview = parent.rpc_preview_composition(db_session, 1, mapping)
+    preview["children_vals"][1]["parent_timeslot_offset"] = 3  # 1 h 30 + 2 h > 2 h
+    with pytest.raises(ValueError):
+        parent.rpc_save_composition(db_session, preview["children_vals"], mapping, 1)
+
+
+def test_cours_simple_a_plusieurs_professeurs_non_decompose(db_session):  # noqa: F811 — fixture importée ci-dessus, reçue en paramètre
+    """D7 : plusieurs professeurs sans co-enseignement — « Non décomposé » ; co-enseignement, un seul
+    professeur, ou séance d'un cours composé : pas de statut."""
+    parent, teachers, _groups, divisions, *_ = _prepare_parent_course(db_session)
+    course = Course.create(db_session, {
+        "school_id": parent.school_id, "subject_id": parent.subject_id, "duration_minutes": 60, "week_type": "W",
+        "teacher_ids": [t.id for t in teachers], "division_ids": [divisions[0].id],
+    })
+    assert course.decomposition_status.value == "UNVENTILATED"
+    course.update(db_session, {"is_co_teaching": True})
+    assert course.decomposition_status is None
+    course.update(db_session, {"is_co_teaching": False, "teacher_ids": [teachers[0].id]})
+    assert course.decomposition_status is None
+
+
+def test_migration_statut_des_cours_simples(db_session):  # noqa: F811 — fixture importée ci-dessus, reçue en paramètre
+    from sqlalchemy import text
+
+    from backend.app.modules.timetable_base.migrations.v1_15_0 import (
+        post_decomposition_status_of_simple_courses as migration,
+    )
+    parent, teachers, _groups, divisions, *_ = _prepare_parent_course(db_session)
+    course = Course.create(db_session, {
+        "school_id": parent.school_id, "subject_id": parent.subject_id, "duration_minutes": 60, "week_type": "W",
+        "teacher_ids": [t.id for t in teachers], "division_ids": [divisions[0].id],
+    })
+    db_session.execute(text("UPDATE courses SET decomposition_status = NULL WHERE id = :id"), {"id": course.id})
+    migration.migrate(db_session, "1.14.0")
+    value = db_session.execute(text("SELECT decomposition_status FROM courses WHERE id = :id"), {"id": course.id}).scalar()
+    assert value == "UNVENTILATED"

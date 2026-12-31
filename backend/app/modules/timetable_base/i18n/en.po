@@ -1888,7 +1888,7 @@ msgstr "Lessons the student attends without any of their support staff, with the
 #: backend/app/modules/timetable_base/models/student.py:56
 #: backend/app/modules/timetable_base/models/student.py:144
 msgid "Créneau"
-msgstr "Time slot"
+msgstr "Slot"
 
 #: backend/app/modules/timetable_base/models/student.py:57
 msgid "Accompagnant disponible"
@@ -3094,4 +3094,70 @@ msgstr "Use the full mode"
 #: backend/app/modules/timetable_base/models/course.py:2034
 msgid "Cette organisation n'existe pas en mode simplifié : cochez « Côte à côte », ou passez au mode complet."
 msgstr "This timing does not exist in simple mode: tick “Side by side”, or switch to the full mode."
+
+#: backend/app/modules/timetable_base/models/course.py:2066
+msgid "hors de la journée"
+msgstr "outside the day"
+
+#: backend/app/modules/timetable_base/models/course.py:2067
+msgid "lun."
+msgstr "Mon."
+
+#: backend/app/modules/timetable_base/models/course.py:2067
+msgid "mar."
+msgstr "Tue."
+
+#: backend/app/modules/timetable_base/models/course.py:2067
+msgid "mer."
+msgstr "Wed."
+
+#: backend/app/modules/timetable_base/models/course.py:2067
+msgid "jeu."
+msgstr "Thu."
+
+#: backend/app/modules/timetable_base/models/course.py:2067
+msgid "ven."
+msgstr "Fri."
+
+#: backend/app/modules/timetable_base/models/course.py:2067
+msgid "sam."
+msgstr "Sat."
+
+#: backend/app/modules/timetable_base/models/course.py:2067
+msgid "dim."
+msgstr "Sun."
+
+#: backend/app/modules/timetable_base/ui.json:179
+msgid "Ce cours a plusieurs professeurs et n'est pas décomposé : il s'affiche avec tous ses professeurs sur une même case, et il bloque la remontée STS. Décomposez-le, ou cochez « Co-enseignement » si les professeurs enseignent ensemble."
+msgstr "This lesson has several teachers and is not broken down: it shows all its teachers in a single box, and it blocks the STS upload. Break it down, or tick “Co-teaching” if the teachers teach together."
+
+#: backend/app/modules/timetable_base/ui.json:2101
+msgid "Cours à plusieurs professeurs à décomposer"
+msgstr "Lessons with several teachers to break down"
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:983
+msgid "Explication"
+msgstr "Explanation"
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:1001
+msgid "Un groupe par période"
+msgstr "One group per period"
+
+#: backend/app/modules/timetable_base/models/course.py:241
+#: backend/app/modules/timetable_base/models/course.py:358
+msgid "Séances"
+msgstr "Sessions"
+
+#: backend/app/modules/timetable_base/models/course.py:311
+#: backend/app/modules/timetable_base/models/course.py:759
+msgid "Chaque séance n'a lieu qu'en semaine A ou en semaine B."
+msgstr "Each session only takes place in week A or in week B."
+
+#: backend/app/modules/timetable_base/models/course.py:344
+msgid "2. Aperçu des séances"
+msgstr "2. Preview of the sessions"
+
+#: backend/app/modules/timetable_base/models/course.py:360
+msgid "Tableau des séances"
+msgstr "Table of sessions"
 

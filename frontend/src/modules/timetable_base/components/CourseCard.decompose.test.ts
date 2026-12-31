@@ -29,4 +29,10 @@ describe('CourseCard — à décomposer', () => {
     expect(monter({ is_composed: true, children_ids: [7], decomposition_status: 'FULLY_VENTILATED' }).find('.decompose-badge').exists()).toBe(false);
     expect(monter({}).find('.decompose-badge').exists()).toBe(false);
   });
+
+  it('cours simple à plusieurs professeurs « Non décomposé » (D7) : pastille rouge', () => {
+    const badge = monter({ teacher_ids: [1, 2], decomposition_status: 'UNVENTILATED' }).find('.decompose-badge');
+    expect(badge.exists()).toBe(true);
+    expect(badge.classes()).toContain('is-simple');
+  });
 });

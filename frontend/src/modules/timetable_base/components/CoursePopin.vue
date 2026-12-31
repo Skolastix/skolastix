@@ -299,12 +299,14 @@ const draftClassroomIds = computed<number[]>(() => {
 });
 const classroomOptions = computed(() => props.classrooms.map(c => ({ value: c.id, label: getClassroomName(props.classrooms, c.id) })));
 
-// « Décomposer… » : un seul cours, composé et pas entièrement décomposé, non placé (condition de
-// l'action côté serveur, `status != PLACED`).
-const canDecompose = computed(() => isSingle.value && access.value.write
-  && !!singleCourse.value.is_composed && (singleCourse.value.children_ids?.length || 0) > 0
-  && singleCourse.value.decomposition_status !== 'FULLY_VENTILATED'
-  && !singleCourse.value.timeslot_id);
+// « Décomposer… » : un seul cours, composé et pas entièrement décomposé, ou simple et « Non
+// décomposé » (plusieurs professeurs sans co-enseignement, D7) ; placé ou non (D5).
+const canDecompose = computed(() => {
+  if (!isSingle.value || !access.value.write || props.draft) return false;
+  const course = singleCourse.value;
+  if (course.is_composed) return (course.children_ids?.length || 0) > 0 && course.decomposition_status !== 'FULLY_VENTILATED';
+  return course.decomposition_status === 'UNVENTILATED';
+});
 
 // --- Durée et semaine (proposition § 7 et § 8), un seul cours simple, non verrouillé.
 const { currentStandardDuration } = useTimeslotGrid();

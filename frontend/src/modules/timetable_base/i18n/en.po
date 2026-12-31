@@ -1506,3 +1506,7 @@ msgstr "Periods of the chosen session"
 #: src/modules/timetable_base/components/CourseCompositionGrid.vue:57
 msgid "Le cours n'a pas de type de période : la séance a lieu toute l'année."
 msgstr "The lesson has no period type: the session takes place all year."
+
+#: src/modules/timetable_base/components/CourseCard.vue:212
+msgid "Plusieurs professeurs, pas de co-enseignement : à décomposer en séances"
+msgstr "Several teachers, no co-teaching: to break down into sessions"

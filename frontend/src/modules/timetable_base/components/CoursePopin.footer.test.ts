@@ -98,17 +98,23 @@ describe('CoursePopin — pied d\'actions', () => {
     w1.unmount(); w2.unmount();
   });
 
-  it('cours composé partiel non placé : « Décomposer… » ouvre l\'assistant ; placé ou décomposé : absent', async () => {
+  it('« Décomposer… » : cours composé partiel, placé ou non, et cours simple « Non décomposé » ; absent sinon', async () => {
     const partiel = course(9, { timeslot_id: null, is_composed: true, children_ids: [10, 11], decomposition_status: 'PARTIALLY_VENTILATED' });
     const w = monter([partiel]);
     await flushPromises();
     await footerButton(w, 'Décomposer').trigger('click');
     expect(w.emitted('decompose')).toEqual([[9]]);
     w.unmount();
+    // Placé : décomposable aussi (D5).
     const place = monter([{ ...partiel, timeslot_id: 3 }]);
     await flushPromises();
-    expect(footerButton(place, 'Décomposer')).toBeUndefined();
+    expect(footerButton(place, 'Décomposer')).toBeDefined();
     place.unmount();
+    // Cours simple à plusieurs professeurs, sans co-enseignement (D7).
+    const simple = monter([course(12, { teacher_ids: [1, 2], decomposition_status: 'UNVENTILATED' })]);
+    await flushPromises();
+    expect(footerButton(simple, 'Décomposer')).toBeDefined();
+    simple.unmount();
     const fini = monter([{ ...partiel, decomposition_status: 'FULLY_VENTILATED' }]);
     await flushPromises();
     expect(footerButton(fini, 'Décomposer')).toBeUndefined();

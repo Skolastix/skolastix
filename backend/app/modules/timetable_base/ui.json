@@ -170,7 +170,14 @@
                           "type": "alert",
                           "severity": "warning",
                           "label": "Ce cours composé n'est pas entièrement décomposé : les ressources portées par aucune séance ne le verront pas dans leur emploi du temps, et il bloque la remontée STS.",
-                          "invisible": [["decomposition_status", "not in", ["UNVENTILATED", "PARTIALLY_VENTILATED"]]]
+                          "invisible": [["decomposition_status", "!=", "PARTIALLY_VENTILATED"]]
+                        },
+                        {
+                          "id": "alert_to_decompose",
+                          "type": "alert",
+                          "severity": "danger",
+                          "label": "Ce cours a plusieurs professeurs et n'est pas décomposé : il s'affiche avec tous ses professeurs sur une même case, et il bloque la remontée STS. Décomposez-le, ou cochez « Co-enseignement » si les professeurs enseignent ensemble.",
+                          "invisible": ["|", ["decomposition_status", "!=", "UNVENTILATED"], ["is_composed", "=", true]]
                         },
                         {
                           "id": "notebook",
@@ -2082,6 +2089,18 @@
             "FULLY_VENTILATED"
           ]
         ],
+        "screen": "courses_list_tab",
+        "singleRecordAction": "compose_course"
+      },
+      {
+        "id": "simple_courses_to_decompose",
+        "type": "counter",
+        "sequence": 31,
+        "step": "courses",
+        "severity": "warning",
+        "title": "Cours à plusieurs professeurs à décomposer",
+        "resourceKey": "courses",
+        "domain": [["is_composed", "=", false], ["decomposition_status", "=", "UNVENTILATED"]],
         "screen": "courses_list_tab",
         "singleRecordAction": "compose_course"
       },

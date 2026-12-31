@@ -867,7 +867,7 @@ voir §7.6), les **contraintes** (en consultation : les contraintes entre cours 
 §7.6 — cliquer sur une ligne l'ouvre dans l'écran Cours › Contraintes), la décomposition, les
 données administratives et les élèves.
 
-**Décomposer un cours** (menu **Actions** de la fiche, disponible tant que le cours n'est pas encore placé) : un cours
+**Décomposer un cours** (menu **Actions** de la fiche, que le cours soit placé ou non) : un cours
 peut être « composé », c'est-à-dire découpé en plusieurs séances qui ont lieu ensemble (une barrette
 de langues, un pôle de plusieurs matières) — seul le cours composé est placé par le calcul, ses
 séances suivent. L'assistant se déroule en 2 étapes :
@@ -889,7 +889,14 @@ séances suivent. L'assistant se déroule en 2 étapes :
    décaler, tirez son bord bas pour sa durée, posez-la sur la moitié gauche ou droite de sa colonne
    pour la semaine A ou B, ou sur une autre séance pour les échanger (au clavier : flèches, Maj pour
    la durée, A, B ou H pour la semaine). Un clic sur une séance ouvre sa Fiche T ; la Fiche T du
-   cours, à côté, surligne ce qu'aucune séance ne porte : glissez-le sur une séance. Puis **Valider**.
+   cours, à côté, surligne ce qu'aucune séance ne porte : glissez-le sur une séance. Sous la
+   grille, la **barre des périodes** de la séance choisie : un clic allume ou éteint une période
+   (aucune allumée : toute l'année). Puis **Valider**.
+
+Sur un cours **déjà placé**, les séances prennent son créneau, décalées de « Commence après » ; la
+colonne **Créneau** de l'aperçu dit où chacune se posera. Si une séance sortait du cours, ou si le
+cours passait d'une semaine sur deux à toutes les semaines alors que l'autre semaine est occupée,
+l'assistant refuse et rien n'est enregistré.
 
 La colonne **Décomposition** de la liste des cours signale, en pastille, si toutes les ressources
 du cours composé sont réparties sur au moins une séance : « Décomposé » (vert), « Partiel » (orange,
@@ -903,6 +910,11 @@ la ligne est alors en rouge). Un cours à finir de décomposer se repère aussi 
 - au **tableau de bord**, par le point à traiter « Cours composés non entièrement ventilés » ; s'il
   ne concerne qu'un cours, un clic ouvre directement l'assistant.
 
+Un **cours simple à plusieurs professeurs**, non déclaré en co-enseignement, est lui aussi « Non
+décomposé » (pastille rouge) : il s'affiche avec tous ses professeurs sur une même case et bloque la
+remontée STS. Décomposez-le, ou cochez **Co-enseignement** si les professeurs enseignent ensemble.
+Le tableau de bord le signale (« Cours à plusieurs professeurs à décomposer »).
+
 Un cours composé ne peut avoir qu'un seul niveau de séances (pas de sous-décomposition d'une
 séance).
 
@@ -915,8 +927,8 @@ séance).
   cours. Le cours composé reprend toutes leurs ressources, la durée du plus long, et leur matière
   s'ils ont la même (sinon il reste sans matière, comme un pôle).
 - **Dissocier les cours composés** : chaque cours composé coché disparaît et ses enfants
-  redeviennent des cours simples, avec leurs ressources. Un cours composé déjà placé doit d'abord
-  être retiré de la grille.
+  redeviennent des cours simples, avec leurs ressources ; sur un cours placé, chacun garde son
+  créneau.
 
 En vue arbre, les enfants s'affichent sous leur cours composé.
 

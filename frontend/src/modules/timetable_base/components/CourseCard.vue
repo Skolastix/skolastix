@@ -59,7 +59,7 @@
       <!-- Cours composé à finir de décomposer (proposition_decomposition_cours.md, P5-3) : une
            pastille, pas un bouton ; l'infobulle nomme ce qu'aucune séance ne porte. Pour agir, un
            clic sur la carte ouvre la Fiche T (« Décomposer… »). -->
-      <span v-if="toDecompose" class="decompose-badge" :title="decomposeTitle">{{ $gettext('à décomposer') }}</span>
+      <span v-if="toDecompose" class="decompose-badge" :class="{ 'is-simple': !course.is_composed }" :title="decomposeTitle">{{ $gettext('à décomposer') }}</span>
       <span v-if="partial" class="partial-badge" :title="$gettext('Cours suivi en partie : l\'élève est détaché sur le reste')">{{ $gettext('partiel') }}</span>
       <div v-if="course.week_type === 'A' || course.week_type === 'B'" class="week-indicator" :class="'week-' + course.week_type">
         {{ course.week_type }}
@@ -202,10 +202,14 @@ const resolvedSubjectLabel = computed(() => resolvedSubject.value?.short_name ||
 
 // Pastille « à décomposer » : cours composé dont une ressource n'est portée par aucune séance
 // (decomposition_status « Partiel ») ; l'infobulle nomme ces ressources (underventilated_resource_ids).
-const toDecompose = computed(() => !!props.course.is_composed
+// Aussi, en rouge, un cours simple à plusieurs professeurs non déclaré en co-enseignement : le
+// serveur le marque « Non décomposé » (D7).
+const toDecompose = computed(() => (!!props.course.is_composed
   && (props.course.children_ids?.length || 0) > 0
-  && props.course.decomposition_status !== 'FULLY_VENTILATED');
+  && props.course.decomposition_status !== 'FULLY_VENTILATED')
+  || (!props.course.is_composed && props.course.decomposition_status === 'UNVENTILATED'));
 const decomposeTitle = computed(() => {
+  if (!props.course.is_composed) return $gettext('Plusieurs professeurs, pas de co-enseignement : à décomposer en séances');
   const missing = props.course.underventilated_resource_ids || {};
   const names: string[] = [];
   for (const id of missing.teacher_ids || []) names.push(getTeacherName(null, id));
@@ -370,6 +374,11 @@ const decomposeTitle = computed(() => {
   color: var(--color-warning);
   border: 1px solid var(--color-warning-border);
   white-space: nowrap;
+}
+.decompose-badge.is-simple {
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+  border-color: var(--color-danger-border);
 }
 .partial-badge {
   flex: none;

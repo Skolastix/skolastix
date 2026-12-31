@@ -220,7 +220,9 @@ class Course(CoursePlacementActions, Base):
             "label": N_("Décomposer le cours"),
             "type": "wizard",
             "icon": "fa-sitemap",
-            "condition": [["status", "!=", "PLACED"]],
+            # Plus de condition « non placé » (D5, proposition_decomposition_cours.md P6) : sur un
+            # cours placé, chaque séance prend le créneau du cours, plus son décalage
+            # (_sync_vals_from_parent), et un conflit est refusé (validate_placement_conflicts).
             # Bouton principal de la fiche, hors du menu, tant que le cours est à décomposer
             # (proposition_decomposition_cours.md, P5-2, D6).
             "highlight": [["decomposition_status", "in", ["UNVENTILATED", "PARTIALLY_VENTILATED"]]],
@@ -373,6 +375,8 @@ class Course(CoursePlacementActions, Base):
                                     },
                                     {"key": "duration_minutes", "label": N_("Durée (min)"), "width": 110, "type": "number"},
                                     {"key": "parent_timeslot_offset", "label": N_("Commence après (créneaux)"), "width": 120, "type": "number"},
+                                    # Cours placé (D5) : où la séance se posera, calculé par l'aperçu.
+                                    {"key": "slot_label", "label": N_("Créneau"), "width": 140, "type": "text", "readOnly": True},
                                     {"key": "period_ids", "label": N_("Périodes"), "width": 160, "type": "multiselect", "resource": "periods"},
                                     {"key": "teacher_ids", "label": N_("Professeurs"), "width": 180, "type": "multiselect", "resource": "teachers", "readOnly": True},
                                     {"key": "is_co_teaching", "label": N_("Co-enseignement"), "width": 120, "type": "boolean", "readOnly": True},
@@ -408,7 +412,7 @@ class Course(CoursePlacementActions, Base):
             "label": N_("Dissocier les cours composés"),
             "type": "bulk_api",
             "icon": "fa-object-ungroup",
-            "condition": [["is_composed", "=", True], ["status", "!=", "PLACED"]],
+            "condition": [["is_composed", "=", True]],
         },
     ]
 
@@ -826,9 +830,13 @@ class Course(CoursePlacementActions, Base):
         else:
             self.status = CourseStatus.PLACED
 
-        # 2. Statut de décomposition (decomposition_status) : uniquement pour les cours composés
+        # 2. Statut de décomposition (decomposition_status) : pour les cours composés ; et « Non
+        # décomposé » pour un cours simple de premier niveau à plusieurs professeurs non déclaré en
+        # co-enseignement — le « cours complexe non précisé » d'EDT (D7,
+        # proposition_decomposition_cours.md), signalé comme les cours composés partiels.
         if not self.is_composed:
-            self.decomposition_status = None
+            needs = not self.parent_id and len(self.teachers or []) > 1 and not self.is_co_teaching
+            self.decomposition_status = CourseDecompositionStatus.UNVENTILATED if needs else None
             self.underventilated_resource_ids = None
         else:
             # Récupérer les enfants par requête directe (pas via self.children) ET les nouveaux
@@ -1175,17 +1183,24 @@ class Course(CoursePlacementActions, Base):
 
     def transform_to_simple_courses(self, db):
         """Transforme ce cours complexe en N cours simples en libérant ses enfants et en se
-        supprimant. Refusé pour un cours placé : comme pour le regroupement, il faut d'abord le
-        dépositionner (ses enfants libérés hériteraient sinon chacun d'un placement à revalider)."""
+        supprimant. Sur un cours placé (D5, proposition_decomposition_cours.md P6), chaque séance
+        garde son créneau et sa semaine : elle est d'abord retirée de la grille (tant que le cours
+        existe, il réserve les mêmes ressources), le cours supprimé, puis la séance replacée, avec le
+        contrôle de conflit habituel (un conflit refuse tout)."""
         if not self.is_composed:
             raise ValueError(_("Ce cours n'est pas composé."))
-        if self.timeslot_id is not None:
-            raise ValueError(_("Le cours composé « {name} » est placé sur la grille : dépositionnez-le avant de le dissocier.", name=self.display_name))
 
-        for child in list(self.children):
-            child.update(db, {'parent_id': None})
+        children = list(self.children)
+        placements = {child.id: (child.timeslot_id, child.week_type) for child in children}
+        for child in children:
+            child.update(db, {'parent_id': None, 'timeslot_id': None} if child.timeslot_id is not None else {'parent_id': None})
 
         self.delete(db)
+
+        for child in children:
+            timeslot_id, week_type = placements[child.id]
+            if timeslot_id is not None:
+                child.update(db, {'timeslot_id': timeslot_id, 'week_type': getattr(week_type, 'value', week_type)})
 
     @classmethod
     def group_into_complex_course(cls, db, course_ids: list[int]):
@@ -1275,9 +1290,8 @@ class Course(CoursePlacementActions, Base):
         composed = [c for c in db.query(cls).filter(cls.id.in_(ids)).order_by(cls.id).all() if c.is_composed]
         if not composed:
             raise ValueError(_("La sélection ne contient aucun cours composé à dissocier."))
-        for course in composed:
-            if course.timeslot_id is not None:
-                raise ValueError(_("Le cours composé « {name} » est placé sur la grille : dépositionnez-le avant de le dissocier.", name=course.display_name))
+        # Un cours placé se dissocie aussi (D5) : ses séances gardent leur créneau
+        # (transform_to_simple_courses).
         children_count = 0
         for course in composed:
             children_count += len(course.children)
@@ -2033,7 +2047,28 @@ class Course(CoursePlacementActions, Base):
             if mode is None:
                 raise CompositionError(_("Cette organisation n'existe pas en mode simplifié : cochez « Côte à côte », ou passez au mode complet."))
         children_vals = CompositionModes.apply(db, self, mode, mapping, preview=True)
+        # Cours placé (D5, P6) : le créneau où chaque séance se posera, créneau du cours avancé de
+        # son décalage — affiché par l'assistant (colonne « Créneau », mini-grille).
+        if self.timeslot_id:
+            for vals in children_vals:
+                vals["slot_label"] = self._child_slot_label(db, vals)
         return {"status": "ok", "children_vals": children_vals, "composition_mode": mode}
+
+    def _child_slot_label(self, db: Session, vals: dict) -> str:
+        """« mar. 10 h – 11 h » : jour et heures d'une séance de ce cours placé ; « hors de la
+        journée » si son décalage la fait sortir de la grille."""
+        from backend.app.modules.timetable_base.models.timeslot import Timeslot
+        parent_slot = db.get(Timeslot, self.timeslot_id)
+        try:
+            slot = db.get(Timeslot, parent_slot.get_offset_timeslot(db, int(vals.get("parent_timeslot_offset") or 0)))
+        except ValueError:
+            return _("hors de la journée")
+        days = [_("lun."), _("mar."), _("mer."), _("jeu."), _("ven."), _("sam."), _("dim.")]
+        day = days[(slot.day_of_week - 1) % 7] if slot.day_of_week else ""
+        start = slot.minutes_from_midnight
+        end = start + int(vals.get("duration_minutes") or self.duration_minutes)
+        clock = lambda m: f"{m // 60} h {m % 60:02d}" if m % 60 else f"{m // 60} h"  # noqa: E731
+        return f"{day} {clock(start)} – {clock(end)}"
 
     @requires_access("write")
     def rpc_cancel_composition(self, db: Session) -> dict:

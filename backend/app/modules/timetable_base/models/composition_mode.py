@@ -526,8 +526,8 @@ class CompositionModes:
         # is_composed est désormais purement dérivé de la présence d'enfants (Course._compute_is_composed) :
         # n'importe quel cours peut être décomposé, y compris un cours simple pas encore composé — la
         # décomposition elle-même est ce qui va lui créer des enfants et donc le rendre is_composed=True.
-        if course.status == "PLACED":
-            raise CompositionError(_("Un cours déjà placé sur la grille ne peut pas être décomposé, veuillez le dépositionner d'abord."))
+        # Un cours placé se décompose aussi (D5, proposition_decomposition_cours.md P6) : ses séances
+        # prennent son créneau, plus leur décalage, à l'enregistrement (Course._sync_vals_from_parent).
 
         mapping = mapping or []
         if not mapping:
@@ -678,6 +678,8 @@ class CompositionModes:
 
         for vals in children_vals:
             vals.pop('pending_summary', None)
+            # Créneau calculé par l'aperçu d'un cours placé (Course._child_slot_label) : affiché, jamais enregistré.
+            vals.pop('slot_label', None)
 
         return children_vals
 

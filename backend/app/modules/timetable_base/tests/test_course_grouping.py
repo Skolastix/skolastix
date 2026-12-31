@@ -144,14 +144,33 @@ def test_dissocier_refuse_sans_cours_compose(db, ctx):
         Course.ungroup_courses_bulk(db, [first.id])
 
 
-def test_dissocier_refuse_un_cours_compose_place(db, ctx):
+def test_dissocier_un_cours_compose_place_garde_les_creneaux(db, ctx):
+    """D5 (proposition_decomposition_cours.md, P6) : dissocier un cours placé laisse chaque séance,
+    devenue un cours simple, à son créneau et à sa semaine."""
+    other = Division.create(db, {"code": "6B", "name": "6B", "school_id": ctx["school"].id})
+    first = _course(db, ctx, teacher_index=0)
+    second = _course(db, ctx, teacher_index=1, division_ids=[other.id])
+    parent_id = Course.group_courses_bulk(db, [first.id, second.id])["parent_id"]
+    timeslot = Timeslot.create(db, {"day_of_week": 1, "minutes_from_midnight": 480})
+    db.get(Course, parent_id).update(db, {"timeslot_id": timeslot.id})
+
+    Course.ungroup_courses_bulk(db, [parent_id])
+
+    assert db.get(Course, parent_id) is None
+    for course_id in (first.id, second.id):
+        course = db.get(Course, course_id)
+        assert course.parent_id is None and course.timeslot_id == timeslot.id
+        assert course.status.value == "PLACED"
+
+
+def test_dissocier_un_cours_place_dont_les_seances_se_genent_est_refuse(db, ctx):
+    """Deux séances de la même classe, ensemble dans un cours : séparées au même créneau, elles se
+    chevaucheraient — la dissociation est refusée (le contrôle de conflit habituel)."""
+    from backend.app.modules.timetable_base.models.course import PlacementConflictError
     first = _course(db, ctx, teacher_index=0)
     second = _course(db, ctx, teacher_index=1)
     parent_id = Course.group_courses_bulk(db, [first.id, second.id])["parent_id"]
     timeslot = Timeslot.create(db, {"day_of_week": 1, "minutes_from_midnight": 480})
     db.get(Course, parent_id).update(db, {"timeslot_id": timeslot.id})
-
-    with pytest.raises(ValueError, match="dépositionnez"):
+    with pytest.raises(PlacementConflictError):
         Course.ungroup_courses_bulk(db, [parent_id])
-
-    assert db.get(Course, parent_id).is_composed
