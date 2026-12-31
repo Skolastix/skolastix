@@ -8,7 +8,7 @@
     :class="{ 'readonly-swatch': disabled }"
   >
     <ColorSwatchPicker
-      :modelValue="modelValue || DEFAULT_RECORD_COLOR"
+      :modelValue="(modelValue as string | null) || DEFAULT_RECORD_COLOR"
       :disabled="disabled"
       @change="emit('update:modelValue', $event)"
     />
@@ -24,7 +24,7 @@
       :describedBy="describedBy"
       :invalid="invalid"
       :disabled="disabled"
-      :modelValue="modelValue !== undefined ? modelValue : ''"
+      :modelValue="modelValue !== undefined ? (modelValue as string) : ''"
       @change="emit('update:modelValue', $event)"
     />
     <span v-if="divergent" class="color-divergent-text">{{ $gettext('Divergent (cliquez pour choisir)') }}</span>

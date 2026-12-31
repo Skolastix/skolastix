@@ -52,18 +52,20 @@
 import { computed, onMounted, ref, useId, watch } from 'vue';
 import { filterOptionsByDomain, resolveDomain } from '../../utils/fieldExpressions';
 import { fetchGenericList } from '../../services/api';
-import type { DynamicSource } from './fields/fieldWidget';
+import type { RelationWidgetParams } from '../../utils/relationColumns';
+import type { DynamicSource, WidgetField, WidgetOption } from './fields/fieldWidget';
 
-interface RadioOption { value: any; label: string; help?: string; image?: string; rawData?: any }
+interface RadioOption extends WidgetOption { help?: string; image?: string }
 
 const props = defineProps<{
-  modelValue?: any;
-  field?: { options?: RadioOption[]; domain?: any; relationParent?: any };
-  widgetParams?: any;
+  // Valeur d'une liste de choix ou identifiant d'un many2one : celle de l'option choisie.
+  modelValue?: unknown;
+  field?: Omit<WidgetField, 'options'> & { options?: RadioOption[] };
+  widgetParams?: RelationWidgetParams;
   disabled?: boolean;
   // Fiche qui porte le champ : un many2one en boutons radio y lit son `domain` (comme le widget
   // many2one, utils/fieldExpressions.ts).
-  parentRecord?: any;
+  parentRecord?: Record<string, unknown>;
   // Choix filtrés par un champ frère (état de saisie du registre, `fieldState`).
   dynamicSource?: DynamicSource;
   // Contrat d'accessibilité commun aux widgets de formulaire (architecture.md § 31).
@@ -75,7 +77,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  (e: 'update:modelValue', value: any): void;
+  (e: 'update:modelValue', value: unknown): void;
 }>();
 
 // Un nom propre au groupe : deux formulaires ouverts ne partagent pas leurs boutons.

@@ -6,7 +6,7 @@
        validation. -->
   <InlineTextArea
     v-if="inline && field?.multiline"
-    :modelValue="modelValue"
+    :modelValue="(modelValue as string | null | undefined)"
     :disabled="disabled"
     :required="required"
     :ariaLabel="ariaLabel"
@@ -57,7 +57,7 @@ import { multiEditClasses, nativeControlAttrs, type FieldWidgetProps } from './f
 const props = defineProps<FieldWidgetProps>();
 const emit = defineEmits<{ (e: 'update:modelValue', value: string): void }>();
 
-const text = computed(() => (props.modelValue !== undefined && props.modelValue !== null ? props.modelValue : ''));
+const text = computed(() => (props.modelValue !== undefined && props.modelValue !== null ? props.modelValue as string | number : ''));
 const shownPlaceholder = computed(() => (props.divergent
   ? $gettext('(Valeurs multiples - Saisir pour modifier)')
   : (props.field?.placeholder || '')));

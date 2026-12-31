@@ -3,7 +3,7 @@
        registre) : son texte brut sur une ligne, entier au survol ; jamais modifié dans la liste — la
        mise en forme se fait dans la fiche (RichTextField). -->
   <InlineTextArea
-    :modelValue="richTextToPlain(modelValue)"
+    :modelValue="richTextToPlain(modelValue as string | null | undefined)"
     disabled
     :ariaLabel="ariaLabel"
   />

@@ -18,6 +18,10 @@
 //   `describedBy` / `invalid` posés par la fiche, `ariaLabel` quand aucun <label> ne nomme le champ
 //   (cellule de liste, champ sans libellé).
 
+import type { FieldDef } from '../../../types/ui';
+import type { RelationOption } from '../../../composables/useRelationAutocomplete';
+import type { RelationWidgetParams } from '../../../utils/relationColumns';
+
 export interface DynamicSource {
   resource: string;
   filterQueryParam: string;
@@ -26,12 +30,32 @@ export interface DynamicSource {
   recordId?: unknown;
 }
 
+/** Choix d'un champ (liste fixe ou relation) : valeur, libellé, et l'enregistrement lié lu avec lui. */
+export type WidgetOption = RelationOption;
+
+/**
+ * Champ reçu par un widget : la description commune (`FieldDef`, types/ui.ts), parfois partielle
+ * (écran qui pose le widget lui-même, colonne d'une liste en mémoire), et ce qu'une colonne de liste
+ * intégrée y ajoute (domaine, contexte, fiche parente, utils/relationColumns.ts::ListPreviewColumn).
+ */
+export type WidgetField = Omit<Partial<FieldDef>, 'options'> & {
+  options?: WidgetOption[];
+  // Domaine et contexte d'Odoo déclarés sur la colonne (`widgetParams` les remplace).
+  domain?: unknown;
+  context?: unknown;
+  // Fiche qui contient la liste : le `parent` du domaine d'une cellule.
+  relationParent?: Record<string, unknown>;
+  // Choix multiple : un sous-mode par valeur choisie (SearchableMultiSelect.vue, champ d'assistant).
+  itemModeOptions?: { value: string; label: string }[];
+};
+
 export interface FieldWidgetProps {
-  modelValue?: any;
-  field?: any;
-  widgetParams?: any;
+  // Valeur du champ, de type propre à chaque widget (qui la redéclare plus précise au besoin).
+  modelValue?: unknown;
+  field?: WidgetField;
+  widgetParams?: RelationWidgetParams;
   disabled?: boolean;
-  parentRecord?: Record<string, any>;
+  parentRecord?: Record<string, unknown>;
   parentResource?: string;
   inline?: boolean;
   required?: boolean;

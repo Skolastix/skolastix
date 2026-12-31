@@ -1,7 +1,7 @@
 <template>
   <GenericList
     title=""
-    :columns="columns"
+    :columns="listColumns"
     :fields="fields"
     :items="rows"
     :listConfig="listConfig"
@@ -56,21 +56,25 @@
 import { computed } from 'vue';
 import GenericList from '../GenericList.vue';
 import type { RowAction } from '../genericListRowContext';
+import type { ListColumn } from '../list/listTypes';
 import * as api from '../../services/api';
 import { $gettext } from '../../i18n';
+import type { ListRow } from '../../composables/listData';
+import type { FieldDef } from '../../types/ui';
+import type { ListPreviewParams } from '../../utils/relationColumns';
 
 const props = defineProps<{
-  modelValue: any[];
-  field?: any;
-  widgetParams?: any;
+  modelValue: ListRow[];
+  field?: FieldDef;
+  widgetParams?: ListPreviewParams;
   disabled?: boolean;
-  parentRecord?: any;
+  parentRecord?: ListRow;
   // Ressource de la fiche (GenericForm.vue) : cible des actions par ligne (voir runRowAction).
   parentResource?: string;
 }>();
 
 const emit = defineEmits<{
-  (e: 'update:modelValue', value: any[]): void;
+  (e: 'update:modelValue', value: ListRow[]): void;
 }>();
 
 const rows = computed(() => props.modelValue || []);
@@ -84,15 +88,17 @@ const rawColumns = computed(() => props.widgetParams?.columns || []);
 // Fiche qui contient la liste : le `parent` du domaine et du contexte de chaque colonne (comme
 // OwnedRelationField.vue, widgets/registry.ts) — ex. les listes de l'assistant « Décomposer le cours »
 // limitées aux ressources du cours (`["id", "in", {"field": "parent.group_ids"}]`).
-const columns = computed(() => rawColumns.value.map((c: Record<string, unknown>) => ({ ...c, relationParent: props.parentRecord })));
+const columns = computed(() => rawColumns.value.map(c => ({ ...c, relationParent: props.parentRecord })));
 // GenericList lit width/label sur `columns` mais widget/type/options/readOnlyExpr sur `fields`
 // (deux props distinctes, voir list/useListFields.ts::getFieldDef) — un list_preview n'a pas de schéma
 // OpenAPI dont dériver `fields` séparément (contrairement à un panneau ui.json classique), donc le
 // même tableau `widgetParams.columns` (options désormais résolues ci-dessus) sert directement les
 // deux : chaque entrée peut porter à la fois les clés de présentation (label, width) ET de
 // comportement (widget, widgetParams, readOnlyExpr, options) sans redondance à déclarer côté
-// appelant (ex: wizard_grid_settings.py).
-const fields = computed(() => columns.value);
+// appelant (ex: wizard_grid_settings.py). Une colonne d'aperçu ne déclare pas toujours son libellé ni
+// son type : la liste générique les lit sur ses colonnes et ses champs tels quels.
+const listColumns = computed(() => columns.value as ListColumn[]);
+const fields = computed(() => columns.value as FieldDef[]);
 
 const listConfig = computed(() => ({
   ...(props.widgetParams?.listConfig || {}),
@@ -129,13 +135,15 @@ const listConfig = computed(() => ({
 // une méthode de l'ENREGISTREMENT DE LA FICHE, avec la ligne en paramètre `row`. La méthode peut
 // renvoyer `{ mutated: [ressources] }` : ces ressources sont signalées modifiées, en plus de celle
 // de la fiche (rechargée, ce qui recalcule la liste).
-async function runRowAction(action: RowAction, item: any) {
+async function runRowAction(action: RowAction, item: ListRow) {
   if (props.disabled) return;
   if (!props.parentResource || props.parentRecord?.id == null) {
     throw new Error($gettext("Enregistrez d'abord la fiche."));
   }
   if (!action.method) return;  // `open` n'a pas de sens ici : ces lignes ne sont pas des enregistrements
-  const result = await api.callInstanceMethod(props.parentResource, props.parentRecord.id, action.method, { kwargs: { row: item } });
+  // Fiche enregistrée (id non nul, vérifié ci-dessus) : son identifiant en base.
+  const recordId = props.parentRecord.id as number;
+  const result = await api.callInstanceMethod<{ mutated?: string[] } | null>(props.parentResource, recordId, action.method, { kwargs: { row: item } });
   const mutated = new Set<string>([props.parentResource, ...((result && Array.isArray(result.mutated)) ? result.mutated : [])]);
   for (const resource of mutated) {
     window.dispatchEvent(new CustomEvent('resource:mutated', { detail: { resource_name: resource } }));
@@ -144,9 +152,9 @@ async function runRowAction(action: RowAction, item: any) {
 
 // En lecture seule (`disabled`), chaque gestionnaire ci-dessous ignore aussi l'événement : double
 // garde, au cas où la liste générique en émettrait un malgré le listConfig forcé plus haut.
-function onSelectionChange(ids: any[]) {
+function onSelectionChange(ids: Array<number | string>) {
   if (props.disabled) return;
-  const kept = new Set(ids);
+  const kept = new Set<unknown>(ids);
   emit('update:modelValue', rows.value.filter((r) => kept.has(r.id)));
 }
 
@@ -158,20 +166,20 @@ function onSelectionChange(ids: any[]) {
 // Course.composition_mapping) portent déjà un id ; toute ligne ajoutée ici doit continuer la même
 // numérotation, jamais en revenir à `undefined`.
 function nextRowId(): number {
-  const maxId = rows.value.reduce((max: number, r: any) => (typeof r.id === 'number' && r.id > max ? r.id : max), 0);
+  const maxId = rows.value.reduce((max: number, r) => (typeof r.id === 'number' && r.id > max ? r.id : max), 0);
   return maxId + 1;
 }
 
 function onAdd() {
   if (props.disabled) return;
-  const blank: Record<string, any> = { id: nextRowId() };
+  const blank: ListRow = { id: nextRowId() };
   for (const col of rawColumns.value) {
     blank[col.key] = col.type === 'multiselect' ? [] : null;
   }
   emit('update:modelValue', [...rows.value, blank]);
 }
 
-function onDelete(item: any) {
+function onDelete(item: ListRow) {
   if (props.disabled) return;
   emit('update:modelValue', rows.value.filter((r) => r.id !== item.id));
 }
@@ -184,17 +192,17 @@ function onDelete(item: any) {
 // pré-remplissage précédent. Le champ de l'enregistrement source est lu à la demande, sur ce seul
 // enregistrement (`?ids=…&fields=…`, audit FRONT-1 : plus de ressource liée chargée en entier) ;
 // la valeur est posée à son arrivée, si la ligne désigne toujours le même enregistrement.
-async function applyPrefills(previous: any, updated: any): Promise<void> {
+async function applyPrefills(previous: ListRow | undefined, updated: ListRow): Promise<void> {
   for (const col of rawColumns.value) {
     const prefill = col.prefillFromField;
     if (!prefill) continue;
     const newSource = updated[prefill.sourceField];
     if (JSON.stringify(previous?.[prefill.sourceField]) === JSON.stringify(newSource)) continue;
     if (prefill.onlyIfEmpty && updated[col.key] !== null && updated[col.key] !== undefined) continue;
-    const sourceResource = rawColumns.value.find((c: any) => c.key === prefill.sourceField)?.resource;
+    const sourceResource = rawColumns.value.find(c => c.key === prefill.sourceField)?.resource;
     const firstId = Array.isArray(newSource) ? newSource[0] : newSource;
     if (firstId == null || !sourceResource) continue;
-    let prefillValue: any;
+    let prefillValue: unknown;
     try {
       const res = await api.fetchGenericList(sourceResource, 0, 1, undefined, { ids: String(firstId), fields: prefill.sourceItemField });
       prefillValue = res.items?.[0]?.[prefill.sourceItemField];
@@ -228,24 +236,28 @@ async function applyPrefills(previous: any, updated: any): Promise<void> {
 //   « la ligne éditée fait foi ».
 // Entrée de la colonne désignée (ex. `{ id, mode }` de division_targets).
 type CrossRowEntry = { id?: unknown; mode?: string } | null;
+// Entrée déjà rangée (`{ id, mode }`) : celle de la ligne éditée, ou d'une autre ligne.
+type CrossRowValue = { id: unknown; mode: string };
 
-function applyCrossRowRules(enriched: any, allRows: any[], previous?: Record<string, unknown>): any[] {
+function applyCrossRowRules(enriched: ListRow, allRows: ListRow[], previous?: ListRow): ListRow[] {
   const columnKey = props.widgetParams?.crossRowExclusiveColumn;
   if (!columnKey) return allRows.map((r) => (r.id === enriched.id ? enriched : r));
 
   const previousIds = new Set(((previous?.[columnKey] as CrossRowEntry[] | undefined) || []).map((e) => String(e?.id)));
   const modeElsewhere = (id: unknown): string | undefined => {
     for (const r of allRows) {
-      if (r.id === enriched.id || !Array.isArray(r[columnKey])) continue;
-      const found = r[columnKey].find((e: CrossRowEntry) => String(e?.id) === String(id));
+      const rowEntries = r[columnKey];
+      if (r.id === enriched.id || !Array.isArray(rowEntries)) continue;
+      const found = rowEntries.find((e: CrossRowEntry) => String(e?.id) === String(id));
       if (found?.mode) return found.mode;
     }
     return undefined;
   };
-  if (Array.isArray(enriched[columnKey])) {
+  const enrichedEntries = enriched[columnKey];
+  if (Array.isArray(enrichedEntries)) {
     enriched = {
       ...enriched,
-      [columnKey]: enriched[columnKey].map((e: CrossRowEntry) => {
+      [columnKey]: enrichedEntries.map((e: CrossRowEntry) => {
         if (e == null || typeof e !== 'object' || previousIds.has(String(e.id))) return e;
         const mode = modeElsewhere(e.id);
         return mode && mode !== e.mode ? { ...e, mode } : e;
@@ -255,7 +267,7 @@ function applyCrossRowRules(enriched: any, allRows: any[], previous?: Record<str
 
   let rows2 = allRows.map((r) => (r.id === enriched.id ? enriched : r));
   const maxRowsByMode: Record<string, number> = props.widgetParams?.crossRowMaxRowsByMode || {};
-  const entries: { id: any; mode: string }[] = enriched[columnKey] || [];
+  const entries = (enriched[columnKey] || []) as CrossRowValue[];
 
   for (const entry of entries) {
     // Un seul mode par id à travers tout le tableau : retire toute entrée contradictoire ailleurs.
@@ -263,7 +275,7 @@ function applyCrossRowRules(enriched: any, allRows: any[], previous?: Record<str
       if (r.id === enriched.id) return r;
       const col = r[columnKey];
       if (!Array.isArray(col)) return r;
-      const filtered = col.filter((e: any) => !(String(e.id) === String(entry.id) && e.mode !== entry.mode));
+      const filtered = col.filter((e: CrossRowValue) => !(String(e.id) === String(entry.id) && e.mode !== entry.mode));
       return filtered.length === col.length ? r : { ...r, [columnKey]: filtered };
     });
 
@@ -271,18 +283,18 @@ function applyCrossRowRules(enriched: any, allRows: any[], previous?: Record<str
     // les lignes en trop les plus anciennes (ordre du tableau) perdent l'entrée.
     const maxRows = maxRowsByMode[entry.mode];
     if (!maxRows) continue;
-    const rowsWithEntry = rows2.filter((r) => (r[columnKey] || []).some((e: any) => String(e.id) === String(entry.id) && e.mode === entry.mode));
+    const rowsWithEntry = rows2.filter((r) => ((r[columnKey] || []) as CrossRowValue[]).some((e) => String(e.id) === String(entry.id) && e.mode === entry.mode));
     const overflow = rowsWithEntry.filter((r) => r.id !== enriched.id).slice(maxRows - 1);
     if (!overflow.length) continue;
     const overflowIds = new Set(overflow.map((r) => r.id));
     rows2 = rows2.map((r) => (overflowIds.has(r.id)
-      ? { ...r, [columnKey]: (r[columnKey] || []).filter((e: any) => !(String(e.id) === String(entry.id) && e.mode === entry.mode)) }
+      ? { ...r, [columnKey]: ((r[columnKey] || []) as CrossRowValue[]).filter((e) => !(String(e.id) === String(entry.id) && e.mode === entry.mode)) }
       : r));
   }
   return rows2;
 }
 
-function onUpdateItem(updated: any) {
+function onUpdateItem(updated: ListRow) {
   if (props.disabled) return;
   const previous = rows.value.find((r) => r.id === updated.id);
   emit('update:modelValue', applyCrossRowRules(updated, rows.value, previous));

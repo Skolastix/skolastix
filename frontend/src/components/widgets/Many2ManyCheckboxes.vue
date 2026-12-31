@@ -39,18 +39,20 @@ import { filterOptionsByDomain, resolveDomain } from '../../utils/fieldExpressio
 import { nameSearch, relatedRecord, requestRelatedRecords } from '../../services/relatedRecords';
 import { relationNameOf } from '../../utils/relationNames';
 import { $gettext } from '../../i18n';
-
-interface Option { value: any; label: string; rawData?: any }
+import type { RelationWidgetParams } from '../../utils/relationColumns';
+import type { WidgetField, WidgetOption as Option } from './fields/fieldWidget';
 
 /** Choix cherchés au plus (un widget à cases à cocher montre un petit ensemble). */
 const CHOICES_LIMIT = 200;
 
 const props = defineProps<{
-  modelValue?: any[];
-  field?: { key?: string; resource?: string; options?: Option[]; domain?: any; relationParent?: any };
-  widgetParams?: any;
+  modelValue?: unknown[];
+  field?: WidgetField;
+  // `domain` : domaine du ui.json, éventuellement écrit sans types précis (tableaux), résolu à
+  // l'exécution (resolveDomain).
+  widgetParams?: Omit<RelationWidgetParams, 'domain'> & { domain?: unknown };
   disabled?: boolean;
-  parentRecord?: any;
+  parentRecord?: Record<string, unknown>;
   inputId?: string;
   labelId?: string;
   describedBy?: string;
@@ -59,10 +61,10 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  (e: 'update:modelValue', value: any[]): void;
+  (e: 'update:modelValue', value: unknown[]): void;
 }>();
 
-const values = computed<any[]>(() => (Array.isArray(props.modelValue) ? props.modelValue : []));
+const values = computed<unknown[]>(() => (Array.isArray(props.modelValue) ? props.modelValue : []));
 const domain = computed(() => resolveDomain(props.widgetParams?.domain ?? props.field?.domain, { model: props.parentRecord, parent: props.field?.relationParent }));
 const isRemote = computed(() => !!props.field?.resource && !(props.field?.options || []).length);
 
@@ -104,11 +106,11 @@ const options = computed<Option[]>(() => {
   return all.filter((o) => allowed.has(String(o.value)) || isChecked(o.value));
 });
 
-function isChecked(value: any): boolean {
+function isChecked(value: unknown): boolean {
   return values.value.some((v) => String(v) === String(value));
 }
 
-function toggle(value: any, checked: boolean) {
+function toggle(value: unknown, checked: boolean) {
   const others = values.value.filter((v) => String(v) !== String(value));
   emit('update:modelValue', checked ? [...others, value] : others);
 }

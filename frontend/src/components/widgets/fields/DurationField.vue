@@ -5,7 +5,7 @@
        défaut la durée maximale d'un cours. En lecture seule, la racine de DurationInput est un
        texte : pas de nom accessible à poser. -->
   <DurationInput
-    :modelValue="modelValue !== undefined ? modelValue : null"
+    :modelValue="modelValue !== undefined ? (modelValue as number | null) : null"
     :disabled="disabled"
     :includeZero="field?.durationIncludeZero"
     :max="field?.max"

@@ -10,7 +10,7 @@
 // relation_browser).
 
 import { evalFlag } from './fieldExpressions';
-import type { ColumnConfig, ListConfig, RelationColumn, RowAction, WidgetParams } from '../types/ui';
+import type { ColumnConfig, Condition, Domain, FieldDef, ListConfig, RelationColumn, RowAction, WidgetParams } from '../types/ui';
 
 // Colonne d'un widget relationnel : celle du ui.json (une seule définition, types/ui.ts), qui peut
 // aussi surcharger les propriétés du champ (`type`, `resource`, `emptyText`…, OwnedRelationField.vue).
@@ -19,6 +19,38 @@ export type { RelationColumn };
 /** Options d'un widget relationnel : celles du ui.json, et les actions par ligne qu'un module peut
  *  passer avec les colonnes (loupes du TRMD), hors du schéma. */
 export type RelationWidgetParams = WidgetParams & { rowActions?: RowAction[] };
+
+/**
+ * Colonne d'une liste en mémoire (widget list_preview, widgets/ListPreviewField.vue) : à la fois
+ * colonne (libellé, largeur, visibilité) et champ (type, widget, options, conditions…) de la liste
+ * générique. Déclarée par un assistant (`__actions__`, wizard_*.py) ou construite par la liste
+ * intégrée d'un one2many (OwnedRelationField.vue, champ du schéma complété par sa `RelationColumn`).
+ */
+export type ListPreviewColumn = Omit<Partial<FieldDef>, 'key' | 'type' | 'readOnly'> & {
+  key: string;
+  // Type de saisie (FieldDef), ou celui que surcharge une colonne du ui.json (`RelationColumn.type`).
+  type?: string;
+  // Booléen, ou condition sur la ligne (`RelationColumn.readOnly`).
+  readOnly?: Condition;
+  width?: number;
+  visible?: boolean;
+  optional?: 'show' | 'hide';
+  domain?: Domain;
+  context?: Record<string, unknown>;
+  emptyText?: string;
+  // Fiche qui contient la liste : le `parent` du domaine et du contexte d'une cellule
+  // (widgets/registry.ts, utils/fieldExpressions.ts).
+  relationParent?: Record<string, unknown>;
+  // Pré-remplissage depuis un champ clé étrangère de la même ligne (ListPreviewField.vue::applyPrefills).
+  prefillFromField?: { sourceField: string; sourceItemField: string; onlyIfEmpty?: boolean };
+};
+
+/** Options du widget list_preview : celles d'un widget relationnel, avec ses colonnes en mémoire et
+ *  les réglages de liste que le code y ajoute (`decorationParent`, x2manyListConfig). */
+export type ListPreviewParams = Omit<RelationWidgetParams, 'columns' | 'listConfig'> & {
+  columns?: ListPreviewColumn[];
+  listConfig?: ListConfig;
+};
 
 /**
  * Réglages de liste tirés des options d'un widget one2many / many2many (`widgetParams`), comme les

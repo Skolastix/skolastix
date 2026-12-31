@@ -32,13 +32,15 @@ import { computed, useId } from 'vue';
 import { minutesToTimeInputValue, timeInputValueToMinutes } from '../../utils/date';
 import { formatTime } from '../../utils/format';
 import { $gettext } from '../../i18n';
+import type { RelationWidgetParams } from '../../utils/relationColumns';
+import type { WidgetField } from './fields/fieldWidget';
 
 const props = defineProps<{
   modelValue?: number | null;
-  field?: any;
-  widgetParams?: any;
+  field?: WidgetField;
+  widgetParams?: RelationWidgetParams;
   disabled?: boolean;
-  parentRecord?: any;
+  parentRecord?: Record<string, unknown>;
   // Contrat d'accessibilité commun aux widgets de formulaire (architecture.md § 31).
   inputId?: string;
   labelId?: string;

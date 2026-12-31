@@ -7,7 +7,7 @@
        vérifié de bout en bout par tests/test_wizard_html_escaping.py). Ne jamais alimenter un champ
        de ce type depuis une saisie de l'utilisateur côté navigateur, où cette garantie n'existe pas.
        `data-icon` : icône du jeu commun posée en tête de l'élément (utils/htmlIcons.ts). -->
-  <div class="form-html-content" v-html="decorateHtmlIcons(modelValue || '')"></div>
+  <div class="form-html-content" v-html="decorateHtmlIcons((modelValue as string | null) || '')"></div>
 </template>
 
 <script setup lang="ts">

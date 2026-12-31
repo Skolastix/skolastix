@@ -15,7 +15,7 @@
       <tbody>
         <tr
           v-for="(id, index) in localModel"
-          :key="id + '-' + index"
+          :key="`${id}-${index}`"
           :class="[rowDecorationClasses(widgetParams?.decorations, { model: getRowData(id), parent: parentRecord }), { 'm2m-row-link': !!openScreenId, 'is-grabbed': grabbedIndex === index, 'is-drop-target': dropIndex === index && dragIndex !== index }]"
           :title="openScreenId ? $gettext('Ouvrir dans son écran') : undefined"
           @click="openScreenId && openRecords([id])"
@@ -101,7 +101,7 @@
 import BaseIcon from '../BaseIcon.vue';
 import { ref, computed, watch, watchEffect } from 'vue';
 import { useRowReorder } from '../../composables/useRowReorder';
-import { relationColumns, handleColumn } from '../../utils/relationColumns';
+import { relationColumns, handleColumn, type RelationColumn, type RelationWidgetParams } from '../../utils/relationColumns';
 import { contextDefaults, evalFlag, evaluateCondition, filterOptionsByDomain, resolveDomain, rowDecorationClasses, domainFieldNames } from '../../utils/fieldExpressions';
 import { relatedRecord, requestRelatedRecords } from '../../services/relatedRecords';
 import type { DomainNode } from '../../utils/domain';
@@ -109,20 +109,26 @@ import { relationTarget, useResourceSchema } from '../../services/resourceSchema
 import { loadScreens, screenById, screenUrl } from '../../services/screens';
 import { getAppHost } from '../../modules/registry';
 import SearchableSelect from '../SearchableSelect.vue';
+import type { RelationConfig } from '../../composables/useRelationAutocomplete';
 import { useNotificationStore } from '../../stores/notifications';
 import { $gettext } from '../../i18n';
 import { relationNameOf } from '../../utils/relationNames';
 import { formatFieldValue } from './fieldDisplay';
+import type { WidgetField } from './fields/fieldWidget';
+import type { ListRow } from '../../composables/listData';
+
+/** Identifiant d'un enregistrement lié. */
+type RecordId = number | string;
 
 const resourceSchema = useResourceSchema();
 const notificationStore = useNotificationStore();
 
 const props = defineProps<{
-  modelValue: any[];
-  field: any;
-  widgetParams?: any;
+  modelValue: RecordId[];
+  field: WidgetField;
+  widgetParams?: RelationWidgetParams;
   disabled?: boolean;
-  parentRecord?: any;
+  parentRecord?: ListRow;
   // Contrat d'accessibilité commun aux widgets de formulaire (architecture.md § 31).
   inputId?: string;
   labelId?: string;
@@ -131,10 +137,10 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  (e: 'update:modelValue', value: any[]): void;
+  (e: 'update:modelValue', value: RecordId[]): void;
 }>();
 
-const localModel = ref<any[]>(Array.isArray(props.modelValue) ? [...props.modelValue] : []);
+const localModel = ref<RecordId[]>(Array.isArray(props.modelValue) ? [...props.modelValue] : []);
 
 watch(() => props.modelValue, (newVal) => {
   if (Array.isArray(newVal)) {
@@ -152,7 +158,7 @@ const addKey = ref(0);
 // fait ailleurs. Sans effet si l'écran n'est pas accessible à l'utilisateur.
 const openScreenId = computed<string | undefined>(() => props.widgetParams?.openScreen);
 
-async function openRecords(ids: any[]) {
+async function openRecords(ids: RecordId[]) {
   if (!openScreenId.value) return;
   const screen = screenById(await loadScreens(), openScreenId.value);
   if (screen) getAppHost().navigate(screenUrl(screen, { ids }));
@@ -170,8 +176,8 @@ const isOrderable = computed(() => {
   return !evaluateCondition(handle.value.invisibleExpr, { model: props.parentRecord || {} });
 });
 
-const columns = computed(() => {
-  const declared = relationColumns(props.widgetParams).filter((column: any) => column.widget !== 'handle');
+const columns = computed<RelationColumn[]>(() => {
+  const declared = relationColumns(props.widgetParams).filter((column) => column.widget !== 'handle');
   return declared.length ? declared : [{ key: 'label', label: $gettext('Élément') }];
 });
 
@@ -184,7 +190,7 @@ const rowFields = computed<string[]>(() => {
   const published = resourceSchema.listProperties(targetResource.value);
   const wanted = new Set<string>();
   for (const column of relationColumns(props.widgetParams)) if (column.key !== 'label') wanted.add(column.key);
-  for (const condition of Object.values<any>(props.widgetParams?.decorations || {})) {
+  for (const condition of Object.values(props.widgetParams?.decorations || {})) {
     for (const key of domainFieldNames(condition)) wanted.add(key);
   }
   return [...wanted].filter((key) => key in published);
@@ -196,10 +202,11 @@ watchEffect(() => {
   requestRelatedRecords(targetResource.value, localModel.value, rowFields.value);
 });
 
-function getRowData(id: any): any {
+function getRowData(id: RecordId): ListRow {
   const options = props.field?.options || [];
-  const opt = options.find((o: any) => o.value === id);
-  return opt?.rawData || relatedRecord(targetResource.value, id) || {};
+  const opt = options.find((o) => o.value === id);
+  // `rawData` : l'enregistrement lié lu avec le choix.
+  return (opt?.rawData as ListRow | undefined) || relatedRecord(targetResource.value, id) || {};
 }
 
 // Options de sous-liste d'Odoo (utils/fieldExpressions.ts) : `domain` limite les choix proposés à
@@ -214,19 +221,20 @@ const canRemove = computed(() => !props.disabled && evalFlag(props.widgetParams?
 // Options fournies par l'appelant (rare) : filtrées sur place ; sinon les choix sont cherchés au
 // serveur (`name_search`), sans les valeurs déjà présentes.
 const availableOptions = computed(() => {
-  const options: any[] = filterOptionsByDomain<any>(props.field?.options || [], domain.value);
-  return options.filter((o: any) => !localModel.value.includes(o.value));
+  const options = filterOptionsByDomain(props.field?.options || [], domain.value);
+  const present: readonly unknown[] = localModel.value;
+  return options.filter((o) => !present.includes(o.value));
 });
 
-function getCellValue(id: any, col: any): string {
+function getCellValue(id: RecordId, col: RelationColumn): string {
   const raw = getRowData(id);
 
   if (col.key === 'label') {
     const options = props.field?.options || [];
-    const opt = options.find((o: any) => o.value === id);
+    const opt = options.find((o) => o.value === id);
     // Hors des options : le nom lu dans la fiche (`relation_names`, utils/relationNames.ts), sinon
     // celui de l'enregistrement lu par identifiant (valeur ajoutée pendant la saisie).
-    return opt?.label || relationNameOf(props.parentRecord, props.field?.key, id) || raw.display_name || String(id);
+    return opt?.label || relationNameOf(props.parentRecord, props.field?.key, id) || (raw.display_name as string | undefined) || String(id);
   }
 
   const val = raw[col.key];
@@ -240,7 +248,7 @@ function getCellValue(id: any, col: any): string {
   // dans la ligne (`relation_names`), libellé d'un choix, Oui/Non, valeurs d'une liste.
   const propConfig = resourceSchema.property(targetResource.value, col.key)
     ?? resourceSchema.property(targetResource.value, col.key, 'ReadPayload');
-  const choices: any[] | undefined = propConfig?.options;
+  const choices = propConfig?.options;
   return formatFieldValue({
     key: col.key,
     resource: col.resource || relationTarget(propConfig),
@@ -249,7 +257,7 @@ function getCellValue(id: any, col: any): string {
 }
 
 /** Libellé d'une ligne, pour nommer ses boutons et annoncer ses déplacements. */
-function rowLabel(id: any): string {
+function rowLabel(id: RecordId): string {
   const first = columns.value[0];
   return first ? getCellValue(id, first) || String(id) : String(id);
 }
@@ -282,7 +290,7 @@ function removeItem(index: number) {
   });
 }
 
-function undoRemove(id: any, index: number) {
+function undoRemove(id: RecordId, index: number) {
   const next = [...localModel.value];
   next.splice(Math.min(index, next.length), 0, id);
   localModel.value = next;
@@ -291,23 +299,25 @@ function undoRemove(id: any, index: number) {
 
 // Ressource proposée à l'ajout : la relation elle-même, avec les options du widget (création,
 // masquage…).
-const addRelation = computed(() => {
+const addRelation = computed<RelationConfig>(() => {
   const provided = (props.field?.options || []).length > 0;
   const present = localModel.value.filter((id) => id !== null && id !== undefined);
   return {
-    resource: props.field?.resource,
-    params: props.widgetParams,
+    // Le registre ne pose ce widget que sur une relation (`field.resource`).
+    resource: props.field?.resource as string,
+    // Options de création et d'ouverture du ui.json (`openTarget` y est une chaîne libre).
+    params: props.widgetParams as RelationConfig['params'],
     label: props.field?.label,
     defaults: contextDefaults(props.widgetParams?.context ?? props.field?.context, scope.value),
     ...(provided
-      ? (domain.value ? { allowedIds: filterOptionsByDomain(props.field?.options || [], domain.value).map((o: any) => o.value) } : {})
+      ? (domain.value ? { allowedIds: filterOptionsByDomain(props.field?.options || [], domain.value).map((o) => o.value as number) } : {})
       : { remote: true, domain: [...(domain.value || []), ...(present.length ? [['id', 'not in', present]] : [])] as DomainNode }),
   };
 });
 
-function addItems(values: any[]) {
+function addItems(values: Array<RecordId | null | undefined>) {
   addKey.value++;
-  const toAdd = values.filter((v) => v !== null && v !== undefined);
+  const toAdd = values.filter((v): v is RecordId => v !== null && v !== undefined);
   if (props.disabled || !toAdd.length) return;
 
   const existing = new Set(localModel.value.map(String));

@@ -51,11 +51,13 @@
 import { computed, ref, watch } from 'vue';
 import { $gettext } from '../../i18n';
 import BaseIcon from '../BaseIcon.vue';
+import type { RelationWidgetParams } from '../../utils/relationColumns';
+import type { WidgetField } from './fields/fieldWidget';
 
 const props = defineProps<{
   modelValue?: string | null;
-  field?: any;
-  widgetParams?: any;
+  field?: WidgetField;
+  widgetParams?: RelationWidgetParams;
   disabled?: boolean;
   // Contrat d'accessibilité commun aux widgets de formulaire (architecture.md § 31).
   inputId?: string;
