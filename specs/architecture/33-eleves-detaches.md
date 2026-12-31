@@ -126,8 +126,10 @@ loupes du TRMD (`TrmdLine._field_info`), sur l'écran de la ressource (le retour
 Dans une liste `list_preview`, sans enregistrements, `open` n'a pas de sens et reste sans effet.
 
 **Fenêtre large et fiche déclarée pour la ressource (2026-12-31).** La fenêtre ouverte par `open: new`
-est **large** (`openRecordForm(…, { wide: true })`, `GenericForm` `wide` : `min(1100px, 92vw)` au lieu
-de 580 px) : c'est la fiche entière d'une ligne, pas un sélecteur. Sa mise en page est la fiche de
+est **large** (`openRecordForm(…, { wide: true })`, `GenericForm` `wide` : 75 % de la largeur et 80 % de
+la hauteur de la fenêtre du navigateur, au lieu de 580 px de large et d'une hauteur ajustée au
+contenu) : c'est la fiche entière d'une ligne, pas un sélecteur. Le corps de la fiche y défile
+verticalement entre le titre et les boutons, qui restent en place. Sa mise en page est la fiche de
 l'écran de la ressource ; à défaut, `openRecordForm` prend la **fiche déclarée pour la ressource sur
 un autre écran** (premier panneau de la ressource qui porte un `formConfig`), comme la vue formulaire
 par défaut d'Odoo — un panneau **liste** peut donc porter le `formConfig` des lignes qu'il ouvre.

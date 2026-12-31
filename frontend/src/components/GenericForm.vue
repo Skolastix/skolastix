@@ -506,8 +506,18 @@ function handleDelete() {
   flex-direction: column;
 }
 
+/* Fenêtre large (bouton « Détail » d'une liste) : 75 % de la largeur et 80 % de la hauteur de la
+   fenêtre du navigateur (demande du 2026-12-31) ; c'est le corps de la fiche qui défile, sous le
+   titre et au-dessus des boutons, qui restent en place. */
 .generic-form-modal--wide {
-  width: min(1100px, 92vw);
+  width: 75vw;
+  height: 80vh;
+  max-width: 95vw;
+}
+.generic-form-modal--wide .form-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
 }
 
 .generic-form-modal:focus {
