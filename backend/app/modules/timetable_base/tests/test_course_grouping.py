@@ -103,7 +103,7 @@ def test_regrouper_refuse_sans_rien_creer(db, ctx, cas):
     if cas == "un_seul":
         ids = [first.id]
     elif cas == "place":
-        timeslot = Timeslot.create(db, {"day_of_week": 0, "minutes_from_midnight": 480})
+        timeslot = Timeslot.create(db, {"day_of_week": 1, "minutes_from_midnight": 480})
         second.update(db, {"timeslot_id": timeslot.id})
     elif cas == "enfant":
         third = _course(db, ctx, teacher_index=2)
@@ -148,7 +148,7 @@ def test_dissocier_refuse_un_cours_compose_place(db, ctx):
     first = _course(db, ctx, teacher_index=0)
     second = _course(db, ctx, teacher_index=1)
     parent_id = Course.group_courses_bulk(db, [first.id, second.id])["parent_id"]
-    timeslot = Timeslot.create(db, {"day_of_week": 0, "minutes_from_midnight": 480})
+    timeslot = Timeslot.create(db, {"day_of_week": 1, "minutes_from_midnight": 480})
     db.get(Course, parent_id).update(db, {"timeslot_id": timeslot.id})
 
     with pytest.raises(ValueError, match="dépositionnez"):

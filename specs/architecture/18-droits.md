@@ -411,7 +411,7 @@ en plus un code non déclaré. Codes livrés :
 
 | Code | Statut | Déclaré par | Quand |
 |---|---|---|---|
-| `VALIDATION_ERROR` | 400 / 422 | socle | `ValueError` (validation métier, convention du projet) ; erreurs de Pydantic (422) avec `details.fields` |
+| `VALIDATION_ERROR` | 400 / 422 | socle | `ValueError` (validation métier, convention du projet) ; erreurs de Pydantic (422) avec `details.fields` ; bornes `min`/`max` déclarées (`FieldValidationError`, 400, avec `details.fields`, § 5.L) |
 | `INTEGRITY_ERROR` | 400 | socle | contrainte SQL (clé étrangère, `NOT NULL`…) — message générique, le SQL est journalisé, jamais renvoyé |
 | `UNIQUE_VIOLATION` | 400 | socle | règle d'unicité violée (`UniqueViolationError`, § 5.K) : message de la règle `_unique`, ou tiré des libellés des champs ; `details.constraint`, `details.columns` |
 | `ACCESS_DENIED` | 403 | socle | `AccessDeniedError` (moteur de droits, `browse()`, `require_model_access`) |
@@ -454,8 +454,10 @@ l'erreur Pydantic 2 (`missing`, `int_parsing`, `string_too_long`, `greater_than_
 générique). Code `VALIDATION_ERROR` : `message` porte ces phrases (une par ligne), que l'interface
 affiche sans transformation ; `details.fields` les donne champ par champ (`[{field, label,
 message}]`), que la fiche place sous leurs champs (§ 15.AX, « Refus du serveur ») ; le détail
-technique de Pydantic reste sous `details.errors`. Tests :
-`backend/tests/test_validation_errors.py`, `test_error_handlers.py`.
+technique de Pydantic reste sous `details.errors`. Les bornes `min`/`max` déclarées dans l'`info` des
+champs, vérifiées par `CRUDMixin.create()`/`update()` (§ 5.L), refusent avec la même forme
+(`FieldValidationError`, 400, `details.fields`, mêmes phrases « doit valoir au moins / au plus »).
+Tests : `backend/tests/test_validation_errors.py`, `test_error_handlers.py`, `test_field_bounds.py`.
 
 **Tout le reste remonte en 500, avec sa traceback** (au journal ; la réponse est l'enveloppe
 `INTERNAL_ERROR`, sans rien de l'exception). C'est le point de la centralisation. Chaque

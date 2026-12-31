@@ -3965,3 +3965,100 @@ Rien n'a changé à l'écran. La question, pour chacun : faut-il l'activer ?
     le champ déclare `min: 1` (PATCH 200 sur la copie) — les bornes `min`/`max` des `info` ne sont
     vérifiées que par le champ nombre du navigateur ; c'est pourquoi le 422 a été provoqué par une valeur
     non numérique.
+
+### 42. Bornes `min`/`max` des champs vérifiées par le serveur sur tous les chemins d'écriture (défaut constaté à l'entrée 41) — suites du bilan — fait
+
+- **Le défaut.** Les bornes d'un champ numérique se déclarent dans l'`info` de la colonne (`"min": 1`,
+  `"max": 200`), à côté du libellé — **aucune** dans les `ui.json` (vérifié : `git grep` sans résultat),
+  ni aucune borne dépendant d'une autre valeur (`minExpr`… n'existe pas). Le schéma les publiait, le
+  champ nombre du navigateur les appliquait (`checkValidity` de la fiche), le serveur jamais : capacité
+  de demi-pension à 0 acceptée (entrée 41), et de même par l'import, l'API, une méthode ou une liste
+  intégrée.
+- **Un seul point de contrôle, le plus bas** (`core/models/bounds.py`, nouveau) :
+  `CRUDMixin.create()` et `update()` appellent `check_field_bounds(modèle, valeurs, enregistrement)`
+  juste après le contrôle des droits, **avant toute écriture** (pas de retour arrière nécessaire :
+  rien n'est écrit). Tous les chemins y passent : POST et PATCH génériques, `place_displacing` et ses
+  `values` (entrée 31 : un seul `update()`), import générique, méthodes et assistants qui appellent
+  l'ORM, lignes d'une liste intégrée (le `create()`/`update()` de l'enfant). Aucune contrainte
+  `ge`/`le` dans les schémas Pydantic, donc rien dans le schéma de **lecture** (une donnée ancienne
+  hors bornes ne fait jamais échouer une lecture ; testé).
+- **Quels champs, quelles valeurs.** Colonne : son `info`. Champ lié (`related_field`) : ses propres
+  bornes (celles de la fiche qui le porte, ex. `Teacher.max_hours_per_day` au plus 12 par son
+  `related_info`) **et** celles de la colonne cible qu'il écrit. Champ `@exposed` écrivable (setter) :
+  son `info`. Borne nombre, texte numérique (`"0.0"` de `School.max_pedagogic_weight_*`) ou fonction.
+  `None` : pas de contrôle. Valeur non numérique : laissée au contrôle du type. À la mise à jour,
+  **seuls les champs écrits dont la valeur change** : une valeur ancienne hors bornes n'empêche ni de
+  modifier un autre champ de la ligne, ni de renvoyer la ligne entière telle quelle (testé, et vérifié
+  sur la copie avec une classe à 0 élève).
+- **Le refus** : `FieldValidationError` (`core/errors.py`, `AppError` + `ValueError`, comme
+  `UniqueViolationError`) → `VALIDATION_ERROR` 400, `message` = les phrases, `details.fields:
+  [{field, label, message}]`, phrases existantes du refus de Pydantic (« Le champ « Capacité
+  (élèves) » doit valoir au moins 1. » / « … au plus N. »), libellé traduit ; une durée
+  (`type: "duration"`) affiche sa borne en heures (« au plus 10h », `format_duration`). Tous les champs
+  hors bornes dans un même refus. La fiche et la cellule l'affichent sans changement du front (elles
+  lisent `code` et `details.fields`, pas le statut). Ligne d'une liste intégrée : refus rapporté au
+  champ de la liste du parent (`base.py::_owned_row_errors`, `FieldValidationError.within`, comme le
+  premier segment du `loc` de Pydantic — sinon un champ du parent du même nom recevrait le message).
+  Import : un message par champ sur la ligne du fichier (`ImportIssue(ligne, message, champ)`).
+  Catalogues : **aucune entrée nouvelle** (phrases déjà au catalogue du socle, `{h}h` aussi).
+- **Valeurs existantes hors bornes** (copie de `timetable.db` par l'API de sauvegarde de SQLite, toutes
+  les colonnes bornées de tous les modèles chargés ; aucune donnée personnelle relevée) : **une seule
+  colonne**, `divisions.student_count` (« Nombre d'élèves », `min: 1, max: 50`) — **33 lignes sur 33 à
+  0**, qui est aussi la valeur par défaut de la colonne. Elles restent lisibles et modifiables (autres
+  champs) ; seule une nouvelle valeur du champ est contrôlée. Les 14 + 10 champs liés bornés de
+  l'enseignant et de la classe (ligne de contraintes, 1 ligne) : dans leurs bornes. Les 57 autres
+  colonnes bornées : dans leurs bornes. Le jeu de démonstration se recrée sans erreur (`init_demo.py` sur une
+  base du dossier temporaire, `DATABASE__DIRECTORY`, la vraie base jamais touchée).
+- **Tests adaptés à la règle** (données de test hors bornes ou messages des contrôles écrits à la main,
+  désormais précédés par la borne déclarée) : `timetable_base/tests/test_course_grouping.py` (créneau
+  au jour 0 → jour 1, deux lignes) ; `timetable_preparation/tests/test_student_class_assignment.py`
+  (scores 11 et 0 : message de la borne) et `test_wizard_specialty_group_generation.py` (seuil 0 :
+  idem) ; `timetable_solver/tests/test_half_board_engines.py` (classes de 60 élèves alors qu'une classe
+  en compte 50 au plus : scénario 12 en 2 × 40 élèves pour 60 places ; équilibrage en 2 × 50, attendus
+  −120 → −100 ; capacité combinée 80 places pour 100 élèves, attendus −20 000 et −80 → −60 — mêmes
+  résultats des deux moteurs).
+- **Fichiers** : `backend/app/core/models/bounds.py` (nouveau), `backend/app/core/errors.py`
+  (`FieldValidationError`), `backend/app/core/models/base.py` (import, deux appels, `_owned_row_errors`
+  et ses deux usages), `backend/app/core/data_exchange/importer.py` (une branche `except`, un import) ;
+  tests `backend/tests/test_field_bounds.py` (nouveau) et les quatre fichiers de tests ci-dessus.
+- **Tests et résultats** (par lots, l'un après l'autre) : `test_field_bounds.py` 14 réussis (POST
+  sous le minimum et au-dessus du maximum sans rien créer ; bornes et `None` acceptés ; PATCH refusé
+  sans rien écrire ; plusieurs champs ; anglais ; durée en heures ; lecture d'une donnée hors bornes en
+  liste et en fiche ; autre champ modifiable et ligne renvoyée telle quelle malgré une valeur ancienne
+  hors bornes ; ORM `create`/`update` ; champ lié ; liste intégrée ; valeur non numérique ; import, un
+  message par ligne) ; `test_validation_errors`, `test_error_codes`, `test_error_handlers`,
+  `test_data_exchange_import`, `test_data_exchange_rights`, `test_copy` : 82 réussis, 1 ignoré ;
+  `test_api` + `test_generic` : 108 ; `test_query_budgets` (budgets inchangés), `test_stored_fields`,
+  `test_save_confirmations_api`, `test_settings_form`, `test_unique_constraints`,
+  `test_related_field_types`, `test_access_control`, `test_demo_barrettes`,
+  `test_student_without_division`, `test_architecture` : 203 ; `test_architecture_docs`,
+  `test_untranslated_texts`, `test_i18n`, `test_api_contract`, `test_external_ids`, `test_audit_fields`,
+  `test_orm_read_rules`, `test_restricted_lists`, `test_demo_instance`, `test_field_bounds` : 124 ;
+  modules `base_school` + `base_school_french` : 245 ; `timetable_base` : 351 ; `timetable_preparation`
+  + `timetable_french` : 260 ; `timetable_solver` : `test_solver.py` 216, `test_half_board_engines` 40,
+  `test_sites_engines` + `test_construction_order` + `test_period_masks` 70,
+  `test_rules_enforced_by_both_engines` + `test_executor*` 65, collectes, qualité, bail, portée,
+  configuration + `llm_base` 175. Non lancés : `test_wasm_score_parity.py`, le reste de `backend/tests`
+  (suite complète : coordinateur). Pas de front modifié : pas de vitest. Cliquet : ruff 1 078, mypy 203,
+  ESLint 1 005, knip 0 — égaux à la référence (un `I001` de mon nouveau test corrigé).
+- **Documentation** : architecture **§ 5.L** (nouveau, fin de `05-api-generique.md`) ; § 18.J (ligne
+  `VALIDATION_ERROR` du tableau des codes, et une phrase à la fin du paragraphe « Erreurs de validation
+  de Pydantic, en clair ») ; `spec.md` **FR-023 ter** : une phrase « **Bornes des nombres** » ajoutée
+  avant « Mécanisme : », et « , et § 5.L » au renvoi (seul passage touché).
+- **Écarts et restes** :
+  - **déclaration incohérente, à décider** : `Division.student_count` déclare `min: 1` avec une valeur
+    par défaut 0, et les 33 classes de la démonstration sont à 0. Le serveur refuse désormais 0 écrit
+    explicitement (API, import) ; la fiche d'une classe le refusait déjà (`checkValidity` du champ
+    nombre, d'après le code — non vérifié dans le navigateur), y compris pour modifier un autre champ
+    d'une classe à 0 tant que le nombre n'est pas corrigé. Non modifié ici (règle produit) : `min: 0`
+    ou une valeur par défaut, au choix de l'utilisateur ;
+  - contrôles écrits à la main qui doublent une borne déclarée, gardés (le message est désormais celui
+    de la borne, vérifiée avant) : scores d'un élève (`timetable_preparation/models/student.py`), seuil
+    d'une spécialité, priorité et plafond d'une préférence de niveau, heure d'un créneau, dotation de
+    `TrmdDotation` — à retirer si l'utilisateur le souhaite ;
+  - hors du mécanisme : paramètres système (déjà contrôlés par leur déclaration), modèles transitoires
+    et paramètres des assistants (`course_placement`, `optimize_timetable` : contrôles propres), écriture
+    directe par `setattr` hors de `create()`/`update()` (code métier, retour du calcul) ; `step` non
+    contrôlé ;
+  - pas de vérification dans le navigateur (aucun code du front modifié ; la forme du refus est celle
+    que la fiche et la cellule affichent déjà, entrées 34 et 41).

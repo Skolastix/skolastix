@@ -88,12 +88,13 @@ class TestStudentScoreFields:
 
     def test_rejects_score_out_of_range(self, db_session):
         _, _, mef, (div_a, _) = _make_scaffold(db_session)
-        with pytest.raises(ValueError, match="entre 1 et 10"):
+        # Bornes déclarées (`min`/`max` de l'info), vérifiées par l'ORM avant le contrôle du modèle.
+        with pytest.raises(ValueError, match="« Comportement » doit valoir au plus 10"):
             _make_student(db_session, div_a, mef, behavior_score=11)
 
     def test_rejects_score_zero(self, db_session):
         _, _, mef, (div_a, _) = _make_scaffold(db_session)
-        with pytest.raises(ValueError, match="entre 1 et 10"):
+        with pytest.raises(ValueError, match="« Assiduité » doit valoir au moins 1"):
             _make_student(db_session, div_a, mef, attendance_score=0)
 
 

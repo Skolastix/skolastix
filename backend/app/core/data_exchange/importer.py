@@ -46,6 +46,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from backend.app.core.data_exchange.external_ids import find_by_external_id
 from backend.app.core.data_exchange.fields import ExchangeField, field_map, model_fields
 from backend.app.core.data_exchange.formats import Table
+from backend.app.core.errors import FieldValidationError
 from backend.app.core.i18n import _
 from backend.app.core.models.base import AccessDeniedError, EXTERNAL_ID_COLUMN
 from backend.app.core.models.unique import unique_violation_error
@@ -535,6 +536,10 @@ def import_table(db, model, table: Table, mapping: list[Optional[str]], *, dry_r
                 report.updated += 1
         except _RecordError as error:
             report.errors.extend(error.issues)
+        except FieldValidationError as error:
+            # Refus champ par champ de l'ORM (bornes déclarées, core/models/bounds.py) : un message
+            # par champ, sur la ligne du fichier.
+            report.errors.extend(ImportIssue(record.line, entry["message"], entry["field"]) for entry in error.fields)
         except (ValueError, AccessDeniedError, RuntimeError, SQLAlchemyError) as error:
             report.errors.append(ImportIssue(record.line, _error_message(error)))
         resolver.forget(model)

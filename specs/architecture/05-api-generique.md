@@ -956,3 +956,55 @@ classe) ; la ligne de contraintes horaires d'une ressource (GEN-6 point 3). Test
 `backend/tests/test_unique_constraints.py` (déclaration, chaque règle reconnue sous les deux moteurs
 et traduite, ORM, API, import, écritures simultanées, mise à niveau SQLite et PostgreSQL), et les
 migrations dans les dossiers de tests des modules.
+
+### L. Bornes déclarées : `min`/`max` vérifiés par le serveur à chaque écriture (`core/models/bounds.py`, 2026-12-31)
+
+Suite de l'entrée 41 du suivi de l'audit (entrée 42). Les bornes d'un champ numérique se déclarent
+**une seule fois**, dans son `info`, à côté de son libellé (`info={"label": N_("Capacité (élèves)"),
+"min": 1}`). Le schéma de l'API les publiait déjà (§ 5.B, clés de l'`info` recopiées) et le champ
+nombre du navigateur les appliquait (attribut `min`/`max`, `checkValidity` de la fiche) — mais le
+serveur ne les vérifiait pas : une capacité de demi-pension à 0 passait par l'API, un import, une
+liste intégrée ou une méthode.
+
+- **Un seul point de contrôle, le plus bas.** `CRUDMixin.create()` et `update()` appellent
+  `check_field_bounds(modèle, valeurs, enregistrement)` juste après le contrôle des droits, **avant
+  toute écriture**. Tous les chemins d'écriture y passent : route générique (POST, PATCH, édition
+  groupée, `place_displacing` et ses `values`, § 15.O bis), import générique (§ 29), méthodes et
+  assistants qui appellent l'ORM, lignes d'une liste intégrée (one2many possédé : le `create()`/
+  `update()` de l'enfant, § 5.D). Aucune liste de champs à tenir à part, aucune contrainte dans les
+  schémas Pydantic.
+- **Quels champs.** Une colonne (son `info`) ; un champ lié (`related_field`) : ses propres bornes,
+  celles qu'affiche la fiche du modèle qui le porte (ex. `Teacher.max_hours_per_day`, au plus 12 par
+  son `related_info`), **et** celles de la colonne cible, qu'il écrit ; un champ calculé `@exposed`
+  écrivable (propriété avec setter) : les bornes de son `info`. Une borne peut être un nombre, un texte
+  numérique (`"0.0"`) ou une fonction sans argument. Aucune borne dépendant d'une autre valeur
+  (`minExpr`…) n'existe : le mécanisme n'en a pas.
+- **Quelles valeurs.** Valeur vide (`None`) : pas de contrôle (le caractère obligatoire est une autre
+  règle). Valeur qui n'est pas un nombre : laissée au contrôle du type (Pydantic, conversion de
+  l'import). À la mise à jour, **seuls les champs écrits dont la valeur change** : une donnée
+  existante hors bornes reste lisible, et n'empêche ni de modifier un autre champ de la ligne, ni de
+  renvoyer la ligne entière telle quelle ; seule une nouvelle valeur du champ est contrôlée.
+- **Le refus.** `FieldValidationError` (`core/errors.py`, `AppError` et `ValueError`) : code
+  `VALIDATION_ERROR` (400), `details.fields: [{field, label, message}]` avec les phrases du refus de
+  Pydantic (« Le champ « Capacité (élèves) » doit valoir au moins 1. », « … au plus 200. »), libellé
+  traduit, une durée (`type: "duration"`, en minutes) affichée en heures (« au plus 10h »). La fiche
+  place le message sous le champ et la cellule d'une liste éditable dans la cellule (§ 15.AX), comme un
+  refus de Pydantic. Une ligne de liste intégrée refusée est rapportée au champ de la liste dans le
+  parent (`_owned_row_errors`, comme le premier segment du `loc` de Pydantic) ; l'import générique
+  donne un message par champ sur la ligne du fichier (colonne = nom du champ). Plusieurs champs hors
+  bornes : tous dans le même refus.
+- **Pas dans le schéma de lecture.** Les bornes ne sont jamais des contraintes `ge`/`le` des schémas
+  Pydantic : le schéma de lecture valide les réponses (`response_model`), et une donnée ancienne hors
+  bornes ferait échouer la lecture en 500.
+- **Hors de ce mécanisme.** Les paramètres système (`declare_setting(min=, max=)`, contrôlés par
+  `SystemSetting._validate_value_for_key`) ; les modèles transitoires (assistants, fiches calculées
+  comme `TrmdDotation`), qui ont leur propre `update()` ou leurs méthodes `rpc_*` et écrivent, le cas
+  échéant, par le `update()` d'un modèle de la base (`TrmdDotation` → `School`) ; une écriture directe
+  par `setattr` hors de `create()`/`update()` (code métier, retour du calcul). Les contrôles écrits à
+  la main qui doublent une borne déclarée (scores d'un élève, seuil d'une spécialité, priorité d'une
+  préférence de niveau…) restent en place ; la borne déclarée, vérifiée avant eux, donne désormais le
+  message.
+
+Tests : `backend/tests/test_field_bounds.py` (POST, PATCH sans rien écrire, bornes et vide acceptés,
+plusieurs champs, anglais, durée en heures, lecture d'une donnée hors bornes, autre champ modifiable,
+ORM, champ lié, liste intégrée, valeur non numérique, import ligne par ligne).

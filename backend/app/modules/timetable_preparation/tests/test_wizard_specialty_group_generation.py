@@ -134,7 +134,8 @@ class TestSpecialtyGroupConfig:
         subject = _make_specialty_subject(db_session, discipline, "MATH")
         _, ref_grade, _, _, _ = _make_1ere_scaffold(db_session)
 
-        with pytest.raises(ValueError, match="supérieur à 0"):
+        # Borne déclarée (`min: 1`), vérifiée par l'ORM avant le contrôle du modèle.
+        with pytest.raises(ValueError, match="doit valoir au moins 1"):
             SpecialtyGroupConfig.create(db_session, {"subject_id": subject.id, "ref_grade_id": ref_grade.id, "max_students_per_group": 0})
 
     def test_rejects_duplicate_subject_ref_grade_pair(self, db_session):

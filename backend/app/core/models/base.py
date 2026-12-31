@@ -13,10 +13,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.hybrid import hybrid_property
 from datetime import date, datetime, timezone
 from backend.app.core.i18n import _, N_
-from backend.app.core.errors import ACCESS_DENIED, UNSUPPORTED_OPERATION, AppError
+from backend.app.core.errors import ACCESS_DENIED, UNSUPPORTED_OPERATION, AppError, FieldValidationError
 from backend.app.core.images import binary_field_companions
 from backend.app.core.models.unique import add_unique_table_args, register_unique_rules, unique_violation_error
 from backend.app.core.models.stored import declare_stored_fields, is_stored, stored_fields
+from backend.app.core.models.bounds import check_field_bounds
 
 logger = logging.getLogger(__name__)
 
@@ -565,12 +566,14 @@ class CRUDMixin:
                     # contournement volontaire des before_update (_via_crud_mixin_update).
                     child_vals[fk_attr] = obj.id
                 if child_vals:
-                    child.update(db, child_vals)
+                    with _owned_row_errors(rel):
+                        child.update(db, child_vals)
                 ordered_items.append(child)
             else:
                 if fk_attr:
                     child_vals[fk_attr] = obj.id
-                ordered_items.append(target_cls.create(db, child_vals))
+                with _owned_row_errors(rel):
+                    ordered_items.append(target_cls.create(db, child_vals))
 
         for item in current_items:
             if item.id not in kept_ids:
@@ -732,6 +735,8 @@ class CRUDMixin:
         Méthode de création standard surchargeable avec gestion des related_fields.
         """
         cls._check_class_access(db, "create")
+        # Bornes `min`/`max` déclarées des champs écrits, avant toute écriture (core/models/bounds.py).
+        check_field_bounds(cls, vals)
         try:
             original_vals_keys = set(vals.keys())
             # 1. Inspecter et extraire les relations de type collection (Many-to-Many / One-to-Many)
@@ -1113,6 +1118,9 @@ class CRUDMixin:
         Méthode de mise à jour standard surchargeable avec gestion des related_fields.
         """
         self._check_instance_access(db, "write")
+        # Bornes des champs écrits dont la valeur change (core/models/bounds.py) : une valeur
+        # ancienne hors bornes n'empêche pas de modifier un autre champ de la ligne.
+        check_field_bounds(type(self), vals, self)
         try:
             original_vals_keys = set(vals.keys())
             # 1. Inspecter et extraire les relations de type collection (Many-to-Many / One-to-Many)
@@ -1914,6 +1922,21 @@ def sort_expressions(model: Any, key: str) -> list:
     if target is not None:
         return name_order_expressions(target, expression)
     return [_collated(expression)]
+
+
+@contextmanager
+def _owned_row_errors(rel) -> Iterator[None]:
+    """
+    Une ligne d'une liste intégrée (one2many possédé) refusée champ par champ (bornes déclarées,
+    core/models/bounds.py) : le refus est rapporté au champ de la liste dans le parent, comme le
+    premier segment du `loc` de Pydantic, et non à un champ du parent qui porterait le même nom
+    que celui de la ligne.
+    """
+    try:
+        yield
+    except FieldValidationError as error:
+        from backend.app.core.api.generic import _collection_field_name
+        raise error.within(_collection_field_name(rel.key)) from error
 
 
 def _write_related_values(db: Session, related_obj, values: dict) -> None:

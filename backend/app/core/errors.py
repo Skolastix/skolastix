@@ -166,6 +166,27 @@ class RecordNotFoundError(AppError):
     code = "NOT_FOUND"
 
 
+class FieldValidationError(AppError, ValueError):
+    """
+    Valeurs refusées champ par champ par la couche modèle (bornes `min`/`max` déclarées, voir
+    core/models/bounds.py) : même code et même forme que le refus de Pydantic (`VALIDATION_ERROR`,
+    `details.fields: [{field, label, message}]`), pour que la fiche et la cellule d'une liste
+    l'affichent sous le champ ; statut 400 (celui du code). Hérite aussi de `ValueError` : le code qui
+    attrape les erreurs de validation métier (import générique, assistants) la traite comme elles.
+    """
+    code = VALIDATION_ERROR
+
+    def __init__(self, fields: list[dict[str, Any]]):
+        self.fields: list[dict[str, Any]] = [dict(entry) for entry in fields]
+        message = "\n".join(dict.fromkeys(str(entry["message"]) for entry in self.fields))
+        super().__init__(message or None, details={"fields": self.fields})
+
+    def within(self, field: str) -> "FieldValidationError":
+        """Le même refus, rapporté au champ `field` du parent : une ligne d'une liste intégrée
+        (one2many possédé) est refusée sous la liste, comme le premier segment du `loc` de Pydantic."""
+        return FieldValidationError([{**entry, "field": field} for entry in self.fields])
+
+
 class ConfirmationRequiredError(AppError):
     """
     L'opération a des effets à confirmer avant d'être appliquée (architecture.md § 33.F et § 15.AJ :
