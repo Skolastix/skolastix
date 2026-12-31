@@ -25,7 +25,9 @@
 #                                 (optionnel : comparaisons entre moteurs, tests différentiels)
 #   ./install.sh --skip-build     sans les compilations (Rust, WASM, IHM) : dépendances seules
 #   ./install.sh --dev            installe aussi les outils de test (backend/requirements-dev.txt :
-#                                 pytest, ruff, mypy), pour les tests et les analyseurs
+#                                 pytest, ruff, mypy), pour les tests et les analyseurs, et
+#                                 branche les crochets git du dépôt (tools/git-hooks : contrat de
+#                                 l'API régénéré à chaque commit)
 set -euo pipefail
 
 BASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -221,6 +223,14 @@ else
   # modules ; ensuite, seuls les modules extraits d'un module déjà listé sont ajoutés, les autres
   # nouveautés sont signalées. Le reste du fichier n'est jamais modifié.
   (cd "$BASE_DIR" && "$BACKEND_DIR/.venv/bin/python" -m backend.app.core.modules ensure-config "$BASE_DIR/instance.yaml")
+fi
+
+# --- 7. Crochets git (--dev) ---------------------------------------------------------------------
+# Contrat de l'API et types de l'interface régénérés à chaque commit qui touche le backend
+# (tools/git-hooks/regenerate_api_types.py, specs/architecture.md § 5.J).
+if $WITH_DEV && git -C "$BASE_DIR" rev-parse --git-dir >/dev/null 2>&1; then
+  git -C "$BASE_DIR" config core.hooksPath tools/git-hooks
+  log "Crochets git branchés (core.hooksPath = tools/git-hooks)."
 fi
 
 cat <<'EOF'

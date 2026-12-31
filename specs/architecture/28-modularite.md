@@ -1626,8 +1626,9 @@ code qui lit chaque objet ; il en a révélé quatre que les types ignoraient : 
 des `ui.json`).
 
 **Ajouter une clé** : la déclarer dans le modèle de `ui_schema.py` (avec une `description` si son
-sens n'est pas évident : elle devient la documentation du type TypeScript), lancer `npm run
-api:types`, commiter les fichiers régénérés. Exemple (2026-12-30, décision n° 16 du suivi de
+sens n'est pas évident : elle devient la documentation du type TypeScript) ; le crochet avant
+commit régénère et ajoute au commit les fichiers qui en dépendent (§ 5.J ; `npm run api:types` à la
+main sans lui). Exemple (2026-12-30, décision n° 16 du suivi de
 l'audit) : `listConfig.autoExpandMaxGroups` (entier ≥ 0, défaut 50), garde-fou de `autoExpandLevel`
 — au-delà de ce nombre de groupes affichés ensemble, aucun n'est déplié d'office (§ 15.Z, § 15.AT,
 `read_group` avec `expand` au § 5.I).

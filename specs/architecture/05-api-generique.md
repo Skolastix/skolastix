@@ -828,6 +828,23 @@ commité à celui que tire le code (ignoré si l'instance ne charge pas tous les
 passe « sans module » du § 28.D, `x-skolastix-modules`), `src/types/codegen.test.ts` (Vitest)
 régénère les types depuis les deux JSON commités et les compare aux fichiers.
 
+**Régénération au commit** (décision du 2026-12-31). Les quatre fichiers ne se régénèrent plus à la
+main : le crochet avant commit du dépôt (`tools/git-hooks/pre-commit`, qui appelle
+`regenerate_api_types.py`) le fait dès que l'index touche ce dont ils dépendent (`backend/app/` hors
+tests, `backend/requirements*`, `frontend/src/types/`, `api-types.mjs`, `package-lock.json`,
+`instance.example.yaml`) et ajoute au commit ceux qui ont changé. Il travaille sur **l'index**, pas
+sur les fichiers du disque : plusieurs sessions partagent le dépôt avec des modifications non
+commitées, et le contrat doit décrire le code commité. Les fichiers indexés de `backend/` et
+`frontend/` sont extraits dans un dossier temporaire (`git checkout-index`), avec des liens vers
+`backend/.venv` et `frontend/node_modules`, une base SQLite neuve (`init_db`) et la configuration
+locale réduite aux modules d'`instance.example.yaml` (ceux de la passe « complet » de la CI) ; `npm
+run api:types` y tourne tel quel, en une dizaine de secondes. Sur le disque, un fichier régénéré
+n'est remplacé que s'il n'avait pas de modification non indexée (sinon un avertissement, rien
+d'écrasé). Une génération qui échoue (code indexé qui ne s'importe pas) arrête le commit ; passer
+outre une fois : `SKOLASTIX_SKIP_API_TYPES=1 git commit …`. Le crochet est branché par `install.sh
+--dev` (`git config core.hooksPath tools/git-hooks`), et ignoré, avec un message, sans `.venv` ni
+`node_modules`. Les deux tests restent le filet de la CI.
+
 **Côté interface.** `types/api.ts` nomme les types générés : `ApiSchema<'SolverResultBody'>`,
 `ReadRecord<'teachers'>`, et deux précisions pour une lecture qui garantit plus que le schéma :
 `Present<T, K>` (toujours là, jamais nul : les relations lues par la projection `grid`) et
