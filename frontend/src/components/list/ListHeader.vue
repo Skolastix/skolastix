@@ -1,11 +1,14 @@
 <template>
-  <thead>
+  <thead ref="theadRef">
     <!-- En-tête(s) : une ligne par profondeur de sur-en-tête (voir listConfig.columnGroups /
-         headerRows) — une seule ligne quand aucun groupe n'est déclaré. -->
+         headerRows) — une seule ligne quand aucun groupe n'est déclaré. Chaque ligne colle sous les
+         précédentes au défilement (`--header-row-top`, hauteurs mesurées) : à `top: 0` toutes, la
+         ligne des libellés recouvrait celle des sur-en-têtes. -->
     <tr
       v-for="(row, rowIdx) in headerRows"
       :key="'header-row-' + rowIdx"
       class="header-tr"
+      :style="{ '--header-row-top': (rowTops[rowIdx] || 0) + 'px' }"
     >
       <template v-for="cell in row" :key="cell.kind === 'group' ? cell.key : cell.kind === 'column' ? 'col-' + cell.column.key : cell.kind">
         <!-- Case à cocher de sélection groupée (toujours ligne 0, étirée sur toute la hauteur de l'en-tête) -->
@@ -298,6 +301,25 @@ function handleClickOutside(event: MouseEvent) {
 
 onMounted(() => document.addEventListener('mousedown', handleClickOutside));
 onUnmounted(() => document.removeEventListener('mousedown', handleClickOutside));
+
+// Décalage de chaque ligne d'en-tête collante : la somme des hauteurs des lignes au-dessus.
+const theadRef = ref<HTMLElement | null>(null);
+const rowTops = ref<number[]>([]);
+function measureRowTops() {
+  const rows = Array.from(theadRef.value?.querySelectorAll(':scope > tr') || []) as HTMLElement[];
+  let top = 0;
+  const tops = rows.map((row) => { const current = top; top += row.getBoundingClientRect().height; return current; });
+  if (tops.join() !== rowTops.value.join()) rowTops.value = tops;
+}
+let headerObserver: ResizeObserver | null = null;
+onMounted(() => {
+  measureRowTops();
+  if (typeof ResizeObserver !== 'undefined' && theadRef.value) {
+    headerObserver = new ResizeObserver(() => measureRowTops());
+    headerObserver.observe(theadRef.value);
+  }
+});
+onUnmounted(() => headerObserver?.disconnect());
 </script>
 
 <style scoped>
@@ -311,7 +333,7 @@ onUnmounted(() => document.removeEventListener('mousedown', handleClickOutside))
      `position: relative` écrasait jadis silencieusement le sticky : la ligne d'en-tête entière
      défilait avec le corps du tableau. */
   position: sticky;
-  top: 0;
+  top: var(--header-row-top, 0px);
   /* En-tête blanc comme la carte, libellés à l'encre du module (audit § 5, piste D) : sarcelle
      foncé dans Klepsydrix ; texte secondaire hors de la zone principale (fenêtre). */
   background-color: var(--color-surface);

@@ -1257,6 +1257,12 @@ ungrouped"). Masquer une colonne via le sélecteur recalcule automatiquement les
 (réactif via `visibleColumns`) ; un groupe qui perd sa dernière colonne visible n'émet plus aucune
 cellule.
 
+*En-têtes collants sur plusieurs lignes* (2026-12-31) : chaque cellule d'en-tête colle en haut au
+défilement (`position: sticky`) ; à `top: 0` toutes, la ligne des libellés recouvrait celle des
+sur-en-têtes, qui disparaissait (TRMD). Chaque `<tr>` d'en-tête porte `--header-row-top`, la somme
+des hauteurs des lignes au-dessus, mesurée au montage et à chaque changement de taille de l'en-tête
+(`ResizeObserver`) ; les cellules l'emploient comme `top`.
+
 **Incompatibilité avec le réordonnancement par glisser-déposer** : `columnGroupsActive = computed`
 (vrai dès que `columnGroups` a au moins une entrée). Quand actif, l'attribut `draggable` des `<th>`
 de colonne passe à `false` et les trois handlers (`onDragStart`/`onDragOver`/`onDrop`) sortent
