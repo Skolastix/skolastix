@@ -955,7 +955,7 @@ compilant les deux versions : les 815 objets de code de `constraints.py` et les 
 *La CI n'installe pas Timefold* pour les analyseurs (décision du 2026-12-31 : le job `lint` de
 `ci.yml` garde ses seuls fichiers `requirements.txt` et `requirements-dev.txt`). En CI, `timefold`
 est donc vu `Any` (`ignore_missing_imports`) : mypy y passe à 0, mais les flux de contraintes ne sont
-vérifiés contre les vrais types qu'en local, là où `backend/.venv` contient Timefold.
+vérifiés contre les vrais types qu'en local, dans l'environnement Python de développement qui contient Timefold.
 
 ### N. SQLite, index des clés étrangères, collecte du solveur en lot, surcoût fixe des requêtes (2026-12-30)
 
