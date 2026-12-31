@@ -17,6 +17,12 @@
         @delete-custom-filter="filters.deleteCustomFilter"
         @clear-custom-domain="filters.onCustomFilterApplied([])"
       />
+      <PivotGroupByPicker
+        v-if="groupByPickerVisible"
+        :choices="groupByChoices"
+        :model-value="activeGroupBy"
+        @update:model-value="activeGroupBy = $event"
+      />
       <PivotColumnPicker
         v-if="columnPickerVisible"
         :options="columnOptions"
@@ -78,9 +84,7 @@
                 class="pivot-group-th"
                 :class="{ 'is-folded': group.folded }"
               >
-                <!-- Plier n'a de sens que pour des cases qui s'additionnent (sous-total). -->
                 <button
-                  v-if="matrixCell.type === 'aggregate'"
                   type="button"
                   class="pivot-group-toggle"
                   :aria-expanded="group.folded ? 'false' : 'true'"
@@ -90,7 +94,6 @@
                   <BaseIcon :name="group.folded ? 'chevron-right' : 'chevron-down'" />
                   <span>{{ group.label }}</span>
                 </button>
-                <span v-else>{{ group.label }}</span>
               </th>
             </template>
             <template v-else>
@@ -159,9 +162,14 @@
                   </template>
                 </div>
               </td>
-              <!-- Sous-total d'un groupe, déplié ou plié : la somme de ses colonnes, masquées comprises. -->
-              <td v-else class="pivot-cell pivot-subtotal">
+              <!-- Sous-total d'un groupe, déplié ou plié : la somme de ses colonnes, masquées comprises ;
+                   case « liste » d'un groupe plié : les valeurs de toutes ses colonnes, sans doublon. -->
+              <td v-else class="pivot-cell pivot-subtotal" :class="{ 'is-list': matrixCell.type !== 'aggregate' }">
                 <span v-if="matrixCell.type === 'aggregate'" class="pivot-cell-value">{{ formatMeasure(cellsMeasure(row.key, col.values), matrixCell.field) }}</span>
+                <span v-else class="pivot-cell-value pivot-cell-list-summary">
+                  <span v-for="(tag, index) in groupListLabels(row.key, col.values)" :key="index" class="pivot-cell-tag">{{ tag }}</span>
+                  <template v-if="groupListLabels(row.key, col.values).length === 0">—</template>
+                </span>
               </td>
             </template>
           </tr>
@@ -245,6 +253,7 @@ import GenericListModal from './GenericListModal.vue';
 import GenericListFilterPicker from './GenericListFilterPicker.vue';
 import GenericListCustomFilterModal from './GenericListCustomFilterModal.vue';
 import PivotColumnPicker, { type PivotColumnOption } from './pivot/PivotColumnPicker.vue';
+import PivotGroupByPicker from './pivot/PivotGroupByPicker.vue';
 import { buildColumns, groupsOf, orderedValues, NO_GROUP, type PivotColumnMeta } from './pivot/pivotColumns';
 import { useListFilters } from './list/useListFilters';
 import { andDomain } from '../composables/listData';
@@ -305,7 +314,17 @@ const selectionEnabled = computed(() => props.pivotConfig?.allowSelection !== fa
 const showColumnTotals = computed(() => props.pivotConfig?.showColumnTotals === true);
 // Colonnes rangées sous un en-tête commun (`matrix.groupBy`) et ordonnées (`matrix.orderBy`) : par
 // le serveur (voir loadColumnMeta), un lien suivant l'ordre déclaré de sa cible.
-const matrixGroupBy = computed(() => props.pivotConfig?.matrix?.groupBy || null);
+// Regroupement des colonnes : celui du ui.json au chargement, puis celui que l'utilisateur choisit
+// parmi `matrix.groupByChoices` (bouton « Regrouper les colonnes »).
+const activeGroupBy = ref<string | null>(props.pivotConfig?.matrix?.groupBy || null);
+const matrixGroupBy = computed(() => activeGroupBy.value);
+const groupByChoices = computed(() => {
+  const keys = [...new Set([...(props.pivotConfig?.matrix?.groupByChoices || []), props.pivotConfig?.matrix?.groupBy]
+    .filter((key): key is string => !!key))];
+  return keys.map((key) => ({ key, label: fieldLabel(key) }));
+});
+// Le bouton n'apparaît que si le ui.json propose des regroupements.
+const groupByPickerVisible = computed(() => (props.pivotConfig?.matrix?.groupByChoices || []).length > 0);
 const matrixOrderBy = computed(() => props.pivotConfig?.matrix?.orderBy || []);
 const isSearchable = computed(() => resourceSchema.isSearchable(props.resourceKey));
 
@@ -319,7 +338,7 @@ const filters = useListFilters({
 }, isSearchable);
 const filterWidgetVisible = computed(() => props.pivotConfig?.showFilterWidget !== false && isSearchable.value);
 const columnPickerVisible = computed(() => props.pivotConfig?.showColumnPicker !== false);
-const toolbarVisible = computed(() => filterWidgetVisible.value || columnPickerVisible.value
+const toolbarVisible = computed(() => filterWidgetVisible.value || columnPickerVisible.value || groupByPickerVisible.value
   || (selectionEnabled.value && selectedRecordIds.value.length > 0));
 // Domaine de toute lecture : le filtre fixe, puis les filtres cochés.
 const activeDomain = computed<DomainNode>(() => (isSearchable.value
@@ -631,6 +650,11 @@ function listCellSummary(rowKey: string, colVal: string): { labels: string[]; ch
   const childField = matrixCell.value.field;
   const childIds = Array.from(new Set(svcIds.flatMap(id => recordsById.value[id]?.[childField] || [])));
   return { labels: childIds.map(cid => nameOf(childField, cid)), childIds };
+}
+
+// Case « liste » d'un groupe de colonnes plié : les valeurs de ses cases, dans l'ordre, sans doublon.
+function groupListLabels(rowKey: string, colVals: string[]): string[] {
+  return [...new Set(colVals.flatMap((colVal) => listCellSummary(rowKey, colVal).labels))];
 }
 
 function cellColor(rowKey: string, colVal: string): string | null {
@@ -1013,6 +1037,18 @@ async function loadAll() {
 
 // Filtre changé : le tableau est relu, sans repasser par le sablier (il reste affiché pendant la lecture).
 let initialized = false;
+// Autre regroupement des colonnes : groupes de nouveau dans leur état de départ, colonnes relues
+// (leur groupe vient du serveur).
+watch(activeGroupBy, async () => {
+  toggledGroups.value = new Set();
+  if (!initialized) return;
+  try {
+    error.value = null;
+    await loadRecords();
+  } catch (e: any) {
+    error.value = e.message || $gettext('Erreur lors du chargement du pivot.');
+  }
+});
 watch(activeDomain, async () => {
   if (!initialized) return;
   try {
@@ -1156,6 +1192,9 @@ onMounted(loadAll);
 }
 .pivot-table td.pivot-subtotal {
   text-align: right;
+}
+.pivot-table td.pivot-subtotal.is-list {
+  text-align: left;
 }
 .pivot-total-row td.pivot-subtotal {
   background-color: var(--color-bg-muted);

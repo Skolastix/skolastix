@@ -48,8 +48,9 @@ export interface BuildColumnsInput {
   /** Vrai si la colonne n'a rien dans aucune ligne affichée (`hideEmptyColumns`). */
   isEmpty: (value: string) => boolean;
   hideEmpty: boolean;
-  /** Faux pour des cases qui ne s'additionnent pas (case « liste ») : ni sous-total, ni groupe plié
-   *  — un groupe plié n'aurait rien à montrer. Vrai par défaut. */
+  /** Faux pour des cases qui ne s'additionnent pas (case « liste ») : pas de colonne « Σ » dans un
+   *  groupe déplié. Plié, le groupe garde sa colonne : elle réunit les valeurs de ses colonnes. Vrai
+   *  par défaut. */
   subtotals?: boolean;
 }
 
@@ -90,8 +91,7 @@ export function buildColumns(input: BuildColumnsInput): { columns: DisplayColumn
     const visible = group.values.filter(shown);
     // Toutes ses colonnes masquées (ou vides) : le groupe disparaît, plié ou non.
     if (visible.length === 0) continue;
-    const summable = input.subtotals !== false;
-    if (summable && input.folded.has(group.key)) {
+    if (input.folded.has(group.key)) {
       columns.push({ kind: 'folded', key: `g:${group.key}`, label: group.label, values: group.values, group: group.key });
       headerGroups.push({ key: group.key, label: group.label, span: 1, folded: true });
       continue;
@@ -99,7 +99,7 @@ export function buildColumns(input: BuildColumnsInput): { columns: DisplayColumn
     columns.push(...visible.map((value) => valueColumn(value, group.key)));
     // Le sous-total compte toutes les valeurs du groupe, masquées comprises (masquer n'est pas filtrer) ;
     // un groupe d'une seule valeur n'en a pas : il répéterait sa colonne.
-    const withSubtotal = summable && group.values.length > 1;
+    const withSubtotal = input.subtotals !== false && group.values.length > 1;
     if (withSubtotal) columns.push({ kind: 'subtotal', key: `s:${group.key}`, label: `Σ ${group.label}`, values: group.values, group: group.key });
     headerGroups.push({ key: group.key, label: group.label, span: visible.length + (withSubtotal ? 1 : 0), folded: false });
   }

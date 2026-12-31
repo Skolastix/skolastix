@@ -321,6 +321,8 @@ export interface components {
             groupBy?: string;
             /** @description Groupes de colonnes pliés au chargement (sous-total seul). */
             groupsFolded?: boolean;
+            /** @description Regroupements proposés par le bouton « Regrouper les colonnes » (champs de la ressource), en plus d'« Aucun regroupement » ; `groupBy` est celui du chargement. Sans cette clé, pas de bouton. */
+            groupByChoices?: string[];
             /** @description Champs de la ressource qui ordonnent les colonnes, avant leur libellé ; un lien suit l'ordre déclaré de sa cible (ex. le niveau : 6EME avant TERMINALE). */
             orderBy?: string[];
         };

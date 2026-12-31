@@ -9,11 +9,12 @@ import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { VueQueryPlugin, QueryClient } from '@tanstack/vue-query';
 
 const readGroup = vi.fn();
+const searchAllGenericList = vi.fn();
 vi.mock('../services/api', () => ({
   fetchWhoAmICached: async () => ({ id: 1 }),
   deleteGenericItem: vi.fn(),
   readGroup: (...args: unknown[]) => readGroup(...args),
-  searchAllGenericList: vi.fn(),
+  searchAllGenericList: (...args: unknown[]) => searchAllGenericList(...args),
   fetchAllGenericItems: async () => ({ items: [] }),
   fetchGenericActions: async () => [],
   callClassMethod: vi.fn(),
@@ -31,6 +32,8 @@ const spec = {
           discipline_id: { title: 'Discipline', resource: 'disciplines' },
           mef_id: { title: 'MEF', resource: 'mefs' },
           ref_grade_id: { title: 'Niveau', resource: 'ref_grades' },
+          school_id: { title: 'Établissement', resource: 'schools' },
+          teacher_ids: { title: 'Professeurs', resource: 'teachers' },
           minutes: { title: 'Minutes' },
         },
       },
@@ -157,6 +160,63 @@ describe('GenericPivot — colonnes ordonnées et regroupées', () => {
     expect(premiereLigne(w)).toEqual(['Maths', '8', '5', '3']);
     await w.find('.pivot-group-toggle').trigger('click');
     expect(entetes(w)).toEqual([['Discipline', 'Minutes', '6e', '5e'], ['6EME', '6ESPOR', 'Σ 6e']]);
+    w.unmount();
+  });
+});
+
+describe('GenericPivot — bouton « Regrouper les colonnes »', () => {
+  const choices: Config = {
+    ...base,
+    matrix: { ...base.matrix, groupBy: 'ref_grade_id', groupByChoices: ['ref_grade_id', 'school_id'], orderBy: ['ref_grade_id'] },
+  };
+
+  it('absent sans choix dans le ui.json', async () => {
+    const w = monter({ ...base, matrix: { ...base.matrix, groupBy: 'ref_grade_id' } });
+    await flushPromises();
+    expect(w.findAll('.pivot-tool-btn').map((b) => b.text())).not.toContain('Regrouper les colonnes');
+    w.unmount();
+  });
+
+  it('« Aucun regroupement » : colonnes relues sans groupe, un seul en-tête', async () => {
+    const w = monter(choices);
+    await flushPromises();
+    expect(entetes(w)).toHaveLength(2);
+    const bouton = w.findAll('.pivot-tool-btn').find((b) => b.text().includes('Regrouper les colonnes'))!;
+    expect(bouton.text()).toContain('Niveau');
+    await bouton.trigger('click');
+    const radios = Array.from(document.body.querySelectorAll<HTMLInputElement>('.pivot-groupby-popover input[type="radio"]'));
+    expect(radios.map((radio) => radio.parentElement!.textContent!.trim())).toEqual(['Aucun regroupement', 'Niveau', 'Établissement']);
+    readGroup.mockClear();
+    radios[0].click();
+    await flushPromises();
+    expect(readGroup.mock.calls.find(([, params]) => params.orderby)?.[1]).toMatchObject({ groupby: ['mef_id', 'ref_grade_id'], orderby: 'ref_grade_id,mef_id' });
+    expect(entetes(w)).toEqual([['Discipline', 'Minutes', '6EME', '6ESPOR', '5EME']]);
+    w.unmount();
+  });
+});
+
+describe('GenericPivot — groupe plié de cases « liste »', () => {
+  it('réunit les valeurs de ses cases, sans doublon', async () => {
+    searchAllGenericList.mockResolvedValue({ total: 3, items: [
+      { id: 1, discipline_id: 1, mef_id: 10, ref_grade_id: 1, teacher_ids: [7], minutes: 4,
+        relation_names: { discipline_id: MATHS, mef_id: MEF.m6, ref_grade_id: GRADE.g6, teacher_ids: [[7, 'Alice']] } },
+      { id: 2, discipline_id: 1, mef_id: 11, ref_grade_id: 1, teacher_ids: [7, 8], minutes: 1,
+        relation_names: { discipline_id: MATHS, mef_id: MEF.m6b, ref_grade_id: GRADE.g6, teacher_ids: [[7, 'Alice'], [8, 'Bruno']] } },
+      { id: 3, discipline_id: 1, mef_id: 12, ref_grade_id: 2, teacher_ids: [], minutes: 3,
+        relation_names: { discipline_id: MATHS, mef_id: MEF.m5, ref_grade_id: GRADE.g5 } },
+    ] });
+    const w = monter({
+      row: { field: 'discipline_id' },
+      matrix: { field: 'mef_id', groupBy: 'ref_grade_id', orderBy: ['ref_grade_id'], groupsFolded: true, cell: { type: 'list', field: 'teacher_ids' } },
+    });
+    await flushPromises();
+    expect(entetes(w)).toEqual([['Discipline', '6e', '5e']]);
+    const cases = w.findAll('tbody tr:first-child td').slice(1);
+    expect(cases.map((td) => td.findAll('.pivot-cell-tag').map((tag) => tag.text()))).toEqual([['Alice', 'Bruno'], []]);
+    expect(cases[1].text()).toBe('—');
+    // Déplié : une colonne par MEF, sans « Σ » (des noms ne s'additionnent pas).
+    await w.find('.pivot-group-toggle').trigger('click');
+    expect(entetes(w)).toEqual([['Discipline', '6e', '5e'], ['6EME', '6ESPOR']]);
     w.unmount();
   });
 });

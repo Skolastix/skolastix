@@ -102,38 +102,8 @@ onMounted(() => document.addEventListener('mousedown', handleClickOutside));
 onUnmounted(() => document.removeEventListener('mousedown', handleClickOutside));
 </script>
 
+<style scoped src="./pivotToolbar.css"></style>
 <style scoped>
-/* Même bouton que « Filtrer » (GenericListFilterPicker.vue::filter-trigger-btn). */
-.pivot-tool-btn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 4px 10px;
-  background: transparent;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  color: var(--color-text-secondary);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  cursor: pointer;
-  transition: all var(--transition-fast);
-  --icon-size: 14px;
-}
-.pivot-tool-btn:hover {
-  background-color: var(--color-bg-subtle);
-}
-.pivot-tool-btn.is-active {
-  color: var(--color-accent);
-  border-color: var(--color-accent);
-}
-.pivot-tool-badge {
-  background-color: var(--color-accent-subtle-hover);
-  color: var(--color-accent);
-  border-radius: var(--radius-pill);
-  padding: 0 6px;
-  font-size: var(--text-xs);
-}
 .pivot-column-popover {
   min-width: 280px;
   max-width: 460px;
@@ -147,15 +117,6 @@ onUnmounted(() => document.removeEventListener('mousedown', handleClickOutside))
   flex-direction: column;
   gap: 8px;
   overflow-y: auto;
-}
-.pivot-popover-header {
-  font-size: var(--text-xs);
-  font-weight: 700;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-  letter-spacing: 0.5px;
-  border-bottom: 1px solid var(--color-border);
-  padding-bottom: 6px;
 }
 .pivot-popover-list {
   display: flex;

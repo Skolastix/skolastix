@@ -364,6 +364,9 @@ class PivotMatrix(UiModel):
         None, description="Champ de la ressource qui range les colonnes sous un en-tête commun (ex. le niveau "
         "d'un MEF), avec un sous-total par groupe ; chaque groupe se plie et se déplie.")
     groupsFolded: Optional[bool] = Field(None, description="Groupes de colonnes pliés au chargement (sous-total seul).")
+    groupByChoices: Optional[List[str]] = Field(
+        None, description="Regroupements proposés par le bouton « Regrouper les colonnes » (champs de la ressource), "
+        "en plus d'« Aucun regroupement » ; `groupBy` est celui du chargement. Sans cette clé, pas de bouton.")
     orderBy: Optional[List[str]] = Field(
         None, description="Champs de la ressource qui ordonnent les colonnes, avant leur libellé ; un lien suit "
         "l'ordre déclaré de sa cible (ex. le niveau : 6EME avant TERMINALE).")

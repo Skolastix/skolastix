@@ -847,6 +847,13 @@
           "description": "Groupes de colonnes pliés au chargement (sous-total seul).",
           "type": "boolean"
         },
+        "groupByChoices": {
+          "description": "Regroupements proposés par le bouton « Regrouper les colonnes » (champs de la ressource), en plus d'« Aucun regroupement » ; `groupBy` est celui du chargement. Sans cette clé, pas de bouton.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "orderBy": {
           "description": "Champs de la ressource qui ordonnent les colonnes, avant leur libellé ; un lien suit l'ordre déclaré de sa cible (ex. le niveau : 6EME avant TERMINALE).",
           "items": {

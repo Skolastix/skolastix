@@ -2896,3 +2896,15 @@ msgstr "Expand"
 #: src/components/GenericPivot.vue
 msgid "Plier"
 msgstr "Collapse"
+
+#: src/components/pivot/PivotGroupByPicker.vue
+msgid "Regrouper les colonnes"
+msgstr "Group columns"
+
+#: src/components/pivot/PivotGroupByPicker.vue
+msgid "Regrouper les colonnes par"
+msgstr "Group columns by"
+
+#: src/components/pivot/PivotGroupByPicker.vue
+msgid "Aucun regroupement"
+msgstr "No grouping"
