@@ -16,6 +16,11 @@ Contexte du projet, à lire avant d'intervenir :
     séances datées, les modules à venir, et le menu « Gestion quotidienne » (visualiseur daté,
     séances, absences ; maquettes dans
     [reflexion_annees_versions_edt_quotidien/](specs/reflexion_annees_versions_edt_quotidien/)) ;
+  - [proposition_decomposition_cours.md](specs/proposition_decomposition_cours.md) — assistant
+    « Décomposer le cours » : constats, comparaison avec EDT, Skolengo et Charlemagne, impact d'un
+    cours non décomposé, propositions P1 à P7, décisions D1 à D10 prises le 2026-12-31 (dont le
+    calcul par séance), lots 1 à 5, non commencés ; maquettes dans
+    [proposition_decomposition_cours/](specs/proposition_decomposition_cours/) ;
   - [archive/](specs/archive/) — documents de chantiers terminés ou de réflexion, dont
     [plan_migration_multi_solver.md](specs/archive/plan_migration_multi_solver.md) (migration vers
     SolverForge, distribution Windows, déploiement…),

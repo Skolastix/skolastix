@@ -1,6 +1,6 @@
 # Décomposer un cours composé : rendre l'assistant compréhensible — proposition
 
-*Proposition du 31 décembre 2026, non décidée. Maquettes dans
+*Proposition du 31 décembre 2026, **décidée le même jour** (D1 à D10, § 4 ; P7 laissée pour plus tard), non commencée. Maquettes dans
 [proposition_decomposition_cours/](proposition_decomposition_cours/) (`maquettes.html`, figures en PNG,
 captures réelles `reel-*.jpg` ; rejouer avec `node specs/proposition_decomposition_cours/capture.mjs`).*
 
@@ -295,7 +295,7 @@ Deux conséquences pour les propositions :
 - **« les unes en dessous des autres » (P2)** : comme le calcul ne voit que le parent, un professeur qui n'assure
   que la première heure d'un bloc de deux heures reste **réservé pendant la seconde**. Le mode
   « succession » est juste pour l'affichage, pas pour le placement, tant que le calcul ne lit pas les
-  enfants. **Les statistiques de trous** (`timetable_quality.py`, `course_placement_quality`) lisent le
+  enfants — **décidé (D3) : le calcul lira les séances** (lot 3 bis). **Les statistiques de trous** (`timetable_quality.py`, `course_placement_quality`) lisent le
   même problème que le calcul : cette heure-là n'y est pas un trou, ni pour le professeur ni pour les
   élèves du groupe. Les modes 1 à 5 occupent chaque ressource sur toute la durée et toutes les
   semaines du parent (en mode 3, chaque professeur fait les deux moitiés ; en modes 2 et 5, chaque
@@ -365,7 +365,7 @@ se placent-elles ? »**
 | Choix (cases cochables, combinables) | Résultat | Mode équivalent |
 |---|---|---|
 | ☑ **Côte à côte** (en même temps) | une séance par ligne, en parallèle, sur toute la durée | 1 |
-| ☑ **Les unes en dessous des autres** (à la suite) | la durée est partagée, chaque séance commence après la précédente | — (nouveau, « succession » : décalages et durées) |
+| ☑ **Les unes en dessous des autres** (à la suite) | la durée est partagée, chaque séance commence après la précédente | — (nouveau, « succession » : décalages et durées ; seule, après le calcul par séance, D3, lot 3 bis) |
 | ☑ Côte à côte + ☑ Les unes en dessous des autres (2 × 2) | deux séances en parallèle, qui échangent leurs groupes à mi-cours | 3 |
 | + ☑ **Une semaine sur deux** | chaque séance en semaine A ou B (en parallèle : 2 ; en 2 × 2 : 4) | 2, 4 |
 
@@ -490,20 +490,19 @@ barre horizontale, un segment par période du type de période du cours (largeur
 dates), cliquable pour « allumer » ou « éteindre » une période. Comme dans EDT, sous la mini-grille :
 la séance sélectionnée n'a lieu que pendant les périodes allumées.
 
-Générique au sens où c'est un **widget de champ** : il sert aussi dans la fiche du cours (onglet
-Placement, champ « Périodes ») et partout où l'on choisit des périodes, à la place d'une liste
-d'étiquettes. Il remplace la colonne « Périodes » du tableau de l'étape 2.
+C'est un **widget de champ** : il remplace la colonne « Périodes » du tableau de l'étape 2, dans la
+Fiche T de la séance. **Décidé (D4) : dans l'assistant seulement.** Il pourrait servir ailleurs (fiche
+du cours, visualiseur), mais ce n'est pas prévu ; pour mémoire, les usages écartés :
 
-**Plus tard, dans le visualiseur**, deux usages :
-
-- **dans la Fiche T** d'un cours placé : allumer ou éteindre ses périodes, au lieu de l'étiquette
+- **dans la fiche du cours** (onglet Placement, champ « Périodes ») ;
+- **dans la Fiche T du visualiseur**, pour un cours placé : allumer ou éteindre ses périodes, au lieu de l'étiquette
   actuelle de l'en-tête (`headerPeriodCodes`, lecture seule). Même widget que dans l'assistant (P3) ;
 - **dans la barre de filtres** au-dessus de la grille : choisir les périodes affichées. Le filtre
   existe déjà (`GridFilterBar.vue` : liste du type de période, puis une case à cocher par période) ;
   la barre en donnerait la lecture chronologique, la largeur de chaque période selon ses dates.
 
-Le composant est le même ; seul change ce qu'il pilote : un champ du cours (fiche, Fiche T, assistant)
-ou un filtre d'affichage (visualiseur).
+Le composant serait le même ; seul changerait ce qu'il pilote : un champ du cours ou un filtre
+d'affichage.
 
 ![Figure 4 — l'aperçu (étape 2) : la mini-grille à la place du tableau, la barre des périodes](proposition_decomposition_cours/f4-apercu-periodes.png)
 *Figure 4 — l'aperçu (étape 2) : la mini-grille à la place du tableau, la barre des périodes*
@@ -641,28 +640,36 @@ propositions dans un `list_preview` avec une case par ligne ; chaque proposition
 
 ---
 
-## 4. Décisions à prendre
+## 4. Décisions (prises le 31 décembre)
 
-| # | Question | Proposition |
-|---|---|---|
-| D1 | Les listes de l'étape 1 : seulement les ressources du cours, ou toutes avec celles du cours en premier ? | seulement celles du cours |
-| D2 | Mode simplifié par défaut (2 à 4 séances), mode complet replié ? | oui |
-| D3 | Ajouter l'organisation « les unes en dessous des autres » seule (succession), absente des 9 modes d'EDT ? | oui |
-| D4 | Barre des périodes : seulement dans l'assistant, ou aussi dans la fiche du cours, et plus tard dans le visualiseur (Fiche T, filtre des périodes) ? | assistant et fiche du cours d'abord (widget de champ) ; visualiseur ensuite |
-| D5 | Décomposer un cours déjà placé ? Et le dissocier ? | oui pour décomposer : le modèle le fait déjà, il suffit de lever la condition de l'action ; dissocier aussi, au même lot |
-| D6 | Mise en évidence : colonne + décoration de ligne, bouton dans la fiche, signal sur la grille — tout ou partie ? | les trois |
-| D7 | Signaler comme « à décomposer » un cours simple à plusieurs professeurs non déclaré en co-enseignement (pastille, filtre « Décomposition incomplète », bouton mis en avant, tableau de bord) ? | oui : c'est le « cours complexe non précisé » d'EDT, que seul l'audit STS repère aujourd'hui |
-| D8 | Idées de Charlemagne (P7) : proposer des barrettes, placer d'abord les cours composés, taux d'occupation — lesquelles ? | pas maintenant : non prioritaire, à reprendre plus tard |
-| D9 | Vue détaillée du visualiseur : afficher en un bloc un cours composé partiel, au lieu de ses seules séances ? | oui : rien de ce qu'il réserve ne disparaît de la grille |
-| D10 | Mode simplifié : créer les parties et groupes manquants ? Implicitement, explicitement ? | oui : choisis par le serveur (réutiliser, sinon par matière), montrés « à créer » avec un bilan, découpage modifiable par classe ; rien n'est créé avant « Valider » |
+| # | Question | Proposition | Décision |
+|---|---|---|---|
+| D1 | Les listes de l'étape 1 : seulement les ressources du cours, ou toutes avec celles du cours en premier ? | seulement celles du cours | **décidé le 31 déc. : seulement celles du cours** |
+| D2 | Mode simplifié par défaut (2 à 4 séances), mode complet replié ? | oui | **décidé le 31 déc. : oui** (mode complet ouvert d'office au-delà de 4 séances ou pour un mode 5 à 9) |
+| D3 | Ajouter l'organisation « les unes en dessous des autres » seule (succession), absente des 9 modes d'EDT ? | oui | **décidé le 31 déc. : oui, avec un calcul par séance** (le moteur réserve chaque ressource pendant sa séance seulement : décalage, durée, semaine, périodes ; corrige aussi le mode 6 et les modes par période) |
+| D4 | Barre des périodes : seulement dans l'assistant, ou aussi dans la fiche du cours, et plus tard dans le visualiseur (Fiche T, filtre des périodes) ? | assistant et fiche du cours d'abord (widget de champ) ; visualiseur ensuite | **décidé le 31 déc. : l'assistant seulement** (fiche du cours et visualiseur : pas prévus) |
+| D5 | Décomposer un cours déjà placé ? Et le dissocier ? | oui pour décomposer : le modèle le fait déjà, il suffit de lever la condition de l'action ; dissocier aussi, au même lot | **décidé le 31 déc. : oui, les deux** |
+| D6 | Mise en évidence : colonne + décoration de ligne, bouton dans la fiche, signal sur la grille — tout ou partie ? | les trois | **décidé le 31 déc. : les quatre** (liste, fiche, grille, et l'action « Décomposer » sur l'anomalie du tableau de bord) |
+| D7 | Signaler comme « à décomposer » un cours simple à plusieurs professeurs non déclaré en co-enseignement (pastille, filtre « Décomposition incomplète », bouton mis en avant, tableau de bord) ? | oui : c'est le « cours complexe non précisé » d'EDT, que seul l'audit STS repère aujourd'hui | **décidé le 31 déc. : oui, partout** (champ calculé « à décomposer » : plus d'un professeur et pas de co-enseignement) |
+| D8 | Idées de Charlemagne (P7) : proposer des barrettes, placer d'abord les cours composés, taux d'occupation — lesquelles ? | pas maintenant : non prioritaire, à reprendre plus tard | **décidé le 31 déc. : pas maintenant** |
+| D9 | Vue détaillée du visualiseur : afficher en un bloc un cours composé partiel, au lieu de ses seules séances ? | oui : rien de ce qu'il réserve ne disparaît de la grille | **décidé le 31 déc. : oui, en un bloc** |
+| D10 | Mode simplifié : créer les parties et groupes manquants ? Implicitement, explicitement ? | oui : choisis par le serveur (réutiliser, sinon par matière), montrés « à créer » avec un bilan, découpage modifiable par classe ; rien n'est créé avant « Valider » | **décidé le 31 déc. : comme proposé** |
 
-## 5. Lots proposés
+Autres choix faits le 31 décembre, hors tableau :
+
+- **vocabulaire** du mode simplifié : « Côte à côte » et « Les unes en dessous des autres » (celui de
+  Charlemagne, accordé aux séances), aussi pour le mode 1 ;
+- **glisser-déposer** dans la mini-grille dès son premier lot (P3) ;
+- **deux Fiches T** ouvertes ensemble dans l'assistant, celle du cours et celle de la séance (P3).
+
+## 5. Lots
 
 | Lot | Contenu | Taille |
 |---|---|---|
 | 1 | P1 : mapping depuis les enfants existants, listes limitées au cours, aide et texte de liste vide, vocabulaire, modes en cartes radio | petit |
-| 2 | P5 : colonne Décomposition en pastille, décoration de ligne, bouton mis en avant (option `highlight` des actions), bandeau, signal sur la carte ; D9 : cours composé partiel en un bloc dans la vue détaillée | petit à moyen |
-| 3 | P2 + P3 : mode simplifié (cases à cocher, succession, création des parties et groupes pré-remplie, D10), mini-grille au glisser-déposer, Fiche T en mode brouillon | moyen à gros |
-| 4 | P4 : barre des périodes (widget de champ), dans la Fiche T d'une séance et dans la fiche du cours | moyen |
-| 5 | P6 : décomposer un cours placé ; D7 : signaler les cours simples à plusieurs professeurs | petit |
+| 2 | P5 (D6) : colonne Décomposition en pastille, décoration de ligne, bouton mis en avant (option `highlight` des actions), bandeau, pastille sur la carte et bouton « Décomposer… » dans la Fiche T, action sur l'anomalie du tableau de bord ; D9 : cours composé partiel en un bloc dans la vue détaillée | moyen |
+| 3 | P2 + P3 : mode simplifié (cases à cocher ; « Les unes en dessous des autres » d'abord avec « Côte à côte » seulement ; création des parties et groupes pré-remplie, D10), mini-grille au glisser-déposer, Fiches T en mode brouillon | moyen à gros |
+| 3 bis | D3 : **calcul par séance** — le moteur (SolverForge, Timefold), les statistiques de qualité et la carte de chaleur réservent chaque ressource pendant sa séance seulement (décalage, durée, semaine, périodes) ; puis « Les unes en dessous des autres » seule dans le mode simplifié. Corrige aussi le mode 6 et les modes par période (C5) | gros |
+| 4 | P4 (D4) : barre des périodes (widget de champ), dans l'assistant seulement | petit à moyen |
+| 5 | P6 (D5) : décomposer et dissocier un cours placé ; D7 : champ calculé « à décomposer », signal des cours simples à plusieurs professeurs | petit à moyen |
 | 6 | *Plus tard, pas décidé* — P7 : proposer des barrettes (action groupée), les cours composés d'abord au placement, taux d'occupation | moyen |
