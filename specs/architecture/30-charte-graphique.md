@@ -58,6 +58,13 @@ paragraphe fixe les règles durables ; l'audit garde le constat et la justificat
   carte du fond de page (aucune en strict). `prefers-reduced-motion` coupe les animations.
 - **Rayons** : trois jetons, `--radius-control` (6 px : champs, boutons), `--radius-container`
   (12 px : cartes, menus, modales), `--radius-pill` (étiquettes, badges). Le thème strict les met à 0.
+- **Hauteur des champs** (2026-12-31) : `--control-height` (36 px), la même pour tous les champs
+  d'une fiche — texte et nombre (`.form-input`), liste de choix (`.form-select`), relation
+  (many2one), étiquettes (many2many_tags, même cadre : bordure `--color-border-control`, rayon
+  `--radius-control`), durée (liste encadrée, et en lecture seule l'allure d'un champ désactivé).
+  Les cellules de liste (`inline`) gardent leur rendu compact. La recherche d'un champ à
+  étiquettes ne réserve aucune place tant qu'on n'y tape pas (60 px au focus) : elle ne passe plus
+  à la ligne derrière une seule étiquette.
 - **Ambiance** (audit § 5 : piste A, puis piste D, retenues le 2026-12-23) : des plans au lieu d'un
   écran tout blanc découpé par des filets, et une couleur par module.
   - **Menu latéral clair** (`--color-nav-*`). `NotebooksTree.vue` redéfinit sur `.sidebar` les jetons

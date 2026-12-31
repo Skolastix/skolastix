@@ -13,6 +13,7 @@
     :labelId="labelId"
     :describedBy="describedBy"
     :invalid="invalid"
+    :inline="inline"
     :aria-label="disabled ? undefined : ariaLabel"
     @update:model-value="emit('update:modelValue', $event)"
   />

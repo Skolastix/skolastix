@@ -1,8 +1,10 @@
 <template>
-  <span v-if="disabled" class="duration-display">{{ formatDuration(modelValue) }}</span>
+  <!-- Dans une fiche, un champ comme les autres (cadre, hauteur commune --control-height) ; dans
+       une cellule de liste (`inline`), compact et calé à droite (2026-12-31). -->
+  <span v-if="disabled" :class="inline ? 'duration-display' : 'form-input duration-readonly'">{{ formatDuration(modelValue) }}</span>
   <select :id="inputId" :aria-describedby="describedBy" :aria-invalid="invalid ? 'true' : undefined"
     v-else
-    class="duration-select"
+    :class="inline ? 'duration-select' : 'select-custom form-select'"
     :value="modelValue ?? ''"
     @change="onChange"
   >
@@ -33,6 +35,8 @@ const props = defineProps<{
   labelId?: string;
   describedBy?: string;
   invalid?: boolean;
+  // Cellule de liste : rendu compact ; sinon (fiche), champ encadré à la hauteur commune.
+  inline?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -63,6 +67,15 @@ function onChange(event: Event) {
   font-size: var(--text-sm);
   color: var(--color-text);
   text-align: right;
+}
+
+/* Durée en lecture seule dans une fiche : l'allure d'un champ désactivé (main.css, .form-input:disabled). */
+.duration-readonly {
+  display: flex;
+  align-items: center;
+  background-color: var(--color-bg-muted);
+  border-color: var(--color-border);
+  color: var(--color-text-secondary);
 }
 
 .duration-select {

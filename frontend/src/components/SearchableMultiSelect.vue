@@ -424,11 +424,13 @@ function handleBackspace() {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  min-height: 38px;
-  padding: 5px 35px 5px 12px;
+  /* Même cadre et même hauteur que les autres champs de fiche (.form-input, main.css ;
+     --control-height, 2026-12-31) : 38 px, une bordure plus claire et des coins de carte jusque-là. */
+  min-height: var(--control-height);
+  padding: 4px 35px 4px 12px;
   background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-container);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-control);
   cursor: text;
   transition: all var(--transition-fast);
   position: relative;
@@ -451,7 +453,11 @@ function handleBackspace() {
 
 .search-input {
   flex: 1;
-  min-width: 60px;
+  /* La recherche ne réserve aucune place tant qu'on n'y tape pas : avec 60 px minimum, elle passait
+     à la ligne derrière une seule étiquette et doublait la hauteur du champ (2026-12-31). Elle
+     prend la place qui reste ; au focus, elle reprend ses 60 px pour la saisie. Sans valeur, elle
+     remplit le champ (texte indicatif). */
+  min-width: 0;
   border: none;
   background: transparent;
   outline: none; /* anneau reporté sur le cadre, voir .input-tags-wrapper:has(…) */
@@ -459,6 +465,22 @@ function handleBackspace() {
   font-size: var(--text-md);
   color: var(--color-text);
   padding: 2px 0;
+}
+
+.search-input:focus {
+  min-width: 60px;
+}
+/* Une étiquette plus large que le champ se tronque (points de suspension) au lieu de déborder ;
+   elle laisse l'écart et quelques pixels à la recherche, qui resterait sinon seule sur une ligne. */
+.tag-badge {
+  min-width: 0;
+  max-width: calc(100% - 10px);
+}
+.tag-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .search-input::placeholder {
@@ -707,27 +729,6 @@ function handleBackspace() {
 .is-inline .search-input {
   height: 22px;
   font-size: var(--text-sm);
-  /* Dans une cellule de liste, la recherche ne réserve aucune place tant qu'on n'y tape pas : avec
-     ses 60 px minimum, elle passait à la ligne derrière une étiquette (un professeur, 154 px, dans
-     une colonne de 200 px) et doublait la hauteur de la ligne (2026-12-31). Elle prend la place
-     qui reste ; au focus, elle reprend ses 60 px pour la saisie. Sans valeur, elle remplit la
-     cellule (texte indicatif). */
-  min-width: 0;
-}
-.is-inline .search-input:focus {
-  min-width: 60px;
-}
-/* Une étiquette plus large que la cellule se tronque (points de suspension) au lieu de déborder ;
-   elle laisse l'écart et quelques pixels à la recherche, qui resterait sinon seule sur une ligne. */
-.is-inline .tag-badge {
-  min-width: 0;
-  max-width: calc(100% - 10px);
-}
-.is-inline .tag-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .is-inline .tag-badge {
