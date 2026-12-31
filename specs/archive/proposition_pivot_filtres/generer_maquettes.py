@@ -77,7 +77,8 @@ def pivot(columns, *, discs=DISCIPLINES, frozen=True, max_rows=None, groups=None
     rows = discs if max_rows is None else discs[:max_rows]
     fz = ' class="fz"' if frozen else ""
     fzl = ' class="fz fzl"' if frozen else ""
-    out = [f'<div class="pw"><table class="pv"{f" style=\"width:{width}px\"" if width else ""}><thead>']
+    style = f' style="width:{width}px"' if width else ""  # pas d'antislash dans une f-string avant 3.12
+    out = [f'<div class="pw"><table class="pv"{style}><thead>']
     if groups:
         out.append(f'<tr class="grp"><th{fz} rowspan="2">Discipline</th><th{fzl} rowspan="2">Temps / élève hebdo</th>')
         for label, span, state in groups:

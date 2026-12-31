@@ -444,7 +444,9 @@ def seed_demo_data():
         # même date de naissance, déjà en classes différentes), l'élève ULIS de 6E1 et les deux
         # nouveaux inscrits — l'assistant met Tom NOUVEAU en 6E1 et Inès NOUVELLE hors de 6E2. Par
         # l'ORM : la contrainte exige au moins deux élèves (StudentGroupingConstraint).
-        from backend.app.modules.timetable_preparation.models.student_grouping_constraint import StudentGroupingConstraint
+        from backend.app.modules.timetable_preparation.models.student_grouping_constraint import (
+            StudentGroupingConstraint,
+        )
 
         def student_id(first_name: str, last_name: str, div_code: Optional[str]) -> int:
             return db.execute(text(

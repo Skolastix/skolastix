@@ -267,7 +267,7 @@ import PivotGroupByPicker from './pivot/PivotGroupByPicker.vue';
 import { buildColumns, groupsOf, orderedValues, NO_GROUP, type PivotColumnMeta } from './pivot/pivotColumns';
 import { useListFilters } from './list/useListFilters';
 import { andDomain } from '../composables/listData';
-import type { DomainNode, ResolveResourceFields } from '../utils/domain';
+import type { DomainNode, RelatedFilterField, ResolveResourceFields } from '../utils/domain';
 import { genericCacheKey } from '../composables/useGenericCache';
 import { useGenericActions } from '../services/genericActions';
 import { formatDuration, formatNumber } from '../utils/format';
@@ -356,7 +356,9 @@ const activeDomain = computed<DomainNode>(() => (isSearchable.value
   : []));
 // Champs proposés par la fenêtre « Filtre personnalisé… » : ceux de la ressource (App.vue).
 const resolveResourceFields = inject<ResolveResourceFields | null>('resolveResourceFields', null);
-const filterableFields = computed(() => (resolveResourceFields?.(props.resourceKey) || []) as any[]);
+// Champs de la ressource, tels que la fenêtre de filtre personnalisé les attend (libellé et type lus).
+const filterableFields = computed(() =>
+  (resolveResourceFields?.(props.resourceKey) || []) as Array<RelatedFilterField & { label: string; type: string }>);
 const currentUserId = ref<number | null>(null);
 api.fetchWhoAmICached().then((who) => { currentUserId.value = who.id; }).catch(() => {});
 
@@ -1043,8 +1045,8 @@ async function loadAll() {
       if (cacheMiss !== NOT_CACHED) throw cacheMiss;
     }
     await loadRecords();
-  } catch (e: any) {
-    error.value = e.message || $gettext('Erreur lors du chargement du pivot.');
+  } catch (e) {
+    error.value = (e as Error).message || $gettext('Erreur lors du chargement du pivot.');
   } finally {
     loading.value = false;
     initialized = true;
@@ -1061,8 +1063,8 @@ watch(activeGroupBy, async () => {
   try {
     error.value = null;
     await loadRecords();
-  } catch (e: any) {
-    error.value = e.message || $gettext('Erreur lors du chargement du pivot.');
+  } catch (e) {
+    error.value = (e as Error).message || $gettext('Erreur lors du chargement du pivot.');
   }
 });
 watch(activeDomain, async () => {
@@ -1070,8 +1072,8 @@ watch(activeDomain, async () => {
   try {
     error.value = null;
     await loadRecords();
-  } catch (e: any) {
-    error.value = e.message || $gettext('Erreur lors du chargement du pivot.');
+  } catch (e) {
+    error.value = (e as Error).message || $gettext('Erreur lors du chargement du pivot.');
   }
 }, { deep: true });
 
