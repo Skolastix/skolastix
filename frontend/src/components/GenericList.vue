@@ -235,7 +235,7 @@
 // commentaires), fournit le contexte des lignes et annonce au parent ce qu'il a besoin de savoir.
 // Découpé lors de l'audit d'architecture (GEN-1, étape 3), sans changement de comportement.
 import { $gettext } from '../i18n';
-import { computed, provide, ref, watch } from 'vue';
+import { computed, nextTick, provide, ref, watch } from 'vue';
 import BaseIcon from './BaseIcon.vue';
 import BaseModal from './BaseModal.vue';
 import GenericWizard from './widgets/GenericWizard.vue';
@@ -259,7 +259,7 @@ import { useListTree } from './list/useListTree';
 import { useInlineEdit } from './list/useInlineEdit';
 import { useListFilters } from './list/useListFilters';
 import { useListTotals } from './list/useListTotals';
-import { useListQuery } from './list/useListQuery';
+import { ROW_HEIGHT, useListQuery } from './list/useListQuery';
 import { useListUrlState } from './list/useListUrlState';
 import { useListSelection } from './list/useListSelection';
 import { useListKeyboard } from './list/useListKeyboard';
@@ -352,6 +352,45 @@ const selection = useListSelection(props, emit, {
   isGrouped, isTreeMode, visibleLeafRows, pageRows: query.pageRows, paginatedItems: query.paginatedItems,
 });
 const { selectedIds, canExtendSelectionToAllFiltered, selectingAll, selectAllFiltered } = selection;
+
+// Sélection demandée de l'extérieur (URL `?id=`, copies d'une duplication) : la liste défile jusqu'à
+// la première ligne sélectionnée si elle est hors de vue (2026-12-31 : la 6E4 restait cachée sous les
+// niveaux du lycée). Essayé à l'application, puis à l'arrivée des lignes ou des groupes tant que la
+// liste charge ; abandonné si la ligne n'est pas affichée (autre page, groupe replié) — jamais un
+// défilement tardif, après que l'utilisateur a commencé à lire.
+let revealPending = false;
+async function revealSelectedRow() {
+  await nextTick();
+  const wrapper = tableWrapperRef.value;
+  if (!revealPending || !wrapper) return;
+  let offset: number | null = null;
+  if (isVirtualMode.value) {
+    // Fenêtrage virtuel : la ligne n'est peut-être pas rendue ; sa place se déduit de son rang.
+    const index = query.pageRows.value.findIndex((row) => selectedIds.value.has(row.id as never));
+    if (index >= 0) offset = index * ROW_HEIGHT - wrapper.scrollTop;
+  } else {
+    const row = wrapper.querySelector<HTMLElement>('tr.selected-row');
+    if (row) offset = row.getBoundingClientRect().top - wrapper.getBoundingClientRect().top;
+  }
+  if (offset === null) {
+    if (!listData.loading.value) revealPending = false;
+    return;
+  }
+  revealPending = false;
+  const height = wrapper.clientHeight;
+  // Déjà visible (sous l'en-tête figé) : on ne bouge rien. Sinon, la ligne au milieu de la zone.
+  if (offset >= ROW_HEIGHT && offset + ROW_HEIGHT <= height) return;
+  wrapper.scrollTop = Math.max(0, wrapper.scrollTop + offset - height / 2 + ROW_HEIGHT / 2);
+}
+// Immédiat : une liste en mémoire applique la sélection demandée dès son initialisation.
+watch(selection.revealRequest, (count) => {
+  if (count === 0) return;
+  revealPending = true;
+  void revealSelectedRow();
+}, { immediate: true });
+watch([() => listData.groups.value, () => query.pageRows.value, () => listData.loading.value, tableWrapperRef], () => {
+  if (revealPending) void revealSelectedRow();
+});
 
 // Nombre de lignes réellement affichées (badge « X élément(s) sur Y ») — sauf en mode virtuel
 // (« Tout »), où seule une fenêtre des lignes est rendue : le compte affiché est alors celui de toutes

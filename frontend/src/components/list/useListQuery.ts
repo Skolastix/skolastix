@@ -51,7 +51,7 @@ export const PAGINATION_ALL = 10000;
 // <select>.
 export const PER_PAGE_OPTIONS = [10, 20, 30, 50, 100, PAGINATION_ALL];
 
-const ROW_HEIGHT = 44; // Hauteur estimée d'une ligne
+export const ROW_HEIGHT = 44; // Hauteur estimée d'une ligne
 const OVERSCAN = 10; // Nombre de lignes pré-rendues hors écran
 
 export function useListQuery(props: ListQuerySource, options: ListQueryOptions) {

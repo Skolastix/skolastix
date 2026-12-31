@@ -196,6 +196,9 @@ export function useListSelection(props: ListSelectionSource, emit: GenericListEm
   // (contrôleur d'écran, panneau détail maître/détail, PreferenceGrid, formulaire) réagit exactement
   // comme pour un clic utilisateur, sans code spécifique à écrire pour ces cas.
   const hasAppliedInitialSelection = ref(false);
+  // Incrémenté à chaque sélection demandée de l'extérieur (URL, duplication) et appliquée : la liste
+  // amène alors la ligne à l'écran (GenericList.vue, `revealSelectedRow`).
+  const revealRequest = ref(0);
 
   function applyInitialSelection(newItems: ListItem[] | undefined) {
     if (hasAppliedInitialSelection.value) return;
@@ -212,6 +215,7 @@ export function useListSelection(props: ListSelectionSource, emit: GenericListEm
       // un simple clic (voir onRowClick) — sans quoi une URL fournissant plusieurs ids sur une liste
       // à sélection unique laisserait un Set incohérent avec ce que l'UI peut normalement produire.
       selectedIds.value = new Set(isMultiSelectAllowed.value ? validIds : validIds.slice(0, 1));
+      revealRequest.value += 1;
       return;
     }
 
@@ -407,7 +411,7 @@ export function useListSelection(props: ListSelectionSource, emit: GenericListEm
     selectedIds, isRowSelected, onRowClick, toggleRowSelection, onRowCheckboxClick,
     pageSelectableItems, isAllSelected, isSomeSelected, toggleSelectAll,
     canExtendSelectionToAllFiltered, selectingAll, selectAllFiltered,
-    selectedRecords, selectedRows, selectedNumericIds,
+    selectedRecords, selectedRows, selectedNumericIds, revealRequest,
   };
 }
 
