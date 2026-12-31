@@ -98,14 +98,20 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
   - ventilation par discipline (`TrmdBudget`) affichée dans le panneau de dotation de l'écran
     « TRMD et dotation » : lignes « Ventilé » et « Reste à ventiler », point à traiter « Ventilation
     au-delà de la DHG » (cible de la décision 6) ;
-  - ce qu'EDT fait et que Skolastix ne fait pas encore : répartition des élèves (verrouillage d'un
-    élève, validation finale, caractéristiques par classe — redoublants, mixité, élèves exclus —,
-    raison affichée pour un élève non placé, proposition préparée par des professeurs habilités) ;
-    effectif maximum par structure hérité établissement → matière → MEF ; nombre de groupes
-    corrigeable à la main (groupes de besoins) ; « Nb. prof. supp. » sur un alignement ; saisie
-    commune à plusieurs MEF d'un même niveau ; sous-services d'un service de classe (« Détailler le
-    service ») ; statuts d'enseignant en libellés libres, rattachés à « définitif » ou
-    « provisoire » ; colonne « durée par élève » dans la saisie des services.
+  - ce qu'EDT fait et que Skolastix ne fait pas encore (tri du 2026-12-31 ; seuls les points non
+    écartés restent ici) :
+    - nombre de groupes corrigeable à la main (groupes de besoins) : le calcul (2 pour un
+      dédoublement, selon la mutualisation pour un effectif réduit) reste la valeur par défaut, avec
+      une retouche locale qui reste en place, comme les retouches de services — priorité moyenne ;
+    - « Nb. prof. supp. » sur un alignement : un champ « groupes supplémentaires » (3 classes
+      alignées, 4 groupes donc 4 professeurs), compté dans le besoin du TRMD et qui génère les cours
+      en plus ; cas réel en LV2 et en spécialités — priorité moyenne ;
+    - sous-services d'un service de classe (« Détailler le service », ex. FRANÇAIS 4 h en classe
+      entière + 12 h FRANÇAIS UPE2A en effectif réduit) : un service propre à une classe, sans ligne
+      de MEF, ou une ligne de MEF limitée à certaines classes — demande une proposition dédiée ;
+    - colonne « durée par élève » dans la saisie des services : champ calculé (heures que suit un
+      élève), en colonne dans « Services par classe » et dans les lignes de MEF, avec un total par
+      classe — peu coûteux, en attente d'accord.
 
 
 ### 4. Emploi du temps opérationnel (hebdomadaire)
