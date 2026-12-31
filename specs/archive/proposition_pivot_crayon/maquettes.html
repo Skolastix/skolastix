@@ -1,0 +1,45 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>Maquettes — fenêtre du crayon d'un tableau croisé</title><style>
+@font-face{font-family:'InterLocal';src:url('../../../site/node_modules/vitepress/dist/client/theme-default/fonts/inter-roman-latin.woff2') format('woff2');font-weight:100 900;}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#E9EAEC;padding:24px;font-family:'InterLocal','Inter',system-ui,sans-serif;color:#11201E;font-size:13px}
+.cmp{background:#fff;border-radius:12px;padding:18px 20px 20px;margin-bottom:24px;width:1100px}
+.fig-title{font-weight:600;font-size:16px;margin-bottom:3px}.fig-sub{font-size:12.5px;color:#52525B;margin-bottom:12px;max-width:1040px}
+.stage{background:#5B6463;border-radius:10px;padding:22px;display:flex;justify-content:center}
+.modal,.form{background:#fff;border-radius:12px;width:900px;box-shadow:0 10px 30px rgba(0,0,0,.25);overflow:hidden}
+.mh{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid #E4E4E7;font-size:15px}.sub{color:#6B7280;font-size:12px}
+.sp{flex:1}.x,.ok{width:28px;height:28px;border-radius:8px;border:1px solid #D4D4D8;display:inline-flex;align-items:center;justify-content:center}.ok{background:#0F766E;color:#fff;border-color:#0F766E}
+.tb{display:flex;gap:8px;padding:8px 12px;border-bottom:1px solid #F0F0F0}
+.btn{border:1px solid #E4E4E7;border-radius:999px;padding:5px 11px;white-space:nowrap}
+.t{width:100%;border-collapse:collapse}
+.t th{text-align:left;color:#0F766E;font-weight:600;padding:8px 12px;border-bottom:1px solid #E4E4E7;font-size:12.5px}
+.t td{padding:0 12px;height:38px;border-bottom:1px solid #F2F2F3}
+.t.small td{height:30px}
+.act{width:90px;text-align:right;color:#52525B}.num{text-align:right}
+.multi{display:flex;align-items:center;gap:6px;width:100%}.multi b{margin-left:auto;font-weight:400;color:#71717A}
+.tag{background:#E4E7E6;border-radius:999px;padding:2px 8px;font-size:12px}.tag i{font-style:normal;color:#71717A}
+.g{display:inline-block;background:#EEF1F0;border-radius:4px;padding:0 5px;line-height:1.45;font-size:12px;margin-right:3px}
+.gs{display:flex;flex-wrap:wrap;gap:3px}
+.det{border:1px solid #D4D4D8;border-radius:7px;padding:4px 9px;color:#0F766E;white-space:nowrap}
+.pg{display:flex;align-items:center;gap:8px;padding:10px 12px;color:#52525B;height:170px;align-items:flex-end}.pill{background:#F4F4F5;border-radius:999px;padding:3px 9px;font-weight:600}.sel{border:1px solid #D4D4D8;border-radius:6px;padding:2px 6px}
+.mf{display:flex;align-items:center;gap:12px;padding:12px 18px;border-top:1px solid #E4E4E7;background:#FAFAFA}.hint{color:#6B7280;font-size:12px;max-width:520px}
+.flow{display:flex;align-items:center;gap:18px}
+.cellmini{background:#fff;border-radius:8px;padding:10px 12px;display:flex;align-items:center;gap:8px;flex-direction:column}.cellmini .k{font-weight:600;font-size:12px}.pen{font-size:16px;border:2px solid #0F766E;border-radius:6px;padding:0 5px}
+.arrow{color:#fff;font-size:26px}
+.form{width:760px}.fb{padding:12px 16px;display:flex;flex-direction:column;gap:12px}
+.sec h4{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:#0F766E;margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid #E6F2F0}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px 20px}.cols{display:grid;grid-template-columns:2fr 3fr;gap:20px}
+.f{display:grid;grid-template-columns:110px 1fr;align-items:center;gap:8px;margin-bottom:6px;font-size:12.5px}
+.in{border:1px solid #A1A1AA;border-radius:7px;height:32px;display:flex;align-items:center;padding:0 10px}.in.ro{background:#F4F4F5;border-color:#E4E4E7}
+.note{color:#6B7280;font-style:italic;font-size:12px}
+</style></head><body><figure class="cmp" id="c0-avant"><div class="fig-title">Aujourd'hui — le crayon de la case ALLEMAND LV1 / 5E2</div><div class="fig-sub">Quatre lignes identiques en apparence : rien ne dit quel service chacune est (matière, MEF). Les répartitions sont un sélecteur d'étiquettes (la liste propose celles d'autres services) ; la corbeille supprime le service entier ; le titre est le nom du champ.</div><div class="stage"><div class="modal"><div class="mh"><b>Détail cours par élève</b><span class="sp"></span><span class="x">×</span></div>
+<div class="tb"><span class="btn">☰ Regrouper par</span><span class="btn">⏷ Filtrer</span><span class="sp"></span><span class="btn">⚙ Actions</span></div>
+<table class="t"><thead><tr><th>Détail cours par élève</th><th class="act">⇅</th></tr></thead><tbody><tr><td><span class="multi"><span class="tag">3×1h(H/C) <i>×</i></span><b>⌄</b></span></td><td class="act">🗑</td></tr><tr><td><span class="multi"><span class="tag">1×1h(H/C) <i>×</i></span><span class="tag">1×1h30(H/C) <i>×</i></span><b>⌄</b></span></td><td class="act">🗑</td></tr><tr><td><span class="multi"><span class="tag">3×1h(H/C) <i>×</i></span><b>⌄</b></span></td><td class="act">🗑</td></tr><tr><td><span class="multi"><span class="tag">1×1h(H/C) <i>×</i></span><span class="tag">1×1h30(H/C) <i>×</i></span><b>⌄</b></span></td><td class="act">🗑</td></tr></tbody></table>
+<div class="pg"><span class="pill">4 éléments sur 4</span> Afficher <span class="sel">30 ⌄</span> par page<span class="sp"></span>Page 1 sur 1 « ‹ › »</div>
+<div class="mf"><span class="sp"></span><span class="btn">Ouvrir dans l'écran « Tous les services (alignements) »</span></div></div></div></figure><figure class="cmp" id="c1-apres-plusieurs"><div class="fig-title">Proposition — la case contient plusieurs services</div><div class="fig-sub">Titre de la case (discipline — classe), une ligne par service avec ce qui le distingue, répartitions en lecture seule, bouton « Détail » vers la fiche du service. Ni corbeille, ni barre d'outils, ni pagination.</div><div class="stage"><div class="modal"><div class="mh"><b>ALLEMAND LV1 — 5E2</b><span class="sub">4 services</span><span class="sp"></span><span class="x">×</span></div>
+<table class="t"><thead><tr><th>Matière</th><th>MEF</th><th class="num">Durée totale</th><th>Répartitions</th><th>Professeur(s)</th><th></th></tr></thead><tbody><tr><td>ALLEMAND LV1</td><td>5EME</td><td class="num">3h</td><td><span class="gs"><span class="g">3×1h(H/C)</span></span></td><td>Catherine LEFEBVRE</td><td class="act"><span class="det">↗ Détail</span></td></tr><tr><td>ALLEMAND LV2</td><td>5EME</td><td class="num">2h30</td><td><span class="gs"><span class="g">1×1h(H/C)</span><span class="g">1×1h30(H/C)</span></span></td><td>Laurence FRANCOIS</td><td class="act"><span class="det">↗ Détail</span></td></tr><tr><td>ALLEMAND LV1</td><td>5ESPOR</td><td class="num">3h</td><td><span class="gs"><span class="g">3×1h(H/C)</span></span></td><td>Catherine LEFEBVRE</td><td class="act"><span class="det">↗ Détail</span></td></tr><tr><td>ALLEMAND LV2</td><td>5ESPOR</td><td class="num">2h30</td><td><span class="gs"><span class="g">1×1h(H/C)</span><span class="g">1×1h30(H/C)</span></span></td><td>Laurence FRANCOIS</td><td class="act"><span class="det">↗ Détail</span></td></tr></tbody></table>
+<div class="mf"><span class="hint">« Détail » ouvre la fiche du service : les répartitions s'y modifient dans un vrai tableau (séances, durée, périodicité, regroupement).</span><span class="sp"></span><span class="btn">Ouvrir dans l'écran « Tous les services (alignements) »</span></div></div></div></figure><figure class="cmp" id="c2-apres-un"><div class="fig-title">Proposition — la case ne contient qu'un service</div><div class="fig-sub">Le crayon ouvre directement la fiche du service (même fenêtre large que « Détail ») : un clic de moins.</div><div class="stage"><div class="flow"><div class="cellmini"><div class="k">MATHEMATIQUES — 6E1</div><span class="g">3×1h(H/C)</span><span class="g">1×1h30(H/C)</span><span class="pen">✎</span></div><div class="arrow">→</div>
+<div class="form"><div class="mh"><b>MATHEMATIQUES — 6E1</b><span class="sp"></span><span class="x">×</span><span class="ok">✓</span></div>
+<div class="fb"><div class="sec"><h4>Enseignement</h4><div class="g2"><div class="f"><label>Matière</label><span class="in">MATHEMATIQUES</span></div><div class="f"><label>Discipline</label><span class="in">MATHEMATIQUES</span></div></div></div>
+<div class="cols"><div class="sec"><h4>Volume horaire</h4><div class="f"><label>Classe entière</label><span class="in">4h30</span></div><div class="f"><label>Total</label><span class="in ro">4h30</span></div></div>
+<div class="sec"><h4>Répartitions en cours</h4><table class="t small"><thead><tr><th class="num">Séances</th><th class="num">Durée</th><th>Périodicité</th><th>Regroupement</th></tr></thead><tbody><tr><td class="num">3</td><td class="num">1h</td><td>Chaque semaine</td><td>Classe entière</td></tr><tr><td class="num">1</td><td class="num">1h30</td><td>Chaque semaine</td><td>Classe entière</td></tr></tbody></table></div></div>
+<div class="note">… effectifs et professeurs dessous : la fiche « Détail » de « Services par classe » (variante 2).</div></div></div></div></div></figure></body></html>
