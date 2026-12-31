@@ -68,6 +68,13 @@ def _make_student(db, division, mef, first_name="A", last_name="B", **extra):
     return Student.create(db, vals)
 
 
+def _make_new(db, mef, first_name="A", last_name="B", **extra):
+    """Élève sans classe : le seul que l'assistant place (2026-12-31)."""
+    vals = {"first_name": first_name, "last_name": last_name, "mef_id": mef.id}
+    vals.update(extra)
+    return Student.create(db, vals)
+
+
 def _default_criteria() -> dict:
     """Tous les critères désactivés — utile pour isoler le comportement testé (répartition par
     effectif seule, ou une seule contrainte GROUP/SEPARATE)."""
@@ -189,7 +196,7 @@ class TestComputeClassAssignmentPlan:
         (tie-break sur le compte courant, voir score_for/max)."""
         _, ref_grade, mef, (div_a, div_b) = _make_scaffold(db_session, division_count=2, forecast_per_division=2)
         for i in range(4):
-            _make_student(db_session, div_a, mef, first_name=f"E{i}")
+            _make_new(db_session, mef, first_name=f"E{i}")
 
         plan = _compute_class_assignment_plan(db_session, ref_grade.id, _default_criteria())
 
@@ -200,9 +207,9 @@ class TestComputeClassAssignmentPlan:
     def test_spread_gender_balances_across_divisions(self, db_session):
         _, ref_grade, mef, (div_a, div_b) = _make_scaffold(db_session, division_count=2, forecast_per_division=3)
         for i in range(3):
-            _make_student(db_session, div_a, mef, first_name=f"M{i}", gender="M")
+            _make_new(db_session, mef, first_name=f"M{i}", gender="M")
         for i in range(3):
-            _make_student(db_session, div_a, mef, first_name=f"F{i}", gender="F")
+            _make_new(db_session, mef, first_name=f"F{i}", gender="F")
 
         criteria = _default_criteria()
         criteria["gender_mode"] = "spread_3"
@@ -217,10 +224,10 @@ class TestComputeClassAssignmentPlan:
 
     def test_group_constraint_keeps_students_together(self, db_session):
         _, ref_grade, mef, (div_a, div_b) = _make_scaffold(db_session, division_count=2, forecast_per_division=3)
-        s1 = _make_student(db_session, div_a, mef, first_name="E1")
-        s2 = _make_student(db_session, div_a, mef, first_name="E2")
+        s1 = _make_new(db_session, mef, first_name="E1")
+        s2 = _make_new(db_session, mef, first_name="E2")
         for i in range(4):
-            _make_student(db_session, div_a, mef, first_name=f"O{i}")
+            _make_new(db_session, mef, first_name=f"O{i}")
         StudentGroupingConstraint.create(db_session, {
             "name": "À regrouper", "constraint_type": "group", "student_ids": [s1.id, s2.id],
         })
@@ -231,8 +238,8 @@ class TestComputeClassAssignmentPlan:
 
     def test_separate_constraint_splits_students_apart(self, db_session):
         _, ref_grade, mef, (div_a, div_b) = _make_scaffold(db_session, division_count=2, forecast_per_division=3)
-        s1 = _make_student(db_session, div_a, mef, first_name="E1")
-        s2 = _make_student(db_session, div_a, mef, first_name="E2")
+        s1 = _make_new(db_session, mef, first_name="E1")
+        s2 = _make_new(db_session, mef, first_name="E2")
         StudentGroupingConstraint.create(db_session, {
             "name": "À séparer", "constraint_type": "separate", "student_ids": [s1.id, s2.id],
         })
@@ -245,7 +252,7 @@ class TestComputeClassAssignmentPlan:
     def test_warns_when_forecast_capacity_is_exceeded(self, db_session):
         _, ref_grade, mef, (div_a,) = _make_scaffold(db_session, division_count=1, forecast_per_division=1)
         for i in range(3):
-            _make_student(db_session, div_a, mef, first_name=f"E{i}")
+            _make_new(db_session, mef, first_name=f"E{i}")
 
         plan = _compute_class_assignment_plan(db_session, ref_grade.id, _default_criteria())
 
@@ -253,66 +260,110 @@ class TestComputeClassAssignmentPlan:
 
 
 class TestApplyClassAssignmentPlan:
-    def test_writes_division_id_and_counts_changes(self, db_session):
+    def test_ecrit_la_classe_des_eleves_places(self, db_session):
         _, ref_grade, mef, (div_a, div_b) = _make_scaffold(db_session, division_count=2, forecast_per_division=2)
         for i in range(4):
-            _make_student(db_session, div_a, mef, first_name=f"E{i}")
+            _make_new(db_session, mef, first_name=f"E{i}")
 
         plan = _compute_class_assignment_plan(db_session, ref_grade.id, _default_criteria())
         result = _apply_class_assignment_plan(db_session, plan)
 
-        assert result["assigned_count"] == 4
-        moved_to_b = db_session.query(Student).filter(Student.division_id == div_b.id).count()
-        assert moved_to_b == 2
-        assert result["changed_count"] == moved_to_b  # seuls les élèves déplacés vers div_b ont changé
-
-
-class TestElevesSansClasse:
-    """Élève sans classe (spec.md §6ter) : l'assistant donne leur classe aux élèves qui n'en ont pas."""
-
-    def test_place_les_eleves_sans_classe(self, db_session):
-        _, ref_grade, mef, (div_a, div_b) = _make_scaffold(db_session, division_count=2, forecast_per_division=2)
-        for i in range(4):
-            Student.create(db_session, {"first_name": f"N{i}", "last_name": "Nouveau", "mef_id": mef.id})
-
-        plan = _compute_class_assignment_plan(db_session, ref_grade.id, _default_criteria())
-        result = _apply_class_assignment_plan(db_session, plan)
-
-        assert result["first_assignment_count"] == 4
-        assert db_session.query(Student).filter(Student.division_id.is_(None)).count() == 0
+        assert result["placed_count"] == result["to_place_count"] == 4
         assert db_session.query(Student).filter(Student.division_id == div_a.id).count() == 2
+        assert db_session.query(Student).filter(Student.division_id == div_b.id).count() == 2
 
-    def test_le_bilan_les_mentionne(self, db_session):
+
+class TestSeulsLesElevesSansClasse:
+    """L'assistant ne place que les élèves sans classe ; les autres restent dans la leur et comptent
+    dans son effectif, ses critères et les contraintes (décision du 2026-12-31)."""
+
+    def test_un_eleve_en_classe_y_reste_et_compte_dans_l_effectif(self, db_session):
+        _, ref_grade, mef, (div_a, div_b) = _make_scaffold(db_session, division_count=2, forecast_per_division=3)
+        anciens = [_make_student(db_session, div_a, mef, first_name=f"A{i}") for i in range(3)]
+        nouveaux = [_make_new(db_session, mef, first_name=f"N{i}") for i in range(3)]
+
+        plan = _compute_class_assignment_plan(db_session, ref_grade.id, _default_criteria())
+
+        assert set(plan["assignments"]) == {s.id for s in nouveaux}
+        assert set(plan["assignments"].values()) == {div_b.id}
+        assert plan["division_count"] == {div_a.id: 3, div_b.id: 3}
+        _apply_class_assignment_plan(db_session, plan)
+        assert all(s.division_id == div_a.id for s in anciens)
+
+    def test_les_criteres_comptent_les_eleves_deja_en_classe(self, db_session):
+        _, ref_grade, mef, (div_a, div_b) = _make_scaffold(db_session, division_count=2, forecast_per_division=3)
+        _make_student(db_session, div_a, mef, first_name="R", doublement=True)
+        nouveau = _make_new(db_session, mef, first_name="N", doublement=True)
+        criteria = _default_criteria()
+        criteria["doublement_mode"] = "spread_3"
+
+        plan = _compute_class_assignment_plan(db_session, ref_grade.id, criteria)
+
+        assert plan["assignments"][nouveau.id] == div_b.id
+
+    def test_separer_d_un_eleve_deja_en_classe(self, db_session):
+        _, ref_grade, mef, (div_a, div_b) = _make_scaffold(db_session, division_count=2, forecast_per_division=3)
+        ancien = _make_student(db_session, div_b, mef, first_name="A")
+        nouveau = _make_new(db_session, mef, first_name="N")
+        StudentGroupingConstraint.create(db_session, {
+            "name": "À séparer", "constraint_type": "separate", "student_ids": [ancien.id, nouveau.id],
+        })
+
+        plan = _compute_class_assignment_plan(db_session, ref_grade.id, _default_criteria())
+
+        assert plan["assignments"][nouveau.id] == div_a.id
+
+    def test_regrouper_rejoint_l_eleve_deja_en_classe(self, db_session):
+        _, ref_grade, mef, (div_a, div_b) = _make_scaffold(db_session, division_count=2, forecast_per_division=3)
+        ancien = _make_student(db_session, div_b, mef, first_name="A")
+        _make_student(db_session, div_b, mef, first_name="B")
+        nouveau = _make_new(db_session, mef, first_name="N")
+        StudentGroupingConstraint.create(db_session, {
+            "name": "Fratrie", "constraint_type": "group", "student_ids": [ancien.id, nouveau.id],
+        })
+
+        plan = _compute_class_assignment_plan(db_session, ref_grade.id, _default_criteria())
+
+        assert plan["assignments"][nouveau.id] == div_b.id
+
+    def test_rien_a_placer(self, db_session):
+        _, ref_grade, mef, (div_a, _div_b) = _make_scaffold(db_session, division_count=2, forecast_per_division=2)
+        _make_student(db_session, div_a, mef)
+
+        with pytest.raises(ValueError, match="rien à placer"):
+            _compute_class_assignment_plan(db_session, ref_grade.id, _default_criteria())
+
+    def test_le_bilan_compte_les_eleves_places(self, db_session):
         _, ref_grade, mef, (div_a, _div_b) = _make_scaffold(db_session, division_count=2, forecast_per_division=2)
         _make_student(db_session, div_a, mef, first_name="Ancien")
-        Student.create(db_session, {"first_name": "N", "last_name": "Nouveau", "mef_id": mef.id})
+        _make_new(db_session, mef, first_name="N")
 
         result = WizardStudentClassAssignment(id=1).rpc_generate(db_session, ref_grade.id, **_default_criteria())
 
-        assert "dont <strong>1</strong> qui n'avai(en)t pas encore de classe" in result["result_html"]
+        assert "1 élève sans classe placé sur 1." in result["result_html"]
 
 
 class TestWizardStudentClassAssignment:
     def test_rpc_preview_is_read_only(self, db_session):
         _, ref_grade, mef, (div_a, div_b) = _make_scaffold(db_session, division_count=2, forecast_per_division=2)
         for i in range(4):
-            _make_student(db_session, div_a, mef, first_name=f"E{i}")
+            _make_new(db_session, mef, first_name=f"E{i}")
         wizard = WizardStudentClassAssignment(id=1)
 
         result = wizard.rpc_preview(db_session, ref_grade.id, **_default_criteria())
 
-        assert all(s.division_id == div_a.id for s in db_session.query(Student).all())
+        assert all(s.division_id is None for s in db_session.query(Student).all())
         assert len(result["division_rows"]) == 2
 
     def test_rpc_generate_applies_assignment(self, db_session):
         _, ref_grade, mef, (div_a, div_b) = _make_scaffold(db_session, division_count=2, forecast_per_division=2)
         for i in range(4):
-            _make_student(db_session, div_a, mef, first_name=f"E{i}")
+            _make_new(db_session, mef, first_name=f"E{i}")
         wizard = WizardStudentClassAssignment(id=1)
 
         result = wizard.rpc_generate(db_session, ref_grade.id, **_default_criteria())
 
-        assert "réaffecté" in result["result_html"]
+        assert "placés sur 4" in result["result_html"]
         assigned_divisions = {s.division_id for s in db_session.query(Student).all()}
         assert assigned_divisions == {div_a.id, div_b.id}
 
@@ -323,7 +374,7 @@ class TestElevesNonPlacesOuPlacesMalgreUneRegle:
     def test_effectif_depasse_nomme_les_eleves_en_trop(self, db_session):
         _, ref_grade, mef, (div_a,) = _make_scaffold(db_session, division_count=1, forecast_per_division=1)
         for i in range(3):
-            _make_student(db_session, div_a, mef, first_name=f"E{i}")
+            _make_new(db_session, mef, first_name=f"E{i}")
 
         plan = _compute_class_assignment_plan(db_session, ref_grade.id, _default_criteria())
 
@@ -332,8 +383,8 @@ class TestElevesNonPlacesOuPlacesMalgreUneRegle:
 
     def test_separation_impossible_nomme_l_autre_eleve(self, db_session):
         _, ref_grade, mef, (div_a,) = _make_scaffold(db_session, division_count=1, forecast_per_division=5)
-        s1 = _make_student(db_session, div_a, mef, first_name="Léa", last_name="Martin")
-        s2 = _make_student(db_session, div_a, mef, first_name="Tom", last_name="Petit")
+        s1 = _make_new(db_session, mef, first_name="Léa", last_name="Martin")
+        s2 = _make_new(db_session, mef, first_name="Tom", last_name="Petit")
         StudentGroupingConstraint.create(db_session, {
             "name": "À séparer", "constraint_type": "separate", "student_ids": [s1.id, s2.id],
         })
@@ -347,7 +398,7 @@ class TestElevesNonPlacesOuPlacesMalgreUneRegle:
     def test_mef_sans_classe_non_place_en_tete_de_liste(self, db_session):
         _, ref_grade, mef, (div_a,) = _make_scaffold(db_session, division_count=1, forecast_per_division=1)
         for i in range(2):
-            _make_student(db_session, div_a, mef, first_name=f"E{i}")
+            _make_new(db_session, mef, first_name=f"E{i}")
         orphan_mef = Mef.create(db_session, {
             "school_id": mef.school_id, "code_national": "MEF_ORPHELIN", "name": "6EME ULIS", "ref_grade_id": ref_grade.id,
             "max_students_per_class": 12, "forecast_student_count": 1,
@@ -372,7 +423,7 @@ class TestScoreRapporteALaPartAttendue:
     def test_repartir_une_case_rare_garde_les_classes_egales(self, db_session):
         _, ref_grade, mef, divisions = _make_scaffold(db_session, division_count=3, forecast_per_division=0)
         for i in range(30):
-            _make_student(db_session, divisions[0], mef, first_name=f"E{i}", doublement=(i < 2))
+            _make_new(db_session, mef, first_name=f"E{i}", doublement=(i < 2))
         criteria = _default_criteria()
         criteria["doublement_mode"] = "spread_3"
 
@@ -385,7 +436,7 @@ class TestScoreRapporteALaPartAttendue:
     def test_regrouper_concentre_une_case(self, db_session):
         _, ref_grade, mef, divisions = _make_scaffold(db_session, division_count=3, forecast_per_division=10)
         for i in range(30):
-            _make_student(db_session, divisions[0], mef, first_name=f"E{i}", doublement=(i < 6))
+            _make_new(db_session, mef, first_name=f"E{i}", doublement=(i < 6))
         criteria = _default_criteria()
         criteria["doublement_mode"] = "group_3"
 
@@ -402,7 +453,7 @@ class TestPlafondParDefaut:
         _, ref_grade, mef, divisions = _make_scaffold(db_session, division_count=2, forecast_per_division=0)
         mef.update(db_session, {"max_students_per_class": 2})
         for i in range(5):
-            _make_student(db_session, divisions[0], mef, first_name=f"E{i}")
+            _make_new(db_session, mef, first_name=f"E{i}")
 
         wizard = WizardStudentClassAssignment(id=1)
         preview = wizard.rpc_preview(db_session, ref_grade.id, **_default_criteria())
@@ -412,6 +463,6 @@ class TestPlafondParDefaut:
 
     def test_effectif_previsionnel_prioritaire(self, db_session):
         _, ref_grade, mef, divisions = _make_scaffold(db_session, division_count=2, forecast_per_division=4)
-        _make_student(db_session, divisions[0], mef)
+        _make_new(db_session, mef)
         plan = _compute_class_assignment_plan(db_session, ref_grade.id, _default_criteria())
         assert set(plan["capacity"].values()) == {4} and not plan["capacity_from_mef"]

@@ -1492,3 +1492,21 @@ msgstr "{n} (MEF capacity)"
 
 msgid "Illimité"
 msgstr "Unlimited"
+
+msgid "Tous les élèves de ce niveau ont déjà une classe : rien à placer. Pour les redistribuer, retirez d'abord leur classe (Ressources › Élèves, modification groupée), puis relancez."
+msgstr "All students in this grade already have a class: nothing to place. To redistribute them, first clear their class (Resources › Students, bulk edit), then run again."
+
+msgid "Placé sans les élèves à regrouper avec lui : ils sont déjà dans d'autres classes, ou leur classe ne convient pas à son MEF."
+msgstr "Placed without the students to keep with them: they are already in other classes, or their class does not match this student's MEF."
+
+msgid "dont placés maintenant"
+msgstr "of which placed now"
+
+msgid "Place les élèves du niveau qui n'ont pas encore de classe ; ceux qui en ont une y restent (pour les redistribuer, retirez d'abord leur classe). Sélectionnez le niveau et réglez, pour chaque critère, le mode « Répartir » (hétérogénéité recherchée entre les classes) ou « Regrouper » (élèves de même profil concentrés), avec son importance relative. Les contraintes nominatives « à regrouper »/« à séparer » (menu Pré-rentrée) sont toujours respectées en priorité."
+msgstr "Places the students of the grade who have no class yet; those who already have one stay in it (to redistribute them, first clear their class). Select the grade and set, for each criterion, the “Spread” mode (mixed classes) or “Group” mode (students with the same profile together), with its relative weight. Named “keep together”/“keep apart” constraints (Pre-term menu) always take priority."
+
+#, python-brace-format
+msgid "{count} élève sans classe placé sur {total}."
+msgid_plural "{count} élèves sans classe placés sur {total}."
+msgstr[0] "{count} student without a class placed out of {total}."
+msgstr[1] "{count} students without a class placed out of {total}."

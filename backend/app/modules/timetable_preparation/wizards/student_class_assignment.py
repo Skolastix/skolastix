@@ -203,6 +203,17 @@ def _compute_class_assignment_plan(db: Session, ref_grade_id: int, criteria_raw:
         raise ValueError(_("Aucun élève n'appartient à un MEF de ce niveau."))
     candidate_ids = {s.id for s in students}
     students_by_id = {s.id: s for s in students}
+    # Seuls les élèves SANS classe sont placés (décision du 2026-12-31) : un élève qui a déjà une
+    # classe y reste. Pour tout redistribuer, on retire d'abord la classe des élèves à replacer
+    # (Ressources › Élèves, modification groupée), puis on relance. Les élèves déjà placés comptent
+    # dans l'effectif et les critères de leur classe, et dans les contraintes nominatives.
+    to_place = {s.id for s in students if s.division_id is None}
+    if not to_place:
+        raise ValueError(_(
+            "Tous les élèves de ce niveau ont déjà une classe : rien à placer. Pour les redistribuer, "
+            "retirez d'abord leur classe (Ressources › Élèves, modification groupée), puis relancez."
+        ))
+    fixed_division = {s.id: s.division_id for s in students if s.division_id in division_ids}
     student_buckets = {s.id: _student_buckets(s) for s in students}
 
     active_criteria = {}
@@ -250,6 +261,18 @@ def _compute_class_assignment_plan(db: Session, ref_grade_id: int, criteria_raw:
     division_bucket_counts: dict[int, dict] = {did: {} for did in division_ids}
     assignments: dict[int, int] = {}
 
+    def count_in(sid: int, division_id: int) -> None:
+        division_count[division_id] += 1
+        bucket_counts = division_bucket_counts[division_id]
+        for key in active_criteria:
+            bucket_value = student_buckets[sid][key]
+            bucket_counts.setdefault(key, {})
+            bucket_counts[key][bucket_value] = bucket_counts[key].get(bucket_value, 0) + 1
+
+    def division_of(sid: int) -> Optional[int]:
+        """Classe d'un élève : déjà la sienne, ou celle que le calcul vient de lui donner."""
+        return fixed_division.get(sid) or assignments.get(sid)
+
     # Part attendue de chaque « case » de critère par classe : son effectif sur le niveau divisé par
     # le nombre de classes. Le score compare le NOMBRE d'élèves de la même case déjà dans la classe à
     # cette part (2026-12-31). Il comparait une PROPORTION, indifférente à la taille de la classe :
@@ -278,7 +301,26 @@ def _compute_class_assignment_plan(db: Session, ref_grade_id: int, criteria_raw:
                 total += weight * ratio if mode == "group" else -weight * ratio
         return total
 
+    for sid, division_id in fixed_division.items():
+        count_in(sid, division_id)
+    regroup_split: set = set()
+
     for unit in sorted(units, key=lambda u: (-len(u), min(u))):
+        # Une unité « à regrouper » qui contient des élèves déjà placés : les autres les rejoignent,
+        # s'ils sont tous dans la même classe et qu'elle convient à leur MEF.
+        placed = {sid for sid in unit if sid not in to_place}
+        unit = {sid for sid in unit if sid in to_place}
+        if not unit:
+            continue
+        if placed:
+            classes = {fixed_division.get(sid) for sid in placed}
+            target = next(iter(classes)) if len(classes) == 1 else None
+            if target is not None and all(target in valid_divisions_for_mef.get(students_by_id[sid].mef_id, set()) for sid in unit):
+                for sid in unit:
+                    assignments[sid] = target
+                    count_in(sid, target)
+                continue
+            regroup_split.update(unit)
         common_valid = None
         for sid in unit:
             mef_valid = valid_divisions_for_mef.get(students_by_id[sid].mef_id, set())
@@ -297,8 +339,8 @@ def _compute_class_assignment_plan(db: Session, ref_grade_id: int, criteria_raw:
         forbidden = set()
         for sid in unit:
             for neighbor in separate_adjacency.get(sid, ()):
-                if neighbor in assignments:
-                    forbidden.add(assignments[neighbor])
+                if division_of(neighbor) is not None:
+                    forbidden.add(division_of(neighbor))
         candidates = [d for d in eligible if d.id not in forbidden]
         separation_failed = not candidates
         if not candidates:
@@ -323,23 +365,20 @@ def _compute_class_assignment_plan(db: Session, ref_grade_id: int, criteria_raw:
 
         best = max(pool, key=lambda d: (score_for(d.id, unit), -division_count[d.id], -d.id))
         for sid in unit:
+            if sid in regroup_split:
+                note(sid, best.id, _("Placé sans les élèves à regrouper avec lui : ils sont déjà dans d'autres classes, ou leur classe ne convient pas à son MEF."))
             if sid in downgraded:
                 note(sid, best.id, _("Placé seul : les élèves à regrouper avec lui n'ont aucune classe commune à leurs MEF."))
             if separation_failed:
                 same_class = sorted(students_by_id[n].display_name for n in separate_adjacency.get(sid, ())
-                                    if assignments.get(n) == best.id)
+                                    if division_of(n) == best.id)
                 note(sid, best.id, _("Placé avec un élève à séparer ({names}) : chaque classe possible en avait déjà un.",
                                      names=", ".join(same_class)))
             if capacity_failed:
                 note(sid, best.id, _("Placé au-delà de l'effectif prévu : toutes les classes possibles étaient pleines."))
         for sid in unit:
             assignments[sid] = best.id
-            division_count[best.id] += 1
-            bucket_counts = division_bucket_counts[best.id]
-            for key in active_criteria:
-                bucket_value = student_buckets[sid][key]
-                bucket_counts.setdefault(key, {})
-                bucket_counts[key][bucket_value] = bucket_counts[key].get(bucket_value, 0) + 1
+            count_in(sid, best.id)
 
     return {
         "ref_grade": ref_grade,
@@ -351,25 +390,16 @@ def _compute_class_assignment_plan(db: Session, ref_grade_id: int, criteria_raw:
         "students_by_id": students_by_id,
         "warnings": warnings,
         "issues": issues,
+        "to_place": to_place,
     }
 
 
 def _apply_class_assignment_plan(db: Session, plan: dict) -> dict:
     # Les élèves sans classe du niveau (importés de SIECLE avant leur affectation, spec.md §6ter)
     # font partie du périmètre comme les autres : c'est ici qu'ils reçoivent leur classe.
-    changed = 0
-    first_assignment = 0
     for student_id, division_id in plan["assignments"].items():
-        student = plan["students_by_id"][student_id]
-        if student.division_id != division_id:
-            if student.division_id is None:
-                first_assignment += 1
-            student.update(db, {"division_id": division_id})
-            changed += 1
-    return {
-        "assigned_count": len(plan["assignments"]), "changed_count": changed,
-        "first_assignment_count": first_assignment, "warnings": plan["warnings"],
-    }
+        plan["students_by_id"][student_id].update(db, {"division_id": division_id})
+    return {"placed_count": len(plan["assignments"]), "to_place_count": len(plan["to_place"]), "warnings": plan["warnings"]}
 
 
 def _render_division_rows(plan: dict) -> list[dict]:
@@ -384,6 +414,7 @@ def _render_division_rows(plan: dict) -> list[dict]:
                 else str(capacity) if capacity is not None else _("Illimité")
             ),
             "assigned_count": plan["division_count"].get(division.id, 0),
+            "new_count": sum(1 for did in plan["assignments"].values() if did == division.id),
         })
     return rows
 
@@ -464,7 +495,8 @@ class WizardStudentClassAssignment(TransientModel):
                         "widgetParams": {
                             "columns": [
                                 {"key": "division_label", "label": N_("Classe"), "width": 160},
-                                {"key": "assigned_count", "label": N_("Élèves affectés"), "width": 120},
+                                {"key": "assigned_count", "label": N_("Élèves"), "width": 90},
+                                {"key": "new_count", "label": N_("dont placés maintenant"), "width": 170},
                                 {"key": "capacity_label", "label": N_("Effectif prévu"), "width": 120},
                             ],
                             "listConfig": {"editableInline": False, "disableAdd": True, "disableDelete": True, "allowMultiSelect": False},
@@ -514,7 +546,8 @@ class WizardStudentClassAssignment(TransientModel):
     @classmethod
     def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
         html = "<p>" + _(
-            "Sélectionnez le niveau à répartir et réglez, pour chaque critère, le mode "
+            "Place les élèves du niveau qui n'ont pas encore de classe ; ceux qui en ont une y restent "
+            "(pour les redistribuer, retirez d'abord leur classe). Sélectionnez le niveau et réglez, pour chaque critère, le mode "
             "« Répartir » (hétérogénéité recherchée entre les classes) ou « Regrouper » "
             "(élèves de même profil concentrés), avec son importance relative. Les contraintes "
             "nominatives « à regrouper »/« à séparer » (menu Pré-rentrée) sont toujours "
@@ -539,18 +572,10 @@ class WizardStudentClassAssignment(TransientModel):
     def rpc_generate(self, db: Session, ref_grade_id: int, **kwargs) -> dict:
         plan = _compute_class_assignment_plan(db, ref_grade_id, self._criteria_from_kwargs(kwargs))
         result = _apply_class_assignment_plan(db, plan)
-        changed = esc(result["changed_count"])
-        assigned = esc(result["assigned_count"])
-        if result["first_assignment_count"]:
-            summary = _(
-                "<strong>{changed}</strong> élève(s) réaffecté(s) sur {assigned} affecté(s) au total, dont "
-                "<strong>{first}</strong> qui n'avai(en)t pas encore de classe.",
-                changed=changed, assigned=assigned, first=esc(result["first_assignment_count"]),
-            )
-        else:
-            summary = _("<strong>{changed}</strong> élève(s) réaffecté(s) sur {assigned} affecté(s) au total.",
-                        changed=changed, assigned=assigned)
-        html = f"<p>{summary}</p>"
+        html = "<p>" + esc(ngettext(
+            "{count} élève sans classe placé sur {total}.", "{count} élèves sans classe placés sur {total}.",
+            result["placed_count"], count=result["placed_count"], total=result["to_place_count"],
+        )) + "</p>"
         if result["warnings"]:
             html += warnings_html(result["warnings"])
         return {"result_html": html, "mutated_resources": ["students", "divisions", "mef_divisions"]}
