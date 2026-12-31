@@ -16,6 +16,8 @@ Module **pur** : il lit la base et renvoie des dictionnaires, il n'écrit rien e
 aucun XML. L'export (`sts_export.py`) l'appelle avant de sérialiser, l'écran d'audit l'appelle
 seul.
 """
+from typing import TYPE_CHECKING
+
 from sqlalchemy.orm import Session
 
 from backend.app.core.i18n import N_, _
@@ -85,7 +87,11 @@ def _courses_a_remonter(db: Session, school) -> list:
     _modes_election_non_conformes), pour que l'échec soit signalé et non silencieux.
     Les cours composés parents sont écartés : ce sont leurs enfants qui portent les séances.
     """
-    from backend.app.modules.timetable_base.models.course import Course
+    if TYPE_CHECKING:
+        # Vu avec les champs qu'y ajoute ce module (core/modules/extension.py, « Typage »).
+        from backend.app.modules.timetable_french.models.course import CourseSts as Course
+    else:
+        from backend.app.modules.timetable_base.models.course import Course
     return [
         c for c in db.query(Course).filter(Course.school_id == school.id).all()
         if not c.is_composed and c.is_exported_to_sts

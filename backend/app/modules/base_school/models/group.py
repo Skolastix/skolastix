@@ -5,7 +5,15 @@ from sqlalchemy import Boolean, CheckConstraint, Column, Enum, ForeignKey, Integ
 from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from backend.app.core.i18n import N_, _
-from backend.app.core.models.base import Base, batch_value, constrains, exposed, mark_as_copy, related_field
+from backend.app.core.models.base import (
+    Base,
+    batch_value,
+    constrains,
+    exposed,
+    mark_as_copy,
+    related_field,
+    string_length,
+)
 
 if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
     from backend.app.modules.base_school.models.division import Division
@@ -467,7 +475,7 @@ def compute_group_name(db: Session, division_id, subject_id, class_part_ids: lis
     # assainit puis on réserve la place du suffixe avant de tronquer le préfixe, faute de quoi
     # la troncature mangerait le numéro et ferait collisionner tous les groupes d'une même
     # matière. Voir Group._sanitize_generated_name (règles de STS-web : module base_school_french).
-    STS_GROUP_NAME_MAX_LENGTH = Group.__table__.c.name.type.length
+    STS_GROUP_NAME_MAX_LENGTH = string_length(Group.__table__.c.name)
 
     prefix = Group._sanitize_generated_name(prefix, STS_GROUP_NAME_MAX_LENGTH)
     existing_count = db.query(Group).filter(Group.name.like(f"{prefix}%")).count()
@@ -517,9 +525,9 @@ def compute_class_part_name(db: Session, division_id, subject_id) -> str:
 def find_partition(
     db: Session,
     division_id: int,
-    subject_ids: list = None,
-    special_type: "PartitionSpecialType" = None,
-    part_count: int = None,
+    subject_ids: Optional[list] = None,
+    special_type: Optional["PartitionSpecialType"] = None,
+    part_count: Optional[int] = None,
 ) -> Optional[Partition]:
     """
     Moitié « recherche » (lecture seule, aucune écriture) de find_or_create_partition — voir son
@@ -549,7 +557,7 @@ def find_partition(
     return None
 
 
-def partition_code(db: Session, division_id, label: str, discriminant: str = None) -> str:
+def partition_code(db: Session, division_id, label: str, discriminant: Optional[str] = None) -> str:
     """
     **API publique de `base_school`** (sans tiret bas : employée par d'autres modules — imports
     SIECLE et STS de `base_school_french` —, voir architecture.md § 28.S).
@@ -588,9 +596,9 @@ def find_or_create_partition(
     db: Session,
     division_id: int,
     name: str,
-    subject_ids: list = None,
-    special_type: "PartitionSpecialType" = None,
-    part_count: int = None,
+    subject_ids: Optional[list] = None,
+    special_type: Optional["PartitionSpecialType"] = None,
+    part_count: Optional[int] = None,
 ) -> Partition:
     """
     Trouve ou crée, pour une Division donnée, la Partition résultant d'exactement UNE des trois
@@ -646,6 +654,8 @@ def find_or_create_partition(
             })
         return partition
 
+    # Troisième stratégie : `find_partition` a vérifié qu'il y en a exactement une.
+    assert part_count is not None
     code = partition_code(db, division_id, name, str(part_count))
     partition = Partition.create(db, {"code": code, "name": name, "division_id": division_id, "is_system_generated": True})
     for _index in range(part_count):
@@ -801,7 +811,7 @@ def cleanup_orphaned_partition(db: Session, partition_id: int):
         db.expire_all()
 
 
-def cleanup_orphaned_resources(db: Session, class_part_ids: list = None, group_ids: list = None):
+def cleanup_orphaned_resources(db: Session, class_part_ids: Optional[list] = None, group_ids: Optional[list] = None):
     """
     Point d'entrée du nettoyage : à appeler sur les parties de classe/groupes qu'un cours vient de
     cesser de référencer (mise à jour, suppression, ou abandon d'un brouillon de composition — voir

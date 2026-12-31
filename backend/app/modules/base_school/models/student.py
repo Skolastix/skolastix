@@ -218,14 +218,19 @@ class Student(HasUserAccount, HasDocumentLanguage, Base):
         """
         from datetime import timedelta
 
-        from backend.app.modules.base_school.models.group import ClassPart
+        from backend.app.modules.base_school.models.group import ClassPart, Partition
         today = date.today()
         open_links = db.query(StudentClassPartLink).join(ClassPart, ClassPart.id == StudentClassPartLink.class_part_id).filter(
             StudentClassPartLink.student_id == self.id,
             StudentClassPartLink.end_date.is_(None),
         )
         if self.division_id is not None:
-            open_links = open_links.filter(ClassPart.division_id != self.division_id)
+            # La classe d'une partie est celle de sa partition. `ClassPart.division_id` est un champ
+            # lié (une propriété Python, pas une colonne) : comparé sur la classe, il valait `True`
+            # et le filtre ne filtrait rien (bogue relevé par mypy, 2026-12-31).
+            open_links = open_links.join(Partition, Partition.id == ClassPart.partition_id).filter(
+                Partition.division_id != self.division_id,
+            )
         for link in open_links.all():
             if link.begin_date >= today:
                 link.delete(db)

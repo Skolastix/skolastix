@@ -42,41 +42,57 @@ jamais modifiables à la main.
 """
 import base64
 from datetime import date as _date
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy.orm import Session
 
 from backend.app.core.html_text import callout_html, esc
 from backend.app.core.i18n import N_, _, ngettext
 from backend.app.core.models.base import TransientModel, requires_access
-from backend.app.core.models.system_setting import SystemSetting
 from backend.app.core.upload_limits import assert_within_limit
 from backend.app.modules.base_school.models.division import Division
 from backend.app.modules.base_school.models.gender import GENDER_FROM_STS
 from backend.app.modules.base_school.models.group import ClassPart, Group, Partition, partition_code
-from backend.app.modules.base_school.models.mef import Mef, MefDivision
-from backend.app.modules.base_school.models.parent import Parent
-from backend.app.modules.base_school.models.ref_city import RefCity
+from backend.app.modules.base_school.models.mef import MefDivision
 from backend.app.modules.base_school.models.ref_country import RefCountry
 from backend.app.modules.base_school.models.ref_exit_reason import RefExitReason
-from backend.app.modules.base_school.models.ref_external_school import RefExternalSchool
 from backend.app.modules.base_school.models.ref_job import RefJob
 from backend.app.modules.base_school.models.ref_legal_guardian import RefLegalGuardian
 from backend.app.modules.base_school.models.ref_regime import RefRegime
 from backend.app.modules.base_school.models.ref_relative_link import RefRelativeLink
 from backend.app.modules.base_school.models.ref_title import RefTitle
-from backend.app.modules.base_school.models.school import School
 from backend.app.modules.base_school.models.student import (
-    Student,
     StudentClassPartLink,
     StudentParentLink,
     StudentSpecialtyChoice,
 )
-from backend.app.modules.base_school.models.subject import Subject
 from backend.app.modules.base_school_french.models.eleves_flux import ElevesFluxError, parse_eleves, parse_responsables
 from backend.app.modules.base_school_french.models.ref_election_method import RefElectionMethod
 from backend.app.modules.base_school_french.models.ref_lookup import find_or_create_ref
 from backend.app.modules.base_school_french.models.sts_naming import validate_sts_group_name
 from backend.app.modules.base_school_french.models.zip_xml import extract_xml
+
+if TYPE_CHECKING:
+    # Modèles vus avec les champs que leur ajoute ce module (core/modules/extension.py, « Typage »).
+    from backend.app.modules.base_school_french.models.mef import MefFrench as Mef
+    from backend.app.modules.base_school_french.models.parent import ParentFrench as Parent
+    from backend.app.modules.base_school_french.models.ref_city import RefCityFrench as RefCity
+    from backend.app.modules.base_school_french.models.ref_external_school import (
+        RefExternalSchoolFrench as RefExternalSchool,
+    )
+    from backend.app.modules.base_school_french.models.school import SchoolFrench as School
+    from backend.app.modules.base_school_french.models.settings import SystemSettingSiecle as SystemSetting
+    from backend.app.modules.base_school_french.models.student import StudentFrench as Student
+    from backend.app.modules.base_school_french.models.subject import SubjectFrench as Subject
+else:
+    from backend.app.core.models.system_setting import SystemSetting
+    from backend.app.modules.base_school.models.mef import Mef
+    from backend.app.modules.base_school.models.parent import Parent
+    from backend.app.modules.base_school.models.ref_city import RefCity
+    from backend.app.modules.base_school.models.ref_external_school import RefExternalSchool
+    from backend.app.modules.base_school.models.school import School
+    from backend.app.modules.base_school.models.student import Student
+    from backend.app.modules.base_school.models.subject import Subject
 
 # Libellés marqués ici (N_), traduits à l'affichage (`_(libelle)`).
 ENTITY_LABELS = [
@@ -154,6 +170,8 @@ def _load(db: Session, students_file, parents_file):
 
     expected_year = SystemSetting.get_school_year(db)
     for flux, label in ((students_flux, _("élèves")), (parents_flux, _("responsables"))):
+        # Année et RNE exigés par parse_eleves/parse_responsables (_check_parametres).
+        assert flux.school_year is not None and flux.uai is not None
         if flux.school_year != expected_year:
             raise ValueError(
                 _("Le fichier {label} porte l'année scolaire {school_year}-{value} alors que cette base est celle de {expected_year}-{value2}.", label=label, school_year=flux.school_year, value=flux.school_year + 1, expected_year=expected_year, value2=expected_year + 1)
@@ -163,6 +181,7 @@ def _load(db: Session, students_file, parents_file):
             _("Le fichier élèves porte le RNE {uai}, le fichier responsables le RNE {uai2} — déposez deux exports du même établissement.", uai=students_flux.uai, uai2=parents_flux.uai)
         )
 
+    assert students_flux.uai is not None  # exigé par parse_eleves (_check_parametres)
     school = _resolve_school(db, students_flux.uai)
     return students_flux, parents_flux, school
 
@@ -188,7 +207,7 @@ def _bool01(value) -> bool:
 # --------------------------------------------------------------------------------------------
 
 def _build_plan(db: Session, students_flux, parents_flux, school: School, selection: dict) -> dict:
-    plan = {key: {"create": [], "update": [], "skipped": []} for key, _label in ENTITY_LABELS}
+    plan: dict[str, dict[str, list]] = {key: {"create": [], "update": [], "skipped": []} for key, _label in ENTITY_LABELS}
 
     if students_flux and selection.get("students"):
         for eleve in students_flux.students:
@@ -414,7 +433,9 @@ def _find_or_create_external_school(db: Session, last_year: dict):
     if existing:
         existing.update(db, vals)
         return existing.id
-    vals["name"] = (name or rne_code)[:200]
+    label = name or rne_code
+    assert label is not None  # l'un des deux est renseigné : sinon, sortie plus haut
+    vals["name"] = label[:200]
     if rne_code:
         vals["rne_code"] = rne_code
     return RefExternalSchool.create(db, vals).id
@@ -422,7 +443,7 @@ def _find_or_create_external_school(db: Session, last_year: dict):
 
 def _apply_students(db: Session, students_flux, school: School, selection: dict, plan: dict) -> tuple:
     """Retourne (students_par_eleve_id, compteurs, mefs_rattaches_dynamiquement)."""
-    students_par_eleve_id = {}
+    students_par_eleve_id: dict[str, Student] = {}
     compteurs = {"created": 0, "updated": 0, "without_division": 0}
     mefs_rattaches = 0
     if not (students_flux and selection.get("students")):
@@ -507,7 +528,7 @@ def _apply_students(db: Session, students_flux, school: School, selection: dict,
     return students_par_eleve_id, compteurs, mefs_rattaches
 
 
-def _resolve_student_division(student: Student, eleve: dict, db: Session):
+def _resolve_student_division(student: Optional[Student], eleve: dict, db: Session):
     if eleve["division_code"]:
         return db.query(Division).filter(Division.code == eleve["division_code"]).first()
     return student.division if student else None
@@ -612,7 +633,7 @@ def _apply_options(db: Session, students_flux, students_par_eleve_id: dict, sele
 
 def _apply_persons(db: Session, parents_flux, selection: dict, plan: dict) -> tuple:
     """Retourne (parents_par_personne_id, compteurs)."""
-    parents_par_personne_id = {}
+    parents_par_personne_id: dict[str, Parent] = {}
     compteurs = {"created": 0, "updated": 0}
     if not (parents_flux and selection.get("persons")):
         return parents_par_personne_id, compteurs
@@ -688,13 +709,13 @@ def _apply_links(db: Session, parents_flux, students_par_eleve_id: dict, parents
         if not (student and parent):
             continue
 
+        legal_guardian = (
+            db.query(RefLegalGuardian).filter(RefLegalGuardian.code == link["resp_legal_code"]).first()
+            if link["resp_legal_code"] else None
+        )
         vals = {
             "relative_link_id": find_or_create_ref(db, RefRelativeLink, link["relative_link_code"]),
-            "legal_guardian_id": (
-                db.query(RefLegalGuardian).filter(RefLegalGuardian.code == link["resp_legal_code"]).first().id
-                if link["resp_legal_code"] and db.query(RefLegalGuardian).filter(RefLegalGuardian.code == link["resp_legal_code"]).first()
-                else None
-            ),
+            "legal_guardian_id": legal_guardian.id if legal_guardian else None,
             "responsibility_level": (link["responsibility_level"] or None) and link["responsibility_level"][:50],
             "pays_school_fees": _bool01(link["pays_school_fees"]),
             "is_financially_responsible": _bool01(link["resp_financier"]),
@@ -830,7 +851,7 @@ class WizardElevesImport(TransientModel):
         self.result_html = result_html
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
+    def read(cls, db: Session, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None):
         return [cls(id=1, info_html=callout_html("info", _(EXPERIMENTAL_NOTICE)))]
 
     @staticmethod

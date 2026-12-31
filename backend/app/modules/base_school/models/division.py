@@ -113,12 +113,12 @@ class Division(Base):
         from backend.app.modules.base_school.models.student import Student
 
         ids = [division.id for division in records]
-        counts = dict(db.execute(
+        counts: dict[Optional[int], int] = dict(db.execute(
             select(Student.division_id, func.count(Student.id))
             .join(MefDivision, and_(MefDivision.division_id == Student.division_id, MefDivision.mef_id == Student.mef_id))
             .where(Student.division_id.in_(ids))
             .group_by(Student.division_id)
-        ).all()) if ids else {}
+        ).tuples().all()) if ids else {}
         return {"total_computed_student_count": {division.id: counts.get(division.id, 0) for division in records}}
 
     # Limites horaires (max_hours_per_day…), tirées de ResourceConstraint : ajoutées par le module

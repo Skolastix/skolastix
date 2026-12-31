@@ -9,6 +9,8 @@ Un seul step, un seul champ (info_html, même convention que wizard_course_place
 `editableForm: False` (voir GenericWizard.vue) pour n'afficher QUE le bouton Annuler — aucun bouton
 de soumission n'aurait de sens ici, il n'y a rien à confirmer.
 """
+from typing import Optional
+
 from sqlalchemy.orm import Session
 
 from backend.app.core.i18n import N_, _
@@ -42,7 +44,7 @@ class WizardOmogenSettings(TransientModel):
         self.info_html = info_html
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
+    def read(cls, db: Session, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None):
         html = _(
             "<p>Le paramétrage OMOGEN ne peut pas encore être mis en place : "
             "Les échanges préalables avec le ministère de l'Éducation Nationale débuteront "

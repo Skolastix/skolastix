@@ -1,4 +1,6 @@
 """Mission, pondération du cours et pondérations par intervenant (module timetable_preparation)."""
+from typing import TYPE_CHECKING
+
 from sqlalchemy import ForeignKey, Integer
 from sqlalchemy.orm import mapped_column, relationship
 
@@ -7,8 +9,15 @@ from backend.app.core.models.base import exposed
 from backend.app.core.modules import ModelExtension
 from backend.app.modules.timetable_base.models.course import Course
 
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _CourseExtension = Course
+else:
+    _CourseExtension = ModelExtension
 
-class CoursePlanning(ModelExtension):
+
+class CoursePlanning(_CourseExtension):
     __extends__ = Course
 
     mission_id = mapped_column(Integer, ForeignKey("ref_pacte_missions.id", ondelete="SET NULL"), nullable=True, info={"after": "composition_config", "label": N_("Mission")})

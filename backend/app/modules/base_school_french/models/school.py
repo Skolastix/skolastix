@@ -1,4 +1,5 @@
 """Attributs français ajoutés par le module base_school_french (voir specs/archive/plan_modularite.md § 6.3)."""
+from typing import TYPE_CHECKING
 
 from sqlalchemy import String
 from sqlalchemy.orm import mapped_column
@@ -8,8 +9,15 @@ from backend.app.core.models.base import constrains, related_field
 from backend.app.core.modules import ModelExtension
 from backend.app.modules.base_school.models.school import School
 
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _SchoolExtension = School
+else:
+    _SchoolExtension = ModelExtension
 
-class SchoolFrench(ModelExtension):
+
+class SchoolFrench(_SchoolExtension):
     __extends__ = School
 
     uai = mapped_column(String(8), unique=True, index=True, nullable=True, info={"copy": False, "required": True, "after": "id", "label": N_("Code UAI (RNE)"), "placeholder": N_("ex: 0750001A")})

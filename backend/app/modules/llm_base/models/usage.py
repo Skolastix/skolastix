@@ -15,7 +15,7 @@ from sqlalchemy import Column, Date, ForeignKey, Integer, Table, UniqueConstrain
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from backend.app.core.models.base import Base
+from backend.app.core.models.base import Base, execute_dml
 
 llm_usage = Table(
     "llm_usage",
@@ -50,7 +50,7 @@ def record_usage(db: Session, user_id: int, prompt_tokens: int, completion_token
         "completion_tokens": llm_usage.c.completion_tokens + int(completion_tokens or 0),
     }
     where = (llm_usage.c.user_id == user_id) & (llm_usage.c.day == day)
-    if db.execute(update(llm_usage).where(where).values(**increment)).rowcount:
+    if execute_dml(db, update(llm_usage).where(where).values(**increment)).rowcount:
         return
     try:
         with db.begin_nested():

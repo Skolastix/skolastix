@@ -12,6 +12,8 @@ par un par `ClassPartLink.delete`, qui revérifie les élèves en commun.
 À lancer une fois les élèves dans leurs groupes : avant, « vous seul savez quels liens sont
 inutiles » (Index). « Répartir les élèves dans les groupes » le propose aussi en option.
 """
+from typing import Optional
+
 from sqlalchemy.orm import Session
 
 from backend.app.core.html_text import esc
@@ -120,7 +122,7 @@ class WizardOptionalLinkRemoval(TransientModel):
         self.result_html = result_html
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
+    def read(cls, db: Session, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None):
         return [cls(id=1, info_html=_(INTRO))]
 
     @staticmethod

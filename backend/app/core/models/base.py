@@ -57,6 +57,17 @@ def sql_table(selectable: Optional[FromClause]) -> Table:
     return selectable
 
 
+def string_length(column: Any) -> int:
+    """
+    Longueur `n` déclarée par une colonne `String(n)` (`Model.__table__.c.<nom>`). SQLAlchemy annote
+    le type d'une colonne `TypeEngine`, qui n'a pas de `length` ; ici, c'est toujours une chaîne de
+    longueur bornée — vérifié plutôt que supposé.
+    """
+    length = getattr(column.type, "length", None)
+    assert isinstance(length, int), f"colonne String(n) attendue, reçu {column!r}"
+    return length
+
+
 def execute_dml(db: Session | Connection, statement: Executable) -> CursorResult[Any]:
     """
     `db.execute` d'une instruction INSERT, UPDATE ou DELETE, dont on lit `rowcount` ou

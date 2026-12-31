@@ -3,6 +3,8 @@ Règles de nommage de STS-web pour les classes et les groupes : le nom d'un grou
 classe sont leurs identifiants dans le flux (8 caractères au plus pour un groupe, caractères
 restreints, espace de noms commun) — voir sts_naming.py.
 """
+from typing import TYPE_CHECKING
+
 from sqlalchemy.orm import Session
 
 from backend.app.core.models.base import constrains
@@ -10,8 +12,15 @@ from backend.app.core.modules import ModelExtension
 from backend.app.modules.base_school.models.division import Division
 from backend.app.modules.base_school.models.group import Group
 
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _GroupExtension = Group
+else:
+    _GroupExtension = ModelExtension
 
-class GroupStsNaming(ModelExtension):
+
+class GroupStsNaming(_GroupExtension):
     __extends__ = Group
 
     @constrains("name")
@@ -36,7 +45,14 @@ class GroupStsNaming(ModelExtension):
         return sanitize_sts_code(prefix, max_length)
 
 
-class DivisionStsNaming(ModelExtension):
+# Idem (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _DivisionExtension = Division
+else:
+    _DivisionExtension = ModelExtension
+
+
+class DivisionStsNaming(_DivisionExtension):
     __extends__ = Division
 
     @constrains("code")

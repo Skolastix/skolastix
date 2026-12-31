@@ -1,9 +1,20 @@
+from typing import TYPE_CHECKING
+
 from sqlalchemy.orm import Session
 
 from backend.app.core.i18n import _
 
+if TYPE_CHECKING:
+    # Pour mypy, le mixin hérite de CRUDMixin : ses `super().create/update/delete` délèguent au
+    # CRUDMixin du modèle (voir la docstring), comme `HasUserAccount` (core/models/user.py).
+    from backend.app.core.models.base import CRUDMixin
 
-class StsComplianceMixin:
+    _StsComplianceBase = CRUDMixin
+else:
+    _StsComplianceBase = object
+
+
+class StsComplianceMixin(_StsComplianceBase):
     """
     Mixin pour une table de référence dont certaines lignes forment la nomenclature officielle
     STS-web (`is_sts_compliant=True`) et d'autres sont des valeurs ajoutées localement par un

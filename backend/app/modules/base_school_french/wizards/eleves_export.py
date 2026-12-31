@@ -14,20 +14,27 @@ réellement transmis à SIECLE.
 """
 import base64
 from datetime import date
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy.orm import Session
 
 from backend.app.core.html_text import callout_html, esc
 from backend.app.core.i18n import N_, _, ngettext
 from backend.app.core.models.base import TransientModel, requires_access
-from backend.app.core.models.system_setting import SystemSetting
-from backend.app.modules.base_school.models.school import School
 from backend.app.modules.base_school_french.models.eleves_export import (
     ElevesExportError,
     build_import_eleves,
     eligible_and_excluded_students,
     export_filename,
 )
+
+if TYPE_CHECKING:
+    # Modèles vus avec les champs que leur ajoute ce module (core/modules/extension.py, « Typage »).
+    from backend.app.modules.base_school_french.models.school import SchoolFrench as School
+    from backend.app.modules.base_school_french.models.settings import SystemSettingSiecle as SystemSetting
+else:
+    from backend.app.core.models.system_setting import SystemSetting
+    from backend.app.modules.base_school.models.school import School
 
 # Encadré d'information de la première étape : texte marqué ici (N_), traduit à chaque lecture.
 EXPERIMENTAL_NOTICE = N_(
@@ -169,7 +176,7 @@ class WizardElevesExport(TransientModel):
         self.export_file = export_file
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
+    def read(cls, db: Session, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None):
         return [cls(id=1, info_html=callout_html("info", _(EXPERIMENTAL_NOTICE)))]
 
     @requires_access("write")

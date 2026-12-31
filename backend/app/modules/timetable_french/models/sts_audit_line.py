@@ -44,10 +44,10 @@ class StsAuditLine(TransientModel):
             setattr(self, name, values.get(name))
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
+    def read(cls, db: Session, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None):
         from backend.app.modules.base_school.models.school import School
 
-        rows = []
+        rows: list = []
         for school in db.query(School).order_by(School.id).all():
             for anomaly in audit(db, school):
                 rows.append(cls(

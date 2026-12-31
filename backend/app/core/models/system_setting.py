@@ -299,12 +299,14 @@ class SystemSetting(Base):
                 raise ValueError(_("Valeur invalide pour le paramètre « {key} » : valeurs permises {values}.", key=key, values=allowed))
 
     @classmethod
-    def create(cls, db, vals: dict, bypass_grid_checks: bool = False, **kwargs):
+    # `bypass_grid_checks` se passe par nom (jamais en position) : une surcharge de module, qui le
+    # relaie par **kwargs (règle 2 des extensions), reste ainsi compatible pour mypy.
+    def create(cls, db, vals: dict, *, bypass_grid_checks: bool = False, **kwargs):
         if vals.get("key") is not None and vals.get("value") is not None:
             cls._validate_value_for_key(db, vals["key"], vals["value"], bypass_grid_checks=bypass_grid_checks)
         return super().create(db, vals)
 
-    def update(self, db, vals: dict, bypass_grid_checks: bool = False, **kwargs):
+    def update(self, db, vals: dict, *, bypass_grid_checks: bool = False, **kwargs):
         if self.key in secret_setting_keys():
             if 'key' in vals and vals['key'] != self.key:
                 # Sous une autre clé, la valeur deviendrait lisible.

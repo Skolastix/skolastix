@@ -27,11 +27,19 @@ select = ["F", "I", "BLE001"]
 known-first-party = ["backend"]
 
 [tool.mypy]
-# Progressif : le socle (backend/app/core) seulement, sans exiger d'annotations ; les modules
-# importés sont lus pour leurs types, mais leurs erreurs ne sont pas rapportées. Étendre ensuite
-# module par module (ajouter le dossier à `files`, puis `ratchet.py mypy --update`).
+# Progressif : le socle (backend/app/core), puis les modules ramenés à zéro, un lot à la fois,
+# sans exiger d'annotations ; les autres modules importés sont lus pour leurs types, mais leurs
+# erreurs ne sont pas rapportées. Étendre module par module (ajouter le dossier à `files`, socle
+# d'abord, puis `ratchet.py mypy --update`) ; leurs tests (`*/tests/`) restent hors de la portée.
+# Règles de typage des modules : specs/architecture/09-tests.md § M.
 python_version = "3.12"
-files = ["backend/app/core"]
+files = [
+    "backend/app/core",
+    "backend/app/modules/base_school",
+    "backend/app/modules/base_school_french",
+    "backend/app/modules/llm_base",
+    "backend/app/modules/timetable_french",
+]
 # `backend` n'a pas d'__init__.py : les noms de modules partent de la racine du dépôt.
 explicit_package_bases = true
 namespace_packages = true
@@ -41,5 +49,14 @@ ignore_missing_imports = true
 # Les fonctions sans annotation ne sont pas vérifiées (défaut de mypy) : rien n'est exigé d'un
 # code qui n'a pas encore de types.
 check_untyped_defs = false
+# `@exposed(...)` s'écrit AU-DESSUS de `@property` (core/models/base.py::exposed) : il remplace la
+# propriété par une sous-classe de `property` qui porte `info`, que lit le schéma de l'API. mypy
+# refuse par principe tout décorateur posé sur `@property` (il ne connaît que les siens) ; la
+# propriété reste vue comme telle, sa valeur typée `Any`. Voir specs/architecture/09-tests.md § M.
+disable_error_code = ["prop-decorator"]
+# Une variable locale peut changer de type d'une étape à l'autre d'une fonction (`existing` désigne
+# une matière, puis un MEF, puis un enseignant dans les boucles successives d'un import) : mypy la
+# retype à chaque affectation au lieu de garder le type de la première.
+allow_redefinition = true
 warn_unused_configs = true
 exclude = ["/tests/"]

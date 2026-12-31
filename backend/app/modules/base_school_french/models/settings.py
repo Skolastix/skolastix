@@ -1,4 +1,6 @@
 """Compteur des envois SIECLE (export élèves/groupes) : paramètre système du module base_school_french."""
+from typing import TYPE_CHECKING
+
 from backend.app.core.i18n import N_
 from backend.app.core.models.system_setting import SystemSetting, declare_setting
 from backend.app.core.modules import ModelExtension
@@ -12,7 +14,18 @@ SIECLE_GROUP_EXPORT_SEQ = declare_setting(
 )
 
 
-class SystemSettingSiecle(ModelExtension):
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    # Vu avec ce qu'y ajoute base_school, dont ce module dépend (get_school_year…).
+    from backend.app.modules.base_school.models.settings import SystemSettingSchool
+
+    _SystemSettingExtension = SystemSettingSchool
+else:
+    _SystemSettingExtension = ModelExtension
+
+
+class SystemSettingSiecle(_SystemSettingExtension):
     __extends__ = SystemSetting
 
     @classmethod

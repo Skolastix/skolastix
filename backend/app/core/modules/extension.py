@@ -34,6 +34,34 @@ Règles imposées, contrôlées à la déclaration (une violation empêche le d�
    `info={"before": "<champ>"}` pour le premier champ d'un genre (aucun champ ne le précède) ;
 5. un module ne redéfinit pas un champ existant (pour un libellé ou un caractère obligatoire, il agit
    sur l'écran ou ajoute une règle `@constrains`).
+
+Typage (mypy, specs/architecture/09-tests.md § M). mypy ne voit pas ce que fait `apply_extension` :
+il ne connaît ni la fusion de deux classes, ni une classe de base calculée. Deux déclarations, vues
+de lui seul, le lui disent :
+
+- **dans l'extension**, sa classe de base est, pour mypy, la classe étendue — champs, méthodes et
+  `super()` de `Material` vus sur `self` et `cls` ; à l'exécution, rien ne change :
+
+      if TYPE_CHECKING:
+          _MaterialExtension = Material
+      else:
+          _MaterialExtension = ModelExtension
+
+      class MaterialSerial(_MaterialExtension):
+          __extends__ = Material
+
+  Une extension qui a besoin de ce qu'un module dont elle dépend a déjà ajouté prend pour base,
+  sous `TYPE_CHECKING`, l'extension de ce module (`SystemSettingSiecle` part de
+  `SystemSettingSchool`) : à l'exécution, l'ordre des dépendances garantit qu'elle est appliquée ;
+- **ailleurs**, un fichier qui lit un champ ajouté (`School.uai`) importe, pour mypy seulement,
+  l'extension sous le nom du modèle :
+
+      if TYPE_CHECKING:
+          from backend.app.modules.base_school_french.models.school import SchoolFrench as School
+      else:
+          from backend.app.modules.base_school.models.school import School
+
+  C'est exact : à l'exécution, `School` porte bien ces champs dès que le module est chargé.
 """
 from __future__ import annotations
 

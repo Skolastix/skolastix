@@ -13,16 +13,23 @@ Le fichier produit descend par un champ binaire (§15.Q) — aucune écriture di
 aucun fichier temporaire à nettoyer.
 """
 import base64
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy.orm import Session
 
 from backend.app.core.html_text import callout_html, esc
 from backend.app.core.i18n import N_, _, ngettext
 from backend.app.core.models.base import TransientModel, requires_access
-from backend.app.core.models.system_setting import SystemSetting
-from backend.app.modules.base_school.models.school import School
 from backend.app.modules.timetable_french.models.sts_audit import BLOCKING, WARNING, audit, has_blocking
 from backend.app.modules.timetable_french.models.sts_export import build_emp_sts, export_filename
+
+if TYPE_CHECKING:
+    # Modèles vus avec les champs que leur ajoutent base_school et base_school_french (core/modules/extension.py, « Typage »).
+    from backend.app.modules.base_school_french.models.school import SchoolFrench as School
+    from backend.app.modules.base_school_french.models.settings import SystemSettingSiecle as SystemSetting
+else:
+    from backend.app.core.models.system_setting import SystemSetting
+    from backend.app.modules.base_school.models.school import School
 
 
 def _resolve_school(db: Session, school_id) -> School:
@@ -155,7 +162,7 @@ class WizardStsExport(TransientModel):
         self.export_file = export_file
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
+    def read(cls, db: Session, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None):
         html = callout_html("info", _(
             "<p><strong>Fonction expérimentale.</strong> Le format du fichier de remontée n'est pas "
             "publié par le ministère. Sur les quatre familles de données que STS-web attend — "

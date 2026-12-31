@@ -24,6 +24,7 @@ NUM_ENVOI (fait par le wizard, une fois le fichier réellement généré).
 """
 import pathlib
 from datetime import date as _date
+from typing import TYPE_CHECKING
 from xml.etree import ElementTree as ET
 
 from backend.app.core.i18n import _
@@ -112,7 +113,11 @@ def validate_against_schema(contenu: str):
 
 def build_import_eleves(db, school, date_export: _date, num_envoi: int, validate: bool = True) -> str:
     """Sérialise l'export d'un établissement et renvoie le contenu XML."""
-    from backend.app.core.models.system_setting import SystemSetting
+    if TYPE_CHECKING:
+        # Vu avec les méthodes qu'y ajoutent les modules (core/modules/extension.py, « Typage »).
+        from backend.app.modules.base_school_french.models.settings import SystemSettingSiecle as SystemSetting
+    else:
+        from backend.app.core.models.system_setting import SystemSetting
 
     if not school.student_end_date:
         raise ElevesExportError(_(

@@ -4,6 +4,8 @@ Conformité à la nomenclature officielle STS-web des modalités de cours et des
 sts_compliance.py), qui protège les modes d'élection : la valeur n'est écrite que par les données
 livrées (data/), jamais par l'API.
 """
+from typing import TYPE_CHECKING
+
 from sqlalchemy import Boolean
 from sqlalchemy import false as sa_false
 from sqlalchemy.orm import mapped_column
@@ -22,7 +24,15 @@ def _compliance_column(after: str):
     )
 
 
-class ModalitySts(ModelExtension):
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _ModalityExtension = Modality
+else:
+    _ModalityExtension = ModelExtension
+
+
+class ModalitySts(_ModalityExtension):
     __extends__ = Modality
 
     # Vrai pour les 9 modalités de la nomenclature nationale (data/modalities.json). Un cours
@@ -43,7 +53,14 @@ class ModalitySts(ModelExtension):
         return super().delete(db, **kwargs)
 
 
-class RefWeightingCoefficientSts(ModelExtension):
+# Idem (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _RefWeightingCoefficientExtension = RefWeightingCoefficient
+else:
+    _RefWeightingCoefficientExtension = ModelExtension
+
+
+class RefWeightingCoefficientSts(_RefWeightingCoefficientExtension):
     __extends__ = RefWeightingCoefficient
 
     # Vrai pour les valeurs de la nomenclature (data/ref_weighting_coefficients.json).

@@ -73,7 +73,7 @@ class Service(Base):
     # la liste courante : `_MEF_SERVICE_MIRROR_FIELDS = Service._MEF_SERVICE_MIRROR_FIELDS + (…,)`.
     # reduced_group_student_count n'en fait plus partie : c'est désormais un related_field (voir
     # plus bas), toujours lu en direct depuis mef_service, donc il ne peut plus diverger.
-    _MEF_SERVICE_MIRROR_FIELDS = ("subject_id", "discipline_id")
+    _MEF_SERVICE_MIRROR_FIELDS: tuple[str, ...] = ("subject_id", "discipline_id")
 
     # Action groupée « Réinitialiser depuis le MEF » (spec.md § 4bis) : une retouche locale est gardée par la
     # recopie champ par champ du gabarit ; cette action est le moyen de la défaire volontairement.

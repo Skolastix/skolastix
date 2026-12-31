@@ -1,8 +1,17 @@
+from typing import TYPE_CHECKING
+
 from backend.app.core.modules import ModelExtension
 from backend.app.modules.timetable_preparation.wizards.course_generation import WizardCourseGeneration
 
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _WizardCourseGenerationExtension = WizardCourseGeneration
+else:
+    _WizardCourseGenerationExtension = ModelExtension
 
-class WizardCourseGenerationSts(ModelExtension):
+
+class WizardCourseGenerationSts(_WizardCourseGenerationExtension):
     __extends__ = WizardCourseGeneration
 
     @classmethod

@@ -732,6 +732,57 @@ règles qui en sortent, pour tout code nouveau du socle :
   valide le texte en `NameEmail`). Deux `cast` : le `CursorResult` de `execute_dml` et
   `ambient(db)`.
 
+**`mypy` étendu aux modules (2026-12-31), premier lot** : `base_school` (51 erreurs : 24
+`arg-type`, 12 `assignment`, 7 `prop-decorator`, 4 `attr-defined`, 3 `override`, 1
+`var-annotated`), `base_school_french` (123 : 56 `attr-defined`, 34 `assignment`, 12 `override`, 7
+`arg-type`, 6 `var-annotated`, 5 `misc`, 2 `union-attr`, 1 `index`), `timetable_french` (28) et
+`llm_base` (7), tous à zéro et ajoutés à `files` (`pyproject.toml`), sans leurs tests. Les erreurs
+nées d'un motif propre aux modules se règlent une fois pour toutes, de la même façon partout :
+
+- **`ModelExtension`** (la plupart des `attr-defined` et des `misc` « `create` undefined in
+  superclass ») : mypy ne voit pas `apply_extension`, ni dans l'extension (`self` n'a pas les champs
+  du modèle étendu, `super().create()` n'existe pas) ni ailleurs (`School.uai` est inconnu). Il ne
+  sait ni fusionner deux classes ni calculer une classe de base ; un greffon de mypy qui ajouterait
+  au modèle les champs de ses extensions a été écarté (il modifierait le type d'un autre fichier,
+  ce que le cache incrémental de mypy ne suit pas). Deux déclarations, vues de mypy seul et
+  décrites dans `core/modules/extension.py` (« Typage ») : la classe de base de l'extension est,
+  sous `TYPE_CHECKING`, la classe étendue (`_SchoolExtension = School`, `ModelExtension` à
+  l'exécution) ; un fichier qui lit un champ ajouté importe, sous `TYPE_CHECKING`, l'extension sous
+  le nom du modèle (`from …base_school_french.models.school import SchoolFrench as School`). Une
+  extension qui a besoin de ce qu'ajoute un module dont elle dépend part de son extension
+  (`SystemSettingSiecle` de `SystemSettingSchool`, `CourseSts` de `CoursePlanning` de
+  `timetable_preparation`) ; une relation vers un modèle étendu se redéclare sous `TYPE_CHECKING`
+  avec le type de l'extension (`CourseSts.modality: Mapped[Optional[ModalitySts]]`) — sauf une
+  liste, invariante pour mypy, lue alors par un `cast` (`Course.divisions`).
+- **Surcharges de `create`/`update`** (`override`) : une surcharge de module relaie les options par
+  `**kwargs` (règle 2 des extensions) ; `SystemSetting.create/update` déclaraient
+  `bypass_grid_checks` en position, que mypy refusait de voir disparaître. Il est devenu un
+  paramètre nommé (`*, bypass_grid_checks=False`) : personne ne le passait en position.
+  `TransientModel.read` redéfini par un assistant reprend les `Optional` du socle.
+- **`@exposed` au-dessus de `@property`** (`prop-decorator`) : mypy refuse tout décorateur posé
+  sur `@property`. L'ordre ne peut pas s'inverser (`@exposed` remplace la propriété par une
+  sous-classe qui porte `info`, que lit le schéma de l'API) : le code d'erreur est coupé dans
+  `pyproject.toml` (`disable_error_code`), la propriété reste vue comme telle.
+- **Variable réutilisée** d'une étape à l'autre d'un import (`existing`, `occupant` : une matière,
+  puis un MEF, puis un enseignant ; 17 erreurs dans `wizards/sts_import.py`) : `allow_redefinition = true`, mypy retype la
+  variable à chaque affectation, et vérifie la suite avec ce type.
+- **Mixin qui suppose un CRUD** (`StsComplianceMixin`, `HasDocumentLanguage`) : comme
+  `HasUserAccount`, `CRUDMixin` pour base sous `TYPE_CHECKING`, ou la colonne attendue déclarée
+  sous `TYPE_CHECKING`.
+- **Divers, dans le socle** : `string_length(Model.__table__.c.nom)` (`core/models/base.py`) lit la
+  longueur d'une colonne `String(n)` (le type d'une colonne est annoté `TypeEngine`) ;
+  `execute_dml` pour un `rowcount` ; `Optional` explicites (champs des `dataclass` des flux
+  SIECLE et STS-web, paramètres) ; `.tuples()` pour un `dict(...)` construit sur des lignes.
+
+**Un vrai bogue** trouvé (`arg-type`) : `Student._close_class_part_links_outside_division`
+filtrait sur `ClassPart.division_id`, un champ lié (propriété Python) ; lue sur la classe, la
+comparaison valait `True` (`WHERE true`). Changer la classe d'un élève et lui ajouter une partie de
+la nouvelle classe dans le même enregistrement supprimait ce nouveau lien. Le filtre passe par la
+partition (`Partition.division_id`) ; test `test_changer_de_classe_garde_les_liens_de_la_nouvelle_classe`
+(`backend/tests/test_student_without_division.py`), qui échouait avant. Les trois `union-attr`
+étaient des invariants (`assert` commenté) ou un effet de la variable réutilisée. Aucun
+`# type: ignore` dans ces modules ; un `cast` (`Course.divisions`, ci-dessus).
+
 ### N. SQLite, index des clés étrangères, collecte du solveur en lot, surcoût fixe des requêtes (2026-12-30)
 
 Audit d'architecture du 2026-12-29, vague 1 : [BACK-3](../archive/audit_architecture.md#back-3),

@@ -1,5 +1,5 @@
 """Attributs français ajoutés par le module base_school_french (voir specs/archive/plan_modularite.md § 6.3)."""
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import ForeignKey, Integer, String
 from sqlalchemy.orm import Session, mapped_column, relationship
@@ -9,8 +9,15 @@ from backend.app.core.models.base import constrains, related_field
 from backend.app.core.modules import ModelExtension
 from backend.app.modules.base_school.models.ref_city import RefCity
 
+# Pour mypy, l'extension est une sous-classe de la classe étendue ; à l'exécution, un ModelExtension
+# (core/modules/extension.py, « Typage »).
+if TYPE_CHECKING:
+    _RefCityExtension = RefCity
+else:
+    _RefCityExtension = ModelExtension
 
-class RefCityFrench(ModelExtension):
+
+class RefCityFrench(_RefCityExtension):
     __extends__ = RefCity
 
     # Code officiel INSEE de la commune (SIECLE `CODE_COMMUNE_INSEE`/`CODE_COMMUNE_INSEE_NAISS`) :

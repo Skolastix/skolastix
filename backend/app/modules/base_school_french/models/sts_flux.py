@@ -15,6 +15,7 @@ Le sens montant (`emp_sts_<RNE>_<ANNEE>.xml`, racine `EDT_STS`) n'est PAS trait�
 ses quatre familles de données ont des balises inconnues.
 """
 from dataclasses import dataclass, field
+from typing import Optional
 from xml.etree.ElementTree import ParseError
 
 # `defusedxml`, pas `xml.etree` : le fichier analysé ici est fourni par l'utilisateur. La
@@ -43,9 +44,9 @@ class StsFluxError(ValueError):
 class StsFlux:
     """Contenu exploitable d'un flux STS, sans aucune résolution d'identifiant."""
 
-    uai: str = None
-    school_year: int = None
-    school_name: str = None
+    uai: Optional[str] = None
+    school_year: Optional[int] = None
+    school_name: Optional[str] = None
     # Tout PARAMETRES/UAJ, plus les dates d'ANNEE_SCOLAIRE : repris tel quel, à charge du wizard
     # d'en faire des colonnes de School (voir wizard_sts_import, import_school).
     school: dict = field(default_factory=dict)

@@ -41,30 +41,42 @@ structure — MEF, enseignants, classes — et l'on saisit les services ensuite.
 """
 import base64
 import unicodedata
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy.orm import Session
 
 from backend.app.core.html_text import callout_html, esc
 from backend.app.core.i18n import N_, _, ngettext
 from backend.app.core.models.base import TransientModel, requires_access
-from backend.app.core.models.system_setting import SystemSetting
 from backend.app.core.upload_limits import assert_within_limit
 from backend.app.modules.base_school.models.discipline import Discipline
 from backend.app.modules.base_school.models.division import Division
 from backend.app.modules.base_school.models.gender import GENDER_FROM_STS
 from backend.app.modules.base_school.models.group import ClassPart, Group, Partition, partition_code
-from backend.app.modules.base_school.models.mef import Mef, MefDivision, MefService
+from backend.app.modules.base_school.models.mef import MefDivision, MefService
 from backend.app.modules.base_school.models.ref_city import RefCity
 from backend.app.modules.base_school.models.ref_grade import RefGrade
-from backend.app.modules.base_school.models.school import School
 from backend.app.modules.base_school.models.service import Service
-from backend.app.modules.base_school.models.subject import Subject
-from backend.app.modules.base_school.models.teacher import Teacher, TeacherDiscipline
+from backend.app.modules.base_school.models.teacher import TeacherDiscipline
 from backend.app.modules.base_school_french.models.ref_election_method import RefElectionMethod
 from backend.app.modules.base_school_french.models.ref_function import RefFunction
 from backend.app.modules.base_school_french.models.ref_lookup import find_or_create_ref as _find_or_create_ref
 from backend.app.modules.base_school_french.models.ref_teacher_rank import RefTeacherRank
 from backend.app.modules.base_school_french.models.sts_flux import StsFluxError, parse
+
+if TYPE_CHECKING:
+    # Modèles vus avec les champs que leur ajoute ce module (core/modules/extension.py, « Typage »).
+    from backend.app.modules.base_school_french.models.mef import MefFrench as Mef
+    from backend.app.modules.base_school_french.models.school import SchoolFrench as School
+    from backend.app.modules.base_school_french.models.settings import SystemSettingSiecle as SystemSetting
+    from backend.app.modules.base_school_french.models.subject import SubjectFrench as Subject
+    from backend.app.modules.base_school_french.models.teacher import TeacherFrench as Teacher
+else:
+    from backend.app.core.models.system_setting import SystemSetting
+    from backend.app.modules.base_school.models.mef import Mef
+    from backend.app.modules.base_school.models.school import School
+    from backend.app.modules.base_school.models.subject import Subject
+    from backend.app.modules.base_school.models.teacher import Teacher
 
 # Types d'objets proposés à l'import, dans l'ordre où ils doivent être traités : chacun peut
 # dépendre des précédents (une matière a besoin d'une discipline, un MEF d'un établissement,
@@ -170,7 +182,7 @@ def _guess_subject_disciplines(flux) -> dict:
     l'utilisateur tranche à l'étape « Correspondances ».
     """
     disciplines_par_prof = {t["epp_id"]: set(t["discipline_codes"]) for t in flux.teachers}
-    codes = {}
+    codes: dict[str, set] = {}
     for structure in list(flux.divisions) + list(flux.groups):
         for service in structure["services"]:
             trouvees = codes.setdefault(service["code_nomenclature"], set())
@@ -327,7 +339,7 @@ def _build_plan(db: Session, flux, school: School, resolutions: dict) -> dict:
     Ce qui serait créé, mis à jour ou laissé de côté — sans rien écrire. Utilisé par l'aperçu ET
     par l'import, pour que les deux ne puissent pas diverger.
     """
-    plan = {key: {"create": [], "update": [], "skipped": []} for key, _label in ENTITY_LABELS}
+    plan: dict[str, dict[str, list]] = {key: {"create": [], "update": [], "skipped": []} for key, _label in ENTITY_LABELS}
 
     # L'établissement existe forcément : son RNE vient d'être apparié (voir _resolve_school).
     # L'import ne crée jamais d'établissement, il complète celui de la base.
@@ -443,7 +455,7 @@ def _build_plan(db: Session, flux, school: School, resolutions: dict) -> dict:
 #  Écriture
 # --------------------------------------------------------------------------------------------
 
-def _parse_date(valeur: str):
+def _parse_date(valeur: Optional[str]):
     """Date ISO du flux STS (AAAA-MM-JJ, voir FORMATS_JUSTIFICATION.md §2.3). None si illisible :
     une date mal formée ne doit pas faire échouer tout l'import."""
     from datetime import date as _date
@@ -1137,7 +1149,7 @@ class WizardStsImport(TransientModel):
         self.result_html = result_html
 
     @classmethod
-    def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
+    def read(cls, db: Session, domain: Optional[dict] = None, limit: Optional[int] = None, offset: Optional[int] = None):
         html = callout_html("info", _(EXPERIMENTAL_NOTICE)) + _(
             "<p>Sélectionnez le fichier <code>sts_emp_&lt;RNE&gt;_&lt;ANNÉE&gt;.xml</code> obtenu "
             "depuis STS-web par <em>Exports</em> puis <em>Emploi du temps</em>, et cochez ce que "
