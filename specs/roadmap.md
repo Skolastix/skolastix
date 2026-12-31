@@ -322,3 +322,24 @@ et `architecture.md` § 28.P. Conception et détail des lots restants :
   cours sur cinq champs seulement, les enseignants, classes et salles aucune) ; chapitre
   `user_doc/comment_le_logiciel_calcule.md` à compléter de la demi-pension.
 
+
+### 14. Dépendances et sécurité
+*Points restés ouverts à la fin de l'audit d'architecture (décembre 2026 ; détail dans
+[archive/suivi_audit_architecture.md](archive/suivi_audit_architecture.md), entrée 9). Les exceptions
+correspondantes sont dans `security/exceptions.yaml`, à réexaminer au plus tard le 31 mars 2027.*
+
+- **Trois alertes Java** : le moteur Timefold apporte avec sa wheel des bibliothèques Java
+  (Micrometer, Logback, AssertJ) qui ont des alertes de sécurité connues. Inscrites en exceptions
+  « en attente » (le code Java n'est pas touché). À décider : attendre une version corrigée de
+  Timefold, ou juger le risque acceptable, ces bibliothèques ne servant que pendant un calcul Timefold.
+- **PyO3 0.22 → 0.29** : la bibliothèque Rust qui relie le moteur SolverForge à Python a deux alertes
+  de sécurité en 0.22 (inscrites en exceptions). Les lever demande de passer à la 0.29, qui change
+  plusieurs API de liaison : petit chantier de migration, avec recompilation et tests de parité du
+  moteur.
+- **Outils étrangers dans `backend/.venv`** : l'environnement Python du serveur de développement
+  contient des outils qui ne servent pas à Skolastix (`edge-tts`, `moviepy`, `markitdown`,
+  `playwright`… pour la vidéo de démonstration `user_doc/demo_video/` et d'autres usages). Ils tirent
+  des paquets vulnérables (aiohttp, urllib3, soupsieve…), et `moviepy` exige Pillow < 12 alors que
+  Skolastix est passé à Pillow 13 (conflit signalé par `pip check`). Absents des paquets livrés
+  (installés depuis les fichiers verrouillés). À sortir dans un environnement à part, réservé à la
+  vidéo de démonstration.
