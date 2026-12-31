@@ -19,7 +19,7 @@
                 "id": "mefs_list",
                 "component": "GenericList",
                 "resourceKey": "mefs",
-                "width": "45%",
+                "width": "35%",
                 "listConfig": {
                   "editableInline": false,
                   "groupBy": [
@@ -37,7 +37,7 @@
                       "visibleByDefault": true
                     },
                     "ref_grade_id": {
-                      "visibleByDefault": true
+                      "visibleByDefault": false
                     },
                     "forecast_student_count": {
                       "visibleByDefault": true
@@ -58,7 +58,7 @@
                 "id": "mefs_form",
                 "component": "GenericForm",
                 "resourceKey": "mefs",
-                "width": "55%",
+                "width": "65%",
                 "formConfig": {
                   "editableForm": true,
                   "fields": [
