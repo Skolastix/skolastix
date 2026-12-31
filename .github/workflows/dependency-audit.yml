@@ -8,7 +8,7 @@
 #     (security/audit_exceptions.py check) : elle doit être réexaminée, prolongée par écrit ou levée ;
 #   - si osv-scanner trouve une faille connue, quelle que soit sa gravité, qui n'est ni corrigée ni
 #     inscrite dans security/exceptions.yaml. osv-scanner n'a pas de seuil de gravité : l'état de
-#     référence (audit initial, section 12 d'audit_architecture.md) est à zéro faille non justifiée,
+#     référence (audit initial, section 12 de specs/archive/audit_architecture.md) est à zéro faille non justifiée,
 #     et une faille faible sans effet se justifie par une exception, comme les autres.
 #
 # Un seul outil pour les cinq familles : osv-scanner lit d'un passage tous les fichiers de

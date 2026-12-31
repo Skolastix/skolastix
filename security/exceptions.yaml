@@ -1,5 +1,5 @@
 # Exceptions de l'audit des dépendances vulnérables (audit d'architecture du 2026-12-29, vague 0 bis ;
-# résultat détaillé dans specs/audit_architecture.md, section « Dépendances »).
+# résultat détaillé dans specs/archive/audit_architecture.md, section « Dépendances »).
 #
 # Une faille connue d'une dépendance est soit CORRIGÉE (montée de version, dans les fichiers
 # verrouillés), soit inscrite ICI : faille sans correctif publié, ou sans effet sur Skolastix

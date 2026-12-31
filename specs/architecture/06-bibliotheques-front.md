@@ -16,7 +16,7 @@ Le sélecteur a d'abord adapté le paquet `vue3-swatches`, puis a été réécri
 (palette, navigation au clavier, `aria-pressed`, fenêtre placée par Floating UI). Le paquet,
 devenu inutile mais toujours déclaré dans `package.json` et dans le découpage `vendor` de
 `vite.config.ts`, a été retiré le 2026-12-30 (audit d'architecture
-[FRONT-6](../audit_architecture.md#front-6), point 4) ; `knip` (§ 9.M) signale désormais toute
+[FRONT-6](../archive/audit_architecture.md#front-6), point 4) ; `knip` (§ 9.M) signale désormais toute
 dépendance inutilisée.
 
 ```

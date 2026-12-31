@@ -350,7 +350,7 @@ reprendre (`executor_service.py::_upgrade_databases`, même verrou) : démarré 
 mise à jour, il les lisait dans leur ancien schéma. Défaut du paquet Debian depuis le 2026-12-30 :
 `separate` et un worker par cœur, 4 au plus (§27.J). Revue des états en mémoire d'un worker et
 limite connue (restauration ou suppression d'une base SQLite pendant que d'autres processus y
-tiennent des connexions) : entrée 29 de `suivi_audit_architecture.md`.
+tiennent des connexions) : entrée 29 de `specs/archive/suivi_audit_architecture.md`.
 
 **Tests** : `timetable_solver/tests/test_executor.py` (écritures conditionnelles, file, capacité,
 arrêt, reprise, nombre d'écritures, unicité, processus de calcul : plantage isolé, `kill -9`,
@@ -362,7 +362,7 @@ démarré, exécuteur tué puis remplacé, case D). Calcul factice `TEST_SCRIPTE
 
 ### K. Calcul dans le navigateur : le même verrou, avec un bail (2026-12-29)
 
-Audit d'architecture du 2026-12-29, [SEP-1](../audit_architecture.md#sep-1) (première partie : verrou,
+Audit d'architecture du 2026-12-29, [SEP-1](../archive/audit_architecture.md#sep-1) (première partie : verrou,
 bail, version du moteur, voile et bandeau ; seconde partie : confirmation avant de fermer la page et
 reprise du calcul après la fermeture de son onglet, point 8 du parcours ci-dessous). Avant, le calcul fait dans le
 navigateur ne prenait aucun verrou : un collègue pouvait déplacer un cours pendant le calcul, et le
@@ -543,7 +543,7 @@ happy-dom n'a pas d'IndexedDB : stockage en mémoire de même interface), `solve
 
 ### L. Budgets de requêtes SQL des routes chaudes (2026-12-29)
 
-Audit d'architecture du 2026-12-29, [TRANS-1](../audit_architecture.md#trans-1). Les lenteurs relevées
+Audit d'architecture du 2026-12-29, [TRANS-1](../archive/audit_architecture.md#trans-1). Les lenteurs relevées
 par l'audit (score après chaque dépôt, ouverture de la grille, listes des grosses ressources,
 problème du solveur) viennent de requêtes faites ligne par ligne (N+1). Les tests fonctionnels ne
 les voient pas : ils tournent sur quelques lignes. `backend/tests/test_query_budgets.py` les borne,
@@ -619,7 +619,7 @@ cours de la classe) : 29 + 0 (borne 32). La méthode calcule tous les projets li
 
 ### M. Analyseurs statiques : un cliquet, seules les nouvelles erreurs bloquent (2026-12-29)
 
-Audit d'architecture du 2026-12-29, [TRANS-2](../audit_architecture.md#trans-2) point 1. Quatre
+Audit d'architecture du 2026-12-29, [TRANS-2](../archive/audit_architecture.md#trans-2) point 1. Quatre
 analyseurs, introduits « en commençant doux » sur un code qui avait déjà des erreurs :
 
 | Analyseur | Portée | Configuration | Au départ |
@@ -627,7 +627,7 @@ analyseurs, introduits « en commençant doux » sur un code qui avait déjà de
 | `ruff` | tout le Python du dépôt | `pyproject.toml` (racine) : `F` (vraies erreurs : noms indéfinis, imports et variables inutilisés, redéfinitions), `I` (ordre des imports), `BLE001` (`except Exception:` trop large) | 1 150 (dont 651 `I001`, 241 `F401`, 138 `F821`, 70 `BLE001`) |
 | `mypy` | `backend/app/core` seulement, progressif (`follow_imports = silent`, `ignore_missing_imports`, fonctions sans annotation non vérifiées) | `pyproject.toml` | 204, dans 33 fichiers |
 | ESLint | frontend | `frontend/eslint.config.js` : recommandées de JavaScript, de typescript-eslint, et le jeu `essential` d'eslint-plugin-vue ; `no-explicit-any` en avertissement | 1 451, dont 1 385 `any` explicites |
-| `knip` | dépendances du frontend (inutilisées, absentes de `package.json`, binaires, imports introuvables) | détection automatique (Vite, Vitest, Playwright, ESLint) | 0 (`vue3-swatches`, seule erreur de départ, retiré le 2026-12-30 : [FRONT-6](../audit_architecture.md#front-6), point 4) |
+| `knip` | dépendances du frontend (inutilisées, absentes de `package.json`, binaires, imports introuvables) | détection automatique (Vite, Vitest, Playwright, ESLint) | 0 (`vue3-swatches`, seule erreur de départ, retiré le 2026-12-30 : [FRONT-6](../archive/audit_architecture.md#front-6), point 4) |
 
 Le jeu `essential` d'eslint-plugin-vue est celui des erreurs ; ses jeux `strongly-recommended` et
 `recommended` ajoutent des conventions de présentation (ordre des attributs, retours à la ligne)
@@ -670,9 +670,9 @@ lui qui faisait passer le fichier pour binaire à `grep`) ; une propriété `isD
 
 ### N. SQLite, index des clés étrangères, collecte du solveur en lot, surcoût fixe des requêtes (2026-12-30)
 
-Audit d'architecture du 2026-12-29, vague 1 : [BACK-3](../audit_architecture.md#back-3),
-[BACK-7](../audit_architecture.md#back-7), [BACK-1](../audit_architecture.md#back-1) point 2 et
-[BACK-8](../audit_architecture.md#back-8) point 3. Mesures sur une copie de la base de démonstration,
+Audit d'architecture du 2026-12-29, vague 1 : [BACK-3](../archive/audit_architecture.md#back-3),
+[BACK-7](../archive/audit_architecture.md#back-7), [BACK-1](../archive/audit_architecture.md#back-1) point 2 et
+[BACK-8](../archive/audit_architecture.md#back-8) point 3. Mesures sur une copie de la base de démonstration,
 administrateur connecté par la vraie chaîne d'authentification (cookie signé), à chaud :
 
 | Opération | Avant | Après |
@@ -789,7 +789,7 @@ transaction).
 
 ### O. Le dossier d'architecture vérifié : un fichier par section, renvois et chemins testés, listes générées (2026-12-30)
 
-Audit d'architecture du 2026-12-29, [TRANS-2](../audit_architecture.md#trans-2) point 3. Le dossier
+Audit d'architecture du 2026-12-29, [TRANS-2](../archive/audit_architecture.md#trans-2) point 3. Le dossier
 faisait près de 13 000 lignes d'un seul tenant, et dérivait du code sans que rien ne le signale (des
 routes `PUT` qui étaient des `PATCH`, « un seul `TransientModel` » quand on en comptait 21).
 

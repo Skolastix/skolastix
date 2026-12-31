@@ -1,9 +1,9 @@
 # Audit d'architecture de Skolastix
 
 *Audit du 2026-12-29, branche `005-improve-ui`, commit `3a4019f`. Document de travail : une fois
-les décisions prises, les restes à faire rejoignent [`roadmap.md`](roadmap.md), les règles durables
-[`architecture.md`](architecture.md), et ce document part dans [`archive/`](archive/).
-Maquettes : [`audit_architecture/`](audit_architecture/).*
+les décisions prises, les restes à faire rejoignent [`roadmap.md`](../roadmap.md), les règles durables
+[`architecture.md`](../architecture.md), et ce document part dans [`archive/`](.).
+Maquettes : [`audit_architecture/`](audit_architecture).*
 
 ## 0. Périmètre et méthode
 
@@ -1509,7 +1509,7 @@ photos.
     cohérentes entre les deux ;
   - la duplication, la suppression et le renommage d'une base se compliquent d'autant ;
   - le stockage à froid des années archivées et le déplacement d'une base entre cellules, prévus
-    par le [plan multi-base](plan_montee_en_charge_multi_base.md), deviennent plus délicats ;
+    par le [plan multi-base](../plan_montee_en_charge_multi_base.md), deviennent plus délicats ;
   - avec plusieurs serveurs, il faut un stockage partagé (NFS, stockage objet) ;
   - il faut un nettoyage des fichiers orphelins.
 - **À reconsidérer** si l'application stocke un jour de gros documents (PDF numérisés, pièces
@@ -1927,7 +1927,7 @@ PostgreSQL), 1,2 Gio par worker et 1 000 connexions inactives par worker. Après
 version, 1 000 sauvegardes et mises à niveau **avant la première requête servie**.
 
 Ce point est déjà identifié par
-[`plan_montee_en_charge_multi_base.md`](plan_montee_en_charge_multi_base.md) (lots 1 et 2).
+[`plan_montee_en_charge_multi_base.md`](../plan_montee_en_charge_multi_base.md) (lots 1 et 2).
 
 <a id="back-7"></a>
 #### BACK-7 — Majeure : SQLite sans WAL, sans `busy_timeout`, clés étrangères non appliquées
@@ -2911,7 +2911,7 @@ révocables ([SEC-5](#sec-5)).
   d'un calcul serveur. Seul son branchement a été audité.
 - **La distribution Windows et le paquet Debian** au-delà des unités systemd.
 - **L'accessibilité et le design**, traités par l'audit RGAA de décembre
-  ([`archive/audit_design_rgaa.md`](archive/audit_design_rgaa.md)).
+  ([`archive/audit_design_rgaa.md`](audit_design_rgaa.md)).
 - **Un vrai test de charge** (plusieurs utilisateurs simultanés sur PostgreSQL) : les projections
   à 100 et 1 000 établissements sont **extrapolées** à partir de mesures unitaires. Ce serait le
   complément naturel de la vague 1, pour mesurer l'effet des corrections.
@@ -2983,7 +2983,7 @@ installé à part pour Vitest : `rolldown` et `lightningcss` sortent de `package
 
 ### Exceptions accordées
 
-Inscrites dans [`security/exceptions.yaml`](../security/exceptions.yaml), avec leur justification
+Inscrites dans [`security/exceptions.yaml`](../../security/exceptions.yaml), avec leur justification
 et une date de réexamen (2027-03-31) ; `security/audit_exceptions.py` en tire les options
 d'exclusion de chaque outil.
 

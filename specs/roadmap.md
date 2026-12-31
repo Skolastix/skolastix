@@ -343,3 +343,15 @@ correspondantes sont dans `security/exceptions.yaml`, à réexaminer au plus tar
   Skolastix est passé à Pillow 13 (conflit signalé par `pip check`). Absents des paquets livrés
   (installés depuis les fichiers verrouillés). À sortir dans un environnement à part, réservé à la
   vidéo de démonstration.
+- **À vérifier ou à configurer sur une vraie installation** (restés hors de portée de la VM de
+  développement) :
+  - le paquet `.deb` n'a jamais été installé sous un vrai systemd (unités durcies, exécuteur des calculs
+    à part, plusieurs workers : seuls les tests statiques les couvrent) ;
+  - les tests Playwright adaptés pendant l'audit n'ont pas été relancés ;
+  - PostgreSQL : donner `CREATEROLE` au rôle applicatif, sans quoi la restauration d'une sauvegarde est
+    refusée ;
+  - assistant IA : ajouter à `llm_base.allowed_hosts` l'hôte d'un fournisseur autre qu'Albert ;
+  - connexion par fournisseur d'identité : vérifier, fournisseur par fournisseur, s'il envoie
+    `email_verified`, et sinon décider s'il mérite `trust_email: true` (jamais essayé contre
+    EduConnect) — sans l'un des deux, l'administrateur désigné d'une base n'est pas rattaché à sa
+    première connexion.

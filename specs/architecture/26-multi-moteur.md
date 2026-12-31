@@ -416,7 +416,7 @@ Ce réglage est orthogonal à `timetable_solver.engine`, qui ne pilote que le mo
    paquets. L'arrêt « sans amélioration » est géré de la même façon. Un Worker est créé pour une
    passe et terminé ensuite (sa mémoire de travail, qui ne rétrécit jamais, est rendue au système).
    **Le moteur n'est compilé qu'une fois par page** (audit d'architecture
-   [FRONT-6](../audit_architecture.md#front-6) point 5, `wasmModule.ts`) : au premier besoin, le fil
+   [FRONT-6](../archive/audit_architecture.md#front-6) point 5, `wasmModule.ts`) : au premier besoin, le fil
    principal le compile par `WebAssembly.compileStreaming(fetch(url))` (compilation pendant le
    téléchargement ; repli sur `WebAssembly.compile` après téléchargement si le type
    `application/wasm` manque), garde le `WebAssembly.Module` pour la durée de la page et le transmet à
@@ -487,7 +487,7 @@ Le binaire WASM est servi par le backend avec un cache d'un an (nom de fichier v
     SolverForge le calcule avec `score_course_placement` ; le détail par contrainte est trié de la
     plus grave à la moins grave, sans les contraintes non déclenchées ;
   - en mode client (2026-12-29, audit d'architecture
-    [BACK-1](../audit_architecture.md#back-1)), le score passe **aussi par le Worker de la heatmap** :
+    [BACK-1](../archive/audit_architecture.md#back-1)), le score passe **aussi par le Worker de la heatmap** :
     plus aucune requête de score au serveur à chaque glisser-déposer (environ 10 000 requêtes SQL
     et 2,5 s de calcul serveur évitées par dépôt). Le branchement `fetchScore` (`solver.ts`)
     choisit la source selon le mode, comme `fetchHeatmap` ; le Worker reçoit un message `score`

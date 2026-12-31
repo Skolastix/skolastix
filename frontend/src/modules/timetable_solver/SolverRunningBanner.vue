@@ -1,6 +1,6 @@
 <!--
   Bandeau « calcul en cours » (audit d'architecture SEP-1 point 8 ; maquette
-  specs/audit_architecture/fig-resultat.png) : affiché partout où le voile ne l'est pas — chez les
+  specs/archive/audit_architecture/fig-resultat.png) : affiché partout où le voile ne l'est pas — chez les
   autres utilisateurs, et dans les autres onglets de l'auteur d'un calcul fait dans le navigateur.
   Rien ne bloque la lecture ; une écriture reçoit le refus 423 du serveur. Quand le calcul ne donne
   plus de nouvelles (bail échu), le bandeau le dit : la première écriture demandera confirmation

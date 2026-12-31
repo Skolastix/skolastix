@@ -1,5 +1,5 @@
-// Captures des maquettes de l'audit d'architecture (specs/audit_architecture.md).
-// Usage, depuis la racine du dépôt : node specs/audit_architecture/capture.mjs
+// Captures des maquettes de l'audit d'architecture (specs/archive/audit_architecture.md).
+// Usage, depuis la racine du dépôt : node specs/archive/audit_architecture/capture.mjs
 // Playwright est pris dans frontend/node_modules ; le navigateur est le Chromium du système
 // (CHROMIUM_PATH pour en désigner un autre).
 import { createRequire } from 'node:module';

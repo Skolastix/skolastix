@@ -2426,11 +2426,11 @@ garde un petit id mais pas la tête de liste), `HalfBoardService`
 
 ### AQ. Performance du front à l'échelle d'un gros établissement (audit FRONT-2 à FRONT-6, 2026-12-30)
 
-Vague 1 de l'[audit d'architecture](../audit_architecture.md) (section 6). Mesures « avant » de l'audit
+Vague 1 de l'[audit d'architecture](../archive/audit_architecture.md) (section 6). Mesures « avant » de l'audit
 sur la base de démonstration (827 cours) ; mesures « après » refaites sous Node avec la réactivité
-réelle de Vue et des cours synthétiques de 3 ko (voir `suivi_audit_architecture.md`, entrée 12).
+réelle de Vue et des cours synthétiques de 3 ko (voir `specs/archive/suivi_audit_architecture.md`, entrée 12).
 
-**1. Pas de copie de toute la grille au glisser-déposer ([FRONT-3](../audit_architecture.md#front-3)).**
+**1. Pas de copie de toute la grille au glisser-déposer ([FRONT-3](../archive/audit_architecture.md#front-3)).**
 `onMoveCourse`, `onUnassignCourse` et `onTogglePinCourse` (`timetable.ts`) copiaient tous les cours
 (`JSON.parse(JSON.stringify(courses))`) avant la mise à jour optimiste, pour pouvoir l'annuler : 81 à
 136 ms par dépôt sur la démo, 670 à 785 ms avec 4 000 cours. `patchCourseOptimistically` remplace le
@@ -2438,7 +2438,7 @@ seul cours touché par une copie modifiée et garde l'ancien objet, intact, pour
 (`snapshotPlaces` reste ce qui sert à « Annuler » le geste). Les cours renvoyés par le serveur sont
 appliqués en lot (`applyServerCourses` / `replaceCourses`, une seule table d'index).
 
-**2. Réactivité superficielle sur les gros volumes ([FRONT-2](../audit_architecture.md#front-2)).**
+**2. Réactivité superficielle sur les gros volumes ([FRONT-2](../archive/audit_architecture.md#front-2)).**
 - Plus de `watch` profond là où seuls les identifiants ou les références comptent :
   `SearchableSelect.vue` (options, chacune avec l'enregistrement lié complet), `GenericList.vue`
   (purge de la sélection : la référence et la longueur du tableau suffisent ; reconstruction des
@@ -2457,15 +2457,15 @@ appliqués en lot (`applyServerCourses` / `replaceCourses`, une seule table d'in
 - La grille ne lit plus `dataStore.courseMap` (copie du store, désormais superficielle) : `courses`
   reste la seule vérité, indexée par `courseById`.
 
-**3. Pages en parallèle et annulation ([FRONT-4](../audit_architecture.md#front-4), court terme).**
+**3. Pages en parallèle et annulation ([FRONT-4](../archive/audit_architecture.md#front-4), court terme).**
 Voir § 15.N : pages après la première en parallèle, `signal` transmis à `fetch` par toutes les
 `queryFn` (`App.vue`, `useGenericCache`, `useTimetableLists`, `useMenuGuidance`, `GenericPivot`,
 `GenericDashboard`, la grille, l'assistant IA). Quitter un écran ou changer de ressource interrompt les
 téléchargements en vol. *Non fait* : retirer des listes les champs calculés lourds
 (`student_previews`, 2,5 ko par cours) — aucun moyen côté front de ne pas les demander tant que la
-route de liste n'accepte pas `fields=` ([SEP-5](../audit_architecture.md#sep-5), temps 1, vague 2).
+route de liste n'accepte pas `fields=` ([SEP-5](../archive/audit_architecture.md#sep-5), temps 1, vague 2).
 
-**4. Visualiseur ([FRONT-5](../audit_architecture.md#front-5)).**
+**4. Visualiseur ([FRONT-5](../archive/audit_architecture.md#front-5)).**
 - **Cours par case** : `coursesByTimeslot`, un `computed` `Map<timeslot_id, Course[]>`
   (`TimetableGrid.vue`) ; chaque case lit les cours de son créneau, puis filtre ceux de sa ressource
   en mode « une grille par ressource », au lieu de filtrer tous les cours affichés.
@@ -2484,7 +2484,7 @@ route de liste n'accepte pas `fields=` ([SEP-5](../audit_architecture.md#sep-5),
   marqués périmés (`invalidateQueries`, sans relecture forcée). Le rechargement complet (`loadData()`
   sans argument) reste pour l'ouverture, le jeton d'écriture périmé et la fin d'un calcul.
 
-**5. Schéma de l'interface chargé une fois et mis en cache ([FRONT-6](../audit_architecture.md#front-6),
+**5. Schéma de l'interface chargé une fois et mis en cache ([FRONT-6](../archive/audit_architecture.md#front-6),
 point 2).**
 - **Serveur** (`ui_endpoints.py::ui_schema`) : pour chaque (schéma de l'application, modules
   inactifs de la base, langue), le schéma traduit est encodé en JSON **une fois**, compressé en gzip
@@ -2501,19 +2501,19 @@ point 2).**
   par `llm_base/context.ts`). Activer un module ou changer de langue passe par un rechargement de la
   page, donc par une nouvelle version.
 
-**6. Pages chargées à la demande ([FRONT-6](../audit_architecture.md#front-6), point 3).** Toutes les
+**6. Pages chargées à la demande ([FRONT-6](../archive/audit_architecture.md#front-6), point 3).** Toutes les
 routes (`routes.ts`), `App.vue` comprise, sont des `import()` : la page de connexion ne télécharge
 plus l'application, ni l'application la console d'instance. Fichiers chargés par `index.html`
 (`vite build`) : **432 ko → 203 ko bruts, 134 ko → 72 ko compressés** (entrée 273 → 98 ko, CSS
 d'entrée 74 → 20 ko ; `vendor` inchangé, 85 ko). `routes.test.ts` vérifie qu'aucune page n'est
 importée statiquement par `main.ts`.
 
-**7. Dépendance inutile retirée ([FRONT-6](../audit_architecture.md#front-6), point 4)** : `vue3-swatches`
+**7. Dépendance inutile retirée ([FRONT-6](../archive/audit_architecture.md#front-6), point 4)** : `vue3-swatches`
 (voir § 6.A) ; la référence `knip` du cliquet (§ 9.M) est à zéro.
 
 ### AR. Photos hors des listes : colonne chargée à la demande, vignette, adresse d'avatar (audit FRONT-7, 2026-12-30)
 
-[FRONT-7](../audit_architecture.md#front-7) de l'audit d'architecture. La photo d'un enseignant, d'un
+[FRONT-7](../archive/audit_architecture.md#front-7) de l'audit d'architecture. La photo d'un enseignant, d'un
 élève ou d'un personnel (champ binaire, § 15.Q) partait avec chaque ligne de liste, donc dans chaque
 liste de choix des widgets `many2one_avatar` et `many2many_tags_avatar` : sur une copie de la base de
 démonstration où chaque fiche a reçu une photo de 22 ko, 2,9 Mo pour la liste des enseignants,
@@ -2628,7 +2628,7 @@ de 16 octets par ligne, même nombre de requêtes ; requêtes d'un avatar avec l
 
 ### AS. Schéma lu par un seul service, relations chargées à la demande, listes projetées (audit GEN-2, FRONT-1, SEP-5 temps 1, 2026-12-30)
 
-**Le problème** ([FRONT-1](../audit_architecture.md#front-1), [GEN-2](../audit_architecture.md#gen-2)).
+**Le problème** ([FRONT-1](../archive/audit_architecture.md#front-1), [GEN-2](../archive/audit_architecture.md#gen-2)).
 Chaque écran téléchargeait **en entier** toutes les ressources liées à ses relations, pour remplir
 les listes de choix (`App.vue::loadFkOptionsForModel`, miroir `fkOptionsCache`), et forçait leur
 rechargement à chaque affichage (`refreshFkOptionsForResource` invalidait toujours avant de relire) :
@@ -2759,7 +2759,7 @@ nom lu par identifiant ; many2many : exclusion au serveur, couleur), `widgets/re
 
 ### AT. Toutes les listes d'une ressource servies par le serveur (audit SEP-5 temps 2, côté front, 2026-12-30)
 
-**Le problème** ([SEP-5](../audit_architecture.md#sep-5)). `GenericList` recevait **toute** la ressource
+**Le problème** ([SEP-5](../archive/audit_architecture.md#sep-5)). `GenericList` recevait **toute** la ressource
 (`fetchAllGenericItems`, pages de 500) puis filtrait, triait, regroupait, totalisait et paginait dans le
 navigateur, avec un portage TypeScript du langage de domaines : une charge proportionnelle à la taille
 de la base, et deux sémantiques du même langage. Le tableau de bord, le menu guidé et le tableau croisé

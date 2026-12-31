@@ -1,5 +1,5 @@
 """
-Restauration d'une sauvegarde : audit d'architecture du 2026-12-29, SEC-3 (specs/audit_architecture.md ;
+Restauration d'une sauvegarde : audit d'architecture du 2026-12-29, SEC-3 (specs/archive/audit_architecture.md ;
 architecture.md § 19.F ; core/db_admin_ops.py, core/restore_check.py).
 
 Les attaques de l'audit sont rejouées sur de VRAIES bases :

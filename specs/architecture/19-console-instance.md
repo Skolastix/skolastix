@@ -156,7 +156,7 @@ base n'y a plus de droit de console non plus (`is_db_admin`, `identity_exists_in
 
 ### E. Deux garanties de la console : identité liée à sa base, nom validé avant toute connexion
 
-Les deux failles critiques de l'audit d'architecture du 2026-12-29 (`audit_architecture.md`, SEC-1
+Les deux failles critiques de l'audit d'architecture du 2026-12-29 (`specs/archive/audit_architecture.md`, SEC-1
 et SEC-2), toutes deux démontrées sur deux copies de base, sont fermées par deux garanties.
 
 **1. Une identité locale n'administre que la base où son mot de passe a été vérifié (SEC-1).** La

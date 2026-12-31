@@ -1,6 +1,6 @@
 <!--
   Bandeau « nouvelle version » (audit d'architecture SEP-3, avancé avec SEP-1 ; maquette
-  specs/audit_architecture/fig-version.png) : le serveur sert une autre compilation de l'interface
+  specs/archive/audit_architecture/fig-version.png) : le serveur sert une autre compilation de l'interface
   que celle de cet onglet, ou a refusé son moteur de calcul. Recharger suffit : le service worker
   purge ses caches à chaque version, et les modifications déjà enregistrées sont en base. Voir
   services/appVersion.ts.

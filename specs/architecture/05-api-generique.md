@@ -252,9 +252,9 @@ Quand une cascade fait plusieurs écritures successives (ex: supprimer puis recr
 
 ### H. Projection `fields=`, champs calculés par lot, recherche par nom (2026-12-30)
 
-Audit d'architecture du 2026-12-29, [SEP-5](../audit_architecture.md#sep-5) temps 1,
-[BACK-2](../audit_architecture.md#back-2), [FRONT-1](../audit_architecture.md#front-1) (côté serveur) et
-[GEN-6](../audit_architecture.md#gen-6) point 3. Le but : rendre chaque lecture bon marché, quelle que
+Audit d'architecture du 2026-12-29, [SEP-5](../archive/audit_architecture.md#sep-5) temps 1,
+[BACK-2](../archive/audit_architecture.md#back-2), [FRONT-1](../archive/audit_architecture.md#front-1) (côté serveur) et
+[GEN-6](../archive/audit_architecture.md#gen-6) point 3. Le but : rendre chaque lecture bon marché, quelle que
 soit la taille de la page — c'est le préalable du mode serveur unique des listes (SEP-5 temps 2).
 
 **1. Projection, comme le `read(fields)` d'Odoo.** `GET /api/generic/{ressource}?fields=a,b,c` et
@@ -373,7 +373,7 @@ démo) : la projection l'évite dans une liste qui ne l'affiche pas. Budgets : �
 
 ### I. Recherche au serveur : `domain=`, `order=`, `read_group`, champs calculés (2026-12-30)
 
-Audit d'architecture du 2026-12-29, [SEP-5](../audit_architecture.md#sep-5) temps 2, **côté serveur**.
+Audit d'architecture du 2026-12-29, [SEP-5](../archive/audit_architecture.md#sep-5) temps 2, **côté serveur**.
 Le serveur sait désormais filtrer, trier, paginer et regrouper toute ressource lui-même, avec le
 langage de domaines des droits ; depuis le temps 2 côté front (§ 15.AT), toute liste d'une ressource
 passe par lui (le navigateur ne filtre, ne trie ni ne regroupe plus en TypeScript). Le code : `core/api/search.py`

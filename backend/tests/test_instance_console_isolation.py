@@ -1,6 +1,6 @@
 """
 Console d'instance : les deux failles critiques de l'audit d'architecture du 2026-12-29
-(specs/audit_architecture.md, SEC-1 et SEC-2), rejouées sur de VRAIES bases SQLite, dans un dossier
+(specs/archive/audit_architecture.md, SEC-1 et SEC-2), rejouées sur de VRAIES bases SQLite, dans un dossier
 temporaire, à travers les routes HTTP (api/instance_endpoints.py).
 
 - SEC-1 : l'administrateur d'une base A donne à son compte local l'identifiant de l'administrateur

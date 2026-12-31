@@ -48,7 +48,7 @@ de l'audit initial aussi par l'outil propre à chaque famille (`pip-audit`, `npm
 `security/audit_exceptions.py` en tire les options d'exclusion de chaque outil (pour osv-scanner,
 un fichier de configuration dont chaque exclusion vaut jusqu'à sa date de réexamen,
 `effectiveUntil`) et signale les exceptions échues (`check`). Audit initial et exceptions
-accordées : `specs/audit_architecture.md`, section « Dépendances ». L'audit tourne en CI chaque
+accordées : `specs/archive/audit_architecture.md`, section « Dépendances ». L'audit tourne en CI chaque
 semaine et à chaque changement d'un fichier de dépendances (`dependency-audit.yml`, § 27.K) ;
 `.github/dependabot.yml` propose les montées de version.
 
@@ -490,8 +490,8 @@ Python embarqué, puis purge.
 
 ### K. Intégration continue : `ci.yml` et `dependency-audit.yml` (2026-12-29)
 
-Audit d'architecture du 2026-12-29, [TRANS-1](../audit_architecture.md#trans-1), avec la vague 0 bis
-(point 5) et [TRANS-2](../audit_architecture.md#trans-2) point 1. Avant, les tests ne tournaient qu'au
+Audit d'architecture du 2026-12-29, [TRANS-1](../archive/audit_architecture.md#trans-1), avec la vague 0 bis
+(point 5) et [TRANS-2](../archive/audit_architecture.md#trans-2) point 1. Avant, les tests ne tournaient qu'au
 moment de publier une version (`release.yml`, lancé à la main).
 
 **`.github/workflows/ci.yml`**, à chaque poussée (toutes les branches) et à chaque demande de fusion

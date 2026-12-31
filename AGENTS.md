@@ -16,11 +16,6 @@ Contexte du projet, à lire avant d'intervenir :
     séances datées, les modules à venir, et le menu « Gestion quotidienne » (visualiseur daté,
     séances, absences ; maquettes dans
     [reflexion_annees_versions_edt_quotidien/](specs/reflexion_annees_versions_edt_quotidien/)) ;
-  - [audit_architecture.md](specs/audit_architecture.md) — audit d'architecture du 2026-12-29
-    (séparation front/back, modularité, généricité, performances front et back, sécurité) :
-    constats mesurés, deux failles critiques de la console d'instance, décisions du 2026-12-29,
-    plan d'action par vagues qui range chaque recommandation ; maquettes dans
-    [audit_architecture/](specs/audit_architecture/) ;
   - [archive/](specs/archive/) — documents de chantiers terminés ou de réflexion, dont
     [plan_migration_multi_solver.md](specs/archive/plan_migration_multi_solver.md) (migration vers
     SolverForge, distribution Windows, déploiement…),
@@ -68,7 +63,12 @@ Contexte du projet, à lire avant d'intervenir :
     [proposition_parametres_systeme.md](specs/archive/proposition_parametres_systeme.md) (page
     **Paramètres › Réglages** façon `res.config.settings` d'Odoo) et
     [proposition_texte_mis_en_forme.md](specs/archive/proposition_texte_mis_en_forme.md) (éditeur
-    de texte mis en forme : HTML nettoyé, barre fixe, TipTap, `type: "richtext"`).
+    de texte mis en forme : HTML nettoyé, barre fixe, TipTap, `type: "richtext"`),
+    ainsi que l'audit d'architecture du 2026-12-29 et sa mise en œuvre, terminés le 2026-12-31 :
+    [audit_architecture.md](specs/archive/audit_architecture.md) (constats, décisions, plan par
+    vagues ; maquettes dans [audit_architecture/](specs/archive/audit_architecture/)) et
+    [suivi_audit_architecture.md](specs/archive/suivi_audit_architecture.md) (journal des 43
+    étapes, tableau des décisions ; restes dans `roadmap.md` §§ 11 et 14).
 - Principes de développement : section ci-dessous.
 - Installation et démarrage : `install.sh` (installation et mise à jour), `start_services.sh`
   (développement), `deploy/` (production) — voir [user_doc/superadmin_doc.md](user_doc/superadmin_doc.md).
