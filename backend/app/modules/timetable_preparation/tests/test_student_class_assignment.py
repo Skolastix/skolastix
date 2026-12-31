@@ -393,3 +393,25 @@ class TestScoreRapporteALaPartAttendue:
 
         redoublants = {plan["assignments"][s.id] for s in plan["students_by_id"].values() if s.doublement}
         assert len(redoublants) == 1
+
+
+class TestPlafondParDefaut:
+    """Sans effectif prévisionnel, la classe prend pour plafond la capacité de son MEF (2026-12-31)."""
+
+    def test_capacite_du_mef_sans_effectif_previsionnel(self, db_session):
+        _, ref_grade, mef, divisions = _make_scaffold(db_session, division_count=2, forecast_per_division=0)
+        mef.update(db_session, {"max_students_per_class": 2})
+        for i in range(5):
+            _make_student(db_session, divisions[0], mef, first_name=f"E{i}")
+
+        wizard = WizardStudentClassAssignment(id=1)
+        preview = wizard.rpc_preview(db_session, ref_grade.id, **_default_criteria())
+
+        assert [row["capacity_label"] for row in preview["division_rows"]] == ["2 (capacité du MEF)"] * 2
+        assert any("au-delà de l'effectif prévu" in row["reason"] for row in preview["issue_rows"])
+
+    def test_effectif_previsionnel_prioritaire(self, db_session):
+        _, ref_grade, mef, divisions = _make_scaffold(db_session, division_count=2, forecast_per_division=4)
+        _make_student(db_session, divisions[0], mef)
+        plan = _compute_class_assignment_plan(db_session, ref_grade.id, _default_criteria())
+        assert set(plan["capacity"].values()) == {4} and not plan["capacity_from_mef"]

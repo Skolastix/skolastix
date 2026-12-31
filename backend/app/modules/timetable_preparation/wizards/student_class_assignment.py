@@ -178,11 +178,23 @@ def _compute_class_assignment_plan(db: Session, ref_grade_id: int, criteria_raw:
         )
     target_divisions = [db.get(Division, did) for did in division_ids]
 
+    # Plafond de chaque classe : son effectif prévisionnel (somme de ses liens MEF), sinon la
+    # « Capacité maximale par classe » de ses MEF (la plus grande, une classe pouvant mêler un MEF à
+    # petit effectif et un MEF ordinaire) — 2026-12-31 : sans effectif prévisionnel, la classe
+    # n'avait aucun plafond (« Illimité »).
     capacity: dict[int, Optional[int]] = {}
+    capacity_from_mef: set = set()
     valid_divisions_for_mef: dict[int, set] = {}
     for did in division_ids:
-        total = sum(md.forecast_student_count for md in mef_divisions if md.division_id == did)
-        capacity[did] = total or None
+        links = [md for md in mef_divisions if md.division_id == did]
+        total = sum(md.forecast_student_count or 0 for md in links)
+        if total:
+            capacity[did] = total
+            continue
+        mef_maxima = [md.mef.max_students_per_class for md in links if md.mef and md.mef.max_students_per_class]
+        capacity[did] = max(mef_maxima) if mef_maxima else None
+        if capacity[did] is not None:
+            capacity_from_mef.add(did)
     for md in mef_divisions:
         valid_divisions_for_mef.setdefault(md.mef_id, set()).add(md.division_id)
 
@@ -333,6 +345,7 @@ def _compute_class_assignment_plan(db: Session, ref_grade_id: int, criteria_raw:
         "ref_grade": ref_grade,
         "target_divisions": target_divisions,
         "capacity": capacity,
+        "capacity_from_mef": capacity_from_mef,
         "assignments": assignments,
         "division_count": division_count,
         "students_by_id": students_by_id,
@@ -366,7 +379,10 @@ def _render_division_rows(plan: dict) -> list[dict]:
         rows.append({
             "id": i,
             "division_label": division.name,
-            "capacity_label": str(capacity) if capacity is not None else "Illimité",
+            "capacity_label": (
+                _("{n} (capacité du MEF)", n=capacity) if division.id in plan["capacity_from_mef"]
+                else str(capacity) if capacity is not None else _("Illimité")
+            ),
             "assigned_count": plan["division_count"].get(division.id, 0),
         })
     return rows

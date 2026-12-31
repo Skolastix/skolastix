@@ -1486,3 +1486,9 @@ msgstr "Proposed class"
 
 msgid "Raison"
 msgstr "Reason"
+
+msgid "{n} (capacité du MEF)"
+msgstr "{n} (MEF capacity)"
+
+msgid "Illimité"
+msgstr "Unlimited"
