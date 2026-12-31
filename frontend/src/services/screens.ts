@@ -20,6 +20,8 @@ export interface Screen {
   resources: string[];
   /** Composant du premier panneau (GenericList, TimetableGrid…) : la nature de l'écran. */
   component?: string;
+  /** Ressources dont c'est l'écran de référence (`defaultFor` du ui.json, voir screenForResource). */
+  defaultFor?: string[];
   /** Panneaux de la feuille, tels que ui.json les déclare (listConfig, formConfig…) : la fiche en
    *  fenêtre d'une ressource (AppHost.openRecordForm) reprend la mise en page de son écran. */
   panels?: Panel[];
@@ -41,6 +43,7 @@ function collect(nodes: readonly (MenuNode | null | undefined)[], parents: { id:
         title: chain.map((entry) => entry.title).filter(Boolean).join(' › '),
         resources,
         component: panels.find((panel) => panel?.component)?.component,
+        defaultFor: node.defaultFor || undefined,
         panels,
       });
     }
@@ -72,9 +75,19 @@ export function screenUrl(screen: Screen, options: { ids?: (string | number)[]; 
   return buildUrl(screen.path, { ids: options.ids || [], domain: options.domain || [], groupBy: [], sort: null, perPage: null, page: null });
 }
 
-/** Le premier écran qui affiche une ressource, de préférence en liste (panneau maître). */
+/**
+ * L'écran d'une ressource (« Ouvrir dans l'écran », lien vers un enregistrement lié, tuile,
+ * assistant, mise en page de la fiche en fenêtre — architecture.md § 33.E) : celui que le ui.json
+ * désigne (`defaultFor`, l'action par défaut d'un modèle dans Odoo), sinon le premier du menu qui la
+ * montre en **liste** dans son premier panneau, sinon le premier qui la montre dans son premier
+ * panneau (tableau croisé, grille…), sinon dans n'importe quel panneau. Une liste d'abord : c'est
+ * là qu'un filtre par identifiants s'applique et qu'un enregistrement s'ouvre.
+ */
 export function screenForResource(screens: Screen[], resource: string): Screen | undefined {
-  return screens.find((screen) => screen.resources[0] === resource) || screens.find((screen) => screen.resources.includes(resource));
+  return screens.find((screen) => screen.defaultFor?.includes(resource))
+    || screens.find((screen) => screen.resources[0] === resource && screen.component === 'GenericList')
+    || screens.find((screen) => screen.resources[0] === resource)
+    || screens.find((screen) => screen.resources.includes(resource));
 }
 
 /** L'écran d'identifiant `id` (feuille du menu), s'il est accessible à l'utilisateur. */

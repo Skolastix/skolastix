@@ -63,6 +63,37 @@ class TestRealUiJson:
                     yield from deeper(node.get("children"), depth + 1)
         assert list(deeper(data, 0)) == []
 
+    def test_default_screens_are_unique_and_show_their_resource(self):
+        # Écran de référence d'une ressource (`defaultFor`, services/screens.ts::screenForResource) :
+        # un seul par ressource — sinon l'ordre du menu trancherait de nouveau en silence —, sur une
+        # feuille qui montre vraiment cette ressource dans l'un de ses panneaux.
+        from backend.app.core.modules.ui import assembled_ui, menus_for_output
+        data = menus_for_output(assembled_ui())
+        owners: dict[str, list[str]] = {}
+        wrong: list[str] = []
+
+        def resources_of(panels):
+            for panel in panels or []:
+                if isinstance(panel, dict):
+                    if panel.get("resourceKey"):
+                        yield panel["resourceKey"]
+                    yield from resources_of(panel.get("panels") or panel.get("children"))
+
+        def walk(nodes):
+            for node in nodes or []:
+                if not isinstance(node, dict):
+                    continue
+                shown = set(resources_of(node.get("panels")))
+                for resource in node.get("defaultFor") or []:
+                    owners.setdefault(resource, []).append(node["id"])
+                    if resource not in shown:
+                        wrong.append(f"{node['id']} ne montre pas {resource}")
+                walk(node.get("children"))
+        walk(data)
+        assert not wrong, wrong
+        assert {resource: ids for resource, ids in owners.items() if len(ids) > 1} == {}
+        assert owners.get("services") == ["services_list_setting"]
+
     def test_every_screen_target_exists(self):
         # Les tuiles du tableau de bord (et tout élément qui ouvre un écran) le désignent par l'id
         # de sa feuille de menu (`"screen": "teachers_setting"`). Aplatir un menu (retirer un

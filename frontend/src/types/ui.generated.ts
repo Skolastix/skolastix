@@ -215,6 +215,8 @@ export interface components {
              * @enum {string}
              */
             layout?: "VERTICAL" | "HORIZONTAL";
+            /** @description Écran de référence de ces ressources (resourceKey) : celui qu'ouvrent « Ouvrir dans l'écran », le lien vers un enregistrement lié, une tuile ou l'assistant, et dont la fiche en fenêtre reprend la mise en page — l'action par défaut d'un modèle dans Odoo. Un seul écran par ressource. */
+            defaultFor?: string[];
             children?: components["schemas"]["MenuNode"][];
             panels?: components["schemas"]["PanelConfig"][];
             /** @description Feuille « action » : un clic ouvre un assistant, sans changer d'écran. */

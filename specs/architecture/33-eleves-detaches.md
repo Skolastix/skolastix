@@ -153,7 +153,16 @@ déclarées n'en reçoit pas davantage. Test : `GenericListModal.columns.test.ts
 sur l'écran de leur ressource, filtré sur eux (`services/openings.ts::runOpening` : `{resource, ids
 ou domain, target}` ; l'écran est celui de `screenForResource`, la liste filtrée par le domaine
 `[["id", "in", ids]]` ; `target: "new"` avec un seul enregistrement : sa fiche en fenêtre). Deux
-usages génériques :
+usages génériques (plus bas). **Écran d'une ressource** (`screenForResource`, 2026-12-31), servi à
+toutes les ouvertures, aux liens vers un enregistrement lié, aux tuiles, à l'assistant et à la mise en
+page de la fiche en fenêtre : l'écran que le ui.json **désigne** — `"defaultFor": ["services"]` sur
+une feuille du menu, l'action par défaut d'un modèle dans Odoo ; un seul par ressource, sur une
+feuille qui la montre (`test_ui_json.py`) —, sinon le premier du menu qui la montre **en liste**
+(`GenericList`) dans son premier panneau, sinon dans son premier panneau (tableau croisé,
+grille…), sinon dans n'importe quel panneau. Avant, l'ordre du menu tranchait seul : un tableau
+croisé de services placé avant la liste aurait reçu un filtre par identifiants sans effet. Les
+services désignent « Tous les services (alignements) ». Test : `services/screens.test.ts`.
+Usages :
 - **une méthode appelée par une action** (par ligne, ou groupée `bulk_api`) peut renvoyer
   `{"open": {...}}`, que `useListActions.ts` exécute — à la façon d'une action
   `ir.actions.act_window` qu'une méthode d'Odoo renvoie au client. Le filtre est calculé par le

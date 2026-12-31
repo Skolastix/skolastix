@@ -534,6 +534,10 @@ class MenuNode(UiModel):
     step: Optional[str] = Field(None, description="Étape du tableau de bord que suit ce sous-groupe d'une rubrique guidée.")
     wideScreenOnly: Optional[bool] = Field(None, description="Entrée masquée sur les écrans de moins de 640 px.")
     layout: Optional[Literal["VERTICAL", "HORIZONTAL"]] = Field(None, description="Panneaux côte à côte, ou empilés.")
+    defaultFor: Optional[List[str]] = Field(
+        None, description="Écran de référence de ces ressources (resourceKey) : celui qu'ouvrent « Ouvrir dans "
+        "l'écran », le lien vers un enregistrement lié, une tuile ou l'assistant, et dont la fiche en fenêtre reprend "
+        "la mise en page — l'action par défaut d'un modèle dans Odoo. Un seul écran par ressource.")
     children: Optional[List["MenuNode"]] = None
     panels: Optional[List[PanelConfig]] = None
     action: Optional[MenuAction] = Field(None, description="Feuille « action » : un clic ouvre un assistant, sans changer d'écran.")
