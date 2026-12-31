@@ -4046,7 +4046,7 @@ Rien n'a changé à l'écran. La question, pour chacun : faut-il l'activer ?
   de Pydantic, en clair ») ; `spec.md` **FR-023 ter** : une phrase « **Bornes des nombres** » ajoutée
   avant « Mécanisme : », et « , et § 5.L » au renvoi (seul passage touché).
 - **Écarts et restes** :
-  - **déclaration incohérente, à décider** : `Division.student_count` déclare `min: 1` avec une valeur
+  - **déclaration incohérente — décidé le 2026-12-31 : `min: 0`** (corrigé dans `base_school/models/division.py`, la valeur par défaut 0 et les classes à 0 sont donc dans les bornes ; la fiche ne bloque plus une classe à 0). Constat d'origine : `Division.student_count` déclarait `min: 1` avec une valeur
     par défaut 0, et les 33 classes de la démonstration sont à 0. Le serveur refuse désormais 0 écrit
     explicitement (API, import) ; la fiche d'une classe le refusait déjà (`checkValidity` du champ
     nombre, d'après le code — non vérifié dans le navigateur), y compris pour modifier un autre champ

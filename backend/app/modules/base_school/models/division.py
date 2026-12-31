@@ -17,7 +17,7 @@ class Division(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     code: Mapped[str] = mapped_column(String(30), unique=True, index=True, nullable=False, info={"copy": mark_as_copy, "label": N_("Code de la classe"), "placeholder": N_("ex: 6EME_A")})
     name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Nom de la classe"), "placeholder": N_("ex: 6ème A")})
-    student_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": N_("Nombre d'élèves"), "min": 1, "max": 50})
+    student_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": N_("Nombre d'élèves"), "min": 0, "max": 50})
     color: Mapped[str] = mapped_column(String(7), nullable=False, default="#CCCCCC", info={"label": N_("Couleur"), "type": "color", "placeholder": N_("ex: #3498DB")})
     # is_excluded_from_sts : ajouté par le module timetable_french (exclusion de la remontée STS).
 
