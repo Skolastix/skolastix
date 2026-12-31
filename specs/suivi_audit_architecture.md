@@ -3864,7 +3864,9 @@ Rien n'a changé à l'écran. La question, pour chacun : faut-il l'activer ?
   affichée **deux fois** (invalidation du panneau, puis celle de la grille par préfixe ; mesuré sur les
   enseignants) — comme avant, hors du périmètre (le rechargement garde son invalidation, voulue) ;
   piste : une invalidation par la grille limitée à sa propre clé (`exact`) et les listes marquées
-  périmées sans relecture (`refetchType: 'none'`), le panneau affiché étant relu par `reloadAll` ;
+  périmées sans relecture (`refetchType: 'none'`), le panneau affiché étant relu par `reloadAll` —
+  **décidé le 2026-12-31 : limite connue, gardée** (la piste laisserait périmées les autres listes
+  visibles de ces ressources ; § 15.AT « Fraîcheur des données ») ;
   (2) le même préfixe fait relire la liste affichée d'une ressource de la grille quand une fin de
   calcul suivie dans l'onglet recharge la grille (voulu : les données ont changé).
 

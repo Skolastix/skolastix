@@ -3077,8 +3077,12 @@ Mesuré sur une copie de la base de démo (serveur à part, Chromium sans tête,
 écran, lectures de la première page de la liste affichée) : Élèves `1-2-2-1-2-2-1-1` avant, une à
 chaque chargement après ; Enseignants `1-3-3-1-1-1-1-1` avant, une à chaque chargement après ; 36
 requêtes d'API par chargement après, 36 à 38 avant. Un jeton périmé simulé
-(`write-token:stale`) relit toujours la liste affichée. **Reste** : ce rechargement-là la lit deux
-fois (invalidation du panneau, puis préfixe de la grille), comme avant.
+(`write-token:stale`) relit toujours la liste affichée. **Limite connue, gardée** (décision du
+2026-12-31) : ce rechargement-là la lit deux fois (invalidation du panneau, puis préfixe de la
+grille). C'est rare (fin d'un calcul lancé ailleurs) et peu coûteux ; la correction envisagée —
+grille limitée à sa propre clé, autres listes marquées périmées sans relecture (`refetchType:
+'none'`) — laisserait périmées les autres listes visibles de ces ressources (liste de détail, fenêtre
+de liste, comptages), sauf à les relire une à une : écartée.
 
 **Tests** : `components/GenericList.freshness.test.ts` (réglage de l'application ; liste revisitée
 affichée depuis le cache, sans grisé, relue en une requête puis mise à jour ; autre vue grisée
