@@ -25,6 +25,7 @@
   {"panel": "base_school.subjects_form", "after_field": "code", "insert": [{"key": "code_nomenclature", "readOnly": false}]},
   {"panel": "base_school.students_form", "into": "page_etat_civil", "after": "group_etat_civil", "insert": [{"id": "group_identifiants", "type": "group", "label": "Identifiants", "col": 2, "children": [{"key": "national_id"}, {"key": "ine_bea"}, {"key": "elenoet"}, {"key": "siecle_id"}]}]},
   {"panel": "base_school.mefs_form", "after_field": "name", "insert": [{"key": "code_national", "readOnly": false}]},
+  {"panel": "base_school.mefs_list", "collection": "columns", "before": "name", "insert": {"code_national": {"visibleByDefault": false}}},
   {"panel": "base_school.schools_form", "before_field": "name", "insert": [{"key": "uai", "readOnly": false}]},
   {"panel": "base_school.schools_form", "after_field": "sigle", "insert": [{"key": "academie_id"}]},
   {"panel": "base_school.schools_form", "after_field": "po_box", "insert": [{"key": "cedex", "readOnly": false}]},

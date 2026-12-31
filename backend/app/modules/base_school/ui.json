@@ -30,9 +30,6 @@
                     "school_id": {
                       "visibleByDefault": false
                     },
-                    "code_national": {
-                      "visibleByDefault": false
-                    },
                     "name": {
                       "visibleByDefault": true
                     },
