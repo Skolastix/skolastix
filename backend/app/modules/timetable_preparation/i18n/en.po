@@ -105,6 +105,11 @@ msgstr "Students in reduced-size group"
 msgid "Durée totale"
 msgstr "Total duration"
 
+#: backend/app/modules/timetable_preparation/models/mef.py:42
+#: backend/app/modules/timetable_preparation/models/service_planning.py:629
+msgid "Durée hebdo totale"
+msgstr "Total weekly duration"
+
 #: backend/app/modules/timetable_preparation/models/mef.py:30
 #: backend/app/modules/timetable_preparation/models/service_planning.py:554
 msgid "Durée hebdo classe entière (min)"

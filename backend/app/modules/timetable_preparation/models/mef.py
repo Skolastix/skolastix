@@ -39,7 +39,7 @@ class MefServicePlanning(ModelExtension):
     weighting_coefficient_ref = relationship("RefWeightingCoefficient", info={"after": None})
 
     # Même calcul en Python et en SQL (`hybrid_property`, architecture.md § 5.I).
-    @exposed(info={"type": "duration", "readOnly": True, "after": "display_name", "aggregator": "sum"})
+    @exposed(info={"label": N_("Durée hebdo totale"), "type": "duration", "readOnly": True, "after": "display_name", "aggregator": "sum"})
     @hybrid_property
     def total_weekly_duration_minutes(self) -> int:
         return total_weekly_duration(self)
