@@ -3,7 +3,7 @@
  * service). Le serveur ne met pas les noms de ses lignes dans `relation_names` : le tableau les lit sur
  * la ressource enfant, en une requête (2026-12-31 — sinon « Élément n° … », puis le résumé
  * « N valeur(s) »). Sans effet sur une cellule dont les noms sont connus (many2many) ni sur une cellule
- * qui agrège.
+ * qui agrège. Chaque valeur s'affiche en étiquette, jamais résumée en « N valeur(s) ».
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ref } from 'vue';
@@ -62,7 +62,7 @@ describe('GenericPivot — noms des lignes d\'une relation possédée', () => {
     expect(searchAllGenericList).toHaveBeenCalledTimes(1);
     expect(searchAllGenericList.mock.calls[0][0]).toBe('lesson_parts');
     expect(searchAllGenericList.mock.calls[0][1]).toMatchObject({ fields: ['id', 'display_name'], domain: [['id', 'in', [101, 102]]] });
-    expect(w.find('.pivot-cell-list-summary').text()).toBe('3×1h, 1×1h30');
+    expect(w.findAll('.pivot-cell-tag').map((tag) => tag.text())).toEqual(['3×1h', '1×1h30']);
     w.unmount();
   });
 
@@ -70,7 +70,17 @@ describe('GenericPivot — noms des lignes d\'une relation possédée', () => {
     const w = monter({ type: 'list', field: 'teacher_ids' });
     await flushPromises();
     expect(searchAllGenericList).not.toHaveBeenCalled();
-    expect(w.find('.pivot-cell-list-summary').text()).toBe('Marie Bernard');
+    expect(w.findAll('.pivot-cell-tag').map((tag) => tag.text())).toEqual(['Marie Bernard']);
+    w.unmount();
+  });
+
+  it('beaucoup de valeurs : toutes en étiquettes, sans résumé', async () => {
+    searchAllGenericList.mockResolvedValue({ total: 2, items: [
+      { id: 101, display_name: 'Une répartition au nom très long' }, { id: 102, display_name: 'Une autre répartition au nom long' }] });
+    const w = monter({ type: 'list', field: 'part_ids' });
+    await flushPromises();
+    expect(w.findAll('.pivot-cell-tag')).toHaveLength(2);
+    expect(w.text()).not.toContain('valeur(s)');
     w.unmount();
   });
 

@@ -140,7 +140,12 @@
                     <span class="pivot-cell-value">{{ formatMeasure(cellMeasure(row.key, col.values[0]), matrixCell.field) }}</span>
                   </template>
                   <template v-else>
-                    <span class="pivot-cell-value pivot-cell-list-summary">{{ listCellSummary(row.key, col.values[0]).label }}</span>
+                    <!-- Une étiquette par valeur, sur plusieurs lignes si besoin (2026-12-31) : le résumé
+                         « N valeur(s) » cachait les valeurs dès 40 caractères. -->
+                    <span class="pivot-cell-value pivot-cell-list-summary">
+                      <span v-for="(tag, index) in listCellSummary(row.key, col.values[0]).labels" :key="index" class="pivot-cell-tag">{{ tag }}</span>
+                      <template v-if="listCellSummary(row.key, col.values[0]).labels.length === 0">—</template>
+                    </span>
                     <button
                       v-if="hasCellContent(row.key, col.values[0])"
                       class="btn-edit-cell"
@@ -246,6 +251,7 @@ import { formatDuration, formatNumber } from '../utils/format';
 import { $gettext, $ngettext } from '../i18n';
 import { selectionConditionMet } from '../utils/fieldExpressions';
 import { fallbackRelationLabel, relationNamesOf } from '../utils/relationNames';
+import { readChildRecordNames } from '../utils/childRecordNames';
 import type { PivotConfig, PivotDimension } from '../types/ui';
 
 const queryClient = useQueryClient();
@@ -610,14 +616,12 @@ function formatMeasure(total: number, field: string): string | number {
   return isDurationField(field) ? formatDuration(total) : formatNumber(total);
 }
 
-function listCellSummary(rowKey: string, colVal: string): { label: string; childIds: number[] } {
+// Valeurs d'une cellule « liste » : leurs noms, chacun affiché en étiquette.
+function listCellSummary(rowKey: string, colVal: string): { labels: string[]; childIds: number[] } {
   const svcIds = cellRecordIdsFor(rowKey, colVal);
   const childField = matrixCell.value.field;
   const childIds = Array.from(new Set(svcIds.flatMap(id => recordsById.value[id]?.[childField] || [])));
-  const labels = childIds.map(cid => nameOf(childField, cid));
-  const joined = labels.join(', ');
-  const label = joined.length > 40 ? $ngettext('%{count} valeur(s)', '%{count} valeur(s)', labels.length, { count: labels.length }) : (joined || '—');
-  return { label, childIds };
+  return { labels: childIds.map(cid => nameOf(childField, cid)), childIds };
 }
 
 function cellColor(rowKey: string, colVal: string): string | null {
@@ -714,6 +718,32 @@ function openCell(rowKey: string, colVal: string) {
       columns: { [matrixCell.value.field]: { visibleByDefault: true } },
     },
   };
+}
+
+// Cellules « liste » sur une relation possédée (one2many, ex. repartition_ids) : le serveur ne met pas
+// leurs noms dans les lignes (`relation_names`) ; ceux qui manquent se lisent sur la ressource enfant,
+// en une requête (2026-12-31 — sans quoi « Élément n° … », et le résumé « N valeur(s) »). Sans effet
+// pour un tableau sans cellule « liste », ou dont tous les noms sont connus (many2many). Un échec garde
+// l'affichage de repli.
+async function completeListCellNames() {
+  if (matrixCell.value.type !== 'list') return;
+  const field = matrixCell.value.field;
+  const resource = fieldResource(field);
+  if (!resource) return;
+  const known = nameMaps.value[field] || {};
+  const missing = new Set<string>();
+  for (const row of records.value) {
+    const ids = row[field];
+    if (!Array.isArray(ids)) continue;
+    for (const id of ids) if (!(String(id) in known)) missing.add(String(id));
+  }
+  if (missing.size === 0) return;
+  try {
+    const names = await readChildRecordNames(resource, missing);
+    nameMaps.value = { ...nameMaps.value, [field]: { ...known, ...names } };
+  } catch {
+    // Noms indisponibles : « Élément n° … » reste affiché.
+  }
 }
 
 // Noms des liens lus dans les lignes (`relation_names`) : axes, colonnes, groupes de colonnes,
@@ -900,6 +930,7 @@ async function loadRecords(readWith: Reader = fromServer) {
   records.value = res.items || [];
   collectNames(records.value);
   for (const [field, map] of Object.entries(names)) nameMaps.value[field] = { ...map, ...nameMaps.value[field] };
+  await completeListCellNames();
   columnMeta.value = meta ?? columnMetaFromRecords();
 }
 
@@ -1152,8 +1183,24 @@ onMounted(loadAll);
 }
 
 .pivot-cell-list-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 3px;
   color: var(--color-text-secondary);
   font-size: var(--text-xs);
+}
+
+/* Une valeur d'une cellule « liste » : un léger fond gris, sans bordure, comme les étiquettes des
+   listes (variante C retenue le 2026-12-31, specs/archive/proposition_pivot_etiquettes/). */
+.pivot-cell-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 5px;
+  border-radius: 4px;
+  background-color: var(--color-bg-muted);
+  color: var(--color-text);
+  white-space: nowrap;
+  line-height: 1.45;
 }
 
 .btn-edit-cell {
