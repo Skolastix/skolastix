@@ -236,7 +236,7 @@ class WidgetParams(UiModel):
 
 # Nature d'un nœud de mise en page ; tout autre `type` posé sur un objet qui porte une `key` est le
 # type du widget d'un champ (formLayout.ts::LAYOUT_NODE_TYPES).
-LAYOUT_TYPES = ("group", "page", "notebook", "separator", "newline")
+LAYOUT_TYPES = ("group", "page", "notebook", "separator", "newline", "alert")
 
 
 class FieldRef(UiModel):
@@ -263,7 +263,7 @@ class FieldRef(UiModel):
 class LayoutNode(UiModel):
     """Groupe, onglet, carnet d'onglets, séparateur ou saut de ligne d'une fiche (comme Odoo)."""
 
-    type: Literal["group", "page", "notebook", "separator", "newline"]
+    type: Literal["group", "page", "notebook", "separator", "newline", "alert"]
     id: Optional[str] = Field(None, description="Identifiant visé par les autres modules (`into`), retiré à la sortie.")
     label: Optional[str] = Field(None, description="Titre du groupe, de l'onglet ou du séparateur.")
     col: Optional[int] = None
@@ -273,6 +273,9 @@ class LayoutNode(UiModel):
     folded: Optional[bool] = None
     summary: Optional[str] = None
     children: Optional[List["FormElement"]] = None
+    # Bandeau (`"type": "alert"`) : texte `label`, gravité, masqué tant que `invisible` est vrai.
+    severity: Optional[Literal["info", "warning", "danger"]] = None
+    invisible: Optional[Condition] = None
 
 
 class GridConfig(UiModel):
@@ -465,6 +468,8 @@ class TileConfig(UiModel):
     categories: Optional[List[TileCategory]] = None
     overDomain: Optional[Domain] = None
     populationLabel: Optional[str] = None
+    singleRecordAction: Optional[str] = Field(
+        None, description="Action du modèle ouverte directement sur la ligne, au clic, quand la tuile n'en compte qu'une.")
 
 
 # ------------------------------------------------------------------------------------------------

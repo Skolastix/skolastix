@@ -108,3 +108,24 @@ def test_organisation_en_boutons_radio_avec_texte_d_attente():
     assert mode_field["widget"] == "radio"
     assert mode_field["widgetParams"]["emptyText"]
     assert mode_field["dynamicOptionsFilter"]["sourceField"] == "composition_mapping"
+
+
+# --- Lot 2 : mise en évidence des cours à décomposer (P5, D6) ---
+
+def test_decomposer_mis_en_avant_tant_que_le_cours_est_a_decomposer():
+    assert _compose_action()["highlight"] == [["decomposition_status", "in", ["UNVENTILATED", "PARTIALLY_VENTILATED"]]]
+
+
+def test_statut_de_decomposition_en_pastille():
+    info = Course.__table__.c.decomposition_status.info
+    assert info["widget"] == "badge"
+    assert info["widgetParams"]["colors"]["PARTIALLY_VENTILATED"] == "warning"
+    assert {o["label"] for o in info["options"]} == {"Non décomposé", "Partiel", "Décomposé"}
+
+
+def test_ecran_des_cours_bandeau_colonne_et_anomalie():
+    from pathlib import Path
+    ui = json.loads((Path(__file__).parents[1] / "ui.json").read_text(encoding="utf-8"))
+    text = json.dumps(ui, ensure_ascii=False)
+    assert '"id": "alert_partial_decomposition"' in text
+    assert '"singleRecordAction": "compose_course"' in text

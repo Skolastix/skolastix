@@ -13,6 +13,20 @@
         :style="{ gridColumn: '1 / -1', height: '0', width: '100%', margin: '0', padding: '0' }"
       ></div>
 
+      <!-- Bandeau conditionnel (nœud 'alert', formLayout.ts) : toute la largeur, masqué tant que sa
+           condition `invisible` est vraie sur l'enregistrement affiché. -->
+      <div
+        v-else-if="elem.type === 'alert'"
+        v-show="!evaluateCondition(elem.invisibleExpr, { model: localModel })"
+        class="form-alert"
+        :class="`form-alert--${elem.severity || 'warning'}`"
+        role="status"
+        :style="{ gridColumn: '1 / -1' }"
+      >
+        <BaseIcon :name="elem.severity === 'info' ? 'info' : 'alert-triangle'" class="form-alert-icon" />
+        <span>{{ elem.label }}</span>
+      </div>
+
       <div
         v-else-if="elem.type === 'separator'"
         class="form-layout-separator"
@@ -157,6 +171,7 @@ import FormNotebook from './FormNotebook.vue';
 import FormFieldCells from './FormFieldCells.vue';
 import { renderMarkdown } from '../../utils/markdown';
 import { foldSummary, hasVisibleField } from './formLayout';
+import { evaluateCondition } from '../../utils/fieldExpressions';
 import { FORM_CONTEXT } from './formContext';
 import type { FormRecord, LayoutElement } from './formTypes';
 
@@ -345,4 +360,21 @@ function titleHelpField(elem: LayoutElement): LayoutElement | undefined {
   align-items: center;
   padding: 10px 0 0 24px;
 }
+
+/* Bandeau conditionnel (nœud 'alert'). */
+.form-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  border: 1px solid var(--color-warning-border);
+  background: var(--color-warning-bg);
+  color: var(--color-text);
+}
+.form-alert--danger { border-color: var(--color-danger-border); background: var(--color-danger-bg); }
+.form-alert--info { border-color: var(--color-border-strong); background: var(--color-bg-subtle); }
+.form-alert-icon { flex: none; margin-top: 2px; }
 </style>

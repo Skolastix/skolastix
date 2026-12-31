@@ -3047,3 +3047,19 @@ msgstr "On each row, choose at least one teacher and one audience (group, class 
 msgid "Commence après (créneaux)"
 msgstr "Starts after (slots)"
 
+#: backend/app/modules/timetable_base/ui.json:172
+msgid "Ce cours composé n'est pas entièrement décomposé : les ressources portées par aucune séance ne le verront pas dans leur emploi du temps, et il bloque la remontée STS."
+msgstr "This composite lesson is not fully broken down: resources carried by no session will not see it in their timetable, and it blocks the STS upload."
+
+#: backend/app/modules/timetable_base/models/course.py:435
+msgid "Non décomposé"
+msgstr "Not broken down"
+
+#: backend/app/modules/timetable_base/models/course.py:436
+msgid "Partiel"
+msgstr "Partial"
+
+#: backend/app/modules/timetable_base/models/course.py:437
+msgid "Décomposé"
+msgstr "Broken down"
+

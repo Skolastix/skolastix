@@ -105,7 +105,7 @@ export interface components {
          */
         LayoutNode: {
             /** @enum {string} */
-            type: "group" | "page" | "notebook" | "separator" | "newline";
+            type: "group" | "page" | "notebook" | "separator" | "newline" | "alert";
             /** @description Identifiant visé par les autres modules (`into`), retiré à la sortie. */
             id?: string;
             /** @description Titre du groupe, de l'onglet ou du séparateur. */
@@ -117,6 +117,9 @@ export interface components {
             folded?: boolean;
             summary?: string;
             children?: (string | components["schemas"]["FieldRef"] | components["schemas"]["LayoutNode"] | components["schemas"]["PanelElement"])[];
+            /** @enum {string} */
+            severity?: "info" | "warning" | "danger";
+            invisible?: components["schemas"]["Condition"];
         };
         /**
          * ListConfig
@@ -435,6 +438,8 @@ export interface components {
             categories?: components["schemas"]["TileCategory"][];
             overDomain?: components["schemas"]["Domain"];
             populationLabel?: string;
+            /** @description Action du modèle ouverte directement sur la ligne, au clic, quand la tuile n'en compte qu'une. */
+            singleRecordAction?: string;
         };
         /** TileDetail */
         TileDetail: {

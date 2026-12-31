@@ -93,6 +93,8 @@ import { loadScreens, screenById, screenUrl, type Screen } from '../services/scr
 import { cachedRecords, countQueryKey, countQueryOptions, loadAllRecords } from '../services/tileData';
 import { useResourceSchema, useSchemaReady } from '../services/resourceSchema';
 import { getAppHost } from '../modules/registry';
+import { fetchGenericList } from '../services/api';
+import type { DomainNode } from '../utils/domain';
 import { formatDateTime } from '../utils/format';
 import {
   countKey, sortCounters, stepDetail, stepState, tileCountRequests, tileRecordResources,
@@ -219,7 +221,22 @@ function isClickable(tile: TileConfig): boolean {
   return !!tile.screen && !!screenById(screens.value, tile.screen);
 }
 
-function open(tile: TileConfig, domain: any[]) {
+async function open(tile: TileConfig, domain: DomainNode) {
+  // Une seule ligne et une action déclarée (`singleRecordAction`, ex. « Décomposer le cours » sur
+  // l'anomalie des cours composés partiels) : l'action s'ouvre directement sur cette ligne, au lieu
+  // de la liste filtrée.
+  if (tile.singleRecordAction && tile.resourceKey && countOf(tile.resourceKey, tile.domain) === 1) {
+    try {
+      const res = await fetchGenericList<{ id: number }>(tile.resourceKey, 0, 1, undefined, { domain: tile.domain ?? domain });
+      const recordId = res.items?.[0]?.id;
+      if (recordId != null) {
+        await getAppHost().triggerAction({ resourceKey: tile.resourceKey, actionId: tile.singleRecordAction, recordId });
+        return;
+      }
+    } catch (e) {
+      console.error('Ouverture directe de l\'action impossible', e);
+    }
+  }
   const screen = tile.screen ? screenById(screens.value, tile.screen) : undefined;
   if (!screen) return;
   getAppHost().navigate(screenUrl(screen, { domain }));

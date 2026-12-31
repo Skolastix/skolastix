@@ -150,6 +150,14 @@
         @click="(ev: MouseEvent) => $emit('open-form', singleCourse.id, ev.ctrlKey || ev.metaKey)"
         @auxclick.prevent="(ev: MouseEvent) => ev.button === 1 && $emit('open-form', singleCourse.id, true)"
       ><BaseIcon name="external-link" />{{ $gettext('Ouvrir la fiche') }}</button>
+      <!-- Cours composé à finir de décomposer (proposition_decomposition_cours.md, P5-3) : ouvre
+           l'assistant sur ce cours. -->
+      <button
+        v-if="canDecompose"
+        type="button"
+        class="footer-btn is-primary"
+        @click="$emit('decompose', singleCourse.id)"
+      ><BaseIcon name="git-branch" />{{ $gettext('Décomposer…') }}</button>
       <button
         v-if="!isSingle && canPlace && access.write"
         type="button"
@@ -252,7 +260,15 @@ const emit = defineEmits<{
   (e: 'delete', courseIds: number[]): void;
   (e: 'place', courseIds: number[]): void;
   (e: 'swap-weeks', courseIds: number[]): void;
+  (e: 'decompose', courseId: number): void;
 }>();
+
+// « Décomposer… » : un seul cours, composé et pas entièrement décomposé, non placé (condition de
+// l'action côté serveur, `status != PLACED`).
+const canDecompose = computed(() => isSingle.value && access.value.write
+  && !!singleCourse.value.is_composed && (singleCourse.value.children_ids?.length || 0) > 0
+  && singleCourse.value.decomposition_status !== 'FULLY_VENTILATED'
+  && !singleCourse.value.timeslot_id);
 
 // --- Durée et semaine (proposition § 7 et § 8), un seul cours simple, non verrouillé.
 const { currentStandardDuration } = useTimeslotGrid();

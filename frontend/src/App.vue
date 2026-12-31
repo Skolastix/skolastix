@@ -170,8 +170,9 @@ async function onTriggerAction(action: TriggerActionRequest) {
   try {
     // Les champs de relation de l'assistant cherchent leurs choix au serveur (`name_search`, audit
     // FRONT-1) : rien à précharger, seul l'enregistrement singleton est lu.
-    const res = await api.fetchAllGenericItems(action.resourceKey);
-    const record = res.items?.[0];
+    const record = action.recordId != null
+      ? await api.fetchGenericItem(action.resourceKey, action.recordId)
+      : (await api.fetchAllGenericItems(action.resourceKey)).items?.[0];
     if (!record) {
       console.error(`Aucun enregistrement pour la ressource singleton ${action.resourceKey}`);
       return;

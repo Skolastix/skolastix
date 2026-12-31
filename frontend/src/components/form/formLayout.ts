@@ -34,7 +34,7 @@ export function fieldLabel(field: FieldDef | undefined): string | null | undefin
  * champ — le tester par `!elem.type` le rejetait en silence, et le champ disparaissait du
  * formulaire sans le moindre message.
  */
-const LAYOUT_NODE_TYPES = new Set(['field', 'group', 'separator', 'newline', 'notebook', 'page', 'panel']);
+const LAYOUT_NODE_TYPES = new Set(['field', 'group', 'separator', 'newline', 'notebook', 'page', 'panel', 'alert']);
 
 /** Élément d'un champ tel que le modèle le déclare (référence par son seul nom, ou fiche sans mise en page). */
 function plainFieldElement(field: FieldDef): LayoutElement {
@@ -125,6 +125,16 @@ export function buildLayoutTree(fields: FieldDef[], layout: any[] | undefined): 
     }
 
     if (elem.type === 'separator') return { type: 'separator', label: elem.label };
+    // Bandeau conditionnel (2026-12-31) : texte `label`, gravité `severity` (info, warning par
+    // défaut, danger), masqué tant que `invisible` est vrai sur l'enregistrement.
+    if (elem.type === 'alert') {
+      return {
+        type: 'alert',
+        label: elem.label,
+        severity: elem.severity === 'info' || elem.severity === 'danger' ? elem.severity : 'warning',
+        invisibleExpr: conditionOf(elem.invisible),
+      };
+    }
     if (elem.type === 'newline') return { type: 'newline' };
 
     // Layout à onglets façon Odoo (voir architecture.md) : un 'notebook' contient une liste de

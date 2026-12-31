@@ -1359,6 +1359,14 @@ socle** (`frontend/src/services/screens.ts`) ; `llm_base/screens.ts` le réexpor
 est propre à l'assistant (adresses `skolastix:`, icônes). Un écran absent du menu filtré de
 l'utilisateur rend la tuile non cliquable, sans la masquer.
 
+**Action sur une ligne unique** (`singleRecordAction`, 2026-12-31) : une tuile `counter` peut
+nommer une action de son modèle ; quand elle ne compte qu'**une** ligne, le clic ouvre cette action
+sur la ligne (lue par `fetchGenericList` avec le domaine de la tuile, puis
+`getAppHost().triggerAction({resourceKey, actionId, recordId})`) au lieu de la liste filtrée — ex.
+« Décomposer le cours » sur l'anomalie « Cours composés non entièrement ventilés ». `triggerAction`
+accepte pour cela un `recordId` (`App.vue` lit alors l'enregistrement, au lieu du premier d'une
+ressource singleton). Testé dans `GenericDashboard.test.ts`.
+
 #### L'instanciation (`ui.json`)
 
 `base_school/ui.json` insère en tête de racine (`"before": "school_root"`) la feuille `dashboard`

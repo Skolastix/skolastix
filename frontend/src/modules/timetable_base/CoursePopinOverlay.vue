@@ -20,6 +20,7 @@
     @toggle-pin="onTogglePinCourse"
     @unassign="onUnassignCourse"
     @open-form="openCourseForm"
+    @decompose="decomposeCourse"
     @duplicate="duplicateCourses"
     @delete="deleteCourses"
     @place="(ids: number[]) => placeCourses(ids, 'selection')"
@@ -38,7 +39,7 @@ import {
   courses, teachers, nonTeachingStaffs, divisions, classrooms, timeslots, groupsList, classPartsList,
   materialsList, periodsList, subjectsList, onCoursePopinCourseUpdated, clearCourseSelection,
   onTogglePinCourse, onUnassignCourse, openCourseForm, duplicateCourses, deleteCourses, placeCourses,
-  placementAvailable, swapCourseWeeks,
+  placementAvailable, swapCourseWeeks, decomposeCourse,
 } from './timetable';
 
 const CoursePopin = defineAsyncComponent(() => import('./components/CoursePopin.vue'));

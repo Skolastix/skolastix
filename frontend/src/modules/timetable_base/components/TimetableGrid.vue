@@ -744,6 +744,13 @@ const parentIdsSet = computed(() => {
   return new Set(props.courses.map(c => c.parent_id).filter(id => id != null));
 });
 
+// Cours composés partiels (une ressource portée par aucune séance) : en vue détaillée, affichés d'un
+// bloc à la place de leurs séances, pour que rien de ce qu'ils réservent ne disparaisse de la grille
+// (proposition_decomposition_cours.md, D9).
+const partialParentIdsSet = computed(() => new Set(props.courses
+  .filter(c => parentIdsSet.value.has(c.id) && c.decomposition_status !== 'FULLY_VENTILATED')
+  .map(c => c.id)));
+
 const displayedCourses = computed(() => {
   const selectedWeek = props.weekType || 'W';
   return props.courses.filter(course => {
@@ -751,7 +758,9 @@ const displayedCourses = computed(() => {
 
     // Filtre de granularité
     if (isDetailedView.value) {
-      if (parentIdsSet.value.has(course.id)) return false; // detailed: exclut les parents
+      // detailed : les séances à la place de leur cours, sauf pour un cours composé partiel (D9)
+      if (parentIdsSet.value.has(course.id) && !partialParentIdsSet.value.has(course.id)) return false;
+      if (course.parent_id != null && partialParentIdsSet.value.has(course.parent_id)) return false;
     } else {
       if (course.parent_id !== null) return false; // compact: exclut les enfants
     }

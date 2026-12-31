@@ -57,6 +57,13 @@ export function useFormActions(props: FormActionsSource, options: FormActionsOpt
     .filter((action: ModelAction) => !FORM_EXCLUDED_ACTION_TYPES.has(action.type ?? ''))
     .filter(conditionMet));
 
+  // Actions mises en avant (`highlight`, le `oe_highlight` d'Odoo) : leur condition est vraie sur la
+  // fiche affichée — un bouton principal de l'en-tête, hors du menu « Actions ».
+  const highlightedActions = computed(() => (localModel.value?.id && !isMultiEdit.value
+    ? formActions.value.filter((action) => action.highlight !== undefined && action.highlight !== null
+      && selectionConditionMet(action.highlight, [localModel.value]))
+    : []));
+
   // Rapports disponibles pour l'enregistrement affiché — un seul point d'entrée ("Imprimer"), quelle
   // que soit la vue (voir GenericList.vue, même filtre). Les actions "report" n'ont plus de scope :
   // c'est resolvePrintIds, propre à la fiche, qui décide des ids ciblés.
@@ -93,7 +100,9 @@ export function useFormActions(props: FormActionsSource, options: FormActionsOpt
   const headerMenuItems = computed<DropdownMenuItem[]>(() => {
     const items: DropdownMenuItem[] = [];
     if (localModel.value?.id && !isMultiEdit.value) {
+      const highlighted = new Set(highlightedActions.value.map((action) => action.id));
       for (const action of formActions.value) {
+        if (highlighted.has(action.id)) continue;
         items.push({ id: `action:${action.id}`, label: (action.label || action.name) as string });
       }
     }
@@ -197,6 +206,7 @@ export function useFormActions(props: FormActionsSource, options: FormActionsOpt
     activeAction,
     activeActionTitle,
     formActions,
+    highlightedActions,
     reportActions,
     canPrint,
     actionsInHeader,

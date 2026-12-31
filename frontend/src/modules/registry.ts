@@ -111,6 +111,9 @@ export interface PlaceCoursesOptions {
 export interface TriggerActionRequest {
   resourceKey: string;
   actionId: string;
+  // Enregistrement sur lequel ouvrir l'assistant (ex. « Décomposer le cours » depuis la Fiche T) ;
+  // absent : le seul enregistrement d'une ressource singleton (action de menu).
+  recordId?: number;
   context?: { active_model?: string; active_ids?: (number | string)[] } & Record<string, any>;
 }
 

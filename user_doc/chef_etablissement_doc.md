@@ -884,9 +884,20 @@ séances suivent. L'assistant se déroule en 2 étapes :
 2. **Aperçu des séances** : vérifiez et retouchez semaine, durée, « Commence après (créneaux) » et
    périodes, puis **Valider**.
 
-Un indicateur (« ventilé » / « partiellement ventilé » / « non ventilé ») signale si toutes les
-ressources du cours composé ont bien été réparties sur au moins une séance. Un cours composé ne peut
-avoir qu'un seul niveau de séances (pas de sous-décomposition d'une séance).
+La colonne **Décomposition** de la liste des cours signale, en pastille, si toutes les ressources
+du cours composé sont réparties sur au moins une séance : « Décomposé » (vert), « Partiel » (orange,
+la ligne est alors en rouge). Un cours à finir de décomposer se repère aussi :
+
+- dans sa **fiche**, par un bandeau qui en dit les conséquences et un bouton **Décomposer le cours**
+  en tête de la fiche ;
+- sur la **grille**, par une pastille « à décomposer » sur sa carte (survolez-la pour voir les
+  ressources portées par aucune séance) ; un clic sur la carte ouvre la Fiche T, dont le bouton
+  **Décomposer…** lance l'assistant. En vue détaillée, un cours partiel reste affiché d'un bloc ;
+- au **tableau de bord**, par le point à traiter « Cours composés non entièrement ventilés » ; s'il
+  ne concerne qu'un cours, un clic ouvre directement l'assistant.
+
+Un cours composé ne peut avoir qu'un seul niveau de séances (pas de sous-décomposition d'une
+séance).
 
 **Regrouper ou dissocier des cours depuis la liste** : cochez des cours puis ouvrez le menu
 **Actions** de la liste.

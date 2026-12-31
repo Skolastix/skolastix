@@ -68,6 +68,13 @@ Contrepartie assumée : l'astérisque de champ requis, l'infobulle d'aide (`info
 génériques, nées pour les paramètres avancés des assistants de calcul, utilisables par tout
 formulaire et toute étape d'assistant. Testées dans `GenericForm.foldableGroup.test.ts`.
 
+- **Bandeau conditionnel** (2026-12-31, le `<div class="alert" invisible="…">` d'Odoo) :
+  `{"type": "alert", "label": "…", "severity": "warning", "invisible": [domaine]}`, un nœud de mise
+  en page sur toute la largeur (`formLayout.ts`, `FormLayoutGrid.vue`, `role="status"`), masqué tant
+  que `invisible` est vrai sur l'enregistrement ; `severity` : `info`, `warning` (défaut),
+  `danger`. Le texte est `label` (clé traduite). Premier usage : la fiche d'un cours composé
+  partiel. Testé dans `GenericForm.alertHighlight.test.ts`.
+
 - **Groupe repliable** : `{"type": "group", "label": "Paramètres avancés", "foldable": true,
   "summary": "jusqu'à {max_compute_seconds}…", "children": [...]}`. La ligne est un `<button>`
   (`aria-expanded`, `aria-controls`) qui porte le titre du groupe, un chevron et, replié, le
@@ -198,6 +205,12 @@ formulaire et toute étape d'assistant. Testées dans `GenericForm.foldableGroup
   `widgetParams.optionColumns` : les choix en cartes, sur ce nombre de colonnes. Premier usage :
   l'« Organisation dans le temps » de l'assistant « Décomposer le cours »
   (`composition_mode_options`). Testé dans `widgets/RadioGroupField.dynamic.test.ts`.
+
+- **Pastille** (`"widget": "badge"`, 2026-12-31, le `widget="badge"` d'Odoo) : un champ à options
+  affiché en pastille colorée, en liste comme en fiche (`widgets/BadgeField.vue`) ;
+  `widgetParams.colors` associe chaque valeur à un ton (`danger`, `warning`, `success`, `info`,
+  `muted` par défaut) ; rien pour une valeur vide. Premier usage : le statut de décomposition d'un
+  cours. Testé dans `widgets/BadgeField.test.ts`.
 
 Côté assistant (`__actions__`), deux réglages de présentation vont avec : `"dialogWidth": "640px"`
 sur l'action donne une fenêtre étroite aux assistants à une colonne de réglages (par défaut
@@ -1997,6 +2010,13 @@ liste visées (`DeleteTarget`) ; pour le panneau détail (`isMain` faux), ni la 
 principale ne sont touchées, les lignes supprimées sont retirées de la liste détail. Auparavant, la
 liste détail n'écoutait pas `delete` (sans effet visible : le seul panneau détail, « Services par
 classe », désactive la suppression). Test : `GenericList.draftRow.test.ts`.
+
+**Action mise en avant** (`highlight`, 2026-12-31, le `oe_highlight` d'Odoo) : une action du
+modèle (`__actions__`) peut porter, en plus de sa `condition`, une condition `highlight` ; vraie sur
+la fiche affichée, l'action sort du menu « Actions » et devient un bouton principal de l'en-tête,
+avant le menu (`useFormActions.ts::highlightedActions`, `FormHeader.vue`, même chemin que l'entrée du
+menu). Premier usage : « Décomposer le cours » tant que le cours est à décomposer. Testé dans
+`GenericForm.alertHighlight.test.ts`.
 
 ### AK. Menu « Actions » de la barre de liste (`GenericList.vue`)
 

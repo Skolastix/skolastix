@@ -28,6 +28,7 @@
         :inline="inline"
         :actionsInHeader="actionsInHeader"
         :menuItems="headerMenuItems"
+        :highlightedItems="highlightedActions.map((a) => ({ id: `action:${a.id}`, label: String(a.label || a.name || '') }))"
         :menuPending="headerMenuPending"
         :showCancel="showCancel"
         :showSave="showSave"
@@ -231,7 +232,7 @@ const {
 
 // --- Actions (menu de l'en-tête, pied de page, assistant ouvert) ---
 const {
-  showWizard, activeAction, activeActionTitle, formActions, reportActions, canPrint, actionsInHeader,
+  showWizard, activeAction, activeActionTitle, formActions, highlightedActions, reportActions, canPrint, actionsInHeader,
   isDeletableForm, headerMenuItems, headerMenuPending, onHeaderMenuSelect, handleActionClick, resolvePrintIds,
 } = useFormActions(props, {
   localModel,

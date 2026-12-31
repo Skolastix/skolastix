@@ -221,6 +221,9 @@ class Course(CoursePlacementActions, Base):
             "type": "wizard",
             "icon": "fa-sitemap",
             "condition": [["status", "!=", "PLACED"]],
+            # Bouton principal de la fiche, hors du menu, tant que le cours est à décomposer
+            # (proposition_decomposition_cours.md, P5-2, D6).
+            "highlight": [["decomposition_status", "in", ["UNVENTILATED", "PARTIALLY_VENTILATED"]]],
             "cancelRpc": "rpc_cancel_composition",
             "steps": [
                 {
@@ -427,12 +430,15 @@ class Course(CoursePlacementActions, Base):
         ],
     })
     decomposition_status: Mapped[Optional[Any]] = mapped_column(Enum(CourseDecompositionStatus, name="course_decomposition_status_enum"), nullable=True, default=CourseDecompositionStatus.UNVENTILATED, server_default="UNVENTILATED", info={
-        "label": N_("Statut de décomposition"), "type": "select", "readOnly": True,
+        "label": N_("Décomposition"), "type": "select", "readOnly": True,
         "options": [
-            {"value": "UNVENTILATED", "label": N_("Non ventilé")},
-            {"value": "PARTIALLY_VENTILATED", "label": N_("Partiellement ventilé")},
-            {"value": "FULLY_VENTILATED", "label": N_("Totalement ventilé")},
+            {"value": "UNVENTILATED", "label": N_("Non décomposé")},
+            {"value": "PARTIALLY_VENTILATED", "label": N_("Partiel")},
+            {"value": "FULLY_VENTILATED", "label": N_("Décomposé")},
         ],
+        # Pastille colorée en liste et en fiche (proposition_decomposition_cours.md, P5, D6).
+        "widget": "badge",
+        "widgetParams": {"colors": {"UNVENTILATED": "danger", "PARTIALLY_VENTILATED": "warning", "FULLY_VENTILATED": "success"}},
     })
     # Recalculé dans recompute_status() en même temps que decomposition_status (voir
     # _missing_resource_ids_by_type) : {champ_ressource: [ids présents sur ce cours composé mais

@@ -667,7 +667,7 @@ Autres choix faits le 31 décembre, hors tableau :
 | Lot | Contenu | Taille |
 |---|---|---|
 | 1 | **Fait le 31 déc.** — P1 : mapping depuis les enfants existants, listes limitées au cours, aide et texte de liste vide, vocabulaire, modes en cartes radio | petit |
-| 2 | P5 (D6) : colonne Décomposition en pastille, décoration de ligne, bouton mis en avant (option `highlight` des actions), bandeau, pastille sur la carte et bouton « Décomposer… » dans la Fiche T, action sur l'anomalie du tableau de bord ; D9 : cours composé partiel en un bloc dans la vue détaillée | moyen |
+| 2 | **Fait le 31 déc.** — P5 (D6) : colonne Décomposition en pastille, décoration de ligne, bouton mis en avant (option `highlight` des actions), bandeau, pastille sur la carte et bouton « Décomposer… » dans la Fiche T, action sur l'anomalie du tableau de bord ; D9 : cours composé partiel en un bloc dans la vue détaillée | moyen |
 | 3 | P2 + P3 : mode simplifié (cases à cocher ; « Les unes en dessous des autres » d'abord avec « Côte à côte » seulement ; création des parties et groupes pré-remplie, D10), mini-grille au glisser-déposer, Fiches T en mode brouillon | moyen à gros |
 | 3 bis | D3 : **calcul par séance** — le moteur (SolverForge, Timefold), les statistiques de qualité et la carte de chaleur réservent chaque ressource pendant sa séance seulement (décalage, durée, semaine, périodes) ; puis « Les unes en dessous des autres » seule dans le mode simplifié. Corrige aussi le mode 6 et les modes par période (C5). **Mesures de performance avant / après obligatoires** (ci-dessous) | gros |
 | 4 | P4 (D4) : barre des périodes (widget de champ), dans l'assistant seulement | petit à moyen |

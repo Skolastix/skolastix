@@ -97,4 +97,21 @@ describe('CoursePopin — pied d\'actions', () => {
     expect(footerButton(w2, 'Inverser')).toBeUndefined();
     w1.unmount(); w2.unmount();
   });
+
+  it('cours composé partiel non placé : « Décomposer… » ouvre l\'assistant ; placé ou décomposé : absent', async () => {
+    const partiel = course(9, { timeslot_id: null, is_composed: true, children_ids: [10, 11], decomposition_status: 'PARTIALLY_VENTILATED' });
+    const w = monter([partiel]);
+    await flushPromises();
+    await footerButton(w, 'Décomposer').trigger('click');
+    expect(w.emitted('decompose')).toEqual([[9]]);
+    w.unmount();
+    const place = monter([{ ...partiel, timeslot_id: 3 }]);
+    await flushPromises();
+    expect(footerButton(place, 'Décomposer')).toBeUndefined();
+    place.unmount();
+    const fini = monter([{ ...partiel, decomposition_status: 'FULLY_VENTILATED' }]);
+    await flushPromises();
+    expect(footerButton(fini, 'Décomposer')).toBeUndefined();
+    fini.unmount();
+  });
 });

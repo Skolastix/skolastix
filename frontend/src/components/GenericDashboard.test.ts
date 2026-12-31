@@ -7,14 +7,16 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 
 const fetchAll = vi.fn();
-vi.mock('../services/api', () => ({ fetchAllGenericItems: (key: string) => fetchAll(key) }));
+const fetchList = vi.fn();
+vi.mock('../services/api', () => ({ fetchAllGenericItems: (key: string) => fetchAll(key), fetchGenericList: (...args: unknown[]) => fetchList(...args) }));
 vi.mock('../services/screens', () => ({
   loadScreens: async () => [{ id: 'courses_list_tab', path: ['timetable_root', 'courses_list_tab'], title: 'Cours', resources: ['courses'] }],
   screenById: (screens: any[], id: string) => screens.find((screen) => screen.id === id),
   screenUrl: (screen: any, options: any) => `/${screen.path.join('/')}?domain=${JSON.stringify(options.domain)}`,
 }));
 const navigate = vi.fn();
-vi.mock('../modules/registry', () => ({ getAppHost: () => ({ navigate }), getModuleTile: () => null }));
+const triggerAction = vi.fn();
+vi.mock('../modules/registry', () => ({ getAppHost: () => ({ navigate, triggerAction }), getModuleTile: () => null }));
 
 import GenericDashboard from './GenericDashboard.vue';
 import { QUERY_CLIENT_CONFIG } from '../services/queryClientConfig';
@@ -144,5 +146,15 @@ describe('GenericDashboard', () => {
     for (let i = 0; i < 4; i += 1) await flushPromises();
     expect(wrapper.findAll('.counter-tile').map((tile) => tile.find('.counter-count').text())).toEqual(['3']);
   });
-});
 
+  it('une seule ligne et une action déclarée : l\'action s\'ouvre sur cette ligne au lieu de la liste', async () => {
+    fetchList.mockResolvedValue({ total: 1, items: [{ id: 2 }] });
+    const tiles = [{ id: 'one', type: 'counter', sequence: 40, severity: 'blocking', title: 'À décomposer',
+      resourceKey: 'courses', domain: [['id', '=', 2]], screen: 'courses_list_tab', singleRecordAction: 'compose_course' }];
+    const wrapper = await mountDashboard(tiles);
+    await wrapper.find('.counter-open').trigger('click');
+    for (let i = 0; i < 3; i += 1) await flushPromises();
+    expect(triggerAction).toHaveBeenCalledWith({ resourceKey: 'courses', actionId: 'compose_course', recordId: 2 });
+    expect(navigate).not.toHaveBeenCalled();
+  });
+});

@@ -56,6 +56,10 @@
         <div v-if="siteLabel" class="text-truncate placed-site">🏢 {{ siteLabel }}</div>
       </div>
 
+      <!-- Cours composé à finir de décomposer (proposition_decomposition_cours.md, P5-3) : une
+           pastille, pas un bouton ; l'infobulle nomme ce qu'aucune séance ne porte. Pour agir, un
+           clic sur la carte ouvre la Fiche T (« Décomposer… »). -->
+      <span v-if="toDecompose" class="decompose-badge" :title="decomposeTitle">{{ $gettext('à décomposer') }}</span>
       <span v-if="partial" class="partial-badge" :title="$gettext('Cours suivi en partie : l\'élève est détaché sur le reste')">{{ $gettext('partiel') }}</span>
       <div v-if="course.week_type === 'A' || course.week_type === 'B'" class="week-indicator" :class="'week-' + course.week_type">
         {{ course.week_type }}
@@ -77,9 +81,10 @@
 import { computed, onBeforeUnmount, ref } from 'vue';
 import BaseIcon from '../../../components/BaseIcon.vue';
 import { Course } from '../types';
-import { $gettext } from '../../../i18n';
+import { $gettext, $ngettext } from '../../../i18n';
 import { formatDuration, formatTime } from '../../../utils/format';
 import { useDataStore } from '../stores/data';
+import { getClassroomName, getDivisionName, getNonTeachingStaffName, getTeacherName } from '../resourceNames';
 import { useGridStore } from '../stores/grid';
 
 const props = defineProps<{
@@ -194,6 +199,25 @@ const resolvedColor = computed(() => {
 });
 const siteLabel = computed(() => (severalSites.value && gridStore.showSiteOnCards ? courseSite.value?.name || '' : ''));
 const resolvedSubjectLabel = computed(() => resolvedSubject.value?.short_name || $gettext('Aucune Matière'));
+
+// Pastille « à décomposer » : cours composé dont une ressource n'est portée par aucune séance
+// (decomposition_status « Partiel ») ; l'infobulle nomme ces ressources (underventilated_resource_ids).
+const toDecompose = computed(() => !!props.course.is_composed
+  && (props.course.children_ids?.length || 0) > 0
+  && props.course.decomposition_status !== 'FULLY_VENTILATED');
+const decomposeTitle = computed(() => {
+  const missing = props.course.underventilated_resource_ids || {};
+  const names: string[] = [];
+  for (const id of missing.teacher_ids || []) names.push(getTeacherName(null, id));
+  for (const id of missing.division_ids || []) names.push(getDivisionName(null, id));
+  for (const id of missing.non_teaching_staff_ids || []) names.push(getNonTeachingStaffName(null, id));
+  for (const id of Object.keys(missing.classroom_requirement_ids || {})) names.push(getClassroomName(null, Number(id)));
+  const groups = (missing.group_ids?.length || 0) + (missing.class_part_ids?.length || 0);
+  if (groups) names.push($ngettext('%{count} groupe ou partie de classe', '%{count} groupes ou parties de classe', groups, { count: groups }));
+  return names.length
+    ? $gettext('Portés par aucune séance : %{names}', { names: names.join(', ') })
+    : $gettext('Cours composé pas entièrement décomposé');
+});
 </script>
 
 <style scoped>
@@ -336,6 +360,17 @@ const resolvedSubjectLabel = computed(() => resolvedSubject.value?.short_name ||
   font-family: monospace;
 }
 
+.decompose-badge {
+  flex: none;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+  border: 1px solid var(--color-warning-border);
+  white-space: nowrap;
+}
 .partial-badge {
   flex: none;
   font-size: 10px;

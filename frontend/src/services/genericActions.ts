@@ -17,6 +17,9 @@ export interface ModelAction {
   name?: string;
   // Condition déclarative (utils/fieldExpressions.ts).
   condition?: unknown;
+  // Action mise en avant (le `oe_highlight` d'Odoo) : quand cette condition est vraie sur la fiche
+  // affichée, l'action sort du menu « Actions » en bouton principal de l'en-tête (form/FormHeader.vue).
+  highlight?: unknown;
   // Assistant : étapes (GenericWizard.vue) ou composant à part, annulation, largeur de la fenêtre.
   steps?: unknown[];
   component?: string;

@@ -1433,3 +1433,25 @@ msgstr "Show all days"
 #: src/modules/timetable_base/components/GridSettingsPanel.vue
 msgid "Jours"
 msgstr "Days"
+
+#: src/modules/timetable_base/components/CourseCard.vue:62
+msgid "à décomposer"
+msgstr "to break down"
+
+#: src/modules/timetable_base/components/CourseCard.vue:216
+msgid "%{count} groupe ou partie de classe"
+msgid_plural "%{count} groupes ou parties de classe"
+msgstr[0] "%{count} group or class part"
+msgstr[1] "%{count} groups or class parts"
+
+#: src/modules/timetable_base/components/CourseCard.vue:218
+msgid "Portés par aucune séance : %{names}"
+msgstr "Carried by no session: %{names}"
+
+#: src/modules/timetable_base/components/CourseCard.vue:219
+msgid "Cours composé pas entièrement décomposé"
+msgstr "Composite lesson not fully broken down"
+
+#: src/modules/timetable_base/components/CoursePopin.vue:160
+msgid "Décomposer…"
+msgstr "Break down…"

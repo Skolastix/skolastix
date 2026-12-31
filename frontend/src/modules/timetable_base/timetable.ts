@@ -1035,6 +1035,14 @@ export async function openCourseForm(courseId: number, inNewTab = false) {
   await host().openRecordForm('courses', { id: courseId });
 }
 
+/** Assistant « Décomposer le cours » sur ce cours, depuis la Fiche T (proposition_decomposition_cours.md,
+ *  P5-3) : ouvert par l'application sur l'enregistrement (`triggerAction`), sans quitter la grille ;
+ *  à la validation, l'assistant annonce `resource:mutated` et la grille se relit. */
+export async function decomposeCourse(courseId: number) {
+  clearCourseSelection();
+  await host().triggerAction({ resourceKey: 'courses', actionId: 'compose_course', recordId: courseId });
+}
+
 /** Duplique les cours (duplication générique, architecture.md § 15.AM) : les copies n'ont ni
  *  créneau ni verrou ; elles arrivent dans le volet des cours à placer, sélectionnées, pour que
  *  l'aide au placement montre aussitôt où les poser. */

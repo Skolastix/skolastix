@@ -12,7 +12,10 @@ export type { FieldDef, FormConfig, DynamicOptionsFilter } from '../../types/ui'
 export type FormRecord = Record<string, any>;
 
 export interface LayoutElement {
-  type: 'field' | 'group' | 'separator' | 'newline' | 'notebook' | 'page' | 'panel';
+  type: 'field' | 'group' | 'separator' | 'newline' | 'notebook' | 'page' | 'panel' | 'alert';
+  // Nœud 'alert' : bandeau d'avertissement sur toute la largeur (le texte est `label`), masqué quand
+  // sa condition `invisibleExpr` est vraie — le `<div class="alert" invisible="…">` d'Odoo.
+  severity?: 'info' | 'warning' | 'danger';
   // Nœud 'panel' : définition du panneau fourni par un module (component, gridConfig…, comme un
   // panneau d'écran de ui.json), affiché dans le formulaire — voir formLayout.ts::parseLayoutElement.
   panel?: any;

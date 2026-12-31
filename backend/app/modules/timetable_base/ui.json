@@ -46,6 +46,9 @@
                       "disableEditModal": true,
                       "treeBy": "parent_id",
                       "autoExpandLevel": 2,
+                      "decorations": {
+                        "danger": [["decomposition_status", "in", ["UNVENTILATED", "PARTIALLY_VENTILATED"]]]
+                      },
                       "predefinedFilters": [
                         {
                           "name": "Cours simples",
@@ -129,7 +132,7 @@
                           "visibleByDefault": false
                         },
                         "decomposition_status": {
-                          "visibleByDefault": false
+                          "visibleByDefault": true
                         },
                         "is_composed": {
                           "visibleByDefault": false
@@ -162,6 +165,13 @@
                     "width": "60%",
                     "formConfig": {
                       "fields": [
+                        {
+                          "id": "alert_partial_decomposition",
+                          "type": "alert",
+                          "severity": "warning",
+                          "label": "Ce cours composé n'est pas entièrement décomposé : les ressources portées par aucune séance ne le verront pas dans leur emploi du temps, et il bloque la remontée STS.",
+                          "invisible": [["decomposition_status", "not in", ["UNVENTILATED", "PARTIALLY_VENTILATED"]]]
+                        },
                         {
                           "id": "notebook",
                           "type": "notebook",
@@ -2072,7 +2082,8 @@
             "FULLY_VENTILATED"
           ]
         ],
-        "screen": "courses_list_tab"
+        "screen": "courses_list_tab",
+        "singleRecordAction": "compose_course"
       },
       {
         "id": "courses_waiting_for_room",

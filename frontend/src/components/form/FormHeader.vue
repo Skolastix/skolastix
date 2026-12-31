@@ -12,6 +12,15 @@
   >
     <h2 :id="`${formId}-title`" class="form-title" :title="title">{{ title }}</h2>
     <div v-if="actionsInHeader" class="form-header-actions">
+      <!-- Actions mises en avant (`highlight`, form/useFormActions.ts) : avant le menu, en bouton
+           principal ; même chemin que l'entrée du menu. -->
+      <BaseButton
+        v-for="item in highlightedItems || []"
+        :key="item.id"
+        variant="primary"
+        class="btn-highlighted-action"
+        @click="emit('menu-select', item)"
+      >{{ item.label }}</BaseButton>
       <DropdownMenuButton
         v-if="menuItems.length"
         :items="menuItems"
@@ -81,6 +90,8 @@ defineProps<{
   inline?: boolean;
   actionsInHeader: boolean;
   menuItems: DropdownMenuItem[];
+  // Actions mises en avant, en boutons avant le menu (même forme que ses entrées).
+  highlightedItems?: DropdownMenuItem[];
   menuPending: boolean;
   showCancel: boolean;
   showSave: boolean;

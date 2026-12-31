@@ -278,7 +278,8 @@
             "page",
             "notebook",
             "separator",
-            "newline"
+            "newline",
+            "alert"
           ],
           "type": "string"
         },
@@ -326,6 +327,17 @@
             ]
           },
           "type": "array"
+        },
+        "severity": {
+          "enum": [
+            "info",
+            "warning",
+            "danger"
+          ],
+          "type": "string"
+        },
+        "invisible": {
+          "$ref": "#/$defs/Condition"
         }
       },
       "required": [
@@ -1162,6 +1174,10 @@
           "$ref": "#/$defs/Domain"
         },
         "populationLabel": {
+          "type": "string"
+        },
+        "singleRecordAction": {
+          "description": "Action du modèle ouverte directement sur la ligne, au clic, quand la tuile n'en compte qu'une.",
           "type": "string"
         }
       },

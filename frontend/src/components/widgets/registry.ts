@@ -36,6 +36,7 @@ import RelationBrowserField from './RelationBrowserField.vue';
 import ListPreviewField from './ListPreviewField.vue';
 import ClockTimeField from './ClockTimeField.vue';
 import RadioGroupField from './RadioGroupField.vue';
+import BadgeField from './BadgeField.vue';
 import OwnedRelationField from './OwnedRelationField.vue';
 import SearchableSelect from '../SearchableSelect.vue';
 import SearchableMultiSelect from '../SearchableMultiSelect.vue';
@@ -258,6 +259,8 @@ const REGISTRY: Record<string, WidgetRegistryEntry> = {
   // Champ à options (select) affiché en boutons radio, toutes les options visibles — voir
   // RadioGroupField.vue. 'form' uniquement : une cellule de liste garde la liste déroulante.
   radio: { component: RadioGroupField, contexts: ['form'], labelAlignTop: true, fieldState: true },
+  // Champ à options affiché en pastille colorée par valeur (widgetParams.colors) — BadgeField.vue.
+  badge: { component: BadgeField, contexts: ['list', 'form'] },
 
   // Types simples (audit GEN-3, fields/fieldWidget.ts) : le widget de chaque type de champ, choisi
   // d'office (TYPE_DEFAULTS), en fiche comme en cellule (`inline`). Même nom que le type.
