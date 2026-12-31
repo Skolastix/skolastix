@@ -38,7 +38,8 @@
               >
                 <b>{{ subjectName(rowAt(index).subject_id) }}</b>
                 <span class="cg-card-line">{{ audienceText(rowAt(index)) }}</span>
-                <span class="cg-card-line">{{ weekText(rowAt(index)) }} · {{ formatDuration(rowAt(index).duration_minutes || 0) }}</span>
+                <span v-if="rowAt(index).slot_label" class="cg-card-line cg-slot">{{ rowAt(index).slot_label }}</span>
+                <span class="cg-card-line">{{ weekText(rowAt(index)) }} · {{ formatDuration(rowAt(index).duration_minutes || 0) }}<template v-if="periodsText(rowAt(index))"> · {{ periodsText(rowAt(index)) }}</template></span>
                 <span v-if="editable" class="cg-resize" :title="$gettext('Tirer pour changer la durée')" @pointerdown.stop="onPointerDown(index, $event, 'resize')"></span>
               </div>
             </div>
@@ -46,6 +47,18 @@
         </div>
       </div>
       <p v-if="rows.length" class="cg-summary">{{ summary }}</p>
+      <!-- Périodes de la séance choisie (P4, D4 : dans l'assistant seulement) : la séance n'a lieu
+           que pendant les périodes allumées ; aucune allumée : toute l'année. -->
+      <div v-if="editable && selected !== null && rowAt(selected)" class="cg-periods">
+        <span class="cg-periods-label">{{ $gettext('Périodes de la séance choisie') }}</span>
+        <PeriodBarField
+          :modelValue="rowAt(selected).period_ids || []"
+          :parentRecord="parentRecord"
+          :widgetParams="{ periodTypeField: 'period_type_id', emptyText: $gettext('Le cours n\'a pas de type de période : la séance a lieu toute l\'année.') }"
+          :ariaLabel="$gettext('Périodes de la séance choisie')"
+          @update:modelValue="(ids: number[]) => patchRow(selected!, 'period_ids', ids)"
+        />
+      </div>
       <p v-if="editable && rows.length" class="cg-hint">{{ $gettext('Glissez une séance pour la décaler, posez-la sur la moitié gauche ou droite de sa colonne pour la semaine A ou B, sur une autre séance pour les échanger ; tirez son bord bas pour sa durée. Au clavier : flèches haut et bas, Maj pour la durée, A, B ou H pour la semaine.') }}</p>
     </div>
     <!-- Fiches T (étape 2) : la séance choisie, et le cours, dont les ressources portées par aucune
@@ -84,6 +97,7 @@
 // celle du visualiseur (CoursePopin.vue), en mode brouillon.
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import CoursePopin from './CoursePopin.vue';
+import PeriodBarField from '../../../components/widgets/PeriodBarField.vue';
 import * as api from '../../../services/api';
 import { $gettext } from '../../../i18n';
 import { formatDuration } from '../../../utils/format';
@@ -108,6 +122,8 @@ interface Row {
   classroom_requirement_ids?: Array<{ classroom_id: number; quantity?: number } | number>;
   pending_class_parts?: Pending[];
   pending_group?: Pending | null;
+  period_ids?: number[];
+  slot_label?: string;
   [key: string]: unknown;
 }
 interface Named { id: number; display_name?: string; name?: string; color?: string }
@@ -249,6 +265,9 @@ function audienceText(row: Row): string {
     ...(row.pending_group ? [row.pending_group.label] : []),
   ];
   return names.filter(Boolean).join(', ');
+}
+function periodsText(row: Row): string {
+  return (row.period_ids || []).map(id => nameIn(periodsList.value, id)).filter(Boolean).join(', ');
 }
 function weekText(row: Row): string {
   return ({ A: $gettext('Semaine A'), B: $gettext('Semaine B'), Q: $gettext('Quinzaine') } as Record<string, string>)[row.week_type || 'W'] || $gettext('Hebdomadaire');
@@ -462,11 +481,14 @@ const parentCourse = computed<Course>(() => {
 .is-edit .cg-card { cursor: grab; }
 .cg-card b { font-size: 11.5px; }
 .cg-card-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cg-slot { font-weight: 600; color: var(--color-accent); }
 .cg-card.is-selected { box-shadow: 0 0 0 2px var(--color-accent); }
 .cg-card.is-dragging { opacity: 0.85; cursor: grabbing; z-index: 2; }
 .cg-card.is-drop-target { box-shadow: 0 0 0 2px var(--color-warning); }
 .cg-card:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 .cg-resize { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; cursor: ns-resize; }
 .cg-summary { margin: 8px 0 0; padding: 7px 10px; border: 1px solid var(--color-accent-border); background: var(--color-accent-subtle); border-radius: 8px; font-size: var(--text-sm); }
+.cg-periods { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
+.cg-periods-label { font-size: var(--text-sm); font-weight: 600; color: var(--color-text-secondary); }
 .cg-hint { margin: 6px 0 0; font-size: var(--text-xs); color: var(--color-text-muted); }
 </style>

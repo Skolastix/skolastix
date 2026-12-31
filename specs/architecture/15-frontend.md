@@ -212,6 +212,14 @@ formulaire et toute étape d'assistant. Testées dans `GenericForm.foldableGroup
   `muted` par défaut) ; rien pour une valeur vide. Premier usage : le statut de décomposition d'un
   cours. Testé dans `widgets/BadgeField.test.ts`.
 
+- **Barre des périodes** (`"widget": "period_bar"`, 2026-12-31) : un champ many2many vers les
+  périodes en barre chronologique (`widgets/PeriodBarField.vue`), un segment par période, sa largeur
+  selon ses dates, case à cocher native (clavier) : allumée, la période est dans la valeur. Périodes :
+  `field.options`, sinon la ressource `periods` du cache partagé ; filtrées par type via
+  `widgetParams.periodTypeField` (le champ de la fiche qui porte le type) ou `periodTypeId`.
+  Premier usage : la séance choisie dans la mini-grille de l'assistant « Décomposer le cours » (D4 :
+  l'assistant seulement). Testé dans `widgets/PeriodBarField.test.ts`.
+
 Côté assistant (`__actions__`), deux réglages de présentation vont avec : `"dialogWidth": "640px"`
 sur l'action donne une fenêtre étroite aux assistants à une colonne de réglages (par défaut
 `1600px`, pour les assistants à tableaux), et une étape **sans `title`** n'affiche plus d'en-tête

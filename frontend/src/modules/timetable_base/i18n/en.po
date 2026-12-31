@@ -1497,3 +1497,12 @@ msgstr "Will be created when you confirm: %{items}. Nothing is created before."
 #: src/modules/timetable_base/components/CourseCompositionGrid.vue:273
 msgid "Rien à créer : les séances reprennent les ressources du cours."
 msgstr "Nothing to create: the sessions use the lesson's resources."
+
+#: src/modules/timetable_base/components/CourseCompositionGrid.vue:53
+#: src/modules/timetable_base/components/CourseCompositionGrid.vue:58
+msgid "Périodes de la séance choisie"
+msgstr "Periods of the chosen session"
+
+#: src/modules/timetable_base/components/CourseCompositionGrid.vue:57
+msgid "Le cours n'a pas de type de période : la séance a lieu toute l'année."
+msgstr "The lesson has no period type: the session takes place all year."

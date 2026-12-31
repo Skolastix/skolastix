@@ -2908,3 +2908,11 @@ msgstr "Group columns by"
 #: src/components/pivot/PivotGroupByPicker.vue
 msgid "Aucun regroupement"
 msgstr "No grouping"
+
+#: src/components/widgets/PeriodBarField.vue:6
+msgid "Périodes"
+msgstr "Periods"
+
+#: src/components/widgets/PeriodBarField.vue:69
+msgid "Aucune période pour ce cours."
+msgstr "No period for this lesson."

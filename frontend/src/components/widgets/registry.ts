@@ -37,6 +37,7 @@ import ListPreviewField from './ListPreviewField.vue';
 import ClockTimeField from './ClockTimeField.vue';
 import RadioGroupField from './RadioGroupField.vue';
 import BadgeField from './BadgeField.vue';
+import PeriodBarField from './PeriodBarField.vue';
 import OwnedRelationField from './OwnedRelationField.vue';
 import SearchableSelect from '../SearchableSelect.vue';
 import SearchableMultiSelect from '../SearchableMultiSelect.vue';
@@ -261,6 +262,8 @@ const REGISTRY: Record<string, WidgetRegistryEntry> = {
   radio: { component: RadioGroupField, contexts: ['form'], labelAlignTop: true, fieldState: true },
   // Champ à options affiché en pastille colorée par valeur (widgetParams.colors) — BadgeField.vue.
   badge: { component: BadgeField, contexts: ['list', 'form'] },
+  // Many2many vers les périodes en barre chronologique, un segment par période (PeriodBarField.vue).
+  period_bar: { component: PeriodBarField, contexts: ['form'], types: ['many2many'] },
 
   // Types simples (audit GEN-3, fields/fieldWidget.ts) : le widget de chaque type de champ, choisi
   // d'office (TYPE_DEFAULTS), en fiche comme en cellule (`inline`). Même nom que le type.
