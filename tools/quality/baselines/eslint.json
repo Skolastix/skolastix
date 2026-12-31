@@ -119,23 +119,14 @@
   "frontend/src/components/widgets/ClockTimeField.test.ts": {
    "@typescript-eslint/no-explicit-any": 1
   },
-  "frontend/src/components/widgets/ClockTimeField.vue": {
-   "@typescript-eslint/no-explicit-any": 3
-  },
   "frontend/src/components/widgets/GenericWizard.selection.test.ts": {
    "@typescript-eslint/no-explicit-any": 5
   },
   "frontend/src/components/widgets/GenericWizard.test.ts": {
    "@typescript-eslint/no-explicit-any": 1
   },
-  "frontend/src/components/widgets/GenericWizard.vue": {
-   "@typescript-eslint/no-explicit-any": 15
-  },
   "frontend/src/components/widgets/ImageField.test.ts": {
    "@typescript-eslint/no-explicit-any": 5
-  },
-  "frontend/src/components/widgets/ImageField.vue": {
-   "@typescript-eslint/no-explicit-any": 3
   },
   "frontend/src/components/widgets/ListPreviewField.rowActions.test.ts": {
    "@typescript-eslint/no-explicit-any": 2
@@ -143,52 +134,22 @@
   "frontend/src/components/widgets/ListPreviewField.test.ts": {
    "@typescript-eslint/no-explicit-any": 1
   },
-  "frontend/src/components/widgets/ListPreviewField.vue": {
-   "@typescript-eslint/no-explicit-any": 22
-  },
-  "frontend/src/components/widgets/Many2ManyCheckboxes.vue": {
-   "@typescript-eslint/no-explicit-any": 11
-  },
   "frontend/src/components/widgets/Many2ManyOrderedList.test.ts": {
    "@typescript-eslint/no-explicit-any": 7
-  },
-  "frontend/src/components/widgets/Many2ManyOrderedList.vue": {
-   "@typescript-eslint/no-explicit-any": 23
   },
   "frontend/src/components/widgets/OwnedRelationField.test.ts": {
    "@typescript-eslint/no-explicit-any": 15
   },
-  "frontend/src/components/widgets/OwnedRelationField.vue": {
-   "@typescript-eslint/no-explicit-any": 49
-  },
   "frontend/src/components/widgets/RadioGroupField.test.ts": {
    "@typescript-eslint/no-explicit-any": 3
-  },
-  "frontend/src/components/widgets/RadioGroupField.vue": {
-   "@typescript-eslint/no-explicit-any": 8
   },
   "frontend/src/components/widgets/RelationBrowserField.test.ts": {
    "@typescript-eslint/no-explicit-any": 1
   },
-  "frontend/src/components/widgets/RelationBrowserField.vue": {
-   "@typescript-eslint/no-explicit-any": 8
-  },
-  "frontend/src/components/widgets/ReportPrintMenu.vue": {
-   "@typescript-eslint/no-explicit-any": 3
-  },
   "frontend/src/components/widgets/RichTextField.test.ts": {
    "@typescript-eslint/no-explicit-any": 3
   },
-  "frontend/src/components/widgets/SecretField.vue": {
-   "@typescript-eslint/no-explicit-any": 2
-  },
   "frontend/src/components/widgets/WebcamCaptureModal.test.ts": {
-   "@typescript-eslint/no-explicit-any": 4
-  },
-  "frontend/src/components/widgets/WebcamCaptureModal.vue": {
-   "@typescript-eslint/no-explicit-any": 1
-  },
-  "frontend/src/components/widgets/fields/fieldWidget.ts": {
    "@typescript-eslint/no-explicit-any": 4
   },
   "frontend/src/components/widgets/registry.test.ts": {
@@ -346,5 +307,5 @@
   }
  },
  "tool": "eslint",
- "total": 581
+ "total": 429
 }
