@@ -14,6 +14,16 @@ import type { FieldDef, ListConfig } from '../../types/ui';
 // à l'exécution — d'où des valeurs non typées.
 export type ListItem = Record<string, any>;
 
+/** Suite donnée par la liste au refus d'un enregistrement en ligne (évènement `update-item`,
+ *  list/useInlineEdit.ts, architecture.md § 15.AY). */
+export interface InlineSaveFeedback {
+  /** Le serveur a refusé l'enregistrement. Vrai : la liste a montré le refus elle-même — erreurs de
+   *  validation (`VALIDATION_ERROR`, `details.fields`) dans les cellules des colonnes éditables
+   *  affichées, saisie gardée, notification courte. Faux (toute autre erreur, aucun champ cité
+   *  affiché, liste démontée) : à l'appelant de l'afficher, comme avant. */
+  rejected(error: unknown): boolean;
+}
+
 export interface ListColumn {
   key: string;
   label: string;
@@ -102,7 +112,10 @@ export interface GenericListEmits {
   (e: 'delete-many', items: ListItem[]): void;
   // Duplication des lignes sélectionnées (voir architecture.md § 15.AM) — prop `duplicable`.
   (e: 'duplicate', items: ListItem[]): void;
-  (e: 'update-item', item: ListItem): void;
+  // Brouillon d'une ligne éditée en ligne, à enregistrer. `feedback` : à appeler si le serveur
+  // refuse l'enregistrement (InlineSaveFeedback) ; un parent qui n'enregistre pas au serveur
+  // (liste intégrée en mémoire) l'ignore.
+  (e: 'update-item', item: ListItem, feedback: InlineSaveFeedback): void;
   (e: 'row-click', item: ListItem): void;
   (e: 'selection-change', ids: Array<number | string>): void;
   // Accusé de réception de initialSelectedIds — voir architecture.md, "URLs profondes". Sans ça,

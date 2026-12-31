@@ -26,6 +26,7 @@ import { initialListProjection } from '../utils/listFields';
 import { patchCachedRows } from '../services/listCache';
 import type { ServerListSource } from './useServerListData';
 import type { ListRow } from './listData';
+import type { InlineSaveFeedback } from '../components/list/listTypes';
 import { useNotificationStore } from '../stores/notifications';
 import { getModuleHooks, isModulePage } from '../modules/registry';
 import { flattenPanels } from '../utils/panels';
@@ -691,7 +692,9 @@ function createListFormScreen(options: ListFormScreenOptions) {
     return true;
   }
 
-  async function onUpdateGenericInline(item: ScreenRecord) {
+  // `feedback` (list/listTypes.ts::InlineSaveFeedback) : la liste montre elle-même un refus de
+  // validation champ par champ (erreur dans la cellule, saisie gardée dans son brouillon).
+  async function onUpdateGenericInline(item: ScreenRecord, feedback?: InlineSaveFeedback) {
     // Affichage optimiste : la modification est appliquée localement tout de suite.
     const current = mainDraftRows.value.find(x => x.id === item.id) ?? genericItems.value.find(x => x.id === item.id);
     const oldItem = current ? { ...current } : null;
@@ -717,8 +720,9 @@ function createListFormScreen(options: ListFormScreenOptions) {
       }
       mutated(activeAdminModel.value);
     } catch (err) {
-      notificationStore.showError(err, $gettext('Échec de l\'enregistrement en ligne.'));
-      // L'ancienne valeur est rétablie, sauf pour une nouvelle ligne (la saisie n'est pas perdue).
+      if (!feedback?.rejected(err)) notificationStore.showError(err, $gettext('Échec de l\'enregistrement en ligne.'));
+      // L'ancienne valeur est rétablie, sauf pour une nouvelle ligne (la saisie n'est pas perdue) ;
+      // une saisie refusée champ par champ reste affichée par le brouillon de la liste.
       if (oldItem && !String(item.id).startsWith('new_')) updateMainRow(item.id, () => oldItem);
     }
   }

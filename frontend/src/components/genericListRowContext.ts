@@ -1,6 +1,7 @@
 import type { InjectionKey } from 'vue';
 import type { RowAction } from '../types/ui';
 import type { ResolvedWidget } from './widgets/registry';
+import type { ListItem } from './list/listTypes';
 
 // Bouton d'action sur chaque ligne d'une liste (listConfig.rowActions, architecture.md « Actions
 // par ligne des listes ») : appelle la méthode `method` du modèle par l'appel générique de méthode
@@ -41,6 +42,10 @@ export interface GenericListRowContext {
   // focus est déjà sorti de la ligne quand le choix arrive.
   commitInline: (item: any) => void;
   onRowFocusOut: (item: any, event: FocusEvent) => void;
+  // Refus du serveur (list/useInlineEdit.ts) : message d'erreur de la cellule (null sans erreur), et
+  // Échap dans une cellule en erreur — vrai si la saisie de la cellule a été annulée.
+  cellError: (item: ListItem, key: string) => string | null;
+  cancelCellEdit: (item: ListItem, key: string) => boolean;
   // Clic sur la ligne, ou touche Entrée sur la ligne focalisée (même chemin, voir onRowKeydown).
   onRowClick: (item: any, event: MouseEvent | KeyboardEvent) => void;
   // Clavier et lecteurs d'écran (audit RGAA § 2.2, critère 7.3) — tabindex itinérant : une seule

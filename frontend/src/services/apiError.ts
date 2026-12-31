@@ -14,7 +14,7 @@
 // `{detail: {confirmation_required}}`, liste de Pydantic, `{detail, conflicts}`) sont encore lues :
 // un serveur plus ancien que l'interface, ou une réponse fabriquée sans le serveur, donnent la même
 // `ApiError`.
-import { $gettext } from '../i18n';
+import { $gettext, $ngettext } from '../i18n';
 
 /** Un champ refusé par la validation du serveur (`VALIDATION_ERROR`, `details.fields`). */
 export interface ValidationFieldError {
@@ -132,4 +132,18 @@ export function isApiError(error: unknown, code?: string): error is ApiError {
 export function errorMessage(error: unknown, fallback: string): string {
   if (error instanceof Error && error.message) return error.message;
   return fallback;
+}
+
+/** Notification d'un enregistrement refusé dont les champs en erreur sont montrés à leur place (sous
+ *  le champ de la fiche, dans la cellule d'une liste) : une phrase courte qui ne répète pas leurs
+ *  messages, suivie des messages des champs cités qui n'ont pas d'autre place (non affichés), un par
+ *  ligne. Partagée par la fiche (form/useFormState.ts) et l'édition en ligne (list/useInlineEdit.ts). */
+export function fieldRefusalSummary(placedCount: number, otherMessages: string[]): string {
+  const summary = $ngettext(
+    'Enregistrement refusé : un champ est à corriger.',
+    'Enregistrement refusé : %{count} champs sont à corriger.',
+    placedCount,
+    { count: placedCount },
+  );
+  return [summary, ...new Set(otherMessages)].join('\n');
 }

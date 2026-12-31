@@ -52,7 +52,7 @@ describe('GenericList — relations dans les cellules', () => {
     // Sans commit : la valeur attend le départ du focus de la ligne.
     expect(w.emitted('update-item')).toBeUndefined();
     select.vm.$emit('commit');
-    expect(w.emitted('update-item')?.[0]).toEqual([{ id: 1, subject_id: 11 }]);
+    expect(w.emitted('update-item')?.[0]?.[0]).toEqual({ id: 1, subject_id: 11 });
     w.unmount();
   });
 });

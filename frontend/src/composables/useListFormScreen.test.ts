@@ -20,6 +20,7 @@ vi.mock('../services/api', async (importOriginal) => ({
   deleteGenericItem: vi.fn(async () => ({ status: 'success' })),
   deleteGenericItems: vi.fn(async () => ({ status: 'success', deleted: 2 })),
   copyGenericItems: vi.fn(async (_resource: string, ids: number[]) => ids.map((id) => ({ id: id + 100 }))),
+  updateGenericItem: vi.fn(),
 }));
 
 import * as api from '../services/api';
@@ -27,6 +28,7 @@ import { createResourceSchema, type OpenApiSpec } from '../services/resourceSche
 import { activateModules, resetModuleRegistry } from '../modules/registry';
 import { useListFormScreen, type ListFormScreen } from './useListFormScreen';
 import { useNotificationStore } from '../stores/notifications';
+import { ApiError } from '../services/apiError';
 
 const SPEC: OpenApiSpec = {
   components: {
@@ -179,5 +181,21 @@ describe('contrôleur des écrans génériques', () => {
     await screen.onPopState();
     expect(screen.urlPathIds.value).toEqual(['annuaire', 'rooms']);
     expect(screen.urlSelectedIds.value).toEqual(['8']);
+  });
+
+  it('édition en ligne refusée : la liste montre le refus dans ses cellules, sinon la notification', async () => {
+    mountScreen();
+    await screen.onLeafChange(listLeaf, ['teachers']);
+    const refusal = new ApiError('Données invalides.', {
+      status: 422, code: 'VALIDATION_ERROR', details: { fields: [{ field: 'name', label: 'Nom', message: 'Nom requis.' }] },
+    });
+    vi.mocked(api.updateGenericItem).mockRejectedValue(refusal);
+    const notifications = useNotificationStore();
+    const shownInCells = vi.fn(() => true);
+    await screen.onUpdateGenericInline({ id: 4, name: '' }, { rejected: shownInCells });
+    expect(shownInCells).toHaveBeenCalledWith(refusal);
+    expect(notifications.notifications).toHaveLength(0);
+    await screen.onUpdateGenericInline({ id: 4, name: '' }, { rejected: () => false });
+    expect(notifications.notifications.map((n) => n.message)).toEqual(['Données invalides.']);
   });
 });

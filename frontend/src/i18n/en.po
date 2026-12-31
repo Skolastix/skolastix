@@ -2856,3 +2856,7 @@ msgstr "Items to handle, from the dashboard:"
 
 msgid "Ouvrez l’écran pour les traiter."
 msgstr "Open the screen to handle them."
+
+#: src/components/list/useInlineEdit.ts:115
+msgid "Modification abandonnée : le serveur l'avait refusée."
+msgstr "Change discarded: the server had rejected it."

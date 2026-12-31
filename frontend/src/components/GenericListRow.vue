@@ -63,9 +63,12 @@
       :class="{
         'has-select': ctx.getFieldDef(col.key)?.type === 'select' || ctx.getFieldDef(col.key)?.type === 'multiselect',
         'column-frozen': ctx.frozenLeftStyle(index),
-        'column-frozen-last': ctx.isLastFrozenColumn(index)
+        'column-frozen-last': ctx.isLastFrozenColumn(index),
+        'cell-invalid': !!ctx.cellError(item, col.key)
       }"
       :style="ctx.frozenLeftStyle(index)"
+      :data-error-cell="ctx.cellError(item, col.key) ? errorCellToken(item.id, col.key) : undefined"
+      @keydown.esc="onCellEscape(col.key, $event)"
     >
       <!-- Édition en ligne façon tableur. Chaque cellule rend le widget du champ (registre partagé
            avec la fiche, widgets/registry.ts::resolveWidget) : le widget déclaré, sinon celui de sa
@@ -85,6 +88,13 @@
           @commit="ctx.commitInline(item)"
         />
       </slot>
+      <!-- Refus du serveur (useInlineEdit.ts) : message de la cellule en infobulle, relié au champ
+           par aria-describedby (cellProps). -->
+      <ListCellErrorTip
+        v-if="ctx.cellError(item, col.key)"
+        :id="errorId(col.key)"
+        :message="ctx.cellError(item, col.key)!"
+      />
     </td>
     <td class="body-td actions-td">
       <div class="actions-group">
@@ -139,8 +149,10 @@ import BaseIcon from './BaseIcon.vue';
 // GenericList.vue (voir genericListRowContext.ts) — jamais dupliqués ici, pour garantir un
 // comportement pixel-identique entre ligne groupée et ligne plate (y compris les brouillons
 // d'édition en ligne, centralisés dans le parent).
-import { computed, inject } from 'vue';
+import { computed, inject, useId } from 'vue';
 import { GENERIC_LIST_ROW_CONTEXT } from './genericListRowContext';
+import ListCellErrorTip from './list/ListCellErrorTip.vue';
+import { errorCellToken } from './list/useInlineEdit';
 import { isDraftRecord } from '../utils/draftRecords';
 import { $gettext } from '../i18n';
 
@@ -170,7 +182,23 @@ function cellProps(col: { key: string; label: string }): Record<string, any> {
     ...(widget.fieldState ? { inline: true, required: ctx.isColumnRequired(col.key) } : {}),
     ...(widget.cell ? { parentResource: ctx.resourceKey?.(), recordLabel: ctx.rowLabel(props.item) } : {}),
     ...(widget.name === 'one2many_tags' ? { liveSync: true, widgetParams: { listConfig: ctx.columnListConfig(col.key) } } : {}),
+    // Cellule en erreur (refus du serveur) : même contrat que la fiche (fieldWidget.ts).
+    ...(ctx.cellError(props.item, col.key) ? { invalid: true, describedBy: errorId(col.key) } : {}),
   };
+}
+
+// Identifiant du message d'erreur d'une cellule (ListCellErrorTip), unique dans la page.
+const rowUid = useId();
+function errorId(key: string): string {
+  return `${rowUid}-${key}-error`;
+}
+
+// Échap dans une cellule en erreur : la saisie de la cellule est annulée et l'erreur effacée. Une
+// liste déroulante ouverte dans la cellule consomme Échap la première (preventDefault) ; la touche
+// consommée ici ne ferme pas non plus la fenêtre qui contiendrait la liste.
+function onCellEscape(key: string, event: KeyboardEvent) {
+  if (event.defaultPrevented) return;
+  if (ctx.cancelCellEdit(props.item, key)) event.preventDefault();
 }
 
 // Vue arbre (voir ListConfig.treeBy) : null tant que ctx.isTreeMode() est faux, ou pour une ligne
@@ -234,6 +262,12 @@ const treeMeta = computed(() => (ctx.isTreeMode() ? ctx.treeMetaFor(props.item.i
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Cellule en erreur (refus du serveur) : bord rouge, la couleur danger des champs en erreur de la
+   fiche (FormFieldCells.vue) ; tracé à l'intérieur, la cellule rogne ce qui dépasse. */
+.body-td.cell-invalid {
+  box-shadow: inset 0 0 0 2px var(--color-danger);
 }
 
 .body-td.has-select {

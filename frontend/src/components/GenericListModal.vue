@@ -96,6 +96,7 @@ import { evaluateDomain, type DomainCondition, type DomainNode } from '../utils/
 import { interfaceTypeOf, useResourceSchema, useSchemaReady, type SchemaProperty } from '../services/resourceSchema';
 import { andDomain, type ListRow } from '../composables/listData';
 import type { ServerListSource } from '../composables/useServerListData';
+import type { InlineSaveFeedback } from './list/listTypes';
 import type { RelationConfig } from '../composables/useRelationAutocomplete';
 import { runOpening, screenTitleFor, type Opening } from '../services/openings';
 import { isDraftRecord } from '../utils/draftRecords';
@@ -471,7 +472,9 @@ async function onAttachExisting(id: RowId | null | undefined) {
   emit('update:draftItems', items.value);
 }
 
-async function onUpdateItem(item: ListRow) {
+// `feedback` (list/listTypes.ts::InlineSaveFeedback) : la liste montre elle-même un refus de
+// validation champ par champ (erreur dans la cellule, saisie gardée dans son brouillon).
+async function onUpdateItem(item: ListRow, feedback?: InlineSaveFeedback) {
   // Liste servie par le serveur : écriture, puis la page se recharge (resource:mutated) ; un
   // brouillon créé disparaît, la ligne créée arrive avec la page.
   if (useServer.value) {
@@ -487,7 +490,7 @@ async function onUpdateItem(item: ListRow) {
       }
       notifyResourceMutated();
     } catch (err) {
-      notificationStore.showError(err, $gettext('Échec de l\'enregistrement.'));
+      if (!feedback?.rejected(err)) notificationStore.showError(err, $gettext('Échec de l\'enregistrement.'));
     }
     return;
   }
@@ -517,12 +520,14 @@ async function onUpdateItem(item: ListRow) {
     // uniquement le temps que cette popin reste ouverte, perdue à la fermeture/réouverture.
     if (props.manageMembership) emit('update:draftItems', items.value);
   } catch (err) {
+    // Refus montré dans les cellules : une nouvelle ligne reste, avec la saisie à corriger.
+    const shownInCells = !!feedback?.rejected(err);
     if (idx !== -1 && oldItem && !String(item.id).startsWith('new_')) {
       items.value[idx] = oldItem;
-    } else if (idx !== -1) {
+    } else if (idx !== -1 && !shownInCells) {
       items.value.splice(idx, 1);
     }
-    notificationStore.showError(err, $gettext('Échec de l\'enregistrement.'));
+    if (!shownInCells) notificationStore.showError(err, $gettext('Échec de l\'enregistrement.'));
   }
 }
 

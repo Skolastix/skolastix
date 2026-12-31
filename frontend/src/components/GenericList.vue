@@ -283,7 +283,10 @@ const columns = useListColumns(props, { getFieldDef, isServerList, isMultiSelect
 const { visibleColumns, totalTableWidth, actionsColumnWidth, frozenColumnCount, frozenLeftStyle, isLastFrozenColumn, toggleColumnVisibility } = columns;
 const grouping = useListGrouping(props, { getFieldDef, isDateGroupField, isServerList });
 const { internalGroupBy, isGrouped, groupableFields, granularities } = grouping;
-const inlineEdit = useInlineEdit(props, emit, rootRef);
+const inlineEdit = useInlineEdit(props, emit, rootRef, {
+  // Erreur du serveur placée dans une cellule : colonne affichée et modifiable pour la ligne.
+  isCellEditable: (key, row) => key !== 'id' && visibleColumns.value.some(column => column.key === key) && !columns.isColumnReadOnly(key, row),
+});
 const tree = useListTree(props, {
   isGrouped, autoExpandLevel: grouping.autoExpandLevel, beforeToggle: inlineEdit.flushAllPendingUpdates,
 });
@@ -406,6 +409,8 @@ provide(GENERIC_LIST_ROW_CONTEXT, {
   rowSource: inlineEdit.rowSource,
   updateInline: inlineEdit.updateInline,
   commitInline: (item: ListItem) => inlineEdit.commitInline(item.id),
+  cellError: inlineEdit.cellError,
+  cancelCellEdit: inlineEdit.cancelCellEdit,
   onRowFocusOut: inlineEdit.onRowFocusOut,
   onRowClick: selection.onRowClick,
   rowTabIndex: keyboard.rowTabIndex,

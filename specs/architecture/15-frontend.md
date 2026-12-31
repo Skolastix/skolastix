@@ -3131,6 +3131,8 @@ la Fiche T et les gestes de la grille passent par `showError` ; l'enregistrement
 par la fiche elle-même (§ 15.AX, « Refus du serveur ») : le `saveHandler` de l'écran (fiche en panneau,
 fiche en fenêtre, `SingleRecordForm`) lève le refus au lieu de l'afficher, et `GenericForm` met en
 erreur les champs cités par une `VALIDATION_ERROR` (`details.fields`) ou passe l'erreur à `showError`.
+L'édition en ligne d'une liste fait de même avec ses cellules : le parent offre d'abord le refus à la
+liste (`feedback.rejected`, § 15.AX), puis `showError` si elle ne l'a pas pris.
 Comportements livrés :
 
 | Code | Déclaré par | Comportement |
@@ -3392,11 +3394,8 @@ vérification des champs obligatoires, avec le même mécanisme et le même rend
 - **Hors champ.** Les refus métier sans `details.fields` — chevauchement (`PLACEMENT_CONFLICT`, fenêtre de
   conflit et rattrapage du § 15.AU), doublon (`UNIQUE_VIOLATION`), `@constrains` (`VALIDATION_ERROR` 400
   sans `fields`) — restent une notification par `showError`, sans changement.
-- **Édition en ligne d'une ligne de liste : non traitée.** La ligne refusée reprend son ancienne valeur
-  (`onUpdateGenericInline`, `GenericListModal`) : une cellule en erreur montrerait un message à côté d'une
-  valeur qui n'est plus celle refusée, et la liste n'a aucun canal pour descendre une erreur jusqu'à la
-  cellule (écran → panneau → `GenericList` → `GenericListRow` → widget). Le message reste une
-  notification.
+- **Édition en ligne d'une ligne de liste** (entrée 41 du suivi, 2026-12-31) : l'erreur s'affiche dans
+  la cellule (voir ci-dessous).
 - Les étapes d'un assistant (`GenericWizard.vue`, évènement `submit`, sans `saveHandler`) ne sont pas
   concernées : l'assistant affiche ses erreurs lui-même.
 
@@ -3404,6 +3403,66 @@ Tests : `GenericForm.serverErrors.test.ts` (champ en erreur, rendu et accessibil
 focus ; groupe repliable ouvert ; effacement du seul champ modifié ; champ absent dans la notification ;
 champ masqué, message complet ; erreur sans champ inchangée ; nouvel enregistrement), et
 `SingleRecordForm.test.ts` (refus levé par le `saveHandler` affiché sous le champ).
+
+**Refus du serveur dans une liste éditable en ligne** (`list/useInlineEdit.ts`, entrée 41 du suivi,
+2026-12-31). Une ligne modifiée en ligne part en un `update-item` (§ 15.AY) ; le parent qui l'enregistre
+au serveur reçoit avec elle un `feedback` (`listTypes.ts::InlineSaveFeedback`) et, en cas d'échec,
+appelle `feedback.rejected(erreur)` avant tout affichage :
+
+- **Canal.** `rejected` rend vrai quand la liste a montré le refus elle-même ; le parent n'affiche alors
+  rien (`useListFormScreen.ts::onUpdateGenericInline` pour la liste d'un écran, maître ou détail ;
+  `GenericListModal.vue::onUpdateItem` pour une fenêtre de liste, dont celle d'une relation possédée
+  ouverte depuis une cellule, `liveSync`). Faux : `showError`, comme avant. Le parent rétablit l'ancienne
+  ligne dans ses données comme avant ; c'est le **brouillon** de la liste (`rowSource`) qui garde la
+  saisie refusée à l'écran. Une nouvelle ligne refusée reste (la fenêtre de liste en mémoire ne la retire
+  plus). Les listes intégrées à une fiche (`ListPreviewField`, `OwnedRelationField` en brouillon) ne
+  passent pas par ce chemin : leurs lignes partent avec la fiche, dont le refus est placé par la fiche.
+- **Quand la liste prend le refus.** Une `ApiError` `VALIDATION_ERROR` non `handled` qui porte
+  `details.fields`, dont au moins un champ est une **colonne affichée et modifiable pour la ligne**
+  (`GenericList.vue`, option `isCellEditable` : pas l'identifiant, pas une colonne masquée ni en lecture
+  seule), et la liste toujours là, sur la même ressource. Sinon (chevauchement → fenêtre de conflit,
+  `UNIQUE_VIOLATION`, `@constrains` sans `fields`, droits, aucun champ cité en colonne) : faux. Si
+  l'utilisateur a déjà retouché ces champs pendant la requête, sa nouvelle saisie l'emporte : seuls les
+  champs qui portent encore la valeur refusée passent en erreur (aucun : faux).
+- **Cellule en erreur** (`GenericListRow.vue`). La cellule garde la valeur refusée, prend un bord rouge
+  (`box-shadow` intérieur `--color-danger`, la couleur des champs en erreur de la fiche ; la cellule rogne
+  ce qui dépasse) ; le widget reçoit `invalid` et `describedBy` (contrat de `fieldWidget.ts`, comme dans
+  la fiche : `aria-invalid`, `aria-describedby`). Le message est dans une infobulle
+  (`list/ListCellErrorTip.vue`, `role="tooltip"`, identifiant cité par `aria-describedby`) ouverte au
+  survol de la cellule et quand le focus y est, fermée par Échap ; téléportée et placée par Floating UI
+  (`useFloatingDropdown`), la cellule (`overflow: hidden`) la rognerait. L'aide « ? » (`BaseTooltip`) ne
+  convenait pas : c'est un bouton d'aide, pas un message attaché à un champ. Le curseur revient dans le
+  premier champ en erreur, sauf si l'utilisateur saisit déjà dans un champ hors de la liste (fiche
+  voisine). Deux messages sur un même champ se suivent.
+- **Notification.** La même que la fiche (`apiError.ts::fieldRefusalSummary`, partagée) : « Enregistrement
+  refusé : un champ est à corriger. », suivie des messages des champs cités qui ne sont pas des colonnes
+  modifiables affichées.
+- **Correction.** L'erreur d'une cellule disparaît dès que sa valeur n'est plus celle refusée ; quand la
+  dernière erreur de la ligne disparaît, la ligne est **renvoyée aussitôt** (validation du champ : Entrée,
+  sortie du champ, choix dans une liste), sans attendre que le focus quitte la ligne. Un nouveau refus la
+  remet en erreur. **Échap** dans une cellule en erreur rétablit la valeur d'avant la modification de la
+  ligne (mémorisée à la première modification : la ligne elle-même peut porter la valeur refusée,
+  affichage optimiste du parent), efface l'erreur et ne renvoie rien ; le brouillon disparaît s'il ne
+  modifie plus rien, sinon il part à la sortie de la ligne, comme tout brouillon. Une liste déroulante
+  ouverte consomme Échap la première (`preventDefault`) ; consommée par la cellule, la touche ne ferme pas
+  la fenêtre qui contiendrait la liste.
+- **Ligne non enregistrée.** Tant qu'une erreur reste, le brouillon de la ligne n'est envoyé par aucun
+  filet de sécurité (sortie de la ligne, clic hors de la liste, dépli de l'arbre) : le serveur refuserait
+  la même saisie, et chaque renvoi ramènerait le curseur. **Quand la liste disparaît** (démontage : autre
+  écran, fenêtre fermée ; ou même instance passée à une autre ressource), une saisie refusée encore en
+  erreur est **abandonnée**, jamais renvoyée telle quelle, et une notification le dit (« Modification
+  abandonnée : le serveur l'avait refusée. », suivie des messages) ; les autres brouillons partent comme
+  avant. C'est la règle des brouillons de liste (le démontage est le dernier moment où ils existent),
+  sauf qu'un renvoi certain d'échouer n'apporterait qu'une seconde erreur. Un refus qui arrive après le
+  démontage est affiché par le parent (`rejected` rend faux). Fermer ou recharger l'onglet du navigateur
+  perd les brouillons, refusés ou non, comme avant (aucune garde de page pour la liste).
+
+Tests : `GenericList.inlineServerErrors.test.ts` (cellule en erreur, valeur gardée, `aria-invalid`,
+infobulle reliée et ouverte, focus, notification courte, ligne bloquée ; correction renvoyée aussitôt ;
+Échap ; champ cité hors des colonnes ; erreur sans champ affiché et `UNIQUE_VIOLATION` laissées au parent ;
+abandon au démontage et au changement de ressource), `GenericListModal.inlineErrors.test.ts` (fenêtre de
+liste : pas de notification quand la liste a pris le refus, nouvelle ligne gardée ; sinon comme avant),
+`useListFormScreen.test.ts` (le contrôleur passe le refus à la liste, sinon le notifie).
 
 ### AY. Structure de la liste générique, cache des actions des modèles (audit GEN-1, étape 3, et GEN-6 point 4, 2026-12-30)
 
@@ -3421,7 +3480,7 @@ inchangés ; les dix-sept fichiers `GenericList.*.test.ts` passent sans retouche
 | `list/useListGrouping.ts`, `list/useListTree.ts` | niveaux de regroupement (copie de `listConfig.groupBy`, granularités), groupes dépliés (dépliage d'office et son garde-fou `autoExpandMaxGroups`), feuilles visibles ; vue arbre (activation, nœuds dépliés) |
 | `list/useListSelection.ts`, `list/useListKeyboard.ts` | sélection (clic, Ctrl, Maj, case, page, domaine), sélection restaurée, confirmation avant changement (§ 15.AI), vérification après écriture ; tabindex itinérant, flèches, Entrée, Espace, Ctrl+A, Ctrl+C, liste active |
 | `list/useListColumns.ts` | colonnes affichées et leur ordre, largeurs, glisser, colonnes figées, ce que permet chaque colonne (tri, filtre, saisie, requis) |
-| `list/useInlineEdit.ts` | brouillon d'une ligne et envoi groupé au départ du focus (ou immédiat), filets de sécurité (clic hors de la liste, démontage, dépli de l'arbre) |
+| `list/useInlineEdit.ts` | brouillon d'une ligne et envoi groupé au départ du focus (ou immédiat), filets de sécurité (clic hors de la liste, démontage, dépli de l'arbre) ; refus du serveur placé dans les cellules (`feedback` de `update-item`, § 15.AX) |
 | `list/useListFilters.ts`, `list/useListUrlState.ts` | facettes, filtres enregistrés et filtre personnalisé, domaine actif ; état d'adresse restauré au changement de ressource, remise à la page 1, `list-state-change` |
 | `list/useListTotals.ts` | colonnes à totaliser, agrégat (somme, moyenne), pied de total, sous-totaux affichés |
 | `list/useListDataExchange.ts` | droits du compte, export (direct, colonnes choisies), assistant d'import, Ctrl+C vers un tableur, Ctrl+V vers l'import (§ 29) |

@@ -7,8 +7,8 @@
 import { computed, nextTick, reactive, ref, watch } from 'vue';
 import * as api from '../../services/api';
 import { useNotificationStore } from '../../stores/notifications';
-import { $gettext, $ngettext } from '../../i18n';
-import { isApiError } from '../../services/apiError';
+import { $gettext } from '../../i18n';
+import { fieldRefusalSummary, isApiError } from '../../services/apiError';
 import { DEFAULT_RECORD_COLOR } from '../../utils/recordColors';
 import { RELATION_NAMES_KEY } from '../../utils/relationNames';
 import { displayedFieldKeys, findFirstInvalidRequiredField, findLayoutFieldPath, isValueEmpty, type LayoutPathStep } from './formLayout';
@@ -325,14 +325,8 @@ export function useFormState(props: FormStateSource, emitModel: (value: Model) =
       open(first.path);
       nextTick(() => focus(first.key));
     }
-    const others = [...new Set(error.fields.filter(entry => !displayed.has(entry.field)).map(entry => entry.message))];
-    const summary = $ngettext(
-      'Enregistrement refusé : un champ est à corriger.',
-      'Enregistrement refusé : %{count} champs sont à corriger.',
-      shownKeys.size,
-      { count: shownKeys.size },
-    );
-    notificationStore.showNotification('error', [summary, ...others].join('\n'));
+    const others = error.fields.filter(entry => !displayed.has(entry.field)).map(entry => entry.message);
+    notificationStore.showNotification('error', fieldRefusalSummary(shownKeys.size, others));
     return true;
   }
 

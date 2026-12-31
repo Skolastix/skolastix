@@ -2833,7 +2833,7 @@ Rien n'a changé à l'écran. La question, pour chacun : faut-il l'activer ?
 |---|---|---|---|
 | 12 | Préfixe des routes par module (`/api/timetable_solver/…`) | Les onglets restés sur l'ancienne version recevraient des 404 ; le risque de collision est déjà couvert par un contrôle au démarrage — **à faire (décidé le 2026-12-30), sous une forme plus simple que l'audit** : pas de préfixe par module. Les 4 routes de `timetable_solver` encore sous `/api/timetable/` (`GET …/courses/{course_id}/heatmap`, `GET …/score`, `GET …/status`, `POST …/stop`) passent sous `/api/solver/`, son espace de noms ; `/api/timetable/` reste au seul `timetable_base`. Adapter les appels du front, le client du calcul, les tests et le contrat typé ; le bandeau de nouvelle version couvre les onglets restés ouverts. Les routes génériques (`/api/generic/{ressource}`) ne sont pas concernées — **fait le 2026-12-30** (entrée 32) : `GET /api/solver/status`, `GET /api/solver/score`, `GET /api/solver/courses/{course_id}/heatmap`, `POST /api/solver/stop` ; aucun recouvrement avec `/{kind}/…` (vérifié par un test de la route qui sert chaque adresse) ; pas d'alias, l'ancienne adresse répond 404 avec l'identifiant de compilation (bandeau) ; seul appelant hors de l'interface : le script de la vidéo de démonstration (`user_doc/demo_video/`) | 25, 32 |
 | 13 | Route de l'emploi du temps d'un élève | C'est une lecture, hors du périmètre de GEN-5 — **à faire (décidé le 2026-12-30)** : `GET /api/timetable/students/{student_id}/timetable` devient une méthode de **lecture** de l'élève, appelée par le mécanisme générique (`/api/generic/students/{id}/call/timetable`, droit de lecture de `students`). Plus aucune route propre à `timetable_base` ; adapter `modules/timetable_base/api.ts` (`fetchStudentTimetable`), les tests et le contrat typé — **fait le 2026-12-30** (entrée 33) : méthode `Student.timetable` (`@requires_access("read")`, extension `StudentTimetable` de `timetable_base`), appelée par `POST /api/generic/students/{id}/call/timetable` ; contenu et droits inchangés (élève lu avec ses droits, 404 `NOT_FOUND` ; droit de lecture des cours) ; `routes.py` et `timetable_routes.py` de `timetable_base` supprimés, `/api/timetable` n'a plus aucune route (test) Décision du 2026-12-30 : l'appel reste en `POST` comme toute méthode (le choix d'Odoo), sans `GET` pour les méthodes de lecture — un décorateur `@requires_access("read")` posé par erreur sur une méthode qui écrit échapperait sinon au jeton d'écriture, au mode exclusif et à la protection CSRF. Conséquence acceptée : une lecture refusée pour jeton périmé affiche « Votre action n'a pas été appliquée » (cas rare). | 20, 33 |
-| 14 | Erreurs de validation champ par champ dans la fiche (`details.fields`) | Le serveur les envoie, la fiche ne les affiche pas encore — **à faire (décidé le 2026-12-30)** : la fiche lit `details.fields` d'une erreur `VALIDATION_ERROR` et, pour chaque champ, l'entoure de rouge avec son message en dessous ; elle ouvre l'onglet du premier champ en erreur et y place le curseur, comme pour les champs obligatoires qu'elle vérifie elle-même avant l'envoi. Les erreurs métier sans champ (chevauchement, doublon, `@constrains`) restent en notification — **fait le 2026-12-30** (entrée 34) : le `saveHandler` des écrans (fiche en panneau, fiche en fenêtre, `SingleRecordForm`) lève le refus et `GenericForm` l'affiche ; chaque champ cité et affiché passe dans `fieldErrors` (même rendu, `aria-invalid`, `aria-describedby` que les champs obligatoires), onglet ou pli du premier ouvert et focus, erreur effacée quand on modifie CE champ ; notification courte (« Enregistrement refusé : un champ est à corriger. »), suivie des messages des champs non affichés ; aucun champ affiché ou erreur sans `fields` : notification inchangée. Édition en ligne d'une ligne de liste : notification gardée (la cellule reprend son ancienne valeur, pas de canal jusqu'à la cellule) | 20, 34 |
+| 14 | Erreurs de validation champ par champ dans la fiche (`details.fields`) | Le serveur les envoie, la fiche ne les affiche pas encore — **à faire (décidé le 2026-12-30)** : la fiche lit `details.fields` d'une erreur `VALIDATION_ERROR` et, pour chaque champ, l'entoure de rouge avec son message en dessous ; elle ouvre l'onglet du premier champ en erreur et y place le curseur, comme pour les champs obligatoires qu'elle vérifie elle-même avant l'envoi. Les erreurs métier sans champ (chevauchement, doublon, `@constrains`) restent en notification — **fait le 2026-12-30** (entrée 34) : le `saveHandler` des écrans (fiche en panneau, fiche en fenêtre, `SingleRecordForm`) lève le refus et `GenericForm` l'affiche ; chaque champ cité et affiché passe dans `fieldErrors` (même rendu, `aria-invalid`, `aria-describedby` que les champs obligatoires), onglet ou pli du premier ouvert et focus, erreur effacée quand on modifie CE champ ; notification courte (« Enregistrement refusé : un champ est à corriger. »), suivie des messages des champs non affichés ; aucun champ affiché ou erreur sans `fields` : notification inchangée. Édition en ligne d'une ligne de liste : notification gardée (la cellule reprend son ancienne valeur, pas de canal jusqu'à la cellule) — **fait le 2026-12-31** (entrée 41) : le parent offre le refus à la liste (`feedback.rejected` de `update-item`) ; la cellule de chaque colonne modifiable affichée garde la valeur refusée, bord rouge, message en infobulle (`aria-invalid`, `aria-describedby`), curseur dans la cellule ; correction renvoyée aussitôt, Échap rétablit la valeur d'avant ; ligne en erreur jamais renvoyée telle quelle, saisie abandonnée (avec notification) quand la liste disparaît | 20, 34, 41 |
 | 15 | Restauration d'une base PostgreSQL avec plusieurs processus | Il faut une vraie instance PostgreSQL pour la traiter — **laissé de côté le 2026-12-30**, noté « à tester » dans `roadmap.md` (§ 11) | 29 |
 | 16 | Groupes dépliés d'office | Une requête par groupe (≈ 30 sur Cours › Liste regroupée par matière) ; il faudrait faire évoluer `read_group` — **à faire (décidé le 2026-12-30)**, sur le modèle de `web_read_group(expand=…)` d'Odoo : (1) `listConfig.autoExpandLevel` reste l'option des `ui.json`, sans changement pour les écrans ; (2) `read_group` reçoit un paramètre `expand` et renvoie les groupes du premier niveau **avec leurs premières lignes, en une seule requête SQL** (fonction de fenêtre qui numérote les lignes de chaque groupe) ; le nombre de lignes par groupe est **la taille de page choisie dans la liste déroulante en bas de la liste** (et non une valeur fixe) ; « Voir plus » d'un groupe inchangé ; (3) garde-fou : au-delà d'un nombre de groupes (par exemple 50), pas de dépliage d'office ; plafond réglable dans le `listConfig` ; (4) sous-groupes et arbre : chargés au dépliage, comme aujourd'hui — **fait le 2026-12-30** (entrée 35) : `read_group(expand=true, expand_limit, expand_orderby, expand_fields, expand_max_groups)` renvoie avec chaque groupe de la page ses premières lignes (`__records`), lues pour tous les groupes en une requête SQL (`ROW_NUMBER() OVER (PARTITION BY …)`, SQLite et PostgreSQL ; many2one, sélection, booléen, date par période, champ lié et many2many), mêmes droits, projection et `relation_names` que la liste ; lignes par groupe = taille de page choisie (1 000 pour « Tout »), « Voir plus » aussi ; garde-fou `listConfig.autoExpandMaxGroups` (50 par défaut). Cours › Liste regroupée par matière : 32 → 2 requêtes HTTP, 1 010 → 52 requêtes SQL | 19, 35 |
 | 17 | Purge de `revoked_sessions` sans déconnexion | Proposée (au démarrage ou par une tâche régulière) ; aujourd'hui, chaque déconnexion purge — décidé le 2026-12-30 : au démarrage du serveur, dans chaque base, avec la même règle que la purge d'une déconnexion — **fait le 2026-12-30** (entrée 36) : une seule fonction, `session_revocation.py::purge_expired`, appelée par la déconnexion et par `main.py::lifespan` juste après la mise à niveau des bases (`purge_at_startup`, bases prêtes seulement) ; une entrée dont la session vit encore n'est jamais supprimée, une base en panne est journalisée et sautée | 28, 36 |
@@ -3867,3 +3867,101 @@ Rien n'a changé à l'écran. La question, pour chacun : faut-il l'activer ?
   périmées sans relecture (`refetchType: 'none'`), le panneau affiché étant relu par `reloadAll` ;
   (2) le même préfixe fait relire la liste affichée d'une ressource de la grille quand une fin de
   calcul suivie dans l'onglet recharge la grille (voulu : les données ont changé).
+
+### 41. Erreurs du serveur dans la cellule d'une liste éditable en ligne (reste de l'entrée 34) — suites du bilan — fait
+
+- **Le reste de l'entrée 34.** Les deux raisons qui l'avaient laissé de côté : la ligne refusée reprenait
+  son ancienne valeur, et aucun chemin ne descendait l'erreur jusqu'à la cellule. Réponse aux deux : la
+  saisie refusée reste dans le **brouillon** de la liste (`useInlineEdit.ts`, `pendingUpdates`, déjà ce
+  qu'affiche une cellule par `rowSource`), et le chemin est l'évènement lui-même : `update-item` porte
+  un second argument, `feedback` (`listTypes.ts::InlineSaveFeedback`), dont le parent appelle
+  `rejected(erreur)` en cas d'échec — vrai : la liste a montré le refus, le parent n'affiche rien ; faux :
+  `showError`, comme avant. Le parent rétablit sa ligne comme avant (ses données restent celles du
+  serveur). Branché dans `useListFormScreen.ts::onUpdateGenericInline` (listes d'un écran, maître et
+  détail) et `GenericListModal.vue::onUpdateItem` (fenêtre de liste, dont celle d'une relation possédée
+  ouverte depuis une cellule en `liveSync` ; une nouvelle ligne refusée n'y est plus retirée quand la
+  liste a pris le refus). `ListPreviewField` et `OwnedRelationField` en brouillon (listes intégrées à une
+  fiche) n'enregistrent rien ligne par ligne : leurs lignes partent avec la fiche, dont le refus est placé
+  par la fiche (entrée 34, message sous la liste) — pas ce chemin, inchangées.
+- **Quand la liste prend le refus** : `VALIDATION_ERROR` non `handled` avec `details.fields`, dont au
+  moins un champ est une colonne **affichée et modifiable pour la ligne** (option `isCellEditable` passée
+  par `GenericList.vue` : pas `id`, ni colonne masquée, ni lecture seule), liste encore montée et sur la
+  même ressource (compteur de génération). Une nouvelle saisie des mêmes champs pendant la requête
+  l'emporte (seuls les champs qui portent encore la valeur refusée passent en erreur ; aucun : faux).
+- **Rendu** (`GenericListRow.vue`, `list/ListCellErrorTip.vue` nouveau) : classe `cell-invalid`, bord
+  rouge par `box-shadow` intérieur `--color-danger` (jeton des champs en erreur de la fiche ; mesuré
+  `rgb(185, 28, 28)`), le widget reçoit `invalid` et `describedBy` (contrat de `fieldWidget.ts` déjà
+  servi par la fiche) → `aria-invalid`, `aria-describedby` ; message dans une infobulle `role="tooltip"`
+  ouverte au survol et au focus de la cellule, fermée par Échap, téléportée dans `<body>` et placée par
+  Floating UI (`useFloatingDropdown`, réutilisé). `BaseTooltip` (le « ? » d'aide) n'a pas été réutilisé :
+  c'est un bouton d'aide, pas un message attaché au champ. Focus : le premier champ en erreur, sauf si
+  l'utilisateur saisit déjà dans un champ hors de la liste (`isEditableTarget` de `useListKeyboard.ts`).
+- **Notification** : même phrase que la fiche, sortie de `useFormState.ts` dans
+  `services/apiError.ts::fieldRefusalSummary` (partagée, même msgid) — « Enregistrement refusé : un champ
+  est à corriger. » suivie des messages des champs cités qui ne sont pas des colonnes modifiables.
+- **Correction, Échap.** L'erreur d'une cellule disparaît dès que sa valeur diffère de la valeur refusée
+  (comme la fiche) ; la dernière disparue, la ligne est **renvoyée aussitôt** (choix : la valeur
+  d'une cellule est validée à Entrée, à la sortie du champ ou au choix ; attendre la sortie de la ligne
+  laisserait l'utilisateur, curseur dans la cellule, sans savoir si c'est enregistré). Échap dans une
+  cellule en erreur : valeur d'avant la **première** modification de la ligne (`baselines`, mémorisée à la
+  création du brouillon — la ligne du parent porte la valeur refusée pendant l'envoi, affichage optimiste),
+  erreur effacée, rien renvoyé ; le brouillon disparaît s'il ne modifie plus rien. Échap consommé par une
+  liste déroulante (`preventDefault`) est ignoré ; consommé par la cellule, il ne ferme pas une fenêtre.
+- **Ligne non enregistrée, départ de la liste (décision prise ici).** Tant qu'une erreur reste, aucun
+  filet de sécurité ne renvoie le brouillon (sortie de la ligne, clic hors de la liste, dépli de l'arbre) :
+  la même saisie serait refusée, et chaque renvoi ramènerait le curseur. Quand la liste disparaît —
+  démontage (autre écran, fenêtre fermée) ou même instance passée à une autre ressource (`watch` sur
+  `title` : sans lui, le brouillon serait parti plus tard vers la **mauvaise** ressource, le contrôleur
+  ayant changé de modèle) —, la saisie refusée encore en erreur est **abandonnée** et la notification le
+  dit (« Modification abandonnée : le serveur l'avait refusée. » + messages, entrée ajoutée à la main à
+  `frontend/src/i18n/en.po`). Cohérent avec `flushAllPendingUpdates` : le démontage reste le dernier
+  moment où un brouillon existe, les autres brouillons partent comme avant ; seul un renvoi certain
+  d'échouer est évité. Fermer ou recharger l'onglet perd les brouillons, refusés ou non, comme avant.
+- **Fichiers** : `frontend/src/components/list/useInlineEdit.ts`, `list/listTypes.ts`
+  (`InlineSaveFeedback`, signature de `update-item`), `list/ListCellErrorTip.vue` (nouveau),
+  `GenericListRow.vue`, `GenericList.vue`, `genericListRowContext.ts` (`cellError`, `cancelCellEdit`),
+  `GenericListModal.vue`, `composables/useListFormScreen.ts`, `services/apiError.ts`
+  (`fieldRefusalSummary`), `components/form/useFormState.ts` (l'utilise ; `$ngettext` retiré de ses
+  imports), `frontend/src/i18n/en.po` (une entrée, et la référence de la phrase déplacée) ; tests
+  `GenericList.inlineServerErrors.test.ts` et `GenericListModal.inlineErrors.test.ts` (nouveaux),
+  `useListFormScreen.test.ts` (+1), `GenericList.relation.test.ts` (assertion du premier argument de
+  `update-item`, l'évènement en porte désormais deux).
+- **Tests et résultats** : `GenericList.inlineServerErrors.test.ts` (7 : cellule en erreur — valeur
+  gardée, `cell-invalid`, `aria-invalid`, infobulle `role="tooltip"` reliée et ouverte, focus,
+  notification courte, ligne bloquée à la sortie et au clic hors de la liste ; correction renvoyée
+  aussitôt puis cellule normale ; Échap ; champ cité hors des colonnes dans la notification ; aucun champ
+  affiché et `UNIQUE_VIOLATION` → faux, rien gardé ; abandon au démontage ; abandon au changement de
+  ressource), `GenericListModal.inlineErrors.test.ts` (2), `useListFormScreen.test.ts` (+1 : le
+  contrôleur passe le refus à la liste, sinon le notifie). **Vitest complet : 184 fichiers, 1 093
+  réussis** ; **typecheck** sans erreur ; `test_architecture_docs.py` : 5 réussis. Cliquet : ruff 1 078,
+  mypy 203, ESLint 1 005, knip 0 — tous égaux à la référence (deux `any` de ma première version dans
+  `genericListRowContext.ts` typés `ListItem`). Pas de test du back : aucun code du back modifié.
+- **Vérifié dans le navigateur** (copie de `timetable.db` par l'API de sauvegarde de SQLite dans le
+  dossier temporaire de la session, administrateur de test ajouté à la copie, bundle construit à part,
+  uvicorn seul sur la copie au port 8841, arrêté ensuite ; ports 3000/8000 jamais touchés ; Chromium du
+  système sans tête) : Paramètres › Demi-pension › Services, liste éditable en ligne ; capacité du
+  « 1er service » passée à 450, Entrée, clic dans la ligne suivante ; le PATCH est réécrit en route
+  (`capacity: "abc"`, pour contourner le champ nombre) → **422**. Cellule : valeur 450 gardée,
+  `cell-invalid`, bord `rgb(185, 28, 28) 0 0 0 2px inset`, `aria-invalid="true"`, `aria-describedby` →
+  infobulle `role="tooltip"` dans `<body>`, visible, « Le champ « Capacité (élèves) » attend un nombre
+  entier. », focus dans le champ ; notification « Enregistrement refusé : un champ est à corriger. ».
+  Clic dans une autre ligne puis hors de la liste : aucun envoi, erreur gardée (bulle refermée). Route
+  retirée, 480 + Entrée : PATCH envoyé aussitôt, **200**, cellule normale, « Élément mis à jour
+  directement ! ». Nouveau refus (470), Échap : 480 rétabli, erreur effacée, aucun envoi ensuite.
+  Nouveau refus (460) puis départ vers Paramètres › Sites : aucun envoi, notification « Modification
+  abandonnée : le serveur l'avait refusée. » + message. Console : seules les trois réponses 422 voulues.
+- **Documentation** : architecture § 15.AX (le point « Édition en ligne d'une ligne de liste : non
+  traitée » renvoie au nouveau paragraphe **« Refus du serveur dans une liste éditable en ligne »**, placé
+  après les tests du paragraphe de la fiche), § 15.AY (ligne `list/useInlineEdit.ts` du tableau), § 15 des
+  comportements par code (phrase sur l'édition en ligne) ; `spec.md` : **FR-023 ter**, seule la dernière
+  phrase (« L'édition en ligne d'une ligne de liste garde la notification… ») remplacée ; ligne 14 du
+  tableau des décisions.
+- **Écarts et restes** :
+  - une ligne en erreur qui sort de l'affichage (autre page, filtre, groupe replié) garde son erreur et son
+    brouillon : ils réapparaissent avec elle, et la saisie est abandonnée au départ de la liste ;
+  - une colonne rendue par un emplacement (`slot` `col-…`) d'un parent reçoit l'erreur sans que son
+    contenu ait `aria-invalid` (aucun parent n'utilise ces emplacements aujourd'hui) ;
+  - **constaté en passant, non corrigé** : le serveur accepte une capacité de demi-pension à 0 alors que
+    le champ déclare `min: 1` (PATCH 200 sur la copie) — les bornes `min`/`max` des `info` ne sont
+    vérifiées que par le champ nombre du navigateur ; c'est pourquoi le 422 a été provoqué par une valeur
+    non numérique.
