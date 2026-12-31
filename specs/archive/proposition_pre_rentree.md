@@ -1601,7 +1601,7 @@ tout part des deux contrôles déjà en place :
 
 *Générique* : un `one2many` en liste intégrée dans une fiche, un champ calculé, une action de liste
 qui ouvre un assistant sur la sélection (§ 15.AK) ; rien de propre à cet écran. *Plus tard* : ôter
-un lien depuis la fenêtre de conflit du visualiseur, comme le mode diagnostic d'EDT.
+un lien depuis la fenêtre de conflit du visualiseur, comme le mode diagnostic d'EDT. *Écarté le 31 décembre 2026 par l'utilisateur : ce n'est pas une bonne idée.*
 
 **Réalisé le 30 décembre 2026 (lot 5)**, avec trois précisions (plan détaillé du lot 5) : le refus
 « cours déjà placés ensemble » ne vaut que pour un lien **saisi à la main** (un lien recréé par une

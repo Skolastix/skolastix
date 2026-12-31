@@ -98,8 +98,6 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
   - ventilation par discipline (`TrmdBudget`) affichée dans le panneau de dotation de l'écran
     « TRMD et dotation » : lignes « Ventilé » et « Reste à ventiler », point à traiter « Ventilation
     au-delà de la DHG » (cible de la décision 6) ;
-  - ôter un lien entre parties de classe depuis la fenêtre de conflit du visualiseur, comme le mode
-    diagnostic d'EDT ;
   - fiche de dotation titrée « Modifier l'élément » au lieu du nom de l'établissement ; le retour
     arrière depuis un écran ouvert par une loupe ramène au TRMD sans l'établissement choisi ;
   - ce qu'EDT fait et que Skolastix ne fait pas encore : répartition des élèves (verrouillage d'un
