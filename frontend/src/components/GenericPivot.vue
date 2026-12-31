@@ -155,6 +155,7 @@ import { formatDuration, formatNumber } from '../utils/format';
 import { $gettext, $ngettext } from '../i18n';
 import { selectionConditionMet } from '../utils/fieldExpressions';
 import { fallbackRelationLabel, relationNamesOf } from '../utils/relationNames';
+import { readChildRecordNames } from '../utils/childRecordNames';
 import type { PivotConfig, PivotDimension } from '../types/ui';
 
 const queryClient = useQueryClient();
@@ -516,6 +517,32 @@ function openCell(rowKey: string, colVal: string) {
   };
 }
 
+// Cellules « liste » sur une relation possédée (one2many, ex. repartition_ids) : le serveur ne met pas
+// leurs noms dans les lignes (`relation_names`) ; ceux qui manquent se lisent sur la ressource enfant,
+// en une requête (2026-12-31 — sans quoi « Élément n° … », et le résumé « N valeur(s) »). Sans effet
+// pour un tableau sans cellule « liste », ou dont tous les noms sont connus (many2many). Un échec garde
+// l'affichage de repli.
+async function completeListCellNames() {
+  if (matrixCell.value.type !== 'list') return;
+  const field = matrixCell.value.field;
+  const resource = fieldResource(field);
+  if (!resource) return;
+  const known = nameMaps.value[field] || {};
+  const missing = new Set<string>();
+  for (const row of records.value) {
+    const ids = row[field];
+    if (!Array.isArray(ids)) continue;
+    for (const id of ids) if (!(String(id) in known)) missing.add(String(id));
+  }
+  if (missing.size === 0) return;
+  try {
+    const names = await readChildRecordNames(resource, missing);
+    nameMaps.value = { ...nameMaps.value, [field]: { ...known, ...names } };
+  } catch {
+    // Noms indisponibles : « Élément n° … » reste affiché.
+  }
+}
+
 // Noms des liens lus dans les lignes (`relation_names`) : axes, colonnes, cellules « liste ».
 function collectNames(rows: Array<Record<string, unknown>>) {
   const fields = [...rowDims.value.map(d => d.field), matrixField.value, matrixCell.value.type === 'list' ? matrixCell.value.field : null]
@@ -638,6 +665,7 @@ async function loadRecords(readWith: Reader = fromServer) {
     });
   records.value = res.items || [];
   collectNames(records.value);
+  await completeListCellNames();
 }
 
 async function loadAll() {
