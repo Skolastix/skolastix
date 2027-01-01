@@ -54,6 +54,8 @@ features:
 
 <div class="vp-doc" style="max-width: 1152px; margin: 4rem auto 0; padding: 0 24px;">
 
+<DemoVideo />
+
 ## L'emploi du temps, comme une application de bureau
 
 ![La grille de l'emploi du temps d'une classe dans Klepsydrix](./guide/latest/screenshots/chef_etablissement/timetable-grid.png){.screenshot}

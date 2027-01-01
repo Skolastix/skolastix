@@ -267,3 +267,6 @@ logs/
 user_doc/demo_video/temp_video/
 user_doc/demo_video/last_meta_edgetts.json
 user_doc/demo_video/DEMO_*.mp4
+user_doc/demo_video/DEMO_*.jpg
+# Même vidéo, copiée dans le site à sa construction (site.yml, depuis la version demo-video).
+site/public/videos/

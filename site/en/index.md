@@ -54,6 +54,8 @@ features:
 
 <div class="vp-doc" style="max-width: 1152px; margin: 4rem auto 0; padding: 0 24px;">
 
+<DemoVideo />
+
 ## Timetabling that feels like a desktop application
 
 ![A class timetable in Klepsydrix](./guide/latest/screenshots/chef_etablissement/timetable-grid.png){.screenshot}

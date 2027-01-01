@@ -80,12 +80,23 @@ VIDÉOS HORS DU DÉPÔT (audit d'architecture, TRANS-2 point 2) : les captures b
 l'état de la dernière capture (last_meta_edgetts.json) et la vidéo finale (DEMO_*.mp4) sont
 ignorés par git (.gitignore) — ils se régénèrent par ce script, et un binaire versionné reste dans
 l'historique pour toujours. Les segments audio (temp_audio/, quelques dizaines de Ko chacun) restent
-versionnés : c'est le cache qui évite de rappeler edge-tts. La vidéo finale se PUBLIE en pièce
-jointe d'une version GitHub, puis se lie depuis le site public ou le README par l'adresse de la
-pièce jointe :
-    gh release upload <version> DEMO_SKOLASTIX_<horodatage>.mp4
-(ou, pour une vidéo indépendante des versions, une version dédiée, par exemple `demo-video`,
-dont on remplace la pièce jointe : `gh release upload demo-video <fichier> --clobber`).
+versionnés : c'est le cache qui évite de rappeler edge-tts.
+
+PUBLICATION SUR LE SITE (architecture.md § 27.G) : la vidéo et son image d'attente sont les pièces
+jointes de la version GitHub `demo-video`, sous des noms fixes (skolastix.mp4, skolastix.jpg) ;
+le workflow du site (.github/workflows/site.yml) les copie dans le site à chaque construction.
+Les pièces jointes gardent le nom de leur fichier (le « #texte » de gh ne change que le libellé) :
+copier d'abord la vidéo et l'image sous leurs noms fixes, par exemple dans /tmp/demo-video/ :
+    mkdir -p /tmp/demo-video
+    cp DEMO_SKOLASTIX_INTRO_<horodatage>.mp4 /tmp/demo-video/skolastix.mp4
+    cp DEMO_SKOLASTIX_INTRO_<horodatage>.jpg /tmp/demo-video/skolastix.jpg
+Première fois (--latest=false : cette version ne doit pas devenir la « Latest release ») ; sa
+publication relance d'elle-même la construction du site :
+    gh release create demo-video --latest=false --title "Vidéo de présentation" \
+      --notes "Vidéo du site web (user_doc/demo_video/)" /tmp/demo-video/skolastix.mp4 /tmp/demo-video/skolastix.jpg
+Les fois suivantes :
+    gh release upload demo-video /tmp/demo-video/skolastix.mp4 /tmp/demo-video/skolastix.jpg --clobber
+    gh workflow run site.yml     # remplacer une pièce jointe ne relance pas la construction du site
 
 
 STRUCTURE DU SCRIPT :
@@ -1089,7 +1100,10 @@ def assemble_intro(intro_path, intro_lead, scene_durations, audio_paths, scenes=
     out = BASE_DIR / f"DEMO_SKOLASTIX_INTRO_{datetime.now().strftime('%Y%m%d_%H%M%S')}.mp4"
     print(f"💾 Génération de {out}...")
     video.write_videofile(str(out), codec="libx264", audio_codec="aac", fps=24)
-    print(f"✨ TERMINÉ ! Fichier : {out} ({video.duration:.0f}s)")
+    # Image d'attente du lecteur du site (poster) : la page de garde, logo et slogan affichés.
+    poster = out.with_suffix(".jpg")
+    video.save_frame(str(poster), t=min(2.0, video.duration / 2))
+    print(f"✨ TERMINÉ ! Fichiers : {out} ({video.duration:.0f}s), {poster.name}")
 
 
 async def main():
