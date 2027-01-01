@@ -67,12 +67,13 @@ try {
   const exitReason = page.getByRole('combobox', { name: 'Motif de sortie' });
   const readOnly = async () => (await exitReason.count()) === 0 || (await exitReason.isDisabled());
   try {
-    // Base neuve : l'assistant « Grille horaire » s'ouvre de lui-même ; on le referme.
+    // Base neuve : l'assistant « Grille horaire » s'ouvre de lui-même, après la lecture des menus
+    // puis des créneaux — parfois plus de 5 s après le chargement sur une machine de CI chargée.
+    // L'attendre un temps fixe ratait alors son ouverture, et il bloquait le clic suivant (échec
+    // intermittent) : Playwright le referme à tout moment où il apparaît, avant l'action qu'il
+    // masquerait.
     const gridWizard = page.getByRole('dialog', { name: 'Grille horaire' });
-    await gridWizard.waitFor({ state: 'visible', timeout: 5000 }).then(
-      () => gridWizard.getByRole('button', { name: 'Annuler' }).click(),
-      () => undefined,
-    );
+    await page.addLocatorHandler(gridWizard, (wizard) => wizard.getByRole('button', { name: 'Annuler' }).click());
     await page.getByRole('tab', { name: 'Scolarité' }).click({ timeout: 30000 });
     await page.getByText('Motif de sortie', { exact: true }).waitFor({ timeout: 30000 });
     report.exitReason.withoutExitDate = await readOnly();
