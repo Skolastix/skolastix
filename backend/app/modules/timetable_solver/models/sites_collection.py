@@ -260,6 +260,15 @@ def gather_sites_data(db: Session, top_courses: list, divisions: Sequence, times
         for profile in student_profiles(db):
             profiles_by_division.setdefault(profile["division_id"], []).append(profile)
 
+    # Classes et parties de chaque cours (premier niveau et séances), lues une fois : `attended`
+    # passe tous les cours pour chaque classe ou profil, et relire les relations à chaque fois
+    # coûtait 1,4 s par construction du problème sur la démonstration (carte de chaleur comprise).
+    audience: dict[int, tuple[set[int], set[int], set[int]]] = {}
+    for top in top_courses:
+        for course in [top] + [leaf for leaf, _ in leaves_by_course[top.id] if leaf is not top]:
+            if course.id not in audience:
+                audience[course.id] = (_course_all_divisions(course), {d.id for d in course.divisions}, _course_class_parts(course))
+
     def attended(division_id: int, parts: Optional[set], added: set, removed: set) -> tuple:
         """Couples (cours de premier niveau, cours réel, décalage) suivis : la classe entière
         (`parts` None) suit tout cours qui touche la classe ; un profil, les cours de la classe
@@ -271,9 +280,10 @@ def gather_sites_data(db: Session, top_courses: list, divisions: Sequence, times
             leaves = leaves_by_course[top.id]
 
             def concerns(course) -> bool:
+                all_divisions, own_divisions, class_parts = audience[course.id]
                 if parts is None:
-                    return division_id in _course_all_divisions(course)
-                return division_id in {d.id for d in course.divisions} or bool(parts & _course_class_parts(course))
+                    return division_id in all_divisions
+                return division_id in own_divisions or bool(parts & class_parts)
 
             carried = [(leaf, offset) for leaf, offset in leaves if leaf is not top and concerns(leaf)]
             if carried:

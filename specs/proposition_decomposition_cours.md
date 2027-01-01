@@ -792,7 +792,9 @@ Lecture :
   développement, 7,6 s dans le moteur Rust (`score_course_placement_heatmap`) et 2 s pour
   rassembler les données en Python, dont 1,4 s pour les sites (`gather_sites_data`). Le seuil du lot
   (« moins de 200 ms ») n'est donc **déjà pas tenu aujourd'hui** sur une vraie base : c'est un défaut
-  à traiter à part, avant ou indépendamment du lot 3 bis. En mode client, l'aide au placement est
+  à traiter à part, avant ou indépendamment du lot 3 bis. **Corrigé le 1er janvier**
+  (`architecture.md` §26.O) : 0,73 s par cours au lieu de 8,1 s, mêmes cartes ; c'est ce chiffre
+  qui sert désormais de référence « avant » pour le lot 3 bis. En mode client, l'aide au placement est
   calculée dans le navigateur, non mesurée ici (pas de banc pour le binaire WebAssembly).
 - Jeu « riche en cours composés » : pas encore ajouté à `bench_construction_order.py` ; la
   démonstration et ses 42 cours composés en tiennent lieu pour l'instant.

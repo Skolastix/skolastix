@@ -475,7 +475,8 @@ Le binaire WASM est servi par le backend avec un cache d'un an (nom de fichier v
 
 - **Heatmap** (aide au placement, §13) :
   - en mode serveur avec SolverForge, `heatmap_for_course` (Rust) évalue chaque créneau candidat
-    en un seul appel ;
+    en un seul appel ; le score de chaque règle y est suivi en incrémental, raisons comprises
+    (§26.O) ;
   - en mode client, la même fonction Rust tourne dans un Worker dédié
     (`workers/heatmap.worker.js` et `useLocalHeatmap.ts`, module frontend `timetable_solver`), en scoring
     **incrémental** (`ScoreDirector`, environ 2,7 s ramenées à 1 s) et avec un cache local ; ce
@@ -830,3 +831,47 @@ Depuis le 2026-12-29 (§9.K), le voile n'apparaît que chez l'auteur du calcul ;
 bandeau `SolverRunningBanner.vue`. Un calcul navigateur interrompu (bail repris, moteur refusé) a
 l'issue `interrupted` : « Calcul interrompu », le message du serveur, sans chiffres de phase. Un
 résultat qui attend le retour du réseau le dit dans la carte (`solverNotice`).
+
+### O. Carte de chaleur : les raisons aussi en incrémental (2027-01-01)
+
+**Constat.** Sur la démonstration (710 cours de premier niveau, dont 467 placés), la carte de
+chaleur d'un cours prenait **8,1 s** au serveur (médiane de 28 cours, machine au repos), dont 7,6 s
+dans `heatmap_for_course`. Le score de chaque créneau était bien incrémental (`ScoreDirector`), mais
+les **raisons** (le détail par règle d'un créneau pénalisé) passaient par
+`constraint_match_totals()`, qui réévalue toutes les règles à partir de rien, et compte en plus
+leurs correspondances. Sur une vraie base, presque chaque créneau dégrade au moins un objectif : ce
+recalcul tombait pour ~108 créneaux sur 108. Sur une grille vide, il tombait rarement, d'où 1,2 s
+seulement, ce qui avait masqué le défaut.
+
+**Correctif.** `constraints.rs::constraint_list()` donne les mêmes règles que `define_constraints`,
+dans le même ordre, mais chacune à part (`Box<dyn IncrementalConstraint>`) ; le test Rust
+`constraint_list_matches_define_constraints` vérifie que les deux listes ont les mêmes noms, dans le
+même ordre. La carte (`heatmap.rs`, `PerConstraintScores`) suit chaque règle avec ses propres
+`on_retract` / `on_insert`, la séquence même de `ScoreDirector::do_change` : le score de chaque
+règle est connu après chaque déplacement, le total est leur somme, les raisons leur écart au score
+du cours non placé. Mêmes chiffres par construction : le contrat d'`IncrementalConstraint` impose
+qu'`initialize` plus les deltas égalent `evaluate`, ce que lisait `constraint_match_totals()`.
+Le recalcul de la solution n'est pas touché : seule la carte change, serveur et navigateur (même
+fonction, binaire WebAssembly recompilé).
+
+Côté Python, la collecte des sites (`sites_collection.py::gather_sites_data`, spec.md BR-007) relisait
+les classes et parties de chaque cours pour chaque classe ou profil d'élèves (212 × 710 cours) :
+elle les lit maintenant une fois par cours. Cette collecte sert à chaque construction du problème,
+calcul compris : 1,4 s → 0,5 s sur la démonstration (mesuré sous profileur, qui grossit le temps du Python).
+
+**Contrôles.** 28 cartes de la démonstration (cours placés, non placés et composés), figées avant le
+changement à partir du code commité, puis recalculées après : **identiques** (créneaux, deltas des
+trois niveaux, raisons). Données du problème (`gather_course_placement_data`) identiques octet pour
+octet avant et après. Tests Rust du cœur, tests Python du module `timetable_solver` (dont la parité
+du score entre le navigateur et le serveur).
+
+**Mesures** (démonstration, serveur, médiane de 28 cours) :
+
+| | Avant | Après |
+|---|---|---|
+| carte de chaleur d'un cours, total | 8,1 s | **0,73 s** |
+| dont `heatmap_for_course` (Rust) | 7,6 s | 0,27 s |
+| dont collecte des sites (Python, sous profileur) | 1,4 s | 0,5 s |
+
+Le reste (≈ 0,45 s, hors profileur) est la relecture de la base par `gather_course_placement_data` à chaque appel.
+

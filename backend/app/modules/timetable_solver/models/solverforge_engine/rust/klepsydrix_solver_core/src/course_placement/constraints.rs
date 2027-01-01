@@ -4154,6 +4154,115 @@ pub fn define_constraints() -> impl ConstraintSet<Schedule, HardMediumSoftScore>
     )
 }
 
+/// Les mêmes règles que `define_constraints`, dans le même ordre, mais chacune à part : la carte de
+/// chaleur (`heatmap.rs`) suit le score de CHAQUE règle en incrémental pour donner les raisons d'un
+/// créneau pénalisé, sans tout réévaluer à chaque créneau. Une règle ajoutée à `define_constraints`
+/// doit l'être ici aussi : le test `constraint_list_matches_define_constraints` le vérifie.
+pub fn constraint_list() -> Vec<Box<dyn IncrementalConstraint<Schedule, HardMediumSoftScore>>> {
+    vec![
+        Box::new(penalize_unassigned_course()),
+        Box::new(teacher_conflict()),
+        Box::new(non_teaching_staff_conflict()),
+        Box::new(division_conflict()),
+        Box::new(leaf_classroom_conflict()),
+        Box::new(leaf_classroom_unsuited()),
+        Box::new(course_day_overflow()),
+        Box::new(course_break_overlap()),
+        Box::new(stability_penalty()),
+        Box::new(student_group_subject_variety()),
+        Box::new(teacher_time_efficiency()),
+        Box::new(division_time_efficiency()),
+        Box::new(resource_preference_hard()),
+        Box::new(resource_preference_soft_penalty()),
+        Box::new(resource_preference_soft_reward()),
+        Box::new(group_link_conflict()),
+        Box::new(teacher_max_hours_per_day()),
+        Box::new(teacher_max_hours_per_am()),
+        Box::new(teacher_max_hours_per_pm()),
+        Box::new(teacher_only_one_half_day_per_day()),
+        Box::new(teacher_late_start_limit()),
+        Box::new(teacher_early_end_limit()),
+        Box::new(teacher_max_presence_days()),
+        Box::new(teacher_min_free_days()),
+        Box::new(teacher_max_worked_am()),
+        Box::new(teacher_max_worked_pm()),
+        Box::new(division_max_hours_per_day()),
+        Box::new(division_max_hours_per_am()),
+        Box::new(division_max_hours_per_pm()),
+        Box::new(division_max_pedagogic_weight_per_day()),
+        Box::new(division_max_pedagogic_weight_per_am()),
+        Box::new(division_max_pedagogic_weight_per_pm()),
+        Box::new(course_to_course_force_same_scope_mandatory()),
+        Box::new(course_to_course_force_same_scope_optional()),
+        Box::new(course_to_course_forbid_same_scope_mandatory()),
+        Box::new(course_to_course_forbid_same_scope_optional()),
+        Box::new(course_to_course_order_mandatory()),
+        Box::new(course_to_course_order_optional()),
+        Box::new(course_to_course_forbid_consecutive_mandatory()),
+        Box::new(course_to_course_forbid_consecutive_optional()),
+        Box::new(subject_incompatible_same_half_day_mandatory()),
+        Box::new(subject_incompatible_same_half_day_optional()),
+        Box::new(subject_incompatible_same_day_mandatory()),
+        Box::new(subject_incompatible_same_day_optional()),
+        Box::new(subject_incompatible_two_consecutive_days_mandatory()),
+        Box::new(subject_incompatible_two_consecutive_days_optional()),
+        Box::new(subject_prevent_consecutive_mandatory()),
+        Box::new(subject_prevent_consecutive_optional()),
+        Box::new(subject_weekly_order_mandatory()),
+        Box::new(subject_weekly_order_optional()),
+        Box::new(subject_max_separation_successive_days_mandatory()),
+        Box::new(subject_max_separation_successive_days_optional()),
+        Box::new(subject_group_course_order_group_before_mandatory()),
+        Box::new(subject_group_course_order_group_before_optional()),
+        Box::new(subject_group_course_order_group_after_mandatory()),
+        Box::new(subject_group_course_order_group_after_optional()),
+        Box::new(subject_default_incompatible_same_day_base()),
+        Box::new(subject_default_incompatible_same_day_override_cancel()),
+        Box::new(classroom_group_capacity()),
+        Box::new(subject_group_course_order_group_before_or_after_mandatory()),
+        Box::new(subject_group_course_order_group_before_or_after_optional()),
+        Box::new(subject_group_course_order_group_before_or_after_fortnight_mandatory()),
+        Box::new(subject_group_course_order_group_before_or_after_fortnight_optional()),
+        Box::new(division_gap_minimization()),
+        Box::new(division_gap_tolerance()),
+        Box::new(teacher_gap_minimization()),
+        Box::new(teacher_gap_tolerance()),
+        Box::new(teacher_max_presence_hours_per_day()),
+        Box::new(teacher_min_free_half_days_per_week()),
+        Box::new(subject_min_free_half_days_between_mandatory()),
+        Box::new(subject_min_free_half_days_between_optional()),
+        Box::new(subject_max_hours_per_day_mandatory()),
+        Box::new(subject_max_hours_per_day_optional()),
+        Box::new(subject_max_hours_per_half_day_mandatory()),
+        Box::new(subject_max_hours_per_half_day_optional()),
+        Box::new(detached_student_conflict()),
+        Box::new(division_half_board()),
+        Box::new(teacher_half_board()),
+        Box::new(half_board_capacity()),
+        Box::new(half_board_balance()),
+        Box::new(site_travel_time()),
+        Box::new(site_change_moment()),
+        Box::new(site_max_changes()),
+        Box::new(frozen_course_moved()),
+        Box::new(frozen_course_unplaced()),
+        Box::new(class_part_conflict()),
+    ]
+}
+
+#[cfg(test)]
+mod constraint_list_tests {
+    use super::{constraint_list, define_constraints};
+    use solverforge::ConstraintSet;
+
+    #[test]
+    fn constraint_list_matches_define_constraints() {
+        let set = define_constraints();
+        let expected: Vec<String> = set.constraint_metadata_entries().iter().map(|m| m.name().to_string()).collect();
+        let listed: Vec<String> = constraint_list().iter().map(|c| c.name().to_string()).collect();
+        assert_eq!(listed, expected);
+    }
+}
+
 /// Condition propre à `detached_student_conflict` (spec.md, « Élèves détachés ») : même élève ET
 /// périodes des deux lignes qui se recouvrent. Le reste de la règle (jour, semaine, période du
 /// cours, hiérarchie, chevauchement horaire) est partagé avec les autres conflits de ressources et
