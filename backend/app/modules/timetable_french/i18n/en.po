@@ -89,222 +89,222 @@ msgstr "MODULE"
 msgid "MODULE MONO-DISCIPLINAIRE"
 msgstr "SINGLE-DISCIPLINE MODULE"
 
-#: backend/app/modules/timetable_french/models/course.py:19
-#: backend/app/modules/timetable_french/models/division.py:15
-#: backend/app/modules/timetable_french/models/mef.py:17
-#: backend/app/modules/timetable_french/models/service.py:14
-#: backend/app/modules/timetable_french/models/subject.py:15
+#: backend/app/modules/timetable_french/models/course.py:33
+#: backend/app/modules/timetable_french/models/division.py:25
+#: backend/app/modules/timetable_french/models/mef.py:27
+#: backend/app/modules/timetable_french/models/service.py:24
+#: backend/app/modules/timetable_french/models/subject.py:25
 msgid "Exclure de la remontée STS"
 msgstr "Exclude from STS upload"
 
-#: backend/app/modules/timetable_french/models/course.py:20
+#: backend/app/modules/timetable_french/models/course.py:34
 msgid "Mode d'élection"
 msgstr "Election mode"
 
-#: backend/app/modules/timetable_french/models/course.py:51
+#: backend/app/modules/timetable_french/models/course.py:73
 msgid "Remonté vers STS"
 msgstr "Uploaded to STS"
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:28
+#: backend/app/modules/timetable_french/models/sts_audit.py:30
 #: backend/app/modules/timetable_french/models/sts_audit_line.py:33
 msgid "Bloquant"
 msgstr "Blocking"
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:28
+#: backend/app/modules/timetable_french/models/sts_audit.py:30
 #: backend/app/modules/timetable_french/models/sts_audit_line.py:33
 msgid "Avertissement"
 msgstr "Warning"
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:39
+#: backend/app/modules/timetable_french/models/sts_audit.py:41
 msgid "sans public"
 msgstr "no audience"
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:104
+#: backend/app/modules/timetable_french/models/sts_audit.py:110
 msgid "Ce cours n'est placé sur aucun créneau : il n'aurait ni jour ni heure dans le fichier."
 msgstr "This course is not placed in any time slot: it would have neither day nor time in the file."
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:107
+#: backend/app/modules/timetable_french/models/sts_audit.py:113
 msgid "cours non placés"
 msgstr "unplaced courses"
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:118
+#: backend/app/modules/timetable_french/models/sts_audit.py:124
 msgid "Ce cours n'a aucun public : ni classe, ni groupe, ni partie de classe."
 msgstr "This course has no audience: no class, no group, no class part."
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:121
+#: backend/app/modules/timetable_french/models/sts_audit.py:127
 msgid "cours sans public"
 msgstr "courses without an audience"
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:134
+#: backend/app/modules/timetable_french/models/sts_audit.py:140
 msgid "Ce cours composé n'est pas entièrement décomposé : STS-web refuse un cours complexe non précisé."
 msgstr "This composed course is not fully broken down: STS-web rejects an unspecified complex course."
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:137
+#: backend/app/modules/timetable_french/models/sts_audit.py:143
 msgid "cours composés non décomposés"
 msgstr "composed courses not broken down"
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:148
+#: backend/app/modules/timetable_french/models/sts_audit.py:154
 #, python-brace-format
 msgid "Ce cours a {count} enseignants sans être déclaré en co-enseignement."
 msgstr "This course has {count} teachers without being declared as co-teaching."
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:151
+#: backend/app/modules/timetable_french/models/sts_audit.py:157
 msgid "cours à plusieurs enseignants non déclarés en co-enseignement"
 msgstr "courses with several teachers not declared as co-teaching"
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:171
+#: backend/app/modules/timetable_french/models/sts_audit.py:177
 msgid "Cet enseignant intervient sur un cours à remonter mais n'a pas d'identifiant EPP."
 msgstr "This teacher teaches a course to be uploaded but has no EPP identifier."
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:172
+#: backend/app/modules/timetable_french/models/sts_audit.py:178
 #, python-brace-format
 msgid "L'identifiant EPP de cet enseignant n'est pas numérique ({epp_id}) : STS-web ne pourra pas l'apparier."
 msgstr "This teacher's EPP identifier is not numeric ({epp_id}): STS-web will not be able to match it."
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:178
+#: backend/app/modules/timetable_french/models/sts_audit.py:184
 msgid "enseignants sans identifiant EPP"
 msgstr "teachers without an EPP identifier"
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:200
+#: backend/app/modules/timetable_french/models/sts_audit.py:206
 #, python-brace-format
 msgid "Le code nomenclature de cette matière est absent ou mal formé ({code}) : STS-web attend six caractères en chiffres et majuscules, et ne saura pas de quel enseignement il s'agit."
 msgstr "This subject's nomenclature code is missing or malformed ({code}): STS-web expects six digits and capital letters, and will not know which teaching it refers to."
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:202
+#: backend/app/modules/timetable_french/models/sts_audit.py:208
 msgid "vide"
 msgstr "empty"
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:205
+#: backend/app/modules/timetable_french/models/sts_audit.py:211
 msgid "matières sans code national"
 msgstr "subjects without a national code"
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:224
+#: backend/app/modules/timetable_french/models/sts_audit.py:230
 msgid "Ce groupe n'est rattaché à aucune classe par ses parties de classe : le fichier ne pourrait pas dire à quelles divisions il emprunte ses élèves."
 msgstr "This group is not attached to any class through its class parts: the file could not say which classes it takes its students from."
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:228
+#: backend/app/modules/timetable_french/models/sts_audit.py:234
 msgid "groupes sans division d'appartenance"
 msgstr "groups without a parent class"
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:238
+#: backend/app/modules/timetable_french/models/sts_audit.py:244
 msgid "Ce groupe est utilisé par un cours à remonter mais son effectif déclaré est nul."
 msgstr "This group is used by a course to be uploaded but its declared headcount is zero."
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:241
+#: backend/app/modules/timetable_french/models/sts_audit.py:247
 msgid "groupes à effectif nul"
 msgstr "groups with zero headcount"
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:254
+#: backend/app/modules/timetable_french/models/sts_audit.py:260
 msgid "Cette classe n'est rattachée à aucun MEF."
 msgstr "This class is not linked to any MEF."
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:257
+#: backend/app/modules/timetable_french/models/sts_audit.py:263
 msgid "classes sans MEF"
 msgstr "classes without a MEF"
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:284
+#: backend/app/modules/timetable_french/models/sts_audit.py:290
 #, python-brace-format
 msgid "Le calendrier des semaines est vide : les {count} séances à remonter partiraient sans aucune semaine. Engendrez-le depuis « Calendrier des semaines »."
 msgstr "The week calendar is empty: the {count} sessions to be uploaded would be sent without any week. Generate it from “Week calendar”."
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:294
+#: backend/app/modules/timetable_french/models/sts_audit.py:300
 msgid "Ce cours n'a aucune alternance : impossible de dire quelles semaines il occupe."
 msgstr "This course has no alternation: impossible to say which weeks it takes place."
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:297
+#: backend/app/modules/timetable_french/models/sts_audit.py:303
 msgid "cours sans alternance"
 msgstr "courses without an alternation"
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:301
+#: backend/app/modules/timetable_french/models/sts_audit.py:307
 #, python-brace-format
 msgid "L'alternance « {name} » de ce cours ne couvre aucune semaine : il partirait comme n'ayant lieu aucune semaine de l'année."
 msgstr "This course's alternation “{name}” covers no week: it would be sent as taking place in no week of the year."
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:305
+#: backend/app/modules/timetable_french/models/sts_audit.py:311
 msgid "cours dont l'alternance est vide"
 msgstr "courses with an empty alternation"
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:330
+#: backend/app/modules/timetable_french/models/sts_audit.py:336
 msgid "La quinzaine de ce cours n'est pas tranchée (semaine A ou B) : il n'a donc aucune alternance et ne peut pas être remonté. Lancez la résolution ou choisissez le côté à la main."
 msgstr "This course's fortnight is not decided (week A or B): it therefore has no alternation and cannot be uploaded. Run the solver or choose the side by hand."
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:335
+#: backend/app/modules/timetable_french/models/sts_audit.py:341
 msgid "cours en quinzaine non tranchée"
 msgstr "courses with an undecided fortnight"
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:375
+#: backend/app/modules/timetable_french/models/sts_audit.py:381
 msgid "sa pondération est nulle : STS-web ne prend pas en compte les cours pondérés à zéro — si c'est voulu, excluez ce cours explicitement plutôt que de le laisser à zéro"
 msgstr "its weighting is zero: STS-web ignores courses weighted at zero — if this is intended, exclude this course explicitly rather than leaving it at zero"
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:379
+#: backend/app/modules/timetable_french/models/sts_audit.py:385
 #, python-brace-format
 msgid "sa pondération {value} n'appartient pas à la nomenclature STS-web reconnue"
 msgstr "its weighting {value} is not part of the recognised STS-web nomenclature"
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:384
+#: backend/app/modules/timetable_french/models/sts_audit.py:390
 #, python-brace-format
 msgid "la pondération de {teacher} ({value}) n'appartient pas à la nomenclature"
 msgstr "the weighting of {teacher} ({value}) is not part of the nomenclature"
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:385
+#: backend/app/modules/timetable_french/models/sts_audit.py:391
 msgid "un intervenant"
 msgstr "a teacher"
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:386
+#: backend/app/modules/timetable_french/models/sts_audit.py:392
 msgid "nulle"
 msgstr "zero"
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:387
+#: backend/app/modules/timetable_french/models/sts_audit.py:393
 #, python-brace-format
 msgid "Ce cours ne peut pas être remonté : {reasons}."
 msgstr "This course cannot be uploaded: {reasons}."
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:392
+#: backend/app/modules/timetable_french/models/sts_audit.py:398
 msgid "cours à pondération nulle ou non conforme"
 msgstr "courses with a zero or non-compliant weighting"
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:406
+#: backend/app/modules/timetable_french/models/sts_audit.py:412
 #, python-brace-format
 msgid "La modalité « {code} » de ce cours n'appartient pas à la nomenclature STS-web reconnue."
 msgstr "This course's modality “{code}” is not part of the recognised STS-web nomenclature."
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:410
+#: backend/app/modules/timetable_french/models/sts_audit.py:416
 msgid "cours à modalité non conforme"
 msgstr "courses with a non-compliant modality"
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:429
+#: backend/app/modules/timetable_french/models/sts_audit.py:435
 #, python-brace-format
 msgid "Le mode d'élection « {code} » de ce cours n'appartient pas à la nomenclature STS-web reconnue."
 msgstr "This course's election method “{code}” is not part of the recognised STS-web nomenclature."
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:433
+#: backend/app/modules/timetable_french/models/sts_audit.py:439
 msgid "cours à mode d'élection non conforme"
 msgstr "courses with a non-compliant election method"
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:448
+#: backend/app/modules/timetable_french/models/sts_audit.py:454
 msgid "Les intervenants de ce cours n'ont pas tous la même pondération ; STS-web n'en accepte qu'une par service, c'est celle du cours qui sera retenue."
 msgstr "This course's teachers do not all have the same weighting; STS-web accepts only one per service, the course's own will be used."
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:452
+#: backend/app/modules/timetable_french/models/sts_audit.py:458
 msgid "cours à pondérations hétérogènes"
 msgstr "courses with mixed weightings"
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:492
+#: backend/app/modules/timetable_french/models/sts_audit.py:498
 msgid "Les cours placés pour cette classe et cette matière ne couvrent pas le volume horaire déclaré au service."
 msgstr "The courses placed for this class and subject do not cover the weekly hours declared for the service."
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:497
+#: backend/app/modules/timetable_french/models/sts_audit.py:503
 msgid "services non consommés"
 msgstr "services not fully used"
 
-#: backend/app/modules/timetable_french/models/sts_audit.py:506
+#: backend/app/modules/timetable_french/models/sts_audit.py:512
 #, python-brace-format
 msgid "… et {count} autres {label}."
 msgstr "… and {count} more: {label}."
 
 #: backend/app/modules/timetable_french/models/sts_audit_line.py:31
-#: backend/app/modules/timetable_french/wizards/sts_export.py:89
-#: backend/app/modules/timetable_french/wizards/sts_export.py:106
+#: backend/app/modules/timetable_french/wizards/sts_export.py:96
+#: backend/app/modules/timetable_french/wizards/sts_export.py:113
 msgid "Établissement"
 msgstr "School"
 
@@ -317,7 +317,7 @@ msgid "Contrôle"
 msgstr "Check"
 
 #: backend/app/modules/timetable_french/models/sts_audit_line.py:36
-#: backend/app/modules/timetable_french/wizards/sts_export.py:124
+#: backend/app/modules/timetable_french/wizards/sts_export.py:131
 msgid "Anomalie"
 msgstr "Anomaly"
 
@@ -329,12 +329,12 @@ msgstr "Item concerned"
 msgid "Identifiant"
 msgstr "Identifier"
 
-#: backend/app/modules/timetable_french/models/sts_compliance.py:20
+#: backend/app/modules/timetable_french/models/sts_compliance.py:23
 msgid "Conforme STS-web"
 msgstr "STS-web compliant"
 
 #: backend/app/modules/timetable_french/ui.json:8
-#: backend/app/modules/timetable_french/wizards/sts_export.py:98
+#: backend/app/modules/timetable_french/wizards/sts_export.py:105
 msgid "Remonter vers STS-web"
 msgstr "Upload to STS-web"
 
@@ -363,104 +363,104 @@ msgstr "Blocking issues in the STS-web upload"
 msgid "Avertissements de la remontée STS-web"
 msgstr "Warnings in the STS-web upload"
 
-#: backend/app/modules/timetable_french/wizards/sts_export.py:31
+#: backend/app/modules/timetable_french/wizards/sts_export.py:38
 msgid "Choisissez l'établissement dont vous voulez remonter les services."
 msgstr "Choose the school whose teaching assignments you want to upload."
 
-#: backend/app/modules/timetable_french/wizards/sts_export.py:34
+#: backend/app/modules/timetable_french/wizards/sts_export.py:41
 msgid "Établissement introuvable."
 msgstr "School not found."
 
-#: backend/app/modules/timetable_french/wizards/sts_export.py:57
+#: backend/app/modules/timetable_french/wizards/sts_export.py:64
 #, python-brace-format
 msgid "<strong>{school}</strong> — aucune anomalie détectée. Le fichier peut être généré."
 msgstr "<strong>{school}</strong> — no issue found. The file can be generated."
 
-#: backend/app/modules/timetable_french/wizards/sts_export.py:61
+#: backend/app/modules/timetable_french/wizards/sts_export.py:68
 #, python-brace-format
 msgid "{count} anomalie(s) bloquante(s)"
 msgid_plural "{count} anomalie(s) bloquante(s)"
 msgstr[0] "{count} blocking issue"
 msgstr[1] "{count} blocking issues"
 
-#: backend/app/modules/timetable_french/wizards/sts_export.py:63
+#: backend/app/modules/timetable_french/wizards/sts_export.py:70
 #, python-brace-format
 msgid "{count} avertissement(s)"
 msgid_plural "{count} avertissement(s)"
 msgstr[0] "{count} warning"
 msgstr[1] "{count} warnings"
 
-#: backend/app/modules/timetable_french/wizards/sts_export.py:68
+#: backend/app/modules/timetable_french/wizards/sts_export.py:75
 msgid "<strong>La génération est impossible tant que les anomalies bloquantes subsistent.</strong> Ce sont des défauts structurels : le fichier serait rejeté par STS-web, ou produirait une remontée fausse en silence."
 msgstr "<strong>The file cannot be generated while blocking issues remain.</strong> These are structural defects: STS-web would reject the file, or it would silently upload wrong data."
 
-#: backend/app/modules/timetable_french/wizards/sts_export.py:74
+#: backend/app/modules/timetable_french/wizards/sts_export.py:81
 msgid "Aucune anomalie bloquante. Les avertissements ci-dessus n'empêchent pas la génération, mais méritent un regard avant de transmettre."
 msgstr "No blocking issue. The warnings above do not prevent generation, but deserve a look before sending."
 
-#: backend/app/modules/timetable_french/wizards/sts_export.py:91
-#: backend/app/modules/timetable_french/wizards/sts_export.py:118
+#: backend/app/modules/timetable_french/wizards/sts_export.py:98
+#: backend/app/modules/timetable_french/wizards/sts_export.py:125
 msgid "Anomalies"
 msgstr "Anomalies"
 
-#: backend/app/modules/timetable_french/wizards/sts_export.py:93
-#: backend/app/modules/timetable_french/wizards/sts_export.py:140
+#: backend/app/modules/timetable_french/wizards/sts_export.py:100
+#: backend/app/modules/timetable_french/wizards/sts_export.py:147
 msgid "Fichier de remontée"
 msgstr "Upload file"
 
-#: backend/app/modules/timetable_french/wizards/sts_export.py:103
+#: backend/app/modules/timetable_french/wizards/sts_export.py:110
 msgid "1. Établissement"
 msgstr "1. School"
 
-#: backend/app/modules/timetable_french/wizards/sts_export.py:108
+#: backend/app/modules/timetable_french/wizards/sts_export.py:115
 msgid "Auditer"
 msgstr "Audit"
 
-#: backend/app/modules/timetable_french/wizards/sts_export.py:114
+#: backend/app/modules/timetable_french/wizards/sts_export.py:121
 msgid "2. Audit"
 msgstr "2. Audit"
 
-#: backend/app/modules/timetable_french/wizards/sts_export.py:122
+#: backend/app/modules/timetable_french/wizards/sts_export.py:129
 msgid "Sévérité"
 msgstr "Severity"
 
-#: backend/app/modules/timetable_french/wizards/sts_export.py:123
+#: backend/app/modules/timetable_french/wizards/sts_export.py:130
 msgid "Objet"
 msgstr "Object"
 
-#: backend/app/modules/timetable_french/wizards/sts_export.py:130
+#: backend/app/modules/timetable_french/wizards/sts_export.py:137
 msgid "Générer le fichier"
 msgstr "Generate the file"
 
-#: backend/app/modules/timetable_french/wizards/sts_export.py:136
+#: backend/app/modules/timetable_french/wizards/sts_export.py:143
 msgid "3. Fichier"
 msgstr "3. File"
 
-#: backend/app/modules/timetable_french/wizards/sts_export.py:160
+#: backend/app/modules/timetable_french/wizards/sts_export.py:167
 msgid "<p><strong>Fonction expérimentale.</strong> Le format du fichier de remontée n'est pas publié par le ministère. Sur les quatre familles de données que STS-web attend — services, ARE, indemnités, cours et alternances — seule la dernière a des balises attestées, déduites du code de <strong>CDT</strong>. Le fichier produit est donc <strong>partiel par construction</strong> : ni les volumes horaires de service, ni les ARE, ni les indemnités n'y figurent.</p><p>Si vous disposez des spécifications officielles, ou d'un fichier <code>emp_sts</code> réel pseudonymisé, n'hésitez pas à me les envoyer.</p>"
 msgstr "<p><strong>Experimental feature.</strong> The upload file format is not published by the Ministry. Of the four data families STS-web expects — services, ARE, allowances, courses and alternations — only the last has known tags, inferred from the code of <strong>CDT</strong>. The generated file is therefore <strong>partial by design</strong>: it contains neither the service weekly hours, nor ARE, nor allowances.</p><p>If you have the official specifications, or a real pseudonymised <code>emp_sts</code> file, please send them to me.</p>"
 
-#: backend/app/modules/timetable_french/wizards/sts_export.py:169
+#: backend/app/modules/timetable_french/wizards/sts_export.py:176
 msgid "L'audit passe d'abord : les anomalies <strong>bloquantes</strong> interdisent la génération, les <strong>avertissements</strong> la laissent passer."
 msgstr "The audit comes first: <strong>blocking</strong> issues prevent generation, <strong>warnings</strong> let it through."
 
-#: backend/app/modules/timetable_french/wizards/sts_export.py:196
+#: backend/app/modules/timetable_french/wizards/sts_export.py:203
 #, python-brace-format
 msgid "{count} anomalie(s) bloquante(s) subsistent : la remontée produirait un fichier rejeté par STS-web. Corrigez-les puis relancez l'audit. Première anomalie : {label} — {message}"
 msgid_plural "{count} anomalie(s) bloquante(s) subsistent : la remontée produirait un fichier rejeté par STS-web. Corrigez-les puis relancez l'audit. Première anomalie : {label} — {message}"
 msgstr[0] "{count} blocking anomaly remains: the upload would produce a file rejected by STS-web. Fix it, then run the audit again. First anomaly: {label} — {message}"
 msgstr[1] "{count} blocking anomalies remain: the upload would produce a file rejected by STS-web. Fix them, then run the audit again. First anomaly: {label} — {message}"
 
-#: backend/app/modules/timetable_french/wizards/sts_export.py:204
+#: backend/app/modules/timetable_french/wizards/sts_export.py:211
 #, python-brace-format
 msgid "Fichier de remontée généré pour <strong>{school}</strong> — RNE {uai}, année {year}-{next_year}."
 msgstr "Upload file generated for <strong>{school}</strong> — RNE {uai}, year {year}-{next_year}."
 
-#: backend/app/modules/timetable_french/wizards/sts_export.py:207
+#: backend/app/modules/timetable_french/wizards/sts_export.py:214
 msgid "<p>Chargez-le dans STS-web par <em>Imports</em> puis <em>Emploi du temps</em>. À la question « Souhaitez-vous conserver les services, ARE, indemnités saisies dans STSWEB… ? », <strong>répondez NON</strong> : répondre oui n'importerait que les cours, et ceux dont le service n'existe pas déjà seraient rejetés.</p><p>Si la remontée réussit, STS-web n'affiche aucun message.</p>"
 msgstr "<p>Load it into STS-web via <em>Imports</em> then <em>Emploi du temps</em>. When asked “Souhaitez-vous conserver les services, ARE, indemnités saisies dans STSWEB… ?”, <strong>answer NO</strong>: answering yes would only import the courses, and those whose service does not already exist would be rejected.</p><p>If the upload succeeds, STS-web shows no message.</p>"
 
-#: backend/app/modules/timetable_french/wizards/sts_export.py:215
+#: backend/app/modules/timetable_french/wizards/sts_export.py:222
 #, python-brace-format
 msgid "{count} avertissement(s) subsistent, sans empêcher la génération — ils restent listés à l'étape précédente."
 msgid_plural "{count} avertissement(s) subsistent, sans empêcher la génération — ils restent listés à l'étape précédente."

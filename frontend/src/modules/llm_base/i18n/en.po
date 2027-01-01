@@ -177,15 +177,15 @@ msgstr "Copy failed: the browser denies access to the clipboard."
 msgid "Assistant IA (Ctrl + .)"
 msgstr "AI assistant (Ctrl + .)"
 
-#: src/modules/llm_base/conversation.ts:67
+#: src/modules/llm_base/conversation.ts:68
 msgid "Je n'ai pas de réponse à donner."
 msgstr "I have no answer to give."
 
-#: src/modules/llm_base/harness.ts:80
+#: src/modules/llm_base/harness.ts:81
 msgid "Outil inconnu : %{name}"
 msgstr "Unknown tool: %{name}"
 
-#: src/modules/llm_base/harness.ts:137
+#: src/modules/llm_base/harness.ts:138
 msgid ""
 "Je n'ai pas pu terminer : la question a demandé trop d'étapes. Reformulez-la "
 "plus précisément."

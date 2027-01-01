@@ -21,86 +21,86 @@ msgstr "Assistant"
 msgid "Assistant conversationnel branché sur un modèle de langage (Albert, de la DINUM, par défaut) : il répond aux questions sur les données de l'établissement et sur le logiciel, avec les droits de l'utilisateur, et renvoie vers les écrans pour les modifications. Réglé base par base dans les paramètres système."
 msgstr "Conversational assistant connected to a language model (Albert, from DINUM, by default): it answers questions about the school's data and about the software, with the user's permissions, and points to the screens for changes. Set up database by database in the system settings."
 
-#: backend/app/modules/llm_base/models/settings.py:20
+#: backend/app/modules/llm_base/models/settings.py:28
 msgid "Assistant IA"
 msgstr "AI assistant"
 
-#: backend/app/modules/llm_base/models/settings.py:21
+#: backend/app/modules/llm_base/models/settings.py:29
 msgid "Adresse du fournisseur"
 msgstr "Provider address"
 
-#: backend/app/modules/llm_base/models/settings.py:23
+#: backend/app/modules/llm_base/models/settings.py:31
 msgid "Adresse de l'API du fournisseur, jusqu'à /v1."
 msgstr "Address of the provider's API, up to /v1."
 
-#: backend/app/modules/llm_base/models/settings.py:24
+#: backend/app/modules/llm_base/models/settings.py:32
 msgid "Clé d'accès"
 msgstr "Access key"
 
-#: backend/app/modules/llm_base/models/settings.py:25
+#: backend/app/modules/llm_base/models/settings.py:33
 msgid "Modèle"
 msgstr "Model"
 
-#: backend/app/modules/llm_base/models/settings.py:28
+#: backend/app/modules/llm_base/models/settings.py:36
 msgid "Jetons par compte et par jour"
 msgstr "Tokens per account per day"
 
-#: backend/app/modules/llm_base/models/settings.py:30
+#: backend/app/modules/llm_base/models/settings.py:38
 msgid "jetons / jour"
 msgstr "tokens / day"
 
-#: backend/app/modules/llm_base/models/settings.py:31
+#: backend/app/modules/llm_base/models/settings.py:39
 msgid "Plafond de jetons (question et réponse) par compte et par jour. 0 : sans plafond."
 msgstr "Token limit (question and answer) per account per day. 0: no limit."
 
-#: backend/app/modules/llm_base/models/settings.py:46
+#: backend/app/modules/llm_base/models/settings.py:54
 #, python-brace-format
 msgid "L'adresse du fournisseur doit être une URL complète (ex : {example})."
 msgstr "The provider address must be a full URL (e.g. {example})."
 
-#: backend/app/modules/llm_base/models/settings.py:52
+#: backend/app/modules/llm_base/models/settings.py:60
 #, python-brace-format
 msgid "Ce fournisseur n'est pas autorisé sur cette instance. Fournisseurs possibles : {hosts}. Pour en ajouter un, adressez-vous au super-administrateur (llm_base.allowed_hosts)."
 msgstr "This provider is not allowed on this instance. Possible providers: {hosts}. To add one, contact the super-administrator (llm_base.allowed_hosts)."
 
-#: backend/app/modules/llm_base/models/settings.py:57
+#: backend/app/modules/llm_base/models/settings.py:65
 msgid "Le quota de l'assistant est un nombre entier de jetons (0 : sans plafond)."
 msgstr "The assistant quota is a whole number of tokens (0: no limit)."
 
-#: backend/app/modules/llm_base/provider.py:103
+#: backend/app/modules/llm_base/provider.py:107
 msgid "Ce fournisseur n'est pas autorisé sur cette instance : choisissez-en un autre dans les paramètres système de l'assistant."
 msgstr "This provider is not allowed on this instance: choose another one in the assistant's system settings."
 
-#: backend/app/modules/llm_base/provider.py:191
+#: backend/app/modules/llm_base/provider.py:195
 msgid "Le fournisseur refuse la clé d'accès : vérifiez le paramètre système de la clé."
 msgstr "The provider rejects the access key: check the key system setting."
 
-#: backend/app/modules/llm_base/provider.py:193
+#: backend/app/modules/llm_base/provider.py:197
 msgid "Le fournisseur ne connaît pas ce modèle ou cette adresse : vérifiez les paramètres système de l'assistant."
 msgstr "The provider does not know this model or address: check the assistant's system settings."
 
-#: backend/app/modules/llm_base/provider.py:195
+#: backend/app/modules/llm_base/provider.py:199
 msgid "Le quota du fournisseur est atteint. Réessayez dans quelques minutes."
 msgstr "The provider's quota has been reached. Try again in a few minutes."
 
-#: backend/app/modules/llm_base/provider.py:197
+#: backend/app/modules/llm_base/provider.py:201
 #, python-brace-format
 msgid "Le fournisseur a répondu par une erreur ({status}). Réessayez plus tard."
 msgstr "The provider returned an error ({status}). Try again later."
 
-#: backend/app/modules/llm_base/provider.py:217
+#: backend/app/modules/llm_base/provider.py:221
 msgid "Le fournisseur n'a pas répondu à temps. Réessayez, ou posez une question plus simple."
 msgstr "The provider did not answer in time. Try again, or ask a simpler question."
 
-#: backend/app/modules/llm_base/provider.py:220
+#: backend/app/modules/llm_base/provider.py:224
 msgid "L'adresse du fournisseur mène à un réseau interne : connexion refusée."
 msgstr "The provider's address leads to an internal network: connection refused."
 
-#: backend/app/modules/llm_base/provider.py:222
+#: backend/app/modules/llm_base/provider.py:226
 msgid "Le fournisseur est injoignable : vérifiez l'adresse dans les paramètres système de l'assistant."
 msgstr "The provider cannot be reached: check the address in the assistant's system settings."
 
-#: backend/app/modules/llm_base/provider.py:234
+#: backend/app/modules/llm_base/provider.py:238
 msgid "Réponse du fournisseur illisible."
 msgstr "Unreadable response from the provider."
 

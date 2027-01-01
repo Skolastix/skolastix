@@ -25,11 +25,11 @@ msgid "Succès"
 msgstr "Success"
 
 #: src/App.vue:66 src/components/BaseModal.vue:23
-#: src/components/form/FormHeader.vue:64
+#: src/components/form/FormHeader.vue:73
 msgid "Fermer"
 msgstr "Close"
 
-#: src/App.vue:239
+#: src/App.vue:240
 msgid ""
 "Le module « %{module} » attend des composants absents de cette interface (%"
 "{missing}). Recompiler l'interface avec ces dossiers frontend."
@@ -37,7 +37,7 @@ msgstr ""
 "The module “%{module}” expects components that are missing from this "
 "interface (%{missing}). Rebuild the interface with these frontend folders."
 
-#: src/App.vue:270
+#: src/App.vue:271
 msgid ""
 "Les données ont été modifiées entre-temps (ex: une résolution automatique "
 "vient de se terminer). Votre action n'a pas été appliquée — les données à "
@@ -47,7 +47,7 @@ msgstr ""
 "finished). Your action was not applied — the up-to-date data has been "
 "reloaded, please try again."
 
-#: src/App.vue:276
+#: src/App.vue:277
 msgid ""
 "Les données ont été mises à jour en arrière-plan (ex: une résolution "
 "automatique vient de se terminer) et ont été rechargées."
@@ -102,8 +102,8 @@ msgid "Confirmer"
 msgstr "Confirm"
 
 #: src/components/ConfirmModal.vue:43 src/components/DataExportDialog.vue:92
-#: src/components/form/FormHeader.vue:35 src/components/form/FormHeader.vue:36
-#: src/components/GenericForm.vue:111
+#: src/components/form/FormHeader.vue:44 src/components/form/FormHeader.vue:45
+#: src/components/GenericForm.vue:116
 #: src/components/GenericListCustomFilterModal.vue:46
 #: src/components/GenericListModal.vue:59
 #: src/components/SaveConfirmationDialog.vue:35
@@ -247,12 +247,12 @@ msgstr "Template name"
 
 #: src/components/DataExportDialog.vue:78
 #: src/components/GenericListCustomFilterModal.vue:33
-#: src/components/GenericListFilterPicker.vue:30
+#: src/components/GenericListFilterPicker.vue:35
 msgid "Partagé"
 msgstr "Shared"
 
-#: src/components/DataExportDialog.vue:81 src/components/form/FormHeader.vue:55
-#: src/components/GenericForm.vue:114
+#: src/components/DataExportDialog.vue:81 src/components/form/FormHeader.vue:64
+#: src/components/GenericForm.vue:119
 #: src/components/SaveConfirmationDialog.vue:36
 #: src/components/UnsavedChangesDialog.vue:27 src/pages/AdminConsole.vue:82
 msgid "Enregistrer"
@@ -272,24 +272,24 @@ msgstr "No row to export."
 msgid "Exporter"
 msgstr "Export"
 
-#: src/components/DataExportDialog.vue:190
-#: src/components/DataExportDialog.vue:306
+#: src/components/DataExportDialog.vue:201
+#: src/components/DataExportDialog.vue:317
 msgid "Erreur lors de la récupération des champs."
 msgstr "Could not load the fields."
 
-#: src/components/DataExportDialog.vue:266
+#: src/components/DataExportDialog.vue:277
 msgid "Modèle d'export enregistré."
 msgstr "Export template saved."
 
-#: src/components/DataExportDialog.vue:268
+#: src/components/DataExportDialog.vue:279
 msgid "Impossible d'enregistrer le modèle d'export."
 msgstr "Could not save the export template."
 
-#: src/components/DataExportDialog.vue:280
+#: src/components/DataExportDialog.vue:291
 msgid "Impossible de supprimer le modèle."
 msgstr "Could not delete the template."
 
-#: src/components/DataExportDialog.vue:296
+#: src/components/DataExportDialog.vue:307
 #: src/components/list/useListDataExchange.ts:126
 #: src/components/list/useListDataExchange.ts:146
 msgid "Erreur lors de l'export."
@@ -303,11 +303,11 @@ msgstr ""
 "Public demo instance. Do not enter any real personal data! This database is "
 "reset regularly."
 
-#: src/components/form/FormFieldCells.vue:40 src/components/GenericForm.vue:42
+#: src/components/form/FormFieldCells.vue:40 src/components/GenericForm.vue:47
 msgid "Modifié"
 msgstr "Modified"
 
-#: src/components/form/FormHeader.vue:19 src/components/form/FormHeader.vue:28
+#: src/components/form/FormHeader.vue:28 src/components/form/FormHeader.vue:37
 #: src/components/list/ListToolbar.vue:74
 #: src/components/list/ListToolbar.vue:78
 #: src/components/widgets/Many2ManyOrderedList.vue:12
@@ -315,15 +315,15 @@ msgstr "Modified"
 msgid "Actions"
 msgstr "Actions"
 
-#: src/components/form/FormHeader.vue:35
+#: src/components/form/FormHeader.vue:44
 msgid "Annuler les modifications"
 msgstr "Discard changes"
 
-#: src/components/form/FormHeader.vue:54
+#: src/components/form/FormHeader.vue:63
 msgid "Enregistrer (Ctrl+S)"
 msgstr "Save (Ctrl+S)"
 
-#: src/components/form/FormLayoutGrid.vue:112
+#: src/components/form/FormLayoutGrid.vue:126
 msgid "Enregistrez d'abord l'élément pour accéder à ce panneau."
 msgstr "Save the item first to access this panel."
 
@@ -337,49 +337,43 @@ msgid_plural "%{count} réglages actifs"
 msgstr[0] "%{count} active setting"
 msgstr[1] "%{count} active settings"
 
-#: src/components/form/useFormActions.ts:102
-#: src/components/list/useListActions.ts:83
+#: src/components/form/useFormActions.ts:111
+#: src/components/list/useListActions.ts:86
 #: src/components/widgets/ReportPrintMenu.vue:26
 msgid "Imprimer"
 msgstr "Print"
 
-#: src/components/form/useFormActions.ts:112
+#: src/components/form/useFormActions.ts:121
 msgid "Dupliquer l'élément"
 msgid_plural "Dupliquer les %{count} éléments"
 msgstr[0] "Duplicate the item"
 msgstr[1] "Duplicate the %{count} items"
 
-#: src/components/form/useFormActions.ts:113 src/pages/AdminConsole.vue:41
+#: src/components/form/useFormActions.ts:122 src/pages/AdminConsole.vue:41
 #: src/pages/AdminConsole.vue:96
 msgid "Dupliquer"
 msgstr "Duplicate"
 
-#: src/components/form/useFormActions.ts:121 src/components/GenericForm.vue:86
-#: src/components/GenericListRow.vue:120 src/components/ScreenDialogs.vue:46
+#: src/components/form/useFormActions.ts:130 src/components/GenericForm.vue:91
+#: src/components/GenericListRow.vue:130 src/components/ScreenDialogs.vue:47
 #: src/components/widgets/ImageField.vue:58 src/pages/AdminConsole.vue:43
 #: src/pages/AdminConsole.vue:168
 msgid "Supprimer"
 msgstr "Delete"
 
-#: src/components/form/useFormActions.ts:129
+#: src/components/form/useFormActions.ts:138
 msgid "Supprimer l'élément"
 msgid_plural "Supprimer les %{count} éléments"
 msgstr[0] "Delete the item"
 msgstr[1] "Delete the %{count} items"
 
-#: src/components/form/useFormActions.ts:143
+#: src/components/form/useFormActions.ts:152
 msgid "Assistant"
 msgstr "Wizard"
 
-#: src/components/form/useFormState.ts:272
+#: src/components/form/useFormState.ts:294
 msgid "Le champ « %{label} » est obligatoire."
 msgstr "The “%{label}” field is required."
-
-#: src/components/form/useFormState.ts
-msgid "Enregistrement refusé : un champ est à corriger."
-msgid_plural "Enregistrement refusé : %{count} champs sont à corriger."
-msgstr[0] "Not saved: one field needs correcting."
-msgstr[1] "Not saved: %{count} fields need correcting."
 
 #: src/components/GenericDashboard.vue:4
 msgid "Calculé le %{date}"
@@ -398,6 +392,7 @@ msgid "Points à traiter"
 msgstr "Issues to address"
 
 #: src/components/GenericDashboard.vue:33
+#: src/components/pivot/PivotColumnPicker.vue:29
 msgid "Tout afficher"
 msgstr "Show all"
 
@@ -427,48 +422,52 @@ msgstr[1] "+ %{count} issues in other steps"
 msgid "Chargement en cours..."
 msgstr "Loading..."
 
-#: src/components/GenericDashboard.vue:134
+#: src/components/GenericDashboard.vue:135
 msgid "Type de tuile inconnu : %{type}"
 msgstr "Unknown tile type: %{type}"
 
-#: src/components/GenericDashboard.vue:180
+#: src/components/GenericDashboard.vue:182
 msgid "chargement impossible."
 msgstr "could not be loaded."
 
-#: src/components/GenericForm.vue:40
+#: src/components/GenericForm.vue:45
 msgid "Modification groupée (%{count} éléments)"
 msgid_plural "Modification groupée (%{count} éléments)"
 msgstr[0] "Bulk edit (%{count} item)"
 msgstr[1] "Bulk edit (%{count} items)"
 
-#: src/components/GenericForm.vue:42
+#: src/components/GenericForm.vue:47
 msgid "Seuls les champs marqués du badge"
 msgstr "Only the fields marked with the badge"
 
-#: src/components/GenericForm.vue:42
+#: src/components/GenericForm.vue:47
 msgid ""
 "seront enregistrés pour tous les éléments sélectionnés. Les autres resteront "
 "inchangés."
 msgstr ""
 "will be saved for all the selected items. The others will remain unchanged."
 
-#: src/components/GenericForm.vue:48
+#: src/components/GenericForm.vue:53
 msgid "Les champs marqués d'un astérisque (*) sont obligatoires."
 msgstr "Fields marked with an asterisk (*) are required."
 
-#: src/components/GenericForm.vue:55
+#: src/components/GenericForm.vue:60
 msgid "Rubriques"
 msgstr "Sections"
 
-#: src/components/GenericForm.vue:69
+#: src/components/GenericForm.vue:74
 msgid "%{count} réglage modifié"
 msgid_plural "%{count} réglages modifiés"
 msgstr[0] "%{count} changed setting"
 msgstr[1] "%{count} changed settings"
 
-#: src/components/GenericForm.vue:360
+#: src/components/GenericForm.vue:381
 msgid "Modification groupée"
 msgstr "Bulk edit"
+
+#: src/components/GenericForm.vue:465
+msgid "Impossible d'enregistrer la ressource."
+msgstr "Unable to save the resource."
 
 #: src/components/GenericList.vue:41
 msgid "Ce filtre ne peut pas être appliqué : %{message}"
@@ -519,11 +518,11 @@ msgstr "Applying..."
 msgid "Appliquer"
 msgstr "Apply"
 
-#: src/components/GenericListCustomFilterModal.vue:155
+#: src/components/GenericListCustomFilterModal.vue:157
 msgid "Le nom du filtre est requis pour l'enregistrer."
 msgstr "The filter name is required to save it."
 
-#: src/components/GenericListCustomFilterModal.vue:176
+#: src/components/GenericListCustomFilterModal.vue:178
 msgid "Échec de l'enregistrement du filtre."
 msgstr "Failed to save the filter."
 
@@ -633,36 +632,37 @@ msgstr "Filter"
 msgid "Filtres prédéfinis"
 msgstr "Predefined filters"
 
-#: src/components/GenericListFilterPicker.vue:24
+#: src/components/GenericListFilterPicker.vue:29
 msgid "Filtres personnalisés"
 msgstr "Custom filters"
 
-#: src/components/GenericListFilterPicker.vue:25
+#: src/components/GenericListFilterPicker.vue:30
 msgid "Aucun filtre enregistré."
 msgstr "No saved filters."
 
-#: src/components/GenericListFilterPicker.vue:36
-#: src/components/GenericListFilterPicker.vue:37
+#: src/components/GenericListFilterPicker.vue:41
+#: src/components/GenericListFilterPicker.vue:42
 msgid "Supprimer ce filtre"
 msgstr "Delete this filter"
 
-#: src/components/GenericListFilterPicker.vue:41
+#: src/components/GenericListFilterPicker.vue:46
 msgid "Filtre personnalisé…"
 msgstr "Custom filter…"
 
-#: src/components/GenericListFilterPicker.vue:45
+#: src/components/GenericListFilterPicker.vue:50
 msgid "Filtre personnalisé actif (non enregistré)"
 msgstr "Custom filter active (not saved)"
 
-#: src/components/GenericListFilterPicker.vue:50
-#: src/components/GenericPivot.vue:61 src/components/GenericPivot.vue:62
+#: src/components/GenericListFilterPicker.vue:55
+#: src/components/GenericPivot.vue:158 src/components/GenericPivot.vue:159
+#: src/components/GenericPivot.vue:178 src/components/GenericPivot.vue:179
 #: src/components/widgets/OwnedRelationField.vue:60
 #: src/components/widgets/OwnedRelationField.vue:61
 msgid "Modifier"
 msgstr "Edit"
 
-#: src/components/GenericListFilterPicker.vue:51
-#: src/components/SearchableSelect.vue:71
+#: src/components/GenericListFilterPicker.vue:56
+#: src/components/SearchableSelect.vue:72
 #: src/components/widgets/BinaryFileField.vue:173
 #: src/components/widgets/SecretField.vue:43
 msgid "Effacer"
@@ -730,19 +730,22 @@ msgstr "Create…"
 msgid "Ajouter (%{n})"
 msgstr "Add (%{n})"
 
-#: src/components/GenericListModal.vue:209
-#: src/components/GenericListModal.vue:219 src/pages/AdminConsole.vue:29
+#: src/components/GenericListModal.vue:73
+msgid "Ouvrir dans l'écran « %{screen} »"
+msgstr "Open in the “%{screen}” screen"
+
+#: src/components/GenericListModal.vue:236
+#: src/components/GenericListModal.vue:246 src/pages/AdminConsole.vue:29
 msgid "Nom"
 msgstr "Name"
 
-#: src/components/GenericListModal.vue:426
-#: src/components/GenericListModal.vue:461
-#: src/composables/useListFormScreen.ts:1188
-#: src/composables/useRelationAutocomplete.ts:180
+#: src/components/GenericListModal.vue:493
+#: src/components/GenericListModal.vue:530
+#: src/composables/useRelationAutocomplete.ts:185
 msgid "Échec de l'enregistrement."
 msgstr "Failed to save."
 
-#: src/components/GenericListModal.vue:485
+#: src/components/GenericListModal.vue:554
 msgid "Échec de la suppression."
 msgstr "Failed to delete."
 
@@ -758,50 +761,53 @@ msgstr "Collapse “%{name}”"
 msgid "Déplier « %{name} »"
 msgstr "Expand “%{name}”"
 
-#: src/components/GenericListRow.vue:97
+#: src/components/GenericListRow.vue:107
 msgid "%{action} « %{name} »"
 msgstr "%{action} “%{name}”"
 
-#: src/components/GenericListRow.vue:110
+#: src/components/GenericListRow.vue:120
 msgid "Annuler l'ajout"
 msgstr "Cancel the addition"
 
-#: src/components/GenericListRow.vue:111
+#: src/components/GenericListRow.vue:121
 msgid "Annuler l'ajout de cette ligne"
 msgstr "Cancel the addition of this row"
 
-#: src/components/GenericListRow.vue:121
+#: src/components/GenericListRow.vue:131
 msgid "Supprimer « %{name} »"
 msgstr "Delete “%{name}”"
 
-#: src/components/GenericPivot.vue:71 src/components/tiles/DonutTile.vue:9
+#: src/components/GenericPivot.vue:91
+msgid "Déplier"
+msgstr "Expand"
+
+#: src/components/GenericPivot.vue:91
+msgid "Plier"
+msgstr "Collapse"
+
+#: src/components/GenericPivot.vue:188 src/components/tiles/DonutTile.vue:9
 #: src/components/tiles/StatsTile.vue:9
 msgid "Aucune donnée."
 msgstr "No data."
 
-#: src/components/GenericPivot.vue
+#: src/components/GenericPivot.vue:202
 msgid "Total"
 msgstr "Total"
 
-#: src/components/GenericPivot.vue:303
-msgid "%{count} valeur(s)"
-msgid_plural "%{count} valeur(s)"
-msgstr[0] "%{count} value"
-msgstr[1] "%{count} values"
-
-#: src/components/GenericPivot.vue:356
+#: src/components/GenericPivot.vue:724
 msgid "%{count} ligne sélectionnée"
 msgid_plural "%{count} lignes sélectionnées"
 msgstr[0] "%{count} row selected"
 msgstr[1] "%{count} rows selected"
 
-#: src/components/GenericPivot.vue:381
-#: src/components/list/useListActions.ts:175
-#: src/components/list/useListActions.ts:200
+#: src/components/GenericPivot.vue:749
+#: src/components/list/useListActions.ts:179
+#: src/components/list/useListActions.ts:232
 msgid "Échec de l'action."
 msgstr "Action failed."
 
-#: src/components/GenericPivot.vue:496
+#: src/components/GenericPivot.vue:1052 src/components/GenericPivot.vue:1070
+#: src/components/GenericPivot.vue:1079
 msgid "Erreur lors du chargement du pivot."
 msgstr "Error loading the pivot."
 
@@ -831,20 +837,21 @@ msgid_plural "%{count} type(s) de ressource"
 msgstr[0] "%{count} resource type"
 msgstr[1] "%{count} resource types"
 
-#: src/components/list/ListHeader.vue:22
+#: src/components/list/ListHeader.vue:25
 msgid "Tout sélectionner"
 msgstr "Select all"
 
-#: src/components/list/ListHeader.vue:99 src/components/list/ListHeader.vue:100
+#: src/components/list/ListHeader.vue:102
+#: src/components/list/ListHeader.vue:103
 msgid "Filtrer sur « %{label} »"
 msgstr "Filter on “%{label}”"
 
-#: src/components/list/ListHeader.vue:124
-#: src/components/list/ListHeader.vue:125
+#: src/components/list/ListHeader.vue:127
+#: src/components/list/ListHeader.vue:128
 msgid "Gérer les colonnes"
 msgstr "Manage columns"
 
-#: src/components/list/ListHeader.vue:141
+#: src/components/list/ListHeader.vue:144
 msgid "Affichage des colonnes"
 msgstr "Column display"
 
@@ -914,37 +921,45 @@ msgstr "Tree view"
 msgid "Vue liste"
 msgstr "List view"
 
-#: src/components/list/useListActions.ts:85
+#: src/components/list/useInlineEdit.ts:115
+msgid "Modification abandonnée : le serveur l'avait refusée."
+msgstr "Change discarded: the server had rejected it."
+
+#: src/components/list/useListActions.ts:88
 msgid "Imprimer uniquement les %{count} ligne(s) sélectionnée(s)"
 msgstr "Print only the %{count} selected row(s)"
 
-#: src/components/list/useListActions.ts:86
+#: src/components/list/useListActions.ts:89
 msgid "Imprimer toute la liste (aucune ligne sélectionnée)"
 msgstr "Print the whole list (no row selected)"
 
-#: src/components/list/useListActions.ts:93
+#: src/components/list/useListActions.ts:96
 msgid "Exporter uniquement les %{count} ligne(s) sélectionnée(s)"
 msgstr "Export only the %{count} selected row(s)"
 
-#: src/components/list/useListActions.ts:94
+#: src/components/list/useListActions.ts:97
 msgid "Exporter toute la liste affichée (aucune ligne sélectionnée)"
 msgstr "Export the whole displayed list (no row selected)"
 
-#: src/components/list/useListActions.ts:102
+#: src/components/list/useListActions.ts:105
 msgid "Dupliquer la ligne sélectionnée"
 msgid_plural "Dupliquer les %{count} lignes sélectionnées"
 msgstr[0] "Duplicate the selected row"
 msgstr[1] "Duplicate the %{count} selected rows"
 
-#: src/components/list/useListActions.ts:110
+#: src/components/list/useListActions.ts:113
 msgid "Supprimer la ligne sélectionnée"
 msgid_plural "Supprimer les %{count} lignes sélectionnées"
 msgstr[0] "Delete the selected row"
 msgstr[1] "Delete the %{count} selected rows"
 
-#: src/components/list/useListActions.ts:167
+#: src/components/list/useListActions.ts:170
 msgid "Impossible d'ouvrir l'assistant."
 msgstr "Could not open the wizard."
+
+#: src/components/list/useListActions.ts:197
+msgid "Aucun écran ne montre ces éléments."
+msgstr "No screen shows these items."
 
 #: src/components/list/useListDataExchange.ts:81
 msgid "Importer / Exporter"
@@ -1012,19 +1027,27 @@ msgstr "The browser denied access to the clipboard."
 msgid "Échec de la suppression du filtre."
 msgstr "Failed to delete the filter."
 
-#: src/components/list/useListSelection.ts:293
+#: src/components/list/useListSelection.ts:357
 msgid "Sélection impossible."
 msgstr "Unable to select."
 
-#: src/components/MenuEntry.vue:33 src/components/tiles/StepTile.vue:36
+#: src/components/MenuEntry.vue:34
+msgid "Points à traiter, repris du tableau de bord :"
+msgstr "Items to handle, from the dashboard:"
+
+#: src/components/MenuEntry.vue:34
+msgid "Ouvrez l’écran pour les traiter."
+msgstr "Open the screen to handle them."
+
+#: src/components/MenuEntry.vue:38 src/components/tiles/StepTile.vue:37
 msgid "Terminée"
 msgstr "Done"
 
-#: src/components/MenuEntry.vue:34 src/components/tiles/StepTile.vue:37
+#: src/components/MenuEntry.vue:39 src/components/tiles/StepTile.vue:38
 msgid "En cours"
 msgstr "In progress"
 
-#: src/components/MenuEntry.vue:35 src/components/tiles/StepTile.vue:38
+#: src/components/MenuEntry.vue:40 src/components/tiles/StepTile.vue:39
 msgid "À faire"
 msgstr "To do"
 
@@ -1082,11 +1105,54 @@ msgstr "Select an item"
 msgid "Veuillez choisir un élément dans la liste de gauche."
 msgstr "Please choose an item from the list on the left."
 
+#: src/components/pivot/PivotColumnPicker.vue:8
+#: src/components/pivot/PivotColumnPicker.vue:12
+msgid "Colonnes"
+msgstr "Columns"
+
+#: src/components/pivot/PivotColumnPicker.vue:13
+msgid "%{count} masquée(s)"
+msgstr "%{count} hidden"
+
+#: src/components/pivot/PivotColumnPicker.vue:19
+msgid "Colonnes affichées"
+msgstr "Displayed columns"
+
+#: src/components/pivot/PivotColumnPicker.vue:32
+#: src/components/pivot/PivotColumnPicker.vue:33
+msgid "Masquer les colonnes vides"
+msgstr "Hide empty columns"
+
+#: src/components/pivot/PivotColumnPicker.vue:36
+#: src/components/pivot/PivotColumnPicker.vue:37
+msgid "Masquer les lignes vides"
+msgstr "Hide empty rows"
+
+#: src/components/pivot/PivotColumnPicker.vue:40
+msgid ""
+"Une colonne masquée compte encore dans les totaux ; pour retirer des heures, "
+"filtrez."
+msgstr ""
+"A hidden column still counts in the totals; to leave hours out, use a filter."
+
+#: src/components/pivot/PivotGroupByPicker.vue:8
+#: src/components/pivot/PivotGroupByPicker.vue:12
+msgid "Regrouper les colonnes"
+msgstr "Group columns"
+
+#: src/components/pivot/PivotGroupByPicker.vue:19
+msgid "Regrouper les colonnes par"
+msgstr "Group columns by"
+
+#: src/components/pivot/PivotGroupByPicker.vue:22
+msgid "Aucun regroupement"
+msgstr "No grouping"
+
 #: src/components/SaveConfirmationDialog.vue:11
 msgid "Confirmer l'enregistrement"
 msgstr "Confirm save"
 
-#: src/components/ScreenDialogs.vue:44
+#: src/components/ScreenDialogs.vue:45
 msgid "Confirmer la suppression"
 msgstr "Confirm deletion"
 
@@ -1096,8 +1162,8 @@ msgid "Valeur hors de la liste proposée"
 msgstr "Value not in the offered list"
 
 #: src/components/SearchableMultiSelect.vue:25
-#: src/components/SearchableSelect.vue:54
-#: src/components/SearchableSelect.vue:88
+#: src/components/SearchableSelect.vue:55
+#: src/components/SearchableSelect.vue:89
 msgid "Ouvrir « %{name} »"
 msgstr "Open “%{name}”"
 
@@ -1117,45 +1183,40 @@ msgid "-- Choisir --"
 msgstr "-- Choose --"
 
 #: src/components/SearchableMultiSelect.vue:88
-#: src/components/SearchableSelect.vue:58
+#: src/components/SearchableSelect.vue:59
 msgid "Aucun"
 msgstr "None"
 
 #: src/components/SearchableMultiSelect.vue:99
-#: src/components/SearchableSelect.vue:99
+#: src/components/SearchableSelect.vue:100
 msgid "Recherche…"
 msgstr "Searching…"
 
 #: src/components/SearchableMultiSelect.vue:102
-#: src/components/SearchableSelect.vue:102
+#: src/components/SearchableSelect.vue:103
 msgid "Aucun résultat trouvé"
 msgstr "No results found"
 
 #: src/components/SearchableMultiSelect.vue:150
-#: src/components/SearchableSelect.vue:150
+#: src/components/SearchableSelect.vue:151
 msgid "Rechercher : %{label}"
 msgstr "Search: %{label}"
 
-#: src/components/SearchableSelect.vue:72
+#: src/components/SearchableSelect.vue:73
 msgid "Effacer la valeur"
 msgstr "Clear value"
 
-#: src/components/SearchableSelect.vue:87
+#: src/components/SearchableSelect.vue:88
 msgid "Ouvrir la fiche"
 msgstr "Open record"
 
-#: src/components/SingleRecordForm.vue:80
+#: src/components/SingleRecordForm.vue:93
 msgid "Impossible de charger la fiche."
 msgstr "Unable to load the record."
 
-#: src/components/SingleRecordForm.vue:89
+#: src/components/SingleRecordForm.vue:103
 msgid "Modifications enregistrées."
 msgstr "Changes saved."
-
-#: src/components/SingleRecordForm.vue:95
-#: src/composables/useListFormScreen.ts:679
-msgid "Impossible d'enregistrer la ressource."
-msgstr "Unable to save the resource."
 
 #: src/components/SplitPanel.vue:6
 msgid "Retour à la liste"
@@ -1169,18 +1230,6 @@ msgstr "Computing…"
 #: src/components/tiles/CounterTile.vue:13
 msgid "Ouvrir"
 msgstr "Open"
-
-#: src/components/tiles/CounterTile.vue:33
-msgid "bloquant"
-msgstr "blocking"
-
-#: src/components/tiles/CounterTile.vue:34
-msgid "à corriger"
-msgstr "to fix"
-
-#: src/components/tiles/CounterTile.vue:35
-msgid "à vérifier"
-msgstr "to check"
 
 #: src/components/tiles/DonutTile.vue:40
 msgid "aucune dotation saisie"
@@ -1449,7 +1498,7 @@ msgstr "No photo"
 
 #: src/components/widgets/fields/MultiSelectField.vue:12
 #: src/components/widgets/fields/NumberField.vue:75
-#: src/components/widgets/registry.ts:164
+#: src/components/widgets/registry.ts:166
 msgid "Valeurs différentes"
 msgstr "Different values"
 
@@ -1505,7 +1554,7 @@ msgstr "Photo"
 msgid "Photo supprimée."
 msgstr "Photo removed."
 
-#: src/components/widgets/ListPreviewField.vue:132
+#: src/components/widgets/ListPreviewField.vue:141
 msgid "Enregistrez d'abord la fiche."
 msgstr "Save the record first."
 
@@ -1514,7 +1563,7 @@ msgid "Aucun choix possible."
 msgstr "No choice available."
 
 #: src/components/widgets/Many2ManyOrderedList.vue:10
-#: src/components/widgets/OwnedRelationField.vue:401
+#: src/components/widgets/OwnedRelationField.vue:423
 msgid "Ordre"
 msgstr "Order"
 
@@ -1558,9 +1607,17 @@ msgstr "“%{name}” removed."
 msgid "Consulter"
 msgstr "View"
 
-#: src/components/widgets/OwnedRelationField.vue:521
+#: src/components/widgets/OwnedRelationField.vue:545
 msgid "Nouveau"
 msgstr "New"
+
+#: src/components/widgets/PeriodBarField.vue:6
+msgid "Périodes"
+msgstr "Periods"
+
+#: src/components/widgets/PeriodBarField.vue:69
+msgid "Aucune période pour ce cours."
+msgstr "No period for this lesson."
 
 #: src/components/widgets/RelationBrowserField.vue:109
 msgid "%{n} élément"
@@ -1683,166 +1740,166 @@ msgid ""
 "application)."
 msgstr "No webcam available (it may be in use by another application)."
 
-#: src/composables/listData.ts:128
+#: src/composables/listData.ts:134
 msgid "Janvier"
 msgstr "January"
 
-#: src/composables/listData.ts:128
+#: src/composables/listData.ts:134
 msgid "Février"
 msgstr "February"
 
-#: src/composables/listData.ts:128
+#: src/composables/listData.ts:134
 msgid "Mars"
 msgstr "March"
 
-#: src/composables/listData.ts:128
+#: src/composables/listData.ts:134
 msgid "Avril"
 msgstr "April"
 
-#: src/composables/listData.ts:128
+#: src/composables/listData.ts:134
 msgid "Mai"
 msgstr "May"
 
-#: src/composables/listData.ts:128
+#: src/composables/listData.ts:134
 msgid "Juin"
 msgstr "June"
 
-#: src/composables/listData.ts:128
+#: src/composables/listData.ts:134
 msgid "Juillet"
 msgstr "July"
 
-#: src/composables/listData.ts:128
+#: src/composables/listData.ts:134
 msgid "Août"
 msgstr "August"
 
-#: src/composables/listData.ts:128
+#: src/composables/listData.ts:134
 msgid "Septembre"
 msgstr "September"
 
-#: src/composables/listData.ts:128
+#: src/composables/listData.ts:134
 msgid "Octobre"
 msgstr "October"
 
-#: src/composables/listData.ts:128
+#: src/composables/listData.ts:134
 msgid "Novembre"
 msgstr "November"
 
-#: src/composables/listData.ts:128
+#: src/composables/listData.ts:134
 msgid "Décembre"
 msgstr "December"
 
-#: src/composables/listData.ts:142
+#: src/composables/listData.ts:148
 msgid "W%{week} %{year}"
 msgstr "W%{week} %{year}"
 
-#: src/composables/listData.ts:150
+#: src/composables/listData.ts:156
 msgid "%{year} - T%{quarter}"
 msgstr "%{year} - Q%{quarter}"
 
-#: src/composables/useListFormScreen.ts:171
-#: src/composables/useListFormScreen.ts:517
+#: src/composables/useListFormScreen.ts:187
+#: src/composables/useListFormScreen.ts:534
 msgid "Modifier l'élément"
 msgstr "Edit the item"
 
-#: src/composables/useListFormScreen.ts:171
-#: src/composables/useListFormScreen.ts:457
+#: src/composables/useListFormScreen.ts:187
+#: src/composables/useListFormScreen.ts:474
 msgid "Ajouter un élément"
 msgstr "Add an item"
 
-#: src/composables/useListFormScreen.ts:354
+#: src/composables/useListFormScreen.ts:371
 msgid "Erreur lors du chargement des ressources"
 msgstr "Error loading the resources"
 
-#: src/composables/useListFormScreen.ts:611
+#: src/composables/useListFormScreen.ts:628
 msgid "Aucun champ modifié n'a été détecté."
 msgstr "No modified field was detected."
 
-#: src/composables/useListFormScreen.ts:626
+#: src/composables/useListFormScreen.ts:643
 msgid "Ressources modifiées en masse avec succès !"
 msgstr "Resources successfully modified in bulk!"
 
-#: src/composables/useListFormScreen.ts:637
-#: src/composables/useListFormScreen.ts:1183
+#: src/composables/useListFormScreen.ts:654
+#: src/composables/useListFormScreen.ts:1210
 msgid "Ressource modifiée avec succès !"
 msgstr "Resource successfully modified!"
 
-#: src/composables/useListFormScreen.ts:660
-#: src/composables/useListFormScreen.ts:1183
+#: src/composables/useListFormScreen.ts:677
+#: src/composables/useListFormScreen.ts:1210
 msgid "Ressource créée avec succès !"
 msgstr "Resource successfully created!"
 
-#: src/composables/useListFormScreen.ts:701
-#: src/composables/useListFormScreen.ts:1059
+#: src/composables/useListFormScreen.ts:716
+#: src/composables/useListFormScreen.ts:1075
 msgid "Élément créé directement !"
 msgstr "Item created directly!"
 
-#: src/composables/useListFormScreen.ts:706
-#: src/composables/useListFormScreen.ts:1063
+#: src/composables/useListFormScreen.ts:721
+#: src/composables/useListFormScreen.ts:1079
 msgid "Élément mis à jour directement !"
 msgstr "Item updated directly!"
 
-#: src/composables/useListFormScreen.ts:710
-#: src/composables/useListFormScreen.ts:1067
+#: src/composables/useListFormScreen.ts:725
+#: src/composables/useListFormScreen.ts:1083
 msgid "Échec de l'enregistrement en ligne."
 msgstr "Inline save failed."
 
-#: src/composables/useListFormScreen.ts:733
+#: src/composables/useListFormScreen.ts:749
 msgid "cet élément"
 msgstr "this item"
 
-#: src/composables/useListFormScreen.ts:775
+#: src/composables/useListFormScreen.ts:791
 msgid ""
 "Voulez-vous vraiment supprimer ces %{count} éléments ? Cette action est "
 "irréversible."
 msgstr ""
 "Do you really want to delete these %{count} items? This cannot be undone."
 
-#: src/composables/useListFormScreen.ts:776
+#: src/composables/useListFormScreen.ts:792
 msgid ""
 "Voulez-vous vraiment supprimer « %{name} » ? Cette action est irréversible."
 msgstr "Do you really want to delete “%{name}”? This action cannot be undone."
 
-#: src/composables/useListFormScreen.ts:780
+#: src/composables/useListFormScreen.ts:796
 msgid "%{count} éléments supprimés avec succès !"
 msgstr "%{count} items deleted successfully!"
 
-#: src/composables/useListFormScreen.ts:781
+#: src/composables/useListFormScreen.ts:797
 msgid "Ressource supprimée avec succès !"
 msgstr "Resource successfully deleted!"
 
-#: src/composables/useListFormScreen.ts:808
-#: src/composables/useListFormScreen.ts:834
+#: src/composables/useListFormScreen.ts:824
+#: src/composables/useListFormScreen.ts:850
 msgid "Échec de l'opération de suppression."
 msgstr "Deletion failed."
 
-#: src/composables/useListFormScreen.ts:876
+#: src/composables/useListFormScreen.ts:892
 msgid "%{count} éléments dupliqués."
 msgstr "%{count} items duplicated."
 
-#: src/composables/useListFormScreen.ts:877
+#: src/composables/useListFormScreen.ts:893
 msgid "Élément dupliqué."
 msgstr "Item duplicated."
 
-#: src/composables/useListFormScreen.ts:888
+#: src/composables/useListFormScreen.ts:904
 msgid "Impossible de dupliquer."
 msgstr "Could not duplicate."
 
-#: src/composables/useListFormScreen.ts:960
-#: src/composables/useListFormScreen.ts:991
+#: src/composables/useListFormScreen.ts:976
+#: src/composables/useListFormScreen.ts:1007
 msgid "Erreur lors du chargement de la liste détaillée"
 msgstr "Error loading the detailed list"
 
-#: src/composables/useListFormScreen.ts:1146
-#: src/composables/useListFormScreen.ts:1149
+#: src/composables/useListFormScreen.ts:1171
+#: src/composables/useListFormScreen.ts:1174
 msgid "Élément introuvable."
 msgstr "Item not found."
 
-#: src/composables/useListFormScreen.ts:1159
+#: src/composables/useListFormScreen.ts:1184
 msgid "Créer : %{screen}"
 msgstr "Create: %{screen}"
 
 #: src/composables/useMemoryListData.ts:127
-#: src/composables/useServerListData.ts:176
+#: src/composables/useServerListData.ts:227
 msgid "Aucune valeur"
 msgstr "No value"
 
@@ -1866,19 +1923,19 @@ msgstr ""
 msgid "%{name} posé, position %{position} sur %{total}."
 msgstr "%{name} dropped, position %{position} of %{total}."
 
-#: src/composables/useSearchableDropdown.ts:189
+#: src/composables/useSearchableDropdown.ts:190
 msgid "Rechercher plus…"
 msgstr "Search more…"
 
-#: src/composables/useSearchableDropdown.ts:191
+#: src/composables/useSearchableDropdown.ts:192
 msgid "Créer « %{name} »"
 msgstr "Create “%{name}”"
 
-#: src/composables/useSearchableDropdown.ts:192
+#: src/composables/useSearchableDropdown.ts:193
 msgid "Créer et modifier…"
 msgstr "Create and edit…"
 
-#: src/composables/useServerListData.ts:75
+#: src/composables/useServerListData.ts:94
 msgid "Erreur lors du chargement de la liste."
 msgstr "Error loading the list."
 
@@ -2394,7 +2451,7 @@ msgstr ""
 msgid "Erreur lors de la récupération de la liste des bases."
 msgstr "Error retrieving the list of databases."
 
-#: src/services/api.ts:77
+#: src/services/api.ts:79
 msgid ""
 "Un autre onglet a ouvert une autre base : revenez à la base de cet onglet "
 "pour enregistrer."
@@ -2402,25 +2459,31 @@ msgstr ""
 "Another tab has opened a different database: return to this tab's database "
 "to save."
 
-#: src/services/api.ts:93
+#: src/services/api.ts:95
 msgid "Calcul sans nouvelles"
 msgstr "Calculation not responding"
 
-#: src/services/api.ts:96
+#: src/services/api.ts:98
 msgid "Continuer et annuler ce calcul"
 msgstr "Continue and cancel this calculation"
 
-#: src/services/api.ts:507
+#: src/services/api.ts:548
 msgid "Enregistrement annulé."
 msgstr "Save cancelled."
 
-#: src/services/api.ts:534
+#: src/services/api.ts:575
 msgid "Suppression annulée."
 msgstr "Deletion cancelled."
 
 #: src/services/apiError.ts:72
 msgid "La requête a échoué (%{status})."
 msgstr "The request failed (%{status})."
+
+#: src/services/apiError.ts:142
+msgid "Enregistrement refusé : un champ est à corriger."
+msgid_plural "Enregistrement refusé : %{count} champs sont à corriger."
+msgstr[0] "Not saved: one field needs correcting."
+msgstr[1] "Not saved: %{count} fields need correcting."
 
 #: src/services/pwa.ts:46
 msgid "Dans Safari : bouton Partager, puis « Sur l'écran d'accueil »."
@@ -2448,7 +2511,7 @@ msgstr ""
 "address bar). If nothing is offered, Skolastix may already be installed, or "
 "the address is not secure (HTTPS)."
 
-#: src/services/reportPrint.ts:17
+#: src/services/reportPrint.ts:18
 msgid "Erreur lors de la génération du document."
 msgstr "Error generating the document."
 
@@ -2580,9 +2643,26 @@ msgstr "Grey"
 msgid "Personnalisée (%{code})"
 msgstr "Custom (%{code})"
 
-#: src/utils/relationNames.ts:41
+#: src/utils/relationNames.ts:43
 msgid "Élément n° %{id}"
 msgstr "Item #%{id}"
+
+#: src/utils/tiles.ts:397
+msgid "bloquant"
+msgstr "blocking"
+
+#: src/utils/tiles.ts:398
+msgid "à corriger"
+msgstr "to fix"
+
+#: src/utils/tiles.ts:399
+msgid "à vérifier"
+msgstr "to check"
+
+#~ msgid "%{count} valeur(s)"
+#~ msgid_plural "%{count} valeur(s)"
+#~ msgstr[0] "%{count} value"
+#~ msgstr[1] "%{count} values"
 
 #~ msgid "Horaire"
 #~ msgstr "Time"
@@ -2848,71 +2928,3 @@ msgstr "Item #%{id}"
 
 #~ msgid "Jaune"
 #~ msgstr "Yellow"
-
-msgid "Ouvrir dans l'écran « %{screen} »"
-msgstr "Open in the “%{screen}” screen"
-
-msgid "Aucun écran ne montre ces éléments."
-msgstr "No screen shows these items."
-
-msgid "Points à traiter, repris du tableau de bord :"
-msgstr "Items to handle, from the dashboard:"
-
-msgid "Ouvrez l’écran pour les traiter."
-msgstr "Open the screen to handle them."
-
-#: src/components/list/useInlineEdit.ts:115
-msgid "Modification abandonnée : le serveur l'avait refusée."
-msgstr "Change discarded: the server had rejected it."
-
-#: src/components/pivot/PivotColumnPicker.vue
-msgid "Colonnes"
-msgstr "Columns"
-
-#: src/components/pivot/PivotColumnPicker.vue
-msgid "%{count} masquée(s)"
-msgstr "%{count} hidden"
-
-#: src/components/pivot/PivotColumnPicker.vue
-msgid "Colonnes affichées"
-msgstr "Displayed columns"
-
-#: src/components/pivot/PivotColumnPicker.vue
-msgid "Masquer les colonnes vides"
-msgstr "Hide empty columns"
-
-#: src/components/pivot/PivotColumnPicker.vue
-msgid "Masquer les lignes vides"
-msgstr "Hide empty rows"
-
-#: src/components/pivot/PivotColumnPicker.vue
-msgid "Une colonne masquée compte encore dans les totaux ; pour retirer des heures, filtrez."
-msgstr "A hidden column still counts in the totals; to leave hours out, use a filter."
-
-#: src/components/GenericPivot.vue
-msgid "Déplier"
-msgstr "Expand"
-
-#: src/components/GenericPivot.vue
-msgid "Plier"
-msgstr "Collapse"
-
-#: src/components/pivot/PivotGroupByPicker.vue
-msgid "Regrouper les colonnes"
-msgstr "Group columns"
-
-#: src/components/pivot/PivotGroupByPicker.vue
-msgid "Regrouper les colonnes par"
-msgstr "Group columns by"
-
-#: src/components/pivot/PivotGroupByPicker.vue
-msgid "Aucun regroupement"
-msgstr "No grouping"
-
-#: src/components/widgets/PeriodBarField.vue:6
-msgid "Périodes"
-msgstr "Periods"
-
-#: src/components/widgets/PeriodBarField.vue:69
-msgid "Aucune période pour ce cours."
-msgstr "No period for this lesson."
