@@ -229,16 +229,43 @@ export function useListSelection(props: ListSelectionSource, emit: GenericListEm
   }
 
   // Lignes sur lesquelles la sélection restaurée est vérifiée : celles de la page, et pour une liste
-  // servie par le serveur, les identifiants demandés tels quels (une ligne d'une autre page reste
-  // sélectionnée — la fiche relit l'enregistrement par son identifiant).
+  // servie par le serveur, les identifiants demandés hors de la page, une fois vérifiés au serveur
+  // (une ligne d'une autre page reste sélectionnée — la fiche relit l'enregistrement par son
+  // identifiant). Sans cette vérification, un identifiant inconnu (`?id=28` d'une autre base, ligne
+  // supprimée) devenait une sélection fantôme : « 1 sélectionné(s) » sans ligne cochée, et un panneau
+  // détail filtré sur rien (2026-12-31). Tant que la réponse n'est pas là : aucune ligne, la
+  // restauration attend.
+  const verifiedRequested = ref<{ key: string; rows: ListItem[] } | null>(null);
   function selectionSourceRows(): ListItem[] {
     if (!isServerList.value) return props.items || [];
     if (listData.loading.value) return [];
     const known = new Set(listData.rows.value.map(row => String(row.id)));
     const requested = (props.initialSelectedIds || [])
       .filter(id => !known.has(String(id)))
-      .map(id => ({ id: typeof id === 'string' && /^\d+$/.test(id) ? Number(id) : id }));
-    return [...listData.rows.value, ...requested];
+      .map(id => (typeof id === 'string' && /^\d+$/.test(id) ? Number(id) : id));
+    if (!requested.length) return listData.rows.value;
+    const key = requested.map(String).join(',');
+    if (verifiedRequested.value?.key === key) return [...listData.rows.value, ...verifiedRequested.value.rows];
+    void verifyRequestedIds(key, requested);
+    return [];
+  }
+
+  async function verifyRequestedIds(key: string, requested: RowId[]) {
+    const numeric = requested.filter((id): id is number => typeof id === 'number');
+    // Un identifiant non numérique (brouillon) ne se vérifie pas au serveur : gardé tel quel.
+    let rows: ListItem[] = requested.filter(id => typeof id !== 'number').map(id => ({ id }));
+    if (numeric.length) {
+      try {
+        const { items } = await api.searchAllGenericList(props.title, { filters: { ids: numeric.join(',') }, fields: ['id'] });
+        const wanted = new Set(numeric);
+        rows = [...rows, ...items.filter(item => wanted.has(item.id as number)).map(item => ({ id: item.id }))];
+      } catch {
+        // Vérification impossible (réseau) : les identifiants demandés sont gardés, comme avant.
+        rows = [...rows, ...numeric.map(id => ({ id }))];
+      }
+    }
+    verifiedRequested.value = { key, rows };
+    applyInitialSelection(selectionSourceRows());
   }
 
   // Le parent peut aussi demander une sélection en cours de route — ex. les copies juste créées par

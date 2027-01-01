@@ -214,6 +214,23 @@ describe('GenericList — liste servie par le serveur', () => {
     w.unmount();
   });
 
+  it('?id= hors de la page : sélectionné s\'il existe (vérifié au serveur), ignoré sinon — pas de sélection fantôme', async () => {
+    // Le serveur ne connaît que la ligne 50 (hors de la première page) ; 999 n'existe pas.
+    searchAllGenericList.mockImplementation(async () => ({ total: 1, items: [{ id: 50 }] }));
+    const w = await monter({ initialSelectedIds: ['50', '999'], listConfig: { allowMultiSelect: true } });
+    const [resource, params] = searchAllGenericList.mock.calls[0];
+    expect(resource).toBe('courses');
+    expect(params).toMatchObject({ filters: { ids: '50,999' }, fields: ['id'] });
+    expect(w.emitted('selection-change')?.at(-1)?.[0]).toEqual([50]);
+    w.unmount();
+
+    searchAllGenericList.mockImplementation(async () => ({ total: 0, items: [] }));
+    const v = await monter({ initialSelectedIds: ['999'] });
+    expect(v.emitted('initial-selection-applied')).toBeTruthy();
+    expect(v.emitted('selection-change')?.at(-1)?.[0] ?? []).toEqual([]);
+    v.unmount();
+  });
+
   it('groupes dépliés d\'office : leurs premières lignes arrivent avec les groupes (expand), sans requête par groupe', async () => {
     const groupe = (id: number, nom: string, count: number, size: number) => ({
       subject_id: [id, nom], __count: count, 'duration_minutes:sum': 60 * count, __domain: [['subject_id', '=', id]],
