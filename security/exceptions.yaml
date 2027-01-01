@@ -45,48 +45,8 @@ exceptions:
     review_by: 2027-03-31
 
   # --- Rust (solverforge_engine/rust/Cargo.lock) ------------------------------------------------
-  - ids: [RUSTSEC-2025-0020, GHSA-pph8-gcv7-4qj5]
-    ecosystem: crates.io
-    package: pyo3
-    versions: ["0.22.6"]
-    where: backend/app/modules/timetable_solver/models/solverforge_engine/rust/Cargo.lock
-    shipped: true
-    severity: moderate
-    reason: >-
-      Fonction vulnérable (PyString::from_object) jamais appelée par klepsydrix_solver_py. Le
-      correctif (PyO3 0.24.1 et plus) demande de migrer la liaison Python vers la nouvelle API de
-      PyO3 (IntoPyObject, 0.23) : chantier à part, à mener avec la montée vers PyO3 0.29
-      (RUSTSEC-2026-0177).
-    status: accepted
-    decided: 2026-12-29
-    review_by: 2027-03-31
-  - ids: [RUSTSEC-2026-0177, GHSA-chgr-c6px-7xpp]
-    ecosystem: crates.io
-    package: pyo3
-    versions: ["0.22.6"]
-    where: backend/app/modules/timetable_solver/models/solverforge_engine/rust/Cargo.lock
-    shipped: true
-    severity: moderate
-    reason: >-
-      Fonction vulnérable (PyCFunction::new_closure, borne Sync manquante) jamais appelée par
-      klepsydrix_solver_py. Correctif : PyO3 0.29, même chantier de migration que RUSTSEC-2025-0020.
-    status: accepted
-    decided: 2026-12-29
-    review_by: 2027-03-31
-  - ids: [GHSA-36hh-v3qg-5jq4, RUSTSEC-2026-0176]
-    ecosystem: crates.io
-    package: pyo3
-    versions: ["0.22.6"]
-    where: backend/app/modules/timetable_solver/models/solverforge_engine/rust/Cargo.lock
-    shipped: true
-    severity: moderate
-    reason: >-
-      Signalée par osv-scanner (plage GHSA « toutes versions »), mais RustSec précise que seules
-      les versions 0.24.0 à 0.28.x sont touchées (nth et nth_back optimisés, ajoutés en 0.24.0) :
-      0.22.6 ne l'est pas. Et klepsydrix_solver_py ne parcourt aucune PyList ni PyTuple par nth.
-    status: accepted
-    decided: 2026-12-29
-    review_by: 2027-03-31
+  # Aucune exception : les trois avis de PyO3 0.22.6 (RUSTSEC-2025-0020, RUSTSEC-2026-0177,
+  # GHSA-36hh-v3qg-5jq4) ont disparu avec la migration vers PyO3 0.30.1 (2027-01-01).
 
   # --- JavaScript de l'application (frontend/package-lock.json) -----------------------------------
   - ids: [GHSA-qxr8-q827-836c]

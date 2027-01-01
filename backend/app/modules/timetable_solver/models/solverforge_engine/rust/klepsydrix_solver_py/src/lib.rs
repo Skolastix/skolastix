@@ -19,12 +19,12 @@ const METRICS_INTERVAL: Duration = Duration::from_secs(2);
 /// puis au plus toutes les `METRICS_INTERVAL` sur une nouvelle meilleure solution, et sur la
 /// solution finale (`force`). La mesure tourne GIL relâché.
 pub(crate) struct MetricsReporter {
-    callback: Option<PyObject>,
+    callback: Option<Py<PyAny>>,
     last: Option<Instant>,
 }
 
 impl MetricsReporter {
-    pub(crate) fn new(callback: Option<PyObject>) -> Self {
+    pub(crate) fn new(callback: Option<Py<PyAny>>) -> Self {
         Self { callback, last: None }
     }
 
@@ -32,7 +32,7 @@ impl MetricsReporter {
     pub(crate) fn measure<S: Sync>(&mut self, py: Python<'_>, schedule: &S, measure: fn(&S) -> ProgressMetrics) -> Option<ProgressMetrics> {
         self.callback.as_ref()?;
         self.last = Some(Instant::now());
-        Some(py.allow_threads(|| measure(schedule)))
+        Some(py.detach(|| measure(schedule)))
     }
 
     pub(crate) fn send(&self, py: Python<'_>, metrics: Option<ProgressMetrics>) -> PyResult<()> {

@@ -339,10 +339,6 @@ correspondantes sont dans `security/exceptions.yaml`, à réexaminer au plus tar
   2027-01-01 (le code Java n'est pas touché) : risque jugé acceptable, ces bibliothèques ne servant
   que pendant un calcul Timefold, moteur optionnel absent des paquets. Reste à monter de version dès
   qu'une version de Timefold embarque des bibliothèques corrigées.
-- **PyO3 0.22 → 0.29** : la bibliothèque Rust qui relie le moteur SolverForge à Python a deux alertes
-  de sécurité en 0.22 (inscrites en exceptions). Les lever demande de passer à la 0.29, qui change
-  plusieurs API de liaison : petit chantier de migration, avec recompilation et tests de parité du
-  moteur.
 - **Outils étrangers dans `backend/.venv`** : l'environnement Python du serveur de développement
   contient des outils qui ne servent pas à Skolastix (`edge-tts`, `moviepy`, `markitdown`,
   `playwright`… pour la vidéo de démonstration `user_doc/demo_video/` et d'autres usages). Ils tirent

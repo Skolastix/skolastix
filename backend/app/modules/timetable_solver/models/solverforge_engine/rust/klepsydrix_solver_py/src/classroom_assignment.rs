@@ -243,9 +243,9 @@ fn solve_classroom_assignment(
     fixed_bookings: Vec<PyFixedRoomBooking>,
     preferences: Vec<PyPreference>,
     optimization_settings: Vec<PyRoomOptimizationSettings>,
-    on_progress: Option<PyObject>,
-    on_started: Option<PyObject>,
-    on_metrics: Option<PyObject>,
+    on_progress: Option<Py<PyAny>>,
+    on_started: Option<Py<PyAny>>,
+    on_metrics: Option<Py<PyAny>>,
 ) -> PyResult<(i64, i64, HashMap<usize, Option<usize>>)> {
     // Voir `course_placement.rs::solve_course_placement` : même pile `rayon` globale partagée
     // entre les deux domaines (un seul pool process-wide), `std::sync::Once` évite toute double
@@ -272,7 +272,7 @@ fn solve_classroom_assignment(
 
     let mut last_best: Option<Schedule> = None;
     let solution = loop {
-        let event = py.allow_threads(|| receiver.blocking_recv());
+        let event = py.detach(|| receiver.blocking_recv());
         match event {
             Some(SolverEvent::BestSolution { metadata, solution }) => {
                 if let Some(on_progress) = &on_progress {

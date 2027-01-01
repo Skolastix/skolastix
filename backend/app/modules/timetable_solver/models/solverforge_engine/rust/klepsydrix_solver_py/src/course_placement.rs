@@ -137,9 +137,9 @@ struct PyCourse {
     move_penalized: bool,
     timeslot_idx: Option<usize>,
     // `float` côté Python (`pedagogic_weight_total`) — PAS converti ici, voir `domain.rs::
-    // CourseInput`/`impl From<CourseInput> for Course` pour la conversion "x10" elle-même. Cette
-    // version de `#[derive(FromPyObject)]` (pyo3 0.22.6, `frompyobject.rs` vérifié dans le crate
-    // téléchargé) n'a PAS d'attribut `default` — contrairement au défaut Python `PlanningCourse.
+    // CourseInput`/`impl From<CourseInput> for Course` pour la conversion "x10" elle-même. Pas
+    // d'attribut `#[pyo3(default)]` ici (il n'existait pas en PyO3 0.22, quand ce champ a été
+    // ajouté) — contrairement au défaut Python `PlanningCourse.
     // pedagogic_weight_total: float = 0.0`, l'attribut DOIT être présent sur l'objet passé par
     // `score_course_placement` ; `_rust_course` (test_solver.py) lui donne un défaut Python
     // explicite `0.0` pour ne pas casser les appels existants.
@@ -307,8 +307,7 @@ impl From<PyDivision> for DivisionInput {
 
 /// Miroir PyO3 de la vraie `PlanningCourseToCourseConstraint` — `type` est un mot-clé réservé en
 /// Rust : le champ Python `type` est remappé vers le champ Rust `kind` via `#[pyo3(attribute(
-/// "type"))]` (seule forme d'attribut supportée par `#[derive(FromPyObject)]` en pyo3 0.22.6,
-/// voir `frompyobject.rs` du crate téléchargé — pas de renommage implicite sans elle ; même
+/// "type"))]` (pas de renommage implicite sans elle ; même
 /// renommage, via `#[serde(rename = "type")]` cette fois, sur `CourseToCourseConstraintInput`,
 /// domain.rs).
 #[derive(FromPyObject)]
@@ -749,7 +748,7 @@ impl SolveHandle {
 /// calcul de score ponctuel) — implémentation de `engine_protocol.SolverEngine.run_solve` côté
 /// SolverForge (plan_migration_multi_solver.md §2.1.b).
 ///
-/// `on_progress`/`on_started` sont de simples `PyObject` appelables (`None` accepté, pour les
+/// `on_progress`/`on_started` sont de simples `Py<PyAny>` appelables (`None` accepté, pour les
 /// appels directs hors adaptateur — tests, `klepsydrix_solver_core::course_placement::solve_tests`
 /// pour l'équivalent sans PyO3) : `on_started(handle)` est appelé une seule fois, juste après le
 /// démarrage du job et AVANT le blocage (même contrat que `_run_solve` côté Timefold) ;
@@ -766,7 +765,7 @@ impl SolveHandle {
 /// lui substitue alors un repli sûr côté Rust, donc l'appelant Python ne voit jamais `None` ici,
 /// contrairement à `timeslot_idx`).
 ///
-/// `py.allow_threads` libère le GIL pendant `blocking_recv()` (le job tourne sur un thread `rayon`
+/// `py.detach` libère le GIL pendant `blocking_recv()` (le job tourne sur un thread `rayon`
 /// séparé, voir `SolverManager::submit`) — sans ça, tout appel Python concurrent (y compris
 /// `SolverState.stop_solving` qui doit pouvoir appeler `handle.terminate_early()` PENDANT que ce
 /// thread bloque ici) resterait figé derrière le GIL jusqu'à la fin de cette résolution.
@@ -796,10 +795,10 @@ fn solve_course_placement(
     half_board: Option<PyHalfBoard>,
     sites: Option<PySites>,
     occupancy: Vec<PyOccupancySegment>,
-    on_progress: Option<PyObject>,
-    on_started: Option<PyObject>,
+    on_progress: Option<Py<PyAny>>,
+    on_started: Option<Py<PyAny>>,
     quality_profiles: Vec<(usize, usize, Vec<usize>, Vec<usize>, Vec<usize>, usize)>,
-    on_metrics: Option<PyObject>,
+    on_metrics: Option<Py<PyAny>>,
 ) -> PyResult<(i64, i64, i64, HashMap<usize, (Option<usize>, String)>)> {
     // Avant TOUT `MANAGER.solve(...)` — voir son commentaire (plan_migration_multi_solver.md
     // §2.1.b) : crash en stack overflow confirmé sous résolution incrémentale réelle pour la
@@ -836,7 +835,7 @@ fn solve_course_placement(
 
     let mut last_best: Option<Schedule> = None;
     let solution = loop {
-        let event = py.allow_threads(|| receiver.blocking_recv());
+        let event = py.detach(|| receiver.blocking_recv());
         match event {
             Some(SolverEvent::BestSolution { metadata, solution }) => {
                 if let Some(on_progress) = &on_progress {
