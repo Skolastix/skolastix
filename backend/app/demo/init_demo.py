@@ -375,6 +375,17 @@ def seed_demo_data():
         ), {"a": min(clg_site_id, lyc_site_id), "b": max(clg_site_id, lyc_site_id)})
         db.commit()
 
+        # 5 bis. Cours composés laissés non décomposés -------------------------------------------
+        # La moitié des barrettes de chaque établissement redevient un seul cours qui porte toutes
+        # les ressources de ses séances, sans séance (le « cours complexe non précisé » d'un import
+        # d'EDT) : la démonstration montre les deux états, et l'assistant « Décomposer le cours » a
+        # de quoi travailler. Après les étapes 4 et 5, qui lisent les cours réels (matières des
+        # enseignants, budgets TRMD, besoins de salle, sommés sur le cours non décomposé).
+        from backend.app.demo.emp_sts_courses import leave_half_undecomposed
+        for school_id, label in ((clg_id, "collège"), (lyc_id, "lycée")):
+            print(f"  {leave_half_undecomposed(db, school_id)} cours composés laissés non décomposés ({label})")
+        db.commit()
+
         # 6. Élèves détachés et aménagements d'emploi du temps (spec.md, section du même nom) ------
         # Un élève de 6E1 en ULIS (projets ULIS et PPS, accompagnante AESH), détaché dans un
         # regroupement ULIS sans classe ; un élève allophone de 6E2 (projet UPE2A), détaché dans un

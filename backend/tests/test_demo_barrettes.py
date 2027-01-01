@@ -106,3 +106,45 @@ def test_barrette_placee_devient_un_cours_compose_place(db):
     assert parent.decomposition_status.value == "FULLY_VENTILATED"
     children = db.query(Course).filter(Course.parent_id == parent.id).all()
     assert len(children) == 2 and all(child.timeslot_id == timeslot.id for child in children)
+
+
+@pytestmark_db
+def test_la_moitie_des_barrettes_reste_non_decomposee(db):
+    """Une séance sur deux de chaque barrette redevient un cours « non décomposé » : un seul cours,
+    toutes les ressources de ses séances, sans séance. Barrette LV2 à deux séances : la seconde ;
+    barrette de spécialités à trois séances : la deuxième (la dernière le serait pour la barrette
+    impaire suivante)."""
+    from backend.app.demo.emp_sts_courses import leave_half_undecomposed
+
+    school = School.create(db, {"uai": "1234567B", "name": "Lycée"})
+    discipline = Discipline.create(db, {"code": "LV", "name": "Langues"})
+    barrettes = {}
+    for level, family, sessions in (("2", "LVB", 2), ("1", "S2", 3)):
+        courses_by_group = {}
+        for i in range(2):
+            code = f"{level}{family}{i}"
+            subject = Subject.create(db, {"code": code, "code_nomenclature": code, "short_name": code, "name": code, "discipline_id": discipline.id})
+            teacher = Teacher.create(db, {"code": f"T{code}", "last_name": f"Prof{code}", "first_name": "A", "school_id": school.id})
+            group = Group.create(db, {"name": code})
+            courses_by_group[group.id] = [
+                Course.create(db, {"school_id": school.id, "subject_id": subject.id, "teacher_ids": [teacher.id],
+                                   "group_ids": [group.id], "duration_minutes": 60, "week_type": "W"})
+                for _ in range(sessions)
+            ]
+        barrettes[(level, family)] = courses_by_group
+    _group_barrettes(db, barrettes, {"composed_courses": 0})
+
+    assert leave_half_undecomposed(db, school.id) == 2
+
+    tops = db.query(Course).filter(Course.parent_id.is_(None), Course.name.like("Barrette%")).order_by(Course.name, Course.id).all()
+    states = [(c.name, c.is_composed, c.decomposition_status.value) for c in tops]
+    assert states == [
+        ("Barrette LV2 2nde", True, "FULLY_VENTILATED"),
+        ("Barrette LV2 2nde", False, "UNVENTILATED"),
+        ("Barrette spécialités S2 1re", True, "FULLY_VENTILATED"),
+        ("Barrette spécialités S2 1re", False, "UNVENTILATED"),
+        ("Barrette spécialités S2 1re", True, "FULLY_VENTILATED"),
+    ]
+    undecomposed = [c for c in tops if not c.is_composed]
+    assert all(len(c.teachers) == 2 and len(c.groups) == 2 and c.has_custom_name for c in undecomposed)
+    assert not db.query(Course).filter(Course.parent_id.in_([c.id for c in undecomposed])).count()

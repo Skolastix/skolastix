@@ -47,9 +47,24 @@ chaque séance simultanée un **cours composé** dont ces cours sont les enfants
   cours composé ont lieu en même temps. Au lycée, quelques groupes restent ainsi en cours simples (un
   enseignant d'espagnol pour plusieurs groupes de la même barrette, par exemple).
 
-Tous sont entièrement ventilés : aucune anomalie bloquante au tableau de bord. `init_demo.py` ne
-compte que les cours réels (`is_composed = FALSE`) pour les matières enseignées, les budgets TRMD
-et les besoins de salle. Tests : `backend/tests/test_demo_barrettes.py`.
+`init_demo.py` ne compte que les cours réels (`is_composed = FALSE`) pour les matières enseignées,
+les budgets TRMD et les besoins de salle.
+
+**La moitié laissée non décomposée** (2027-01-01, étape 5 bis d'`init_demo.py`,
+`emp_sts_courses.py::leave_half_undecomposed`). Un import d'EDT donne beaucoup de cours composés
+« non précisés » ; la démonstration montre donc les deux états. Dans chaque barrette (même nom),
+une séance sur deux à partir de la deuxième redevient **un seul cours** qui garde toutes les
+ressources de ses séances (enseignants, groupes, parties de classe, créneau au collège), sans
+séance : plusieurs professeurs, pas de co-enseignement, donc « Non décomposé » (D7,
+`proposition_decomposition_cours.md`). Quand une barrette a un nombre impair de séances, sa dernière
+l'est aussi une fois sur deux, d'une barrette à la suivante. Résultat : 11 sur 22 au collège, 10 sur
+20 au lycée, et chaque sorte de barrette (LV1, LV2, options, spécialités 1re et Tle, de 1 h à 2 h)
+garde au moins une séance décomposée et une non décomposée. Faite après les étapes 4 et 5 : les
+matières des enseignants, les budgets et les besoins de salle sont lus sur les séances ; le cours
+non décomposé reçoit la **somme** des besoins de salle de ses séances (deux séances en labo de
+physique : deux labos). Ces cours sont signalés « à décomposer » (pastille, tuile du tableau de
+bord) ; le placement automatique les place d'un bloc, comme les cours composés. Tests :
+`backend/tests/test_demo_barrettes.py`.
 
 ### B. Le lycée : mêmes fichiers, construits
 

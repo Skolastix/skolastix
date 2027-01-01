@@ -800,6 +800,11 @@ Lecture :
 
 Détail des calculs : fichiers JSON produits par le banc (non versionnés).
 
+**À refaire avant l'étape 1** : le jeu de démonstration a changé le 1er janvier — la moitié de ses
+barrettes est laissée non décomposée (`architecture.md` §34.A bis) — et les copies mesurées ne sont
+plus disponibles. La référence « avant » de la démonstration doit être reprise sur la nouvelle base,
+avec le même protocole, avant d'écrire la première ligne de l'étape 1.
+
 ### Lot 3 bis : conception, étape par étape
 
 Le modèle commun aux trois étapes est celui des présences par site (`site_segments`, BR-007), déjà

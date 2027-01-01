@@ -25,6 +25,8 @@ Traduction retenue (architecture.md § 34) :
 - **les barrettes** (les groupes d'une même famille et d'un même niveau : `6LV1.*`, `1S2.*`…) ont lieu
   en même temps : leurs cours deviennent les enfants d'un **cours composé** nommé (« Barrette LV1
   6e », « Barrette spécialités S2 1re »), voir `_group_barrettes`.
+  La moitié de ces cours composés est ensuite laissée **non décomposée** (`leave_half_undecomposed`,
+  appelée par init_demo.py une fois les besoins de salle posés).
 """
 from __future__ import annotations
 
@@ -148,6 +150,61 @@ def _group_barrettes(db: Session, barrettes: dict, counters: dict) -> None:
             if timeslot_id is not None:
                 parent.update(db, {"timeslot_id": timeslot_id})
             counters["composed_courses"] += 1
+
+
+def _undecompose(db: Session, parent) -> None:
+    """Ramène un cours composé à un cours « non décomposé » : un seul cours qui garde toutes les
+    ressources de ses séances (enseignants, groupes, parties de classe, créneau), sans séance — le
+    « cours complexe non précisé » d'EDT, tel qu'un import le donne (D7,
+    proposition_decomposition_cours.md). Ses besoins de salle sont la somme de ceux de ses séances
+    (deux séances en labo de physique : deux labos)."""
+    from backend.app.modules.timetable_base.models.course import Course
+
+    children = db.query(Course).filter(Course.parent_id == parent.id).order_by(Course.id).all()
+    quantities: dict[int, int] = {}
+    for child in children:
+        for requirement in child.classroom_requirements:
+            quantities[requirement.classroom_id] = quantities.get(requirement.classroom_id, 0) + requirement.quantity
+    for child in children:
+        child.delete(db)
+    # `children_ids` déclenche le recalcul de `is_composed` (plus d'enfant : cours simple), puis
+    # le statut « Non décomposé » : plusieurs professeurs, pas de co-enseignement.
+    parent.update(db, {"children_ids": []})
+    if quantities:
+        parent.update(db, {"classroom_requirement_ids": [{"classroom_id": cid, "quantity": qty} for cid, qty in quantities.items()]})
+
+
+def leave_half_undecomposed(db: Session, school_id: int) -> int:
+    """
+    Laisse « non décomposée » la moitié des barrettes de l'établissement, pour que la démonstration
+    montre les deux états (un import d'EDT en donne beaucoup) : dans chaque barrette (même nom), une
+    séance sur deux à partir de la deuxième ; quand une barrette a un nombre impair de séances, sa
+    dernière l'est aussi une fois sur deux, d'une barrette à la suivante. Chaque sorte de barrette
+    (langues, options, spécialités, de 1 h à 2 h) garde ainsi au moins une séance décomposée et une
+    non décomposée. Rend le nombre de cours laissés non décomposés.
+    """
+    from backend.app.modules.timetable_base.models.course import Course
+
+    parents = (
+        db.query(Course)
+        .filter(Course.school_id == school_id, Course.is_composed.is_(True), Course.parent_id.is_(None))
+        .order_by(Course.name, Course.id).all()
+    )
+    by_name: dict[str, list] = defaultdict(list)
+    for parent in parents:
+        by_name[parent.name].append(parent)
+    extra = False
+    count = 0
+    for same in by_name.values():
+        chosen = same[1::2]
+        if len(same) % 2:
+            if extra and len(same) > 1:
+                chosen.append(same[-1])
+            extra = not extra
+        for parent in chosen:
+            _undecompose(db, parent)
+            count += 1
+    return count
 
 
 def import_emp_sts(db: Session, path: Path, school_id: int, school_year_start: date) -> dict:
