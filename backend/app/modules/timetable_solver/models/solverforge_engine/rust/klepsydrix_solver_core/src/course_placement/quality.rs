@@ -21,7 +21,7 @@ use std::collections::HashMap;
 
 use solverforge::{ConstraintSet, HardMediumSoftScore, ScoreDirector};
 
-use super::constraints::{define_constraints, weekly_gap_minutes_of_with_half_board};
+use super::constraints::{audience_gap_rows, define_constraints, teacher_gap_rows, weekly_gap_minutes_of_with_half_board, GapRow, GapRows};
 use super::domain::{Course, HalfBoardWindow, Schedule, Timeslot};
 
 const COURSES_DESCRIPTOR_INDEX: usize = 0;
@@ -75,20 +75,32 @@ pub fn profile_attends(profile: &QualityProfile, course: &Course) -> bool {
         || course.class_part_ids.iter().any(|cp| profile.class_part_ids.contains(cp))
 }
 
-fn row_of(course: &Course, timeslots: &HashMap<usize, &Timeslot>) -> Option<(i64, i64, i64, String)> {
-    let ts = timeslots.get(&course.timeslot_idx?)?;
-    Some((ts.day_of_week, ts.minutes_from_midnight, course.duration_minutes, course.week_type().to_string()))
+fn timeslot_of<'a>(course: &Course, timeslots: &HashMap<usize, &'a Timeslot>) -> Option<&'a Timeslot> {
+    timeslots.get(&course.timeslot_idx?).copied()
+}
+
+/// Lignes d'un profil dans un cours qu'il suit : les séances de sa classe entière ou de l'une de ses
+/// parties (calcul par séance, étape 1 : `Course::audience_segments`), sinon le bloc entier — en
+/// particulier pour un cours où il est détaché.
+fn profile_gap_rows(profile: &QualityProfile, course: &Course, ts: &Timeslot) -> GapRows {
+    if profile.added_course_ids.contains(&course.id) {
+        return audience_gap_rows(course, ts, |_| false);
+    }
+    audience_gap_rows(course, ts, |segment| {
+        segment.direct_division_ids.contains(&profile.division_id)
+            || segment.class_part_ids.iter().any(|cp| profile.class_part_ids.contains(cp))
+    })
 }
 
 pub fn timetable_quality(schedule: &Schedule, profiles: &[QualityProfile]) -> QualityReport {
     let timeslots: HashMap<usize, &Timeslot> = schedule.timeslots.iter().map(|ts| (ts.index, ts)).collect();
 
-    let mut teacher_rows: HashMap<usize, Vec<(i64, i64, i64, String)>> = HashMap::new();
+    let mut teacher_rows: HashMap<usize, Vec<GapRow>> = HashMap::new();
     for course in &schedule.courses {
         for teacher_id in &course.teacher_ids {
             let rows = teacher_rows.entry(*teacher_id).or_default();
-            if let Some(row) = row_of(course, &timeslots) {
-                rows.push(row);
+            if let Some(ts) = timeslot_of(course, &timeslots) {
+                rows.extend(teacher_gap_rows(course, ts, *teacher_id).rows().cloned());
             }
         }
     }
@@ -106,11 +118,12 @@ pub fn timetable_quality(schedule: &Schedule, profiles: &[QualityProfile]) -> Qu
     let profiles = profiles
         .iter()
         .map(|profile| {
-            let rows: Vec<(i64, i64, i64, String)> = schedule
+            let rows: Vec<GapRow> = schedule
                 .courses
                 .iter()
                 .filter(|course| profile_attends(profile, course))
-                .filter_map(|course| row_of(course, &timeslots))
+                .filter_map(|course| timeslot_of(course, &timeslots).map(|ts| profile_gap_rows(profile, course, ts)))
+                .flat_map(|rows| rows.rows().cloned().collect::<Vec<GapRow>>())
                 .collect();
             let windows = division_windows.get(&profile.division_id).copied().unwrap_or(&no_window);
             (profile.id, weekly_gap_minutes_of_with_half_board(rows.iter(), windows))
@@ -267,7 +280,7 @@ mod tests {
         Course {
             id, parent_id: None, subject_id: None, duration_minutes: 60, period_mask: 0,
             week_type_range: vec!["W".to_string()], week_type_choices: vec![0], week_type_choice_idx: Some(0),
-            teacher_ids: vec![], non_teaching_staff_ids: vec![], detached_students: vec![], half_board_profile_ids: vec![], site_segments: vec![],
+            teacher_ids: vec![], non_teaching_staff_ids: vec![], detached_students: vec![], half_board_profile_ids: vec![], site_segments: vec![], teacher_segments: vec![], audience_segments: vec![],
             division_ids, all_division_ids: vec![], leaf_classroom_ids: vec![],
             class_part_ids: vec![], is_full_class: false, forbid_break_overlap: false,
             pedagogic_weight_total_x10: 0, original_timeslot_idx: None, is_pinned: false,

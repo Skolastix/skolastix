@@ -121,7 +121,7 @@ def _timed(fn, repeat: int) -> float:
     return round(statistics.median(durations) * 1000, 1)
 
 
-def measure(runs: int, ceiling: int, budget: int, heatmap_courses: int, idle: float) -> dict:
+def measure(runs: int, ceiling: int, budget: int, heatmap_courses: int, idle: float, only: str = "") -> dict:
     from backend.app.core.database import SessionLocal
     from backend.app.modules.timetable_base.models.course import Course
     from backend.app.modules.timetable_solver.models.course_placement_solver import calculate_course_heatmap
@@ -144,7 +144,7 @@ def measure(runs: int, ceiling: int, budget: int, heatmap_courses: int, idle: fl
     result["quality_ms"] = _timed(lambda: TimetableQualityLine.read(db), 3)
     result["others_reads"] = _others(since)
 
-    engines = _engines()
+    engines = {name: engine for name, engine in _engines().items() if not only or name in only.split(",")}
     scenarios: dict = {}
     if result["placed_at_start"]:
         scenarios["existant"] = {name: [_solve(db, engine, True, ceiling) for _ in range(runs)] for name, engine in engines.items()}
@@ -190,13 +190,14 @@ def main():
     parser.add_argument("--ceiling", type=int, default=300, help="plafond des scénarios « existant » et « à partir de rien », en secondes")
     parser.add_argument("--budget", type=int, default=0, help="budget du scénario « qualité », en secondes (0 : pas de scénario)")
     parser.add_argument("--heatmap-courses", type=int, default=20)
+    parser.add_argument("--engines", default="", help="moteurs à mesurer, séparés par des virgules (solverforge,timefold) ; tous par défaut")
     parser.add_argument("--json", help="fichier où écrire les mesures détaillées")
     args = parser.parse_args()
     since = _cpu()
     time.sleep(10)
     idle = _others(since)
     print(f"Au repos, les autres programmes occupent {idle} cœur.")
-    result = measure(args.runs, args.ceiling, args.budget, args.heatmap_courses, idle)
+    result = measure(args.runs, args.ceiling, args.budget, args.heatmap_courses, idle, args.engines)
     if args.json:
         with open(args.json, "w", encoding="utf-8") as handle:
             json.dump(result, handle, ensure_ascii=False, indent=1)

@@ -21,7 +21,7 @@ msgstr "Automatic timetable calculation"
 msgid "Moteurs de calcul (SolverForge, Timefold), placement automatique des cours, attribution des salles, optimisation, score et aide au placement. Sans lui, les cours se placent à la main."
 msgstr "Calculation engines (SolverForge, Timefold), automatic lesson placement, room assignment, optimisation, score and placement assistance. Without it, lessons are placed by hand."
 
-#: backend/app/modules/timetable_solver/models/course_placement_common.py:303
+#: backend/app/modules/timetable_solver/models/course_placement_common.py:308
 msgid "Aucun cours à déplacer dans la sélection : les cours sélectionnés sont tous épinglés."
 msgstr "No course to move in the selection: all the selected courses are pinned."
 
@@ -198,7 +198,7 @@ msgstr "See the lessons"
 msgid "Pris en compte par le calcul"
 msgstr "Taken into account by the calculation"
 
-#: backend/app/modules/timetable_solver/models/timefold_engine/course_placement_adapter.py:346
+#: backend/app/modules/timetable_solver/models/timefold_engine/course_placement_adapter.py:370
 msgid "L'aide au placement n'a pas pu être calculée pour ce cours. L'erreur est consignée dans le journal du serveur."
 msgstr "Placement help could not be computed for this course. The error has been recorded in the server log."
 

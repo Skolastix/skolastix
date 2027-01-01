@@ -195,7 +195,7 @@ use solverforge::stream::joiner::{equal, equal_bi, equal_on, filtering_on};
 use solverforge::stream::relational::{operator::Pair, Leaf};
 
 use crate::course_placement::domain::{
-    ClassPartLink, Course, CourseToCourseConstraint, DetachedStudent, Division, GroupDemand, Preference,
+    AudienceSegment, ClassPartLink, Course, CourseToCourseConstraint, DetachedStudent, Division, GroupDemand, Preference,
     HalfBoardDay, HalfBoardProfile, HalfBoardWindow, ResourceConstraint, Schedule, SiteResource, SiteTravel, Teacher, Timeslot,
 };
 
@@ -964,8 +964,74 @@ fn gap_minutes_for_single_week_view_with_half_board(rows: &[(i64, i64, i64)], wi
 /// avec `test_solver_respects_week_specific_preferences` côté Python). Calcul séparé par semaine
 /// réelle, puis on retient la PIRE des deux. Si rien n'alterne (tout en "W", cas courant), les deux
 /// vues sont identiques — aucun changement de comportement.
-fn weekly_gap_minutes_with_half_board(rows: &CollectedVec<(i64, i64, i64, String)>, windows: &[HalfBoardWindow]) -> i64 {
-    weekly_gap_minutes_of_with_half_board(rows.iter(), windows)
+fn weekly_gap_minutes_with_half_board(rows: &CollectedVec<GapRows>, windows: &[HalfBoardWindow]) -> i64 {
+    weekly_gap_minutes_of_with_half_board(rows.iter().flat_map(GapRows::rows), windows)
+}
+
+/// Ligne d'occupation lue par le calcul des trous : (jour, début en minutes, durée, semaine).
+pub type GapRow = (i64, i64, i64, String);
+
+/// Lignes d'une ressource dans UN cours : le bloc entier (`One`, le cas de tout cours sans plage,
+/// sans allocation de plus qu'avant l'étape 1) ou ses plages (`Many`, cours composé découpé).
+#[derive(Clone, Debug)]
+pub enum GapRows {
+    One(GapRow),
+    Many(Vec<GapRow>),
+}
+
+impl GapRows {
+    pub fn rows(&self) -> std::slice::Iter<'_, GapRow> {
+        match self {
+            GapRows::One(row) => std::slice::from_ref(row).iter(),
+            GapRows::Many(rows) => rows.iter(),
+        }
+    }
+}
+
+fn whole_course_row(course: &Course, ts: &Timeslot) -> GapRow {
+    (ts.day_of_week, ts.minutes_from_midnight, course.duration_minutes, course.week_type().to_string())
+}
+
+/// Semaine d'une plage (calcul par séance, étape 1) : la sienne (`"A"`/`"B"`), ou celle du cours.
+fn segment_week(course: &Course, week: &str) -> String {
+    if week.is_empty() { course.week_type().to_string() } else { week.to_string() }
+}
+
+/// Lignes d'un enseignant dans un cours placé sur `ts` : ses plages réelles s'il en a (cours composé
+/// dont les séances n'occupent pas tout le bloc, `Course::teacher_segments`), sinon le bloc entier.
+/// Seules les règles de trous et les statistiques les lisent : la réservation reste le bloc entier.
+pub fn teacher_gap_rows(course: &Course, ts: &Timeslot, teacher_id: usize) -> GapRows {
+    if course.teacher_segments.is_empty() {
+        return GapRows::One(whole_course_row(course, ts));
+    }
+    let rows: Vec<GapRow> = course
+        .teacher_segments
+        .iter()
+        .filter(|segment| segment.0 == teacher_id)
+        .map(|segment| (ts.day_of_week, ts.minutes_from_midnight + segment.1, segment.2, segment_week(course, &segment.3)))
+        .collect();
+    if rows.is_empty() { GapRows::One(whole_course_row(course, ts)) } else { GapRows::Many(rows) }
+}
+
+/// Lignes d'un public dans un cours placé sur `ts` : les séances dont le public vérifie `touches`
+/// (`Course::audience_segments`), sinon le bloc entier.
+pub fn audience_gap_rows(course: &Course, ts: &Timeslot, touches: impl Fn(&AudienceSegment) -> bool) -> GapRows {
+    if course.audience_segments.is_empty() {
+        return GapRows::One(whole_course_row(course, ts));
+    }
+    let rows: Vec<GapRow> = course
+        .audience_segments
+        .iter()
+        .filter(|segment| touches(segment))
+        .map(|segment| (ts.day_of_week, ts.minutes_from_midnight + segment.offset_minutes, segment.duration_minutes, segment_week(course, &segment.week_type)))
+        .collect();
+    if rows.is_empty() { GapRows::One(whole_course_row(course, ts)) } else { GapRows::Many(rows) }
+}
+
+/// Lignes d'une classe : les séances qui touchent la classe (directement, par une partie ou par un
+/// groupe), sinon le bloc entier.
+pub fn division_gap_rows(course: &Course, ts: &Timeslot, division_id: usize) -> GapRows {
+    audience_gap_rows(course, ts, |segment| segment.division_ids.contains(&division_id))
 }
 
 
@@ -1014,11 +1080,9 @@ pub fn division_gap_minimization() -> impl IncrementalConstraint<Schedule, HardM
         ))
         .group_by(
             |division: &Division, _course: &Course, _ts: &Timeslot| (division.id, division.half_board_windows.clone()),
-            collect_vec(|(_division, course, ts): (&Division, &Course, &Timeslot)| {
-                (ts.day_of_week, ts.minutes_from_midnight, course.duration_minutes, course.week_type().to_string())
-            }),
+            collect_vec(|(division, course, ts): (&Division, &Course, &Timeslot)| division_gap_rows(course, ts, division.id)),
         )
-        .penalize(|key: &(usize, Vec<HalfBoardWindow>), rows: &CollectedVec<(i64, i64, i64, String)>| {
+        .penalize(|key: &(usize, Vec<HalfBoardWindow>), rows: &CollectedVec<GapRows>| {
             HardMediumSoftScore::of_medium(weekly_gap_minutes_with_half_board(rows, &key.1))
         })
         .named("Division gap minimization")
@@ -1055,11 +1119,11 @@ pub fn division_gap_tolerance() -> impl IncrementalConstraint<Schedule, HardMedi
             |division: &Division, _course: &Course, _ts: &Timeslot, rc: &ResourceConstraint| {
                 (division.id, rc.max_gap_hours_per_week, division.half_board_windows.clone())
             },
-            collect_vec(|(_division, course, ts, _rc): (&Division, &Course, &Timeslot, &ResourceConstraint)| {
-                (ts.day_of_week, ts.minutes_from_midnight, course.duration_minutes, course.week_type().to_string())
+            collect_vec(|(division, course, ts, _rc): (&Division, &Course, &Timeslot, &ResourceConstraint)| {
+                division_gap_rows(course, ts, division.id)
             }),
         )
-        .penalize(|key: &(usize, i64, Vec<HalfBoardWindow>), rows: &CollectedVec<(i64, i64, i64, String)>| {
+        .penalize(|key: &(usize, i64, Vec<HalfBoardWindow>), rows: &CollectedVec<GapRows>| {
             let excess = weekly_gap_minutes_with_half_board(rows, &key.2) - key.1 * 60;
             if excess > 0 {
                 HardMediumSoftScore::of_medium(excess * 10)
@@ -1088,11 +1152,9 @@ pub fn teacher_gap_minimization() -> impl IncrementalConstraint<Schedule, HardMe
         ))
         .group_by(
             |teacher: &Teacher, _course: &Course, _ts: &Timeslot| (teacher.id, teacher.half_board_windows.clone()),
-            collect_vec(|(_teacher, course, ts): (&Teacher, &Course, &Timeslot)| {
-                (ts.day_of_week, ts.minutes_from_midnight, course.duration_minutes, course.week_type().to_string())
-            }),
+            collect_vec(|(teacher, course, ts): (&Teacher, &Course, &Timeslot)| teacher_gap_rows(course, ts, teacher.id)),
         )
-        .penalize(|key: &(usize, Vec<HalfBoardWindow>), rows: &CollectedVec<(i64, i64, i64, String)>| {
+        .penalize(|key: &(usize, Vec<HalfBoardWindow>), rows: &CollectedVec<GapRows>| {
             HardMediumSoftScore::of_medium(weekly_gap_minutes_with_half_board(rows, &key.1))
         })
         .named("Teacher gap minimization")
@@ -1127,11 +1189,11 @@ pub fn teacher_gap_tolerance() -> impl IncrementalConstraint<Schedule, HardMediu
             |teacher: &Teacher, _course: &Course, _ts: &Timeslot, rc: &ResourceConstraint| {
                 (teacher.id, rc.max_gap_hours_per_week, teacher.half_board_windows.clone())
             },
-            collect_vec(|(_teacher, course, ts, _rc): (&Teacher, &Course, &Timeslot, &ResourceConstraint)| {
-                (ts.day_of_week, ts.minutes_from_midnight, course.duration_minutes, course.week_type().to_string())
+            collect_vec(|(teacher, course, ts, _rc): (&Teacher, &Course, &Timeslot, &ResourceConstraint)| {
+                teacher_gap_rows(course, ts, teacher.id)
             }),
         )
-        .penalize(|key: &(usize, i64, Vec<HalfBoardWindow>), rows: &CollectedVec<(i64, i64, i64, String)>| {
+        .penalize(|key: &(usize, i64, Vec<HalfBoardWindow>), rows: &CollectedVec<GapRows>| {
             let excess = weekly_gap_minutes_with_half_board(rows, &key.2) - key.1 * 60;
             if excess > 0 {
                 HardMediumSoftScore::of_medium(excess * 10)

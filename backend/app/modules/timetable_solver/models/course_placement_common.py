@@ -31,6 +31,11 @@ from backend.app.modules.timetable_solver.models.half_board_collection import (
     HalfBoardServiceData,
     gather_half_board_data,
 )
+from backend.app.modules.timetable_solver.models.occupancy_collection import (
+    AudienceSegmentData,
+    TeacherSegmentData,
+    gather_occupancy_data,
+)
 from backend.app.modules.timetable_solver.models.period_masks import build_period_masks, combined_period_mask
 from backend.app.modules.timetable_solver.models.sites_collection import (
     SiteMaxChangesData,
@@ -433,6 +438,11 @@ class CourseData:
     # Sites distants (BR-007) : présences des ressources du cours sur un site, relatives à son
     # début (voir sites_collection.py) ; vide tant qu'aucune donnée de site ne déclenche la règle.
     site_segments: List[SiteSegmentData] = field(default_factory=list)
+    # Calcul par séance, étape 1 (lot 3 bis) : plages réelles des enseignants et du public d'un cours
+    # composé dont les séances n'occupent pas tout le bloc (voir occupancy_collection.py) — lues par
+    # les règles de trous et les statistiques seulement ; vides pour tout autre cours.
+    teacher_segments: List[TeacherSegmentData] = field(default_factory=list)
+    audience_segments: List[AudienceSegmentData] = field(default_factory=list)
     # Gel souple (PlacementScope.soft_freeze) : quitter son créneau ou sa semaine d'origine coûte
     # SOFT_FREEZE_MOVE_PENALTY (contrainte « Frozen course moved »).
     move_penalized: bool = False
@@ -878,6 +888,10 @@ def gather_course_placement_data(
     sites = gather_sites_data(db, db_courses, db_divisions, list(timeslots_map.values()))
     for course in courses_list:
         course.site_segments = sites.segments_by_course.get(course.id, [])
+    occupancy = gather_occupancy_data(db, db_courses)
+    for course in courses_list:
+        course.teacher_segments = occupancy.teacher_segments_by_course.get(course.id, [])
+        course.audience_segments = occupancy.audience_segments_by_course.get(course.id, [])
 
     return CoursePlacementProblemData(
         half_board_services=half_board.services,

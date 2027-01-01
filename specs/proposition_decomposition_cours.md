@@ -710,7 +710,7 @@ Autres choix faits le 31 décembre, hors tableau :
 | 1 | **Fait le 31 déc.** — P1 : mapping depuis les enfants existants, listes limitées au cours, aide et texte de liste vide, vocabulaire, modes en cartes radio | petit |
 | 2 | **Fait le 31 déc.** — P5 (D6) : colonne Décomposition en pastille, décoration de ligne, bouton mis en avant (option `highlight` des actions), bandeau, pastille sur la carte et bouton « Décomposer… » dans la Fiche T, action sur l'anomalie du tableau de bord ; D9 : cours composé partiel en un bloc dans la vue détaillée | moyen |
 | 3 | **Fait le 31 déc.** — P2 + P3 : mode simplifié (cases à cocher ; « Les unes en dessous des autres » d'abord avec « Côte à côte » seulement ; création des parties et groupes pré-remplie, D10), mini-grille au glisser-déposer, Fiches T en mode brouillon | moyen à gros |
-| 3 bis | **Pas fait. Premier plan (calcul par séance complet d'emblée) arrêté le 31 déc. au soir ; découpage en trois étapes proposé le 1er janv., à décider (figure 8) ; mesures « avant » prises, carte de chaleur corrigée (§26.O)** — D3 : **calcul par séance**, en trois étapes (trous justes, ordre des séances choisi par le calcul, réservation par séance) ; « Les unes en dessous des autres » seule s'ouvre dans le mode simplifié dès l'étape 1 (D3, revue le 1er janv.). Corrige aussi le mode 6 et les modes par période (C5). **Mesures de performance avant / après obligatoires** (ci-dessous) | gros |
+| 3 bis | **Étape 1 faite le 1er janv.** (trous justes, réservation inchangée, succession seule ouverte ; `architecture.md` §26.P) ; étapes 2 et 3 non commencées, à décider. Premier plan (calcul par séance complet d'emblée) arrêté le 31 déc. au soir ; carte de chaleur corrigée (§26.O) — D3 : **calcul par séance**, en trois étapes (trous justes, ordre des séances choisi par le calcul, réservation par séance) ; « Les unes en dessous des autres » seule s'ouvre dans le mode simplifié dès l'étape 1 (D3, revue le 1er janv.). Corrige aussi le mode 6 et les modes par période (C5). **Mesures de performance avant / après obligatoires** (ci-dessous) | gros |
 | 4 | **Fait le 31 déc.** — P4 (D4) : barre des périodes (widget de champ), dans l'assistant seulement | petit à moyen |
 | 5 | **Fait le 31 déc.** — P6 (D5) : décomposer et dissocier un cours placé ; D7 : champ calculé « à décomposer », signal des cours simples à plusieurs professeurs | petit à moyen |
 | 6 | *Plus tard, pas décidé* — P7 : proposer des barrettes (action groupée), les cours composés d'abord au placement, taux d'occupation | moyen |
@@ -718,26 +718,21 @@ Autres choix faits le 31 décembre, hors tableau :
 
 ### Lot 3 bis : état au 1er janvier
 
-**Pas implémenté.** Le premier plan — passer d'emblée au calcul par séance complet, conflits compris,
-dans les deux moteurs — a été **arrêté le 31 décembre au soir** : il touchait d'un coup les règles de
-conflit des deux moteurs et le contrôle d'intégrité, pour un gain mal établi, et il retirait à
-l'utilisateur la possibilité de réorganiser les séances d'un cours placé. Il est remplacé par un
-**découpage en trois étapes**, proposé le 1er janvier et **pas encore décidé** (section « trois
-étapes » ci-dessous, figure 8) : d'abord des trous justes sans toucher aux réservations, puis le choix
-de l'ordre des séances par le calcul, et seulement ensuite, si les mesures le justifient, le calcul par
-séance complet.
+**Étape 1 faite** (`architecture.md` §26.P) : les règles de trous des deux moteurs et les
+statistiques comptent les trous séance par séance ; les réservations, les conflits, les règles de
+charge et le contrôle d'intégrité lisent toujours le bloc entier ; « Les unes en dessous des autres »
+seule est ouverte dans l'assistant (mode 10), avec un bandeau. Mesures « après » ci-dessous.
+**Étapes 2 et 3 : non commencées**, à décider.
 
-Fait à ce jour :
+Le premier plan — passer d'emblée au calcul par séance complet, conflits compris, dans les deux
+moteurs — a été **arrêté le 31 décembre au soir** : il touchait d'un coup les règles de conflit des
+deux moteurs et le contrôle d'intégrité, pour un gain mal établi, et il retirait à l'utilisateur la
+possibilité de réorganiser les séances d'un cours placé. Il est remplacé par le **découpage en trois
+étapes** (section « trois étapes » ci-dessous, figure 8).
 
-- le **banc de mesure** (`backend/tools/bench_per_session_occupancy.py`) et les **mesures « avant »**
-  (ci-dessous), refaites le 1er janvier avec un protocole réaliste ;
-- la **correction de la carte de chaleur** (`architecture.md` §26.O) : 8,1 s → 0,73 s par cours sur la
-  démonstration, cartes identiques. Elle devait passer avant le lot : le seuil de la carte n'était pas
-  tenu avant même d'avoir touché aux moteurs.
-
-« Les unes en dessous des autres » seule reste fermée (`CompositionModes.SUCCESSION_MODE = None`)
-jusqu'à l'étape 1. **D3 a été revue le 1er janvier** : elle liait la succession seule au calcul par
-séance complet ; elle s'ouvrira dès l'étape 1, avec un avertissement dans l'assistant (section 4).
+Fait avant l'étape 1 : le **banc de mesure** (`backend/tools/bench_per_session_occupancy.py`), les
+**mesures de référence**, et la **correction de la carte de chaleur** (§26.O : 8,1 s → 0,73 s par
+cours sur la démonstration, cartes identiques).
 
 ### Lot 3 bis : mesures de performance avant / après (obligatoires)
 
@@ -839,8 +834,35 @@ Lecture :
 - **La carte de chaleur** tient ses 0,75 s depuis sa correction (§26.O) ; les statistiques prennent
   0,6 s.
 
-Détail des calculs : fichiers JSON produits par le banc (non versionnés). Les mesures « après » de
-l'étape 1 se prennent sur les mêmes copies de bases, avec le même protocole.
+Détail des calculs : fichiers JSON produits par le banc (non versionnés).
+
+**Mesures « après » de l'étape 1** (1er janvier au soir, mêmes copies de bases, même protocole).
+Une première version de l'étape rendait, pour chaque cours, une liste de lignes aux règles de trous,
+même sans plage : le jeu moyen, qui n'a aucun cours composé, y perdait 13 % (SolverForge : 2,83 s
+contre 2,51 s) et 18 % (Timefold : 59 s contre 50 s). Un raccourci rend au collecteur la ligne du bloc
+entier sans allocation de plus qu'avant (`GapRows::One`) ; chiffres de cette version finale :
+
+| Base | Scénario | Moteur | Avant | Après | Écart |
+|---|---|---|---|---|---|
+| démonstration | existant | SolverForge | 27,3 s (27,2 à 27,7) | 28,2 s (28,0 à 28,9) | +3 % |
+| démonstration | à partir de rien | SolverForge | 63,8 s (63,1 à 67,0) | 66 s | dans le bruit |
+| démonstration | existant, à partir de rien | Timefold | pas faisable en 300 s (228 et 694 non placés) | pas faisable en 300 s (231 et 696) | inchangé |
+| petit | à partir de rien | SolverForge | 0,98 s | 1,0 s | dans le bruit |
+| petit | à partir de rien | Timefold | 23,5 s (23,0 à 27,3) | 24,7 s | dans le bruit |
+| moyen | à partir de rien | SolverForge | 2,51 s | 2,40 s | aucun |
+| moyen | à partir de rien | Timefold | 50,3 s (50,2 à 56,7) | 53,6 s | dans le bruit |
+| démonstration | carte de chaleur d'un cours | serveur | 752 ms | 729 à 753 ms | aucun |
+| démonstration | statistiques de qualité | serveur | 601 ms | 611 ms | +2 % |
+
+Mêmes scores partout (cours placés, score dur, score des objectifs de SolverForge) : la démonstration
+n'a aucun cours composé découpé (ses barrettes sont côte à côte sur tout le bloc), les jeux
+synthétiques aucun cours composé. **Seuils** : sans cours composé, pas de dégradation mesurable —
+tenu sur les jeux synthétiques ; la démonstration garde +3 % sur le scénario « existant » de
+SolverForge, au-delà du bruit de la référence (±1 %), sans doute le coût de la vérification « a-t-il
+des plages ? » dans les règles de trous. Avec cours composés découpés : pas encore de jeu pour le
+mesurer (le jeu « riche en cours composés » reste à écrire). **Machine** : d'autres programmes ont
+pris jusqu'à 2 cœurs pendant une partie de la soirée ; seuls les calculs sans perturbation (autres
+programmes à moins d'un demi-cœur au-dessus du repos) sont retenus ci-dessus.
 
 ### Lot 3 bis : conception, étape par étape
 
@@ -856,7 +878,7 @@ aucune. Calculées à partir des séances (`parent_timeslot_offset` × pas de la
 `duration_minutes`, `week_type`, `period_ids`). Une ressource qu'aucune séance ne porte garde le bloc
 entier.
 
-**Étape 1 — trous justes, réservation inchangée.**
+**Étape 1 — trous justes, réservation inchangée** (faite le 1er janvier, §26.P).
 
 1. Trous et statistiques : les lignes (jour, début, durée, semaine) d'une ressource viennent de ses
    plages au lieu du bloc entier — quatre règles de trous dans chaque moteur, et `quality.rs`.

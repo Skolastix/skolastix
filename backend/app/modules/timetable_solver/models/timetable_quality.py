@@ -103,7 +103,7 @@ def _problem_kwargs(problem) -> dict:
         preferences=problem.preferences, class_part_links=problem.class_part_links,
         teacher_ids=problem.teacher_ids, resource_constraints=problem.resource_constraints,
         divisions=problem.divisions, course_to_course_constraints=problem.course_to_course_constraints,
-        group_demands=problem.group_demands, half_board=problem.half_board, sites=problem.sites,
+        group_demands=problem.group_demands, half_board=problem.half_board, sites=problem.sites, occupancy=problem.occupancy,
     )
 
 
