@@ -797,54 +797,50 @@ renvoyé par le navigateur.
 est occupée sur toute sa durée et toutes ses semaines (modes 1 à 5, le cas le plus courant) garde une
 seule occupation, comme aujourd'hui.
 
-**Référence « avant »** (nuit du 31 décembre au 1er janvier ; carte de chaleur remesurée le 1er janvier
-après sa correction). Une première série, prise le 31 au soir, était faussée et a été refaite : la
-machine était chargée par d'autres tâches, et chaque calcul repartait d'une grille vide avec 30 s
-seulement.
+**Référence « avant »** (1er janvier après-midi, code commité avant l'étape 1, nouvelle démonstration
+où la moitié des barrettes est laissée non décomposée — `architecture.md` §34.A bis). Elle remplace
+la série de la nuit du 31 décembre, prise sur l'ancienne démonstration (42 cours composés). Machine au
+repos : les autres programmes ont pris au plus 0,1 cœur de plus qu'au repos pendant chaque mesure.
 
 | Base | Cours (composés) | Scénario | Moteur | Faisable | Temps jusqu'à faisable | Non placés à la fin | Score des objectifs |
 |---|---|---|---|---|---|---|---|
-| démonstration | 710 (42) | existant | SolverForge | 3/3 | 25,5 s | 0 | −8 969 |
-| démonstration | 710 (42) | existant | Timefold | 0/3 | — (300 s) | 226 | −7 980 |
-| démonstration | 710 (42) | à partir de rien | SolverForge | 3/3 | 61,2 s | 0 | −1 410 |
-| démonstration | 710 (42) | à partir de rien | Timefold | 0/3 | — (300 s) | 693 | −44 |
-| petit (synthétique) | 126 (0) | à partir de rien | SolverForge | 3/3 | 0,95 s | 0 | −797 |
-| petit (synthétique) | 126 (0) | à partir de rien | Timefold | 3/3 | 22,8 s | 0 | −797 |
-| petit (synthétique) | 126 (0) | qualité, 20 s | SolverForge | 3/3 | 0,96 s | 0 | −66 |
-| petit (synthétique) | 126 (0) | qualité, 20 s | Timefold | 0/3 | — | 8 | −599 |
+| démonstration | 710 (21) | existant | SolverForge | 3/3 | 27,3 s | 0 | −8 969 |
+| démonstration | 710 (21) | existant | Timefold | 0/3 | — (300 s) | 228 | −7 983 |
+| démonstration | 710 (21) | à partir de rien | SolverForge | 3/3 | 63,8 s | 0 | −1 410 |
+| démonstration | 710 (21) | à partir de rien | Timefold | 0/3 | — (300 s) | 694 | 11 |
+| petit (synthétique) | 126 (0) | à partir de rien | SolverForge | 3/3 | 0,98 s | 0 | −797 |
+| petit (synthétique) | 126 (0) | à partir de rien | Timefold | 3/3 | 23,5 s | 0 | −797 |
+| petit (synthétique) | 126 (0) | qualité, 20 s | SolverForge | 3/3 | 1,0 s | 0 | −185 |
+| petit (synthétique) | 126 (0) | qualité, 20 s | Timefold | 0/3 | — | 10 | −632 |
 | moyen (synthétique) | 252 (0) | à partir de rien | SolverForge | 3/3 | 2,5 s | 0 | −1 234 |
-| moyen (synthétique) | 252 (0) | à partir de rien | Timefold | 3/3 | 52,2 s | 0 | −1 234 |
-| moyen (synthétique) | 252 (0) | qualité, 20 s | SolverForge | 3/3 | 2,5 s | 0 | −380 |
-| moyen (synthétique) | 252 (0) | qualité, 20 s | Timefold | 0/3 | — | 115 | −481 |
+| moyen (synthétique) | 252 (0) | à partir de rien | Timefold | 3/3 | 50,3 s | 0 | −1 234 |
+| moyen (synthétique) | 252 (0) | qualité, 20 s | SolverForge | 3/3 | 2,5 s | 0 | −623 |
+| moyen (synthétique) | 252 (0) | qualité, 20 s | Timefold | 0/3 | — | 115 | −390 |
 
 | Base | Carte de chaleur d'un cours, serveur (médiane, max) | Statistiques de qualité | Mémoire max du banc |
 |---|---|---|---|
-| démonstration | **730 ms, 830 ms** (28 cours, après la correction ; 8 054 ms avant) | 801 ms | 1 287 Mo |
-| petit | 64 ms, 145 ms (avant la correction, à remesurer) | 26 ms | 794 Mo |
-| moyen | 115 ms, 196 ms (avant la correction, à remesurer) | 46 ms | 723 Mo |
+| démonstration | 752 ms, 871 ms | 601 ms | 1 305 Mo |
+| petit | 30 ms, 86 ms | 25 ms | 663 Mo |
+| moyen | 49 ms, 99 ms | 48 ms | 727 Mo |
 
 Lecture :
 
-- **SolverForge** place tous les cours partout, avec des temps très réguliers d'un calcul à l'autre
-  (25,25 s, 25,48 s et 25,72 s sur la démonstration, même score) : la machine était stable. Le score des
-  objectifs du scénario « existant » est bien moins bon que « à partir de rien » : le calcul s'arrête
-  dès qu'il est faisable, et garde les placements importés du collège tels quels.
+- **SolverForge** place tous les cours partout, avec des temps réguliers d'un calcul à l'autre (27,3 à
+  27,7 s sur la démonstration, même score). Le score des objectifs du scénario « existant » est bien
+  moins bon que « à partir de rien » : le calcul s'arrête dès qu'il est faisable, et garde les
+  placements importés du collège tels quels. Laisser la moitié des barrettes non décomposée n'y change
+  rien (−8 969 comme avant) : un cours non décomposé réserve les mêmes ressources sur le même bloc.
 - **Timefold** n'atteint pas de solution faisable en 300 s sur la démonstration, dans aucun des deux
-  scénarios ; sur les jeux synthétiques, il y arrive 20 à 25 fois plus lentement que SolverForge, et
-  pas en 20 s.
-- **La charge notée pendant cette série** était encore la charge moyenne du système : elle a signalé à
-  tort une machine chargée. Le banc mesure depuis le processeur pris par les autres programmes ; la
-  régularité des calculs SolverForge montre que la série est bonne.
-- **La carte de chaleur** prenait 8 s sur la démonstration, pour une raison sans lien avec le lot : les
-  raisons de chaque créneau étaient recalculées à partir de rien. Corrigé le 1er janvier (§26.O) ; la
-  correction ne touche pas le calcul, dont les chiffres ci-dessus restent la référence.
+  scénarios — son score des objectifs y est sans signification (une grille presque vide a peu de
+  trous) ; sur les jeux synthétiques, il y arrive 20 à 25 fois plus lentement que SolverForge, et pas
+  en 20 s.
+- **Le scénario « qualité »** (20 s de recherche locale) varie d'un calcul à l'autre (SolverForge,
+  petit : −66 la nuit du 31, −185 ici) : il se compare en médiane, avec prudence.
+- **La carte de chaleur** tient ses 0,75 s depuis sa correction (§26.O) ; les statistiques prennent
+  0,6 s.
 
-Détail des calculs : fichiers JSON produits par le banc (non versionnés).
-
-**À refaire avant l'étape 1** : le jeu de démonstration a changé le 1er janvier — la moitié de ses
-barrettes est laissée non décomposée (`architecture.md` §34.A bis) — et les copies mesurées ne sont
-plus disponibles. La référence « avant » de la démonstration doit être reprise sur la nouvelle base,
-avec le même protocole, avant d'écrire la première ligne de l'étape 1.
+Détail des calculs : fichiers JSON produits par le banc (non versionnés). Les mesures « après » de
+l'étape 1 se prennent sur les mêmes copies de bases, avec le même protocole.
 
 ### Lot 3 bis : conception, étape par étape
 
