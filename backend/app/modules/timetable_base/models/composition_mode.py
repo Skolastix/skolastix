@@ -17,7 +17,7 @@ from backend.app.core.models.base import TransientModel
 from backend.app.modules.timetable_base.models.course import Course
 
 if TYPE_CHECKING:  # annotations seulement : pas d'import circulaire à l'exécution
-    from backend.app.modules.base_school.models.group import Group, Partition
+    from backend.app.modules.base_school.models.group import ClassPart, Group, Partition
 
 
 class CompositionError(AppError):
@@ -439,8 +439,8 @@ class CompositionModes:
     def _assign_audience_by_subject(rows: list[dict], course: Course) -> None:
         """Donne à chaque ligne sans public le groupe (sinon la partie de classe) du cours dont la
         matière est celle de la ligne — voir default_mapping."""
-        free_groups = list(course.groups)
-        free_parts = list(course.class_parts)
+        free_groups: list[Group | ClassPart] = list(course.groups)
+        free_parts: list[Group | ClassPart] = list(course.class_parts)
         for row in rows:
             subject_id = row.get("subject_id")
             if not subject_id:
@@ -522,7 +522,7 @@ class CompositionModes:
                 )
 
     @staticmethod
-    def apply(db: Session, course: Course, mode: int, mapping: Optional[list[dict]] = None, preview: bool = False) -> list:
+    def apply(db: Session, course: Course, mode: Optional[int], mapping: Optional[list[dict]] = None, preview: bool = False) -> list:
         # is_composed est désormais purement dérivé de la présence d'enfants (Course._compute_is_composed) :
         # n'importe quel cours peut être décomposé, y compris un cours simple pas encore composé — la
         # décomposition elle-même est ce qui va lui créer des enfants et donc le rendre is_composed=True.

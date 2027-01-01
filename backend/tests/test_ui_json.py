@@ -101,7 +101,10 @@ class TestRealUiJson:
         count(data)
         assert not wrong, wrong
         assert {resource: ids for resource, ids in owners.items() if len(ids) > 1} == {}
-        assert owners.get("services") == ["services_list_setting"]
+        from backend.app.core.modules import loaded_modules
+        if "timetable_preparation" in {manifest.name for manifest in loaded_modules()}:
+            # Écran déclaré par timetable_preparation (absent de la passe « socle » de la CI).
+            assert owners.get("services") == ["services_list_setting"]
         assert owners.get("divisions") == ["divisions_setting"]
         # Une ressource montrée par plusieurs écrans désigne le sien : l'ordre du menu ne tranche plus.
         assert sorted(resource for resource, ids in shown_by.items() if len(ids) > 1 and resource not in owners) == []

@@ -2060,8 +2060,10 @@ class Course(CoursePlacementActions, Base):
         from backend.app.modules.timetable_base.models.timeslot import Timeslot
         parent_slot = db.get(Timeslot, self.timeslot_id)
         try:
-            slot = db.get(Timeslot, parent_slot.get_offset_timeslot(db, int(vals.get("parent_timeslot_offset") or 0)))
+            slot = parent_slot and db.get(Timeslot, parent_slot.get_offset_timeslot(db, int(vals.get("parent_timeslot_offset") or 0)))
         except ValueError:
+            slot = None
+        if slot is None:
             return _("hors de la journée")
         days = [_("lun."), _("mar."), _("mer."), _("jeu."), _("ven."), _("sam."), _("dim.")]
         day = days[(slot.day_of_week - 1) % 7] if slot.day_of_week else ""
