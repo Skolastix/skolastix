@@ -296,7 +296,7 @@ Deux conséquences pour les propositions :
 - **« les unes en dessous des autres » (P2)** : comme le calcul ne voit que le parent, un professeur qui n'assure
   que la première heure d'un bloc de deux heures reste **réservé pendant la seconde**. Le mode
   « succession » est juste pour l'affichage, pas pour le placement, tant que le calcul ne lit pas les
-  enfants — **décidé (D3) : le calcul lira les séances** (lot 3 bis ; D3 à revoir depuis le découpage du lot en trois étapes : l'étape 1 corrige déjà les trous). **Les statistiques de trous** (`timetable_quality.py`, `course_placement_quality`) lisent le
+  enfants — **décidé (D3, revue le 1er janvier) : la succession seule s'ouvre dès l'étape 1 du lot 3 bis** : le calcul compte alors les trous séance par séance, mais réserve encore chaque ressource sur tout le bloc. **Les statistiques de trous** (`timetable_quality.py`, `course_placement_quality`) lisent le
   même problème que le calcul : cette heure-là n'y est pas un trou, ni pour le professeur ni pour les
   élèves du groupe. Les modes 1 à 5 occupent chaque ressource sur toute la durée et toutes les
   semaines du parent (en mode 3, chaque professeur fait les deux moitiés ; en modes 2 et 5, chaque
@@ -366,7 +366,7 @@ se placent-elles ? »**
 | Choix (cases cochables, combinables) | Résultat | Mode équivalent |
 |---|---|---|
 | ☑ **Côte à côte** (en même temps) | une séance par ligne, en parallèle, sur toute la durée | 1 |
-| ☑ **Les unes en dessous des autres** (à la suite) | la durée est partagée, chaque séance commence après la précédente | — (nouveau, « succession » : décalages et durées ; seule : dès l'étape 1 du lot 3 bis ou après l'étape 3, selon D3, à revoir) |
+| ☑ **Les unes en dessous des autres** (à la suite) | la durée est partagée, chaque séance commence après la précédente | — (nouveau, « succession » : décalages et durées ; seule : dès l'étape 1 du lot 3 bis, D3, avec un avertissement sur les ressources réservées sur tout le bloc) |
 | ☑ Côte à côte + ☑ Les unes en dessous des autres (2 × 2) | deux séances en parallèle, qui échangent leurs groupes à mi-cours | 3 |
 | + ☑ **Une semaine sur deux** | chaque séance en semaine A ou B (en parallèle : 2 ; en 2 × 2 : 4) | 2, 4 |
 
@@ -641,13 +641,13 @@ propositions dans un `list_preview` avec une case par ligne ; chaque proposition
 
 ---
 
-## 4. Décisions (prises le 31 décembre)
+## 4. Décisions (prises le 31 décembre ; D3 revue le 1er janvier)
 
 | # | Question | Proposition | Décision |
 |---|---|---|---|
 | D1 | Les listes de l'étape 1 : seulement les ressources du cours, ou toutes avec celles du cours en premier ? | seulement celles du cours | **décidé le 31 déc. : seulement celles du cours** |
 | D2 | Mode simplifié par défaut (2 à 4 séances), mode complet replié ? | oui | **décidé le 31 déc. : oui** (mode complet ouvert d'office au-delà de 4 séances ou pour un mode 5 à 9) |
-| D3 | Ajouter l'organisation « les unes en dessous des autres » seule (succession), absente des 9 modes d'EDT ? | oui | **décidé le 31 déc. : oui, avec un calcul par séance** (le moteur réserve chaque ressource pendant sa séance seulement : décalage, durée, semaine, périodes ; corrige aussi le mode 6 et les modes par période) — **à revoir (1er janv.)** : le lot 3 bis est découpé en trois étapes ; la succession seule peut s'ouvrir dès l'étape 1 (trous justes, ressources réservées sur tout le bloc, avertissement dans l'assistant) ou attendre l'étape 3 (réservation par séance) |
+| D3 | Ajouter l'organisation « les unes en dessous des autres » seule (succession), absente des 9 modes d'EDT ? | oui | **décidé le 31 déc. : oui, avec un calcul par séance** (le moteur réserve chaque ressource pendant sa séance seulement) — **revu le 1er janv., depuis le découpage du lot 3 bis en trois étapes : oui, dès l'étape 1** (trous comptés séance par séance ; chaque ressource reste réservée sur tout le bloc, et réorganiser les séances après placement reste toujours possible ; l'assistant avertit, par exemple « Mme Martin restera réservée de 10 h à 11 h, pendant la séance B »). La réservation par séance, qui rendrait ces heures utilisables, attend l'étape 3, si elle se fait |
 | D4 | Barre des périodes : seulement dans l'assistant, ou aussi dans la fiche du cours, et plus tard dans le visualiseur (Fiche T, filtre des périodes) ? | assistant et fiche du cours d'abord (widget de champ) ; visualiseur ensuite | **décidé le 31 déc. : l'assistant seulement** (fiche du cours et visualiseur : pas prévus) |
 | D5 | Décomposer un cours déjà placé ? Et le dissocier ? | oui pour décomposer : le modèle le fait déjà, il suffit de lever la condition de l'action ; dissocier aussi, au même lot | **décidé le 31 déc. : oui, les deux** |
 | D6 | Mise en évidence : colonne + décoration de ligne, bouton dans la fiche, signal sur la grille — tout ou partie ? | les trois | **décidé le 31 déc. : les quatre** (liste, fiche, grille, et l'action « Décomposer » sur l'anomalie du tableau de bord) |
@@ -670,7 +670,7 @@ Autres choix faits le 31 décembre, hors tableau :
 | 1 | **Fait le 31 déc.** — P1 : mapping depuis les enfants existants, listes limitées au cours, aide et texte de liste vide, vocabulaire, modes en cartes radio | petit |
 | 2 | **Fait le 31 déc.** — P5 (D6) : colonne Décomposition en pastille, décoration de ligne, bouton mis en avant (option `highlight` des actions), bandeau, pastille sur la carte et bouton « Décomposer… » dans la Fiche T, action sur l'anomalie du tableau de bord ; D9 : cours composé partiel en un bloc dans la vue détaillée | moyen |
 | 3 | **Fait le 31 déc.** — P2 + P3 : mode simplifié (cases à cocher ; « Les unes en dessous des autres » d'abord avec « Côte à côte » seulement ; création des parties et groupes pré-remplie, D10), mini-grille au glisser-déposer, Fiches T en mode brouillon | moyen à gros |
-| 3 bis | **Pas fait. Premier plan (calcul par séance complet d'emblée) arrêté le 31 déc. au soir ; découpage en trois étapes proposé le 1er janv., à décider (figure 8) ; mesures « avant » prises, carte de chaleur corrigée (§26.O)** — D3 (à revoir) : **calcul par séance** — le moteur (SolverForge, Timefold), les statistiques de qualité et la carte de chaleur réservent chaque ressource pendant sa séance seulement (décalage, durée, semaine, périodes) ; puis « Les unes en dessous des autres » seule dans le mode simplifié. Corrige aussi le mode 6 et les modes par période (C5). **Mesures de performance avant / après obligatoires** (ci-dessous) | gros |
+| 3 bis | **Pas fait. Premier plan (calcul par séance complet d'emblée) arrêté le 31 déc. au soir ; découpage en trois étapes proposé le 1er janv., à décider (figure 8) ; mesures « avant » prises, carte de chaleur corrigée (§26.O)** — D3 : **calcul par séance**, en trois étapes (trous justes, ordre des séances choisi par le calcul, réservation par séance) ; « Les unes en dessous des autres » seule s'ouvre dans le mode simplifié dès l'étape 1 (D3, revue le 1er janv.). Corrige aussi le mode 6 et les modes par période (C5). **Mesures de performance avant / après obligatoires** (ci-dessous) | gros |
 | 4 | **Fait le 31 déc.** — P4 (D4) : barre des périodes (widget de champ), dans l'assistant seulement | petit à moyen |
 | 5 | **Fait le 31 déc.** — P6 (D5) : décomposer et dissocier un cours placé ; D7 : champ calculé « à décomposer », signal des cours simples à plusieurs professeurs | petit à moyen |
 | 6 | *Plus tard, pas décidé* — P7 : proposer des barrettes (action groupée), les cours composés d'abord au placement, taux d'occupation | moyen |
@@ -694,9 +694,9 @@ Fait à ce jour :
   démonstration, cartes identiques. Elle devait passer avant le lot : le seuil de la carte n'était pas
   tenu avant même d'avoir touché aux moteurs.
 
-« Les unes en dessous des autres » seule reste fermée (`CompositionModes.SUCCESSION_MODE = None`), et
-la décision **D3 est à revoir** : elle liait la succession seule au calcul par séance complet, alors
-que l'étape 1 suffit peut-être à l'ouvrir (voir la section 4).
+« Les unes en dessous des autres » seule reste fermée (`CompositionModes.SUCCESSION_MODE = None`)
+jusqu'à l'étape 1. **D3 a été revue le 1er janvier** : elle liait la succession seule au calcul par
+séance complet ; elle s'ouvrira dès l'étape 1, avec un avertissement dans l'assistant (section 4).
 
 ### Lot 3 bis : mesures de performance avant / après (obligatoires)
 
@@ -821,7 +821,7 @@ entier.
 2. Conflits, règles de charge, contrôle d'intégrité, écriture du résultat : **inchangés**. Aucun emploi
    du temps illégal ne peut passer, et réorganiser les séances après placement reste toujours
    possible.
-3. Ouvrir la succession (selon D3, à revoir) : `SUCCESSION_MODE` reçoit un numéro de mode, et
+3. Ouvrir la succession (D3, revue le 1er janvier) : `SUCCESSION_MODE` reçoit un numéro de mode, et
    `CompositionModes` l'organisation correspondante (durée partagée, chaque séance à la suite de la
    précédente) ; l'assistant avertit que les ressources restent réservées sur tout le bloc.
 4. Mesures « après » : le même banc, sur les mêmes copies, comparées aux seuils.
@@ -998,8 +998,8 @@ Les deux moteurs — SolverForge (Rust, au serveur et dans le navigateur en WebA
 | Peut laisser passer un emploi du temps illégal | non | non | oui, si les trois vérifications divergent |
 | Mesures avant / après | oui | oui, coût de la recherche | oui, coût des conflits |
 
-**Recommandation** (pas encore décidée) : l'étape 1, qui corrige les statistiques sans rien retirer à
-l'utilisateur, et permet d'ouvrir « Les unes en dessous des autres » seule avec un avertissement dans
-l'assistant ; l'étape 2 si l'on veut que le calcul optimise aussi l'ordre des séances ; l'étape 3
+**Recommandation** (le choix des étapes n'est pas encore décidé) : l'étape 1, qui corrige les
+statistiques sans rien retirer à l'utilisateur, et ouvre « Les unes en dessous des autres » seule avec
+un avertissement dans l'assistant (décidé : D3, revue le 1er janvier) ; l'étape 2 si l'on veut que le calcul optimise aussi l'ordre des séances ; l'étape 3
 seulement si les mesures montrent que les heures réservées pour rien empêchent vraiment de placer des
 cours.
