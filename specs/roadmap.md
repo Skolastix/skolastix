@@ -335,9 +335,10 @@ et `architecture.md` § 28.P. Conception et détail des lots restants :
 correspondantes sont dans `security/exceptions.yaml`, à réexaminer au plus tard le 31 mars 2027.*
 
 - **Trois alertes Java** : le moteur Timefold apporte avec sa wheel des bibliothèques Java
-  (Micrometer, Logback, AssertJ) qui ont des alertes de sécurité connues. Inscrites en exceptions
-  « en attente » (le code Java n'est pas touché). À décider : attendre une version corrigée de
-  Timefold, ou juger le risque acceptable, ces bibliothèques ne servant que pendant un calcul Timefold.
+  (Micrometer, Logback, AssertJ) qui ont des alertes de sécurité connues. Exceptions acceptées le
+  2027-01-01 (le code Java n'est pas touché) : risque jugé acceptable, ces bibliothèques ne servant
+  que pendant un calcul Timefold, moteur optionnel absent des paquets. Reste à monter de version dès
+  qu'une version de Timefold embarque des bibliothèques corrigées.
 - **PyO3 0.22 → 0.29** : la bibliothèque Rust qui relie le moteur SolverForge à Python a deux alertes
   de sécurité en 0.22 (inscrites en exceptions). Les lever demande de passer à la 0.29, qui change
   plusieurs API de liaison : petit chantier de migration, avec recompilation et tests de parité du
