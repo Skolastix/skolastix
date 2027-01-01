@@ -3161,3 +3161,12 @@ msgstr "2. Preview of the sessions"
 msgid "Tableau des séances"
 msgstr "Table of sessions"
 
+
+#: backend/app/modules/timetable_base/models/course.py:315
+msgid "Résultat"
+msgstr "Result"
+
+#: backend/app/modules/timetable_base/models/course.py:311
+#: backend/app/modules/timetable_base/models/course.py:758
+msgid "Une semaine sur deux"
+msgstr "Every other week"
